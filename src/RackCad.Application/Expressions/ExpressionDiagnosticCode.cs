@@ -22,7 +22,7 @@ namespace RackCad.Application.Expressions
         /// <summary>The text is empty or only whitespace.</summary>
         EmptyExpression = 1,
 
-        /// <summary>A character that belongs to no token of the grammar, such as <c>=</c>, <c>@</c> or a non-breaking space.</summary>
+        /// <summary>A character that belongs to no token of the grammar, such as <c>@</c>, <c>!</c> or a non-breaking space.</summary>
         UnexpectedCharacter = 2,
 
         /// <summary>A well-formed token where the grammar does not allow it, including a missing token at the end.</summary>
@@ -114,5 +114,31 @@ namespace RackCad.Application.Expressions
 
         /// <summary>The root value breaks the contract of its variable type or the domain of its property (P5.7).</summary>
         OutOfRange = 29,
+
+        // ================================================================ conditions (I-74 Lote 22, ADR-0067)
+
+        /// <summary>Two comparisons in a row, <c>A &lt; B &lt; C</c>; reported by the parser at the second one.</summary>
+        ChainedComparison = 30,
+
+        /// <summary>The first argument of <c>SI</c> is a number, not a condition; reported by the binder at that argument.</summary>
+        ConditionNeededByIf = 31,
+
+        /// <summary>An argument of <c>Y</c>, <c>O</c> or <c>NO</c> is a number, not a condition; reported by the binder at that argument.</summary>
+        ConditionNeeded = 32,
+
+        /// <summary>A condition or a variable of yes or no in an operation, a sign, <c>MIN</c>, <c>MAX</c> or <c>ABS</c>; reported by the binder at that operand.</summary>
+        NumberNeeded = 33,
+
+        /// <summary>One side of a comparison is a condition or a variable of yes or no; reported by the binder at that side.</summary>
+        NumberNeededByComparison = 34,
+
+        /// <summary>The two values of <c>SI</c> are a number and a condition; reported by the binder at the second one.</summary>
+        BranchesOfDifferentKind = 35,
+
+        /// <summary>
+        /// A STORED tree that mixes numbers and conditions, or that does not give what its variable or its property holds. Written formulas are
+        /// refused before with a code of the binder: only a file edited by hand carries one.
+        /// </summary>
+        ResultKindMismatch = 36,
     }
 }

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.PushBack;
@@ -63,7 +64,7 @@ namespace RackCad.Application.VentanaRackCad
     /// back by the editor of the window with <see cref="Capture"/> and <see cref="Restore"/>: the state is a deep copy, so nothing is half
     /// written. Nothing here writes the drawing.
     /// </summary>
-    public sealed partial class PushBackDraftEditor
+    public sealed partial class PushBackDraftEditor : LinkedDraftEditor
     {
         private static readonly double[] ClassicRearPeraltes = { 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0 };
 
@@ -143,9 +144,10 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>
         /// Loads a persisted design as RACKEDITAR opens it (<see cref="PushBackEditableStateSeat.LoadExisting"/>: the new window, then the
         /// design, each followed by its pass). False, with <see cref="LastError"/>, when the design cannot be recomposed; the state is then
-        /// the loaded one, with no valid system.
+        /// the loaded one, with no valid system. <paramref name="variables"/> says how the variable of each linked field is called, for who
+        /// opens it from a drawing.
         /// </summary>
-        public bool LoadFrom(PushBackDesign design, string name)
+        public bool LoadFrom(PushBackDesign design, string name, IReadOnlyDictionary<PropertyId, string> variables = null)
         {
             if (design == null) throw new ArgumentNullException(nameof(design));
 
@@ -159,7 +161,8 @@ namespace RackCad.Application.VentanaRackCad
             var computation = PushBackEditableStateSeat.Pass(state, _assembler, _composite, PushBackSide.A);
             State = state;
             Computation = null;
-            return Adopt(computation);
+            LoadLinks(design.ValueLinks, variables); // once everything is in its place: each link keeps the number its field has now
+            return AllowedByLinks() && Adopt(computation);
         }
 
         /// <summary>
@@ -168,6 +171,7 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public bool Recompose()
         {
+            if (!AllowedByLinks()) return false; // asked before the pass, which would put a number by hand in place of one its list does not have
             var computation = PushBackEditableStateSeat.Pass(State, _assembler, _composite, PushBackSide.A);
             if (computation == null)
             {
@@ -228,7 +232,18 @@ namespace RackCad.Application.VentanaRackCad
 
             Computation = computation;
             LastError = null;
+            WriteLinks(ComposedDesign);
+            KeepLinksOf(ComposedDesign);
+            KeepLinkedReinforcement();
             return true;
+        }
+
+        // Why a field governed by a variable does not let the rack be recomposed (I-74 Lote 17), as the error of the recomposition.
+        private bool AllowedByLinks()
+        {
+            if (LinkRefusal() is not { } governed) return true;
+            LastError = governed;
+            return false;
         }
 
         // The message of a failed assembly, on a COPY of the state (the pass already contained the failure and left the state for the caller).
@@ -242,7 +257,7 @@ namespace RackCad.Application.VentanaRackCad
             }
             catch (Exception ex)
             {
-                return ex.Message;
+                return RackReasonText.Of(ex);
             }
         }
 

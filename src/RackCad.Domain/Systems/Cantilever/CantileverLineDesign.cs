@@ -363,6 +363,13 @@ namespace RackCad.Domain.Systems.Cantilever
         public CantileverPlantaVisibilityDesign PlantaVisibility { get; set; } =
             new CantileverPlantaVisibilityDesign();
 
+        /// <summary>
+        /// The fields governed by a project variable (I-74 Lote 20, ADR-0064 §3), as the ones of a Dinámico: the identity of the property and the
+        /// text of its link. They are not of the tree that is stored: its document writes them beside it (<c>CantileverLineDocument</c>).
+        /// </summary>
+        [JsonIgnore]
+        public IDictionary<string, string> ValueLinks { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
         /// <summary>How many intervals a line of this length has. Derived, never stored.</summary>
         public int IntervalCount => Math.Max(0, StationCount - 1);
 
@@ -379,8 +386,9 @@ namespace RackCad.Domain.Systems.Cantilever
             return stationIndex * ColumnCentreSpacing;
         }
 
-        public CantileverLineDesign DeepCopy() =>
-            new CantileverLineDesign
+        public CantileverLineDesign DeepCopy()
+        {
+            var copy = new CantileverLineDesign
             {
                 Id = Id,
                 Name = Name,
@@ -395,6 +403,9 @@ namespace RackCad.Domain.Systems.Cantilever
                 Bracing = Bracing?.DeepCopy() ?? new CantileverBracingDesign(),
                 PlantaVisibility = PlantaVisibility?.DeepCopy() ?? new CantileverPlantaVisibilityDesign()
             };
+            foreach (var link in ValueLinks) copy.ValueLinks[link.Key] = link.Value;
+            return copy;
+        }
 
         /// <summary>
         /// A copy with a NEW identity, for duplication.

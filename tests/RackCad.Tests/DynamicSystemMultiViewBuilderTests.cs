@@ -128,10 +128,13 @@ namespace RackCad.Tests
         {
             var catalog = Catalog;
             var design = DynamicFrontGeometryTests.Design();
-            design.PalletsDeep = 2;
+            // Three deep, so that the rear is a cabecera (cabecera, separator, cabecera). Two deep used to give one, but
+            // since 2026-12-14 it is cabecera-separador, closed at the rear by a post (DynamicTwoDeepRecipeTests).
+            design.PalletsDeep = 3;
             design.HeaderConstruction = FrameConstruction.StructuralBolted;
             var system = new DynamicRackSystemResolver(catalog).Resolve(design).System;
             var last = system.Modules.Last(module => module.IsHeader);
+            Assert.Equal(system.Modules.Last(), last);
             var header = StructuralHeaderFixtures.Reference();
             header.Depth = last.Length;
             header.LeftPost.PostCatalogId = StructuralHeaderFixtures.FourInchPost;

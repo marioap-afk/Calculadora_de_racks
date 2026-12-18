@@ -50,17 +50,17 @@ namespace RackCad.UI.Tests
             => new RackProjectStore().Serialize(project.WithSourceMetadataFrom(source));
 
         /// <summary>
-        /// The inner design keeps the wrapper of the file (its unknown field and its version) and, where I-11 keeps them, the unknown field and the
-        /// version of the payload; not more (the inner design of a Dinámico keeps none of its own).
+        /// The inner design keeps the wrapper of the file (its unknown field and its version), the unknown field of the payload (I-11, and ADR-0064
+        /// for a Dinámico) and its version where it has one: the wrapper of a Dinámico answers for it.
         /// </summary>
-        public static void AssertCarried(string inner, string payload, bool payloadKeepsItsFields)
+        public static void AssertCarried(string inner, string payload, bool payloadHasVersion)
         {
             var root = JsonNode.Parse(inner)!.AsObject();
             Assert.Equal(RootVersion, (string?)root["SchemaVersion"]);
             Assert.Equal(1, (int?)root[RootField]?["nivel"]);
             var nested = root[payload]!.AsObject();
-            Assert.Equal(payloadKeepsItsFields, nested.ContainsKey(PayloadField));
-            if (payloadKeepsItsFields) Assert.Equal(PayloadVersion, (string?)nested["SchemaVersion"]);
+            Assert.Equal(42, (int?)nested[PayloadField]);
+            Assert.Equal(payloadHasVersion ? PayloadVersion : null, (string?)nested["SchemaVersion"]);
         }
     }
 
@@ -92,7 +92,7 @@ namespace RackCad.UI.Tests
                 write.System, write.InsertViews, write.SourceDesignJson));
             var inner = LibraryUnknownFields.InnerDesign(RackProject.ForDynamic(write.Design), request.SourceProject);
             Assert.Equal(LibraryUnknownFields.InnerDesign(RackProject.ForDynamic(write.Design), library), inner);
-            LibraryUnknownFields.AssertCarried(inner, "DynamicSystem", payloadKeepsItsFields: false);
+            LibraryUnknownFields.AssertCarried(inner, "DynamicSystem", payloadHasVersion: false);
         }
 
         [Fact]

@@ -442,70 +442,77 @@ namespace RackCad.Application.Systems.Selective
             for (var i = 0; i < system.Bays.Count && i < postX.Count; i++)
             {
                 var bay = system.Bays[i];
-                if (bay.BeamLength <= 0.0)
-                {
-                    continue;
-                }
-
                 var troquelX = layout.TroquelXs[i];
                 var inicioX = SelectivePostGeometry.BeamProfileStartX(catalog, bay, view);
+
                 // The pallet rests on the larguero PROFILE, which starts at the ménsula overhang (INICIO_PERFIL X) past
                 // the troquel — the same datum the larguero cotas use (beamStartXs) and the Y path uses (BeamProfileStartY).
-                var profileX = postX[i] + troquelX + inicioX;
-
-                var tramos = SelectiveMedioFrente.Resolve(bay, troquelX, inicioX);
-                if (tramos == null)
+                foreach (var row in PalletRows(bay, troquelX, inicioX))
                 {
-                    // Normal full bay: the design's counts drive the rows across the whole profile.
-                    if (bay.FloorPalletCount > 0 && bay.FloorPalletFrente > 0.0)
+                    var surfaceY = row.Level == null
+                        ? 0.0
+                        : row.Level.Y + SelectivePostGeometry.BeamProfileStartY(catalog, row.Level.BeamId, row.Level.BeamPeralte, view);
+                    SelectiveTarimaPlacement.AppendRow(instances, palletBlock, view, postX[i] + row.Offset + troquelX + inicioX, row.Length, surfaceY,
+                        row.Level?.PalletFrente ?? bay.FloorPalletFrente, row.Level?.PalletAlto ?? bay.FloorPalletAlto, row.Count);
+                }
+            }
+        }
+
+        /// <summary>One row of pallets of a bay: where its span starts past the post of the bay, its length, its level (null: the floor) and how many.</summary>
+        internal readonly record struct PalletRow(double Offset, double Length, SelectiveLevel Level, int Count);
+
+        /// <summary>
+        /// The rows of pallets of one bay, which is what the rack holds there: the drawing of the pallets and the places of pallet the BOM
+        /// counts (<see cref="RackCad.Application.BomItems.RackItemMetrics"/>, I-77) read the same ones.
+        /// </summary>
+        internal static IEnumerable<PalletRow> PalletRows(SelectiveBay bay, double troquelX, double inicioX)
+        {
+            if (bay.BeamLength <= 0.0)
+            {
+                yield break;
+            }
+
+            var tramos = SelectiveMedioFrente.Resolve(bay, troquelX, inicioX);
+            if (tramos == null)
+            {
+                // Normal full bay: the design's counts drive the rows across the whole profile.
+                if (bay.FloorPalletCount > 0 && bay.FloorPalletFrente > 0.0)
+                {
+                    yield return new PalletRow(0.0, bay.BeamLength, null, bay.FloorPalletCount);
+                }
+
+                foreach (var level in bay.Levels)
+                {
+                    if (level.PalletCount > 0 && level.PalletFrente > 0.0)
                     {
-                        SelectiveTarimaPlacement.AppendRow(instances, palletBlock, view, profileX, bay.BeamLength, 0.0,
-                            bay.FloorPalletFrente, bay.FloorPalletAlto, bay.FloorPalletCount);
+                        yield return new PalletRow(0.0, bay.BeamLength, level, level.PalletCount);
                     }
+                }
 
-                    foreach (var level in bay.Levels)
-                    {
-                        if (level.PalletCount <= 0 || level.PalletFrente <= 0.0)
-                        {
-                            continue;
-                        }
+                yield break;
+            }
 
-                        var surfaceY = level.Y + SelectivePostGeometry.BeamProfileStartY(catalog, level.BeamId, level.BeamPeralte, view);
-                        SelectiveTarimaPlacement.AppendRow(instances, palletBlock, view, profileX, bay.BeamLength, surfaceY,
-                            level.PalletFrente, level.PalletAlto, level.PalletCount);
-                    }
-
+            // Medio frente: pallets follow the largueros — one row per level per LOADED tramo, fitting as many as
+            // the tramo length holds (the tramos are free measures, so the count is derived from geometry).
+            foreach (var tramo in tramos)
+            {
+                if (!tramo.Loaded)
+                {
                     continue;
                 }
 
-                // Medio frente: pallets follow the largueros — one row per level per LOADED tramo, fitting as many as
-                // the tramo length holds (the tramos are free measures, so the count is derived from geometry).
-                foreach (var tramo in tramos)
+                var floorFit = PalletFit(tramo.Length, bay.FloorPalletFrente);
+                if (bay.FloorPalletCount > 0 && floorFit > 0)
                 {
-                    if (!tramo.Loaded)
-                    {
-                        continue;
-                    }
+                    yield return new PalletRow(tramo.StartOffset, tramo.Length, null, floorFit);
+                }
 
-                    var tramoX = postX[i] + tramo.StartOffset + troquelX + inicioX;
-                    var floorFit = PalletFit(tramo.Length, bay.FloorPalletFrente);
-                    if (bay.FloorPalletCount > 0 && floorFit > 0)
+                foreach (var level in bay.Levels)
+                {
+                    var fit = PalletFit(tramo.Length, level.PalletFrente);
+                    if (level.PalletCount > 0 && fit > 0)
                     {
-                        SelectiveTarimaPlacement.AppendRow(instances, palletBlock, view, tramoX, tramo.Length, 0.0,
-                            bay.FloorPalletFrente, bay.FloorPalletAlto, floorFit);
-                    }
-
-                    foreach (var level in bay.Levels)
-                    {
-                        var fit = PalletFit(tramo.Length, level.PalletFrente);
-                        if (level.PalletCount <= 0 || fit <= 0)
-                        {
-                            continue;
-                        }
-
-                        var surfaceY = level.Y + SelectivePostGeometry.BeamProfileStartY(catalog, level.BeamId, level.BeamPeralte, view);
-                        SelectiveTarimaPlacement.AppendRow(instances, palletBlock, view, tramoX, tramo.Length, surfaceY,
-                            level.PalletFrente, level.PalletAlto, fit);
+                        yield return new PalletRow(tramo.StartOffset, tramo.Length, level, fit);
                     }
                 }
             }

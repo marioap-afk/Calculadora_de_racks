@@ -137,6 +137,13 @@ namespace RackCad.Application.Expressions
                     diagnostics.Add(RegistryDiagnostic.Intrinsic(ExpressionDiagnosticCode.NonCanonicalForm));
                 }
 
+                // I-74 Lote 22 (ADR-0067 §3): a stored formula that does not give what its variable holds has no value, with its reason. What
+                // is written is refused before, so only a file edited by hand gets here.
+                if (!ExpressionResultKinds.Gives(expression, context.Symbols, state.Entry.ResultKind))
+                {
+                    diagnostics.Add(RegistryDiagnostic.Intrinsic(ExpressionDiagnosticCode.ResultKindMismatch));
+                }
+
                 state.StaticDiagnostics = RegistryDiagnostic.Ordered(diagnostics);
             }
         }
@@ -225,6 +232,7 @@ namespace RackCad.Application.Expressions
                 case ExpressionDiagnosticCode.DivisionByZero:
                 case ExpressionDiagnosticCode.NonFiniteResult:
                 case ExpressionDiagnosticCode.NonCanonicalForm:
+                case ExpressionDiagnosticCode.ResultKindMismatch:
                     return RootSignature.Intrinsic(owner.Entry.Id, diagnostic.Code);
                 default:
                     throw new InvalidOperationException("Diagnostic " + diagnostic.Code + " cannot be a cause root.");

@@ -37,7 +37,8 @@ namespace RackCad.Plugin.VentanaRackCad
         /// <summary>A write that waits for its command: the number, the copies of the draft and the drawing it is for.</summary>
         internal sealed record PendingWrite(long RequestId, string RackId, string Name, DynamicRackDesign Design, DynamicRackSystem System, long Document,
             IReadOnlyList<RackViewAddress> Views = null, RackPropertiesWrite Properties = null, // T4 va: Properties (VA-07)
-            string SourceDesignJson = null); // T6 lib (UT-S10): the design of the library a new Dinámico was opened from
+            string SourceDesignJson = null, // T6 lib (UT-S10): the design of the library a new Dinámico was opened from
+            RackCad.Application.BomItems.RackBomItemsWrite BomItems = null); // I-77-L02 (ADR-0063)
 
         /// <summary>A write of a Selectivo that waits for its command: the request (copies of the draft and its final linked states) and the drawing.</summary>
         internal sealed record PendingSelectiveWrite(SelectiveDoorWrite Write, long Document)
@@ -138,7 +139,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     NewCommand + " ",
                     document => _pendingNew = new PendingWrite(write.RequestId, write.RackId.Trim(), write.Name, write.Design, write.System, KeyOf(document),
                         new List<RackViewAddress>(write.InsertViews), Properties: write.Properties, // T6 pr: the tab of the new rack (VA-S9)
-                        SourceDesignJson: write.SourceDesignJson), // T6 lib (UT-S10)
+                        SourceDesignJson: write.SourceDesignJson, BomItems: write.BomItems), // T6 lib (UT-S10); I-77-L02
                     () => _pendingNew = null);
             }
 
@@ -148,14 +149,14 @@ namespace RackCad.Plugin.VentanaRackCad
                 return Send(
                     InsertCommand + " ",
                     document => _pendingInsert = new PendingWrite(write.RequestId, write.RackId.Trim(), write.Name, write.Design, write.System, KeyOf(document),
-                        new List<RackViewAddress>(write.InsertViews)),
+                        new List<RackViewAddress>(write.InsertViews), BomItems: write.BomItems),
                     () => _pendingInsert = null);
             }
 
             return Send(
                 WriteCommand + " ",
                 document => _pendingWrite = new PendingWrite(write.RequestId, write.RackId.Trim(), write.Name, write.Design, write.System, KeyOf(document),
-                    Properties: write.Properties), // T4 va
+                    Properties: write.Properties, BomItems: write.BomItems), // T4 va; I-77-L02
                 () => _pendingWrite = null);
         }
 

@@ -30,6 +30,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The BOM of the draft of the editor of the window of that rack, when it has changes not written; null otherwise.</summary>
         BillOfMaterials DraftBomOf(SessionId session, string rackId);
 
+        /// <summary>Why the draft of that rack has no BOM when one of its calculated items cannot be counted (I-77); null otherwise.</summary>
+        string DraftBomProblem(SessionId session, string rackId);
+
         /// <summary>The rack has a draft with changes not written in an editor of the window (cheap: no BOM is computed).</summary>
         bool HasUnwrittenDraft(SessionId session, string rackId);
 
@@ -73,8 +76,10 @@ namespace RackCad.UI.VentanaRackCad
     {
         private bool _isExpanded;
 
-        public RackBomComponentItem(string category, string description, string length, string quantity, IReadOnlyList<RackBomPieceItem> pieces, int position, bool expanded)
+        public RackBomComponentItem(string category, string description, string length, string quantity, IReadOnlyList<RackBomPieceItem> pieces, int position, bool expanded,
+            string calculated = null)
         {
+            Calculated = calculated ?? string.Empty;
             Category = category;
             Description = description;
             Length = length;
@@ -91,6 +96,9 @@ namespace RackCad.UI.VentanaRackCad
         public string Length { get; }
 
         public string Quantity { get; }
+
+        /// <summary>How many of them a formula of the rack gives (I-77, ADR-0063, P-6); empty when the rack draws them all.</summary>
+        public string Calculated { get; }
 
         public IReadOnlyList<RackBomPieceItem> Pieces { get; }
 
@@ -125,8 +133,9 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isExpanded;
 
         public RackBomTotalItem(string key, string category, string description, bool joinsDescriptions, string joinNote, string length, string quantity,
-            string racks, string from, IReadOnlyList<RackBomPieceItem> pieces, int position, bool expanded)
+            string racks, string from, IReadOnlyList<RackBomPieceItem> pieces, int position, bool expanded, string calculated = null)
         {
+            Calculated = calculated ?? string.Empty;
             Key = key;
             Category = category;
             Description = description;
@@ -155,6 +164,9 @@ namespace RackCad.UI.VentanaRackCad
         public string Length { get; }
 
         public string Quantity { get; }
+
+        /// <summary>How many of them the formulas of the racks give (I-77, ADR-0063, P-6); empty when the racks draw them all.</summary>
+        public string Calculated { get; }
 
         /// <summary>The racks it comes from (the column «Racks»).</summary>
         public string Racks { get; }
@@ -1410,7 +1422,11 @@ namespace RackCad.UI.VentanaRackCad
             if (rack != null && _showDraft)
             {
                 draft = DraftOfSelected();
-                if (draft == null) _showDraft = false;
+                if (draft == null)
+                {
+                    _showDraft = false;
+                    if (_session.HasValue && _host.DraftBomProblem(_session.Value, rack.RackId) is { } problem) Say("El borrador no tiene BOM. " + problem, true); // I-77
+                }
             }
 
             _inspectedFromDraft = draft != null;
@@ -1430,7 +1446,7 @@ namespace RackCad.UI.VentanaRackCad
                         var pieces = component.Pieces.Select(p => new RackBomPieceItem(p.Category, p.Description, p.ProfileId, L(p.Length), N(p.Quantity),
                             N((long)p.Quantity * component.Quantity))).ToList();
                         var item = new RackBomComponentItem(component.Category, component.Description, component.Length > 0 ? L(component.Length) + " in" : string.Empty,
-                            "× " + N(component.Quantity), pieces, position, _expandedComponents.Contains(key));
+                            "× " + N(component.Quantity), pieces, position, _expandedComponents.Contains(key), CalculatedText(component));
                         item.Toggled += OnComponentToggled;
                         components.Add(item);
                     }
@@ -1445,6 +1461,10 @@ namespace RackCad.UI.VentanaRackCad
             _flatLines = lines;
             RaiseInspector();
         }
+
+        // I-77 (ADR-0063, P-6): what a formula counts is told apart from what the rack draws.
+        private static string CalculatedText(BomComponent component)
+            => component.Calculated <= 0 ? null : component.Calculated >= component.Quantity ? "calculada con una fórmula" : N(component.Calculated) + " calculadas con una fórmula";
 
         // The unfolded components are kept per rack and per source, so changing «Escrito en el dibujo» / «Borrador del editor» keeps each.
         private string ComponentKey(string rackId, int position) => rackId + (ShowsDraft ? ":b:" : ":d:") + position.ToString(CultureInfo.InvariantCulture);
@@ -1495,7 +1515,7 @@ namespace RackCad.UI.VentanaRackCad
                     var pieces = component.Pieces.Select(p => new RackBomPieceItem(p.Category, p.Description, p.ProfileId, L(p.Length), N(p.Quantity),
                         N((long)p.Quantity * component.Quantity))).ToList();
                     var item = new RackBomTotalItem(key, component.Category, component.Description, joins, joinNote, L(component.Length), N(component.Quantity),
-                        string.Join(", ", names), "Sale de: " + from, pieces, i + 1, _expandedTotal.Contains(key));
+                        string.Join(", ", names), "Sale de: " + from, pieces, i + 1, _expandedTotal.Contains(key), CalculatedText(component));
                     item.Toggled += OnTotalToggled;
                     items.Add(item);
                 }

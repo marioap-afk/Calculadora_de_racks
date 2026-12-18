@@ -10,13 +10,17 @@ namespace RackCad.Application.Systems.Shared
     // Local to AUTH-13: no store policy, serializers, or public persistence contracts are changed.
     internal static partial class AuthoredRawReader
     {
-        private static readonly JsonSerializerOptions Options = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            Converters = { new JsonStringEnumConverter() }
-        };
+        private static readonly JsonSerializerOptions Options = CreateOptions();
 
-        internal static (string Name, JsonElement Payload) Read(RackAuthoredSibling sibling, string rackId, string kind)
+        private static JsonSerializerOptions CreateOptions()
+        {
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, Converters = { new JsonStringEnumConverter() } };
+            PersistedBoundExpressionJson.AddConverter(options); // ADR-0064: a field of a Dinámico may be governed by a formula
+            return options;
+        }
+
+        /// <summary>The name, the payload and, in a Dinámico, a Push Back or a Cantilever that has them, the calculated items of its BOM (I-77-L02).</summary>
+        internal static (string Name, JsonElement Payload, JsonElement Items) Read(RackAuthoredSibling sibling, string rackId, string kind)
         {
             if (sibling == null || string.IsNullOrWhiteSpace(sibling.SourceIdentity))
                 throw Invalid("source", "missing sibling or source identity");
@@ -56,9 +60,9 @@ namespace RackCad.Application.Systems.Shared
             if (!wrapper)
             {
                 if (kind != RackEmbedDocument.KindCabecera) throw Invalid("project.Kind", "missing wrapper");
-                // A bare header has no slot to agree with: its own construction decides (ADR-0053).
+                // A bare header has no slot to agree with: its own construction decides (ADR-0053). It is of before the links (ADR-0064).
                 RackFrameProjectDocument(root, "Header", StructuralCabecera.Allowed);
-                return (name, root.Clone());
+                return (name, root.Clone(), default);
             }
             var expected = kind switch
             {
@@ -77,6 +81,7 @@ namespace RackCad.Application.Systems.Shared
             };
             JsonElement payload = default;
             JsonElement structuralPayload = default;
+            JsonElement items = default;
             // ADR-0054: the cabeceras nested in a Dinámico or a Push Back may be structural only when the WRAPPER
             // is on the structural line. The wrapper's version is the one an earlier build validates.
             var nested = StructuralCabecera.Forbidden;
@@ -105,6 +110,12 @@ namespace RackCad.Application.Systems.Shared
                     continue;
                 }
                 if (key == slot) { payload = v; continue; }
+                if (key == "BOMITEMS" && kind != RackEmbedDocument.KindCabecera)
+                {
+                    Array(v, path, BomItem);
+                    items = v.Clone();
+                    continue;
+                }
                 if (key is "HEADER" or "DYNAMICSYSTEM" or "SELECTIVERACK" or "FLOWBED" or "LARGUERO" or "PUSHBACK" or "CANTILEVER")
                 {
                     if (v.ValueKind != JsonValueKind.Null) throw Invalid(path, "ambiguous inactive payload");
@@ -114,7 +125,7 @@ namespace RackCad.Application.Systems.Shared
             }
             switch (kind)
             {
-                case RackEmbedDocument.KindDynamic: DynamicRackSystemDocument(payload, slot, nested); break;
+                case RackEmbedDocument.KindDynamic: DynamicRackSystemDocument(payload, slot, nested, links: true); break;
                 case RackEmbedDocument.KindPushBack: PushBackDesignDocument(payload, slot, nested); break;
                 case RackEmbedDocument.KindCantilever:
                     CantileverLineDocument(payload, slot);
@@ -125,15 +136,15 @@ namespace RackCad.Application.Systems.Shared
                     if (structuralPayload.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
                     {
                         // Slot and field must agree: the Header slot never carries a structural cabecera.
-                        RackFrameProjectDocument(payload, slot, StructuralCabecera.Forbidden);
+                        RackFrameProjectDocument(payload, slot, StructuralCabecera.Forbidden, links: true);
                         break;
                     }
                     if (payload.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
                         throw Invalid("project", "header and structural header together");
-                    RackFrameProjectDocument(structuralPayload, "StructuralHeader", StructuralCabecera.Required);
-                    return (name, structuralPayload.Clone());
+                    RackFrameProjectDocument(structuralPayload, "StructuralHeader", StructuralCabecera.Required, links: true);
+                    return (name, structuralPayload.Clone(), default);
             }
-            return (name, payload.Clone());
+            return (name, payload.Clone(), items);
         }
 
         internal static T Decode<T>(JsonElement payload) => payload.Deserialize<T>(Options);
@@ -164,7 +175,7 @@ namespace RackCad.Application.Systems.Shared
             if (value.ValueKind != JsonValueKind.String)
                 throw Invalid(path, "unrecognized schema");
             var version = value.GetString().Trim();
-            if (!(version == "1.0" || (wrapper && (version == "2.0" || version == StructuralSystemSchema.Version))))
+            if (!(version == "1.0" || (wrapper && (version == "2.0" || version == StructuralSystemSchema.Version || version == LinkedSystemSchema.Version))))
                 throw Invalid(path, "unrecognized schema");
         }
         private static void Nullable(JsonElement value, string path, Action<JsonElement, string> check)

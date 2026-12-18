@@ -45,6 +45,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>Unknown reference kind, unreadable <see cref="VariableId"/>, or an absent payload.</summary>
         FatalMalformedReference = 5,
+
+        /// <summary>
+        /// The rack does not have the ONE element the value applies to: none, several, unknown pieces, or no products to tell (I-74 Lote
+        /// 03, Proposal V3 §5). Never offered for repair: taking the link out would not say which element was meant.
+        /// </summary>
+        FatalUnusableTarget = 9,
     }
 
     /// <summary>
@@ -117,6 +123,12 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The visible reason. Null when healthy.</summary>
         internal string Detail { get; }
 
+        /// <summary>
+        /// Why the property has no value, in the words of the page «Variables»: it follows the name of the field, where <see cref="Detail"/> has
+        /// the code of the diagnostic. Null when the outcome is another one.
+        /// </summary>
+        internal string Words { get; private init; }
+
         /// <summary>Which malformed shape it was, when the outcome is the malformed one.</summary>
         internal MalformedReferenceReason Malformed { get; }
 
@@ -137,7 +149,8 @@ namespace RackCad.Application.ProjectVariables
         internal bool IsFatal
             => Outcome == BindingInspectionOutcome.FatalIncompatibleTarget ||
                Outcome == BindingInspectionOutcome.FatalUnknownProperty ||
-               Outcome == BindingInspectionOutcome.FatalMalformedReference;
+               Outcome == BindingInspectionOutcome.FatalMalformedReference ||
+               Outcome == BindingInspectionOutcome.FatalUnusableTarget;
 
         internal static BindingInspection Healthy(
             string token, PropertyId propertyId, VariableId variableId, VariableTargetSnapshot target,
@@ -160,9 +173,10 @@ namespace RackCad.Application.ProjectVariables
             PropertyId propertyId,
             RepairDecisionReason reason,
             IReadOnlyList<SymbolId> reads,
-            string detail)
+            string detail,
+            string words = null)
             => new BindingInspection(outcome, token, propertyId, null, default, null, detail,
-                repairReason: reason, readSymbols: reads);
+                repairReason: reason, readSymbols: reads) { Words = words };
 
         internal static BindingInspection Incompatible(
             string token, PropertyId propertyId, VariableId variableId, VariableTargetSnapshot target, string detail)
@@ -172,6 +186,10 @@ namespace RackCad.Application.ProjectVariables
         internal static BindingInspection UnknownProperty(string token, PropertyId propertyId, string detail)
             => new BindingInspection(
                 BindingInspectionOutcome.FatalUnknownProperty, token, propertyId, null, default, null, detail);
+
+        internal static BindingInspection UnusableTarget(string token, PropertyId propertyId, string rawVariableId, string detail)
+            => new BindingInspection(
+                BindingInspectionOutcome.FatalUnusableTarget, token, propertyId, rawVariableId, default, null, detail);
 
         internal static BindingInspection MalformedReference(
             string token,
@@ -226,10 +244,25 @@ namespace RackCad.Application.ProjectVariables
             LinkedPropertyDescriptorSet descriptors,
             UsableProjectVariablesRegistry registry,
             RegistryEvaluation evaluation)
+            => InspectBinding(
+                rawPropertyToken, rawReference, null, new SelectiveLinkedContext(descriptors, null), registry, evaluation);
+
+        /// <summary>
+        /// The inspection with the document that carries the binding and the context of the decision (I-74 Lote 03, Proposal V3 §2.3). The
+        /// target is looked at before the source: without the one element the value applies to, the rack is not repairable whatever its source
+        /// says. A null <paramref name="authored"/> leaves a row of a family with no target to find.
+        /// </summary>
+        internal static BindingInspection InspectBinding(
+            string rawPropertyToken,
+            SelectivePropertyValueDocument rawReference,
+            SelectivePalletDesignDocument authored,
+            SelectiveLinkedContext context,
+            UsableProjectVariablesRegistry registry,
+            RegistryEvaluation evaluation)
         {
-            if (descriptors == null)
+            if (context == null)
             {
-                throw new ArgumentNullException(nameof(descriptors));
+                throw new ArgumentNullException(nameof(context));
             }
 
             if (registry == null)
@@ -238,7 +271,7 @@ namespace RackCad.Application.ProjectVariables
             }
 
             if (!PropertyId.TryParse(rawPropertyToken, out var propertyId) ||
-                !descriptors.TryGetDescriptor(propertyId, out var descriptor))
+                !context.Properties.TryGetDescriptor(propertyId, out var descriptor))
             {
                 return BindingInspection.UnknownProperty(
                     rawPropertyToken,
@@ -247,6 +280,28 @@ namespace RackCad.Application.ProjectVariables
                     (rawPropertyToken ?? "<null>") + "').");
             }
 
+            var location = SelectiveLinkedValues.Locate(descriptor, authored, context);
+            if (location.State != SelectiveLinkedTargetState.Present)
+            {
+                return BindingInspection.UnusableTarget(
+                    rawPropertyToken, propertyId, rawReference?.VariableId, "propiedad '" + propertyId + "': " + location.Problem + ".");
+            }
+
+            return InspectSource(rawPropertyToken, propertyId, descriptor, rawReference, registry, evaluation);
+        }
+
+        /// <summary>
+        /// What the source of a link gives, once its property and its element are known (I-74 Lote 15, ADR-0064): the same rules for every
+        /// system, which only need what the row declares (its type and its domain).
+        /// </summary>
+        internal static BindingInspection InspectSource(
+            string rawPropertyToken,
+            PropertyId propertyId,
+            LinkedPropertyRow descriptor,
+            SelectivePropertyValueDocument rawReference,
+            UsableProjectVariablesRegistry registry,
+            RegistryEvaluation evaluation)
+        {
             if (rawReference == null)
             {
                 return BindingInspection.MalformedReference(
@@ -258,6 +313,19 @@ namespace RackCad.Application.ProjectVariables
                     MalformedReferenceReason.UnknownKind);
             }
 
+            // A choice is governed only by a variable of its list by its name (Lote 07, ADR-0059 §4): a stored formula on one is not a link this
+            // version makes, and it is refused as a class of link it does not know, the rack untouched. A yes/no takes a condition since the
+            // Lote 22 (ADR-0067 §5).
+            if (string.Equals(rawReference.Kind, SelectivePropertyValueDocument.ExpressionKind, StringComparison.Ordinal)
+                && descriptor.Domain == LinkedPropertyDomain.Choice)
+            {
+                return BindingInspection.MalformedReference(
+                    rawPropertyToken,
+                    propertyId,
+                    rawReference.VariableId,
+                    "propiedad '" + propertyId + "': una eleccion solo se vincula a una variable de su lista, nunca a una formula.",
+                    MalformedReferenceReason.UnknownKind);
+            }
 
             if (string.Equals(rawReference.Kind, SelectivePropertyValueDocument.ExpressionKind, StringComparison.Ordinal))
             {
@@ -318,10 +386,11 @@ namespace RackCad.Application.ProjectVariables
                     RepairDecisionReason.Upstream(new[] { new KeyValuePair<SymbolId, RegistrySymbolResult>(symbol, variableResult) }),
                     new[] { symbol },
                     "propiedad '" + propertyId + "': la variable referida fallo: " +
-                    string.Join(", ", variableResult.RootCauses.Select(root => root.Code.ToString())) + ".");
+                    string.Join(", ", variableResult.RootCauses.Select(root => root.Code.ToString())) + ".",
+                    "su variable no se puede calcular: " + Causes(variableResult.RootCauses) + ".");
             }
 
-            if (!AcceptsDomain(variableResult.Value))
+            if (!LinkedPropertyDomains.Accepts(descriptor.Domain, variableResult.Value))
             {
                 return BindingInspection.Semantic(
                     BindingInspectionOutcome.RepairableDomain,
@@ -329,7 +398,7 @@ namespace RackCad.Application.ProjectVariables
                     propertyId,
                     RepairDecisionReason.Domain(),
                     new[] { symbol },
-                    "propiedad '" + propertyId + "': el valor queda fuera de dominio.");
+                    "propiedad '" + propertyId + "': el valor queda fuera de dominio: " + LinkedPropertyDomains.Requirement(descriptor.Domain));
             }
 
             return BindingInspection.Healthy(rawPropertyToken, propertyId, variableId, target, variableResult.Value, new[] { symbol });
@@ -339,7 +408,7 @@ namespace RackCad.Application.ProjectVariables
             string token,
             PropertyId propertyId,
             SelectivePropertyValueDocument source,
-            SelectiveLinkedPropertyDescriptor descriptor,
+            LinkedPropertyRow descriptor,
             UsableProjectVariablesRegistry registry,
             RegistryEvaluation evaluation)
         {
@@ -376,7 +445,7 @@ namespace RackCad.Application.ProjectVariables
                     RepairDecisionReason.MissingTarget(missing), reads);
             }
 
-            var incompatible = targets.FirstOrDefault(target => target.VariableType != descriptor.VariableType);
+            var incompatible = targets.FirstOrDefault(target => !VariableTypes.EntersFormulaOf(descriptor.VariableType, target.VariableType)); // ADR-0060 §1
             if (incompatible != null)
             {
                 return BindingInspection.Incompatible(
@@ -384,7 +453,10 @@ namespace RackCad.Application.ProjectVariables
                     "propiedad '" + propertyId + "': una variable referida tiene tipo incompatible.");
             }
 
-            var staticFailures = StaticFailures(source.Expression, evaluation.Context.Functions);
+            // A yes/no has a condition and the others a number (ADR-0067 §5): what is written is checked, so only a file edited by hand fails here.
+            var wanted = LinkedPropertyDomains.ResultKindOf(descriptor.Domain);
+            var givesIt = ExpressionResultKinds.Gives(source.Expression, evaluation.Context.Symbols, wanted);
+            var staticFailures = StaticFailures(source.Expression, evaluation.Context.Functions, givesIt);
             if (staticFailures.Count > 0)
             {
                 return BindingInspection.Semantic(
@@ -394,7 +466,8 @@ namespace RackCad.Application.ProjectVariables
                     RepairDecisionReason.Intrinsic(staticFailures),
                     reads,
                     "propiedad '" + propertyId + "': la expresion tiene un fallo propio: " +
-                    string.Join(", ", staticFailures) + ".");
+                    string.Join(", ", staticFailures) + ".",
+                    givesIt ? null : wanted == ExpressionResultKind.Condition ? "su fórmula no da Sí o No." : "su fórmula no da un número.");
             }
 
             var failedReads = new List<KeyValuePair<SymbolId, RegistrySymbolResult>>();
@@ -421,7 +494,8 @@ namespace RackCad.Application.ProjectVariables
                     RepairDecisionReason.Upstream(failedReads),
                     reads,
                     "propiedad '" + propertyId + "': una variable leida fallo: " + string.Join(", ",
-                        failedReads.SelectMany(read => read.Value.RootCauses).Select(root => root.Code.ToString()).Distinct()) + ".");
+                        failedReads.SelectMany(read => read.Value.RootCauses).Select(root => root.Code.ToString()).Distinct()) + ".",
+                    "su fórmula usa una variable que no se puede calcular: " + Causes(failedReads.SelectMany(read => read.Value.RootCauses)) + ".");
             }
 
             var numeric = ExpressionEvaluator.Evaluate(source.Expression, evaluation.Context, inputs);
@@ -435,10 +509,11 @@ namespace RackCad.Application.ProjectVariables
                         IntrinsicDiagnosticSignature.ForCode(item.Code))),
                     reads,
                     "propiedad '" + propertyId + "': la expresion tiene un fallo numerico: " +
-                    string.Join(", ", numeric.Diagnostics.Select(item => item.Code.ToString())) + ".");
+                    string.Join(", ", numeric.Diagnostics.Select(item => item.Code.ToString())) + ".",
+                    "su fórmula no da un número: " + InWords(numeric.Diagnostics.Select(item => item.Code)) + ".");
             }
 
-            if (!AcceptsDomain(numeric.Value))
+            if (!LinkedPropertyDomains.Accepts(descriptor.Domain, numeric.Value))
             {
                 return BindingInspection.Semantic(
                     BindingInspectionOutcome.RepairableDomain,
@@ -446,15 +521,20 @@ namespace RackCad.Application.ProjectVariables
                     propertyId,
                     RepairDecisionReason.Domain(),
                     reads,
-                    "propiedad '" + propertyId + "': el valor queda fuera de dominio.");
+                    "propiedad '" + propertyId + "': el valor queda fuera de dominio: " + LinkedPropertyDomains.Requirement(descriptor.Domain));
             }
 
             return BindingInspection.Healthy(token, propertyId, default, null, numeric.Value, reads);
         }
 
-        private static IReadOnlyList<IntrinsicDiagnosticSignature> StaticFailures(BoundExpression expression, FunctionRegistry functions)
+        private static IReadOnlyList<IntrinsicDiagnosticSignature> StaticFailures(BoundExpression expression, FunctionRegistry functions, bool givesItsKind)
         {
             var failures = new SortedSet<IntrinsicDiagnosticSignature>();
+            if (!givesItsKind)
+            {
+                failures.Add(IntrinsicDiagnosticSignature.ForCode(ExpressionDiagnosticCode.ResultKindMismatch));
+            }
+
             var pending = new Stack<BoundExpression>();
             pending.Push(expression);
             while (pending.Count > 0)
@@ -490,6 +570,12 @@ namespace RackCad.Application.ProjectVariables
             return new ReadOnlyCollection<IntrinsicDiagnosticSignature>(failures.ToArray());
         }
 
-        private static bool AcceptsDomain(double value) => value > 0.0;
+        // Why a variable has no value, in the words of the page «Variables» and not with the code of its diagnostic.
+        private static string Causes(IEnumerable<RootSignature> roots)
+            => InWords(roots.Select(root => root.Code));
+
+        private static string InWords(IEnumerable<ExpressionDiagnosticCode> codes)
+            => string.Join("; ", codes.Select(code => ProjectVariableDiagnosticText.Describe(new[] { code }, null, null).TrimEnd('.')).Distinct()
+                .Select(text => char.ToLowerInvariant(text[0]) + text.Substring(1)));
     }
 }

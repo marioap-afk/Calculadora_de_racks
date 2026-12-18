@@ -611,8 +611,12 @@
                                                                 </TextBlock>
                                                                 <TextBlock Grid.Column="1" Text="{Binding Category}" FontWeight="SemiBold" TextWrapping="Wrap"
                                                                            Foreground="{DynamicResource ShellTextPrimaryBrush}" />
-                                                                <TextBlock Grid.Column="2" Text="{Binding Description}" TextWrapping="Wrap" Margin="4,0"
-                                                                           Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                                                <!-- I-77 (ADR-0063, P-6): what a formula counts says so under its name. -->
+                                                                <StackPanel Grid.Column="2" Margin="4,0">
+                                                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                                                    <TextBlock Text="{Binding Calculated}" Style="{StaticResource OptionalText}" FontSize="11" FontStyle="Italic"
+                                                                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                                                </StackPanel>
                                                                 <TextBlock Grid.Column="3" Text="{Binding Length}" TextAlignment="Right" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                                                 <TextBlock Grid.Column="4" Text="{Binding Quantity}" TextAlignment="Right" FontWeight="SemiBold"
                                                                            Foreground="{DynamicResource ShellTextPrimaryBrush}" />
@@ -742,6 +746,8 @@
                                                             Visibility="{Binding JoinsDescriptions, Converter={StaticResource FlagToVisibility}}">
                                                         <TextBlock Text="varias descripciones" FontSize="11" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                                     </Border>
+                                                    <TextBlock Text="{Binding Calculated}" Style="{StaticResource OptionalText}" FontSize="11" FontStyle="Italic" Margin="6,0,0,0"
+                                                               VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                                 </WrapPanel>
                                                 <TextBlock Grid.Column="3" Text="{Binding Length}" TextAlignment="Right" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                                 <TextBlock Grid.Column="4" Text="{Binding Quantity}" TextAlignment="Right" FontWeight="SemiBold"

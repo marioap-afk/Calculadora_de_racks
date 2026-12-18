@@ -198,7 +198,7 @@ namespace RackCad.Plugin
 
             public string Label => _handler.BomLabel;
 
-            public string BlockedReason(RackEmbedDocument embed) => _handler.OutputBlockedReason(embed, _catalog);
+            public string BlockedReason(RackEmbedDocument embed, ProjectVariablesDocument variables) => _handler.OutputBlockedReason(embed, _catalog, variables);
 
             public BomBuildResult Build(RackEmbedDocument embed, ProjectVariablesDocument variables) => _handler.BuildBom(embed, _catalog, variables);
         }

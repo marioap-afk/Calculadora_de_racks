@@ -32,6 +32,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnFieldLostFocus(object sender, RoutedEventArgs e) => Commit(sender);
 
+        private void OnLinkedFieldFailed(object sender, Exception ex) => _viewModel.Fail(ex);
+
         private void Commit(object sender) => Contained(() =>
         {
             if ((sender as FrameworkElement)?.DataContext is DynamicFieldItem field) field.Commit();

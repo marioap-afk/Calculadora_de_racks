@@ -73,7 +73,9 @@ namespace RackCad.Tests
             Assert.All(separators, s =>
             {
                 Assert.False(string.IsNullOrWhiteSpace(s.BlockName));      // FRONTAL separator block resolved
-                Assert.Equal(48.0, s.DynamicParameters["LONGITUD"], 4);    // LONGITUD = the module length (48"), as shown in the preview
+                // LONGITUD = the clear span between the posts (Owner, 2026-12-14). Four deep is cabecera, separator, separator,
+                // cabecera: each separator meets the reinforced derived post, one profile (3") short of its 48" module.
+                Assert.Equal(45.0, s.DynamicParameters["LONGITUD"], 4);
                 Assert.Equal(TestCatalogIds.Views.Front, s.View);
             });
         }

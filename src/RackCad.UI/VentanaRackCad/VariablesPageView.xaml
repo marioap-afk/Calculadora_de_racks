@@ -153,6 +153,34 @@
                                             <Button x:Name="NewVariableButton" Content="Nueva variable" Margin="0,8,0,4" Padding="10,3"
                                                     Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
                                                     AutomationProperties.Name="Nueva variable" Click="OnNewVariableClick" />
+                                            <!-- I-74 Lote 06 (ADR-0058): a variable that is Sí or No, for the boxes of the Selectivo. -->
+                                            <Button x:Name="NewYesNoVariableButton" Content="Nueva variable Sí/No" Margin="8,8,0,4" Padding="10,3"
+                                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
+                                                    AutomationProperties.Name="Nueva variable Sí/No" Click="OnNewYesNoVariableClick" />
+                                            <!-- I-74 Lote 08 (ADR-0060): a variable of number, with no unit, for a scale or a count. -->
+                                            <Button x:Name="NewNumberVariableButton" Content="Nueva variable de número" Margin="8,8,0,4" Padding="10,3"
+                                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
+                                                    AutomationProperties.Name="Nueva variable de número" Click="OnNewNumberVariableClick" />
+                                            <!-- I-74 Lote 19 (ADR-0065): a variable that is a text, for the custom properties of the racks and of the project. -->
+                                            <Button x:Name="NewTextVariableButton" Content="Nueva variable de texto" Margin="8,8,0,4" Padding="10,3"
+                                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
+                                                    AutomationProperties.Name="Nueva variable de texto" Click="OnNewTextVariableClick" />
+                                            <!-- I-74 Lote 07 (ADR-0059): a variable that is an option of a list, for the lists of the Selectivo; the list is chosen in its menu. -->
+                                            <Button x:Name="NewChoiceVariableButton" Content="Nueva variable de lista ▾" Margin="8,8,0,4" Padding="10,3"
+                                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
+                                                    AutomationProperties.Name="Nueva variable de lista" Click="OnNewChoiceVariableClick">
+                                                <Button.ContextMenu>
+                                                    <ContextMenu x:Name="ChoiceKindsMenu" AutomationProperties.Name="Listas">
+                                                        <ContextMenu.ItemContainerStyle>
+                                                            <Style TargetType="MenuItem">
+                                                                <Setter Property="Header" Value="{Binding Name}" />
+                                                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                                                <EventSetter Event="Click" Handler="OnChoiceKindClick" />
+                                                            </Style>
+                                                        </ContextMenu.ItemContainerStyle>
+                                                    </ContextMenu>
+                                                </Button.ContextMenu>
+                                            </Button>
                                         </WrapPanel>
                                         <Grid Margin="0,4,0,0">
                                             <Grid.ColumnDefinitions>
@@ -315,6 +343,8 @@
                                                            Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                                 <TextBlock Text="{Binding InspectorTag}" FontStyle="Italic" Margin="0,2,0,4" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             </WrapPanel>
+                                            <!-- I-74 Lote 13 (ADR-0059 §1): the type of the variable, «Lista: Cotas» for one of a list. -->
+                                            <TextBlock x:Name="TypeText" Text="{Binding InspectorTypeText}" Margin="0,0,0,6" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             <Border Style="{StaticResource Alert}" Visibility="{Binding IsSelectedRemoved, Converter={StaticResource FlagToVisibility}}">
                                                 <StackPanel>
                                                     <TextBlock x:Name="RemovedText" Text="{Binding RemovedText}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
@@ -328,22 +358,46 @@
                                                      Text="{Binding InspectorName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                      KeyDown="OnNameKeyDown" LostFocus="OnNameLostFocus" />
                                             <TextBlock x:Name="NameError" Text="{Binding InspectorNameError}" Style="{StaticResource ErrorText}" />
-                                            <TextBlock Text="Valor o fórmula" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                            <!-- A Sí/No is chosen with its box, or its condition is written below (I-74 Lote 22, ADR-0067); a length is written. -->
+                                            <StackPanel x:Name="YesNoPanel" Visibility="{Binding InspectorIsYesNo, Converter={StaticResource FlagToVisibility}}">
+                                                <TextBlock Text="Variable Sí/No" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                                <CheckBox x:Name="YesNoBox" Content="Sí" Margin="0,4,0,0" IsChecked="{Binding InspectorYesNo, Mode=TwoWay}"
+                                                          IsEnabled="{Binding InspectorYesNoEditable}" AutomationProperties.Name="Valor Sí de la variable" />
+                                                <TextBlock x:Name="YesNoHint" Style="{StaticResource HintText}" Text="{Binding InspectorYesNoHint}" />
+                                            </StackPanel>
+                                            <!-- I-74 Lote 07: a variable of a list is chosen in its list. -->
+                                            <StackPanel x:Name="ChoicePanel" Visibility="{Binding InspectorIsChoice, Converter={StaticResource FlagToVisibility}}">
+                                                <TextBlock Text="Opción" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                                <ComboBox x:Name="ChoiceBox" Margin="0,4,0,0" ItemsSource="{Binding InspectorChoiceOptions}"
+                                                          DisplayMemberPath="Label" SelectedValuePath="Text" SelectedValue="{Binding InspectorChoice, Mode=TwoWay}"
+                                                          IsEnabled="{Binding InspectorEditable}" AutomationProperties.Name="Opción de la variable">
+                                                    <!-- The list of profiles has about a thousand (I-74 Lote 20): only the ones that show are made. -->
+                                                    <ComboBox.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <VirtualizingStackPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ComboBox.ItemsPanel>
+                                                </ComboBox>
+                                                <TextBlock Style="{StaticResource HintText}"
+                                                           Text="Va al borrador al elegirla: con la lista cerrada, escribe el principio de la opción para ir a ella. Gobierna las listas de los racks que la nombran, y no entra en las fórmulas." />
+                                            </StackPanel>
+                                            <StackPanel x:Name="DefinitionPanel" Visibility="{Binding InspectorIsWritten, Converter={StaticResource FlagToVisibility}}">
+                                            <TextBlock x:Name="DefinitionLabel" Text="{Binding InspectorDefinitionLabel}" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             <DockPanel Margin="0,2,0,0">
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding InspectorUnit}" Margin="6,0,0,0" VerticalAlignment="Center"
                                                            Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                                 <TextBox x:Name="DefinitionBox" Padding="4,3" IsReadOnly="{Binding InspectorReadOnly}"
-                                                         AutomationProperties.Name="Valor o fórmula de la variable"
+                                                         AutomationProperties.Name="{Binding InspectorDefinitionAccessibleText}"
                                                          Text="{Binding InspectorDefinition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          KeyDown="OnDefinitionKeyDown" LostFocus="OnDefinitionLostFocus" />
                                             </DockPanel>
+                                            <TextBlock x:Name="DefinitionHint" Style="{StaticResource HintText}" Text="{Binding InspectorDefinitionHint}" />
+                                            </StackPanel>
                                             <TextBlock x:Name="DefinitionError" Text="{Binding InspectorDefinitionError}" Style="{StaticResource ErrorText}" />
-                                            <TextBlock Style="{StaticResource HintText}"
-                                                       Text="Un número en pulgadas, o «=» y una fórmula. Lo escrito va al borrador al salir del campo o con Enter." />
                                             <TextBlock Text="Valor" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             <TextBlock x:Name="ValueText" Text="{Binding InspectorValueText}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                             <TextBlock Text="{Binding InspectorValueHint}" Style="{StaticResource HintText}" />
-                                            <TextBlock Text="Racks que la usan" Style="{StaticResource GroupTitle}" />
+                                            <TextBlock x:Name="ConsumersTitleText" Text="{Binding ConsumersTitle}" Style="{StaticResource GroupTitle}" />
                                             <ItemsControl x:Name="ConsumersList" ItemsSource="{Binding Consumers}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type local:VariableConsumerItem}">
@@ -357,6 +411,8 @@
                                             </ItemsControl>
                                             <TextBlock x:Name="NoConsumersText" Text="{Binding NoConsumersText}" Style="{StaticResource HintText}"
                                                        Visibility="{Binding HasNoConsumers, Converter={StaticResource FlagToVisibility}}" />
+                                            <TextBlock x:Name="ProjectUseText" Text="{Binding ProjectUseText}" Style="{StaticResource OptionalText}"
+                                                       Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                             <TextBlock Text="Fórmulas que la usan" Style="{StaticResource GroupTitle}"
                                                        Visibility="{Binding HasDependents, Converter={StaticResource FlagToVisibility}}" />
                                             <TextBlock x:Name="DependentsText" Text="{Binding DependentsText}" Style="{StaticResource OptionalText}"

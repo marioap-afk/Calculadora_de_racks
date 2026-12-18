@@ -1,6 +1,8 @@
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
+using RackCad.Application.CustomProperties;
 using RackCad.Application.Diagnostics;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.VentanaRackCad;
 
 namespace RackCad.Plugin
@@ -17,8 +19,14 @@ namespace RackCad.Plugin
         internal static RackPropertiesRead Read(Document document, ObjectId definitionId)
         {
             var read = CustomPropertiesExecutor.ReadRack(document, definitionId);
-            return RackPropertiesRules.Read(read.HasRack ? read.Authority : null);
+            return RackPropertiesRules.Read(read.HasRack ? read.Authority : null) with
+            {
+                Texts = TextsOf(document), // I-74 Lote 19: the list «Variable» of each property
+            };
         }
+
+        // I-74 Lote 19 (ADR-0065): the text variables of the drawing NOW, read in the command that uses them; nobody else writes while it runs.
+        private static PropertyTexts TextsOf(Document document) => ProjectVariableTexts.Of(RackSelectivoCommands.ReadProjectVariables(document));
 
         /// <summary>
         /// After the redraw of «Actualizar» (only when it redrew the rack): the draft of the tab, written in every view the rack has NOW. The
@@ -44,7 +52,7 @@ namespace RackCad.Plugin
                     var fingerprint = write.Fingerprint ?? RackPropertiesRules.NewRackFingerprint(read.Authority, out error);
                     if (fingerprint != null)
                     {
-                        var result = CustomPropertiesExecutor.ExecuteRackDraft(document, read.Selection, fingerprint, write.Entries, write.UnifiedFrom);
+                        var result = CustomPropertiesExecutor.ExecuteRackDraft(document, read.Selection, fingerprint, write.Entries, write.UnifiedFrom, TextsOf(document));
                         if (!result.IsPlanned) error = result.Error;
                         else after = Read(document, blocks[0].BlockId); // what the drawing holds now (the ids the creates minted)
                     }
@@ -87,7 +95,7 @@ namespace RackCad.Plugin
                         var fingerprint = RackPropertiesRules.NewRackFingerprint(read.Authority, out error);
                         if (fingerprint != null)
                         {
-                            var result = CustomPropertiesExecutor.ExecuteRackDraft(document, read.Selection, fingerprint, write.Entries, null);
+                            var result = CustomPropertiesExecutor.ExecuteRackDraft(document, read.Selection, fingerprint, write.Entries, null, TextsOf(document));
                             if (!result.IsPlanned) error = result.Error;
                         }
                     }

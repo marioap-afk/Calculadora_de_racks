@@ -57,6 +57,21 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         bool SafetyVariantOffered(string type, string elementId) => true;
 
+        /// <summary>The fields of the family <paramref name="type"/> that accept a project variable (I-74 Lote 03); none outside the Selectivo.</summary>
+        IReadOnlyList<SelectiveLinkedFieldItem> SafetyLinkedFields(string type) => Array.Empty<SelectiveLinkedFieldItem>();
+
+        /// <summary>
+        /// The links that leave with the family <paramref name="type"/> besides those of its fields: those of its boxes of the grid (I-74 Lote 09,
+        /// ADR-0062 §5), for the question of removing it. None outside the Selectivo.
+        /// </summary>
+        IReadOnlyList<string> SafetyLinkLosses(string type) => Array.Empty<string>();
+
+        /// <summary>The family has fields by post that accept a variable (I-74 Lote 16): the inspector asks of which post.</summary>
+        bool LinksSafetyByPost(string type) => false;
+
+        /// <summary>Those fields, for the post <paramref name="post"/> (zero-based).</summary>
+        IReadOnlyList<SelectiveLinkedFieldItem> SafetyPostLinkedFields(string type, int post) => Array.Empty<SelectiveLinkedFieldItem>();
+
         /// <summary>«En todas las celdas» / «En ninguna» of a family of the cells.</summary>
         string SetCellFamilyEverywhere(string type, bool on);
 
@@ -174,14 +189,22 @@ namespace RackCad.UI.VentanaRackCad
                 SelectiveChoiceItem c => "c:" + c.Key,
                 RackCadSafetyCheckField k => "k:" + k.Key,
                 RackCadSafetyTextField t => "t:" + t.Key,
+                SelectiveLinkedFieldItem l => "l:" + l.Key,
                 _ => string.Empty,
             };
 
         private void MergeFields(bool sameFamily, IReadOnlyList<object> next, bool byParts)
         {
-            if (sameFamily && _fields.Count == next.Count && _fields.Select(KeyOf).SequenceEqual(next.Select(KeyOf), StringComparer.Ordinal))
+            var parts = _fields as ObservableCollection<object>;
+            if (sameFamily && _fields.Count == next.Count && _fields.Select(KeyOf).SequenceEqual(next.Select(KeyOf), StringComparer.Ordinal)
+                && (parts != null || !_fields.Where((field, i) => IsAnother(field, next[i])).Any()))
             {
-                for (var i = 0; i < next.Count; i++) Refresh(_fields[i], next[i]);
+                for (var i = 0; i < next.Count; i++)
+                {
+                    if (IsAnother(_fields[i], next[i])) parts[i] = next[i];
+                    else Refresh(_fields[i], next[i]);
+                }
+
                 return;
             }
 
@@ -200,7 +223,11 @@ namespace RackCad.UI.VentanaRackCad
 
                 for (var i = 0; i < next.Count; i++)
                 {
-                    if (i < live.Count && string.Equals(KeyOf(live[i]), keys[i], StringComparison.Ordinal)) Refresh(live[i], next[i]);
+                    if (i < live.Count && string.Equals(KeyOf(live[i]), keys[i], StringComparison.Ordinal))
+                    {
+                        if (IsAnother(live[i], next[i])) live[i] = next[i];
+                        else Refresh(live[i], next[i]);
+                    }
                     else live.Insert(i, next[i]);
                 }
 
@@ -218,6 +245,13 @@ namespace RackCad.UI.VentanaRackCad
             return kept.SequenceEqual(next.Where(k => current.Contains(k, StringComparer.Ordinal)), StringComparer.Ordinal);
         }
 
+        // A linkable field of the same key that its host opened again, for other elements (I-74 Lote 16): it takes the place of the one shown. And a
+        // list with another name, which a list keeps for life: the ones of a Push Back say their side when the rack has two (I-74 Lote 17).
+        private static bool IsAnother(object field, object next)
+            => next is SelectiveLinkedFieldItem ? !ReferenceEquals(field, next)
+                : field is SelectiveChoiceItem shown && next is SelectiveChoiceItem list && !string.Equals(shown.Label, list.Label, StringComparison.Ordinal);
+
+        // A linkable field is the same item in both lists, refreshed by its host: nothing to copy.
         private static void Refresh(object field, object next)
         {
             switch (field)
@@ -256,9 +290,19 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The code of «Sin variante (no se dibuja)» in the list of the variant (a list item cannot be empty).</summary>
         internal const string NoVariant = "-";
 
+        /// <summary>Why a box of a family is read only: its variable Sí/No governs it (I-74 Lote 06, ADR-0058).</summary>
+        internal const string GovernedBoxText = "La gobierna lo escrito en su campo: cámbialo ahí, o desvincúlala.";
+
+        /// <summary>Why the list of a variant is read only: a variable of its list governs it, and its field is not there (I-74 Lote 07, ADR-0059).</summary>
+        internal const string GovernedVariantText = "La gobierna su variable de lista: cámbiala en su campo, o desvincúlala.";
+
+        /// <summary>«Sin variante» while a variable gives the variant: it is never removed with a variable (I-74 Lote 07, supuesto 11; Lote 23).</summary>
+        internal const string NoVariantWhileLinkedText = "Una variable da la variante: para quitarla, primero pulsa «Desvincular», debajo de la lista.";
+
         private readonly IRackCadSafetyPanelHost _host;
         private string _family = SelectiveSafetyDefaults.BotaType;
         private string _asking;
+        private int _linkPost; // the post of the fields with a variable by post (I-74 Lote 16)
         private IReadOnlyList<RackCadSafetyRowItem> _table = Array.Empty<RackCadSafetyRowItem>();
 
         internal RackCadSafetyPanelViewModel(IRackCadSafetyPanelHost host)
@@ -435,7 +479,7 @@ namespace RackCad.UI.VentanaRackCad
                 }, null);
                 if (error == null && left)
                 {
-                    Say("El protector lateral va ahora por poste: ya no se recalcula al añadir o quitar frentes. «Volver a la regla de los extremos» lo deshace.");
+                    Say(LateralByPostText);
                 }
 
                 return error;
@@ -532,8 +576,10 @@ namespace RackCad.UI.VentanaRackCad
                 .ToList();
             var shownVariant = selection == null ? NoVariant
                 : options.FirstOrDefault(o => string.Equals(o.Value, selection.ElementId, StringComparison.OrdinalIgnoreCase))?.Value ?? selection.ElementId;
-            var variant = new SelectiveChoiceItem("variant", "Variante", options, shownVariant,
-                "Del catálogo de seguridad (seguridad.csv). Una sola variante por familia.", value => SetVariant(type, value), !edit);
+            // I-74 Lotes 07 and 23 (ADR-0059, ADR-0068): the variant has «Variable…», and its field under it; «Sin variante» asks first that it is unlinked.
+            var linkedFields = selection != null ? _host.SafetyLinkedFields(type) : Array.Empty<SelectiveLinkedFieldItem>();
+            var variant = WithVariantVariable(new SelectiveChoiceItem("variant", "Variante", options, shownVariant,
+                "Del catálogo de seguridad (seguridad.csv). Una sola variante por familia.", value => SetVariant(type, value), !edit), linkedFields);
 
             var fields = new List<object>();
             var notes = new List<string>();
@@ -650,11 +696,8 @@ namespace RackCad.UI.VentanaRackCad
                     var issue = _host.SafetyDesviadorClearance;
                     if (issue != null)
                     {
-                        var at = rows.FirstOrDefault(r => r.DeflectorKey == issue.PostIndex)?.Post ?? "P" + N(issue.PostIndex + 1);
-                        var recommended = Math.Floor(issue.Clear / 2.0) * 2.0;
-                        warning = "Nota: el claro mínimo entre niveles con desviador es de " + Num(issue.Clear) + " in en " + at + ", menor que la longitud de "
-                                  + Num(plan.Longitud) + " in. "
-                                  + (recommended > 8.0 ? "Prueba " + Num(recommended) + " in o menos, o quita ese nivel en la tabla." : "Quita ese nivel en la tabla.");
+                        var at = rows.FirstOrDefault(r => r.DeflectorKey == issue.PostIndex)?.Post ?? SelectiveDesviadorPlan.PostName(issue);
+                        warning = SelectiveDesviadorPlan.ClearanceText(issue, plan.Longitud, at);
                     }
 
                     loss.Add("Lado «" + RackCadSafetyWords.DeflectorSide(system, side, _host.SafetyFondoCount) + "» · longitud " + Num(plan.Longitud) + " in · primer nivel a "
@@ -739,11 +782,81 @@ namespace RackCad.UI.VentanaRackCad
                 notes.Add("Desmarca la casilla para quitar la defensa de ese extremo.");
             }
 
+            // I-74 Lote 03 (Proposal V3 §4.3): the linkable field goes where the literal one with its key is; with no place, at the end.
+            if (selection != null)
+            {
+                foreach (var item in linkedFields)
+                {
+                    // I-74 Lote 06 (ADR-0058): the field of a yes/no goes with its box («topeFrontal» with «frontal»), and while a variable
+                    // governs it the box shows what it says and is not changed by hand.
+                    var box = item.IsYesNo
+                        ? fields.FindIndex(field => field is RackCadSafetyCheckField check && item.Key.EndsWith(check.Key, StringComparison.OrdinalIgnoreCase))
+                        : -1;
+                    if (item.LossText != null) loss.Add(item.LossText); // «Sin variante» takes the link with it, a yes/no's too
+                    if (IsVariant(item)) continue; // in the list of the variant
+
+                    // I-74 Lotes 16 and 23: the field of a side is under its list, which has «Variable…».
+                    var list = item.IsChoice ? fields.FindIndex(field => field is SelectiveChoiceItem choice && choice.Key == PlaceOf(item)) : -1;
+                    if (list >= 0)
+                    {
+                        ((SelectiveChoiceItem)fields[list]).WithVariable(item);
+                        continue;
+                    }
+
+                    if (box >= 0)
+                    {
+                        var check = ((RackCadSafetyCheckField)fields[box]).WithVariable(item);
+                        fields[box] = item.IsGoverned ? check.Governed(GovernedBoxText) : check;
+                        continue;
+                    }
+
+                    var place = fields.FindIndex(field => field is DynamicFieldItem literal && literal.Key == PlaceOf(item));
+                    if (place < 0) fields.Add(item);
+                    else fields[place] = item;
+                }
+
+                AddPostLinks(type, posts, fields);
+                loss.AddRange(_host.SafetyLinkLosses(type)); // I-74 Lote 09: the links of its boxes leave with it too
+            }
+
             var asking = selection != null && string.Equals(_asking, type, StringComparison.Ordinal);
             Inspector.Set(type, name, Letter(type), sub, variant, selection != null, asking, "¿Quitar " + name.ToLowerInvariant() + "?",
                 "Quitar " + name.ToLowerInvariant(), loss, fields, warning, notes, pieces, actions,
-                IsSelective && Is(type, SelectiveSafetyDefaults.TopeType)); // I-73 (A-1): the fields of the tope are merged by parts
+                IsDynamic || IsSelective && !Is(type, SelectiveSafetyDefaults.ParrillaType)); // I-73 (A-1): the fields of the tope are merged by parts, and those by post (I-74 Lotes 16 and 18)
         }
+
+        // The fields with a variable by post (I-74 Lote 16): a list asks of which post, and they go under it.
+        private void AddPostLinks(string type, int posts, List<object> fields)
+        {
+            if (posts < 1 || !_host.LinksSafetyByPost(type)) return;
+            _linkPost = Math.Clamp(_linkPost, 0, posts - 1);
+            fields.Add(new SelectiveChoiceItem(LinkPostKey, "Con variable, en el poste",
+                Enumerable.Range(0, posts).Select(p => new SelectiveChoiceOption(N(p), "P" + N(p + 1))).ToList(), N(_linkPost),
+                "Elige el poste y, debajo, la variable de lo suyo.", value =>
+                {
+                    _linkPost = int.Parse(value, CultureInfo.InvariantCulture);
+                    RefreshInspector();
+                    return null;
+                }));
+            fields.AddRange(_host.SafetyPostLinkedFields(type, _linkPost));
+        }
+
+        /// <summary>The key of the list that asks of which post the fields with a variable are.</summary>
+        internal const string LinkPostKey = "linkPost";
+
+        /// <summary>What is said when a post written by hand, or by a variable, takes the side guards out of the rule of the ends.</summary>
+        internal const string LateralByPostText =
+            "El protector lateral va ahora por poste: ya no se recalcula al añadir o quitar frentes. «Volver a la regla de los extremos» lo deshace.";
+
+        // The list of the variant with the field of its variable; «Sin variante» is not chosen while it governs.
+        private static SelectiveChoiceItem WithVariantVariable(SelectiveChoiceItem variant, IEnumerable<SelectiveLinkedFieldItem> links)
+            => links.FirstOrDefault(IsVariant) is { } link ? variant.WithVariable(link, value => value == NoVariant ? NoVariantWhileLinkedText : null) : variant;
+
+        // The variable of the variant of the family («topeVariante», «bota:variante»), and not the one of a side or a place.
+        private static bool IsVariant(SelectiveLinkedFieldItem item) => item.IsChoice && item.Key.EndsWith("ariante", StringComparison.Ordinal);
+
+        // The key of the field by hand a linkable one goes with: its own one, or what follows the family («s:desviador:length»).
+        private static string PlaceOf(SelectiveLinkedFieldItem item) => item.Key.Substring(item.Key.LastIndexOf(':') + 1);
 
         private void BuildTope(SelectiveSafetySelection selection, List<object> fields, bool edit, List<string> loss)
         {
@@ -789,18 +902,15 @@ namespace RackCad.UI.VentanaRackCad
             fields.Add(new RackCadSafetyCheckField("lateral", "Dibujar en la lateral", selection.ParrillaLateral, edit, "En planta no se dibuja. Entran en el BOM aunque no se dibujen.",
                 on => WriteOrSay(copy => { Find(copy, type).ParrillaLateral = on; return null; }, null)));
             var plan = _host.SafetyParrillaPlan;
-            var off = SelectiveSafetyGrid.OffCellKeys(selection.ParrillaOffCells);
-            var onCells = plan.Where(c => !off.Contains((c.Frente, c.Level))).ToList();
+            var onCells = SelectiveParrillaPlan.OnCells(plan, selection);
             var fits = onCells.Count == 0 ? 0 : onCells.Select(c => SelectiveParrillaPlan.MaxCountIn(c, selection.ParrillaFrente)).Where(m => m > 0).DefaultIfEmpty(0).Min();
             fields.Add(new DynamicFieldItem("width", "Ancho de cada parrilla", "in", selection.ParrillaFrente > 0.0 ? Num(selection.ParrillaFrente) : string.Empty,
                 "Vacío = el ancho de la tarima.", text =>
                 {
                     var width = 0.0;
                     if (!string.IsNullOrWhiteSpace(text) && (!UiSupport.TryNum(text, out width) || width <= 0.0)) return "Vacío (el ancho de la tarima) o un número mayor que cero.";
-                    if (onCells.Count > 0 && onCells.All(c => SelectiveParrillaPlan.CountIn(c, width, selection.ParrillaCantidad) <= 0))
-                        return "No cabe ninguna parrilla de " + Num(width) + " in en las celdas con parrilla. Bájalo o déjalo vacío.";
-                    var crowded = TooMany(onCells, width, selection.ParrillaCantidad);
-                    if (crowded != null) return crowded;
+                    var refusal = SelectiveParrillaPlan.WidthRefusal(plan, selection, width); // a link follows the same rule (I-74 Lote 04)
+                    if (refusal != null) return refusal;
                     return _host.WriteSafety(copy => { Find(copy, type).ParrillaFrente = width; return null; }, null);
                 }, !edit));
             fields.Add(new DynamicFieldItem("count", "Cantidad por nivel", string.Empty, selection.ParrillaCantidad > 0 ? N(selection.ParrillaCantidad) : string.Empty,
@@ -808,28 +918,14 @@ namespace RackCad.UI.VentanaRackCad
                 {
                     var count = 0;
                     if (!string.IsNullOrWhiteSpace(text) && (!UiSupport.TryInt(text, out count) || count <= 0)) return "Vacía (las que quepan) o un entero mayor que cero.";
-                    var crowded = TooMany(onCells, selection.ParrillaFrente, count);
+                    var crowded = SelectiveParrillaPlan.TooMany(onCells, selection.ParrillaFrente, count);
                     if (crowded != null) return crowded;
                     return _host.WriteSafety(copy => { Find(copy, type).ParrillaCantidad = count; return null; }, null);
                 }, !edit));
             loss.Insert(1, ParrillaConfig(selection));
 
-            var empty = onCells.Where(c => SelectiveParrillaPlan.CountIn(c, selection.ParrillaFrente, selection.ParrillaCantidad) <= 0).Select(CellName).ToList();
-            return empty.Count == 0 ? string.Empty : "No cabe ninguna parrilla en " + Join(empty) + ": ahí no se dibuja ninguna.";
+            return SelectiveParrillaPlan.EmptyText(SelectiveParrillaPlan.EmptyCells(plan, selection)) ?? string.Empty;
         }
-
-        private static string TooMany(IEnumerable<SelectiveParrillaPlan.Cell> cells, double width, int count)
-        {
-            if (count <= 0) return null;
-            var offenders = cells.Select(c => (Cell: c, Max: SelectiveParrillaPlan.MaxCountIn(c, width))).Where(x => x.Max > 0 && count > x.Max).ToList();
-            if (offenders.Count == 0) return null;
-            return "No caben " + N(count) + " por nivel en " + Join(offenders.Select(o => CellName(o.Cell) + " (caben " + N(o.Max) + ")").ToList())
-                   + ". Baja la cantidad o el ancho, o quita esas celdas.";
-        }
-
-        // The cells of the parrilla by their larguero (its grid), not by the level of the matrix: the same larguero is N1 in a front with
-        // «Larguero a piso» and N2 in one without it.
-        private static string CellName(SelectiveParrillaPlan.Cell cell) => "F" + N(cell.Frente + 1) + " · larguero " + N(cell.Level + 1);
 
         private static string Join(IReadOnlyList<string> names)
             => string.Join(", ", names.Take(4)) + (names.Count > 4 ? " y " + N(names.Count - 4) + " más" : string.Empty);
@@ -858,6 +954,9 @@ namespace RackCad.UI.VentanaRackCad
         {
             var catalog = _host.SafetyCatalog;
             var current = RackCadSafetyEdit.Selected(_host.CopySafetyForPanel(), catalog, type);
+            // I-74 Lote 07 (supuesto 11): a variant its variable governs is neither changed nor removed by hand; first it is unlinked.
+            if (current != null && _host.SafetyLinkedFields(type).Any(item => IsVariant(item) && item.IsGoverned))
+                return value == NoVariant ? NoVariantWhileLinkedText : GovernedVariantText;
             if (value == NoVariant)
             {
                 if (current == null) return null;
@@ -880,6 +979,14 @@ namespace RackCad.UI.VentanaRackCad
             var type = _asking;
             if (type == null) return;
             _asking = null;
+            // I-74 Lote 07 (supuesto 11; revisión única, hallazgo 4): linked after the question, the variant is not removed either.
+            if (_host.SafetyLinkedFields(type).Any(item => IsVariant(item) && item.IsGoverned))
+            {
+                Say(GovernedVariantText, error: true);
+                RefreshInspector();
+                return;
+            }
+
             var error = _host.WriteSafety(copy =>
             {
                 RackCadSafetyEdit.Remove(copy, _host.SafetyCatalog, type);

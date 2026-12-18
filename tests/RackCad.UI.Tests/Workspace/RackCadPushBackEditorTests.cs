@@ -647,7 +647,7 @@ namespace RackCad.UI.Tests
         private static string Name(UIElement element) => UIElementAutomationPeer.CreatePeerForElement(element).GetName();
 
         [Fact]
-        public void TheEditorViewHasItsFiveTabsUniqueNamesNoTypeNameAndNoBindingError()
+        public void TheEditorViewHasItsSixTabsUniqueNamesNoTypeNameAndNoBindingError()
         {
             StaTestRunner.Run(() => WithBindingErrors(errors =>
             {
@@ -658,7 +658,7 @@ namespace RackCad.UI.Tests
 
                 Assert.Equal(new[] { "Rack", "Matriz", "Extremos y seguridad", "Avanzado" },
                     view.Tabs.Items.OfType<TabItem>().Take(4).Select(t => (string)t.Header).ToArray());
-                Assert.Equal(5, view.Tabs.Items.Count);
+                Assert.Equal(6, view.Tabs.Items.Count); // and «Partidas del BOM» (I-77-L02) and «Propiedades»
                 Assert.Same(view.MatrixTab, view.Tabs.SelectedItem);
                 Assert.Equal(Visibility.Visible, view.SidesBar.Visibility);
 

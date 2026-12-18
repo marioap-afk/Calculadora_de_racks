@@ -1,9 +1,11 @@
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Bom;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.PushBack;
@@ -24,7 +26,8 @@ namespace RackCad.Plugin.KindHandlers
         public void Edit(Document document, ObjectId blockId, RackEmbedDocument embed)
         {
             // I-72 A-7 (ADR-0054): el editor clasico no conoce la cabecera estructural y la guardaria como formada.
-            var notice = StructuralRack.ClassicEditNotice(Kind, embed?.Design);
+            // I-74 Lote 17 (ADR-0064): ni los campos gobernados por variables, que perderia al guardar.
+            var notice = StructuralRack.ClassicEditNotice(Kind, embed?.Design) ?? DynamicEffectiveDesign.ClassicEditNotice(embed?.Design);
             if (notice != null)
             {
                 document.Editor.WriteMessage("\nRackCad: " + notice);
@@ -35,30 +38,24 @@ namespace RackCad.Plugin.KindHandlers
         }
 
         /// <summary>
-        /// I-47 G13 — el contrato compartido lleva ahora el registro de variables del dibujo. Este kind no tiene
-        /// vinculos en ID22A, asi que lo IGNORA: resolver donde nada esta vinculado seria trabajo inventado para
-        /// parecer uniforme.
+        /// El diseno con lo que dan sus variables (I-74 Lote 17, ADR-0064) y de ahi el sistema y su BOM. Un vinculo que no da
+        /// valor aborta con el campo y el motivo, como en el Selectivo (I-47 G13): nunca se cotiza el numero de antes.
         /// </summary>
         public BomBuildResult BuildBom(
             RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
         {
-            var bom = Build(embed, catalog);
-
-            return bom == null
-                ? BomBuildResult.UnreadablePayload(embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.")
-                : BomBuildResult.Success(bom);
-        }
-
-        private BillOfMaterials Build(RackEmbedDocument embed, RackCatalog catalog)
-        {
             var project = new RackProjectStore().Deserialize(embed.Design);
             if (project?.PushBackDesign == null)
             {
-                return null;
+                return BomBuildResult.UnreadablePayload(embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.");
             }
 
-            var system = new PushBackResolver(catalog).Resolve(project.PushBackDesign);
-            return PushBackBomBuilder.Build(system, catalog);
+            var resolution = PushBackEffectiveDesign.ResolveDocument(project.PushBackDesign, projectVariables, catalog);
+            return resolution.IsSuccess
+                ? RackBomItems.Build(embed.Id, embed.Name, RackItemSource.Of(new PushBackResolver(catalog).Resolve(resolution.Design), catalog), catalog, // I-77-L02 (ADR-0063)
+                    project.BomItems, projectVariables == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(projectVariables))
+                : BomBuildResult.BrokenProjectVariableReference(
+                    embed.Id, embed.Name, resolution.FailedProperty, resolution.FailedVariable, resolution.Error);
         }
 
         /// <summary>
@@ -74,6 +71,10 @@ namespace RackCad.Plugin.KindHandlers
         /// </summary>
         public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog)
             => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog);
+
+        /// <summary>I-74 Lote 17: with the register, the gate judges the Push Back as it is drawn.</summary>
+        public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
+            => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog, projectVariables);
 
         public RestampResult RestampDesign(string designJson, string newId, string copyName) => RestampResult.Success(designJson);
     }

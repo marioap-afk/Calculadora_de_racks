@@ -128,7 +128,7 @@ namespace RackCad.Application.Systems.Shared
         private static RackProject BuildCama(RackProjectDocument document, BracingPanelMemberBuilder builder)
         {
             RequirePayload(document.FlowBed, "cama");
-            SchemaGuard.CheckReadable(document.FlowBed.SchemaVersion, FlowBedDocument.CurrentSchemaVersion, "La cama");
+            SchemaGuard.CheckReadable(document.FlowBed.SchemaVersion, FlowBedDocument.LinkedSchemaVersion, "La cama");
             return RackProject.ForCama(document.FlowBed.ToDomain());
         }
 

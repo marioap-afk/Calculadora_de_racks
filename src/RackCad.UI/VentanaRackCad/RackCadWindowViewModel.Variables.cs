@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Persistence;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.UI.Workspace;
@@ -44,10 +45,11 @@ namespace RackCad.UI.VentanaRackCad
         private VariablesPageViewModel PageFor(SessionId session)
         {
             if (_variablesPages.TryGetValue(session, out var page)) return page;
-            page = new VariablesPageViewModel(session, racks => VariablesConflictsOf(session, racks));
+            page = new VariablesPageViewModel(session, racks => VariablesConflictsOf(session, racks), _catalog);
             page.ReadRequested += ReadVariables;
             page.UpdateRequested += UpdateVariables;
             page.OpenRackRequested += OpenRack;
+            page.OpenTemplateRequested += id => Contained(() => ShowTemplate(session, id)); // I-74 Lote 21
             page.ClassicRequested += () => Run(RackCadClassicAction.ClassicMenu); // T6 rl: RACKVARIABLES opens this page; the classic window is in RACKMENU
             page.PropertyChanged += (_, e) =>
             {
@@ -102,22 +104,26 @@ namespace RackCad.UI.VentanaRackCad
                 page.BeginReading();
                 RaiseWaiting();
 
-                RackCadClassicResult result;
-                try
-                {
-                    result = _variablesDoor.RequestVariables(new VariablesDoorRequest(id, page.Session))
-                             ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
-                }
-                catch (Exception ex)
-                {
-                    result = RackCadClassicResult.Without(RackCadClassicStatus.Failed, ex.Message);
-                }
-
+                var result = AskForVariables(id, page.Session);
                 if (result.IsStarted) return;
                 if (_inFlight != null && _inFlight.Id == id) _inFlight = null;
                 RaiseWaiting();
                 page.EndReading(afterOwnWrite && result.Status == RackCadClassicStatus.Busy ? null : RefusalText(result));
             });
+        }
+
+        // Hands RACKVARIABLESLEER to AutoCAD, for the page or for a draft that waits: a door that throws did not start it.
+        private RackCadClassicResult AskForVariables(long id, SessionId session)
+        {
+            try
+            {
+                return _variablesDoor.RequestVariables(new VariablesDoorRequest(id, session))
+                       ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
+            }
+            catch (Exception ex)
+            {
+                return RackCadClassicResult.Without(RackCadClassicStatus.Failed, ex.Message);
+            }
         }
 
         private void OnVariablesRead(VariablesDoorRead read)
@@ -127,9 +133,29 @@ namespace RackCad.UI.VentanaRackCad
                 var request = _inFlight;
                 if (read == null || request == null || request.IsWrite || !request.IsVariables || read.RequestId != request.Id) return;
                 _inFlight = null;
+                var wait = DraftWaitOf(request);
                 RaiseWaiting();
-                if (_variablesPages.TryGetValue(request.Session, out var page)) page.Load(read, RackList.ListedNameOf);
+                if (read.Read) TabsTakeTexts(request.Session, read.Registry); // I-74 Lote 19: before the draft that waited for them is born
+                if (wait != null) DraftRead(wait, read);
+                else if (_variablesPages.TryGetValue(request.Session, out var page)) page.Load(read, RackList.ListedNameOf);
+                if (read.Read) EditorsTakeVariables(request.Session, read.Registry);
+                if (read.Read) EditorsTakeTemplates(request.Session, read.TemplateRegister);
             });
+        }
+
+        // I-74 Lotes 15 and 17: the variables of the drawing were read again, so the Dinámicos and the Push Back open in the window offer the ones of now.
+        private void EditorsTakeVariables(SessionId session, ProjectVariablesReadResult registry)
+        {
+            foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
+            foreach (var pair in _pushBackDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
+            foreach (var pair in _cantileverDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry); // Lote 20
+            foreach (var pair in _camaDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
+            foreach (var pair in _cabeceraDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
+
+            // I-77-L02: and the items of their BOM, after the numbers of each draft, so they are counted with those. Those of a Selectivo go with its tabs.
+            foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry);
+            foreach (var pair in _pushBackDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry);
+            foreach (var pair in _cantileverDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry);
         }
 
         // «Actualizar» of the page: the whole draft, with what the page read, in ONE request of the door (VA-02).
@@ -203,15 +229,17 @@ namespace RackCad.UI.VentanaRackCad
         {
             Contained(() =>
             {
-                if (written == null || !written.Written || !_variablesPages.TryGetValue(session, out var page)) return;
-                TemplatesDrawingChanged(session); // I-76: a rack may have another name or other levels now
-                var marked = new List<string>();
-                foreach (var rack in written.RedrawnRackIds ?? Array.Empty<string>())
-                {
-                    if (MarkRedrawnByVariables(session, rack) && _selectiveDrafts.TryGetValue((session, rack), out var entry))
-                        marked.Add(SelectiveNameOf(entry));
-                }
+                if (written == null || !written.Written) return;
+                if (written.RegistryWritten) // AR-L03-26: a new Selectivo holds the variables it was born with, whatever the page or the racks redrawn
+                    foreach (var entry in _draftEntries.Where(e => e.Session == session))
+                    {
+                        (entry.Editor as SelectiveEditorViewModel)?.OfferReopen();
+                        (entry.Editor as IDraftLinkHost)?.OfferReopen(); // I-74 Lotes 15 and 17: until the page reads the variables again, below
+                    }
 
+                if (!_variablesPages.TryGetValue(session, out var page)) return;
+                TemplatesDrawingChanged(session); // I-76: a rack may have another name or other levels now
+                var marked = (written.RedrawnRackIds ?? Array.Empty<string>()).Select(rack => MarkRedrawn(session, rack)).Where(name => name != null).ToList();
                 if (marked.Count > 0)
                 {
                     page.Say(page.Message + " El editor de " + string.Join(", ", marked)
@@ -225,8 +253,8 @@ namespace RackCad.UI.VentanaRackCad
             });
         }
 
-        // VA-04: the racks, among the ones the page would redraw, that have an unwritten draft in the window (Selectivo: the only one
-        // with linked properties).
+        // VA-04: the racks, among the ones the page would redraw, that have an unwritten draft in the window: a Selectivo, a Dinámico (I-74
+        // Lote 15), a Push Back (Lote 17), a Cantilever, a loose cama or a loose cabecera (Lote 20). The page «Plantillas» asks it too.
         private IReadOnlyList<(string RackId, string Name)> VariablesConflictsOf(SessionId session, IReadOnlyList<string> racks)
         {
             var conflicts = new List<(string RackId, string Name)>();
@@ -234,6 +262,16 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (_selectiveDrafts.TryGetValue((session, rack), out var entry) && (entry.Editor.IsDirty || entry.Editor.IsWriting))
                     conflicts.Add((rack, SelectiveNameOf(entry)));
+                else if (_dynamicDrafts.TryGetValue((session, rack), out var dynamic) && (dynamic.Editor.IsDirty || dynamic.Editor.IsWriting))
+                    conflicts.Add((rack, DynamicNameOf(dynamic.Editor)));
+                else if (_pushBackDrafts.TryGetValue((session, rack), out var pushBack) && (pushBack.Editor.IsDirty || pushBack.Editor.IsWriting))
+                    conflicts.Add((rack, PushBackNameOf(pushBack)));
+                else if (_cantileverDrafts.TryGetValue((session, rack), out var cantilever) && (cantilever.Editor.IsDirty || cantilever.Editor.IsWriting))
+                    conflicts.Add((rack, CantileverNameOf(cantilever)));
+                else if (_camaDrafts.TryGetValue((session, rack), out var cama) && (cama.Editor.IsDirty || cama.Editor.IsWriting))
+                    conflicts.Add((rack, CamaNameOf(cama)));
+                else if (_cabeceraDrafts.TryGetValue((session, rack), out var cabecera) && (cabecera.Editor.IsDirty || cabecera.Editor.IsWriting))
+                    conflicts.Add((rack, CabeceraNameOf(cabecera)));
             }
 
             return conflicts;
@@ -246,22 +284,30 @@ namespace RackCad.UI.VentanaRackCad
 
         // D-08: the page with changes (or writing) is work not written of its drawing, named «Variables».
         private IEnumerable<string> UnwrittenVariablesNames(SessionId session)
-            => _variablesPages.TryGetValue(session, out var page) && (page.IsDirty || page.IsWriting) ? new[] { VariablesName } : Array.Empty<string>();
+            => _variablesPages.TryGetValue(session, out var page) && (page.HasDraft || page.IsWriting) ? new[] { VariablesName } : Array.Empty<string>();
 
         // The page of a drawing that was closed has nowhere to be written: it is forgotten, and a lost draft is said.
         private void PruneVariables(IWorkspaceBrowserSummaryPort port)
         {
+            foreach (var session in _propertyTexts.Keys.Where(session => !IsAlive(port, session)).ToList()) _propertyTexts.Remove(session); // I-74 Lote 19
             var dead = _variablesPages.Where(p => !IsAlive(port, p.Key)).ToList();
             if (dead.Count == 0) return;
-            var lost = dead.Any(p => p.Value.IsDirty || p.Value.IsWriting);
+            var lost = dead.Any(p => p.Value.HasDraft || p.Value.IsWriting);
             foreach (var pair in dead) _variablesPages.Remove(pair.Key);
             if (lost) LostOnPrune("«" + VariablesName + "»"); // T5 cm: said once, with what the other prunes lost (RackCadWindowViewModel.Prune.cs)
             OnPropertyChanged(nameof(VariablesPage));
         }
 
-        // «Dejar de esperar» of a request of the page.
+        // «Dejar de esperar» of a request of the page, or of a draft that waits for the variables.
         private void StopWaitingVariables(DoorRequest request)
         {
+            if (DraftWaitOf(request) is DraftWait wait)
+            {
+                _draftWait = null;
+                Say(RackCadDraftNaming.NothingDoneText("Se dejó de esperar a AutoCAD", wait.Reopened?.Item.Label), failed: false);
+                return;
+            }
+
             if (!_variablesPages.TryGetValue(request.Session, out var page)) return;
             if (request.IsWrite) page.StoppedWaiting();
             else page.EndReading("Se dejó de esperar la lectura: si la orden llega a correr, no mostrará nada. Vuelve a leer la página.");
@@ -272,11 +318,12 @@ namespace RackCad.UI.VentanaRackCad
             if (_variablesPages.TryGetValue(request.Session, out var page)) page.WriteTaken();
         }
 
-        // One request at a time: every page knows whether another request of the window waits (its «Actualizar» says why it cannot).
+        // One request at a time: every page knows whether another request of the window waits (its «Actualizar» says why it cannot). The
+        // read of a draft is not of the page, though the door is the same (CD-L03-93).
         private void RaiseVariablesWaiting()
         {
             foreach (var page in _variablesPages.Values)
-                page.SetOtherRequestWaiting(_inFlight != null && !(_inFlight.IsVariables && _inFlight.Session == page.Session));
+                page.SetOtherRequestWaiting(_inFlight != null && !(_inFlight.IsVariables && DraftWaitOf(_inFlight) == null && _inFlight.Session == page.Session));
         }
     }
 }

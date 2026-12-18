@@ -30,7 +30,7 @@ namespace RackCad.Plugin
         /// <summary>
         /// T7 cab (I-64, séptima tanda; the Owner on 2026-11-27: «Abren la ventana»): RACKCABECERA and RCB open the RackCad window in «Nuevo» ›
         /// «Cabecera en esta ventana», a new draft with the defaults of the classic configurator, with the pattern of the shortcuts of rl
-        /// (<see cref="RackCadWindowShortcuts"/>): the command is the gesture, it reads nothing and writes nothing. The classic configurator
+        /// (<see cref="RackCadWindowShortcuts"/>): the command is the gesture; it reads the variables of the drawing and writes nothing. The classic configurator
         /// stays in the classic menu (RACKMENU, «Diseñar cabecera») and in the card «Cabecera» of «Nuevo» (RACKNUEVO Cabecera).
         /// </summary>
         [CommandMethod("RACKCABECERA", RackCadWindowShortcuts.WindowFlags)]
@@ -242,7 +242,7 @@ namespace RackCad.Plugin
         /// <summary>Wraps a cabecera (RackFrameConfiguration) in the uniform embed envelope; reuses the project store.
         /// <paramref name="view"/> tags which view this block draws (lateral default, or planta) so a cabecera can have
         /// several view-blocks sharing its id — the same multi-view round-trip as the selective.</summary>
-        private static string BuildCabeceraPayload(
+        internal static string BuildCabeceraPayload(
             RackFrameConfiguration configuration, string id, string name, string view = null,
             RackEmbedDocument source = null, RackProject innerSource = null)
         {

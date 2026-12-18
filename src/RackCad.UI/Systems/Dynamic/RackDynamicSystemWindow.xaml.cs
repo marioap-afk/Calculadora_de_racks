@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using RackCad.Application.Bom;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
@@ -143,6 +144,9 @@ namespace RackCad.UI.Systems.Dynamic
         /// wrapper's unknown JSON metadata + non-downgraded schema version. SaveSystem_Click re-snapshots the design, so
         /// this retained field is the ONLY source of that metadata (it cannot be recovered from the recomputed design). (I-11)</summary>
         private RackProject sourceProject;
+
+        // I-77-L02: what this window says instead of a BOM without the calculated items of the rack; null when it has none.
+        private string bomItemsNotice;
 
         public RackDynamicSystemWindow()
             : this(false)
@@ -3208,6 +3212,7 @@ namespace RackCad.UI.Systems.Dynamic
         private void ExportBom_Click(object sender, RoutedEventArgs e)
         {
             if (system == null) { SetStatus("Genera la vista antes de exportar el BOM.", true); return; }
+            if (bomItemsNotice != null) { SetStatus(bomItemsNotice, true); return; } // I-77-L02: a BOM without them looks complete
 
             var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV (*.csv)|*.csv|Todos (*.*)|*.*", FileName = "bom-sistema.csv" };
             if (dialog.ShowDialog(this) != true) { return; }
@@ -3226,6 +3231,7 @@ namespace RackCad.UI.Systems.Dynamic
         private void ViewBom_Click(object sender, RoutedEventArgs e)
         {
             if (system == null) { SetStatus("Genera la vista antes de ver el BOM.", true); return; }
+            if (bomItemsNotice != null) { SetStatus(bomItemsNotice, true); return; } // I-77-L02
             new RackBomWindow(SystemBomBuilder.Build(system, catalog)) { Owner = this }.ShowDialog();
         }
 
@@ -3269,6 +3275,7 @@ namespace RackCad.UI.Systems.Dynamic
                 sourceProject = project; // keep the loaded project so a re-save preserves its wrapper metadata (I-11)
                 RestoreFrom(project.DynamicDesign);
                 SetStatus("Sistema abierto: " + System.IO.Path.GetFileName(dialog.FileName), false);
+                if (!isEditingExisting) NoticeLibraryItems(project); // I-77-L02: a rack of the drawing keeps its own items
             }
             catch (Exception ex)
             {
@@ -3380,6 +3387,7 @@ namespace RackCad.UI.Systems.Dynamic
             }
 
             isEditingExisting = true;
+            bomItemsNotice = BomItemsDraft.ClassicBomNotice(sourceProject?.BomItems); // I-77-L02
             UpdateDrawButtons();
 
             RestoreFrom(loaded);
@@ -3401,6 +3409,14 @@ namespace RackCad.UI.Systems.Dynamic
             }
 
             RestoreFrom(loaded);
+            NoticeLibraryItems(sourceProject);
+        }
+
+        // I-77-L02: the rack this window inserts is drawn without the calculated items of the design, so it says it.
+        private void NoticeLibraryItems(RackProject project)
+        {
+            bomItemsNotice = BomItemsDraft.ClassicLibraryNotice(project?.BomItems);
+            if (bomItemsNotice != null) SetStatus(bomItemsNotice, true);
         }
 
         private void InsertLateral_Click(object sender, RoutedEventArgs e)

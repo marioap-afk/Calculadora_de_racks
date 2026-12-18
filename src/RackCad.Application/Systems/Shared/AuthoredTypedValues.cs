@@ -50,6 +50,7 @@ namespace RackCad.Application.Systems.Shared
                 && Sequence(a.SafetySelections, b.SafetySelections, Same)
                 && Sequence(a.Fronts, b.Fronts, Same)
                 && Sequence(a.Modules, b.Modules, Same)
+                && ValueLinksJson.Same(a.PropertyValues, b.PropertyValues)
                 ;
 
         internal static bool Same(DrawingCabeceraTemplateDocument a, DrawingCabeceraTemplateDocument b)
@@ -92,6 +93,7 @@ namespace RackCad.Application.Systems.Shared
                 && Same(a.RightBasePlate, b.RightBasePlate)
                 && Sequence(a.Horizontals, b.Horizontals, Same)
                 && Sequence(a.Panels, b.Panels, Same)
+                && ValueLinksJson.Same(a.PropertyValues, b.PropertyValues)
                 ;
 
         internal static bool Same(PostDocument a, PostDocument b)
@@ -273,6 +275,7 @@ namespace RackCad.Application.Systems.Shared
                 && Sequence(a.RearTopeOffCells, b.RearTopeOffCells, Same)
                 && Same(a.SideB, b.SideB)
                 && Same(a.Composite, b.Composite)
+                && ValueLinksJson.Same(a.PropertyValues, b.PropertyValues)
                 ;
 
         internal static bool Same(PushBackFrontDocument a, PushBackFrontDocument b)
@@ -329,6 +332,7 @@ namespace RackCad.Application.Systems.Shared
             => a is null ? b is null : b is not null
                 && a.SchemaVersion == b.SchemaVersion
                 && Same(a.Line, b.Line)
+                && ValueLinksJson.Same(a.PropertyValues, b.PropertyValues)
                 ;
 
         internal static CantileverLineDocument Copy(CantileverLineDocument a)
@@ -336,6 +340,7 @@ namespace RackCad.Application.Systems.Shared
             {
                 SchemaVersion = a.SchemaVersion,
                 Line = Copy(a.Line),
+                PropertyValues = a.PropertyValues,
             };
 
         internal static bool Same(CantileverLineDesign a, CantileverLineDesign b)

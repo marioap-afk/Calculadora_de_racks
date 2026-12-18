@@ -6,6 +6,7 @@ using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.FlowBed;
 using RackCad.Domain.Systems.FlowBed;
 
@@ -96,17 +97,44 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>A copy of a bed: nothing the copy does reaches the original.</summary>
         public static FlowBedConfiguration Copy(FlowBedConfiguration bed)
-            => bed == null
-                ? null
-                : new FlowBedConfiguration
-                {
-                    BedType = bed.BedType,
-                    LaneDepth = bed.LaneDepth,
-                    PalletDepth = bed.PalletDepth,
-                    RollerId = bed.RollerId,
-                    RollerPitchOverride = bed.RollerPitchOverride,
-                    BrakeEveryRollers = bed.BrakeEveryRollers,
-                };
+        {
+            if (bed == null) return null;
+            var copy = new FlowBedConfiguration
+            {
+                BedType = bed.BedType,
+                LaneDepth = bed.LaneDepth,
+                PalletDepth = bed.PalletDepth,
+                RollerId = bed.RollerId,
+                RollerPitchOverride = bed.RollerPitchOverride,
+                BrakeEveryRollers = bed.BrakeEveryRollers,
+            };
+            foreach (var link in bed.ValueLinks) copy.ValueLinks[link.Key] = link.Value; // I-74 Lote 20
+            return copy;
+        }
+
+        /// <summary>How many fields of a bed are others than in <paramref name="before"/>: their value, or the variable that gives it (I-74 Lote 20).</summary>
+        public static int ChangedFields(FlowBedConfiguration now, FlowBedConfiguration before)
+        {
+            if (now == null || before == null) return 0;
+            var same = new Dictionary<PropertyId, bool>
+            {
+                [CamaLinkedProperties.Type] = now.BedType == before.BedType,
+                [CamaLinkedProperties.Roller] = string.Equals(now.RollerId, before.RollerId, StringComparison.OrdinalIgnoreCase),
+                [CamaLinkedProperties.Length] = Math.Abs(now.LaneDepth - before.LaneDepth) <= 1e-9,
+                [CamaLinkedProperties.PalletDepth] = Math.Abs(now.PalletDepth - before.PalletDepth) <= 1e-9,
+                [CamaLinkedProperties.RollerPitch] = now.RollerPitchOverride == before.RollerPitchOverride,
+                [CamaLinkedProperties.Brakes] = now.BrakeEveryRollers == before.BrakeEveryRollers,
+            };
+            return same.Count(field => !field.Value || LinkOf(now, field.Key) != LinkOf(before, field.Key));
+        }
+
+        /// <summary>What another type does to the cama, as a change of variables says it; null when it is the same.</summary>
+        internal static string TypeNotice(FlowBedType before, FlowBedType after)
+            => before == after ? null
+                : "Cambia su estructura: pasa de " + CamaBedTypes.Label(before) + " a " + CamaBedTypes.Label(after)
+                  + (after == FlowBedType.Pushback ? ", sin frenos." : ", con frenos.");
+
+        private static string LinkOf(FlowBedConfiguration bed, PropertyId property) => bed.ValueLinks.TryGetValue(property.Value, out var link) ? link : null;
 
         public static string LaneDepthError(double value) => value > 0.0 ? null : LaneDepthText;
 
@@ -257,7 +285,7 @@ namespace RackCad.Application.VentanaRackCad
     /// name. Every gesture checks its value first and, when it refuses it, says why and changes nothing: the draft is always a bed the
     /// window accepts, except for what it was opened with (<see cref="Problems"/>, question 4). It never writes the drawing.
     /// </summary>
-    public sealed class CamaDraftEditor
+    public sealed partial class CamaDraftEditor : LinkedDraftEditor // I-74 Lote 20: CamaDraftEditor.Links.cs
     {
         private static readonly FlowBedConfigurationStore Store = new();
 
@@ -267,12 +295,12 @@ namespace RackCad.Application.VentanaRackCad
         /// <param name="bed">The bed it opens; it keeps a copy.</param>
         /// <param name="name">The name of the rack (the one of the envelope for a cama of the drawing).</param>
         /// <param name="source">The document of the bed as the drawing or the library had it, so a save to the library keeps its unknown fields (I-11).</param>
-        public CamaDraftEditor(RackCatalog catalog, FlowBedConfiguration bed, string name, FlowBedDocument source = null)
+        /// <param name="names">What the variable of each linked field is called, when the caller knows it (I-74 Lote 20).</param>
+        public CamaDraftEditor(RackCatalog catalog, FlowBedConfiguration bed, string name, FlowBedDocument source = null, IReadOnlyDictionary<PropertyId, string> names = null)
         {
             Catalog = catalog ?? new RackCatalog();
-            _bed = CamaDraftRules.Copy(bed) ?? CamaDraftRules.Defaults(Catalog);
-            Name = name ?? string.Empty;
             Source = source;
+            LoadFrom(bed, name, names);
         }
 
         /// <summary>A new bed with the defaults of the classic editor (<see cref="CamaDraftRules.Defaults"/>), with no name.</summary>
@@ -313,11 +341,13 @@ namespace RackCad.Application.VentanaRackCad
         public FlowBedConfiguration Snapshot() => CamaDraftRules.Copy(_bed);
 
         /// <summary>«Descartar»: back to a bed (a copy of it) and its name.</summary>
-        public void LoadFrom(FlowBedConfiguration bed, string name)
+        public void LoadFrom(FlowBedConfiguration bed, string name, IReadOnlyDictionary<PropertyId, string> names = null)
         {
             _bed = CamaDraftRules.Copy(bed) ?? CamaDraftRules.Defaults(Catalog);
             Name = name ?? string.Empty;
             _palletBeforeFill = null;
+            Notice = null;
+            LoadLinks(_bed.ValueLinks, names);
         }
 
         /// <summary>What is wrong with the bed now, by the key of its field; empty when it can be written.</summary>
@@ -395,17 +425,23 @@ namespace RackCad.Application.VentanaRackCad
             return error;
         }
 
+        /// <summary>The pitch is written by hand: there is one, and no variable gives it (I-74 Lote 20).</summary>
+        public bool HasPitchByHand => _bed.RollerPitchOverride.HasValue && !IsLinked(CamaLinkedProperties.RollerPitch);
+
+        /// <summary>The same for «Freno cada N rodillos».</summary>
+        public bool HasBrakesByHand => _bed.BrakeEveryRollers.HasValue && !IsLinked(CamaLinkedProperties.Brakes);
+
         /// <summary>«Restaurar layout…» (question 6): what was written by hand goes, as marked; the names of what went, empty when nothing.</summary>
         public IReadOnlyList<string> Restore(bool pitch, bool brakes)
         {
             var gone = new List<string>();
-            if (pitch && _bed.RollerPitchOverride.HasValue)
+            if (pitch && HasPitchByHand)
             {
                 _bed.RollerPitchOverride = null;
                 gone.Add("el paso manual");
             }
 
-            if (brakes && _bed.BrakeEveryRollers.HasValue)
+            if (brakes && HasBrakesByHand)
             {
                 _bed.BrakeEveryRollers = null;
                 gone.Add("el freno cada N rodillos");

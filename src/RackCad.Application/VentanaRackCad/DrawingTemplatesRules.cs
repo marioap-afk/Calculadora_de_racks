@@ -73,7 +73,7 @@ namespace RackCad.Application.VentanaRackCad
                 if (systems)
                 {
                     // I-76: a Selectivo with frente or level templates is opened once for both.
-                    var open = Open(rack, variables, out _, out _);
+                    var open = Open(rack, variables, SelectiveLinkedContext.Of(catalog), out _, out _);
                     if (open == null)
                     {
                         unread.Add(name);
@@ -91,16 +91,30 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             var systemEntries = EffectiveSystems(register, systemUses)
-                .Select(t => new DrawingSystemTemplateEntry(t, systemUses.Where(u => SelectiveSystemTemplates.SameId(u.Version.Id, t.Id))
-                    .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList()))
+                .Select(t => (Template: t, Links: register.LinksOf(t.Id)))
+                .Select(entry => (entry.Template, entry.Links, Effective: catalog == null || entry.Links.IsEmpty ? null : TemplateEffectiveDesign.Resolve(entry.Template, entry.Links, variables, catalog)))
+                .Select(entry => new DrawingSystemTemplateEntry(entry.Template, systemUses.Where(u => SelectiveSystemTemplates.SameId(u.Version.Id, entry.Template.Id))
+                    .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList())
+                {
+                    Links = entry.Links,
+                    LinksNotice = entry.Effective == null ? null : LinksNotice(entry.Effective),
+                    GivesOthers = GivesOthers(entry.Effective),
+                })
                 .ToList();
             var templates = Effective(register, uses)
-                .Select(t => new DrawingTemplateEntry(t, uses.Where(u => DrawingCabeceraTemplates.SameId(u.Version.Id, t.Id))
-                    .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList()))
+                .Select(t => (Template: t, Links: register.LinksOf(t.Id)))
+                .Select(entry => (entry.Template, entry.Links, Effective: catalog == null || entry.Links.IsEmpty ? null : TemplateEffectiveDesign.Resolve(entry.Template, entry.Links, variables, catalog)))
+                .Select(entry => new DrawingTemplateEntry(entry.Template, uses.Where(u => DrawingCabeceraTemplates.SameId(u.Version.Id, entry.Template.Id))
+                    .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList())
+                {
+                    Links = entry.Links,
+                    LinksNotice = entry.Effective == null ? null : LinksNotice(entry.Effective),
+                    GivesOthers = GivesOthers(entry.Effective),
+                })
                 .ToList();
             var notice = unread.Count == 0 ? null
                 : "No se pudo leer " + UpdateAllText.List(unread.Select(UpdateAllText.Quoted)) + ": si usan una plantilla, aquí no aparecen y no se actualizan.";
-            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, systemEntries, unread)) { Systems = systemEntries };
+            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, systemEntries, unread)) { Systems = systemEntries, Variables = variables };
         }
 
         /// <summary>The templates of the drawing without where they are used (the list the editor of a rack offers); none when the register cannot be read.</summary>
@@ -169,7 +183,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (rack.RackKind == TemplateRackKind.Selective)
             {
-                var open = Open(rack, variables, out _, out _);
+                var open = Open(rack, variables, SelectiveLinkedContext.Of(catalog), out _, out _);
                 return open == null ? null : UsesOf(rack.RackId, name, open.Design, catalog == null ? null : Resolve(open.Design, catalog)).ToList();
             }
 
@@ -177,6 +191,15 @@ namespace RackCad.Application.VentanaRackCad
             if (project == null) return null;
             var template = project.DynamicDesign?.CabeceraTemplate ?? project.PushBackDesign?.Structure?.CabeceraTemplate;
             if (template == null) return Array.Empty<TemplateRackUse>();
+            if (catalog != null)
+            {
+                // I-74 Lotes 15 and 17: its levels are the ones its variables give; a link that gives none is a rack that cannot be read.
+                project = project.DynamicDesign != null
+                    ? DynamicEffectiveDesign.Resolve(project.DynamicDesign, variables, catalog) is { IsSuccess: true } dynamic ? RackProject.ForDynamic(dynamic.Design) : null
+                    : PushBackEffectiveDesign.Resolve(project.PushBackDesign, variables, catalog) is { IsSuccess: true } pushBack ? RackProject.ForPushBack(pushBack.Design) : null;
+                if (project == null) return null;
+            }
+
             var top = catalog == null ? 0.0 : DynamicCabeceraTemplate.TopLoadLevel(StructureOf(project, catalog));
             return new[]
             {
@@ -218,7 +241,9 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
-        private static SelectiveEditorOpenResult Open(TemplateRackSource rack, ProjectVariablesReadResult variables, out SelectivePalletDesignDocument saved, out string reason)
+        // Copia combinada de validación: con I-74 L03, un Selectivo se abre con el contexto de sus vínculos y los productos del catálogo.
+        private static SelectiveEditorOpenResult Open(TemplateRackSource rack, ProjectVariablesReadResult variables, SelectiveLinkedContext context,
+            out SelectivePalletDesignDocument saved, out string reason)
         {
             saved = null;
             try
@@ -237,7 +262,7 @@ namespace RackCad.Application.VentanaRackCad
                 return null;
             }
 
-            var open = SelectiveEditorOpen.Resolve(saved, variables);
+            var open = SelectiveEditorOpen.Resolve(saved, variables, context);
             reason = open.IsOpen ? null : open.Error;
             return open.IsOpen ? open : null;
         }
@@ -351,6 +376,8 @@ namespace RackCad.Application.VentanaRackCad
             var others = now.Templates.Select(t => t.Template).Where(t => !DrawingCabeceraTemplates.SameId(t.Id, template.Id)).ToList();
             var problem = NameProblem(template.Name, template.Id, others);
             if (problem != null) return TemplatesWritePlan.Refused(problem);
+            var links = write.Links ?? register.LinksOf(template.Id); // I-74 Lote 21: its numbers are the ones its variables give now
+            if (LinksRefusal(TemplateEffectiveDesign.Resolve(template, links, variables, catalog, out var given)) is { } stale) return TemplatesWritePlan.Refused(stale);
 
             template.Name = template.Name.Trim();
             var keep = new HashSet<string>(write.KeepOwnRackIds ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
@@ -367,7 +394,7 @@ namespace RackCad.Application.VentanaRackCad
             var done = "Plantilla «" + template.Name + "» guardada en el dibujo"
                        + (updated > 0 ? "; se actualiz" + (updated == 1 ? "ó " : "aron ") + DrawingTemplatesText.Racks(updated) : string.Empty)
                        + (kept > 0 ? "; " + DrawingTemplatesText.Racks(kept) + (kept == 1 ? " se quedó" : " se quedaron") + " con su cabecera como propia" : string.Empty) + ".";
-            return new TemplatesWritePlan(null, register.With(others), items, done);
+            return new TemplatesWritePlan(null, register.With(others, register.Systems, LinksOfOne(template.Id, given)), items, done);
         }
 
         private static TemplatesWritePlan PlanDelete(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,
@@ -421,8 +448,8 @@ namespace RackCad.Application.VentanaRackCad
                 UpdateAllItem item;
                 var reason = use.Kind switch
                 {
-                    TemplateRackKind.Dynamic => EditDynamic(use, source, catalog, write, change(use), out item),
-                    TemplateRackKind.PushBack => EditPushBack(use, source, catalog, write, change(use), out item),
+                    TemplateRackKind.Dynamic => EditDynamic(use, source, variables, catalog, write, change(use), out item),
+                    TemplateRackKind.PushBack => EditPushBack(use, source, variables, catalog, write, change(use), out item),
                     _ => EditOne(use, source, variables, catalog, write, change(use), out item),
                 };
                 if (reason == null) items.Add(item);
@@ -437,11 +464,12 @@ namespace RackCad.Application.VentanaRackCad
             TemplateChange change, out UpdateAllItem item)
         {
             item = null;
-            var open = Open(source, variables, out var saved, out var reason);
+            var context = SelectiveLinkedContext.Of(catalog);
+            var open = Open(source, variables, context, out var saved, out var reason);
             if (open == null) return reason;
             var draft = new SelectiveDraftEditor(catalog);
             if (!draft.LoadFrom(open.Design, open.LinkedPropertyStates, saved.Name)) return draft.LastError ?? "No se pudo resolver el rack.";
-            draft.SetOpening(SelectiveOpeningObservation.Observe(open));
+            draft.SetOpening(SelectiveOpeningObservation.Observe(open, context));
             var edit = change.Releases ? draft.ReleaseTemplate(change.Id)
                 : change.Updates ? draft.UpdateTemplate(change.Template)
                 : draft.ReplaceTemplate(change.Id, change.Template);
@@ -456,14 +484,16 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         // A Dinámico, as the window opens it (DynamicDraftEditor.LoadFrom), takes the change and is handed as its «Actualizar» hands it.
-        private static string EditDynamic(TemplateRackUse use, TemplateRackSource source, RackCatalog catalog, TemplatesDoorWrite write, TemplateChange change,
-            out UpdateAllItem item)
+        private static string EditDynamic(TemplateRackUse use, TemplateRackSource source, ProjectVariablesReadResult variables, RackCatalog catalog, TemplatesDoorWrite write,
+            TemplateChange change, out UpdateAllItem item)
         {
             item = null;
             var project = ProjectOf(source, out var reason);
             if (project == null) return reason;
             var draft = new DynamicDraftEditor(catalog);
-            draft.LoadFrom(project.DynamicDesign, source.Name);
+            var effective = DynamicEffectiveDesign.Resolve(project.DynamicDesign, variables, catalog);
+            if (!effective.IsSuccess) return effective.Error;
+            draft.LoadFrom(effective.Design, source.Name, effective.Variables);
             var refusal = change.Releases ? draft.ReleaseCabeceraTemplate(change.Id)
                 : change.Updates ? draft.UpdateCabeceraTemplate(change.Template)
                 : draft.ReplaceCabeceraTemplate(change.Id, change.Template);
@@ -478,14 +508,16 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         // A Push Back, as the window opens it (PushBackDraftEditor.LoadFrom), takes the change and is handed as its «Actualizar» hands it.
-        private static string EditPushBack(TemplateRackUse use, TemplateRackSource source, RackCatalog catalog, TemplatesDoorWrite write, TemplateChange change,
-            out UpdateAllItem item)
+        private static string EditPushBack(TemplateRackUse use, TemplateRackSource source, ProjectVariablesReadResult variables, RackCatalog catalog, TemplatesDoorWrite write,
+            TemplateChange change, out UpdateAllItem item)
         {
             item = null;
             var project = ProjectOf(source, out var reason);
             if (project == null) return reason;
             var draft = new PushBackDraftEditor(catalog);
-            if (!draft.LoadFrom(project.PushBackDesign, source.Name)) return draft.LastError ?? "No se pudo resolver el rack.";
+            var effective = PushBackEffectiveDesign.Resolve(project.PushBackDesign, variables, catalog);
+            if (!effective.IsSuccess) return effective.Error;
+            if (!draft.LoadFrom(effective.Design, source.Name, effective.Variables)) return draft.LastError ?? "No se pudo resolver el rack.";
             var refusal = change.Releases ? draft.ReleaseCabeceraTemplate(change.Id)
                 : change.Updates ? draft.UpdateCabeceraTemplate(change.Template)
                 : draft.ReplaceCabeceraTemplate(change.Id, change.Template);

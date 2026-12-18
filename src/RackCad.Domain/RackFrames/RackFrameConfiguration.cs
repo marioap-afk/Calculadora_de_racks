@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace RackCad.Domain.RackFrames
 {
@@ -74,5 +76,12 @@ namespace RackCad.Domain.RackFrames
         public IList<BracingPanel> BracingPanels { get; private set; }
         public IList<FrameMember> Members { get; private set; }
         public IList<FrameExceptionOverride> Exceptions { get; private set; }
+
+        /// <summary>
+        /// The fields governed by a project variable (I-74 Lote 20, ADR-0064 §3), as the ones of a Dinámico: the identity of the property and the
+        /// text of its link. Only a loose cabecera has them: the cabecera of a rack takes its values from its rack, and none is written there.
+        /// </summary>
+        [JsonIgnore]
+        public IDictionary<string, string> ValueLinks { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
     }
 }

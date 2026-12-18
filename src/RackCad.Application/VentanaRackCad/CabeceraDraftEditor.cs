@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Domain.RackFrames;
 
@@ -51,6 +52,11 @@ namespace RackCad.Application.VentanaRackCad
     /// or a module inside the editor of its rack, where the rack imposes the depth (and, in Dinámico, the peralte) and the editor only
     /// writes the draft of that rack. A locked value is shown read only with where it comes from. Inside a rack the cabecera is of the
     /// type of the rack (<c>RackConstruction</c>, I-72 A-8): a rack has one cabecera type, so the type is not chosen there.
+    /// <para>
+    /// <c>Links</c> says which of its fields a project variable may govern inside the editor of another thing: the ones a template of the drawing
+    /// gives (I-74 Lote 21, ADR-0066). Null, as in the cabecera of a post, when none may; a cabecera of its own has them all.
+    /// <c>HeightOrigin</c> says who gives the height when the one written here is only to see the cabecera.
+    /// </para>
     /// </summary>
     public sealed record CabeceraDraftContext(
         bool Embedded,
@@ -61,8 +67,16 @@ namespace RackCad.Application.VentanaRackCad
         string PostPeralteOrigin = null,
         Func<double, CabeceraHeightNote> HeightReview = null,
         string Where = null,
-        FrameConstruction RackConstruction = FrameConstruction.Formed)
+        FrameConstruction RackConstruction = FrameConstruction.Formed,
+        Func<PropertyId, bool> Links = null,
+        string HeightOrigin = null)
     {
+        /// <summary>A project variable or a formula may govern that field here.</summary>
+        public bool TakesLink(PropertyId property) => Embedded ? Links?.Invoke(property) == true : true;
+
+        /// <summary>Some field of this cabecera may be governed by a variable.</summary>
+        public bool TakesLinks => !Embedded || Links != null;
+
         public static readonly CabeceraDraftContext Standalone = new CabeceraDraftContext(false);
     }
 
@@ -84,7 +98,7 @@ namespace RackCad.Application.VentanaRackCad
     /// domain (<see cref="BracingPanel.MountingFace"/>, <see cref="FrameHorizontal.MountingFace"/>) as it is.
     /// </para>
     /// </summary>
-    public sealed partial class CabeceraDraftEditor
+    public sealed partial class CabeceraDraftEditor : LinkedDraftEditor // I-74 Lote 20: CabeceraDraftEditor.Links.cs
     {
         private const double Tolerance = 0.01;
 
@@ -110,8 +124,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <param name="structuralTemplates">The templates of the structural bolted cabecera (ADR-0053). Null = those of the catalog folder,
         /// read the first time they are needed; an editor that never shows the type never reads them.</param>
+        /// <param name="names">What the variable of each linked field of a loose cabecera is called, when the caller knows it (I-74 Lote 20).</param>
         public CabeceraDraftEditor(RackFrameConfiguration opened, RackCatalog catalog, IReadOnlyList<RackFrameTemplate> templates, CabeceraDraftContext context,
-            IReadOnlyList<StructuralHeaderTemplate> structuralTemplates = null)
+            IReadOnlyList<StructuralHeaderTemplate> structuralTemplates = null, IReadOnlyDictionary<PropertyId, string> names = null)
         {
             if (opened == null) throw new ArgumentNullException(nameof(opened));
             _catalog = catalog ?? new RackCatalog();
@@ -126,6 +141,7 @@ namespace RackCad.Application.VentanaRackCad
             Normalize(_config, null);
             _templateId = TemplateIdOf(_config);
             _generatedHeight = HeightOf(_config);
+            LoadLinks(_config.ValueLinks, names);
             _openedJson = Serialize(_config);
             _openedTemplateId = _templateId;
             _openedGeneratedHeight = _generatedHeight;
@@ -258,12 +274,14 @@ namespace RackCad.Application.VentanaRackCad
                 templateName = template.Name;
             }
 
-            built.Name = _config.Name;
-            KeepNotes(_config.Horizontals, built);
+            var before = _config;
+            built.Name = before.Name;
+            KeepNotes(before.Horizontals, built);
             _config = built;
             Normalize(_config, null);
             _templateId = TemplateIdOf(_config);
             _generatedHeight = Height;
+            KeepLinkedValues(before);
             return CabeceraEdit.Done("Cabecera " + Lower(ConstructionLabel(construction)) + " generada desde «" + Text(templateName) + "» a " + Inches(Height) + ".");
         }
 
@@ -386,6 +404,8 @@ namespace RackCad.Application.VentanaRackCad
             if (IsStructural) Normalize(_config, null); // its panels get their elevations here: the store does not derive them
             _templateId = _openedTemplateId;
             _generatedHeight = _openedGeneratedHeight;
+            Notice = null;
+            LoadLinks(_config.ValueLinks, null);
         }
 
         /// <summary>
@@ -407,7 +427,8 @@ namespace RackCad.Application.VentanaRackCad
         /// normalized, while what «Descartar» goes back to stays what was opened (the base of the original). The template is the one the
         /// frame names and the height it was generated with is its own height (CB4-03: the model keeps no other).
         /// </summary>
-        public void TakeAsEdit(RackFrameConfiguration edited)
+        /// <param name="names">What the variable of each linked field is called, when the caller knows it (I-74 Lote 20).</param>
+        public void TakeAsEdit(RackFrameConfiguration edited, IReadOnlyDictionary<PropertyId, string> names = null)
         {
             if (edited == null) throw new ArgumentNullException(nameof(edited));
             var next = Store.DeepCopy(edited);
@@ -417,12 +438,13 @@ namespace RackCad.Application.VentanaRackCad
             _config = next;
             _templateId = TemplateIdOf(_config);
             _generatedHeight = HeightOf(_config);
+            LoadLinks(_config.ValueLinks, names);
         }
 
         // ------------------------------------------------------------------ the standard and its differences
 
         /// <summary>The frame the template gives with the height it was generated with, the post and the depth of now; null if it cannot be built.</summary>
-        public RackFrameConfiguration Standard() => Build(_templateId, _generatedHeight);
+        public RackFrameConfiguration Standard() => WithLinkedValues(Build(_templateId, _generatedHeight)); // I-74 Lote 20: and what the variables give
 
         /// <summary>«Cambios respecto al estándar» (CB-06), by piece and in Spanish. With at least one the cabecera is «Personalizada».</summary>
         public IReadOnlyList<CabeceraChange> Changes()
@@ -1160,13 +1182,15 @@ namespace RackCad.Application.VentanaRackCad
         // The frame that was generated takes the place of the working one: the name, the peralte and the notes that keep their elevation stay.
         private CabeceraEdit Replace(RackFrameConfiguration built, string templateId, double height, string notice)
         {
-            built.Name = _config.Name;
-            built.PostPeralte = _config.PostPeralte;
-            KeepNotes(_config.Horizontals, built); // correction 3 of the review: the notes stay where their elevation stays
+            var before = _config;
+            built.Name = before.Name;
+            built.PostPeralte = before.PostPeralte;
+            KeepNotes(before.Horizontals, built); // correction 3 of the review: the notes stay where their elevation stays
             _config = built;
             Normalize(_config, null);
             _templateId = TemplateIdOf(_config) ?? templateId;
             _generatedHeight = height;
+            KeepLinkedValues(before);
             return CabeceraEdit.Done(notice);
         }
 
@@ -1222,15 +1246,14 @@ namespace RackCad.Application.VentanaRackCad
 
         private string TemplateIdOf(RackFrameConfiguration config)
         {
-            var baseline = config?.StandardBaselineId ?? string.Empty;
-            var id = baseline.StartsWith(TemplatePrefix, StringComparison.OrdinalIgnoreCase) ? baseline.Substring(TemplatePrefix.Length) : baseline;
+            var id = BaselineTemplateOf(config) ?? string.Empty;
             if (config?.Construction == FrameConstruction.StructuralBolted)
                 return (FindStructuralTemplate(id) ?? StructuralTemplates.FirstOrDefault())?.Id ?? id;
             var found = FindTemplate(id);
             return (found ?? RackFrameTemplateCatalog.FindById(RackFrameTemplateCatalog.StandardTemplateId) ?? _templates[0]).Id;
         }
 
-        private static double HeightOf(RackFrameConfiguration config)
+        internal static double HeightOf(RackFrameConfiguration config)
         {
             // Structural bolted: the height is the length of the post, a datum that was written (Proposal I-72 §3.1).
             if (config.Construction == FrameConstruction.StructuralBolted) return config.Height;

@@ -20,17 +20,38 @@ namespace RackCad.Application.Persistence
                 throw new ArgumentNullException(nameof(options));
             }
 
-            options.Converters.Add(new Converter());
+            options.Converters.Add(new Converter(readsTheRack: false));
+        }
+
+        // The formula of a calculated item of the BOM (I-77, ADR-0063 §4): the same tree, and the only place where `rack` is persisted.
+        private static readonly JsonSerializerOptions BomItem = new JsonSerializerOptions { Converters = { new Converter(readsTheRack: true) } };
+
+        /// <summary>The formula of a calculated item of the BOM, as its tree is stored (ADR-0063 §4).</summary>
+        internal static JsonElement WriteBomItem(BoundExpression expression)
+            => JsonSerializer.SerializeToElement(expression ?? throw new ArgumentNullException(nameof(expression)), BomItem);
+
+        /// <summary>The formula of a calculated item of the BOM, or null when this build cannot read it.</summary>
+        internal static BoundExpression ReadBomItem(JsonElement? stored)
+        {
+            if (!(stored is JsonElement element) || element.ValueKind != JsonValueKind.Object) return null;
+            try
+            {
+                return element.Deserialize<BoundExpression>(BomItem);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
 
         /// <summary>
-        /// The table of PERSISTED namespace tokens (ADR-0043 D9, I-63 D-18): only <c>projectVariable</c>. It is not the
-        /// in-memory table of <see cref="SymbolNamespaces"/>, which also knows <c>rack</c>: a namespace that is not
-        /// persistable is a structural failure when read and a programming error when written, and is never written.
+        /// The table of PERSISTED namespace tokens (ADR-0043 D9, I-63 D-18): only <c>projectVariable</c>, and <c>rack</c> in the formula of a
+        /// calculated item of the BOM alone (I-77, ADR-0063 §4). It is not the in-memory table of <see cref="SymbolNamespaces"/>: a
+        /// namespace that is not persistable is a structural failure when read and a programming error when written, and is never written.
         /// </summary>
         private static class PersistedNamespaceTokens
         {
-            internal static bool TryParse(string token, out SymbolNamespace symbolNamespace)
+            internal static bool TryParse(string token, bool readsTheRack, out SymbolNamespace symbolNamespace)
             {
                 if (string.Equals(token, ProjectVariableToken, StringComparison.Ordinal))
                 {
@@ -38,21 +59,33 @@ namespace RackCad.Application.Persistence
                     return true;
                 }
 
+                if (readsTheRack && string.Equals(token, RackToken, StringComparison.Ordinal))
+                {
+                    symbolNamespace = SymbolNamespace.Rack;
+                    return true;
+                }
+
                 symbolNamespace = default;
                 return false;
             }
 
-            internal static string Token(SymbolNamespace symbolNamespace)
+            internal static string Token(SymbolNamespace symbolNamespace, bool readsTheRack)
                 => symbolNamespace == SymbolNamespace.ProjectVariable
                     ? ProjectVariableToken
+                    : readsTheRack && symbolNamespace == SymbolNamespace.Rack ? RackToken
                     : throw new InvalidOperationException(
                         "The symbol namespace '" + SymbolNamespaces.Token(symbolNamespace) + "' is not persistable and is never written.");
 
             private const string ProjectVariableToken = "projectVariable";
+            private const string RackToken = "rack";
         }
 
         private sealed class Converter : JsonConverter<BoundExpression>
         {
+            private readonly bool _readsTheRack;
+
+            internal Converter(bool readsTheRack) => _readsTheRack = readsTheRack;
+
             public override BoundExpression Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
             {
                 using var document = JsonDocument.ParseValue(ref reader);
@@ -78,7 +111,7 @@ namespace RackCad.Application.Persistence
             }
 
             /// <summary>Checks the whole tree BEFORE the first byte is written: a non-persistable reference writes nothing.</summary>
-            private static void RequirePersistableNamespaces(BoundExpression root)
+            private void RequirePersistableNamespaces(BoundExpression root)
             {
                 var pending = new Stack<BoundExpression>();
                 pending.Push(root);
@@ -88,7 +121,7 @@ namespace RackCad.Application.Persistence
                     switch (pending.Pop())
                     {
                         case BoundReference reference:
-                            PersistedNamespaceTokens.Token(reference.Symbol.Namespace);
+                            PersistedNamespaceTokens.Token(reference.Symbol.Namespace, _readsTheRack);
                             break;
 
                         case BoundNegate negate:
@@ -111,7 +144,7 @@ namespace RackCad.Application.Persistence
                 }
             }
 
-            private static BoundExpression ReadNode(JsonElement element, int depth, ref int nodeCount)
+            private BoundExpression ReadNode(JsonElement element, int depth, ref int nodeCount)
             {
                 nodeCount++;
                 if (nodeCount > ExpressionLimits.MaxNodeCount ||
@@ -155,7 +188,7 @@ namespace RackCad.Application.Persistence
                     case BoundExpressionKind.Reference:
                         RequireOnly(fields, "Node", "Namespace", "Id");
                         var namespaceToken = RequiredString(fields, "Namespace");
-                        if (!PersistedNamespaceTokens.TryParse(namespaceToken, out var symbolNamespace))
+                        if (!PersistedNamespaceTokens.TryParse(namespaceToken, _readsTheRack, out var symbolNamespace))
                         {
                             throw new JsonException("Unknown persisted symbol namespace '" + namespaceToken + "'.");
                         }
@@ -213,7 +246,7 @@ namespace RackCad.Application.Persistence
                 }
             }
 
-            private static void WriteNode(Utf8JsonWriter writer, BoundExpression expression)
+            private void WriteNode(Utf8JsonWriter writer, BoundExpression expression)
             {
                 writer.WriteStartObject();
                 writer.WriteString("Node", BoundExpressionTokens.NodeToken(expression));
@@ -230,7 +263,7 @@ namespace RackCad.Application.Persistence
                         break;
 
                     case BoundReference reference:
-                        writer.WriteString("Namespace", PersistedNamespaceTokens.Token(reference.Symbol.Namespace));
+                        writer.WriteString("Namespace", PersistedNamespaceTokens.Token(reference.Symbol.Namespace, _readsTheRack));
                         writer.WriteString("Id", reference.Symbol.Key);
                         break;
 

@@ -52,6 +52,15 @@ namespace RackCad.Tests
                 ("NonFiniteResult", ExpressionDiagnosticClass.Semantic),
                 ("NonCanonicalForm", ExpressionDiagnosticClass.Semantic),
                 ("OutOfRange", ExpressionDiagnosticClass.BoundaryContract),
+
+                // I-74 Lote 22 (ADR-0067): los de las condiciones, añadidos al final.
+                ("ChainedComparison", ExpressionDiagnosticClass.SyntaxAndLimits),
+                ("ConditionNeededByIf", ExpressionDiagnosticClass.Binding),
+                ("ConditionNeeded", ExpressionDiagnosticClass.Binding),
+                ("NumberNeeded", ExpressionDiagnosticClass.Binding),
+                ("NumberNeededByComparison", ExpressionDiagnosticClass.Binding),
+                ("BranchesOfDifferentKind", ExpressionDiagnosticClass.Binding),
+                ("ResultKindMismatch", ExpressionDiagnosticClass.Semantic),
             };
 
             var codigos = Enum.GetValues(typeof(ExpressionDiagnosticCode)).Cast<ExpressionDiagnosticCode>().OrderBy(code => (int)code).ToList();

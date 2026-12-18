@@ -11,6 +11,7 @@ using RackCad.Application.Persistence;
 using RackCad.Application.StructuralAnalysis;
 using RackCad.Application.StructuralAnalysis.Providers.RamElements;
 using RackCad.Application.Systems.Cantilever;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Cantilever;
 using AcApplication = Autodesk.AutoCAD.ApplicationServices.Application;
 
@@ -75,6 +76,16 @@ namespace RackCad.Plugin
             if (!string.Equals(embed.Kind, RackEmbedDocument.KindCantilever, StringComparison.OrdinalIgnoreCase))
             {
                 Show(editor, StructuralExportOutcome.Unsupported, "Solo se exporta un rack Cantilever; el elegido es de tipo " + embed.Kind + ".", null, null, null);
+                return;
+            }
+
+            // I-74 Lote 20: with fields governed by variables, what is exported is what they give now; a rack that does not have it yet is refused.
+            var stale = RackDoorRules.CantileverExportRefusal(
+                DecodeDesign(Encoding.UTF8.GetBytes(embed.Design)), RackSelectivoCommands.ReadProjectVariables(document));
+
+            if (stale != null)
+            {
+                Show(editor, StructuralExportOutcome.Invalid, stale, null, null, null);
                 return;
             }
 

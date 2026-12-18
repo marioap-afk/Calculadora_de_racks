@@ -174,14 +174,11 @@ namespace RackCad.Application.Systems.Dynamic
                     {
                         continue;
                     }
+                    DynamicSeparatorGeometry.FormedAt(system, module, catalog, postIndex, separatorContext.TroquelSeparadorX,
+                        out var anchorX, out var formedLength);
                     foreach (var level in separatorContext.Levels)
                     {
-                        loose.Add(MakeSeparator(
-                            separatorContext,
-                            module.StartX,
-                            module.Length,
-                            level,
-                            module.Index + 1 == sectionRange.StartPosition));
+                        loose.Add(MakeSeparator(separatorContext, anchorX, formedLength, level));
                     }
                 }
             }
@@ -196,7 +193,15 @@ namespace RackCad.Application.Systems.Dynamic
             }
             foreach (var offset in DynamicDepthGeometry.BoundaryPostOffsets(system, sectionCoverage))
             {
-                AddDerivedPost(loose, ContextAt(offset), offset, reinforced: false);
+                var side = DynamicDepthGeometry.ClosingPostSide(system, offset);
+                if (side == DynamicClosingPostSide.None)
+                {
+                    AddDerivedPost(loose, ContextAt(offset), offset, reinforced: false);
+                }
+                else
+                {
+                    AddClosingPost(loose, ContextAt(offset), offset, side == DynamicClosingPostSide.End, context.ReinforceDerivedPost);
+                }
             }
 
             var intermediateBeams = intermediateBeamBuilder.Build(system, catalog, postIndex, levelCount);
@@ -245,7 +250,7 @@ namespace RackCad.Application.Systems.Dynamic
                 // of Dinámico) are part of the key. A front without them adds empty values, so a rack as before groups as it always did.
                 foreach (var front in DynamicFrontActivation.Active(bedFronts)
                              .GroupBy(front => string.Join("|", front.StartX, front.EndX, front.LoadLevels,
-                                 front.RollerId, front.RollerPitch, front.BrakeEveryRollers, front.SlopePerFoot))
+                                 front.RollerId, DynamicBedRules.OwnPitch(front, catalog), front.BrakeEveryRollers, front.SlopePerFoot))
                              .Select(group => group.First()))
                 {
                     var flowBed = flowBedBuilder.Build(
@@ -383,18 +388,12 @@ namespace RackCad.Application.Systems.Dynamic
 
         private static HeaderBlockInstance MakeSeparator(
             HeaderContext context,
-            double moduleStartX,
-            double moduleLength,
-            double level,
-            bool startsAtBoundaryPost)
+            double anchorX,
+            double length,
+            double level)
         {
-            // Anchor the separator's TROQUEL_CABECERA on the previous header's right-post TROQUEL_SEPARADOR
-            // (that post is mirrored, so its troquel sits one offset inside the module start). Its length is
-            // the separation between headers (the module length), as shown in the preview.
-            var anchorX = startsAtBoundaryPost
-                ? moduleStartX + context.TroquelSeparadorX
-                : moduleStartX - context.TroquelSeparadorX;
-            var length = moduleLength;
+            // The separator's TROQUEL_CABECERA on the TROQUEL_SEPARADOR of the post it starts at, and its length the clear
+            // span to the post it ends at (DynamicSeparatorGeometry.FormedAt).
             var anchor = new Point2D(anchorX, level);
 
             var instance = new HeaderBlockInstance
@@ -487,6 +486,70 @@ namespace RackCad.Application.Systems.Dynamic
                     ConnectionAnchor = reinforcementOrigin,
                     Insertion = reinforcementOrigin,
                     MirroredX = context.Structural
+                };
+                reinforcement.DynamicParameters[SelectiveRackDefaults.LengthParam] = context.DerivedReinforcementHeight;
+                instances.Add(reinforcement);
+            }
+        }
+
+        /// <summary>
+        /// The post that closes a separator at the end of a Push Back or Dinamico structure (<see cref="DynamicDepthGeometry.ClosingPostSide"/>):
+        /// the profile turned toward the separator with its outer face on the boundary, its base plate turned with it, and the
+        /// reinforcement further in on that same plate, as the rear post of a reinforced cabecera.
+        /// </summary>
+        private static void AddClosingPost(
+            ICollection<HeaderBlockInstance> instances,
+            HeaderContext context,
+            double offset,
+            bool closesTheEnd,
+            bool reinforced)
+        {
+            if (string.IsNullOrWhiteSpace(context.PostId) || context.Height <= 0.0)
+            {
+                return;
+            }
+
+            var placement = context.Structural
+                ? DynamicDerivedPostGeometry.ResolveClosingStructural(context.Catalog, context.PostId, offset, closesTheEnd, reinforced, "LATERAL")
+                : DynamicDerivedPostGeometry.ResolveClosing(offset, closesTheEnd, reinforced, context.FinPoste);
+            var origin = placement.PrimaryOrigin;
+            var sign = placement.PrimaryMirroredX ? -1.0 : 1.0;
+
+            instances.Add(new HeaderBlockInstance
+            {
+                Role = HeaderBlockRole.BasePlate,
+                PieceId = context.PlateId,
+                BlockName = context.PlateBlock,
+                View = "LATERAL",
+                MirroredX = placement.PrimaryMirroredX,
+                ConnectionAnchor = origin,
+                Insertion = new Point2D(origin.X - sign * context.Montaje.X, origin.Y - context.Montaje.Y)
+            });
+
+            var post = new HeaderBlockInstance
+            {
+                Role = HeaderBlockRole.Post,
+                PieceId = context.PostId,
+                BlockName = context.PostBlock,
+                View = "LATERAL",
+                MirroredX = placement.PrimaryMirroredX,
+                ConnectionAnchor = origin,
+                Insertion = origin
+            };
+            post.DynamicParameters[SelectiveRackDefaults.LengthParam] = context.DerivedPostHeight;
+            instances.Add(post);
+
+            if (placement.HasReinforcement)
+            {
+                var reinforcement = new HeaderBlockInstance
+                {
+                    Role = HeaderBlockRole.Post,
+                    PieceId = context.PostId,
+                    BlockName = context.PostBlock,
+                    View = "LATERAL",
+                    MirroredX = placement.ReinforcementMirroredX,
+                    ConnectionAnchor = placement.ReinforcementOrigin,
+                    Insertion = placement.ReinforcementOrigin
                 };
                 reinforcement.DynamicParameters[SelectiveRackDefaults.LengthParam] = context.DerivedReinforcementHeight;
                 instances.Add(reinforcement);

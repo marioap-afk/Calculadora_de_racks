@@ -26,7 +26,7 @@ namespace RackCad.Application.RackFrames
 
         /// <summary>Largest leftover (in) above the last standard travesaño that a SINGLE closing travesaño
         /// covers; a bigger gap takes two closings so no panel exceeds a safe unbraced clear.</summary>
-        private const double SingleClosingMaxGap = 24.0;
+        internal const double SingleClosingMaxGap = 24.0;
 
         private readonly RackCatalog catalog;
 

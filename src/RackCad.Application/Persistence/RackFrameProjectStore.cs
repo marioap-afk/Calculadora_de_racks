@@ -20,14 +20,21 @@ namespace RackCad.Application.Persistence
 
         private readonly BracingPanelMemberBuilder builder = new BracingPanelMemberBuilder();
 
+        /// <summary>
+        /// The cabecera as its document, with the links of a loose one (I-74 Lote 20): this text travels between the window and its door, and it is the
+        /// clone every editor shares. What <see cref="Save"/> writes to a file has none.
+        /// </summary>
         public string Serialize(RackFrameConfiguration configuration)
+            => Write(configuration, RackFrameProjectDocument.FromLooseConfiguration);
+
+        private static string Write(RackFrameConfiguration configuration, Func<RackFrameConfiguration, RackFrameProjectDocument> document)
         {
             if (configuration == null)
             {
                 throw new ArgumentNullException(nameof(configuration));
             }
 
-            return JsonSerializer.Serialize(RackFrameProjectDocument.FromConfiguration(configuration), SerializerOptions);
+            return JsonSerializer.Serialize(document(configuration), SerializerOptions);
         }
 
         /// <summary>The DEFAULT read: it refuses a structural bolted cabecera with its reason (ADR-0053).</summary>
@@ -128,7 +135,8 @@ namespace RackCad.Application.Persistence
         {
             // I-03 (D2): atomic write (temp + File.Replace) so an interrupted save cannot leave a half-written
             // project that destroys the previous good copy. Load already distinguishes missing from unreadable.
-            AtomicFile.WriteAllText(path, Serialize(configuration));
+            // The file of the classic configurator has no drawing, and so no links.
+            AtomicFile.WriteAllText(path, Write(configuration, RackFrameProjectDocument.FromConfiguration));
         }
 
         public RackFrameConfiguration Load(string path)
@@ -152,6 +160,7 @@ namespace RackCad.Application.Persistence
             };
 
             options.Converters.Add(new JsonStringEnumConverter());
+            PersistedBoundExpressionJson.AddConverter(options);
             return options;
         }
     }

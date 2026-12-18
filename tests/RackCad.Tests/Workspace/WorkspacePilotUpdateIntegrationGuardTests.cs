@@ -286,11 +286,15 @@ public class WorkspacePilotUpdateIntegrationGuardTests
         "src/RackCad.Plugin/Systems/PushBack/PushBackSystemDrawService.cs",
     };
 
+    // I-74 Lote 17 (ADR-0064): the writer of the page «Variables» of the RackCad window, which is not the pilot: it redraws in one transaction the racks
+    // whose variables changed, with the same primitives. One exact file, as the others.
+    private const string VariablesExecutorPath = "src/RackCad.Plugin/ProjectVariableMutationExecutor.PushBack.cs";
+
     private static IEnumerable<string> G1Violations(IReadOnlyList<(string Path, string Code)> product)
     {
         // I-01: a census of the WHOLE of src. A file that names one of the three facades and calls .PrepareRedraw( or .RedrawInTransaction( is one
-        // of the three facades themselves or the writer: no other file of any folder, a new file of the Plugin included.
-        var allowed = PushBackDrawServicePaths.Append(WriterPath).ToHashSet(StringComparer.Ordinal);
+        // of the three facades themselves, the writer or the one of «Variables»: no other file of any folder, a new file of the Plugin included.
+        var allowed = PushBackDrawServicePaths.Append(WriterPath).Append(VariablesExecutorPath).ToHashSet(StringComparer.Ordinal);
         foreach (var (path, code) in product)
         {
             var named = Regex.IsMatch(code, @"PushBack(?:System|Frontal|Planta)DrawService");

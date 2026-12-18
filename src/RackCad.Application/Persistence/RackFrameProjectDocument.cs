@@ -85,6 +85,34 @@ namespace RackCad.Application.Persistence
         public List<HorizontalDocument> Horizontals { get; set; } = new List<HorizontalDocument>();
         public List<PanelDocument> Panels { get; set; } = new List<PanelDocument>();
 
+        /// <summary>
+        /// The fields of a LOOSE cabecera governed by a project variable (I-74 Lote 20, ADR-0064 §3), by the token of their property; null, and then
+        /// not written, when there are none. The wrapper answers for them (<see cref="LinkedSystemSchema"/>): a cabecera nested in a rack has none.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, SelectivePropertyValueDocument> PropertyValues { get; set; }
+
+        /// <summary>
+        /// Only in a design of the LIBRARY (ADR-0057): the formula of each of its links as it is typed, by the token of its field, as
+        /// <see cref="DynamicRackSystemDocument.TemplateFormulas"/>.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, string> TemplateFormulas { get; set; }
+
+        /// <summary>True when the cabecera has a field governed by a variable. A method, not a property: a property would be serialized.</summary>
+        public bool CarriesLinks() => PropertyValues != null && PropertyValues.Count > 0;
+
+        /// <summary>
+        /// The document of a LOOSE cabecera: the one of <see cref="FromConfiguration"/> and the links of its fields. Whoever writes a cabecera inside
+        /// a rack, or in a file of its own, calls the other: there the links have no drawing to take their value from.
+        /// </summary>
+        public static RackFrameProjectDocument FromLooseConfiguration(RackFrameConfiguration configuration)
+        {
+            var document = FromConfiguration(configuration);
+            document.PropertyValues = ValueLinksJson.ToDocument(configuration.ValueLinks);
+            return document;
+        }
+
         public static RackFrameProjectDocument FromConfiguration(RackFrameConfiguration configuration)
         {
             var structural = configuration.Construction == FrameConstruction.StructuralBolted;
@@ -180,6 +208,7 @@ namespace RackCad.Application.Persistence
                 configuration.BracingPanels.Add(panel.ToDomain());
             }
 
+            ValueLinksJson.Put(configuration.ValueLinks, PropertyValues);
             return configuration;
         }
     }

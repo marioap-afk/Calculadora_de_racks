@@ -48,12 +48,29 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out var entries);
                 var properties = CustomPropertiesExecutor.ReadProject(document).Collection;
-                door?.AnswerVariablesRead(new VariablesDoorRead(pending.RequestId, true, registry, entries, properties, null));
+                var (register, linked) = DrawingTemplatesData.LinkedTemplates(document); // I-74 Lote 21: the templates that follow a variable use it too
+                door?.AnswerVariablesRead(new VariablesDoorRead(pending.RequestId, true, registry, entries, properties, null)
+                {
+                    DimensionStyles = RackCommandSupport.ReadDimensionStyleNames(document), // I-74 Lote 18: the list «Estilo de cota»
+                    Templates = linked,
+                    TemplateRegister = register,
+                });
             }
             catch (System.Exception ex)
             {
                 RackLog.Exception("RackCadVariablesDoorCommands.ReadVariables", ex);
                 door?.AnswerVariablesRead(VariablesDoorRead.Refused(pending.RequestId, "No se pudieron leer las variables: " + ex.Message));
+            }
+        }
+
+        // I-74 Lote 21 (ADR-0066): a template of the drawing follows what the draft changes. The variables, the templates and the racks that use them
+        // are one operation, all or none, with the composition of «Actualizar todo» and only the page «Variables» in it.
+        private static VariablesDoorWritten WriteWithTemplates(Autodesk.AutoCAD.ApplicationServices.Document document, long requestId, VariablesDoorWrite write)
+        {
+            using (var units = new RackCadUpdateAllUnits(document, requestId, "Variables"))
+            {
+                return VariablesDoorRules.AnswerOfRun(requestId, UpdateAllRun.Execute(new UpdateAllWrite(requestId, write.Session,
+                    new[] { new UpdateAllItem(UpdateAllSystem.Variables, null, "Variables", Variables: write) }), units));
             }
         }
 
@@ -84,10 +101,20 @@ namespace RackCad.Plugin.VentanaRackCad
                 var write = pending.Write;
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out var entries);
                 var properties = CustomPropertiesExecutor.ReadProject(document).Collection;
-                var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write);
+                var products = RackCatalogLoader.Load();
+                var templates = DrawingTemplatesData.ReadDrawing(document);
+                var plan = VariablesDoorRules.PlanWrite(registry, entries, properties, write, templates.Register, templates.Racks, RackCommandSupport.LinkedContext(document, products));
                 if (!plan.CanWrite)
                 {
                     door?.AnswerVariablesWrite(new VariablesDoorWritten(pending.RequestId, false, plan.Reason));
+                    return;
+                }
+
+                if (plan.FollowsTemplates)
+                {
+                    var followed = WriteWithTemplates(document, pending.RequestId, write);
+                    document.Editor.WriteMessage("\nRackCad: " + followed.Message);
+                    door?.AnswerVariablesWrite(followed);
                     return;
                 }
 
@@ -95,11 +122,11 @@ namespace RackCad.Plugin.VentanaRackCad
                 var views = 0;
                 if (!plan.Variables.IsEmpty)
                 {
-                    var execution = ProjectVariableMutationExecutor.Execute(document, plan.Variables);
+                    var execution = ProjectVariableMutationExecutor.Execute(document, plan.Variables, products, templatesPlanned: true);
                     if (!execution.IsApplied)
                     {
                         door?.AnswerVariablesWrite(new VariablesDoorWritten(pending.RequestId, false,
-                            "No se escribió nada: " + (execution.Error ?? "no había nada que aplicar.")));
+                            VariablesDoorRules.NothingWritten(execution.Error)));
                         return;
                     }
 
@@ -114,7 +141,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 {
                     try
                     {
-                        var projectWrite = CustomPropertiesExecutor.ExecuteProjectDraft(document, write.PropertiesFingerprint, write.ProjectProperties);
+                        var projectWrite = CustomPropertiesExecutor.ExecuteProjectDraft(
+                            document, VariablesDoorRules.PropertiesFingerprint(properties), plan.ProjectEntries, plan.Texts);
                         if (!projectWrite.IsWritten) propertiesError = string.IsNullOrWhiteSpace(projectWrite.Error) ? "no se pudieron escribir." : projectWrite.Error;
                     }
                     catch (System.Exception ex)
@@ -126,7 +154,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var answer = VariablesDoorRules.AnswerForWrite(pending.RequestId, variablesWritten,
                     variablesWritten ? plan.RedrawnRackIds : new List<string>(), views, plan.ProjectProperties != null && propertiesError == null,
-                    propertiesError);
+                    propertiesError, plan.Notices, variablesWritten && plan.ChangesRegistry, plan.Variables.PropertyMutations);
                 document.Editor.WriteMessage("\nRackCad: " + answer.Message);
                 door?.AnswerVariablesWrite(answer);
             }

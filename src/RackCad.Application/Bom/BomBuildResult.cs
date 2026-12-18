@@ -16,6 +16,12 @@ namespace RackCad.Application.Bom
 
         /// <summary>The rack's views do not agree on one authored state, so there is nothing to quote from.</summary>
         NoAuthoredAuthority = 4,
+
+        /// <summary>
+        /// A calculated item of the rack has no quantity (I-77, ADR-0063 §5): its formula cannot be computed or its piece is not in the
+        /// catalogue. It aborts the whole total, as a broken reference does: a BOM without it would look complete.
+        /// </summary>
+        ItemNotComputable = 5,
     }
 
     /// <summary>
@@ -83,6 +89,9 @@ namespace RackCad.Application.Bom
             string rackId, string rackName, string propertyId, string variableId, string error)
             => new BomBuildResult(
                 BomBuildOutcome.BrokenProjectVariableReference, null, rackId, rackName, propertyId, variableId, error);
+
+        public static BomBuildResult ItemNotComputable(string rackId, string rackName, string error)
+            => new BomBuildResult(BomBuildOutcome.ItemNotComputable, null, rackId, rackName, null, null, error);
 
         public static BomBuildResult NoAuthoredAuthority(string rackId, string rackName, string error)
             => new BomBuildResult(BomBuildOutcome.NoAuthoredAuthority, null, rackId, rackName, null, null, error);

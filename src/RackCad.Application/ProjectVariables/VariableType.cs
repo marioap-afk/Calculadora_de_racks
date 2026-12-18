@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using RackCad.Application.Expressions;
+
 namespace RackCad.Application.ProjectVariables
 {
     /// <summary>
@@ -20,6 +23,101 @@ namespace RackCad.Application.ProjectVariables
     {
         /// <summary>A length, in inches.</summary>
         Length = 1,
+
+        /// <summary>
+        /// Yes or no (I-74 Lote 06, ADR-0058): «Sí/No» in the window. Its value is stored as the number 1 or 0, where a length keeps its
+        /// own, and the type says how to read it. Its formula is a condition, and it is one in the formulas of the others (I-74 Lote 22,
+        /// ADR-0067); it only governs a yes/no.
+        /// </summary>
+        Boolean = 2,
+
+        /// <summary>
+        /// A number with no unit (I-74 Lote 08, ADR-0060): «Número» in the window. It has a formula like a length, and numbers and lengths
+        /// are combined in a formula (the engine checks no units, as before). It governs the numbers that are not measures: the text scale
+        /// and the counts.
+        /// </summary>
+        Number = 3,
+
+        // I-74 Lote 07 (ADR-0059): one type for each list. Its value is one option of that list, stored as its TEXT (the id of the catalog or
+        // the name of the option) and carried inside RackCad by its number (ChoiceCodes). It has no formula, never enters the formula of a
+        // length and only governs a choice of its own list: being a type of its own is what keeps a post away from a variable of largueros.
+
+        /// <summary>A larguero of the catalog (its id).</summary>
+        ChoiceBeam = 10,
+
+        /// <summary>A post of a formed cabecera of the catalog (its id).</summary>
+        ChoicePost = 11,
+
+        /// <summary>A level of dimensions: «Ninguna», «Mínimo», «Estándar» or «Detallado» (the name of the level).</summary>
+        ChoiceDimensions = 12,
+
+        /// <summary>A variant of the tope in the safety catalog (its id).</summary>
+        ChoiceTopeVariant = 13,
+
+        /// <summary>A variant of the parrilla in the safety catalog (its id).</summary>
+        ChoiceParrillaVariant = 14,
+
+        /// <summary>A variant of the bota in the safety catalog (its id).</summary>
+        ChoiceBotaVariant = 15,
+
+        /// <summary>A variant of the protector lateral in the safety catalog (its id).</summary>
+        ChoiceLateralVariant = 16,
+
+        /// <summary>A variant of the desviador in the safety catalog (its id).</summary>
+        ChoiceDesviadorVariant = 17,
+
+        /// <summary>A roller of the beds in the catalog (its id): the bed of a Dinámico (I-74 Lote 16, ADR-0064 Q-4).</summary>
+        ChoiceRoller = 18,
+
+        /// <summary>A side of a safety piece, or «Automático» (<see cref="SafetySides"/>): the list «Lado de seguridad» (I-74 Lote 16).</summary>
+        ChoiceSide = 19,
+
+        /// <summary>The beds of a cell of a Push Back of two ways (<see cref="PushBackBeds"/>): the list «Camas» (I-74 Lote 17).</summary>
+        ChoiceBeds = 20,
+
+        /// <summary>Where the tope of a Selectivo goes (<see cref="TopePositions"/>): the list «Dónde va el tope» (I-74 Lote 18).</summary>
+        ChoiceTopeWhere = 21,
+
+        /// <summary>The post of a gap the tope goes against (<see cref="TopePositions"/>): the list «Contra qué fondo» (I-74 Lote 18).</summary>
+        ChoiceTopeAgainst = 22,
+
+        /// <summary>The type of the cabeceras of a rack (<see cref="HeaderTypes"/>): the list «Tipo de cabecera» (I-74 Lote 18).</summary>
+        ChoiceHeaderType = 23,
+
+        /// <summary>A dimension style of the drawing, or «(Automático)» (<see cref="DrawingDimensionStyles"/>): the list «Estilo de cota» (I-74 Lote 18).</summary>
+        ChoiceDimensionStyle = 24,
+
+        /// <summary>
+        /// A text (I-74 Lote 19, ADR-0065): «Texto» in the window. It is written by hand, it has no formula, it never enters one, and only a
+        /// custom property is linked to it. The register stores its text as the option of a list is stored.
+        /// </summary>
+        Text = 25,
+
+        // I-74 Lote 20: the lists of a Cantilever.
+
+        /// <summary>A structural profile of the catalogue of sections (its id), of any family: each piece says which ones it takes (<see cref="StructuralProfiles"/>).</summary>
+        ChoiceProfile = 26,
+
+        /// <summary>The side the arms of a Cantilever of one face go on (<see cref="CantileverChoices.Sides"/>).</summary>
+        ChoiceArmSide = 27,
+
+        /// <summary>How the body of an arm is made (<see cref="CantileverChoices.Bodies"/>).</summary>
+        ChoiceArmBody = 28,
+
+        /// <summary>What closes the end of an arm (<see cref="CantileverChoices.Ends"/>).</summary>
+        ChoiceArmEnd = 29,
+
+        /// <summary>What a brace of a Cantilever is made of (<see cref="CantileverChoices.Braces"/>).</summary>
+        ChoiceBraceKind = 30,
+
+        /// <summary>The type of a loose cama (<see cref="CamaBedTypes"/>): the list «Tipo de cama» (I-74 Lote 20).</summary>
+        ChoiceBedType = 31,
+
+        /// <summary>The template of a loose cabecera (<see cref="CabeceraTemplateOptions"/>): the list «Plantilla de cabecera suelta» (I-74 Lote 20).</summary>
+        ChoiceCabeceraTemplate = 32,
+
+        /// <summary>The base plate of a loose cabecera: the list «Placa base», with the ones of a formed cabecera and of a structural one (I-74 Lote 20).</summary>
+        ChoiceBasePlate = 33,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -29,7 +127,135 @@ namespace RackCad.Application.ProjectVariables
         /// The closed table of supported types. It is the ONE place a second type would be added, and both
         /// members below derive from it so they can never disagree about what "supported" means.
         /// </summary>
-        private static readonly VariableType[] Supported = { VariableType.Length };
+        private static readonly VariableType[] Supported =
+        {
+            VariableType.Length, VariableType.Boolean, VariableType.Number,
+            VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
+            VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
+            VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
+            VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
+            VariableType.Text,
+            VariableType.ChoiceProfile, VariableType.ChoiceArmSide, VariableType.ChoiceArmBody, VariableType.ChoiceArmEnd, VariableType.ChoiceBraceKind,
+            VariableType.ChoiceBedType, VariableType.ChoiceCabeceraTemplate, VariableType.ChoiceBasePlate,
+        };
+
+        /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
+        public static readonly IReadOnlyList<VariableType> Choices = new[]
+        {
+            VariableType.ChoiceBeam, VariableType.ChoicePost, VariableType.ChoiceDimensions, VariableType.ChoiceTopeVariant,
+            VariableType.ChoiceParrillaVariant, VariableType.ChoiceBotaVariant, VariableType.ChoiceLateralVariant, VariableType.ChoiceDesviadorVariant,
+            VariableType.ChoiceRoller, VariableType.ChoiceSide, VariableType.ChoiceBeds,
+            VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
+            VariableType.ChoiceProfile, VariableType.ChoiceArmSide, VariableType.ChoiceArmBody, VariableType.ChoiceArmEnd, VariableType.ChoiceBraceKind,
+            VariableType.ChoiceBedType, VariableType.ChoiceCabeceraTemplate, VariableType.ChoiceBasePlate,
+        };
+
+        /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
+        public static bool IsChoice(VariableType type)
+        {
+            foreach (var choice in Choices)
+            {
+                if (choice == type) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// True for the types whose value is a text: the option of a list or a text (I-74 Lote 19, ADR-0065). The register stores the text,
+        /// and inside RackCad it travels by its number (<see cref="ChoiceCodes"/>).
+        /// </summary>
+        public static bool StoresText(VariableType type) => type == VariableType.Text || IsChoice(type);
+
+        /// <summary>
+        /// True for the two types whose value is a number to compute with: a length and a number (I-74 Lote 08, ADR-0060). In a formula they
+        /// are combined.
+        /// </summary>
+        public static bool IsNumeric(VariableType type) => type == VariableType.Length || type == VariableType.Number;
+
+        /// <summary>
+        /// What a variable of <paramref name="type"/> holds, and is worth in a formula (I-74 Lote 22, ADR-0067 §3): a number, a condition for a
+        /// Sí/No, or null for a list and a text, which have no formula and enter none.
+        /// </summary>
+        public static ExpressionResultKind? ResultKindOf(VariableType type)
+            => IsNumeric(type) ? ExpressionResultKind.Number
+                : type == VariableType.Boolean ? ExpressionResultKind.Condition
+                : (ExpressionResultKind?)null;
+
+        /// <summary>
+        /// Whether a variable of <paramref name="variable"/> may enter a FORMULA of a property that asks for <paramref name="property"/>: its
+        /// own type, or, for a length, a number and a yes/no, any of the three (ADR-0060 §1; with conditions, ADR-0067 §5). A direct reference
+        /// asks for the same type.
+        /// </summary>
+        public static bool EntersFormulaOf(VariableType property, VariableType variable)
+            => property == variable || (ResultKindOf(property).HasValue && ResultKindOf(variable).HasValue);
+
+        /// <summary>The name of the list of <paramref name="type"/> («Larguero», «Variante de tope»…); null for a type that is not a list.</summary>
+        public static string ListName(VariableType type)
+            => type switch
+            {
+                VariableType.ChoiceBeam => "Larguero",
+                VariableType.ChoicePost => "Poste",
+                VariableType.ChoiceDimensions => "Cotas",
+                VariableType.ChoiceTopeVariant => "Variante de tope",
+                VariableType.ChoiceParrillaVariant => "Variante de parrilla",
+                VariableType.ChoiceBotaVariant => "Variante de bota",
+                VariableType.ChoiceLateralVariant => "Variante de protector lateral",
+                VariableType.ChoiceDesviadorVariant => "Variante de desviador",
+                VariableType.ChoiceRoller => "Rodillo",
+                VariableType.ChoiceSide => "Lado de seguridad",
+                VariableType.ChoiceBeds => "Camas de la celda",
+                VariableType.ChoiceTopeWhere => "Dónde va el tope",
+                VariableType.ChoiceTopeAgainst => "Contra qué fondo",
+                VariableType.ChoiceHeaderType => "Tipo de cabecera",
+                VariableType.ChoiceDimensionStyle => "Estilo de cota",
+                VariableType.ChoiceProfile => "Perfil estructural",
+                VariableType.ChoiceArmSide => "Lado de los brazos",
+                VariableType.ChoiceArmBody => "Arreglo del brazo",
+                VariableType.ChoiceArmEnd => "Placa de extremo",
+                VariableType.ChoiceBraceKind => "Tipo de tensor",
+                VariableType.ChoiceBedType => "Tipo de cama",
+                VariableType.ChoiceCabeceraTemplate => "Plantilla de cabecera suelta",
+                VariableType.ChoiceBasePlate => "Placa base",
+                _ => null,
+            };
+
+        /// <summary>The value of «Sí» of a <see cref="VariableType.Boolean"/> (ADR-0058).</summary>
+        public const double Yes = 1.0;
+
+        /// <summary>The value of «No» of a <see cref="VariableType.Boolean"/> (ADR-0058).</summary>
+        public const double No = 0.0;
+
+        /// <summary>What the window calls the type: «Longitud», «Número», «Sí/No», «Texto» or «Lista: …».</summary>
+        public static string Name(VariableType type)
+            => type == VariableType.Boolean ? "Sí/No" : type == VariableType.Number ? "Número" : type == VariableType.Text ? "Texto" : ListName(type) is { } list ? "Lista: " + list : "Longitud";
+
+        /// <summary>
+        /// True when <paramref name="value"/> is one a variable of <paramref name="type"/> may hold. A length may be 0 (decision 10 of the Owner,
+        /// I-74 Lote 18: no railing, no defense, a clearance of 0); whether the field it governs takes a 0 is what its domain judges
+        /// (<see cref="LinkedPropertyDomains.Accepts"/>). A number is greater than zero (ADR-0060 §1).
+        /// </summary>
+        public static bool Admits(VariableType type, double value)
+            => !double.IsNaN(value) && !double.IsInfinity(value)
+               && (type == VariableType.Boolean ? value == Yes || value == No : StoresText(type) ? ChoiceCodes.TryText(value, out _)
+                   : type == VariableType.Length ? value >= 0.0 : value > 0.0);
+
+        /// <summary>What <see cref="Admits"/> asks of a variable of a length or of a number, as its texts say it: «mayor o igual que cero» or «mayor que cero».</summary>
+        internal static string Bound(VariableType type) => type == VariableType.Length ? "mayor o igual que cero" : "mayor que cero";
+
+        /// <summary>«Sí» or «No» for 1 or 0; null for any other number.</summary>
+        public static string YesNoText(double value) => value == Yes ? "Sí" : value == No ? "No" : null;
+
+        /// <summary>
+        /// Reads «Sí» or «No» as they are written by hand (with or without the accent, any case; «Si», «SI», «no»), and also «Verdadero» and
+        /// «Falso». Anything else is not a yes/no: a number is not either, so 1 or 0 written by hand never passes for one.
+        /// </summary>
+        public static bool TryParseYesNo(string text, out double value)
+        {
+            var word = (text ?? string.Empty).Trim().ToLowerInvariant();
+            value = word is "sí" or "si" or "verdadero" ? Yes : No;
+            return word is "sí" or "si" or "verdadero" or "no" or "falso";
+        }
 
         /// <summary>True when <paramref name="type"/> is a type ID22A declares. A value outside the enum is never supported.</summary>
         public static bool IsSupported(VariableType type)

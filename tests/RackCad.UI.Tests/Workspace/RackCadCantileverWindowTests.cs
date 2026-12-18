@@ -1011,7 +1011,7 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void TheViewHasItsFiveTabsBrazosFirstAndItsGesturesWithUniqueNamesAndNoBindingError()
+        public void TheViewHasItsSixTabsBrazosFirstAndItsGesturesWithUniqueNamesAndNoBindingError()
         {
             StaTestRunner.Run(() => WithBindingErrors(errors =>
             {
@@ -1020,7 +1020,7 @@ namespace RackCad.UI.Tests
                 var view = new CantileverEditorView(editor);
                 Lay(view);
 
-                Assert.Equal(new[] { "Línea", "Brazos", "Componentes", "Arriostramiento", "Propiedades" },
+                Assert.Equal(new[] { "Línea", "Brazos", "Componentes", "Arriostramiento", "Partidas del BOM", "Propiedades" },
                     view.Tabs.Items.OfType<TabItem>().Select(t => t.Header?.ToString()).ToArray());
                 Assert.Same(view.ArmsTab, view.Tabs.SelectedItem);
 

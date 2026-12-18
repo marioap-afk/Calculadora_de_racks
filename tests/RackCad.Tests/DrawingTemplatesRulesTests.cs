@@ -209,6 +209,28 @@ namespace RackCad.Tests
             Assert.Contains("1 rack se quedó con su cabecera como propia", plan.DoneText);
         }
 
+        /// <summary>
+        /// A rack already saved with a template at a short clear. What is saved is the template, not the cabecera of each post: the page says it is up to
+        /// date and writes nothing by itself, and any write of the rack, as the one of a note in the template, draws it with its celosía.
+        /// </summary>
+        [Fact]
+        public void Save_ARackWithATemplateAtAShortClearIsUpToDate_AndItsNextWriteHasTheCelosia()
+        {
+            var racks = new[] { Rack("A", With(SelectiveTemplateFixtures.ShortClear())) };
+            var register = Register(SelectiveTemplateFixtures.ShortClear());
+
+            var snapshot = Read(register, racks);
+            var entry = Assert.Single(snapshot.Templates);
+            Assert.True(entry.IsCurrent(Assert.Single(entry.Uses)));
+            Assert.Empty(Plan(register, racks, SelectiveTemplateFixtures.ShortClear()).Racks);
+
+            var noted = SelectiveTemplateFixtures.ShortClear();
+            noted.Cabecera.Horizontals[0].Notes = "revisada";
+            var item = Assert.Single(Plan(register, racks, noted).Racks);
+            Assert.Equal(4, item.Selective.System.PostCabeceras.Count);
+            Assert.All(item.Selective.System.PostCabeceras, cabecera => SelectiveTemplateFixtures.AssertOnlyTheClosingsAreBare(cabecera));
+        }
+
         [Fact]
         public void Save_ANewNameOrANewTemplateRedrawsNothing()
         {

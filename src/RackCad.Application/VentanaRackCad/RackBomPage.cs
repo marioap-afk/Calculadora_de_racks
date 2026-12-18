@@ -127,8 +127,11 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The label of the kind in the total and in the exported files («Selectivo», «Push Back»…).</summary>
         string Label { get; }
 
-        /// <summary>Why the rack cannot be quoted (a blocking diagnostic of its own authority), or null.</summary>
-        string BlockedReason(RackEmbedDocument embed);
+        /// <summary>
+        /// Why the rack cannot be quoted (a blocking diagnostic of its own authority), or null; with the register of the reading, so a rack is
+        /// judged as it is drawn (I-74 Lote 07, re-revisión, B).
+        /// </summary>
+        string BlockedReason(RackEmbedDocument embed, ProjectVariablesDocument variables);
 
         /// <summary>The BOM of ONE copy of the rack, typed (I-47 G13).</summary>
         BomBuildResult Build(RackEmbedDocument embed, ProjectVariablesDocument variables);
@@ -272,7 +275,7 @@ namespace RackCad.Application.VentanaRackCad
                 string blocked;
                 try
                 {
-                    blocked = handler.BlockedReason(embed);
+                    blocked = handler.BlockedReason(embed, registry.Document);
                 }
                 catch (Exception ex)
                 {
@@ -317,12 +320,28 @@ namespace RackCad.Application.VentanaRackCad
                     continue;
                 }
 
+                if (result.Outcome == BomBuildOutcome.ItemNotComputable)
+                {
+                    // I-77 (ADR-0063 §5): a calculated item without a quantity is never a zero in silence; a BOM without it would look complete.
+                    racks.Add(Rack(RackBomRackState.Blocked, result.Error, null));
+                    continue;
+                }
+
                 racks.Add(Rack(RackBomRackState.Quoted, null, result.Bom));
                 quoted.Add(new ConsolidatedRackBom { Name = name, Kind = handler.Label, Copies = copies[rackId], Bom = result.Bom });
             }
 
             refusals.InsertRange(0, racks.Where(r => r.BlocksTheTotal).Select(r => new RackBomNotice(r.RackId, r.Name, r.Reason)));
-            var total = refusals.Count == 0 && quoted.Count > 0 ? ConsolidatedBomBuilder.Build(quoted) : null;
+            ConsolidatedBom total = null;
+            try
+            {
+                if (refusals.Count == 0 && quoted.Count > 0) total = ConsolidatedBomBuilder.Build(quoted);
+            }
+            catch (InvalidOperationException tooMany) // I-77: more pieces than a total can say
+            {
+                refusals.Add(new RackBomNotice(null, null, tooMany.Message));
+            }
+
             return new RackBomReading(requestId, drawingPath, drawingName, null, racks, refusals, total);
         }
 

@@ -89,7 +89,7 @@ namespace RackCad.Application.Persistence
             // reports the clear "versión más nueva" message for the wrapper path.
             try
             {
-                SchemaGuard.CheckReadable(document.SchemaVersion, FlowBedDocument.CurrentSchemaVersion, "La cama");
+                SchemaGuard.CheckReadable(document.SchemaVersion, FlowBedDocument.LinkedSchemaVersion, "La cama");
             }
             catch (InvalidOperationException)
             {
@@ -108,6 +108,7 @@ namespace RackCad.Application.Persistence
             };
 
             options.Converters.Add(new JsonStringEnumConverter());
+            PersistedBoundExpressionJson.AddConverter(options); // ADR-0064: a field of a loose cama may be governed by a formula
             return options;
         }
     }

@@ -24,7 +24,15 @@ namespace RackCad.Application.CustomProperties
     public static class CustomPropertiesCanonicalForm
     {
         /// <summary>The canonical text of an Absent or Readable collection. Any other outcome has no canonical form.</summary>
-        public static string Of(CustomPropertiesReadResult collection)
+        public static string Of(CustomPropertiesReadResult collection) => Of(collection, withLinkedTexts: true);
+
+        /// <summary>
+        /// The same without the text of the linked properties (I-74 Lote 19, ADR-0065): that text is the one of their variable, not something an
+        /// editor wrote, so a variable that changes it does not make the collection another one for the draft of an editor.
+        /// </summary>
+        internal static string OfDraft(CustomPropertiesReadResult collection) => Of(collection, withLinkedTexts: false);
+
+        private static string Of(CustomPropertiesReadResult collection, bool withLinkedTexts)
         {
             if (collection == null)
             {
@@ -53,7 +61,13 @@ namespace RackCad.Application.CustomProperties
                     writer.WriteStartObject();
                     writer.WriteString("id", IdOf(entry.Id));
                     writer.WriteString("name", entry.Name);
-                    writer.WriteString("value", entry.Value);
+                    writer.WriteString("value", withLinkedTexts || !entry.IsLinked ? entry.Value : string.Empty);
+
+                    if (entry.IsLinked)
+                    {
+                        writer.WriteString("variable", entry.VariableId.Trim().ToLowerInvariant());
+                    }
+
                     writer.WritePropertyName("extension");
                     WriteExtension(writer, entry.ExtensionData);
                     writer.WriteEndObject();

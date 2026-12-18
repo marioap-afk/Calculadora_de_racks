@@ -229,6 +229,28 @@ namespace RackCad.Application.Systems.PushBack
             SyncPushConfig();
         }
 
+        /// <summary>The same with no gesture behind it (I-74 Lote 17): the new fronts copy the one at <paramref name="template"/>, not the chosen one.</summary>
+        internal void PutFrontCount(int count, int template)
+        {
+            structure.SetFrontCount(count, template);
+            SyncPushConfig(template);
+        }
+
+        /// <summary>
+        /// The levels of a front become <paramref name="count"/>, without choosing it (I-74 Lote 17): the new ones copy the last one it has, and
+        /// not one it had before.
+        /// </summary>
+        internal void PutLevels(int index, int count)
+        {
+            var front = structure.Fronts[index];
+            front.EnsureCellCount(front.LoadLevels);
+            if (count > front.LoadLevels) front.Cells.RemoveRange(front.LoadLevels, front.Cells.Count - front.LoadLevels);
+            front.LoadLevels = count;
+            front.EnsureCellCount(count);
+            structure.NormalizeSelection();
+            SyncPushConfig();
+        }
+
         /// <summary>Change a front's pallet-position count on the matrix (levels unchanged; re-sync is defensive).</summary>
         public void AdjustPositions(int index, int delta)
         {
@@ -565,7 +587,7 @@ namespace RackCad.Application.Systems.PushBack
         /// a new level clones the front's last cell, and a removed front/level drops only the trailing entries it left behind.
         /// The surviving intersection keeps its edited peralte/tope; no cell is ever orphaned or shared.
         /// </summary>
-        private void SyncPushConfig()
+        private void SyncPushConfig(int? templateIndex = null)
         {
             var frontCount = structure.Count;
             if (frontCount == 0)
@@ -582,7 +604,7 @@ namespace RackCad.Application.Systems.PushBack
             else if (pushFronts.Count < frontCount)
             {
                 var template = pushFronts.Count > 0
-                    ? pushFronts[Math.Max(0, Math.Min(structure.SelectedFrontIndex, pushFronts.Count - 1))]
+                    ? pushFronts[Math.Max(0, Math.Min(templateIndex ?? structure.SelectedFrontIndex, pushFronts.Count - 1))]
                     : null;
                 while (pushFronts.Count < frontCount)
                 {

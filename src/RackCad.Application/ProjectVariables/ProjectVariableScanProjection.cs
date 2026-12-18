@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 
 namespace RackCad.Application.ProjectVariables
@@ -25,9 +27,17 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>
         /// Projects one definition. <paramref name="embed"/> is null when the outer envelope did not
         /// deserialize; <paramref name="directReferenceCount"/> is what the drawing measured, independently
-        /// of that.
+        /// of that. One that comes with an external reference (<paramref name="isDependent"/>) gives no properties: they are of the other
+        /// drawing (ADR-0039 §8), and this one neither follows nor writes them.
         /// </summary>
         public static ProjectVariableScanEntry Project(
+            string definitionId,
+            RackEmbedDocument embed,
+            int directReferenceCount,
+            bool isDependent = false)
+            => Classify(definitionId, embed, directReferenceCount).Carrying(isDependent ? null : embed); // I-74 Lote 19: and its properties, of any system
+
+        private static ProjectVariableScanEntry Classify(
             string definitionId,
             RackEmbedDocument embed,
             int directReferenceCount)
@@ -39,6 +49,11 @@ namespace RackCad.Application.ProjectVariables
                 string.IsNullOrWhiteSpace(embed.Kind))
             {
                 return ProjectVariableScanEntry.UnreadableEnvelope(definitionId, directReferenceCount);
+            }
+
+            if (ProjectVariableScanEntry.KeepsLinksInTheDesign(embed.Kind))
+            {
+                return HoldingItsLinks(definitionId, embed, directReferenceCount);
             }
 
             if (!string.Equals(embed.Kind, RackEmbedDocument.KindSelective, StringComparison.OrdinalIgnoreCase))
@@ -62,6 +77,29 @@ namespace RackCad.Application.ProjectVariables
             }
 
             return ProjectVariableScanEntry.Selective(definitionId, embed.Id, authored, directReferenceCount);
+        }
+
+        // I-74 Lote 15 (ADR-0064): a Dinámico or a Push Back is read only when its design says that it has links, or items of its BOM (I-77-L02), so a
+        // drawing without them costs the same as before, and a rack of another version that has none does not stop the variables of the rest.
+        private static ProjectVariableScanEntry HoldingItsLinks(string definitionId, RackEmbedDocument embed, int directReferenceCount)
+        {
+            bool Says(string member) => embed.Design?.Contains(member, StringComparison.OrdinalIgnoreCase) == true;
+            if (!Says(nameof(DynamicRackSystemDocument.PropertyValues)) && !Says(nameof(RackProjectDocument.BomItems)))
+                return ProjectVariableScanEntry.HoldingItsLinks(definitionId, embed, null, false, directReferenceCount);
+
+            LinkedRackDesign design;
+            IReadOnlyList<BomItemDocument> items;
+            try
+            {
+                design = LinkedRackDesign.Read(embed.Kind, embed.Design, out items);
+            }
+            catch (InvalidOperationException)
+            {
+                (design, items) = (null, null);
+            }
+
+            return ProjectVariableScanEntry.HoldingItsLinks(
+                definitionId, embed, design is { HasLinks: true } ? design : null, design == null, directReferenceCount, items);
         }
     }
 }

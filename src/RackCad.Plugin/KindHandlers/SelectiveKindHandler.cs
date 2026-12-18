@@ -1,10 +1,12 @@
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Bom;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 
@@ -67,7 +69,7 @@ namespace RackCad.Plugin.KindHandlers
                     embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.");
             }
 
-            var resolution = new SelectiveEffectiveDesignResolver().Resolve(authored, projectVariables);
+            var resolution = new SelectiveEffectiveDesignResolver().Resolve(authored, projectVariables, SelectiveLinkedContext.Of(catalog));
 
             if (!resolution.IsSuccess)
             {
@@ -78,7 +80,9 @@ namespace RackCad.Plugin.KindHandlers
             }
 
             var system = new SelectiveGeometryResolver().Resolve(resolution.Design, catalog);
-            return BomBuildResult.Success(SelectiveBomBuilder.Build(system, catalog));
+            // I-77 (ADR-0063): what it draws, and the calculated items of the rack with the variables of this same reading.
+            return RackBomItems.Build(embed.Id, embed.Name, system, catalog, authored.BomItems,
+                projectVariables == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(projectVariables));
         }
 
         /// <summary>
@@ -87,6 +91,10 @@ namespace RackCad.Plugin.KindHandlers
         /// </summary>
         public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog)
             => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog);
+
+        /// <summary>I-74 Lote 07 (re-revisión, B): with the register, the gate judges the Selectivo as it is drawn.</summary>
+        public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
+            => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog, projectVariables);
 
         /// <summary>
         /// I-47 G14 — la transformacion entera vive en Application, donde se puede demostrar que el vinculo, el

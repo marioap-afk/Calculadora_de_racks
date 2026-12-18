@@ -12,6 +12,14 @@ namespace RackCad.Application.CustomProperties
     public sealed record CustomPropertyDraftEntry(string Id, string Name, string Value)
     {
         public bool IsNew => string.IsNullOrWhiteSpace(Id);
+
+        /// <summary>
+        /// The text variable the property is linked to (I-74 Lote 19, ADR-0065); null when its value is written by hand. With it,
+        /// <see cref="Value"/> is only what is shown: what is written is the text the variable has when it is written.
+        /// </summary>
+        public string VariableId { get; init; }
+
+        public bool IsLinked => !string.IsNullOrWhiteSpace(VariableId);
     }
 
     /// <summary>The field of a property a problem of the draft belongs to.</summary>
@@ -47,8 +55,20 @@ namespace RackCad.Application.CustomProperties
                 ? "none"
                 : read.Outcome + ":" + (read.Document == null ? string.Empty : new CustomPropertiesStore().Serialize(read.Document));
 
+        /// <summary>Why a property is not linked: its variable is not one of text of the drawing (I-74 Lote 19, ADR-0065).</summary>
+        public const string VariableMissingText = "su variable de texto ya no está en el dibujo: elige otra en la lista «Variable», o quita el vínculo.";
+
         /// <summary>The collection the draft leaves over <paramref name="current"/>, or the first refusal of its mutations.</summary>
         public static CustomPropertiesMutationResult Apply(CustomPropertiesReadResult current, IReadOnlyList<CustomPropertyDraftEntry> desired)
+            => Apply(current, desired, PropertyTexts.Unknown);
+
+        /// <summary>
+        /// The same with the text variables of the drawing (I-74 Lote 19, ADR-0065): a linked property gets the text its variable has in
+        /// <paramref name="texts"/>. A property that was already linked to a variable the drawing does not have any more keeps its link and its
+        /// text; a new link to one is refused.
+        /// </summary>
+        public static CustomPropertiesMutationResult Apply(
+            CustomPropertiesReadResult current, IReadOnlyList<CustomPropertyDraftEntry> desired, PropertyTexts texts)
         {
             if (current == null || !current.CanWrite)
             {
@@ -90,15 +110,35 @@ namespace RackCad.Application.CustomProperties
             foreach (var rename in renames)
                 if (!Step(CustomPropertiesIntent.Rename(rename.Id, rename.Name)).Succeeded) return result;
 
+            CustomPropertiesMutationResult LinkTo(CustomPropertyId id, CustomPropertyDraftEntry draft, CustomPropertyEntryDocument before)
+            {
+                var text = (texts ?? PropertyTexts.Unknown).TextOf(draft.VariableId);
+                var same = SameVariable(before?.VariableId, draft.VariableId);
+                if (text == null)
+                    return same ? result : CustomPropertiesMutationResult.Rejected(CustomPropertiesRejection.VariableMissing,
+                        "«" + (draft.Name ?? string.Empty).Trim() + "»: " + VariableMissingText);
+                return same && string.Equals(before.Value, text, StringComparison.Ordinal) ? result : Step(CustomPropertiesIntent.Link(id, draft.VariableId, text));
+            }
+
             foreach (var draft in desired.Where(d => !d.IsNew))
             {
                 var id = Parse(draft.Id);
+                if (draft.IsLinked)
+                {
+                    if (LinkTo(id, draft, byId[id]) is { Succeeded: false } refused) return refused;
+                    continue;
+                }
+
+                if (byId[id].IsLinked && !Step(CustomPropertiesIntent.Unlink(id)).Succeeded) return result;
                 if (!string.Equals(byId[id].Value, draft.Value ?? string.Empty, StringComparison.Ordinal))
                     if (!Step(CustomPropertiesIntent.ChangeValue(id, draft.Value ?? string.Empty)).Succeeded) return result;
             }
 
             foreach (var draft in desired.Where(d => d.IsNew))
-                if (!Step(CustomPropertiesIntent.Create(draft.Name, draft.Value ?? string.Empty)).Succeeded) return result;
+            {
+                if (!Step(CustomPropertiesIntent.Create(draft.Name, draft.IsLinked ? string.Empty : draft.Value ?? string.Empty)).Succeeded) return result;
+                if (draft.IsLinked && LinkTo(result.CreatedId, draft, null) is { Succeeded: false } refused) return refused;
+            }
 
             return result;
         }
@@ -109,6 +149,11 @@ namespace RackCad.Application.CustomProperties
         /// a draft that would create past the limit says so.
         /// </summary>
         public static IReadOnlyList<CustomPropertyDraftProblem> Check(CustomPropertiesReadResult current, IReadOnlyList<CustomPropertyDraftEntry> desired)
+            => Check(current, desired, PropertyTexts.Unknown);
+
+        /// <summary>The same with the text variables of the drawing (I-74 Lote 19, ADR-0065).</summary>
+        public static IReadOnlyList<CustomPropertyDraftProblem> Check(
+            CustomPropertiesReadResult current, IReadOnlyList<CustomPropertyDraftEntry> desired, PropertyTexts texts)
         {
             var problems = new List<CustomPropertyDraftProblem>();
             desired ??= Array.Empty<CustomPropertyDraftEntry>();
@@ -132,7 +177,13 @@ namespace RackCad.Application.CustomProperties
                     if (!probe.Succeeded) problems.Add(new CustomPropertyDraftProblem(i, CustomPropertyDraftField.Name, probe.Error));
                 }
 
-                if (valueChanged)
+                if (draft.IsLinked)
+                {
+                    // The text is the one of the variable, judged where the variable is written; here only that there is one to take.
+                    if (!SameVariable(before?.VariableId, draft.VariableId) && (texts ?? PropertyTexts.Unknown).TextOf(draft.VariableId) == null)
+                        problems.Add(new CustomPropertyDraftProblem(i, CustomPropertyDraftField.Value, char.ToUpperInvariant(VariableMissingText[0]) + VariableMissingText.Substring(1)));
+                }
+                else if (valueChanged)
                 {
                     var probe = CustomPropertiesMutations.Apply(empty, CustomPropertiesIntent.Create("v", draft.Value ?? string.Empty));
                     if (!probe.Succeeded) problems.Add(new CustomPropertyDraftProblem(i, CustomPropertyDraftField.Value, probe.Error));
@@ -162,7 +213,29 @@ namespace RackCad.Application.CustomProperties
         /// <summary>The draft of a collection as it is: its properties, in order, with their ids.</summary>
         public static IReadOnlyList<CustomPropertyDraftEntry> DraftOf(CustomPropertiesDocument document)
             => (document?.Entries ?? new List<CustomPropertyEntryDocument>())
-                .Select(entry => new CustomPropertyDraftEntry(entry.Id, entry.Name, entry.Value ?? string.Empty)).ToList();
+                .Select(entry => new CustomPropertyDraftEntry(entry.Id, entry.Name, entry.Value ?? string.Empty) { VariableId = entry.VariableId }).ToList();
+
+        /// <summary>A collection with the properties of a draft (I-74 Lote 19): what a table was read with, to judge what the user changed over it.</summary>
+        public static CustomPropertiesDocument DocumentOf(IReadOnlyList<CustomPropertyDraftEntry> entries)
+        {
+            var document = CustomPropertiesDocument.CreateNew();
+            foreach (var entry in entries ?? Array.Empty<CustomPropertyDraftEntry>())
+                document.Entries.Add(new CustomPropertyEntryDocument { Id = entry.Id, Name = entry.Name, Value = entry.Value, VariableId = entry.IsLinked ? entry.VariableId : null });
+            return document;
+        }
+
+        /// <summary>Whether two properties are linked to the same variable; two with no link are not.</summary>
+        public static bool SameVariable(string left, string right)
+            => !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right) && string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Whether a property of a draft says the same as before (I-74 Lote 19): the same link, whatever text it shows, or no link and the same
+        /// value. The name is judged apart.
+        /// </summary>
+        public static bool SameValue(CustomPropertyDraftEntry before, CustomPropertyDraftEntry after)
+            => before.IsLinked || after.IsLinked
+                ? SameVariable(before.VariableId, after.VariableId)
+                : string.Equals(before.Value ?? string.Empty, after.Value ?? string.Empty, StringComparison.Ordinal);
 
         /// <summary>Whether a draft writes nothing over a collection: same properties, same order, same names and values.</summary>
         public static bool IsUnchanged(CustomPropertiesDocument document, IReadOnlyList<CustomPropertyDraftEntry> desired)
@@ -174,7 +247,7 @@ namespace RackCad.Application.CustomProperties
             {
                 if (desired[i].IsNew || !string.Equals(before[i].Id, desired[i].Id, StringComparison.OrdinalIgnoreCase)
                     || !string.Equals(before[i].Name, (desired[i].Name ?? string.Empty).Trim(), StringComparison.Ordinal)
-                    || !string.Equals(before[i].Value, desired[i].Value ?? string.Empty, StringComparison.Ordinal))
+                    || !SameValue(before[i], desired[i]))
                     return false;
             }
 

@@ -194,7 +194,7 @@ namespace RackCad.UI.VentanaRackCad
                 }, null);
                 if (error == null && left)
                 {
-                    Say("El protector lateral va ahora por poste: ya no se recalcula al añadir o quitar frentes. «Volver a la regla de los extremos» lo deshace.");
+                    Say(LateralByPostText);
                 }
 
                 return error;
@@ -499,9 +499,34 @@ namespace RackCad.UI.VentanaRackCad
                 }
             }
 
+            // I-74 Lote 17 (ADR-0064): each field with a variable goes with the one by hand that it governs, and the ones by post at the end.
+            if (hasVariant)
+            {
+                PlacePushBackLinks(_host.SafetyLinkedFields(type), variant, fields, loss);
+                AddPostLinks(type, copy.PostCount, fields);
+                loss.AddRange(_host.SafetyLinkLosses(type));
+            }
+
             var asking = hasVariant && string.Equals(_asking, type, StringComparison.Ordinal);
             Inspector.Set(type, name, string.Empty, sub, variant, hasVariant, asking, "¿Quitar " + name.ToLowerInvariant() + "?",
-                "Quitar " + name.ToLowerInvariant(), loss, fields, string.Empty, notes, pieces, actions);
+                "Quitar " + name.ToLowerInvariant(), loss, fields, string.Empty, notes, pieces, actions, byParts: true);
+        }
+
+        // The variable of the type or of the variant is under its list, and the one of another list under it (I-74 Lote 23: each list has
+        // «Variable…»); a measure takes the place of its field.
+        private static void PlacePushBackLinks(IReadOnlyList<SelectiveLinkedFieldItem> links, SelectiveChoiceItem variant, List<object> fields, List<string> loss)
+        {
+            foreach (var item in links)
+            {
+                if (item.LossText != null) loss.Add(item.LossText);
+                var key = PlaceOf(item);
+                var list = fields.FindIndex(field => field is SelectiveChoiceItem choice && choice.Key == key);
+                var literal = fields.FindIndex(field => field is DynamicFieldItem field1 && field1.Key == key);
+                if (key == variant.Key) variant.WithVariable(item, NoneWhileLinked);
+                else if (list >= 0) ((SelectiveChoiceItem)fields[list]).WithVariable(item, NoneWhileLinked);
+                else if (literal >= 0) fields[literal] = item;
+                else fields.Add(item);
+            }
         }
 
         // The variant of the protector lateral or of the desviador: «Sin variante» is the shared one (SG-06 asks before); another variant is
@@ -509,6 +534,7 @@ namespace RackCad.UI.VentanaRackCad
         private string SetPushBackVariant(string type, string value)
         {
             if (value == NoVariant) return SetVariant(type, value);
+            if (_host.SafetyLinkedFields(type).Any(item => IsVariant(item) && item.IsGoverned)) return GovernedVariantText; // I-74 Lote 17; after «Variable…» it is not
             var catalog = _host.SafetyCatalog;
             var isNew = RackCadSafetyEdit.Selected(_host.CopySafetyForPanel(), catalog, type) == null;
             var label = RackCadSafetyEdit.Variants(catalog, type).FirstOrDefault(v => string.Equals(v.Id, value, StringComparison.OrdinalIgnoreCase))?.Label ?? value;
@@ -543,6 +569,10 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private SelectiveSafetySelection FindIn(PushBackSafetyCopy copy, string type) => Find(copy.Safety, type);
+
+        // As «Sin variante» of a family, «Ninguno» of a side is not given by a variable: «Desvincular» first (ADR-0068 §4).
+        private static string NoneWhileLinked(string value)
+            => value == NoVariant ? NoVariantWhileLinkedText : PushBackDefenseSidesIsNone(value) ? ListVariable.NoneWhileLinkedText : null;
 
         private static bool PushBackDefenseSidesIsNone(string id) => string.Equals(id, PushBackDefaults.NonePieceId, StringComparison.OrdinalIgnoreCase);
 

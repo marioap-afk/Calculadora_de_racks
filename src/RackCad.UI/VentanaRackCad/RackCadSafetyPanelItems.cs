@@ -252,11 +252,29 @@ namespace RackCad.UI.VentanaRackCad
 
         public string Hint { get => _hint; private set => SetProperty(ref _hint, value ?? string.Empty); }
 
+        /// <summary>The field of the variable of the box, which the view draws beside it as «Variable…»; null when there is none (I-74 Lote 23).</summary>
+        public SelectiveLinkedFieldItem Variable { get; private set; }
+
+        internal RackCadSafetyCheckField WithVariable(SelectiveLinkedFieldItem field)
+        {
+            Variable = field?.UnderItsControl();
+            return this;
+        }
+
+        /// <summary>The same box, read only, with why (I-74 Lote 06: a variable Sí/No governs it).</summary>
+        internal RackCadSafetyCheckField Governed(string why) => new RackCadSafetyCheckField(Key, Label, _isChecked, false, why, _write) { Variable = Variable };
+
         internal void Refresh(RackCadSafetyCheckField next)
         {
             _write = next._write;
             IsEnabled = next._isEnabled;
             Hint = next._hint;
+            if (!ReferenceEquals(Variable, next.Variable))
+            {
+                Variable = next.Variable;
+                OnPropertyChanged(nameof(Variable));
+            }
+
             _refreshing = true;
             try
             {

@@ -188,6 +188,68 @@ namespace RackCad.Application.VentanaRackCad
             return null;
         }
 
+        /// <summary>
+        /// Puts the place a variable gives, or the one the rack had before it (I-74 Lote 18), also the two that are only read; one the rack
+        /// cannot have with its fondos of now leaves the tope as it is.
+        /// <para>
+        /// «Contra qué fondo» stays: a variable takes the tope to a face and back to a gap, and nobody changed the side meanwhile, so a face
+        /// keeps it in <c>Side</c>, where a face draws nothing by it (revisión independiente del Lote 18, hallazgos 1 y 2). The two that are
+        /// only read have no place for a side of their own: they are not put back over a tope that would lose it.
+        /// </para>
+        /// </summary>
+        internal static void Restore(SelectiveSafetySelection selection, int fondos, string where)
+        {
+            var n = Math.Max(1, fondos);
+            var read = Read(selection, n);
+            if (where == Nothing)
+            {
+                if (read.IsGap && read.Against != (selection.TopeShared ? AgainstLeft : AgainstBoth)) return;
+                selection.Side = SafetySide.None;
+            }
+            else if (where == LegacyGapAndRight)
+            {
+                if (n == 1 || (read.IsGap && read.Against != AgainstBoth)) return;
+                selection.Tope.Face = SelectiveTopeFace.None;
+                selection.TopeFondo = Index(n - 1, n);
+                selection.TopeShared = false;
+                selection.Side = SafetySide.Both;
+            }
+            else if (selection.Side != SafetySide.None && (where == LeftFace || where == RightFace || (where == BothFaces && n == 1)))
+            {
+                PutFace(selection, n, where);
+            }
+            else
+            {
+                WriteWhere(selection, n, where);
+            }
+        }
+
+        /// <summary>
+        /// «Contra qué fondo» of a tope whose place a variable governs (I-74 Lote 18): in a gap it is written as by hand, and behind a face it
+        /// is kept for the gap its variable may give. Where the tope goes does not change; one that draws nothing keeps none.
+        /// </summary>
+        internal static void KeepAgainst(SelectiveSafetySelection selection, int fondos, string against)
+        {
+            var n = Math.Max(1, fondos);
+            var read = Read(selection, n);
+            if (read.IsGap)
+            {
+                WriteAgainst(selection, n, against);
+            }
+            else if (read.IsFace)
+            {
+                PutFace(selection, n, read.Where); // the face is said by itself and no longer by the side
+                selection.TopeShared = false;
+                selection.Side = SideOf(against);
+            }
+        }
+
+        private static void PutFace(SelectiveSafetySelection selection, int n, string where)
+        {
+            selection.Tope.Face = where == LeftFace ? SelectiveTopeFace.Left : where == RightFace ? SelectiveTopeFace.Right : SelectiveTopeFace.Both;
+            selection.TopeFondo = where == LeftFace ? 0 : where == RightFace ? n - 1 : -1;
+        }
+
         /// <summary>Proposal §3.5: writes «Contra qué fondo» in the gap the panel shows; null, or why it refuses.</summary>
         public static string WriteAgainst(SelectiveSafetySelection selection, int fondos, string against)
         {
@@ -213,7 +275,18 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (selection == null) throw new ArgumentNullException(nameof(selection));
             var where = Read(selection, before).Where;
-            if (where == LeftFace || where == RightFace) WriteWhere(selection, after, where);
+            if (where != LeftFace && where != RightFace) return;
+            // I-74 Lote 18: a face stored as one may keep behind it the side of a gap (Restore); it is the face that is written again.
+            if (selection.Tope.Face == SelectiveTopeFace.Left || selection.Tope.Face == SelectiveTopeFace.Right)
+            {
+                PutFace(selection, Math.Max(1, after), where);
+                if (selection.TopeShared) selection.Side = SideOf(AgainstOf(selection));
+                selection.TopeShared = false;
+            }
+            else
+            {
+                WriteWhere(selection, after, where);
+            }
         }
 
         /// <summary>How many topes one cell with larguero carries (a «medio frente», per loaded tramo): the positions of the choice.</summary>
@@ -241,8 +314,11 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             selection.TopeShared = false;
-            selection.Side = against == AgainstLeft ? SafetySide.Left : against == AgainstRight ? SafetySide.Right : SafetySide.Both;
+            selection.Side = SideOf(against);
         }
+
+        private static SafetySide SideOf(string against)
+            => against == AgainstLeft ? SafetySide.Left : against == AgainstRight ? SafetySide.Right : SafetySide.Both;
 
         // «Contra qué fondo» of the stored selection: a shared one draws one piece at the back post of fondo k, as «Fondo k (el de la
         // izquierda)» (A-2, §3.4); else by the side (Left → left, Right → right, Both or None → «Los dos»).

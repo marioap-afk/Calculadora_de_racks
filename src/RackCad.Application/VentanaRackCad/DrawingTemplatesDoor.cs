@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
@@ -63,6 +65,14 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>The rack carries the template as it is now.</summary>
         public bool IsCurrent(TemplateSystemUse use) => SelectiveSystemTemplates.SameVersion(Template, use?.Version);
+
+        /// <summary>The variables and formulas of its fields (I-74 Lote 21), and what is to say of them; null when there is nothing.</summary>
+        public TemplateLinks Links { get; init; } = TemplateLinks.None;
+
+        public string LinksNotice { get; init; }
+
+        /// <summary>Its variables give now other values than the ones it has: a save puts them.</summary>
+        public bool GivesOthers { get; init; }
     }
 
     /// <summary>I-76: why one rack could not take a write of the page (the page offers to leave it as it is).</summary>
@@ -73,6 +83,14 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>The rack carries the template as it is now (a rack copied from another time carries an older version).</summary>
         public bool IsCurrent(TemplateRackUse use) => DrawingCabeceraTemplates.SameVersion(Template, use?.Version);
+
+        /// <summary>The variables and formulas of its fields (I-74 Lote 21), and what is to say of them; null when there is nothing.</summary>
+        public TemplateLinks Links { get; init; } = TemplateLinks.None;
+
+        public string LinksNotice { get; init; }
+
+        /// <summary>Its variables give now other values than the ones it has: a save puts them.</summary>
+        public bool GivesOthers { get; init; }
     }
 
     /// <summary>
@@ -87,6 +105,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>I-76: the frente and level templates of the drawing with the racks that use them.</summary>
         public IReadOnlyList<DrawingSystemTemplateEntry> Systems { get; init; } = Array.Empty<DrawingSystemTemplateEntry>();
+
+        /// <summary>The variables of the drawing as they were read with the templates (I-74 Lote 21): what their fields can be linked to.</summary>
+        public ProjectVariablesReadResult Variables { get; init; }
 
         public DrawingSystemTemplateEntry FindSystem(string id) => Systems.FirstOrDefault(t => SelectiveSystemTemplates.SameId(t.Template.Id, id));
 
@@ -115,6 +136,12 @@ namespace RackCad.Application.VentanaRackCad
         string ReplacementId = null,
         DrawingSystemTemplate SystemTemplate = null)
     {
+        /// <summary>
+        /// The variables and formulas of the template that is saved (I-74 Lote 21): its numbers are the ones they give. Null keeps the ones the
+        /// drawing has for it.
+        /// </summary>
+        public TemplateLinks Links { get; init; }
+
         /// <summary>Exactly one of the three things a write does.</summary>
         public bool IsWellFormed => (Template != null ? 1 : 0) + (SystemTemplate != null ? 1 : 0) + (DeleteId != null ? 1 : 0) == 1;
     }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Cantilever;
 using RackCad.Application.Systems.Shared;
@@ -66,10 +67,10 @@ namespace RackCad.UI.Systems.Cantilever
         /// it, so its unknown fields reach the drawing (I-11).
         /// </summary>
         public static RackInsertionRequest NewRackRequest(string rackId, string rackName, CantileverLineDesign design, CantileverLineAssembly line,
-            IReadOnlyList<RackViewAddress> views, string sourceDesignJson = null)
+            IReadOnlyList<RackViewAddress> views, string sourceDesignJson = null, IReadOnlyList<BomItemDocument> bomItems = null)
             => views == null || views.Count == 0 ? null
                 : Request(rackId, rackName, design, line, views,
-                    RackLibrarySourceDesign.Read(sourceDesignJson, RackSystemKind.Cantilever));
+                    RackLibrarySourceDesign.Read(sourceDesignJson, RackSystemKind.Cantilever, bomItems, RackProject.ForCantilever(design)));
 
         private static CantileverInsertionRequest Request(string rackId, string rackName, CantileverLineDesign design, CantileverLineAssembly line,
             IReadOnlyList<RackViewAddress> views, RackProject sourceProject = null)

@@ -195,6 +195,8 @@ namespace RackCad.UI.VentanaRackCad
             _scope = scope;
             RebuildArms(_writing);
             RaiseArms();
+            SayDropped(); // I-74 Lote 20: what was being written was for the arms of before
+            LinkChanged();
         }
 
         private void SelectFirstCell()
@@ -295,9 +297,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var selection = _selection.ToList();
-            var ends = selection.Select(c => matrix.Effective(c)?.EndPlate?.Mode ?? CantileverArmEndPlateMode.None).Distinct().ToList();
-            var none = selection.Count == 0 || (ends.Count == 1 && ends[0] == CantileverArmEndPlateMode.None);
-            var allStop = ends.Count == 1 && ends[0] == CantileverArmEndPlateMode.Stop;
+            var none = selection.Count == 0 || selection.All(c => !_draft.HasEndPlate(new[] { c }));
+            var allStop = _draft.HasStopHeight(selection);
             var empty = selection.Count == 0;
             Sync(InspectorItems, new object[]
             {
@@ -316,7 +317,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 ArmChoice("insp.end", "Placa de extremo: tipo", selection, CantileverArmField.EndPlate, EndOptions, null, ro || empty),
                 ArmField("insp.endT", "Placa de extremo: espesor", "in", selection, CantileverArmField.EndPlateThickness, none ? "Sin placa de extremo." : null, ro || none),
-                ArmField("insp.stop", "Altura extra de tope", "in", selection, CantileverArmField.ExtraStopHeight, allStop ? null : "Solo con «Placa con tope».", ro || !allStop),
+                ArmField("insp.stop", "Altura extra de tope", "in", selection, CantileverArmField.ExtraStopHeight, allStop ? StopHeightHint(selection) : "Solo con «Placa con tope».", ro || !allStop),
             });
             var scopes = new List<(string Value, string Label)>
             {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -117,9 +118,10 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             CabeceraDraftEditor draft;
+            var catalog = _catalog();
             try
             {
-                draft = new CabeceraDraftEditor(opened, _catalog(), CabeceraTemplates.Load(), CabeceraDraftContext.Standalone);
+                draft = new CabeceraDraftEditor(opened, catalog, CabeceraTemplates.Load(), CabeceraDraftContext.Standalone);
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
             {
@@ -127,22 +129,42 @@ namespace RackCad.UI.VentanaRackCad
                 return null;
             }
 
-            var editor = CabeceraEditorViewModel.ForNewRack(draft, rackId, UpdateCabecera);
+            // I-74 Lote 20 (ADR-0064): as the other systems, a copy keeps its links, with the values they give now, or there is none; without the
+            // variables of the drawing, the draft is born with numbers and says why.
+            string literal = null, taken = null;
+            var options = LinkedPropertyOptions.ForCabecera(seed.Variables?.Registry, out var unreadable);
+            if (unreadable != null && seed.Variables != null) literal = RackCadDraftNaming.LiteralText(seed.Variables.Reason ?? unreadable);
+            var editor = CabeceraEditorViewModel.ForNewRack(draft, rackId, UpdateCabecera, options);
             if (seed.Edit != null)
             {
                 // «Duplicar»: the frame of the original as an edit; the copy keeps its own name (none), as the copies of the other systems.
                 var edited = seed.Edit.Header == null ? null : store.DeepCopy(seed.Edit.Header);
                 if (edited != null) edited.Name = opened.Name;
-                if (edited == null || !editor.TakeDesignAsEdit(edited))
+                var copy = edited == null ? null : CabeceraEffectiveDesign.Resolve(edited, seed.Variables?.Registry, catalog);
+                if (copy?.IsSuccess != true || !editor.TakeDesignAsEdit(copy.Design, variables: copy.Variables))
                 {
-                    failure = "No se pudo copiar el diseño.";
+                    failure = "No se pudo copiar el diseño" + (copy?.Error == null ? "." : ": " + copy.Error);
                     return null;
                 }
+
+                taken = RackDoorRules.ValuesTaken(copy);
+            }
+
+            // The links of a design of the library whose formulas hold in this drawing, as an edit over its numbers (ADR-0057).
+            var template = seed.Edit != null || seed.Variables == null ? null
+                : CabeceraTemplateFormulas.Plan(seed.Project?.Header, seed.Project?.TemplateFormulas, seed.Variables.Registry, catalog);
+            if (template?.Read != null)
+            {
+                if (template.Read.Design != null) template.Read.Design.Name = opened.Name;
+                taken = editor.TakeDesignAsEdit(template.Read.Design, isCopy: false, template.Read.Variables) ? RackDoorRules.ValuesTaken(template.Read)
+                    : "Se abrió con sus números, sin sus variables.";
             }
 
             WireCabecera(editor);
             _cabeceraDrafts[(session, rackId)] = new CabeceraDraftEntry(session, editor, null);
-            if (seed.Project != null) editor.SayOpened(OpenedText(label, seed, null, null));
+            if (literal != null) editor.OfferReopen();
+            if (seed.Project != null) editor.SayOpened(OpenedText(label, seed, taken, template?.Notice, literal));
+            else if ((taken ?? literal) is { } note) editor.SayOpened(note);
             return editor;
         }
 
@@ -154,7 +176,7 @@ namespace RackCad.UI.VentanaRackCad
         private static (RackProject Base, RackProject Copied) CopyOfCabecera(CabeceraEditorViewModel editor)
         {
             var store = new RackFrameProjectStore();
-            var baseline = string.IsNullOrWhiteSpace(editor.Editor.BaselineJson) ? null : store.Deserialize(editor.Editor.BaselineJson);
+            var baseline = string.IsNullOrWhiteSpace(editor.Editor.BaselineJson) ? null : store.DeserializeLoose(editor.Editor.BaselineJson); // a structural one too
             var copy = editor.Editor.Snapshot();
             return (baseline == null ? null : RackProject.ForSelective(baseline), copy == null ? null : RackProject.ForSelective(copy));
         }
@@ -245,9 +267,19 @@ namespace RackCad.UI.VentanaRackCad
                     return;
                 }
 
+                // I-74 Lote 20 (ADR-0064): it opens with the numbers its variables give now, and a link that gives none is said and opens nothing.
+                var catalog = _catalog();
+                var values = CabeceraEffectiveDesign.Resolve(header, read.Variables, catalog);
+                if (!values.IsSuccess)
+                {
+                    Say("No se pudo abrir la cabecera: " + values.Error + " Repáralo en «Variables».", failed: true);
+                    return;
+                }
+
                 if (existing != null) ForgetCabecera(key, existing);
-                var draft = new CabeceraDraftEditor(header, _catalog(), CabeceraTemplates.Load(), CabeceraDraftContext.Standalone);
-                var editor = CabeceraEditorViewModel.Standalone(draft, request.RackId, UpdateCabecera);
+                var draft = new CabeceraDraftEditor(header, catalog, CabeceraTemplates.Load(), CabeceraDraftContext.Standalone, names: values.Variables);
+                var editor = CabeceraEditorViewModel.Standalone(draft, request.RackId, UpdateCabecera, LinkedPropertyOptions.ForCabecera(read.Variables, out _));
+                editor.TakeValues(values); // over what the drawing has: they are written with «Actualizar»
                 editor.LoadProperties(read.Properties); // T7 cab: the tab «Propiedades» (VA-07)
                 WireCabecera(editor); // T7 cab: and «Insertar vista…»
                 _cabeceraDrafts[key] = new CabeceraDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
@@ -263,6 +295,8 @@ namespace RackCad.UI.VentanaRackCad
             if (e.PropertyName != nameof(CabeceraEditorViewModel.IsDirty) && e.PropertyName != nameof(CabeceraEditorViewModel.IsWriting)) return;
             RackList.RefreshStates();
             OnPropertyChanged(nameof(HeaderText));
+            RefreshVariablesConflicts(); // I-74 Lote 20: a cabecera has linked fields too
+            RefreshTemplatesConflicts();
         }
 
         private void UpdateCabecera(CabeceraEditorViewModel editor) => WriteCabecera(editor, null);
@@ -349,6 +383,7 @@ namespace RackCad.UI.VentanaRackCad
             var editor = entry.Editor;
             editor.WriteHandedOver();
             editor.MarkWritten(written.Written, written.Message, request.SentJson);
+            if (!written.Written && written.StaleDraft) editor.OfferReopen(); // I-74 Lote 20: its variables changed
             if (!written.Written) EchoHiddenDraft(editor, written.Message, failed: true);
             editor.PropertiesWritten(written);
 

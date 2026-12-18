@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
@@ -74,6 +75,7 @@ namespace RackCad.UI.VentanaRackCad
     {
         private readonly SystemTemplatesViewModel _owner;
         private string _error = string.Empty;
+        private IReadOnlyList<PropertyId> _governed = Array.Empty<PropertyId>();
 
         internal SystemLevelRow(SystemTemplatesViewModel owner, int index, SelectiveCell level, bool canRemove, bool canEdit,
             SelectiveChoiceItem beam, SelectiveChoiceItem back, SelectiveChoiceItem peralte, SelectiveChoiceItem parrilla, SelectiveChoiceItem tope)
@@ -89,6 +91,25 @@ namespace RackCad.UI.VentanaRackCad
             Parrilla = parrilla;
             Tope = tope;
         }
+
+        /// <summary>The fields of this level that a variable or a formula gives (I-74 Lote 21): they are read only here.</summary>
+        internal IReadOnlyList<PropertyId> Governed { get => _governed; init => _governed = value ?? Array.Empty<PropertyId>(); }
+
+        public bool CanEditFrente => ByHand(SystemTemplateLinkedProperties.PalletFront);
+
+        public bool CanEditAlto => ByHand(SystemTemplateLinkedProperties.PalletHeight);
+
+        public bool CanEditCount => ByHand(SystemTemplateLinkedProperties.PalletCount);
+
+        public bool CanEditLength => ByHand(SystemTemplateLinkedProperties.BeamLength);
+
+        public bool CanEditClear => ByHand(SystemTemplateLinkedProperties.Clear);
+
+        /// <summary>«Con variable: ancho de tarima y tope.»; empty when nothing of the level is governed.</summary>
+        public string GovernedText => _governed.Count == 0 ? string.Empty
+            : "Con variable: " + UpdateAllText.List(_governed.Select(SystemTemplatesViewModel.NameOf).ToList()) + ". Se cambia en «Variables y fórmulas».";
+
+        private bool ByHand(PropertyId measure) => CanEdit && !_governed.Contains(measure);
 
         public int Index { get; }
 
@@ -106,13 +127,19 @@ namespace RackCad.UI.VentanaRackCad
             Level = next.Level;
             CanRemove = next.CanRemove;
             CanEdit = next.CanEdit;
+            _governed = next._governed;
             Beam.Refresh(next.Beam);
             Back.Refresh(next.Back);
             Peralte.Refresh(next.Peralte);
             Parrilla.Refresh(next.Parrilla);
             Tope.Refresh(next.Tope);
             Error = string.Empty;
-            foreach (var name in new[] { nameof(Frente), nameof(Alto), nameof(Count), nameof(Length), nameof(Clear), nameof(CanRemove), nameof(CanEdit) }) OnPropertyChanged(name);
+            foreach (var name in new[]
+                     {
+                         nameof(Frente), nameof(Alto), nameof(Count), nameof(Length), nameof(Clear), nameof(CanRemove), nameof(CanEdit), nameof(CanEditFrente),
+                         nameof(CanEditAlto), nameof(CanEditCount), nameof(CanEditLength), nameof(CanEditClear), nameof(GovernedText),
+                     })
+                OnPropertyChanged(name);
         }
 
         public SelectiveChoiceItem Beam { get; }
@@ -181,7 +208,7 @@ namespace RackCad.UI.VentanaRackCad
     /// that uses it by «Actualizar N racks…», all or none, with one Undo. A rack that cannot take it is said after the write, and the question
     /// offers to leave it as it is, with its frentes or cells as its own. The page reads and writes; this part keeps the drafts.
     /// </summary>
-    public sealed class SystemTemplatesViewModel : ObservableObject
+    public sealed partial class SystemTemplatesViewModel : ObservableObject
     {
         private const string OtherWaitingText = "Hay otra petición esperando a AutoCAD: espera a que termine o pulsa «Dejar de esperar».";
         private const string SameAsFront = "same";
@@ -189,7 +216,7 @@ namespace RackCad.UI.VentanaRackCad
         private readonly TemplatesPageViewModel _page;
         private readonly Func<RackCatalog> _catalog;
         private readonly Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> _conflictsOf;
-        private readonly Dictionary<string, DrawingSystemTemplate> _drafts = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, (DrawingSystemTemplate Template, TemplateLinks Links)> _drafts = new(StringComparer.OrdinalIgnoreCase);
         private DrawingTemplatesSnapshot _snapshot;
         private string _selectedId;
         private SystemTemplateQuestion _question;
@@ -219,7 +246,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool CanEditTemplate => CanEdit && Selected != null;
 
         /// <summary>Templates with changes not written: work not written of the drawing.</summary>
-        public bool IsDirty => _drafts.Count > 0;
+        public bool IsDirty => _drafts.Count > 0 || LinkPending;
 
         // ------------------------------------------------------------------ the lists
 
@@ -242,14 +269,14 @@ namespace RackCad.UI.VentanaRackCad
 
         private IReadOnlyList<DrawingSystemTemplate> Templates()
             => (_snapshot?.Systems ?? Array.Empty<DrawingSystemTemplateEntry>()).Select(e => Shown(e.Template.Id))
-                .Concat(_drafts.Values.Where(d => Entry(d.Id) == null))
+                .Concat(_drafts.Values.Select(d => d.Template).Where(d => Entry(d.Id) == null))
                 .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Id, StringComparer.OrdinalIgnoreCase).ToList();
 
         internal bool Has(string id) => Shown(id) != null;
 
         private DrawingSystemTemplateEntry Entry(string id) => id == null ? null : _snapshot?.FindSystem(id);
 
-        private DrawingSystemTemplate Shown(string id) => id == null ? null : _drafts.TryGetValue(id, out var draft) ? draft : Entry(id)?.Template;
+        private DrawingSystemTemplate Shown(string id) => id == null ? null : _drafts.TryGetValue(id, out var draft) ? draft.Template : Entry(id)?.Template;
 
         private IReadOnlyList<TemplateSystemUse> UsesOf(string id) => Entry(id)?.Uses ?? Array.Empty<TemplateSystemUse>();
 
@@ -261,10 +288,24 @@ namespace RackCad.UI.VentanaRackCad
         private string StateOf(DrawingSystemTemplate template)
             => Entry(template.Id) == null ? "Nueva"
                 : _drafts.ContainsKey(template.Id) ? "Modificada"
+                : GivesOthers(template) ? "Sus variables dan otros valores"
                 : Outdated(template).Count is var old && old > 0 ? DrawingTemplatesText.Racks(old) + " con otra versión"
                 : "Al día";
 
-        private bool IsPending(DrawingSystemTemplate template) => _drafts.ContainsKey(template.Id) || Outdated(template).Count > 0;
+        private bool IsPending(DrawingSystemTemplate template) => _drafts.ContainsKey(template.Id) || Outdated(template).Count > 0 || GivesOthers(template);
+
+        // I-74 Lote 21: a build before this one changed the variables or the template, so they give other values than the ones it has.
+        private bool GivesOthers(DrawingSystemTemplate template) => !_drafts.ContainsKey(template.Id) && Entry(template.Id)?.GivesOthers == true;
+
+        // «Guardar» of such a template puts them, as the notice says: from here it is a draft with the values of now.
+        private void TakeValuesOfNow()
+        {
+            if (Selected is not { } template || !GivesOthers(template)) return;
+            var values = TemplateEffectiveDesign.Resolve(template, LinksOf(template.Id), _snapshot?.Variables, _catalog(), out var left);
+            if (!values.IsSuccess) return;
+            ForgetEditor();
+            Keep(values.Design, left);
+        }
 
         // ------------------------------------------------------------------ one template
 
@@ -297,7 +338,7 @@ namespace RackCad.UI.VentanaRackCad
             get => Selected?.FloorBeam == true;
             set
             {
-                if (CanEdit && Selected != null && Selected.FloorBeam != value) Change(t => t.FloorBeam = value);
+                if (CanEditFloorBeam && Selected.FloorBeam != value) ChangeOrSay(t => t.FloorBeam = value);
             }
         }
 
@@ -306,7 +347,7 @@ namespace RackCad.UI.VentanaRackCad
             get => Selected == null ? string.Empty : DrawingSystemTemplateFacts.Num(Selected.FloorBeamRise);
             set
             {
-                if (!CanEdit || Selected == null) return;
+                if (!CanEditFloorBeamRise) return;
                 if (!double.TryParse(value?.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var rise) || !(rise >= 0.0) || double.IsInfinity(rise))
                 {
                     FloorBeamRiseError = "Elevación inválida (número ≥ 0).";
@@ -316,7 +357,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 FloorBeamRiseError = string.Empty;
                 OnPropertyChanged(nameof(FloorBeamRiseError));
-                if (!rise.Equals(Selected.FloorBeamRise)) Change(t => t.FloorBeamRise = rise);
+                if (!rise.Equals(Selected.FloorBeamRise)) ChangeOrSay(t => t.FloorBeamRise = rise);
             }
         }
 
@@ -329,7 +370,8 @@ namespace RackCad.UI.VentanaRackCad
                 if (Selected == null || !_drafts.ContainsKey(Selected.Id)) return string.Empty;
                 var drawn = Entry(Selected.Id)?.Template;
                 return drawn == null ? "Esta plantilla todavía no está en el dibujo."
-                    : "El dibujo todavía no cambia. Cambios: " + string.Join("; ", DrawingSystemTemplateFacts.Changes(drawn, Selected)) + ".";
+                    : "El dibujo todavía no cambia. Cambios: " + string.Join("; ", DrawingSystemTemplateFacts.Changes(drawn, Selected)
+                        .Concat(TemplateLinkFacts.Changes(Entry(Selected.Id).Links, LinksOf(Selected.Id), _snapshot?.Variables))) + ".";
             }
         }
 
@@ -361,13 +403,14 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (Selected == null || _page.IsWriting || _page.NeedsRead || !SelectedIsPending) return string.Empty;
                 if (_page.OtherWaiting) return OtherWaitingText;
+                if (_links?.PendingText is { } pending) return pending; // I-74 Lote 21: the text of a linkable field is not confirmed
                 return ConflictText(Outdated(Selected));
             }
         }
 
         public bool CanDiscard => CanEdit && Selected != null && _drafts.ContainsKey(Selected.Id);
 
-        public bool CanAddLevel => CanEdit && IsFrente;
+        public bool CanAddLevel => CanEdit && IsFrente && !LevelsAreGoverned;
 
         private string ConflictText(IEnumerable<TemplateSystemUse> uses)
         {
@@ -380,6 +423,7 @@ namespace RackCad.UI.VentanaRackCad
         internal bool Open(string id)
         {
             if (Shown(id) == null) return false;
+            ForgetEditor();
             _selectedId = id;
             Ask(SystemTemplateQuestion.None);
             return true;
@@ -390,6 +434,7 @@ namespace RackCad.UI.VentanaRackCad
         internal void Close()
         {
             if (_selectedId == null && _question == SystemTemplateQuestion.None) return;
+            ForgetEditor();
             _selectedId = null;
             Ask(SystemTemplateQuestion.None);
         }
@@ -398,6 +443,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (!CanDiscard) return;
             _drafts.Remove(_selectedId);
+            ForgetEditor();
             if (Entry(_selectedId) == null) _page.ShowList();
             _page.Say("Cambios descartados.", false);
             Ask(SystemTemplateQuestion.None);
@@ -405,25 +451,13 @@ namespace RackCad.UI.VentanaRackCad
 
         public void AddLevel()
         {
-            if (!CanAddLevel) return;
-            Change(t =>
-            {
-                // The new level is like the top one, its parrilla and its tope too.
-                var top = t.Levels.Count - 1;
-                var safety = SelectiveSystemTemplates.SafetyAt(t, top);
-                t.Levels.Add(SelectiveSystemTemplates.CopyLevel(t.Levels[top]));
-                SelectiveSystemTemplates.SetSafety(t, top + 1, safety.Parrilla, safety.Tope);
-            });
+            if (CanAddLevel) ChangeOrSay(_ => Editor.AddLevel());
         }
 
         public void RemoveLevel(int index)
         {
-            if (!CanEdit || !IsFrente || Selected.Levels.Count <= 1 || index < 0 || index >= Selected.Levels.Count) return;
-            Change(t =>
-            {
-                if (index < t.Safety.Count) t.Safety.RemoveAt(index);
-                t.Levels.RemoveAt(index);
-            });
+            if (!CanEdit || !IsFrente || LevelsAreGoverned || Selected.Levels.Count <= 1 || index < 0 || index >= Selected.Levels.Count) return;
+            ChangeOrSay(_ => Editor.RemoveLevel(index));
         }
 
         // The parrilla or the tope of one level, from its row (I-76).
@@ -431,33 +465,43 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (!CanEdit || Selected == null || index < 0 || index >= Selected.Levels.Count) return "Espera a que termine la petición a AutoCAD.";
             var value = key == SafetyWith ? true : key == SafetyWithout ? false : (bool?)null;
-            Change(t =>
+            return Change(t =>
             {
                 var now = SelectiveSystemTemplates.SafetyAt(t, index);
                 SelectiveSystemTemplates.SetSafety(t, index, parrilla ? value : now.Parrilla, parrilla ? now.Tope : value);
             });
-            return null;
         }
 
         // A value of one level, from its row: null when it went to the draft.
         internal string SetLevel(int index, Action<SelectiveCell> write)
         {
             if (!CanEdit || Selected == null || index < 0 || index >= Selected.Levels.Count) return "Espera a que termine la petición a AutoCAD.";
-            Change(t => write(t.Levels[index]));
+            return Change(t => write(t.Levels[index]));
+        }
+
+        // The one write of a draft: a copy with the change; a template that is again as in the drawing has no draft. Why, when it was not done: what
+        // a variable gives is not changed by hand (I-74 Lote 21), and the draft stays as it was.
+        private string Change(Action<DrawingSystemTemplate> change)
+        {
+            if (Editor.Change(change) is { } refused) return refused;
+            Keep(Editor.Template, Editor.Links);
+            _page.Say(string.Empty, false);
+            RaiseAll();
             return null;
         }
 
-        // The one write of a draft: a copy with the change; a template that is again as in the drawing has no draft.
-        private void Change(Action<DrawingSystemTemplate> change)
+        private void ChangeOrSay(Action<DrawingSystemTemplate> change)
         {
-            var next = SelectiveSystemTemplates.CopyOf(Selected);
-            foreach (var level in next.Levels) level.Pallet ??= new Tarima();
-            change(next);
-            var drawn = Entry(next.Id)?.Template;
-            if (drawn != null && SelectiveSystemTemplates.SameVersion(drawn, next) && string.Equals(drawn.Name, next.Name, StringComparison.Ordinal)) _drafts.Remove(next.Id);
-            else _drafts[next.Id] = next;
-            _page.Say(string.Empty, false);
-            RaiseAll();
+            if (Change(change) is not { } refused) return;
+            _page.Say(refused, true);
+            RaiseAll(); // the control shows what the draft has
+        }
+
+        private void Keep(DrawingSystemTemplate template, TemplateLinks links)
+        {
+            if (Entry(template.Id) is { } drawn && SelectiveSystemTemplates.SameVersion(drawn.Template, template)
+                && string.Equals(drawn.Template.Name, template.Name, StringComparison.Ordinal) && drawn.Links.SameAs(links)) _drafts.Remove(template.Id);
+            else _drafts[template.Id] = (template, links);
         }
 
         // ------------------------------------------------------------------ the rows of the levels
@@ -497,8 +541,12 @@ namespace RackCad.UI.VentanaRackCad
                 var parrilla = SafetyChoice("parrilla" + index, "Parrilla de " + Label(index), safety.Parrilla, noBeam, key => SetSafety(index, true, key));
                 var tope = SafetyChoice("tope" + index, "Tope de " + Label(index), safety.Tope, noBeam, key => SetSafety(index, false, key));
 
-                rows.Add(new SystemLevelRow(this, index, level, CanEdit && template.Kind == DrawingSystemTemplateKind.Frente && template.Levels.Count > 1, CanEdit,
-                    beam, back, peralte, parrilla, tope));
+                rows.Add(new SystemLevelRow(this, index, level,
+                    CanEdit && template.Kind == DrawingSystemTemplateKind.Frente && template.Levels.Count > 1 && !LevelsAreGoverned, CanEdit, beam, back, peralte, parrilla, tope)
+                {
+                    Governed = Govern(index, (beam, SystemTemplateLinkedProperties.Beam), (back, SystemTemplateLinkedProperties.BackBeam),
+                        (peralte, SystemTemplateLinkedProperties.BeamPeralte), (parrilla, SystemTemplateLinkedProperties.Parrilla), (tope, SystemTemplateLinkedProperties.Tope)),
+                });
             }
 
             rows.Reverse(); // the top level first, as the matrix of the rack
@@ -540,14 +588,11 @@ namespace RackCad.UI.VentanaRackCad
             var allowed = Peraltes(catalog, beamId);
             var peralte = allowed.Count > 0 && !allowed.Any(p => p.Equals(level.BeamPeralte)) ? allowed[0] : level.BeamPeralte;
             var back = string.Equals(level.BackBeamId?.Trim(), beamId, StringComparison.OrdinalIgnoreCase) ? null : level.BackBeamId;
-            var refusal = SelectiveBackBeam.Refusal(catalog, back, beamId, peralte);
-            if (refusal != null) return refusal;
-            return SetLevel(index, l =>
-            {
-                l.BeamId = beamId;
-                l.BeamPeralte = peralte;
-                l.BackBeamId = back;
-            });
+
+            // What a variable gives to the back larguero or to the peralte is judged by the draft, with the value it gives (I-74 Lote 21).
+            var governed = IsGoverned(SystemTemplateLinkedProperties.BackBeam, index) || IsGoverned(SystemTemplateLinkedProperties.BeamPeralte, index);
+            var refusal = governed ? null : SelectiveBackBeam.Refusal(catalog, back, beamId, peralte);
+            return refusal ?? SetLevel(index, _ => Editor.PutBeam(index, beamId));
         }
 
         private string SetBack(int index, string backId)
@@ -700,10 +745,12 @@ namespace RackCad.UI.VentanaRackCad
         public void AskUpdate()
         {
             if (!CanUpdate) return;
+            TakeValuesOfNow();
+            if (!CanUpdate) return; // the racks it reaches now have a draft
             var uses = Outdated(Selected);
             if (uses.Count == 0)
             {
-                Send(new TemplatesDoorWrite(0, _page.Session, _snapshot.Fingerprint, null, SystemTemplate: SelectiveSystemTemplates.CopyOf(Selected)));
+                Send(new TemplatesDoorWrite(0, _page.Session, _snapshot.Fingerprint, null, SystemTemplate: SelectiveSystemTemplates.CopyOf(Selected)) { Links = LinksOf(_selectedId) });
                 return;
             }
 
@@ -743,7 +790,7 @@ namespace RackCad.UI.VentanaRackCad
                     }
 
                     Send(new TemplatesDoorWrite(0, _page.Session, _snapshot.Fingerprint, null, _updateRows.Where(r => r.KeepsOwn).Select(r => r.RackId).ToList(),
-                        SystemTemplate: SelectiveSystemTemplates.CopyOf(Selected)));
+                        SystemTemplate: SelectiveSystemTemplates.CopyOf(Selected)) { Links = LinksOf(_selectedId) });
                     break;
             }
         }
@@ -767,7 +814,7 @@ namespace RackCad.UI.VentanaRackCad
 
             template.Id = id;
             template.Name = QuestionName.Trim();
-            _drafts[id] = template;
+            _drafts[id] = (template, TemplateLinks.None);
             _page.ShowSystem(id);
             _page.Say("Plantilla nueva. Ajusta sus niveles y guárdala en el dibujo.", false);
         }
@@ -807,7 +854,7 @@ namespace RackCad.UI.VentanaRackCad
             var copy = SelectiveSystemTemplates.CopyOf(Selected);
             copy.Id = id;
             copy.Name = QuestionName.Trim();
-            _drafts[id] = copy;
+            _drafts[id] = (copy, LinksOf(_selectedId)); // I-74 Lote 21: it follows the same variables
             _page.ShowSystem(id);
             _page.Say("Copia creada. Guárdala en el dibujo para usarla en los racks.", false);
         }
@@ -823,7 +870,7 @@ namespace RackCad.UI.VentanaRackCad
 
             var name = QuestionName.Trim();
             Ask(SystemTemplateQuestion.None);
-            Change(t => t.Name = name);
+            ChangeOrSay(t => t.Name = name);
         }
 
         private void ConfirmDelete()
@@ -870,6 +917,7 @@ namespace RackCad.UI.VentanaRackCad
         internal void Load(DrawingTemplatesSnapshot snapshot, string settled)
         {
             _snapshot = snapshot;
+            ForgetEditor();
             if (snapshot == null)
             {
                 RaiseAll();
@@ -877,10 +925,12 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             if (settled != null) _drafts.Remove(settled);
-            foreach (var entry in snapshot.Systems)
+            foreach (var (template, links) in _drafts.Values.ToList())
             {
-                if (_drafts.TryGetValue(entry.Template.Id, out var draft) && SelectiveSystemTemplates.SameVersion(draft, entry.Template)
-                    && string.Equals(draft.Name, entry.Template.Name, StringComparison.Ordinal)) _drafts.Remove(entry.Template.Id);
+                // I-74 Lote 21: what its variables give may have changed with the drawing; one that gives no value keeps the number, and is said.
+                var values = TemplateEffectiveDesign.Resolve(template, links, snapshot.Variables, _catalog(), out var left);
+                if (values.IsSuccess && values.Changed) Keep(values.Design, left);
+                else Keep(template, links);
             }
 
             if (_selectedId != null && Selected == null)
@@ -940,6 +990,7 @@ namespace RackCad.UI.VentanaRackCad
 
         internal void RaiseAll()
         {
+            PlaceLinkFields();
             var next = BuildRows();
             if (next.Count > 0 && next.Count == _levelRows.Count && SelectiveSystemTemplates.SameId(_rowsOf, _selectedId))
             {
@@ -960,7 +1011,8 @@ namespace RackCad.UI.VentanaRackCad
                          nameof(CanDiscard), nameof(CanAddLevel), nameof(CanEditTemplate), nameof(IsDirty), nameof(Question), nameof(IsAsking), nameof(IsAskingName),
                          nameof(IsAskingRename), nameof(IsAskingDelete), nameof(IsAskingUpdate), nameof(QuestionTitle), nameof(QuestionName), nameof(QuestionError),
                          nameof(Replacement), nameof(UpdateRows), nameof(ConfirmLabel), nameof(CanConfirm), nameof(DeleteText), nameof(DeleteIsInUse), nameof(DeleteKeepText),
-                         nameof(CanReplace), nameof(DeleteReplaces), nameof(DeleteKeepsCopies), nameof(ShowsUpdateRows),
+                         nameof(CanReplace), nameof(DeleteReplaces), nameof(DeleteKeepsCopies), nameof(ShowsUpdateRows), nameof(CanEditFloorBeam),
+                         nameof(CanEditFloorBeamRise), nameof(LinksNotice), nameof(FrenteGovernedText),
                      })
                 OnPropertyChanged(name);
         }

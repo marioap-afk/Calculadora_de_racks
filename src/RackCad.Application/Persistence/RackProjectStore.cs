@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using RackCad.Application.BomItems;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Shared;
@@ -40,7 +43,13 @@ namespace RackCad.Application.Persistence
             this.registry = registry ?? throw new ArgumentNullException(nameof(registry));
         }
 
-        public string Serialize(RackProject project) => JsonSerializer.Serialize(Write(project), SerializerOptions);
+        public string Serialize(RackProject project)
+        {
+            var document = Write(project);
+            // I-77-L02: an item written with the names of its variables is of a file of the library, and a rack of a drawing never keeps it.
+            document.BomItems = BomItemDocument.Copy(project.BomItems.Where(item => item.Quantity != null || item.Formula == null));
+            return JsonSerializer.Serialize(document, SerializerOptions);
+        }
 
         private RackProjectDocument Write(RackProject project)
         {
@@ -56,7 +65,7 @@ namespace RackCad.Application.Persistence
             if (!(registry.TryGet(project.Kind, out var descriptor) && descriptor.TryWritePayload(project, document)))
             {
                 document.Kind = RackSystemKind.Selective;
-                var header = project.Header == null ? null : RackFrameProjectDocument.FromConfiguration(project.Header);
+                var header = project.Header == null ? null : RackFrameProjectDocument.FromLooseConfiguration(project.Header);
 
                 // A structural bolted cabecera travels in its OWN slot and leaves Header out (ADR-0053).
                 if (header != null && header.IsStructural())
@@ -73,8 +82,11 @@ namespace RackCad.Application.Persistence
 
             // The wrapper answers for a Dinámico and a Push Back, which have no version that an earlier build checks:
             // with structural cabeceras it moves to their line, and it never comes back (ADR-0054).
-            document.SchemaVersion = StructuralSystemSchema.ResolveWrapperWriteVersion(
-                project.SourceDocument?.SchemaVersion, CarriesStructuralCabeceras(document));
+            // With a field governed by a variable it moves to the line of the links (ADR-0064), with the same rule.
+            document.SchemaVersion = LinkedSystemSchema.ResolveWrapperWriteVersion(
+                project.SourceDocument?.SchemaVersion, CarriesStructuralCabeceras(document),
+                document.DynamicSystem?.CarriesLinks() == true || document.PushBack?.CarriesLinks() == true || document.Cantilever?.CarriesLinks() == true
+                || (document.Header ?? document.StructuralHeader)?.CarriesLinks() == true);
             return document;
         }
 
@@ -99,9 +111,55 @@ namespace RackCad.Application.Persistence
         }
 
         /// <summary>
+        /// The variables are of the drawing and a design file is not: a Dinámico, a Push Back or a Cantilever is saved with the numbers in force, without its links and on
+        /// the line of a design that has none (I-74 Lote 15, ADR-0064), as <c>SelectiveLibraryExport</c> does with a Selectivo. The formulas of
+        /// its links go beside the numbers, by the names of their variables (Lote 16, ADR-0057): an earlier build does not see them.
+        /// </summary>
+        private static void LeaveLinksInTheDrawing(RackProjectDocument document, RackProjectDocument source, IReadOnlyDictionary<string, string> formulas)
+        {
+            var typed = formulas == null || formulas.Count == 0 ? null : new Dictionary<string, string>(formulas, StringComparer.Ordinal);
+            if (document.FlowBed is { } bed)
+            {
+                // A cama has a version of its own, and it is the one that says it has links (I-74 Lote 20).
+                bed.PropertyValues = null;
+                bed.TemplateFormulas = typed;
+                var stored = source?.FlowBed?.SchemaVersion;
+                bed.SchemaVersion = FlowBedDocument.ResolveWriteVersion(
+                    SchemaVersionPolicy.MajorOf(stored) == SchemaVersionPolicy.MajorOf(FlowBedDocument.LinkedSchemaVersion) ? null : stored, carriesLinks: false);
+                return;
+            }
+
+            var cabecera = document.Header ?? document.StructuralHeader;
+            if (document.DynamicSystem == null && document.PushBack == null && document.Cantilever == null && cabecera == null) return;
+            if (document.DynamicSystem is { } dynamic)
+            {
+                dynamic.PropertyValues = null;
+                dynamic.TemplateFormulas = typed;
+            }
+            else if (document.PushBack is { } pushBack)
+            {
+                pushBack.PropertyValues = null;
+                pushBack.TemplateFormulas = typed;
+            }
+            else if (document.Cantilever is { } cantilever)
+            {
+                cantilever.PropertyValues = null;
+                cantilever.TemplateFormulas = CantileverLinkedProperties.LeaveWaitingStops(cantilever.Line, typed);
+            }
+            else
+            {
+                cabecera.PropertyValues = null;
+                cabecera.TemplateFormulas = typed;
+            }
+
+            document.SchemaVersion = LinkedSystemSchema.ResolveWrapperWriteVersion(
+                SchemaVersionPolicy.MajorOf(source?.SchemaVersion) == LinkedSystemSchema.Major ? null : source?.SchemaVersion, CarriesStructuralCabeceras(document), false);
+        }
+
+        /// <summary>
         /// Carry the JSON fields this build does not know about from the loaded <paramref name="source"/> onto the freshly
         /// written <paramref name="document"/> (I-11 D3). Only UNKNOWN keys move: wrapper-level extension data, plus the
-        /// extension data of the two I-11 payloads (FlowBed / Larguero) when the active payload matches. Known payload slots
+        /// extension data of the two I-11 payloads (FlowBed / Larguero) and of the Dinámico (ADR-0064) when the active payload matches. Known payload slots
         /// are typed properties, never extension data, so an inactive known payload is never resurrected; the fresh
         /// document's own known fields (just written from the possibly-edited model) always win.
         /// </summary>
@@ -119,7 +177,7 @@ namespace RackCad.Application.Persistence
 
             if (document.FlowBed != null && source.FlowBed != null)
             {
-                document.FlowBed.SchemaVersion = SchemaVersionPolicy.ResolveWriteVersion(source.FlowBed.SchemaVersion, FlowBedDocument.CurrentSchemaVersion);
+                document.FlowBed.SchemaVersion = FlowBedDocument.ResolveWriteVersion(source.FlowBed.SchemaVersion, document.FlowBed.CarriesLinks());
                 document.FlowBed.ExtensionData = source.FlowBed.ExtensionData;
             }
 
@@ -127,6 +185,12 @@ namespace RackCad.Application.Persistence
             {
                 document.Larguero.SchemaVersion = SchemaVersionPolicy.ResolveWriteVersion(source.Larguero.SchemaVersion, LargueroDocument.CurrentSchemaVersion);
                 document.Larguero.ExtensionData = source.Larguero.ExtensionData;
+            }
+
+            // ADR-0064 §3: the Dinámico also keeps what it does not know. It has no version of its own: its wrapper answers for it.
+            if (document.DynamicSystem != null && source.DynamicSystem != null)
+            {
+                document.DynamicSystem.ExtensionData = source.DynamicSystem.ExtensionData;
             }
         }
 
@@ -200,7 +264,7 @@ namespace RackCad.Application.Persistence
                 return DeserializeWrapper(json);
             }
 
-            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.StructuralSchemaVersion, "El proyecto");
+            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.LinkedSchemaVersion, "El proyecto");
             SchemaGuard.CheckReadable(document.StructuralHeader.SchemaVersion, RackFrameProjectDocument.CurrentSchemaVersion, "La cabecera");
 
             if (document.Header != null || document.Kind != RackSystemKind.Selective || !document.StructuralHeader.IsStructural())
@@ -310,7 +374,7 @@ namespace RackCad.Application.Persistence
                 }
 
                 var current = isWrapper
-                    ? RackProjectDocument.StructuralSchemaVersion
+                    ? RackProjectDocument.LinkedSchemaVersion
                     : RackFrameProjectDocument.CurrentSchemaVersion;
                 return SchemaVersionPolicy.IsReadable(version, current);
             }
@@ -368,7 +432,7 @@ namespace RackCad.Application.Persistence
                     return InnerSourcePreflightResult.Abort(resolution.Outcome);
                 }
 
-                resolved.Add(resolution.Project);
+                resolved.Add(resolution.Project?.WithBomItemsOf(initiating)); // I-77-L02: the items of a write go in every view
             }
 
             return InnerSourcePreflightResult.Ok(resolved);
@@ -380,6 +444,10 @@ namespace RackCad.Application.Persistence
             // project that destroys the previous good copy. Load already distinguishes missing from unreadable.
             var document = Write(project);
             RefuseStructuralInTheLibrary(document);
+            LeaveLinksInTheDrawing(document, project.SourceDocument, project.TemplateFormulas);
+            // I-77-L02 (ADR-0057): and an item goes with the names of its variables, never with the identities of a drawing.
+            document.BomItems = BomItemDocument.Copy(project.BomItems.Where(item => item.Formula != null));
+            document.BomItems?.ForEach(item => item.Quantity = null);
             AtomicFile.WriteAllText(path, JsonSerializer.Serialize(document, SerializerOptions));
         }
 
@@ -392,7 +460,17 @@ namespace RackCad.Application.Persistence
 
             var project = Deserialize(File.ReadAllText(path));
             RefuseStructuralInTheLibrary(project.SourceDocument);
-            return project;
+            project.DynamicDesign?.ValueLinks.Clear(); // a design of the library opens with its numbers and without links, as a Selectivo does
+            project.PushBackDesign?.ValueLinks.Clear();
+            project.CantileverLineDesign?.ValueLinks.Clear();
+            project.FlowBed?.ValueLinks.Clear();
+            project.Header?.ValueLinks.Clear();
+            // I-77-L02 (ADR-0057): an item a version without them saved holds the variables of its drawing: it opens with no formula, to write it again.
+            foreach (var item in (project.SourceDocument?.BomItems ?? new List<BomItemDocument>()).Where(item => item?.Quantity != null))
+                (item.Quantity, item.Formula) = (null, item.Formula ?? string.Empty);
+            return project.WithTemplateFormulas(project.SourceDocument?.DynamicSystem?.TemplateFormulas ?? project.SourceDocument?.PushBack?.TemplateFormulas
+                ?? project.SourceDocument?.Cantilever?.TemplateFormulas ?? project.SourceDocument?.FlowBed?.TemplateFormulas
+                ?? project.SourceDocument?.Header?.TemplateFormulas);
         }
 
         private RackProject DeserializeWrapper(string json)
@@ -413,7 +491,7 @@ namespace RackCad.Application.Persistence
                 throw new InvalidOperationException("El proyecto esta vacio o es invalido.");
             }
 
-            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.StructuralSchemaVersion, "El proyecto");
+            SchemaGuard.CheckReadable(document.SchemaVersion, RackProjectDocument.LinkedSchemaVersion, "El proyecto");
 
             if (document.StructuralHeader != null)
             {
@@ -572,6 +650,7 @@ namespace RackCad.Application.Persistence
             };
 
             options.Converters.Add(new JsonStringEnumConverter());
+            PersistedBoundExpressionJson.AddConverter(options); // ADR-0064: a field of a Dinámico may be governed by a formula
 
             // The two Cantilever punch margins are LEGACY: the owner retired them as parameters without product
             // utility (I-37D, ronda 2). They survive on the design type because it belongs to the I-37A contract

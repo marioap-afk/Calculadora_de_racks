@@ -26,7 +26,10 @@ namespace RackCad.Tests
             Assert.Equal(2, system.BasePalletsDeep);
             Assert.Equal(new[] { 48.0, 48.0, 54.0, 54.0, 48.0, 48.0, 48.0, 48.0 },
                 system.Modules.Select(module => module.Length));
-            Assert.Equal(new[] { true, false, true, true, false, true, false, true },
+            // The shortest front (2 deep, positions 3-4) is cabecera-separador since 2026-12-14 (the Push Back recipe, which
+            // the Owner asked for the Dinamico); the longer front continues the alternation from it, so positions 4 and 5
+            // are two separators with the derived post between them. It used to be two cabeceras at 3-4.
+            Assert.Equal(new[] { true, false, true, false, false, true, false, true },
                 system.Modules.Select(module => module.IsHeader));
 
             var longFront = system.Fronts[0];

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using RackCad.Application.BomItems;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Persistence;
 using RackCad.Domain.Systems.Shared;
@@ -40,6 +42,13 @@ namespace RackCad.Application.VentanaRackCad
             Warn(kind, incompatibleMajor ? "lo escribió una versión más nueva" : "no se pudo leer");
             return null;
         }
+
+        /// <summary>
+        /// The same, with the calculated items of the BOM of the draft (I-77-L02, ADR-0063) and never those the design of the library had. A rack
+        /// that was not opened from the library has no project to insert with: <paramref name="own"/>, its own, carries them when there are any.
+        /// </summary>
+        public static RackProject Read(string json, RackSystemKind kind, IReadOnlyList<BomItemDocument> items, RackProject own)
+            => (Read(json, kind) ?? (items is { Count: > 0 } ? own : null))?.WithBomItems(items);
 
         /// <summary>The context of the warning in the log of I-03.</summary>
         public const string LogContext = "Biblioteca de diseños: inserción de un rack nuevo de la ventana";

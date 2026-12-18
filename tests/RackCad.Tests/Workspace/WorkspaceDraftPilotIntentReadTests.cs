@@ -391,7 +391,7 @@ public class WorkspaceDraftPilotIntentReadTests
         var future = IntentKit.Rewrite(BaseText(), e =>
         {
             var design = JsonNode.Parse(e.Design)!.AsObject();
-            design["SchemaVersion"] = "4.0"; // "3.0" is the structural line since I-72 A-7 (ADR-0054)
+            design["SchemaVersion"] = "5.0"; // "3.0" is the structural line since I-72 A-7 (ADR-0054) and "4.0" the one of the links (ADR-0064)
             e.Design = design.ToJsonString();
         });
 

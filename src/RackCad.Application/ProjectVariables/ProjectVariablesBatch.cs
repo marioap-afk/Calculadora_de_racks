@@ -3,9 +3,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
+using RackCad.Application.BomItems;
+using RackCad.Application.CustomProperties;
 using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Units;
 
 namespace RackCad.Application.ProjectVariables
@@ -33,10 +37,29 @@ namespace RackCad.Application.ProjectVariables
         bool IsNew,
         string Name,
         string DefinitionText,
-        ProjectVariableDraftRemoval Removal = ProjectVariableDraftRemoval.None);
+        ProjectVariableDraftRemoval Removal = ProjectVariableDraftRemoval.None,
+        VariableType Type = VariableType.Length)
+    {
+        // I-74 Lote 06 (ADR-0058): the type of a NEW variable; a variable of the drawing keeps the one it has, whatever the page sends.
+        // A Sí/No has «1» or «0» (or «Sí» or «No») as its definition, never a formula. A variable of a list (Lote 07, ADR-0059) has the
+        // text of its option, never a formula.
+    }
 
     /// <summary>The whole draft of the page: its variables and the racks whose broken references it repairs.</summary>
-    public sealed record ProjectVariablesBatchRequest(IReadOnlyList<ProjectVariableDraftRow> Rows, IReadOnlyList<string> RepairRacks);
+    public sealed record ProjectVariablesBatchRequest(IReadOnlyList<ProjectVariableDraftRow> Rows, IReadOnlyList<string> RepairRacks)
+    {
+        /// <summary>
+        /// The custom properties of the project as the draft leaves them (I-74 Lote 19, ADR-0065), to know which variable of text they follow;
+        /// null when they were not read. The batch does not write them: the door does, with the texts the batch leaves.
+        /// </summary>
+        public IReadOnlyList<CustomPropertyDraftEntry> ProjectProperties { get; init; }
+
+        /// <summary>
+        /// The templates of the drawing that follow variables (I-74 Lote 21, ADR-0066), to know which ones a removal leaves without one. The batch
+        /// does not write them either: the door does, with the values the batch leaves.
+        /// </summary>
+        public IReadOnlyList<LinkedTemplateUse> Templates { get; init; }
+    }
 
     /// <summary>The field of a row an error belongs to.</summary>
     public enum ProjectVariableDraftField
@@ -89,6 +112,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The racks the plan redraws, in order of their id. Empty on any error.</summary>
         public IReadOnlyList<string> RedrawnRackIds { get; }
 
+        /// <summary>The texts of the variables of text after the draft (I-74 Lote 19, ADR-0065); unknown on any error.</summary>
+        public PropertyTexts Texts { get; init; } = PropertyTexts.Unknown;
+
         /// <summary>The value of each live variable after the draft (by key); null when it has none.</summary>
         public IReadOnlyDictionary<string, double?> FinalValues { get; }
 
@@ -137,6 +163,12 @@ namespace RackCad.Application.ProjectVariables
             ProjectVariablesReadResult registry,
             IReadOnlyList<ProjectVariableScanEntry> entries,
             ProjectVariablesBatchRequest request)
+            => Plan(registry, entries, request, SelectiveLinkedContext.WithoutProducts);
+
+        /// <summary>The same plan, with the context of the decision (I-74 Lote 03, Proposal V3 §2.3).</summary>
+        public static ProjectVariablesBatchResult Plan(
+            ProjectVariablesReadResult registry, IReadOnlyList<ProjectVariableScanEntry> entries, ProjectVariablesBatchRequest request,
+            SelectiveLinkedContext context)
         {
             var errors = new List<ProjectVariableDraftError>();
             var finalValues = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
@@ -144,6 +176,7 @@ namespace RackCad.Application.ProjectVariables
             var dependents = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
             var kept = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
             var noRacks = Array.Empty<string>();
+            var texts = PropertyTexts.Unknown;
             entries ??= Array.Empty<ProjectVariableScanEntry>();
             var rows = request?.Rows ?? Array.Empty<ProjectVariableDraftRow>();
             var repairs = (request?.RepairRacks ?? Array.Empty<string>())
@@ -151,7 +184,10 @@ namespace RackCad.Application.ProjectVariables
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
             ProjectVariablesBatchResult Done(MutationPlan plan = null, IReadOnlyList<string> redrawn = null)
-                => new ProjectVariablesBatchResult(errors, plan, errors.Count == 0 ? redrawn ?? noRacks : noRacks, finalValues, baseValues, dependents, kept);
+                => new ProjectVariablesBatchResult(errors, plan, errors.Count == 0 ? redrawn ?? noRacks : noRacks, finalValues, baseValues, dependents, kept)
+                {
+                    Texts = texts,
+                };
 
             var baseAccreditation = UsableProjectVariablesRegistry.Accredit(registry);
             if (!baseAccreditation.IsUsable)
@@ -203,8 +239,8 @@ namespace RackCad.Application.ProjectVariables
             foreach (var target in baseTargets)
             {
                 all.Add(byKey.TryGetValue(target.VariableId.Value, out var row)
-                    ? row with { Key = target.VariableId.Value }
-                    : new ProjectVariableDraftRow(target.VariableId.Value, false, target.Name, null));
+                    ? row with { Key = target.VariableId.Value, Type = target.VariableType }
+                    : new ProjectVariableDraftRow(target.VariableId.Value, false, target.Name, null, Type: target.VariableType));
             }
 
             all.AddRange(byKey.Values.Where(row => row.IsNew).Select(row => row with { Key = row.Key.Trim() }));
@@ -263,9 +299,13 @@ namespace RackCad.Application.ProjectVariables
                 while (baseUsable != null && baseUsable.TryGetTarget(minted, out _)) minted = VariableId.New();
                 idOf[row.Key] = minted;
 
-                // A provisional literal until its definition is bound below, so the names are all there to bind against.
+                // A provisional literal until its definition is bound below, so the names are all there to bind against. A variable of a
+                // list stores the text of an option, so its provisional one is an option too (ADR-0059 §2).
+                var provisional = VariableTypes.StoresText(row.Type)
+                    ? VariableDefinition.Literal(ChoiceCodes.Of(row.Type, string.IsNullOrWhiteSpace(row.DefinitionText) ? "?" : row.DefinitionText))
+                    : VariableDefinition.Literal(1.0);
                 document = RegistryMutation.Add(ProjectVariable.Create(
-                    minted, finalName[row.Key].Length > 0 ? finalName[row.Key] : "(sin nombre)", VariableType.Length, VariableDefinition.Literal(1.0)))
+                    minted, finalName[row.Key].Length > 0 ? finalName[row.Key] : "(sin nombre)", row.Type, provisional))
                     .ApplyTo(document);
             }
 
@@ -280,6 +320,20 @@ namespace RackCad.Application.ProjectVariables
             foreach (var row in live)
             {
                 if (!row.IsNew && row.DefinitionText == null) continue;
+                if (row.Type == VariableType.Text)
+                {
+                    // I-74 Lote 19 (ADR-0065): a text is what is written, whatever it looks like: it is never read as a formula.
+                    if (TextProblem(row.DefinitionText) is { } problem)
+                    {
+                        errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Definition, problem));
+                        continue;
+                    }
+
+                    document = RegistryMutation.ChangeValue(idOf[row.Key], VariableDefinition.Literal(ChoiceCodes.Of(row.Type, row.DefinitionText))).ApplyTo(document);
+                    redefined.Add(row.Key);
+                    continue;
+                }
+
                 var text = ProjectVariableFormulaText.Substitute(row.DefinitionText, key =>
                     !idOf.ContainsKey(key) && !byKey.ContainsKey(key) ? null : finalName.TryGetValue(key, out var n) ? n : null, out var missing);
                 if (missing != null)
@@ -297,7 +351,7 @@ namespace RackCad.Application.ProjectVariables
                     continue;
                 }
 
-                if (!TryBind(text, namesForBinding, out var definition, out var error))
+                if (!TryBind(text, row.Type, namesForBinding, context, out var definition, out var error))
                 {
                     errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Definition, error));
                     continue;
@@ -329,18 +383,43 @@ namespace RackCad.Application.ProjectVariables
                     errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal,
                         "La usa la fórmula de " + List(users.Select(k => "«" + Display(finalName, k) + "»")) + ": cámbiala antes de eliminar esta variable."));
                 }
+                else if (BomItemLinks.RemovalRefusal(BomItemLinks.UsesOf(entries, idOf[row.Key], context.Products)) is { } items)
+                {
+                    // I-77 (ADR-0063): of every removal, because the formula of an item has no number to keep.
+                    errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal, items));
+                }
+                else if (TemplatesReading(request, idOf[row.Key]) is { Count: > 0 } templates
+                    && (row.Removal == ProjectVariableDraftRemoval.Delete || templates.Any(template => template.ReadsInAFormula(idOf[row.Key]))))
+                {
+                    // I-74 Lote 21 (ADR-0066): a template that follows the variable keeps its number with «Desvincular todos y eliminar…»; a formula has none to keep.
+                    errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal, row.Removal == ProjectVariableDraftRemoval.Delete
+                        ? (templates.Count == 1 ? "La usa " : "La usan ") + List(templates.Select(template => template.Words))
+                          + ", así que no se puede eliminar sin más: usa «Desvincular todos y eliminar…», que conserva su valor."
+                        : "La usa dentro de una fórmula " + List(templates.Where(template => template.ReadsInAFormula(idOf[row.Key])).Select(template => template.Words))
+                          + ": cámbiala en la página «Plantillas» antes de eliminar esta variable."));
+                }
+                else if (row.Removal == ProjectVariableDraftRemoval.Delete && row.Type == VariableType.Text)
+                {
+                    // I-74 Lote 19 (ADR-0065): a text is used by the custom properties, of the racks and of the project.
+                    var names = (request?.ProjectProperties ?? Array.Empty<CustomPropertyDraftEntry>())
+                        .Where(property => CustomPropertiesBatch.SameVariable(property.VariableId, row.Key)).Select(property => "la propiedad «" + (property.Name ?? string.Empty).Trim() + "» del proyecto")
+                        .Concat(RackPropertyLinks.UsesOf(entries, idOf[row.Key]).Select(use => RackLabel(use.RackName))).Distinct().ToList();
+                    if (names.Count > 0)
+                        errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal,
+                            (names.Count == 1 ? "La usa " : "La usan ") + List(names) + ", así que no se puede eliminar sin más: usa «Desvincular todos y eliminar…», que conserva su texto."));
+                }
                 else if (row.Removal == ProjectVariableDraftRemoval.Delete)
                 {
                     // On the sweep of NOW (the command plans again on a fresh read): a rack linked after the page read it, or a «U» that
                     // undid an unlink, would be left with a broken reference (correction 1 of the review).
-                    var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, idOf[row.Key]);
+                    var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, new[] { idOf[row.Key] }, context);
                     if (!discovery.IsSuccess)
                     {
                         errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal, discovery.Error));
                     }
-                    else if (discovery.Consumers.Count > 0)
+                    else if (discovery.Count > 0)
                     {
-                        var names = discovery.Consumers.Select(c => RackLabel(c.Authored?.Name)).Distinct().ToList();
+                        var names = discovery.Consumers.Select(c => RackLabel(c.Authored?.Name)).Concat(discovery.Linked.Select(rack => RackLabel(rack.Name))).Distinct().ToList();
                         errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal,
                             (names.Count == 1 ? "La usa " : "La usan ") + List(names) + ", así que no se puede eliminar sin más: usa «Desvincular todos y eliminar…», que conserva su valor."));
                     }
@@ -368,14 +447,17 @@ namespace RackCad.Application.ProjectVariables
                 var hadValue = !row.IsNew && baseValues.TryGetValue(row.Key, out var before) && before.HasValue;
                 if (!row.IsNew && !redefined.Contains(row.Key) && !hadValue) continue; // it had no value and the draft does not touch it
 
-                // VA-S5: not redefined and with the same result as now (also a value that is not greater than zero): it is how the drawing
+                // VA-S5: not redefined and with the same result as now (also a value its type does not admit): it is how the drawing
                 // is, not something the draft did (correction 6 of the review).
                 if (!row.IsNew && !redefined.Contains(row.Key) && baseEvaluation != null
                     && RegistryResultComparer.Equals(baseEvaluation.Result(SymbolId.ProjectVariable(id.Value)), result)) continue;
-                if (result.Succeeded && result.Value > 0.0 && !double.IsInfinity(result.Value)) continue;
+                if (result.Succeeded && VariableTypes.Admits(row.Type, result.Value)) continue;
 
                 var why = result.Succeeded
-                    ? "El resultado tiene que ser mayor que cero (da " + Format(result.Value) + ")."
+                    ? row.Type == VariableType.Boolean ? "Tiene que ser Sí o No."
+                    : row.Type == VariableType.Text ? "Escribe el texto de la variable."
+                    : VariableTypes.IsChoice(row.Type) ? "Elige una opción de la lista."
+                    : "El resultado tiene que ser " + VariableTypes.Bound(row.Type) + " (da " + Format(result.Value) + ")."
                     : Explain(result, finalUsable, keyOfId, finalName);
                 errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Definition,
                     redefined.Contains(row.Key) || row.IsNew ? why : "Con este borrador deja de tener valor. " + why));
@@ -386,9 +468,22 @@ namespace RackCad.Application.ProjectVariables
             var siblings = new Dictionary<string, IReadOnlyList<ProjectVariableScanEntry>>(StringComparer.OrdinalIgnoreCase);
             var rackNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+            // I-74 Lotes 15 and 17 (ADR-0064): the racks whose links travel in their design, each with the design it is left with. Their numbers are in the design, so a link that goes
+            // leaves the number it has.
+            var linked = new Dictionary<string, (LinkedVariableRack Rack, LinkedRackDesign Design)>(StringComparer.OrdinalIgnoreCase);
+
+            var decisions = new List<RepairDecisionObservation>();
             foreach (var rack in repairs)
             {
-                var repair = ProjectVariableMutationPreflight.RepairBrokenRack(baseDocument, rack, entries, true);
+                if (LinkedVariableRacks.Find(entries, rack) is { } broken && broken.Design.Assess(baseUsable, context?.Products) is { CanRepair: true } damage)
+                {
+                    decisions.AddRange(damage.Missing.Select(link => RepairDecisionObservation.Capture(
+                        broken.RackId, link.PropertyId, ValueLinksJson.Read(broken.Design.Links[link.PropertyToken]), link.RepairReason)));
+                    linked[rack] = (broken, broken.Design.Without(damage.Missing.Select(link => link.PropertyToken)));
+                    continue;
+                }
+
+                var repair = ProjectVariableMutationPreflight.RepairBrokenRack(baseDocument, rack, entries, true, context);
                 if (!repair.IsSuccess || repair.Plan.RackMutations.Count != 1)
                 {
                     errors.Add(new ProjectVariableDraftError(rack, ProjectVariableDraftField.Repair,
@@ -397,6 +492,7 @@ namespace RackCad.Application.ProjectVariables
                 }
 
                 var mutation = repair.Plan.RackMutations[0];
+                decisions.AddRange(repair.Plan.PlanReadSet.RepairDecisionObservations);
                 authored[rack] = mutation.AuthoredOutput;
                 siblings[rack] = mutation.Destinations;
                 rackNames[rack] = mutation.AuthoredOutput?.Name;
@@ -406,7 +502,7 @@ namespace RackCad.Application.ProjectVariables
             {
                 var id = idOf[row.Key];
                 kept[row.Key] = baseValues.TryGetValue(row.Key, out var value) ? value : null;
-                var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, id);
+                var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, new[] { id }, context);
                 if (!discovery.IsSuccess)
                 {
                     errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal, discovery.Error));
@@ -429,11 +525,11 @@ namespace RackCad.Application.ProjectVariables
                     // The value of NOW, against the register as it is, as the single unlink-all-and-delete. A rack this draft also repairs is
                     // read as repaired: its broken references would leave it without a value to keep (correction 5 of the review).
                     var source = authored.TryGetValue(consumer.RackId, out var repaired) ? repaired : consumer.Authored;
-                    var current = Resolver.ResolveAgainst(source, baseUsable);
+                    var current = Resolver.ResolveAgainst(source, baseUsable, context);
                     if (!current.IsSuccess)
                     {
                         errors.Add(new ProjectVariableDraftError(consumer.RackId, ProjectVariableDraftField.Rack,
-                            RackLabel(consumer.Authored?.Name) + " no tiene un valor que conservar: " + current.Error));
+                            RackLabel(consumer.Authored?.Name) + " no tiene un valor que conservar: " + ReasonOf(current, source)));
                         continue;
                     }
 
@@ -446,10 +542,38 @@ namespace RackCad.Application.ProjectVariables
 
                     foreach (var property in SelectiveLinkedPropertyKernel.PropertiesBoundTo(consumer.Authored, id))
                     {
-                        if (!SelectiveLinkedProperties.All.TryGetDescriptor(property, out var descriptor)) continue;
-                        descriptor.WriteAuthored(design, descriptor.ReadEffective(current.Design));
+                        if (!context.Properties.TryGetDescriptor(property, out var descriptor)) continue;
+                        if (!ProjectVariableMutationPreflight.TryMaterialize(descriptor, design, current.Design, context, out var problem))
+                        {
+                            errors.Add(new ProjectVariableDraftError(consumer.RackId, ProjectVariableDraftField.Rack,
+                                RackLabel(consumer.Authored?.Name) + " no tiene un valor que conservar: " + problem));
+                            continue;
+                        }
+
                         design.PropertyValues?.Remove(property.Value);
                     }
+                }
+
+                foreach (var rack in discovery.Linked)
+                {
+                    var bound = DesignLinks.PropertiesBoundTo(rack.Design.Links, id);
+                    if (bound.Count != DesignLinks.PropertiesReading(rack.Design.Links, id).Count)
+                    {
+                        errors.Add(new ProjectVariableDraftError(row.Key, ProjectVariableDraftField.Removal,
+                            RackLabel(rack.Name) + " la usa dentro de una fórmula de propiedad: no se puede desvincular desde aquí."));
+                        continue;
+                    }
+
+                    var source = linked.TryGetValue(rack.RackId, out var planned) ? planned.Design : rack.Design;
+                    var current = EffectiveDesigns.ResolveAgainst(source, baseUsable, context.Products);
+                    if (!current.IsSuccess)
+                    {
+                        errors.Add(new ProjectVariableDraftError(rack.RackId, ProjectVariableDraftField.Rack,
+                            RackLabel(rack.Name) + " no tiene un valor que conservar: " + current.Error));
+                        continue;
+                    }
+
+                    linked[rack.RackId] = (rack, current.Design.Without(bound.Select(property => property.Value)));
                 }
             }
 
@@ -466,7 +590,7 @@ namespace RackCad.Application.ProjectVariables
 
                 if (changed.Count > 0)
                 {
-                    var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, changed);
+                    var discovery = ProjectVariableConsumerDiscovery.DiscoverConsumers(entries, changed, context);
                     if (!discovery.IsSuccess)
                     {
                         errors.Add(new ProjectVariableDraftError(null, ProjectVariableDraftField.None, discovery.Error));
@@ -480,6 +604,8 @@ namespace RackCad.Application.ProjectVariables
                             authored[consumer.RackId] = ProjectVariableCloning.Clone(consumer.Authored);
                             siblings[consumer.RackId] = consumer.Siblings;
                         }
+
+                        foreach (var rack in discovery.Linked) linked.TryAdd(rack.RackId, (rack, rack.Design));
                     }
                 }
             }
@@ -487,26 +613,74 @@ namespace RackCad.Application.ProjectVariables
             var racks = new List<RackMutation>();
             foreach (var rack in authored.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
             {
-                var effective = Resolver.ResolveAgainst(authored[rack], finalUsable);
+                var effective = Resolver.ResolveAgainst(authored[rack], finalUsable, context);
                 if (!effective.IsSuccess)
                 {
                     errors.Add(new ProjectVariableDraftError(rack, ProjectVariableDraftField.Rack,
-                        RackLabel(rackNames.TryGetValue(rack, out var n) ? n : null) + " no se podría redibujar con este borrador: " + effective.Error));
+                        RackLabel(rackNames.TryGetValue(rack, out var n) ? n : null) + " no se podría redibujar con este borrador: " + ReasonOf(effective, authored[rack])));
                     continue;
                 }
 
-                racks.Add(new RackMutation(rack, authored[rack], effective.Design, siblings[rack]));
+                // I-74 Lote 18: every rack this batch draws again, whatever changed in it.
+                var before = entries.FirstOrDefault(entry => entry?.Authored != null && string.Equals(entry.RackId, rack, StringComparison.OrdinalIgnoreCase))?.Authored;
+                if ((SelectiveEffectiveDesignResolver.NewDrawProblem(effective.Design, before, baseUsable, context) ?? DrawingDimensionStyles.Refusal(authored[rack], effective.Design, context)) is { } style)
+                {
+                    errors.Add(new ProjectVariableDraftError(rack, ProjectVariableDraftField.Rack,
+                        RackLabel(rackNames.TryGetValue(rack, out var named) ? named : null) + " no se podría redibujar con este borrador: " + style));
+                    continue;
+                }
+
+                racks.Add(new RackMutation(rack, SelectiveStructureCounts.Follow(authored[rack], effective.Design, context), effective.Design, siblings[rack]));
             }
+
+            var linkedRacks = new List<LinkedRackMutation>();
+            foreach (var (rack, design) in linked.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => pair.Value))
+            {
+                var effective = EffectiveDesigns.ResolveAgainst(design, finalUsable, context.Products);
+                if (effective.IsSuccess)
+                {
+                    linkedRacks.Add(new LinkedRackMutation(rack.RackId, rack.Name, rack.Design, effective.Design, rack.Siblings, effective.Report));
+                }
+                else
+                {
+                    errors.Add(new ProjectVariableDraftError(rack.RackId, ProjectVariableDraftField.Rack,
+                        RackLabel(rack.Name) + " no se podría redibujar con este borrador: " + effective.Error));
+                }
+            }
+
+            // I-74 Lote 19 (ADR-0065): the custom properties that follow a text that changes, or whose variable goes away. They are written with the
+            // rest, in the same transaction, and nothing is drawn again for them.
+            var finalTexts = ProjectVariableTexts.Of(finalUsable);
+            var baseTexts = ProjectVariableTexts.Of(baseUsable);
+            var followed = baseTexts.Variables.Where(variable => !removed.Contains(variable.VariableId)
+                && !string.Equals(finalTexts.TextOf(variable.VariableId), variable.Text, StringComparison.Ordinal)).Select(variable => variable.VariableId).ToList();
+            var released = baseTexts.Variables.Where(variable => removed.Contains(variable.VariableId)).Select(variable => variable.VariableId).ToList();
+            var properties = RackPropertyLinks.Follow(entries, baseTexts, finalTexts, followed, released, out var propertiesError);
+            if (properties == null) errors.Add(new ProjectVariableDraftError(null, ProjectVariableDraftField.None, propertiesError));
+            else if (properties.Count > 0 && ProjectVariableConsumerDiscovery.FirstUnclassifiable(entries) is { } unclassifiable)
+                errors.Add(new ProjectVariableDraftError(null, ProjectVariableDraftField.None, unclassifiable));
 
             if (errors.Count > 0) return Done();
 
             var registryChanges = !string.Equals(
                 ProjectVariableCloning.Canonical(document), ProjectVariableCloning.Canonical(baseDocument), StringComparison.Ordinal);
-            var plan = MutationPlan.Of(registryChanges ? RegistryMutation.Replace(document, baseDocument) : RegistryMutation.None, racks);
-            return Done(plan, racks.Select(r => r.RackId).ToList());
+
+            // I-74 Lote 03 (Proposal V3 §8.2): the commit looks again at each repair of the batch and at the variables its racks keep. Those
+            // are measured here, once each, over the register the batch leaves: a repair measured its own over the one it found.
+            var retained = repairs.SelectMany(rack => linked.TryGetValue(rack, out var repaired) ? LinkedVariableRacks.SymbolsOf(repaired.Design)
+                    : ProjectVariableMutationPreflight.ReadSymbols(authored[rack])).Distinct()
+                .Select(symbol => SymbolResultObservation.Capture(symbol, SymbolObservationPhase.After, finalEvaluation.Result(symbol)));
+            var plan = MutationPlan.Of(registryChanges ? RegistryMutation.Replace(document, baseDocument) : RegistryMutation.None, racks,
+                new PlanReadSet(retained, decisions), linkedRacks, properties);
+            texts = finalTexts;
+            return Done(plan, racks.Select(r => r.RackId).Concat(linkedRacks.Select(r => r.RackId)).OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToList());
         }
 
         // ------------------------------------------------------------------ helpers
+
+        // Why a rack gives no value, without its name: the sentence already begins with it.
+        private static string ReasonOf(SelectiveEffectiveResolution failed, SelectivePalletDesignDocument rack)
+            => failed.FieldReason ?? RackReasonText.Unnamed(failed.Error, rack.Id, rack.Name);
 
         private static UsableProjectVariablesRegistry Accredited(ProjectVariablesDocument document)
         {
@@ -514,14 +688,20 @@ namespace RackCad.Application.ProjectVariables
             return accreditation.IsUsable ? accreditation.Registry : null;
         }
 
-        private static bool TryBind(string text, UsableProjectVariablesRegistry names, out VariableDefinition definition, out string error)
+        private static bool TryBind(
+            string text, VariableType type, UsableProjectVariablesRegistry names, SelectiveLinkedContext decision, out VariableDefinition definition,
+            out string error)
         {
+            if (VariableTypes.IsChoice(type)) return TryBindChoice(text, type, decision, out definition, out error);
+
             definition = null;
             error = null;
             var source = (text ?? string.Empty).Trim();
+            if (type == VariableType.Boolean && !source.StartsWith("=", StringComparison.Ordinal)) return TryBindYesNo(source, out definition, out error);
+
             if (source.Length == 0)
             {
-                error = "Escribe un número mayor que cero, o «=» y una fórmula.";
+                error = "Escribe un número " + VariableTypes.Bound(type) + ", o «=» y una fórmula.";
                 return false;
             }
 
@@ -530,26 +710,26 @@ namespace RackCad.Application.ProjectVariables
                 if (double.TryParse(source, NumberStyles.Float, CultureInfo.InvariantCulture, out var literal)
                     && !double.IsNaN(literal) && !double.IsInfinity(literal))
                 {
-                    if (literal <= 0.0)
+                    if (!VariableTypes.Admits(type, literal))
                     {
-                        error = "Tiene que ser mayor que cero.";
+                        error = "Tiene que ser " + VariableTypes.Bound(type) + ".";
                         return false;
                     }
 
-                    definition = VariableDefinition.Literal(literal);
+                    definition = VariableDefinition.Literal(literal + 0.0); // «-0» is 0
                     return true;
                 }
 
                 error = source.IndexOf(',') >= 0 && double.TryParse(source.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out _)
                     ? "Usa punto decimal: " + source.Replace(',', '.') + "."
-                    : "Escribe un número mayor que cero (en pulgadas), o «=» y una fórmula.";
+                    : "Escribe un número " + VariableTypes.Bound(type) + (type == VariableType.Length ? " (en pulgadas)" : string.Empty) + ", o «=» y una fórmula.";
                 return false;
             }
 
             var body = source.Substring(1);
             if (body.Trim().Length == 0)
             {
-                error = "Después de «=» va la fórmula.";
+                error = type == VariableType.Boolean ? "Después de «=» va la condición, por ejemplo =ALTO > 200." : "Después de «=» va la fórmula.";
                 return false;
             }
 
@@ -570,7 +750,64 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
+            // A variable of a list or a text enters no formula (ADR-0059 §3, ADR-0065); lengths, numbers and Sí/No are combined, and the whole
+            // gives what the variable holds (ADR-0060 §1, ADR-0067 §5).
+            error = ProjectVariableMutationPreflight.FormulaRefusal(names, type, bound.Expression, body);
+            if (error != null) return false;
+
             definition = VariableDefinition.Expression(bound.Expression);
+            return true;
+        }
+
+        /// <summary>
+        /// Why a text is not the one of a variable of text; null when it is (I-74 Lote 19, ADR-0065). It is never empty, and it is one a custom
+        /// property can have, because it is what its properties say.
+        /// </summary>
+        internal static string TextProblem(string text)
+            => string.IsNullOrWhiteSpace(text) ? "Escribe el texto de la variable."
+                : CustomPropertiesMutations.ValueProblem(text.Trim()) is { } problem ? problem.Replace("El valor", "El texto", StringComparison.Ordinal) : null;
+
+        // The definition of a Sí/No without a condition: «1» or «0», as the page sends it, or «Sí» or «No» written by hand.
+        private static bool TryBindYesNo(string source, out VariableDefinition definition, out string error)
+        {
+            definition = null;
+            if (VariableTypes.TryParseYesNo(source, out var value) || source == "1" || source == "0")
+            {
+                definition = VariableDefinition.Literal(source == "1" ? VariableTypes.Yes : source == "0" ? VariableTypes.No : value);
+                error = null;
+                return true;
+            }
+
+            error = "Escribe Sí o No, o «=» y una condición, por ejemplo =ALTO > 200.";
+            return false;
+        }
+
+        // The definition of a variable of a list: the text of its option, as the page sends it (ADR-0059 §2), never a formula. It is an
+        // option of its list whenever the list is known: «Cotas» always, the others with the products (revisión única, hallazgo 3).
+        private static bool TryBindChoice(string text, VariableType type, SelectiveLinkedContext context, out VariableDefinition definition, out string error)
+        {
+            definition = null;
+            var source = (text ?? string.Empty).Trim();
+            if (source.StartsWith("=", StringComparison.Ordinal))
+            {
+                error = "Una variable de lista no tiene fórmula: elige una opción de su lista.";
+                return false;
+            }
+
+            if (source.Length == 0)
+            {
+                error = "Elige una opción de la lista.";
+                return false;
+            }
+
+            if (SelectiveChoiceOffers.NotAnOptionIn(type, context, source) is { } notAnOption)
+            {
+                error = notAnOption;
+                return false;
+            }
+
+            definition = VariableDefinition.Literal(ChoiceCodes.Of(type, source));
+            error = null;
             return true;
         }
 
@@ -603,6 +840,9 @@ namespace RackCad.Application.ProjectVariables
         private static string Display(IReadOnlyDictionary<string, string> names, string key)
             => names.TryGetValue(key, out var name) && !string.IsNullOrWhiteSpace(name) ? name : "(sin nombre)";
 
+        private static IReadOnlyList<LinkedTemplateUse> TemplatesReading(ProjectVariablesBatchRequest request, VariableId variable)
+            => (request?.Templates ?? Array.Empty<LinkedTemplateUse>()).Where(template => template.Reads(variable)).ToList();
+
         private static string RackLabel(string name) => string.IsNullOrWhiteSpace(name) ? "Un rack sin nombre" : name.Trim();
 
         internal static string Format(double value) => Math.Round(value, 3).ToString("0.###", CultureInfo.InvariantCulture);
@@ -627,7 +867,8 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>
         /// Turns the names of <paramref name="text"/> that are names of the draft into keys. Names that are no variable stay as written,
-        /// and the batch says so when it binds. A literal is returned trimmed and unchanged.
+        /// and the batch says so when it binds. A literal is returned trimmed and unchanged. A name followed by a parenthesis is a function, also
+        /// when there is a variable called like it: «Y» may be one, and «Y(» never is (I-74 Lote 22, ADR-0067 §2).
         /// </summary>
         public static string Encode(string text, IReadOnlyList<(string Key, string Name)> variables)
         {
@@ -637,9 +878,11 @@ namespace RackCad.Application.ProjectVariables
             var lexed = ExpressionLexer.Tokenize(body);
             var result = new StringBuilder("=");
             var at = 0;
-            foreach (var token in lexed.Tokens)
+            for (var index = 0; index < lexed.Tokens.Count; index++)
             {
+                var token = lexed.Tokens[index];
                 if (token.Kind != ExpressionTokenKind.Name && token.Kind != ExpressionTokenKind.BracedName) continue;
+                if (token.Kind == ExpressionTokenKind.Name && index + 1 < lexed.Tokens.Count && lexed.Tokens[index + 1].Kind == ExpressionTokenKind.LeftParenthesis) continue;
                 var name = (token.Text ?? string.Empty).Trim();
                 var match = (variables ?? Array.Empty<(string, string)>())
                     .Where(v => !string.IsNullOrWhiteSpace(v.Name) && string.Equals(v.Name.Trim(), name, StringComparison.CurrentCultureIgnoreCase))
@@ -680,6 +923,12 @@ namespace RackCad.Application.ProjectVariables
         }
 
         /// <summary>The key form of a definition of the drawing: its formula with each reference as the key of its variable.</summary>
+        /// <summary>The same for a variable of <paramref name="type"/>: a variable of a list shows the text of its option (I-74 Lote 07).</summary>
+        public static string FromDefinition(VariableDefinition definition, IReadOnlyList<(string Key, string Name)> variables, VariableType type)
+            => VariableTypes.StoresText(type)
+                ? definition?.Kind == VariableDefinitionKind.Literal ? ChoiceCodes.TextOf(definition.LiteralValue) ?? string.Empty : string.Empty
+                : FromDefinition(definition, variables);
+
         public static string FromDefinition(VariableDefinition definition, IReadOnlyList<(string Key, string Name)> variables)
         {
             if (definition == null) return string.Empty;
@@ -741,6 +990,10 @@ namespace RackCad.Application.ProjectVariables
             return result.ToString();
         }
 
+        /// <summary>A piece of a formula as it is written: a name between braces that needs none goes without them.</summary>
+        internal static string WithoutBraces(string piece)
+            => Regex.Replace(piece ?? string.Empty, @"\{([^{}]+)\}", match => match.Groups[1].Value.Trim() is var name && ReadsAsBareName(name) ? name : match.Value);
+
         private static bool ReadsAsBareName(string name)
         {
             var lexed = ExpressionLexer.Tokenize(name);
@@ -762,7 +1015,7 @@ namespace RackCad.Application.ProjectVariables
             var first = list.Count == 0 ? (ExpressionDiagnosticCode?)null : list[0];
             var at = spans?.FirstOrDefault(s => s.HasValue);
             var piece = source != null && at.HasValue && at.Value.Start >= 0 && at.Value.End <= source.Length
-                ? source.Substring(at.Value.Start, at.Value.Length).Trim()
+                ? ProjectVariableFormulaText.WithoutBraces(source.Substring(at.Value.Start, at.Value.Length).Trim())
                 : null;
             switch (first)
             {
@@ -782,23 +1035,76 @@ namespace RackCad.Application.ProjectVariables
                 case ExpressionDiagnosticCode.QualifiedNameMismatch: return "La referencia a una variable no es válida.";
                 case ExpressionDiagnosticCode.LimitExceeded: return "La fórmula es demasiado larga o tiene demasiados niveles.";
                 case ExpressionDiagnosticCode.UnknownSymbol:
-                    return string.IsNullOrEmpty(piece) ? "Usa un nombre que no es de ninguna variable." : "No hay ninguna variable llamada «" + piece.Trim('{', '}', ' ') + "».";
+                    return string.IsNullOrEmpty(piece) ? "Usa un nombre que no es de ninguna variable."
+                        : "No hay ninguna variable llamada «" + Name(piece) + "»."
+                          + (VariableTypes.TryParseYesNo(piece, out _) ? " Una condición ya da Sí o No ella sola: =ALTO > 200." : string.Empty);
                 case ExpressionDiagnosticCode.AmbiguousName: return "Hay más de una variable con ese nombre.";
                 case ExpressionDiagnosticCode.UnknownNamespace:
                 case ExpressionDiagnosticCode.ScopeViolation: return "Una variable de proyecto solo puede usar otras variables de proyecto.";
                 case ExpressionDiagnosticCode.UnknownFunction:
-                    return string.IsNullOrEmpty(piece) ? "Función desconocida: solo hay MIN, MAX y ABS." : "Función desconocida «" + piece + "»: solo hay MIN, MAX y ABS.";
+                    return "Función desconocida" + (string.IsNullOrEmpty(piece) ? string.Empty : " «" + piece + "»") + ": solo hay " + FunctionNames + ".";
                 case ExpressionDiagnosticCode.ReservedName: return "Ese nombre está reservado.";
                 case ExpressionDiagnosticCode.NameRequired: return "Falta un nombre.";
                 case ExpressionDiagnosticCode.OperatorInName: return "Un nombre no puede llevar operadores; escríbelo entre llaves.";
                 case ExpressionDiagnosticCode.BrokenReference: return "Usa una variable que ya no está en el dibujo.";
                 case ExpressionDiagnosticCode.Cycle: return "La fórmula forma un ciclo.";
                 case ExpressionDiagnosticCode.DependencyFailed: return "Depende de una variable que no tiene valor.";
-                case ExpressionDiagnosticCode.InvalidArguments: return "MIN y MAX llevan dos argumentos o más, y ABS uno, separados por «, ».";
+                case ExpressionDiagnosticCode.InvalidArguments: return Arguments(piece);
                 case ExpressionDiagnosticCode.DivisionByZero: return "División entre cero.";
                 case ExpressionDiagnosticCode.NonFiniteResult: return "El resultado no es un número finito.";
                 case ExpressionDiagnosticCode.OutOfRange: return "El resultado queda fuera del rango admitido.";
+                case ExpressionDiagnosticCode.ChainedComparison: return "No se encadenan comparaciones: en vez de A < B < C, escribe Y(A < B, B < C).";
+                case ExpressionDiagnosticCode.ConditionNeededByIf:
+                    return "SI necesita una condición en su primer lugar, por ejemplo ALTO > 200" + (string.IsNullOrEmpty(piece) ? "." : ", y «" + Name(piece) + "» da un número.");
+                case ExpressionDiagnosticCode.ConditionNeeded:
+                    return string.IsNullOrEmpty(piece) ? "Y, O y NO necesitan condiciones, por ejemplo ALTO > 200."
+                        : "Y, O y NO necesitan condiciones, y «" + Name(piece) + "» da un número: compáralo, por ejemplo " + piece + " > 0.";
+                case ExpressionDiagnosticCode.NumberNeeded:
+                    return string.IsNullOrEmpty(piece) ? "Una condición no se suma ni se multiplica: usa SI(condición, 1, 0)."
+                        : "«" + Name(piece) + "» da Sí o No, y ahí va un número: usa SI(" + piece + ", 1, 0).";
+                case ExpressionDiagnosticCode.NumberNeededByComparison:
+                    return string.IsNullOrEmpty(piece) ? "Compara dos números."
+                        : "Compara dos números: «" + Name(piece) + "» ya da Sí o No. Escríbelo solo, o NO(" + piece + ").";
+                case ExpressionDiagnosticCode.BranchesOfDifferentKind: return "Los dos valores de SI tienen que ser de la misma clase: dos números o dos condiciones.";
+                case ExpressionDiagnosticCode.ResultKindMismatch: return "La fórmula no da lo que la variable guarda: Sí o No si es Sí/No, y un número si no.";
                 default: return "La fórmula no es válida.";
+            }
+        }
+
+        /// <summary>The functions of a formula, as the texts list them: the one place a new one is named (I-74 Lote 22).</summary>
+        public const string FunctionNames = "MIN, MAX, ABS, SI, Y, O y NO";
+
+        /// <summary>
+        /// Why a whole formula does not go where it was written (I-74 Lote 22, ADR-0067 §5): it gives a number where a Sí/No goes, or Sí or No
+        /// where a number goes, and what to write instead with it.
+        /// </summary>
+        internal static string OtherKind(ExpressionResultKind wanted, string formula)
+        {
+            var written = ProjectVariableFormulaText.WithoutBraces(formula).Trim();
+            if (written.StartsWith("=", StringComparison.Ordinal)) written = written.Substring(1).Trim();
+            return wanted == ExpressionResultKind.Condition
+                ? "«" + Name(written) + "» da un número, y aquí va una condición: escribe una comparación, por ejemplo =ALTO > 200."
+                : "«" + Name(written) + "» da Sí o No, y aquí va un número: usa =SI(" + written + ", 1, 0).";
+        }
+
+        // A name between braces, without them: a text says the variable as it is called. Any other piece, as it is written.
+        private static string Name(string piece)
+            => piece.Length > 2 && piece[0] == '{' && piece.IndexOf('}') == piece.Length - 1 ? piece.Trim('{', '}', ' ') : piece;
+
+        // What the function of a call takes; the call is known while it is written, not when it is read from a file.
+        private static string Arguments(string call)
+        {
+            var open = call?.IndexOf('(') ?? -1;
+            if (open < 0 || !FunctionRegistry.Productive.TryResolveName(call.Substring(0, open).Trim(), out var function))
+                return "Una función no lleva los argumentos que necesita, separados por «, »: SI tres, ABS y NO uno, y MIN, MAX, Y y O dos o más.";
+
+            switch (function)
+            {
+                case FunctionId.If: return "SI lleva tres argumentos: SI(condición, valor si se cumple, valor si no).";
+                case FunctionId.And:
+                case FunctionId.Or: return "Y y O llevan dos condiciones o más, separadas por «, ».";
+                case FunctionId.Not: return "NO lleva una sola condición.";
+                default: return "MIN y MAX llevan dos argumentos o más, y ABS uno, separados por «, ».";
             }
         }
     }

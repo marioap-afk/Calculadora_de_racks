@@ -37,9 +37,10 @@ namespace RackCad.Application.Persistence
         private const string IdMember = "Id";
         private const string NameMember = "Name";
         private const string ValueMember = "Value";
+        private const string VariableIdMember = "VariableId"; // I-74 Lote 19 (ADR-0065), optional
 
         private static readonly string[] RootMembers = { SchemaVersionMember, EntriesMember };
-        private static readonly string[] EntryMembers = { IdMember, NameMember, ValueMember };
+        private static readonly string[] EntryMembers = { IdMember, NameMember, ValueMember, VariableIdMember };
 
         /// <summary>
         /// The only options the Project text is ever parsed with: strict JSON (no comments, no trailing commas) and the
@@ -75,7 +76,7 @@ namespace RackCad.Application.Persistence
                     return Unreadable(payload.Error ?? "la entrada del dibujo existe pero no contiene texto utilizable");
 
                 case CustomPropertiesPayloadState.Present:
-                    return ReadText(payload.Text);
+                    return ReadText(payload.Text).KeepingItsText(payload.Text);
 
                 default:
                     return Unreadable("el estado físico de la entrada no es reconocible");
@@ -328,6 +329,7 @@ namespace RackCad.Application.Persistence
             JsonElement? idElement = null;
             JsonElement? nameElement = null;
             JsonElement? valueElement = null;
+            JsonElement? variableElement = null;
             Dictionary<string, JsonElement> extension = null;
 
             foreach (var property in item.EnumerateObject())
@@ -343,6 +345,10 @@ namespace RackCad.Application.Persistence
                 else if (IsMember(property.Name, ValueMember))
                 {
                     valueElement = property.Value;
+                }
+                else if (IsMember(property.Name, VariableIdMember))
+                {
+                    variableElement = property.Value;
                 }
                 else
                 {
@@ -373,6 +379,12 @@ namespace RackCad.Application.Persistence
                 return "la propiedad " + id + " no declara Value como texto";
             }
 
+            if (variableElement != null && (variableElement.Value.ValueKind != JsonValueKind.String
+                || !PropertyTexts.IsVariableId(variableElement.Value.GetString())))
+            {
+                return "la propiedad " + id + " declara una VariableId que no es un id";
+            }
+
             var name = nameElement.Value.GetString();
 
             // Accreditation of a read name (D-05.2, C-F1): before any normalization, and never normalized here.
@@ -391,6 +403,7 @@ namespace RackCad.Application.Persistence
                 Id = idText,
                 Name = name,
                 Value = valueElement.Value.GetString(),
+                VariableId = variableElement?.GetString(),
                 ExtensionData = extension,
             };
 
@@ -512,6 +525,15 @@ namespace RackCad.Application.Persistence
 
         // ================================================================== write
 
+        /// <summary>The same as an element of its own, to write in the envelope of a view (I-74 Lote 19).</summary>
+        public JsonElement ToElement(CustomPropertiesDocument document)
+        {
+            using (var parsed = JsonDocument.Parse(Serialize(document)))
+            {
+                return parsed.RootElement.Clone();
+            }
+        }
+
         /// <summary>
         /// Writes a collection. <b>Every 1.x writer always emits <c>SchemaVersion</c> and <c>Entries</c></b> (D-01.4); ids go
         /// out in lower-case <c>D</c> form (D-02.3); the version is resolved without ever downgrading a newer minor; and the
@@ -587,6 +609,11 @@ namespace RackCad.Application.Persistence
                     throw Invalid("la propiedad " + id + " tiene un Value nulo o con UTF-16 mal formado");
                 }
 
+                if (entry.VariableId != null && !PropertyTexts.IsVariableId(entry.VariableId))
+                {
+                    throw Invalid("la propiedad " + id + " tiene una VariableId que no es un id");
+                }
+
                 depth = Math.Max(depth, 3);
                 ValidateExtensionForWrite(entry.ExtensionData, EntryMembers, 3, ref depth);
                 ids[i] = id.ToString();
@@ -597,7 +624,10 @@ namespace RackCad.Application.Persistence
                 throw Invalid("tendrían " + depth + " niveles de profundidad y el formato 1.x admite " + CustomPropertiesDocument.MaxDepth);
             }
 
-            var version = SchemaVersionPolicy.ResolveWriteVersion(document.SchemaVersion, CustomPropertiesDocument.CurrentSchemaVersion);
+            // I-74 Lote 19 (ADR-0065): the first link raises the minor; without one the collection is written as it always was.
+            var version = SchemaVersionPolicy.ResolveWriteVersion(document.SchemaVersion, document.Entries.Exists(entry => entry.VariableId != null)
+                ? CustomPropertiesDocument.LinkedSchemaVersion
+                : CustomPropertiesDocument.CurrentSchemaVersion);
             var buffer = new ArrayBufferWriter<byte>();
 
             using (var writer = new Utf8JsonWriter(buffer))
@@ -615,6 +645,12 @@ namespace RackCad.Application.Persistence
                     writer.WriteString(IdMember, ids[i]);
                     writer.WriteString(NameMember, entry.Name);
                     writer.WriteString(ValueMember, entry.Value);
+
+                    if (entry.VariableId != null)
+                    {
+                        writer.WriteString(VariableIdMember, entry.VariableId.Trim());
+                    }
+
                     WriteExtension(writer, entry.ExtensionData);
                     writer.WriteEndObject();
                 }

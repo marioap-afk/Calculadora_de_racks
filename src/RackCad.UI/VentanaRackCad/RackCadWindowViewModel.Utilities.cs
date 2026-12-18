@@ -135,7 +135,7 @@ namespace RackCad.UI.VentanaRackCad
         /// THE one method that opens a design of the library as a new rack of this window (UT-03): a Selectivo or a Dinámico, in «Nuevo»,
         /// with the name of the design and an identity of its own, not in the drawing until «Insertar en el dibujo…». It opens it through
         /// the entry point of the drafts of «Nuevo» (<see cref="OpenAsNewDraft"/>, T4 new): one more «Borrador N» of the drawing.
-        /// False, with the reason said by the entry point, when it did not open.
+        /// False, with the reason said by the entry point, when it did not open; true too when it waits for the variables (I-74 Lote 05).
         /// </summary>
         // T4 integration (session): the call moved to the entry point of the drafts of part «new» (OpenAsNewDraft), as both parts agreed.
         // The design opens as one more «Borrador N» of the drawing (SD-06), named as the classic editor opened from the library names it
@@ -144,14 +144,9 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (project == null) return false;
             var name = (designName ?? string.Empty).Trim();
-            var opening = OpenAsNewDraft(RackCadDraftSeed.FromLibrary(project, name, LibraryOrigin(name)));
-            if (opening == null || !opening.Opened) return false;
-
-            object editor = project.Kind == RackSystemKind.SelectiveRack ? NewSelectiveEditor : project.Kind == RackSystemKind.Cama ? NewCamaEditor // T5 cm
-                : project.Kind == RackSystemKind.Cantilever ? NewCantileverEditor // T5 ct
-                : project.Kind == RackSystemKind.PushBack ? NewPushBackEditor : NewDynamicEditor; // T5 pb
-            if (editor != null) _librarySources[editor] = project;
-            return true;
+            // The window keeps the project when the draft is born (OpenDraftCore), so a Selectivo that waits for its variables keeps it too.
+            var opening = OpenAsNewDraft(RackCadDraftSeed.FromLibrary(project, name, LibraryOrigin(name)) with { LibrarySource = project });
+            return opening != null && (opening.Opened || opening.IsWaiting);
         }
 
         // T6 lib (UT-S10): the design of the library a new Dinámico, Push Back or Cantilever was opened from, for «Insertar en el dibujo…», so
@@ -231,28 +226,43 @@ namespace RackCad.UI.VentanaRackCad
             isNewRack ? " (este rack nuevo todavía no está en el dibujo)" : isDirty ? " (este rack tiene cambios sin escribir)" : string.Empty;
 
         // What is saved for a Selectivo: what the editor shows (the last valid draft, «borrador incluido»), materialized as the classic save
-        // does (SelectiveLibraryExport.FromEffective: the library is literal only), with the name typed as the name of the design.
+        // does (SelectiveLibraryExport.FromEffective: the numbers in force), with the name typed as the name of the design. I-74 Lote 05
+        // (ADR-0057): and the formula of each of its links, with the names its boxes show, which the template types again where it opens.
         private (RackProject Project, string Error) BuildSelectiveProject(SelectiveEditorViewModel editor, string name)
         {
             var snapshot = editor.Draft.SnapshotForWrite();
             if (snapshot == null) return (null, "no hay un borrador válido que guardar.");
+            var links = SelectiveTemplateFormulas.Capture(snapshot.LinkedPropertyFinalStates, editor.LinkedOptionsOf);
+            if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             var document = SelectiveLibraryExport.FromEffective(snapshot.Design, editor.RackId, name);
+            document.TemplateFormulas = links.Formulas;
+
+            // I-77 (ADR-0063 §1): the calculated items of its BOM too, with the names of their variables; not while one has to be corrected.
+            var (items, wrong) = LibraryItemsOf(editor.ItemsTab);
+            if (wrong != null) return (null, wrong);
+            document.BomItems = items;
             _librarySources.TryGetValue(editor, out var source);
             return (RackProject.ForSelectiveRack(document).WithSourceMetadataFrom(source), null);
         }
 
-        // What is saved for a Dinámico: the design and the system of the draft, as «Guardar proyecto» of the classic editor saves them.
+        // What is saved for a Dinámico: the design and the system of the draft, as «Guardar proyecto» of the classic editor saves them, and the
+        // formulas of its links, as a Selectivo (I-74 Lote 16).
         private (RackProject Project, string Error) BuildDynamicProject(DynamicEditorViewModel editor, string name)
         {
             var snapshot = editor.Draft.SnapshotForWrite();
             if (snapshot == null) return (null, "no hay un borrador válido que guardar.");
+            var links = LinkedTemplateFormulas.Capture(editor.Draft, editor.LinkedOptionsOf);
+            if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             snapshot.System.Name = name;
             _librarySources.TryGetValue(editor, out var source);
-            return (RackProject.ForDynamic(snapshot.Design, snapshot.System).WithSourceMetadataFrom(source), null);
+            var (items, wrong) = LibraryItemsOf(editor.ItemsTab); // I-77-L02
+            if (wrong != null) return (null, wrong);
+            return (RackProject.ForDynamic(snapshot.Design, snapshot.System).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source).WithBomItems(items), null);
         }
 
         private bool IsEditorAlive(object editor) =>
             _selectiveDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor)) || _dynamicDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor))
+            || _pushBackDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor)) // I-74 Lote 17: it was missing, and the library said «se cerró»
             || IsCamaEditorAlive(editor) // T5 cm
             || IsCantileverEditorAlive(editor); // T5 ct
 

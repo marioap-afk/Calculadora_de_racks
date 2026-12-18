@@ -1,4 +1,6 @@
-﻿using RackCad.Domain.RackFrames;
+﻿using System.Collections.Generic;
+using RackCad.Application.BomItems;
+using RackCad.Domain.RackFrames;
 using RackCad.Application.Systems.Cantilever;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
@@ -59,6 +61,47 @@ namespace RackCad.Application.Persistence
         /// </summary>
         internal RackProjectDocument SourceDocument { get; set; }
 
+        /// <summary>
+        /// The formulas of the links of a design of the library, by the token of its field (I-74 Lote 16, ADR-0057): what the opening of the
+        /// window types again in its drawing. Only a file has them (<see cref="RackProjectStore.Save"/> and <see cref="RackProjectStore.Load"/>);
+        /// null for a project of a drawing, and for a Selectivo, whose own document carries them.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> TemplateFormulas { get; private set; }
+
+        /// <summary>The same project with the formulas of its links, for «Guardar en biblioteca…».</summary>
+        public RackProject WithTemplateFormulas(IReadOnlyDictionary<string, string> formulas)
+        {
+            TemplateFormulas = formulas;
+            return this;
+        }
+
+        // Null: the project has the items of the document it was read from.
+        private IReadOnlyList<BomItemDocument> ownBomItems;
+
+        /// <summary>
+        /// The calculated items of the BOM of a Dinámico, a Push Back or a Cantilever (I-77-L02, ADR-0063): the ones given to it, or the ones of
+        /// the document it was read from. Never null. A Selectivo has them in <see cref="SelectiveRack"/>.
+        /// </summary>
+        public IReadOnlyList<BomItemDocument> BomItems => ownBomItems ?? BomItemDocument.CopyOf(SourceDocument?.BomItems);
+
+        /// <summary>The same project with those items in place of its own; none (null or empty) leaves it without items.</summary>
+        public RackProject WithBomItems(IReadOnlyList<BomItemDocument> items)
+        {
+            ownBomItems = BomItemDocument.CopyOf(items);
+            return this;
+        }
+
+        /// <summary>
+        /// The same project with the items of <paramref name="initiating"/>, the project an edit starts from: those it was given, or those of the view
+        /// it was read from. So every view of a rack is written with the same ones, also by RACKEDITAR over views that had different ones. A project
+        /// that was neither read nor given items says nothing of them: each view keeps its own.
+        /// </summary>
+        internal RackProject WithBomItemsOf(RackProject initiating)
+        {
+            if (initiating?.SourceDocument != null || initiating?.ownBomItems != null) ownBomItems = initiating.BomItems;
+            return this;
+        }
+
         /// <summary>The source FlowBed document this project was loaded with, if any (its unknown fields + schema version),
         /// so a library→drawing insert can carry it to the new embed via <see cref="WithSourceFlowBed"/> (I-11). Null unless
         /// this is a cama project loaded from disk.</summary>
@@ -71,10 +114,12 @@ namespace RackCad.Application.Persistence
         /// <c>ExtensionData</c> and schema version) rides along. This is the seam the UI editors use: they build a fresh
         /// project from the edited model and attach the metadata of the project they opened. No-op if <paramref name="source"/>
         /// is null or was itself built in memory. Only the persistence document travels — no JSON metadata reaches the Domain.
+        /// The calculated items of the BOM ride along too (I-77-L02), unless this project was given its own.
         /// </summary>
         public RackProject WithSourceMetadataFrom(RackProject source)
         {
             SourceDocument = source?.SourceDocument;
+            ownBomItems ??= source?.ownBomItems;
             return this;
         }
 

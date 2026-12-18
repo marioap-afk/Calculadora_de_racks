@@ -9,7 +9,7 @@ namespace RackCad.UI.VentanaRackCad
     public sealed partial class SelectiveEditorViewModel
     {
         /// <summary>The index of the tab «Propiedades», the last one of the editor.</summary>
-        public const int PropertiesTabIndex = 4;
+        public const int PropertiesTabIndex = 5;
 
         private RackPropertiesTabViewModel _propertiesTab;
 
@@ -37,6 +37,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The answer of a write: when the properties were written, the tab goes on from what the drawing holds now.</summary>
         public void PropertiesWritten(RackDesignWritten written)
         {
+            _itemsTab?.Answered(written); // I-77
             _propertiesTab?.Answered(written); // T6 pr: also the answer of «Insertar en el dibujo…» of a new rack (VA-S9)
         }
 

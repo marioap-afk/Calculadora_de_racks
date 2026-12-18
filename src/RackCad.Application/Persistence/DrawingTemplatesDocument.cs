@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
@@ -29,6 +30,14 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<DrawingSystemTemplateDocument> Sistemas { get; set; }
 
+        /// <summary>
+        /// The variables and formulas of the templates (I-74 Lote 21, ADR-0066): by the id of the template, and by the token of the field. They are
+        /// beside the templates and not in them, so a build before this one reads the templates with their numbers, writes them, and keeps this map
+        /// as one more thing it does not know. Not written while there is none.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, Dictionary<string, SelectivePropertyValueDocument>> Vinculos { get; set; }
+
         /// <summary>What a later build added and this one does not know: kept in every write (the kinds of templates that come after the cabeceras).</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement> Extensions { get; set; }
@@ -40,14 +49,17 @@ namespace RackCad.Application.Persistence
     /// </summary>
     public sealed class DrawingTemplatesRegister
     {
-        private static readonly JsonSerializerOptions Options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        private static readonly JsonSerializerOptions Options = CreateOptions();
+
+        private static readonly IReadOnlyDictionary<string, TemplateLinks> NoLinks = new Dictionary<string, TemplateLinks>();
 
         private readonly DrawingTemplatesDocument _document;
 
         private DrawingTemplatesRegister(DrawingTemplatesDocument document, IReadOnlyList<DrawingCabeceraTemplate> cabeceras, string json, string error,
-            IReadOnlyList<DrawingSystemTemplate> systems = null)
+            IReadOnlyList<DrawingSystemTemplate> systems = null, IReadOnlyDictionary<string, TemplateLinks> links = null)
         {
             _document = document;
+            Links = links ?? NoLinks;
             Cabeceras = cabeceras;
             Systems = systems ?? Array.Empty<DrawingSystemTemplate>();
             Json = json ?? string.Empty;
@@ -63,6 +75,12 @@ namespace RackCad.Application.Persistence
 
         /// <summary>The frente and level templates (I-76).</summary>
         public IReadOnlyList<DrawingSystemTemplate> Systems { get; }
+
+        /// <summary>The links of the templates it has, by the id of the template (compared without case); only those with some (I-74 Lote 21).</summary>
+        public IReadOnlyDictionary<string, TemplateLinks> Links { get; }
+
+        /// <summary>What governs the fields of that template; <see cref="TemplateLinks.None"/> when nothing does.</summary>
+        public TemplateLinks LinksOf(string id) => id != null && Links.TryGetValue(id.Trim(), out var links) ? links : TemplateLinks.None;
 
         /// <summary>The stored text; empty without register.</summary>
         public string Json { get; }
@@ -103,7 +121,16 @@ namespace RackCad.Application.Persistence
                     systems.Add(template);
                 }
 
-                return new DrawingTemplatesRegister(document, templates, json, null, systems);
+                // The links of a template that is no longer there (a build before them deleted it) are of nobody: the next write drops them.
+                var links = new Dictionary<string, TemplateLinks>(StringComparer.OrdinalIgnoreCase);
+                foreach (var pair in document.Vinculos ?? new Dictionary<string, Dictionary<string, SelectivePropertyValueDocument>>())
+                {
+                    var id = pair.Key?.Trim();
+                    if (DrawingCabeceraTemplates.Find(templates, id) == null && SelectiveSystemTemplates.Find(systems, id) == null) continue;
+                    if (TemplateLinks.Of(pair.Value) is { IsEmpty: false } some) links[id] = some;
+                }
+
+                return new DrawingTemplatesRegister(document, templates, json, null, systems, links);
             }
             catch (Exception ex) when (ex is JsonException || ex is InvalidOperationException || ex is NotSupportedException || ex is ArgumentException)
             {
@@ -114,17 +141,34 @@ namespace RackCad.Application.Persistence
         /// <summary>The text that stores these cabeceras, the frente and level templates it has, and what it held and this build does not know.</summary>
         public string With(IEnumerable<DrawingCabeceraTemplate> cabeceras) => With(cabeceras, Systems);
 
-        /// <summary>The text that stores these templates, with what the register held and this build does not know.</summary>
-        public string With(IEnumerable<DrawingCabeceraTemplate> cabeceras, IEnumerable<DrawingSystemTemplate> systems)
+        /// <summary>
+        /// The text that stores these templates, with the links of the ones that stay and what the register held and this build does not know.
+        /// <paramref name="changed"/> are the templates whose links are others now, with their new ones.
+        /// </summary>
+        public string With(IEnumerable<DrawingCabeceraTemplate> cabeceras, IEnumerable<DrawingSystemTemplate> systems, IReadOnlyDictionary<string, TemplateLinks> changed = null)
         {
             if (!IsReadable) throw new InvalidOperationException(Error);
-            var sistemas = (systems ?? Enumerable.Empty<DrawingSystemTemplate>()).Select(DrawingSystemTemplateDocument.From).Where(t => t != null).ToList();
+            var (formed, frentes) = ((cabeceras ?? Enumerable.Empty<DrawingCabeceraTemplate>()).ToList(), (systems ?? Enumerable.Empty<DrawingSystemTemplate>()).ToList());
+            var sistemas = frentes.Select(DrawingSystemTemplateDocument.From).Where(t => t != null).ToList();
+            var links = new Dictionary<string, TemplateLinks>(Links, StringComparer.OrdinalIgnoreCase);
+            foreach (var pair in changed ?? NoLinks) links[pair.Key.Trim()] = pair.Value;
+            var vinculos = formed.Select(t => t?.Id).Concat(frentes.Select(t => t?.Id)).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim())
+                .Where(id => links.TryGetValue(id, out var some) && !some.IsEmpty).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(id => id, StringComparer.Ordinal)
+                .ToDictionary(id => id, id => links[id].ToDocument(), StringComparer.Ordinal);
             return JsonSerializer.Serialize(new DrawingTemplatesDocument
             {
-                Cabeceras = (cabeceras ?? Enumerable.Empty<DrawingCabeceraTemplate>()).Select(DrawingCabeceraTemplateDocument.From).Where(t => t != null).ToList(),
+                Cabeceras = formed.Select(DrawingCabeceraTemplateDocument.From).Where(t => t != null).ToList(),
                 Sistemas = sistemas.Count == 0 ? null : sistemas,
+                Vinculos = vinculos.Count == 0 ? null : vinculos,
                 Extensions = _document.Extensions,
             }, Options);
+        }
+
+        private static JsonSerializerOptions CreateOptions()
+        {
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            PersistedBoundExpressionJson.AddConverter(options);
+            return options;
         }
 
         /// <summary>The text that stores the cabeceras it has and these frente and level templates.</summary>

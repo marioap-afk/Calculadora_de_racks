@@ -18,7 +18,19 @@ namespace RackCad.Application.Persistence
         /// <summary>Schema version this build writes; a file with a higher MAJOR is rejected (see <see cref="SchemaGuard"/>).</summary>
         public const string CurrentSchemaVersion = "1.0";
 
+        /// <summary>
+        /// The line of a cama with a field governed by a variable (I-74 Lote 20, ADR-0064 §3). A build of before does not know the links, and would
+        /// keep the numbers and write over them: on this line it refuses the bed, as <see cref="LinkedSystemSchema"/> does with the wrapper of the
+        /// other systems. A bed without links stays on <see cref="CurrentSchemaVersion"/>, byte for byte as before.
+        /// </summary>
+        public const string LinkedSchemaVersion = "2.0";
+
         public string SchemaVersion { get; set; } = CurrentSchemaVersion;
+
+        /// <summary>The version a bed read as <paramref name="storedVersion"/> is written with: the line is entered by the first link and never left.</summary>
+        public static string ResolveWriteVersion(string storedVersion, bool carriesLinks)
+            => SchemaVersionPolicy.ResolveWriteVersion(
+                storedVersion, carriesLinks || SchemaVersionPolicy.MajorOf(storedVersion) == SchemaVersionPolicy.MajorOf(LinkedSchemaVersion) ? LinkedSchemaVersion : CurrentSchemaVersion);
 
         // The known fields mirror FlowBedConfiguration verbatim (names, casing and defaults) so the on-disk shape is
         // unchanged apart from the additive SchemaVersion.
@@ -37,9 +49,23 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? BrakeEveryRollers { get; set; }
 
+        /// <summary>The fields governed by a project variable (I-74 Lote 20, ADR-0064 §3), by the token of their property; null, and then not written, when there are none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, SelectivePropertyValueDocument> PropertyValues { get; set; }
+
+        /// <summary>
+        /// Only in a design of the LIBRARY (ADR-0057): the formula of each of its links as it is typed, by the token of its field, as
+        /// <see cref="DynamicRackSystemDocument.TemplateFormulas"/>.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, string> TemplateFormulas { get; set; }
+
         /// <summary>JSON fields this build does not know about, preserved verbatim across a load/save (I-11, D3).</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement> ExtensionData { get; set; }
+
+        /// <summary>True when the bed has a field governed by a variable. A method, not a property: a property would be serialized.</summary>
+        public bool CarriesLinks() => PropertyValues != null && PropertyValues.Count > 0;
 
         public static FlowBedDocument FromDomain(FlowBedConfiguration config)
         {
@@ -48,8 +74,11 @@ namespace RackCad.Application.Persistence
                 return null;
             }
 
+            var links = ValueLinksJson.ToDocument(config.ValueLinks);
             return new FlowBedDocument
             {
+                SchemaVersion = ResolveWriteVersion(null, links != null),
+                PropertyValues = links,
                 BedType = config.BedType,
                 LaneDepth = config.LaneDepth,
                 PalletDepth = config.PalletDepth,
@@ -61,7 +90,7 @@ namespace RackCad.Application.Persistence
 
         public FlowBedConfiguration ToDomain()
         {
-            return new FlowBedConfiguration
+            var bed = new FlowBedConfiguration
             {
                 BedType = BedType,
                 LaneDepth = LaneDepth,
@@ -70,6 +99,8 @@ namespace RackCad.Application.Persistence
                 RollerPitchOverride = RollerPitchOverride,
                 BrakeEveryRollers = BrakeEveryRollers // T5 cm (question 3)
             };
+            ValueLinksJson.Put(bed.ValueLinks, PropertyValues);
+            return bed;
         }
     }
 }

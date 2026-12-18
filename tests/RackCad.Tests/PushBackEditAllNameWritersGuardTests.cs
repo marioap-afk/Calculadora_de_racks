@@ -130,7 +130,7 @@ namespace RackCad.Tests
             {
                 ["RackPushBackCommands.cs"] = Inject(commands, "state.Editor.SideA.WorkingBaseline.Name = \"x\";"),
             };
-            log.Add("autoprueba-octava=" + (Assignments(injected).Count == 7 ? "pasa" : "falla"));
+            log.Add("autoprueba-octava=" + (Assignments(injected).Count == 10 ? "pasa" : "falla"));
 
             var editStart = commands.IndexOf("static void EditPushBack(", StringComparison.Ordinal);
             var moved = commands;
@@ -167,11 +167,17 @@ namespace RackCad.Tests
             // T6 at (I-64, sexta tanda): +2 with «Actualizar todo» (RackCadUpdateAllCommands.cs, which calls the same drawing half and
             // PushBackDoorRules.Named as RACKPUSHBACKAPLICAR, and RackCadRackDoorPort.UpdateAll.cs, which keeps the copy of the write). Neither
             // writes a Name: the seven assignments and the order do not change. Integrated: 19 + 1 (rl) + 2 (at) = 22.
+            // I-74 Lote 17 (ADR-0064): 24 with the executor of «Variables», which names Push Back in its dispatch, and its file
+            // ProjectVariableMutationExecutor.PushBack.cs. Both give the system they resolve the name of the rack of the plan: they run inside a
+            // command of the page «Variables», with no window of a rack, so the order of the writers of Push Back does not change.
             Assert.Equal(
                 new[]
                 {
-                    "archivos=22", // T5 pb; T6 rl; T6 at
-                    "asignaciones=7",
+                    "archivos=24", // T5 pb; T6 rl; T6 at; I-74 Lote 17
+                    "asignaciones=10",
+                    "ProjectVariableMutationExecutor.PushBack.cs: system.Name = rack.Name;",
+                    "ProjectVariableMutationExecutor.cs: system.Name = name;",
+                    "ProjectVariableMutationExecutor.cs: fondoView.Name = name;",
                     "RackMenuCommands.cs: header.Configuration.Name = Systems.Shared.RackNewRackName.Resolve( document, global::RackCad.Domain.Systems.Shared.RackSystemKind.Selective, header.Configuration.Name);",
                     "RackMenuCommands.cs: dynamic.System.Name = dynamicName;",
                     "RackMenuCommands.cs: selective.System.Name = selectiveName;",

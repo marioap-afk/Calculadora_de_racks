@@ -51,6 +51,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_saveToLibrary == null) return "Aquí no se puede guardar en la biblioteca.";
                 if (_editor.Design == null) return "No hay un borrador válido que guardar.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
+                if (LinkPendingText is { } pending) return pending; // I-74 Lote 15: a text of a linkable field that is not confirmed
                 return string.Empty;
             }
         }

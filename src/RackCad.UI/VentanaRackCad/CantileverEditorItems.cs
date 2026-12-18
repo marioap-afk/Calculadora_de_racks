@@ -39,6 +39,8 @@ namespace RackCad.UI.VentanaRackCad
     public sealed class CantileverChoiceItem : ObservableObject
     {
         private Func<string, string> _commit;
+        private IReadOnlyList<CantileverChoiceOptionItem> _options;
+        private ListVariable _variable;
         private string _selected;
         private string _hint;
         private string _error = string.Empty;
@@ -49,7 +51,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             Key = key;
             Label = label;
-            Options = options.Select(o => new CantileverChoiceOptionItem(this, o.Value, o.Label)).ToList();
+            _options = options.Select(o => new CantileverChoiceOptionItem(this, o.Value, o.Label)).ToList();
             _commit = commit;
             Apply(selected, hint, isReadOnly);
         }
@@ -58,9 +60,41 @@ namespace RackCad.UI.VentanaRackCad
 
         public string Label { get; }
 
-        public IReadOnlyList<CantileverChoiceOptionItem> Options { get; }
+        public IReadOnlyList<CantileverChoiceOptionItem> Options => _options;
 
-        public string SelectedValue => _selected;
+        /// <summary>The option marked: the one the draft has, or «Variable…» while the field of its variable is in sight.</summary>
+        public string SelectedValue => _variable?.Shows == true ? ListVariable.Value : _selected;
+
+        /// <summary>The option the draft has.</summary>
+        internal string ValueInForce => _selected;
+
+        /// <summary>The field of the variable of the choice, which the view draws under it; null when there is none (I-74 Lote 23).</summary>
+        public SelectiveLinkedFieldItem Variable => _variable?.Field;
+
+        /// <summary>The choice gets «Variable…», as <see cref="SelectiveChoiceItem.WithVariable(SelectiveLinkedFieldItem, Func{string, string})"/>.</summary>
+        internal CantileverChoiceItem WithVariable(DynamicFieldItem field)
+        {
+            if (field is not SelectiveElementFieldItem { Linked: { } variable }) return this;
+            _options = _options.Append(new CantileverChoiceOptionItem(this, ListVariable.Value, SelectiveLinkedFieldItem.OpenText)).ToList();
+            if (variable.VariesLinked) (_isReadOnly, _hint) = (true, ListVariable.VariesText);
+            Follow(new ListVariable(variable));
+            return this;
+        }
+
+        private void Follow(ListVariable variable)
+        {
+            var other = !ReferenceEquals(_variable?.Field, variable?.Field);
+            _variable = variable;
+            variable?.Field.UnderAList(Mark, !_isReadOnly);
+            if (other) OnPropertyChanged(nameof(Variable));
+            Mark();
+        }
+
+        private void Mark()
+        {
+            foreach (var option in _options) option.IsSelected = string.Equals(option.Value, SelectedValue, StringComparison.Ordinal);
+            OnPropertyChanged(nameof(SelectedValue));
+        }
 
         public string Hint { get => _hint; private set => SetProperty(ref _hint, value ?? string.Empty); }
 
@@ -80,22 +114,28 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The gesture of an option: it goes to the draft, or the choice says why not.</summary>
         public void Choose(string value)
         {
-            if (_isReadOnly || _commit == null || string.IsNullOrEmpty(value) || string.Equals(value, _selected, StringComparison.Ordinal)) return;
-            Error = _commit(value) ?? string.Empty;
+            if (_isReadOnly || _commit == null || string.IsNullOrEmpty(value) || string.Equals(value, SelectedValue, StringComparison.Ordinal)) return;
+            Error = (_variable == null ? _commit(value) : _variable.Choose(value, () => _selected, option => _commit(option))) ?? string.Empty;
         }
 
         internal void Refresh(CantileverChoiceItem next)
         {
             _commit = next._commit;
+            if (!_options.Select(option => (option.Value, option.Label)).SequenceEqual(next._options.Select(option => (option.Value, option.Label))))
+            {
+                _options = next._options.Select(option => new CantileverChoiceOptionItem(this, option.Value, option.Label)).ToList();
+                OnPropertyChanged(nameof(Options));
+            }
+
             Apply(next._selected, next._hint, next._isReadOnly);
+            Follow(next._variable);
             Error = string.Empty;
         }
 
         private void Apply(string selected, string hint, bool isReadOnly)
         {
             _selected = selected;
-            foreach (var option in Options) option.IsSelected = string.Equals(option.Value, selected, StringComparison.Ordinal);
-            OnPropertyChanged(nameof(SelectedValue));
+            Mark();
             Hint = hint;
             IsReadOnly = isReadOnly;
         }
@@ -141,6 +181,7 @@ namespace RackCad.UI.VentanaRackCad
         private string _search = string.Empty;
         private bool _isOpen;
         private bool _isReadOnly;
+        private ListVariable _variable;
 
         public CantileverSectionPickerItem(string key, string label, IReadOnlyList<StructuralSectionChoice> all, string sectionId, string shown, string hint,
             Func<string, string> commit, bool isReadOnly = false)
@@ -158,6 +199,20 @@ namespace RackCad.UI.VentanaRackCad
         public string Label { get; }
 
         public string SectionId => _sectionId;
+
+        /// <summary>
+        /// The field of the variable of the section, which the view draws under it, folded in «Variable…» (I-74 Lote 23, ADR-0068); null when there
+        /// is none. While a variable gives the section, another one of the list takes the variable away.
+        /// </summary>
+        public SelectiveLinkedFieldItem Variable => _variable?.Field;
+
+        internal CantileverSectionPickerItem WithVariable(DynamicFieldItem field)
+        {
+            if (field is not SelectiveElementFieldItem { Linked: { } variable }) return this;
+            if (variable.VariesLinked) (_isReadOnly, _hint) = (true, ListVariable.VariesText);
+            _variable = new ListVariable(variable.UnderItsControl());
+            return this;
+        }
 
         /// <summary>The designation of the section chosen, or «Sin elegir».</summary>
         public string ShownText { get => _shown; private set => SetProperty(ref _shown, value); }
@@ -209,13 +264,13 @@ namespace RackCad.UI.VentanaRackCad
         public void Choose(CantileverSectionChoiceItem choice)
         {
             if (choice == null || _isReadOnly || _commit == null) return;
-            if (string.Equals(choice.Id, _sectionId, StringComparison.OrdinalIgnoreCase))
+            if (_variable?.Shows != true && string.Equals(choice.Id, _sectionId, StringComparison.OrdinalIgnoreCase))
             {
                 IsOpen = false;
                 return;
             }
 
-            var refused = _commit(choice.Id);
+            var refused = _variable == null ? _commit(choice.Id) : _variable.Choose(choice.Id, () => _sectionId, id => _commit(id));
             Error = refused ?? string.Empty;
             if (refused == null) IsOpen = false;
         }
@@ -224,6 +279,12 @@ namespace RackCad.UI.VentanaRackCad
         {
             _commit = next._commit;
             Apply(next._sectionId, next._shown, next._hint, next._isReadOnly);
+            if (!ReferenceEquals(Variable, next.Variable))
+            {
+                _variable = next._variable;
+                OnPropertyChanged(nameof(Variable));
+            }
+
             Error = string.Empty;
             if (_isReadOnly) IsOpen = false;
         }

@@ -37,12 +37,17 @@ namespace RackCad.Application.Bom
         public IReadOnlyList<ConsolidatedRackBom> Racks { get; }
         public BillOfMaterials GrandTotal { get; }
 
+        /// <summary>Whether some rack has calculated items (I-77): only then the files have the column «Calculadas».</summary>
+        public bool HasCalculated => Racks.Any(rack => rack?.Bom?.HasCalculated == true);
+
         public int RackCount => Racks.Count;
         public int TotalCopies => Racks.Sum(r => Math.Max(1, r.Copies));
     }
 
     public static class ConsolidatedBomBuilder
     {
+        internal const string TooManyText = "El dibujo suma más piezas de las que se pueden contar: revisa las cantidades de «Partidas del BOM».";
+
         /// <summary>Assembles the per-rack list + a COMPONENT grand total (every rack's components merged ×copies). Racks
         /// with a null BOM are skipped. Identical components (same category + piece recipe) collapse across racks.</summary>
         public static ConsolidatedBom Build(IEnumerable<ConsolidatedRackBom> racks)
@@ -53,12 +58,17 @@ namespace RackCad.Application.Bom
 
             var byKey = new Dictionary<string, BomComponent>(StringComparer.Ordinal);
             var order = new List<string>();
+            var pieces = 0L;
 
             foreach (var rack in list)
             {
                 var copies = Math.Max(1, rack.Copies);
                 foreach (var component in ComponentsOf(rack))
                 {
+                    // I-77: a formula may give many pieces, and a number that does not fit would come out negative.
+                    pieces += (long)component.Quantity * copies * Math.Max(1, (component.Pieces ?? new List<BomLine>()).Sum(piece => piece.Quantity));
+                    if (pieces > int.MaxValue) throw new InvalidOperationException(TooManyText);
+
                     var key = KeyOf(component);
                     if (!byKey.TryGetValue(key, out var total))
                     {
@@ -76,6 +86,7 @@ namespace RackCad.Application.Bom
                     }
 
                     total.Quantity += component.Quantity * copies;
+                    total.Calculated += component.Calculated * copies;
                 }
             }
 
@@ -141,7 +152,7 @@ namespace RackCad.Application.Bom
         }
 
         // The key of the merge of the grand total: category, length and recipe (the separator is the control character U+0001).
-        private static string KeyOf(BomComponent component)
+        internal static string KeyOf(BomComponent component)
             => (component.Category ?? string.Empty) + KeySeparator
                + Math.Round(component.Length, 4).ToString("R", CultureInfo.InvariantCulture) + KeySeparator
                + Signature(component.Pieces);

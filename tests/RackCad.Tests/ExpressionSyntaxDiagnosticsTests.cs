@@ -23,8 +23,9 @@ namespace RackCad.Tests
         [InlineData("", ExpressionDiagnosticCode.EmptyExpression, 0, 0)]
         [InlineData("   ", ExpressionDiagnosticCode.EmptyExpression, 0, 3)]
         [InlineData("\t\r\n", ExpressionDiagnosticCode.EmptyExpression, 0, 3)]
-        // UnexpectedCharacter: el '=' es marca de superficie, no gramática (P1.8)
-        [InlineData("=1+2", ExpressionDiagnosticCode.UnexpectedCharacter, 0, 1)]
+        // El '=' que abre la fórmula es marca de superficie, no gramática (P1.8). Dentro es la comparación de I-74 Lote 22 (ADR-0067).
+        [InlineData("=1+2", ExpressionDiagnosticCode.UnexpectedToken, 0, 1)]
+        // UnexpectedCharacter
         [InlineData("1 @ 2", ExpressionDiagnosticCode.UnexpectedCharacter, 2, 1)]
         [InlineData("1 % 2", ExpressionDiagnosticCode.UnexpectedCharacter, 2, 1)]
         [InlineData("1 ; 2", ExpressionDiagnosticCode.UnexpectedCharacter, 2, 1)]

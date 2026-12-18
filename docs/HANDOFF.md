@@ -12,6 +12,29 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-74, Lotes 02 a 23, e I-77, Lotes 1 a 3 — variables en todo RackCad y BOM calculado — INTEGRADOS** el **2026-12-17**, en un solo merge
+`--no-ff` de `feature/i77-l03-partida-personalizada`, que contiene entera la pila de lotes y dos arreglos: `fix/push-back-dos-de-fondo` y
+`fix/plantilla-cabecera-claro-corto`. Por orden del Owner («integras en main»). En la ventana RackCad:
+- **I-74, variables (ID22).** Los campos de Selectivo, Dinámico, Push Back y Cantiléver, de la cama suelta y de la cabecera suelta siguen a una
+  variable del dibujo o a una fórmula:
+  - un número se escribe con «=»;
+  - una lista tiene «Variable…» como última opción ([ADR-0068](adr/0068-variable-dentro-de-la-lista.md));
+  - un sí/no tiene su botón «Variable…».
+
+  Hay variables de número, Sí/No, de lista y de texto ([ADR-0065](adr/0065-variables-de-texto-y-propiedades-que-las-siguen.md)), y fórmulas con condiciones
+  ([ADR-0067](adr/0067-condiciones-en-las-formulas.md)). Las plantillas de dibujo también siguen a variables
+  ([ADR-0066](adr/0066-variables-en-las-plantillas-de-dibujo.md)).
+- **I-77, BOM calculado (ID23).** Cada rack lleva partidas del BOM con cantidad por fórmula, en los cuatro sistemas
+  ([ADR-0063](adr/0063-partidas-calculadas-del-bom.md)). Una partida puede ser una pieza personalizada, solo con su
+  descripción ([ADR-0069](adr/0069-partida-personalizada-del-bom.md)).
+- **Arreglos.** Push Back y Dinámico de 2 de fondo llevan cabecera, separador y poste de cierre, y no dos cabeceras. Las plantillas de cabecera de
+  claro corto ya no crecen sin celosía.
+- **Pendiente que pidió el Owner.** En las plantillas de frente y de nivel, las variables deben ir en la tabla y no en la sección aparte «Variables y
+  fórmulas». El Owner lo abrirá como iniciativa nueva ([ideas-futuras](ideas-futuras.md), «I-74 e I-77 — después del cierre»).
+
+Los contratos, las decisiones y las guías de validación de cada lote están en `docs/initiatives/`, `docs/automation/decisions/` y
+`docs/automation/evidence/`. La integración, en la [evidencia](automation/evidence/I-74-I-77-integracion-evidence.md).
+
 **I-75 e I-76 — Selectivo de entrepiso y Plantillas de dibujo — INTEGRADAS** el **2026-12-14**, juntas, en un solo merge de
 `feature/plantillas-cabecera`, que contiene entera a `feature/selectivo-mezzanine`. Son ramas rápidas por decisión del Owner, sin
 contrato ni Architect, e integradas por su orden («Integra I-75 e I-76 a main»). En la ventana RackCad:
@@ -1649,6 +1672,15 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-74, Lotes 02 a 23, I-77, Lotes 1 a 3, y los dos arreglos (2026-12-17) — sin Owner Validation caso por caso; integrados por orden del
+Owner.** El Owner probó el DLL combinado `acdd4225`, solo local, cuyo producto es idéntico al del Candidato `76312967`. Solo difieren los
+documentos de I-77-L03.
+- Aprobó la partida personalizada, el caso 35 de la guía única (I-77-L03): «Ya lo probé, funciona bien».
+- Del resto dijo: «Probé algunos casos, pero como comentábamos, UI/UX la validé». Las variables en las plantillas no le satisfacen.
+- Ordenó: «Es demasiado tiempo, mejor lo dejamos pendiente, integras en main y después abro otra iniciativa con ese arreglo».
+
+Lo que la sesión probó en su AutoCAD está en el §8 de cada contrato. Detalle en la [evidencia](automation/evidence/I-74-I-77-integracion-evidence.md).
+
 **I-75 e I-76 (2026-12-14) — OWNER VALIDATION «Todo pass», hecha con un DLL combinado.** El Owner pidió un solo DLL con todo lo
 pendiente. La sesión de I-74 armó una copia combinada, solo local (`50e9b753`), con:
 - I-74, Lotes 02 a 07;
@@ -2270,6 +2302,12 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-74 (Lotes 02 a 23) ni de I-77 (integrados el 2026-12-17)
+
+La pila entera está en `main`. Lo siguiente espera al Owner:
+- la iniciativa nueva para poner las variables de las plantillas de frente y de nivel dentro de su tabla, que abrirá él;
+- borrar las ramas y los worktrees de los lotes. El tag de integración va después de esa limpieza (WORKFLOW §11.6).
 
 ### Sin trabajo activo de I-75 ni de I-76 (integradas el 2026-12-14)
 

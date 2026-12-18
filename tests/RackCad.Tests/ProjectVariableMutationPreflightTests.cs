@@ -142,6 +142,25 @@ namespace RackCad.Tests
             Assert.NotEqual(a.Plan.RegistryMutation.VariableId, b.Plan.RegistryMutation.VariableId);
         }
 
+        // I-74 Lote 18 (decisión 10 del Owner): una longitud puede valer 0, y quien no lo admite es el campo; un número sigue siendo mayor que cero.
+        [Theory]
+        [InlineData(VariableType.Length, 0.0, null)]
+        [InlineData(VariableType.Length, -0.0, null)]
+        [InlineData(VariableType.Length, -1.0, "El valor resultante de la nueva variable tiene que ser mayor o igual que cero.")]
+        [InlineData(VariableType.Number, 0.0, "El valor resultante de la nueva variable tiene que ser mayor que cero.")]
+        public void Create_JUZGA_EL_CERO_SEGUN_EL_TIPO(VariableType tipo, double valor, string motivo)
+        {
+            var r = ProjectVariableMutationPreflight.Create("Cero", tipo, VariableDefinition.Literal(valor));
+
+            Assert.Equal(motivo == null, r.IsSuccess);
+            if (motivo == null) return;
+            Assert.Equal(VariableMutationOutcome.Error, r.Outcome);
+            Assert.True(r.Plan.IsEmpty);
+            Assert.Equal(motivo, r.Error);
+            Assert.Equal("Domain", r.AttemptedStateFailure.Category);
+            Assert.Equal(new[] { "Domain" }, r.AttemptedStateFailure.DiagnosticCodes);
+        }
+
         [Fact]
         public void Rename_CONSERVA_EL_VARIABLEID_Y_NO_TOCA_NINGUN_RACK()
         {
@@ -723,7 +742,7 @@ namespace RackCad.Tests
             Assert.Contains("1 vinculo(s) roto(s)", r.Error);
             Assert.Contains(Token, r.Error);
             Assert.Contains(VarId, r.Error);
-            Assert.Contains("literal almacenado 6", r.Error);
+            Assert.Contains("valor tras reparar 6", r.Error);
         }
 
         [Fact]

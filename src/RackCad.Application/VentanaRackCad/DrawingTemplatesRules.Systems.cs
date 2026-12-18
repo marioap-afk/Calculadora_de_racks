@@ -29,7 +29,7 @@ namespace RackCad.Application.VentanaRackCad
             var uses = new List<TemplateSystemUse>();
             foreach (var rack in (racks ?? Enumerable.Empty<TemplateRackSource>()).Where(MayUseSystems))
             {
-                var open = Open(rack, variables, out _, out _);
+                var open = Open(rack, variables, SelectiveLinkedContext.Of(null), out _, out _); // solo lee qué plantilla usa: no hace falta el catálogo
                 if (open != null) uses.AddRange(SystemUsesOf(rack.RackId, NameOf(rack), open.Design));
             }
 
@@ -120,6 +120,8 @@ namespace RackCad.Application.VentanaRackCad
             var others = now.Systems.Select(t => t.Template).Where(t => !SelectiveSystemTemplates.SameId(t.Id, template.Id)).ToList();
             var problem = SystemNameProblem(template.Name, template.Id, others);
             if (problem != null) return TemplatesWritePlan.Refused(problem);
+            var links = write.Links ?? register.LinksOf(template.Id); // I-74 Lote 21: its numbers are the ones its variables give now
+            if (LinksRefusal(TemplateEffectiveDesign.Resolve(template, links, variables, catalog, out var given)) is { } stale) return TemplatesWritePlan.Refused(stale);
 
             template.Name = template.Name.Trim();
             var keep = new HashSet<string>(write.KeepOwnRackIds ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
@@ -136,7 +138,7 @@ namespace RackCad.Application.VentanaRackCad
             var done = "Plantilla «" + template.Name + "» guardada en el dibujo"
                        + (updated > 0 ? "; se actualiz" + (updated == 1 ? "ó " : "aron ") + DrawingTemplatesText.Racks(updated) : string.Empty)
                        + (kept > 0 ? "; " + DrawingTemplatesText.Racks(kept) + (kept == 1 ? " se quedó" : " se quedaron") + " con " + OwnWords(template.Kind) : string.Empty) + ".";
-            return new TemplatesWritePlan(null, register.WithSystems(others), items, done);
+            return new TemplatesWritePlan(null, register.With(register.Cabeceras, others, LinksOfOne(template.Id, given)), items, done);
         }
 
         private static TemplatesWritePlan PlanDeleteSystem(DrawingTemplatesRegister register, IReadOnlyList<TemplateRackSource> racks, ProjectVariablesReadResult variables,
@@ -207,11 +209,12 @@ namespace RackCad.Application.VentanaRackCad
             SystemChange change, out UpdateAllItem item)
         {
             item = null;
-            var open = Open(source, variables, out var saved, out var reason);
+            var context = SelectiveLinkedContext.Of(catalog);
+            var open = Open(source, variables, context, out var saved, out var reason);
             if (open == null) return reason;
             var draft = new SelectiveDraftEditor(catalog);
             if (!draft.LoadFrom(open.Design, open.LinkedPropertyStates, saved.Name)) return draft.LastError ?? "No se pudo resolver el rack.";
-            draft.SetOpening(SelectiveOpeningObservation.Observe(open));
+            draft.SetOpening(SelectiveOpeningObservation.Observe(open, context));
             var before = draft.CabecerasBelowTop();
             var edit = change.Releases ? draft.ReleaseSystemTemplate(change.Id) : draft.ReplaceSystemTemplate(change.Id, change.Template);
             if (edit.Refused) return edit.Error;

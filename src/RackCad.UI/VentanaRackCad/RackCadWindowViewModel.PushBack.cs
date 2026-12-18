@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using RackCad.Application.Bom;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -152,12 +153,24 @@ namespace RackCad.UI.VentanaRackCad
                     return;
                 }
 
+                // I-74 Lote 17 (ADR-0064): it opens with the numbers its variables give now, and a link that gives none is said and opens nothing.
+                var catalog = _catalog();
+                var values = PushBackEffectiveDesign.Resolve(project.PushBackDesign, read.Variables, catalog);
+                if (!values.IsSuccess)
+                {
+                    Say("No se pudo abrir el rack: " + values.Error + " Repáralo en «Variables».", failed: true);
+                    return;
+                }
+
                 if (existing != null) ForgetPushBack(key, existing);
 
                 // A design that cannot be recomposed still opens the editor, with the reason (the classic editor shows it too).
-                var draft = new PushBackDraftEditor(_catalog());
-                draft.LoadFrom(project.PushBackDesign, read.Name);
-                var editor = new PushBackEditorViewModel(draft, request.RackId, UpdatePushBack, readDesignJson: read.DesignJson);
+                var draft = new PushBackDraftEditor(catalog);
+                draft.LoadFrom(project.PushBackDesign, read.Name, values.Variables);
+                var editor = new PushBackEditorViewModel(draft, request.RackId, UpdatePushBack, readDesignJson: read.DesignJson,
+                    linked: LinkedPropertyOptions.ForPushBack(read.Variables, out _));
+                editor.TakeValues(values); // over what the drawing has: they are written with «Actualizar»
+                editor.LoadItems(project.BomItems, read.Variables); // I-77-L02: the tab «Partidas del BOM»
                 editor.LoadProperties(read.Properties); // VA-07
                 WirePushBack(editor);
                 _pushBackDrafts[key] = new PushBackDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
@@ -188,6 +201,8 @@ namespace RackCad.UI.VentanaRackCad
             if (e.PropertyName != nameof(PushBackEditorViewModel.IsDirty) && e.PropertyName != nameof(PushBackEditorViewModel.IsWriting)) return;
             RackList.RefreshStates();
             OnPropertyChanged(nameof(HeaderText));
+            RefreshVariablesConflicts(); // I-74 Lote 17: a Push Back has linked fields too
+            RefreshTemplatesConflicts();
         }
 
         private void UpdatePushBack(PushBackEditorViewModel editor) => WritePushBack(editor, null);
@@ -247,7 +262,7 @@ namespace RackCad.UI.VentanaRackCad
                 result = _pushBackDoor.RequestPushBackUpdate(new PushBackDoorWrite(id, entry.Session, editor.RackId, snapshot.Name, snapshot.Design, snapshot.System,
                              insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack,
                              Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null, // T6 pr: and a new rack's (VA-S9)
-                             SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null)) // T6 lib (UT-S10)
+                             SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null) { BomItems = editor.ItemsWrite() }) // T6 lib (UT-S10); I-77-L02
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
@@ -279,7 +294,7 @@ namespace RackCad.UI.VentanaRackCad
             editor.WriteHandedOver();
             editor.EndWriting();
             if (written.Written) editor.MarkWritten(written.Message, request.SentJson, request.SentName);
-            else editor.Say(written.Message, error: true);
+            else editor.WriteRefused(written); // I-74 Lote 17: with «Volver a abrir» when its variables changed
             if (!written.Written) EchoHiddenDraft(editor, written.Message, failed: true);
             editor.PropertiesWritten(written);
             if (written.Written) RackTemplateWritten(request.Session, editor.RackTemplate); // I-76
@@ -394,20 +409,14 @@ namespace RackCad.UI.VentanaRackCad
         {
             var snapshot = editor.Draft.SnapshotForWrite();
             if (snapshot == null) return (null, "no hay un borrador válido que guardar.");
+
+            // I-74 Lote 17 (ADR-0057): the numbers, and apart the links with the names of their variables.
+            var links = LinkedTemplateFormulas.Capture(editor.Draft, editor.LinkedOptionsOf);
+            if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
             _librarySources.TryGetValue(editor, out var source);
-            return (RackProject.ForPushBack(snapshot.Design).WithSourceMetadataFrom(source), null);
-        }
-
-        // The BOM of «BOM y lista de racks» for a Push Back with changes not written: the BOM of its handler over a copy (BM-02).
-        private BillOfMaterials PushBackDraftBom(SessionId session, string rackId)
-        {
-            if (!_pushBackDrafts.TryGetValue((session, rackId), out var entry) || entry.Editor.IsNewRack || !entry.Editor.IsDirty) return null;
-
-            // The gate of the output (I-42, as OutputBlockedReason of the BOM of the drawing): a blocked draft, or one that cannot be
-            // recomposed, has no BOM to count (review of 24adfee7, point 2).
-            if (entry.Editor.Draft.IsOutputBlocked || !string.IsNullOrWhiteSpace(entry.Editor.Draft.LastError)) return null;
-            var snapshot = entry.Editor.Draft.SnapshotForWrite();
-            return snapshot?.System == null ? null : PushBackBomBuilder.Build(snapshot.System, entry.Editor.Draft.Catalog);
+            var (items, wrong) = LibraryItemsOf(editor.ItemsTab); // I-77-L02
+            if (wrong != null) return (null, wrong);
+            return (RackProject.ForPushBack(snapshot.Design).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source).WithBomItems(items), null);
         }
 
         private bool HasUnwrittenPushBack(SessionId session, string rackId)
@@ -451,18 +460,41 @@ namespace RackCad.UI.VentanaRackCad
                 }
             }
 
-            var editor = new PushBackEditorViewModel(draft, rackId, UpdatePushBack, isNewRack: true);
-            if (seed.Edit != null && !editor.TakeDesignAsEdit(CopyOfPushBackDesign(seed.Edit.PushBackDesign)))
+            // I-74 Lote 17 (ADR-0064): as the Dinámico, a copy keeps its links, with the values they give now, or there is none; without the
+            // variables of the drawing, the draft is born with numbers and says why.
+            string literal = null, taken = null;
+            var options = LinkedPropertyOptions.ForPushBack(seed.Variables?.Registry, out var unreadable);
+            if (unreadable != null && seed.Variables != null) literal = RackCadDraftNaming.LiteralText(seed.Variables.Reason ?? unreadable);
+            var editor = new PushBackEditorViewModel(draft, rackId, UpdatePushBack, isNewRack: true, linked: options);
+            if (seed.Edit != null)
             {
-                failure = "No se pudo copiar el diseño.";
-                return null;
+                var copy = PushBackEffectiveDesign.Resolve(CopyOfPushBackDesign(seed.Edit.PushBackDesign), seed.Variables?.Registry, draft.Catalog);
+                if (!editor.TakeDesignAsEdit(copy.Design))
+                {
+                    failure = "No se pudo copiar el diseño" + (copy.Error == null ? "." : ": " + copy.Error);
+                    return null;
+                }
+
+                taken = RackDoorRules.ValuesTaken(copy);
             }
 
+            // The links of a design of the library whose formulas hold in this drawing, as an edit over its numbers (ADR-0057).
+            var template = seed.Edit != null || seed.Variables == null ? null
+                : PushBackTemplateFormulas.Plan(seed.Project?.PushBackDesign, seed.Project?.TemplateFormulas, seed.Variables.Registry, draft.Catalog);
+            if (template?.Read != null)
+            {
+                taken = editor.TakeDesignAsEdit(template.Read.Design, isCopy: false) ? RackDoorRules.ValuesTaken(template.Read)
+                    : "Se abrió con sus números, sin sus variables" + (string.IsNullOrWhiteSpace(draft.LastError) ? "." : ": " + draft.LastError);
+            }
+
+            var items = LoadDraftItems(editor, seed); // I-77-L02
             WirePushBack(editor);
             _pushBackDrafts[(session, rackId)] = new PushBackDraftEntry(session, editor);
             WireTemplates(session, editor); // I-76
             NeedTemplates(session);
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, null, null), error: false);
+            if (literal != null) editor.OfferReopen();
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, taken, template?.Notice, items, literal), error: false);
+            else if ((taken ?? literal) is { } note) editor.Say(note, error: false);
             return editor;
         }
 

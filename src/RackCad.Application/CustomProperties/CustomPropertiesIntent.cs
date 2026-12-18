@@ -13,6 +13,12 @@ namespace RackCad.Application.CustomProperties
 
         /// <summary>Removes one entry. Removing the last one empties the collection; the container itself stays.</summary>
         Delete = 4,
+
+        /// <summary>Links one entry to a text variable: its value is the text of the variable (I-74 Lote 19, ADR-0065).</summary>
+        Link = 5,
+
+        /// <summary>Removes the link of one entry; its value stays.</summary>
+        Unlink = 6,
     }
 
     /// <summary>
@@ -30,12 +36,13 @@ namespace RackCad.Application.CustomProperties
     /// </summary>
     public sealed class CustomPropertiesIntent
     {
-        private CustomPropertiesIntent(CustomPropertiesIntentKind kind, CustomPropertyId id, string name, string value)
+        private CustomPropertiesIntent(CustomPropertiesIntentKind kind, CustomPropertyId id, string name, string value, string variableId = null)
         {
             Kind = kind;
             Id = id;
             Name = name;
             Value = value;
+            VariableId = variableId;
         }
 
         public CustomPropertiesIntentKind Kind { get; }
@@ -49,6 +56,9 @@ namespace RackCad.Application.CustomProperties
         /// <summary>The requested value, for <see cref="Create"/> and <see cref="ChangeValue"/>. Validated by the mutation, not here.</summary>
         public string Value { get; }
 
+        /// <summary>The text variable of a <see cref="Link"/>. Null for every other kind.</summary>
+        public string VariableId { get; }
+
         public static CustomPropertiesIntent Create(string name, string value)
             => new CustomPropertiesIntent(CustomPropertiesIntentKind.Create, default, name, value);
 
@@ -60,6 +70,20 @@ namespace RackCad.Application.CustomProperties
 
         public static CustomPropertiesIntent Delete(CustomPropertyId id)
             => new CustomPropertiesIntent(CustomPropertiesIntentKind.Delete, RequireId(id), null, null);
+
+        /// <summary>Links an entry to a text variable, whose text now is <paramref name="text"/>.</summary>
+        public static CustomPropertiesIntent Link(CustomPropertyId id, string variableId, string text)
+        {
+            if (!PropertyTexts.IsVariableId(variableId))
+            {
+                throw new ArgumentException("Un vínculo exige el id de su variable.", nameof(variableId));
+            }
+
+            return new CustomPropertiesIntent(CustomPropertiesIntentKind.Link, RequireId(id), null, text, variableId.Trim());
+        }
+
+        public static CustomPropertiesIntent Unlink(CustomPropertyId id)
+            => new CustomPropertiesIntent(CustomPropertiesIntentKind.Unlink, RequireId(id), null, null);
 
         private static CustomPropertyId RequireId(CustomPropertyId id)
         {

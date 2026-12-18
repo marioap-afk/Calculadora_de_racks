@@ -89,13 +89,19 @@ namespace RackCad.Tests
         }
 
         // Pines capturados sobre db437c7, antes de que existiera el contexto de elevaciones.
+        // Separador formado en los troqueles (Owner, 2026-12-14: «el separador que va en un poste derivado, tanto el de la
+        // izquierda como el de la derecha, no tienen la longitud correcta para terminar en los troqueles»): se mueven SOLO
+        // los cinco laterales, y en ellos SOLO los separadores que llegan al poste derivado reforzado de las posiciones 2-3.
+        // El de antes (X=52.5) pasa de LONGITUD 48 a 45 y termina en el perfil primario; el de despues pasa de X=100.5 a
+        // 103.5 y de 48 a 45, y empieza en el refuerzo. El separador entre dos cabeceras no cambia; los frontales tampoco.
+        // Anteriores: lateral 4FA31B4E..., corte0 E51BD9CB..., corte1 659F416C..., corte2 A4C0BB0A..., corte3 38C9D3B8...
         private static readonly Dictionary<string, string> Pins = new Dictionary<string, string>
         {
-            ["lateral"] = "4FA31B4E7432DA20A672D05344B11E6F1928D8D3D6FE1BFD9D45B76F7CD46720",
-            ["lateral-corte0"] = "E51BD9CBDB9378958682AAEC191F00A273F9216D3A547EC9AAB52ED4E2E61FB9",
-            ["lateral-corte1"] = "659F416C8F7464852929CC7D988F35C2782F39F81D985BD6575CCD6D08B058AE",
-            ["lateral-corte2"] = "A4C0BB0AE79D12CF10F5E97488176A873AD1D826E33436D94A49F211BEE25D66",
-            ["lateral-corte3"] = "38C9D3B891779DC3ECD30459D0DFD119EF3EDA475DDD067BA82A84B2E7CE532F",
+            ["lateral"] = "37452A70F03F0EC50B60B6176B7B2A7AFF092A7A9341738D4CEC5F57E42F1982",
+            ["lateral-corte0"] = "D18AC5A274D4B5B7D62BD1187BE5BBF95309AB0D9085DB1F1DE51B441C16A77A",
+            ["lateral-corte1"] = "B85933C716ECDE053A4389DAF02A92DCBDDEDD0209471DD0CB682C2F92DD7BAA",
+            ["lateral-corte2"] = "9413326BC2E76C1DFD581F8312F5D45314F08A7D238B54CB54B7695136D878C3",
+            ["lateral-corte3"] = "0182CCD0C024DF91C01378DD09FCCC666A14FC6CB6972F4C1232762DCF5FA0EB",
             ["frontal-salida"] = "971812FF30592371B408008D3E09945F5FD96F92EB2679F4E4A252BDEB146109",
             ["frontal-entrada"] = "9638490702D44C342E7F822961826EA21434EE512511F8A314BD9B16AAE15815"
         };

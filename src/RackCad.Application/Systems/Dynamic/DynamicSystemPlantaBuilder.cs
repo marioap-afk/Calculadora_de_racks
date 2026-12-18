@@ -127,9 +127,7 @@ namespace RackCad.Application.Systems.Dynamic
                         result.Add(structural.InPlanta(new Point2D(origin, postY), length));
                         continue;
                     }
-                    var anchorX = module.Index + 1 == DynamicDepthGeometry.CoverageAtPost(system, postIndex).StartPosition
-                        ? module.StartX + troquel.X
-                        : module.StartX - troquel.X;
+                    DynamicSeparatorGeometry.FormedAt(system, module, catalog, postIndex, troquel.X, out var anchorX, out var formedLength);
                     var anchor = new Point2D(anchorX, postY + troquel.Y);
                     var separator = new HeaderBlockInstance
                     {
@@ -140,7 +138,7 @@ namespace RackCad.Application.Systems.Dynamic
                         ConnectionAnchor = anchor,
                         Insertion = new Point2D(anchor.X - mate.X, anchor.Y - mate.Y)
                     };
-                    separator.DynamicParameters[SelectiveRackDefaults.LengthParam] = module.Length;
+                    separator.DynamicParameters[SelectiveRackDefaults.LengthParam] = formedLength;
                     result.Add(separator);
                 }
             }
@@ -223,9 +221,30 @@ namespace RackCad.Application.Systems.Dynamic
                 var range = DynamicDepthGeometry.CoverageAtPost(system, postIndex);
                 foreach (var offset in DynamicDepthGeometry.BoundaryPostOffsets(system, range))
                 {
+                    var side = DynamicDepthGeometry.ClosingPostSide(system, offset);
+                    if (side == DynamicClosingPostSide.None)
+                    {
+                        AddPost(result, postId, postBlock, plateId, plateBlock, plateMate,
+                            new Point2D(offset, postYs[postIndex]), postPeralte, platePeralte,
+                            mirroredX: false, mirroredY: false);
+                        continue;
+                    }
+
+                    // The post that closes a Push Back or Dinamico structure: inside it, turned inward, reinforced as a derived post is
+                    // (the lateral draws the same pair, and the BOM buys it).
+                    var closesTheEnd = side == DynamicClosingPostSide.End;
+                    var closing = structural
+                        ? DynamicDerivedPostGeometry.ResolveClosingStructural(catalog, postId, offset, closesTheEnd, system.DerivedPostReinforced, View)
+                        : DynamicDerivedPostGeometry.ResolveClosing(offset, closesTheEnd, system.DerivedPostReinforced, finPoste);
                     AddPost(result, postId, postBlock, plateId, plateBlock, plateMate,
-                        new Point2D(offset, postYs[postIndex]), postPeralte, platePeralte,
-                        mirroredX: false, mirroredY: false);
+                        new Point2D(closing.PrimaryOrigin.X, postYs[postIndex]), postPeralte, platePeralte,
+                        mirroredX: closing.PrimaryMirroredX, mirroredY: false);
+                    if (closing.HasReinforcement)
+                    {
+                        AddPost(result, postId, postBlock, reinforcementPlateId, plateBlock, plateMate,
+                            new Point2D(closing.ReinforcementOrigin.X, postYs[postIndex]), postPeralte, platePeralte,
+                            mirroredX: closing.ReinforcementMirroredX, mirroredY: false);
+                    }
                 }
             }
         }

@@ -4,7 +4,9 @@ using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Dynamic;
 
 namespace RackCad.Plugin.KindHandlers
 {
@@ -22,7 +24,8 @@ namespace RackCad.Plugin.KindHandlers
         /// </summary>
         public void Edit(Document document, ObjectId blockId, RackEmbedDocument embed)
         {
-            var notice = LooseCabecera.ClassicEditNotice(embed?.Design);
+            // I-74 Lote 20 (ADR-0064): y con campos gobernados por variables tampoco: el clasico no los conoce y los perderia al guardar.
+            var notice = LooseCabecera.ClassicEditNotice(embed?.Design) ?? DynamicEffectiveDesign.ClassicEditNotice(embed?.Design, Kind);
             if (notice != null)
             {
                 document.Editor.WriteMessage("\nRackCad: " + notice);
@@ -33,30 +36,31 @@ namespace RackCad.Plugin.KindHandlers
         }
 
         /// <summary>
-        /// I-47 G13 — el contrato compartido lleva ahora el registro de variables del dibujo. Este kind no tiene
-        /// vinculos en ID22A, asi que lo IGNORA: resolver donde nada esta vinculado seria trabajo inventado para
-        /// parecer uniforme.
+        /// El diseno con lo que dan sus variables (I-74 Lote 20, ADR-0064) y de ahi el BOM. Un vinculo que no da valor aborta con el campo y el
+        /// motivo, como en el Selectivo (I-47 G13): nunca se cotiza el numero de antes.
         /// </summary>
         public BomBuildResult BuildBom(
             RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
         {
-            var bom = Build(embed, catalog, out var error);
+            var header = LooseCabecera.Read(embed.Design)?.Header;
+            if (header == null)
+            {
+                return BomBuildResult.UnreadablePayload(embed.Id, embed.Name, "El diseno embebido no se pudo interpretar.");
+            }
+
+            var resolution = CabeceraEffectiveDesign.ResolveDocument(header, projectVariables, catalog);
+            if (!resolution.IsSuccess)
+            {
+                return BomBuildResult.BrokenProjectVariableReference(
+                    embed.Id, embed.Name, resolution.FailedProperty, resolution.FailedVariable, resolution.Error);
+            }
+
+            // I-72 (ADR-0053) — una cabecera formada se cuenta como antes y una estructural desde su modelo resuelto.
+            var bom = LooseCabecera.BuildBom(resolution.Design, catalog, out var error);
 
             return bom == null
                 ? BomBuildResult.UnreadablePayload(embed.Id, embed.Name, error ?? "El diseno embebido no se pudo interpretar.")
                 : BomBuildResult.Success(bom);
-        }
-
-        /// <summary>
-        /// I-72 (ADR-0053) — lee por la entrada de cabecera suelta y cuenta por la funcion de Application: una cabecera
-        /// formada se cuenta como antes y una estructural desde su modelo resuelto. Es la misma lectura que usa el
-        /// lector de la poblacion del proyecto.
-        /// </summary>
-        private BillOfMaterials Build(RackEmbedDocument embed, RackCatalog catalog, out string error)
-        {
-            error = null;
-            var header = LooseCabecera.Read(embed.Design)?.Header;
-            return header == null ? null : LooseCabecera.BuildBom(header, catalog, out error);
         }
 
         /// <summary>
@@ -65,6 +69,10 @@ namespace RackCad.Plugin.KindHandlers
         /// </summary>
         public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog)
             => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog);
+
+        /// <summary>I-74 Lote 20: con el registro, la puerta juzga la cabecera como se dibuja.</summary>
+        public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
+            => RackOutputVerdict.HandlerBlockedReason(Kind, embed?.Design, catalog, projectVariables);
 
         public RestampResult RestampDesign(string designJson, string newId, string copyName)
         {

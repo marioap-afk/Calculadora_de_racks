@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.StructuralSections;
 using RackCad.Application.Systems.Cantilever;
 using RackCad.Application.VentanaRackCad;
@@ -31,9 +32,9 @@ namespace RackCad.UI.VentanaRackCad
         public const int BracingTab = 3;
 
         private static readonly (string Value, string Label)[] FaceOptions = { ("Single", "Sencilla"), ("Double", "Doble") };
-        private static readonly (string Value, string Label)[] SideOptions = { ("PositiveY", "+Y"), ("NegativeY", "−Y") };
+        private static readonly (string Value, string Label)[] SideOptions = OptionsOf(CantileverChoices.Sides);
         private static readonly (string Value, string Label)[] AutoManual = { ("Automatic", "Automática"), ("Manual", "Manual") };
-        private static readonly (string Value, string Label)[] BraceOptions = { ("ColdRolledRound", "Varilla (cold rolled)"), ("StructuralSection", "Perfil (estructural)") };
+        private static readonly (string Value, string Label)[] BraceOptions = OptionsOf(CantileverChoices.Braces);
 
         private readonly CantileverDraftEditor _draft;
         private readonly Action<CantileverEditorViewModel> _update;
@@ -48,9 +49,13 @@ namespace RackCad.UI.VentanaRackCad
         private string _component = CantileverDraftEditor.ComponentColumn;
         private CantileverLineDesign _baseDesign;
 
-        public CantileverEditorViewModel(CantileverDraftEditor draft, string rackId, Action<CantileverEditorViewModel> update, bool isNewRack = false)
+        /// <param name="linked">The variables of the drawing for each linkable field (I-74 Lote 20); null when they were not read.</param>
+        public CantileverEditorViewModel(CantileverDraftEditor draft, string rackId, Action<CantileverEditorViewModel> update, bool isNewRack = false,
+            IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> linked = null)
         {
             _draft = draft ?? throw new ArgumentNullException(nameof(draft));
+            _links = new DraftLinkFields(this);
+            _links.SetOptions(linked);
             RackId = rackId;
             _update = update;
             _isNewRack = isNewRack;
@@ -157,7 +162,10 @@ namespace RackCad.UI.VentanaRackCad
         public int SelectedTab
         {
             get => _selectedTab;
-            set => SetProperty(ref _selectedTab, value);
+            set
+            {
+                if (SetProperty(ref _selectedTab, value)) _itemsTab?.Show(value == ItemsTabIndex); // I-77-L02: the quantities are those of the draft when it is looked at
+            }
         }
 
         public void Say(string text, bool error)
@@ -219,7 +227,9 @@ namespace RackCad.UI.VentanaRackCad
                 var other = OtherRequestBlockedText;
                 if (other.Length > 0) return other;
                 if (SegmentsPending) return "Aplica o descarta la secuencia antes de escribir.";
+                if (LinkPendingText is { } pending) return pending; // I-74 Lote 20: a text of a linkable field that is not confirmed
                 if (!_draft.IsResolved) return CantileverDraftEditor.Count(MissingItems.Count, "cosa falta", "cosas faltan") + " para que la línea se resuelva.";
+                if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText;
                 if (_isNewRack) return _insertNew == null ? "Aquí no se puede insertar la línea nueva." : string.Empty;
                 if (_update == null) return "Aquí no se puede escribir el dibujo.";
@@ -253,13 +263,15 @@ namespace RackCad.UI.VentanaRackCad
             _update?.Invoke(this);
         }
 
-        public bool CanDiscard => !_writing && (_draft.IsDirty || PropertiesDirty || SegmentsPending);
+        public bool CanDiscard => !_writing && (_draft.IsDirty || PropertiesDirty || ItemsDirty || SegmentsPending || LinkPending);
 
         /// <summary>«Descartar»: back to what was read or last written (the defaults, or the library, for a new line).</summary>
         public void Discard()
         {
             if (!CanDiscard) return;
             _draft.Discard();
+            _links.Reset(); // I-74 Lote 20: the text of a linkable field that was live is dropped
+            _itemsTab?.Reset(); // I-77-L02
             _propertiesTab?.Reset();
             ResetSegmentRows();
             CloseLayoutQuestions();
@@ -314,6 +326,7 @@ namespace RackCad.UI.VentanaRackCad
             _writeTaken = false;
             SetConfirmingClose(false);
             IsMoreOpen = false;
+            _itemsTab?.Lock(true); // I-77-L02
             _propertiesTab?.Lock(true);
             Rebuild();
         }
@@ -329,6 +342,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _writing = false;
             _writeTaken = false;
+            _itemsTab?.Lock(false); // I-77-L02
             _propertiesTab?.Lock(false);
             Rebuild();
         }
@@ -338,6 +352,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _draft.MarkWritten(sentJson);
             _drawingChange?.Clear(); // T6 st: what was written is the drawing now
+            _itemsTab?.Written(); // I-77-L02
             ReadBase();
             Say(message, error: false);
             Rebuild();
@@ -359,11 +374,14 @@ namespace RackCad.UI.VentanaRackCad
             Rebuild();
         }
 
-        /// <summary>«Duplicar» of a draft: the copied design taken as an edit over the base this editor opened with.</summary>
-        internal bool TakeDesignAsEdit(CantileverLineDesign design)
+        /// <summary>
+        /// A design taken as an edit over the base this editor opened with: the copied one of «Duplicar», or the one of the library with the links
+        /// of its variables (not <paramref name="isCopy"/>).
+        /// </summary>
+        internal bool TakeDesignAsEdit(CantileverLineDesign design, bool isCopy = true, IReadOnlyDictionary<PropertyId, string> variables = null)
         {
-            if (!_draft.TakeAsEdit(design)) return false;
-            _isCopy = true; // T6 ui (correction 1 of the review): only a copy of «Duplicar» takes a design as an edit
+            if (!_draft.TakeAsEdit(design, variables)) return false;
+            _isCopy = isCopy; // T6 ui (correction 1 of the review): only a copy of «Duplicar» takes a design as an edit
             SelectFirstCell();
             Rebuild();
             return true;
@@ -495,7 +513,7 @@ namespace RackCad.UI.VentanaRackCad
         // Everything the editor shows, refreshed IN PLACE after every write (the box with the focus is never replaced, D-06 of Dinámico).
         private void Rebuild()
         {
-            _dirty = _draft.IsDirty || PropertiesDirty || SegmentsPending;
+            RefreshDirty();
             var ro = _writing;
             var d = _draft.Design;
             var t = d.StationTopology ?? new CantileverLineStationTopologyDesign();
@@ -515,8 +533,8 @@ namespace RackCad.UI.VentanaRackCad
                     dbl ? string.Empty : null),
                 Choice(CantileverLineField.HeightMode, "Altura de columna", AutoManual,
                     manualHeight ? "La misma para todas las estaciones." : "La mayor de las mínimas de cada estación.", ro),
-                Field(CantileverLineField.ManualHeight, "Altura manual", "in",
-                    manualHeight ? "Bajo la mínima, la línea no se resuelve." : "Solo con altura manual; la que había se conserva.", ro || !manualHeight),
+                Automatic(CantileverLineField.ManualHeight, "Altura manual", "in", manualHeight, "Bajo la mínima, la línea no se resuelve.",
+                    "Solo con altura manual; la que había se conserva.", "Vacía: la calcula la línea.", ro),
             });
             Sync(PieceItems, new object[]
             {
@@ -546,6 +564,8 @@ namespace RackCad.UI.VentanaRackCad
             var missing = _draft.Missing.Select(m => new CantileverMissingItem(m.Message, "Ir a " + Where(m), m.Tab, m.Component, "Ir a " + Where(m) + ": " + m.Message)).ToList();
             SyncRecords(MissingItems, missing);
             foreach (var tab in ComponentTabs) tab.HasError = missing.Any(m => m.Component == tab.Key);
+            SayDropped();
+            RefreshDirty();
             RaiseState();
         }
 
@@ -583,7 +603,8 @@ namespace RackCad.UI.VentanaRackCad
                 Field(CantileverLineField.ColumnBottomPlatePitch, "Paso de placa inferior", "in", null, ro),
             });
 
-            var end = d.DefaultArmTemplate?.EndPlate?.Mode ?? CantileverArmEndPlateMode.None;
+            var plate = _draft.HasEndPlate(null);
+            var stop = _draft.HasStopHeight(null);
             Sync(DefaultArmBodyItems, new object[]
             {
                 ArmPicker("def.section", "Sección del brazo", null, "Un canal doble exige una sección C.", ro),
@@ -601,22 +622,20 @@ namespace RackCad.UI.VentanaRackCad
             {
                 ArmChoice("def.end", "Placa de extremo: tipo", null, CantileverArmField.EndPlate, EndOptions, null, ro),
                 ArmField("def.endT", "Placa de extremo: espesor", "in", null, CantileverArmField.EndPlateThickness,
-                    end == CantileverArmEndPlateMode.None ? "Sin placa de extremo." : null, ro || end == CantileverArmEndPlateMode.None),
+                    plate ? null : "Sin placa de extremo.", ro || !plate),
                 ArmField("def.stop", "Altura extra de tope", "in", null, CantileverArmField.ExtraStopHeight,
-                    end != CantileverArmEndPlateMode.Stop ? "Solo con «Placa con tope»." : null, ro || end != CantileverArmEndPlateMode.Stop),
+                    stop ? StopHeightHint(null) : "Solo con «Placa con tope».", ro || !stop),
             });
             Sync(SeparatorItems, new object[]
             {
                 Picker("sep.section", "Sección del separador", SeparatorChoices, CantileverLineField.SeparatorSection, "Por omisión, C4X4.5.", ro),
             });
             var cold = (d.Bracing?.BraceKind ?? CantileverBraceBodyKind.ColdRolledRound) == CantileverBraceBodyKind.ColdRolledRound;
-            Sync(BraceItems, new object[]
-            {
-                Choice(CantileverLineField.BraceKind, "Tipo de tensor", BraceOptions, null, ro),
-                cold
-                    ? Field(CantileverLineField.BraceDiameter, "Diámetro de la varilla", "in", null, ro)
-                    : Picker("tens.section", "Sección del tensor estructural", BraceChoices, CantileverLineField.BraceSection, "Canal (C) o ángulo (L).", ro),
-            });
+
+            // The one that is not of this tensor is not shown, and a text that was being written in it is dropped.
+            var diameter = Field(CantileverLineField.BraceDiameter, "Diámetro de la varilla", "in", null, ro, offered: cold);
+            var section = Picker("tens.section", "Sección del tensor estructural", BraceChoices, CantileverLineField.BraceSection, "Canal (C) o ángulo (L).", ro, offered: !cold);
+            Sync(BraceItems, new object[] { Choice(CantileverLineField.BraceKind, "Tipo de tensor", BraceOptions, null, ro), cold ? diameter : section });
 
             foreach (var tab in ComponentTabs) tab.IsSelected = tab.Key == _component;
             SyncRecords(Recipe, RecipeOf(_component).ToList());
@@ -714,13 +733,14 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the items of the fields
 
-        private static readonly (string Value, string Label)[] ArrangementOptions =
-            { ("Single", "Sencillo"), ("DoubleChannelFacing", "Canal doble enfrentada"), ("DoubleChannelBackToBack", "Canal doble espalda con espalda") };
+        private static readonly (string Value, string Label)[] ArrangementOptions = OptionsOf(CantileverChoices.Bodies);
 
-        private static readonly (string Value, string Label)[] EndOptions = { ("None", "Ninguna"), ("Cap", "Placa"), ("Stop", "Placa con tope") };
+        private static readonly (string Value, string Label)[] EndOptions = OptionsOf(CantileverChoices.Ends);
 
-        private static string EndLabel(CantileverArmEndPlateMode mode) =>
-            mode == CantileverArmEndPlateMode.Stop ? "Placa con tope" : mode == CantileverArmEndPlateMode.Cap ? "Placa" : "Ninguna";
+        // The lists of the fields are the ones of the variables (I-74 Lote 20).
+        private static (string Value, string Label)[] OptionsOf(IReadOnlyList<ChoiceOption> options) => options.Select(option => (option.Text, option.Label)).ToArray();
+
+        private static string EndLabel(CantileverArmEndPlateMode mode) => EndOptions.First(option => option.Value == mode.ToString()).Label;
 
         internal IReadOnlyList<StructuralSectionChoice> ColumnChoices { get; }
 
@@ -730,45 +750,77 @@ namespace RackCad.UI.VentanaRackCad
 
         internal IReadOnlyList<StructuralSectionChoice> BraceChoices { get; }
 
-        private DynamicFieldItem Field(CantileverLineField field, string label, string unit, string hint, bool readOnly, string key = null) =>
-            new DynamicFieldItem(key ?? field.ToString(), label, unit, _draft.TextOf(field), hint, text => Commit(() => _draft.Write(field, text)), readOnly);
+        private DynamicFieldItem Field(CantileverLineField field, string label, string unit, string hint, bool readOnly, string key = null, bool offered = true) =>
+            _links.Linkable(new DynamicFieldItem(key ?? field.ToString(), label, unit, _draft.TextOf(field), hint, text => Commit(() => _draft.Write(field, text)), readOnly),
+                Measures[field], offered: offered);
 
-        private CantileverChoiceItem Choice(CantileverLineField field, string label, (string Value, string Label)[] options, string hint, bool readOnly,
-            string selected = null) =>
-            new CantileverChoiceItem(field.ToString(), label, options, selected ?? _draft.TextOf(field), hint,
-                value => Commit(() => _draft.Write(field, value)), readOnly);
+        // A field whose list beside it says «Automática» or «Manual»: with the variables it is written at any time, and empty is «Automática».
+        private DynamicFieldItem Automatic(CantileverLineField field, string label, string unit, bool manual, string hint, string lockedHint, string emptyHint, bool readOnly)
+            => _links.Offers(Measures[field]) ? Field(field, label, unit, manual ? hint : emptyHint, readOnly)
+                : Field(field, label, unit, manual ? hint : lockedHint, readOnly || !manual);
+
+        // What follows gives each control with the field of its variable (I-74 Lotes 20 and 23); without it (the variables were not read), what one
+        // gives is only read.
+        private CantileverChoiceItem Choice(CantileverLineField field, string label, (string Value, string Label)[] options, string hint, bool readOnly, string selected = null)
+        {
+            var measure = Measures[field];
+
+            // «Automática» or «Manual» has no variable of its own: it is the one of its number, which is empty when it is automatic.
+            var variable = field is CantileverLineField.HeightMode or CantileverLineField.PanelCountMode ? null
+                : _links.LinkBeside(field + ".link", label, measure, locked: readOnly && CanEdit ? hint : null);
+            var governed = variable == null && IsGoverned(measure);
+            return new CantileverChoiceItem(field.ToString(), label, options, selected ?? _draft.TextOf(field), GovernedHint(governed, hint),
+                value => Commit(() => _draft.Write(field, value)), readOnly || governed).WithVariable(variable);
+        }
 
         private CabeceraCheckItem Check(CantileverLineField field, string label, bool readOnly, string hint = null) =>
-            new CabeceraCheckItem(field.ToString(), hint == null ? label : label, string.Equals(_draft.TextOf(field), bool.TrueString, StringComparison.Ordinal),
-                value => Commit(() => _draft.Write(field, value ? bool.TrueString : bool.FalseString)), readOnly);
+            new CabeceraCheckItem(field.ToString(), label, string.Equals(_draft.TextOf(field), bool.TrueString, StringComparison.Ordinal),
+                value => Commit(() => _draft.Write(field, value ? bool.TrueString : bool.FalseString)), readOnly || IsGoverned(Measures[field]))
+                .WithVariable(_links.LinkBeside(field + ".link", label, Measures[field], hint: hint));
 
-        private CantileverSectionPickerItem Picker(string key, string label, IReadOnlyList<StructuralSectionChoice> choices, CantileverLineField field, string hint, bool readOnly)
+        private CantileverSectionPickerItem Picker(string key, string label, IReadOnlyList<StructuralSectionChoice> choices, CantileverLineField field, string hint, bool readOnly, bool offered = true)
         {
             var id = _draft.TextOf(field);
-            return new CantileverSectionPickerItem(key, label, choices, id, _draft.Designation(id), hint, value => Commit(() => _draft.Write(field, value)), readOnly);
+            var variable = _links.LinkBeside(key + ".link", label, Measures[field], offered: offered);
+            var governed = variable == null && IsGoverned(Measures[field]);
+            return new CantileverSectionPickerItem(key, label, choices, id, _draft.Designation(id), GovernedHint(governed, hint),
+                value => Commit(() => _draft.Write(field, value)), readOnly || governed).WithVariable(variable);
         }
 
         // An arm field: of the default arm (cells null) or of the arms in force in the selection.
         private DynamicFieldItem ArmField(string key, string label, string unit, IReadOnlyCollection<CantileverLineCell> cells, CantileverArmField field, string hint, bool readOnly)
         {
             var text = _draft.ArmText(cells, field);
-            return new DynamicFieldItem(key, label, unit, text.Text, text.Varies ? "Varía" : hint, value => Commit(() => _draft.WriteArm(cells, field, value)), readOnly);
+            return _links.Linkable(
+                new DynamicFieldItem(key, label, unit, text.Text, text.Varies ? "Varía" : hint, value => Commit(() => _draft.WriteArm(cells, field, value)), readOnly),
+                MeasureOf(cells, field), PlacesOf(cells));
         }
+
+        // With an end plate of a variable the height is written before the stop comes, and it waits for it.
+        private string StopHeightHint(IReadOnlyCollection<CantileverLineCell> cells)
+            => _draft.ArmText(cells, CantileverArmField.EndPlate) is { Varies: false, Text: nameof(CantileverArmEndPlateMode.Stop) }
+                ? null : "Se usa cuando su variable ponga «Placa con tope».";
 
         private CantileverChoiceItem ArmChoice(string key, string label, IReadOnlyCollection<CantileverLineCell> cells, CantileverArmField field,
             (string Value, string Label)[] options, string hint, bool readOnly)
         {
             var text = _draft.ArmText(cells, field);
-            return new CantileverChoiceItem(key, label, options, text.Varies ? string.Empty : text.Text, text.Varies ? "Varía; elegir aquí lo iguala." : hint,
-                value => Commit(() => _draft.WriteArm(cells, field, value)), readOnly);
+            var (measure, places) = (MeasureOf(cells, field), PlacesOf(cells));
+            var variable = _links.LinkBeside(key + ".link", label, measure, places);
+            var governed = variable == null && IsGoverned(measure, places);
+            return new CantileverChoiceItem(key, label, options, text.Varies ? string.Empty : text.Text, GovernedHint(governed, text.Varies ? "Varía; elegir aquí lo iguala." : hint),
+                value => Commit(() => _draft.WriteArm(cells, field, value)), readOnly || governed).WithVariable(variable);
         }
 
         private CantileverSectionPickerItem ArmPicker(string key, string label, IReadOnlyCollection<CantileverLineCell> cells, string hint, bool readOnly)
         {
             var text = _draft.ArmText(cells, CantileverArmField.Section);
+            var (measure, places) = (MeasureOf(cells, CantileverArmField.Section), PlacesOf(cells));
+            var variable = _links.LinkBeside(key + ".link", label, measure, places);
+            var governed = variable == null && IsGoverned(measure, places);
             return new CantileverSectionPickerItem(key, label, ArmChoices, text.Varies ? string.Empty : text.Text,
-                text.Varies ? "Varía" : _draft.Designation(text.Text), text.Varies ? "Varía: elegir aquí la iguala." : hint,
-                value => Commit(() => _draft.WriteArm(cells, CantileverArmField.Section, value)), readOnly);
+                text.Varies ? "Varía" : _draft.Designation(text.Text), GovernedHint(governed, text.Varies ? "Varía: elegir aquí la iguala." : hint),
+                value => Commit(() => _draft.WriteArm(cells, CantileverArmField.Section, value)), readOnly || governed).WithVariable(variable);
         }
 
         // The write of a field: refused (its reason stays in the field), or written and the editor rebuilt. Nothing is written while AutoCAD writes.
@@ -808,19 +860,25 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ in-place refresh of the lists
 
-        // The items keep their identity by key: an item with the same key and type is refreshed in place; otherwise the list is replaced.
-        private static void Sync(ObservableCollection<object> target, IReadOnlyList<object> next)
+        // The items keep their identity by key: the one that is still there is refreshed in place, also when others come or go, so the box that is
+        // being written is never replaced.
+        private static void Sync(ObservableCollection<object> target, IEnumerable<object> items)
         {
-            var same = target.Count == next.Count && target.Zip(next, (a, b) => a.GetType() == b.GetType() && KeyOf(a) == KeyOf(b)).All(x => x);
-            if (!same)
+            var next = items.Where(item => item != null).ToList();
+            for (var i = target.Count - 1; i >= 0; i--)
             {
-                target.Clear();
-                foreach (var item in next) target.Add(item);
-                return;
+                if (!next.Any(item => IsSame(target[i], item))) target.RemoveAt(i);
             }
 
             for (var i = 0; i < next.Count; i++)
             {
+                if (i >= target.Count || !IsSame(target[i], next[i]))
+                {
+                    target.Insert(i, next[i]);
+                    continue;
+                }
+
+                if (ReferenceEquals(target[i], next[i])) continue; // a linkable field is refreshed by its own rule
                 switch (target[i])
                 {
                     case DynamicFieldItem field: field.Refresh((DynamicFieldItem)next[i]); break;
@@ -829,7 +887,12 @@ namespace RackCad.UI.VentanaRackCad
                     case CantileverSectionPickerItem picker: picker.Refresh((CantileverSectionPickerItem)next[i]); break;
                 }
             }
+
+            while (target.Count > next.Count) target.RemoveAt(target.Count - 1);
         }
+
+        private static bool IsSame(object shown, object next)
+            => ReferenceEquals(shown, next) || (shown is not SelectiveElementFieldItem && shown.GetType() == next.GetType() && KeyOf(shown) == KeyOf(next));
 
         private static string KeyOf(object item) => item switch
         {

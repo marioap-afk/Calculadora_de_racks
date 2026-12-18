@@ -151,6 +151,8 @@ namespace RackCad.Application.Systems.PushBack
                          // ADR-0053: the wrapper slot of a loose structural cabecera. In a Push Back project it is an
                          // inactive payload like the others — and never present: the default read refuses it.
                          "$.StructuralHeader",
+                         // I-77-L02 (ADR-0063): the calculated items of the BOM. The pilot does not know them and leaves them as they are.
+                         "$.BomItems",
                      })
             {
                 rows.Add(new PushBackOwnershipRow(
@@ -164,6 +166,13 @@ namespace RackCad.Application.Systems.PushBack
 
             rows.Add(new PushBackOwnershipRow(
                 PushBackDocumentLevel.Payload, "$.SchemaVersion", PushBackFieldOwner.Envelope, PayloadDocument));
+
+            // I-74 Lote 17 (ADR-0064): the links of the drawing and the formulas of the library. The draft of the pilot has neither: it does not
+            // admit a design with links (PushBackPilotMaterializer.LinkedOutOfPilotReason).
+            foreach (var path in new[] { "$.PropertyValues", "$.TemplateFormulas" })
+            {
+                rows.Add(new PushBackOwnershipRow(PushBackDocumentLevel.Payload, path, PushBackFieldOwner.Envelope, PayloadDocument));
+            }
 
             foreach (var path in new[]
                      {

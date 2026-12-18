@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 
 namespace RackCad.Application.ProjectVariables
@@ -118,6 +120,67 @@ namespace RackCad.Application.ProjectVariables
         /// block of the drawing".
         /// </summary>
         public bool RackCadDataPresent => true;
+
+        /// <summary>
+        /// The custom properties the view carries and the name of its rack (I-74 Lote 19, ADR-0065), of every system: what a text variable is
+        /// followed with (<see cref="RackPropertyLinks"/>). Null when the envelope carries none.
+        /// </summary>
+        internal System.Text.Json.JsonElement? CustomProperties { get; private set; }
+
+        /// <summary>The name of the rack in the envelope of this view, whatever its system; null when the envelope carries none.</summary>
+        public string RackName { get; private set; }
+
+        /// <summary>This entry with what every envelope carries, whatever its system (<see cref="CustomProperties"/>).</summary>
+        internal ProjectVariableScanEntry Carrying(RackEmbedDocument envelope)
+        {
+            CustomProperties = envelope?.CustomProperties;
+            RackName = envelope?.Name;
+            return this;
+        }
+
+        /// <summary>The envelope of a view of a rack whose links travel in its design, to compare it with its siblings (I-74 Lote 15); null for any other kind.</summary>
+        internal RackEmbedDocument Envelope { get; private init; }
+
+        /// <summary>That design when it has fields governed by variables; null when it has none, or when it could not be read.</summary>
+        public LinkedRackDesign LinkedDesign { get; private init; }
+
+        /// <summary>A rack that has links, or items of its BOM, and whose design this version cannot read: nothing can be affirmed about what it uses.</summary>
+        public bool UnreadableLinks { get; private init; }
+
+        private IReadOnlyList<BomItemDocument> _items;
+
+        /// <summary>The calculated items of the BOM of the rack, of any system that has them (I-77, ADR-0063); null or empty when it has none.</summary>
+        internal IReadOnlyList<BomItemDocument> BomItems => Authored?.BomItems ?? _items;
+
+        /// <summary>A view of a rack whose links travel in its design (I-74 Lotes 15, 17 and 20, ADR-0064): a Dinámico, a Push Back, a Cantilever or a loose cama.</summary>
+        internal static ProjectVariableScanEntry HoldingItsLinks(
+            string definitionId, RackEmbedDocument envelope, LinkedRackDesign linked, bool unreadableLinks, int directReferenceCount,
+            IReadOnlyList<BomItemDocument> items = null)
+            => new ProjectVariableScanEntry(definitionId, true, envelope.Id, envelope.Kind, false, null, directReferenceCount)
+            {
+                Envelope = envelope,
+                LinkedDesign = linked,
+                UnreadableLinks = unreadableLinks,
+                _items = items,
+            };
+
+        /// <summary>A Dinámico, a Push Back, a Cantilever or a loose cama, with links or without them: the links of those systems travel in their design.</summary>
+        public bool HoldsItsLinks => OuterEnvelopeInterpretable && KeepsLinksInTheDesign(Kind);
+
+        internal static bool KeepsLinksInTheDesign(string kind)
+            => string.Equals(kind, RackEmbedDocument.KindDynamic, System.StringComparison.OrdinalIgnoreCase)
+               || string.Equals(kind, RackEmbedDocument.KindPushBack, System.StringComparison.OrdinalIgnoreCase)
+               || string.Equals(kind, RackEmbedDocument.KindCantilever, System.StringComparison.OrdinalIgnoreCase) // Lote 20
+               || string.Equals(kind, RackEmbedDocument.KindCama, System.StringComparison.OrdinalIgnoreCase)
+               || string.Equals(kind, RackEmbedDocument.KindCabecera, System.StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>How that system is called, for what is said of the rack.</summary>
+        internal string SystemName
+            => string.Equals(Kind, RackEmbedDocument.KindPushBack, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.PushBackName
+                : string.Equals(Kind, RackEmbedDocument.KindCantilever, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.CantileverName
+                : string.Equals(Kind, RackEmbedDocument.KindCama, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.CamaName
+                : string.Equals(Kind, RackEmbedDocument.KindCabecera, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.CabeceraName
+                : LinkedRackDesign.DynamicName;
 
         /// <summary>True when this entry is a selective view, readable or not.</summary>
         public bool IsSelective

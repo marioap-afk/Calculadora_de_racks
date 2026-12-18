@@ -59,8 +59,10 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var embed = blocks[0].Embed;
                 // The view of the envelope decodes as EditCama decodes it (RackCommandSupport.DecodeView), then the design (point 5 of the review).
-                door?.AnswerCamaRead(CamaDoorRules.AnswerForOpen(pending.RequestId, pending.RackId, embed?.Kind, embed?.Name, embed?.View, embed?.Section ?? -1,
-                    embed?.Design, RackPropertiesDoorData.Read(document, blocks[0].BlockId))); // VA-07: the tab «Propiedades»
+                var answer = CamaDoorRules.AnswerForOpen(pending.RequestId, pending.RackId, embed?.Kind, embed?.Name, embed?.View, embed?.Section ?? -1,
+                    embed?.Design, RackPropertiesDoorData.Read(document, blocks[0].BlockId)); // VA-07: the tab «Propiedades»
+                if (answer.Opens) answer = answer with { Variables = RackSelectivoCommands.ReadProjectVariables(document) }; // I-74 Lote 20
+                door?.AnswerCamaRead(answer);
             }
             catch (System.Exception ex)
             {
@@ -116,6 +118,12 @@ namespace RackCad.Plugin.VentanaRackCad
                     return;
                 }
 
+                if (VariablesRefusal(document, pending.Write.Bed) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale));
+                    return;
+                }
+
                 // «Written» only when the block was redrawn (I-08 of Dinámico); then the tab «Propiedades» (VA-07).
                 var result = RackCamaCommands.ApplyCamaUpdate(document, blockId, embed, plan.Source, pending.Write.Bed, pending.RackId, pending.Write.Name);
                 door?.AnswerWrite(RackPropertiesDoorData.WithRackProperties(document, pending.RackId, pending.Write.Properties,
@@ -164,6 +172,12 @@ namespace RackCad.Plugin.VentanaRackCad
                     return;
                 }
 
+                if (VariablesRefusal(document, pending.Write.Bed, newRack: true) is { } stale)
+                {
+                    door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, stale, StaleDraft: true)); // with «Volver a abrir»
+                    return;
+                }
+
                 // The document of a design of the library carries its unknown fields to the new cama (I-11); null for the defaults.
                 var source = new FlowBedConfigurationStore().DeserializeDocument(pending.Write.SourceDesignJson);
                 // T6 ui (O-3): the dispatch of «Nuevo» names the cama in the prompt of the jig (RackJigPrompt.ForSystem).
@@ -179,6 +193,10 @@ namespace RackCad.Plugin.VentanaRackCad
                 door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, "No se pudo insertar la cama nueva: " + ex.Message));
             }
         }
+
+        // I-74 Lote 20 (ADR-0064): the draft of a cama is written only with the numbers its variables give now.
+        private static string VariablesRefusal(Autodesk.AutoCAD.ApplicationServices.Document document, RackCad.Domain.Systems.FlowBed.FlowBedConfiguration bed, bool newRack = false)
+            => RackDoorRules.CamaWriteRefusal(bed, RackSelectivoCommands.ReadProjectVariables(document), RackCad.Plugin.Drawing.LateralHeaderDrawService.LoadCatalog(), newRack);
 
         // The views of the rack for RackSiblingDesigns: each block definition by its handle, with its envelope.
         private static System.Collections.Generic.List<RackSiblingView> Views(

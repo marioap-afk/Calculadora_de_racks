@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Cantilever;
 using RackCad.Application.Systems.Shared;
@@ -23,6 +24,9 @@ namespace RackCad.Application.VentanaRackCad
         RackPropertiesWrite Properties = null, string SourceDesignJson = null) // T6 lib (UT-S10)
     {
         public bool Inserts => InsertViews != null && InsertViews.Count > 0;
+
+        /// <summary>The calculated items of the BOM the tab «Partidas del BOM» leaves in the rack (I-77-L02, ADR-0063); null when it changed none.</summary>
+        public RackBomItemsWrite BomItems { get; init; }
     }
 
     /// <summary>
@@ -33,6 +37,9 @@ namespace RackCad.Application.VentanaRackCad
     public sealed record CantileverDesignRead(long RequestId, string RackId, bool Opens, string Kind, string Name, string DesignJson, string Reason,
         RackPropertiesRead Properties = null)
     {
+        /// <summary>The variables of the drawing, as they were read with the line (I-74 Lote 20); null when nobody read them.</summary>
+        public ProjectVariablesReadResult Variables { get; init; }
+
         public static CantileverDesignRead Refused(long requestId, string rackId, string kind, string name, string reason)
             => new CantileverDesignRead(requestId, rackId, false, kind, name, null, reason);
 

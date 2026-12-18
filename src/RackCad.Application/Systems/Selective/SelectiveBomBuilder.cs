@@ -102,6 +102,14 @@ namespace RackCad.Application.Systems.Selective
 
         // ---- Safety accessories: one component per element (the bota itself IS the component), counted from the drawing ----
 
+        /// <summary>A safety element no view draws: its quantity is the one written by hand (a guide, a forklift guard, one the catalogue lost).</summary>
+        internal static bool IsCountedByHand(SafetyElementCatalogEntry element)
+            => element == null || !new[]
+            {
+                SelectiveSafetyPlacement.BotaType, SelectiveSafetyPlacement.LateralType, SelectiveSafetyPlacement.TopeType, SelectiveSafetyPlacement.ParrillaType,
+                SelectiveSafetyDefaults.DesviadorType,
+            }.Any(type => SelectiveSafetyDefaults.IsType(element.Type, type));
+
         private static void AddSafetyComponents(List<BomComponent> components, SelectiveRackSystem system, RackCatalog catalog)
         {
             if (system.SafetySelections == null || system.SafetySelections.Count == 0)
@@ -158,12 +166,9 @@ namespace RackCad.Application.Systems.Selective
 
                 // A DRAWABLE element (bota/lateral) is counted ONLY from the drawing — 0 if it draws nothing (e.g. a bota
                 // fully replaced by laterales). The manual quantity is the fallback ONLY for elements with no draw rule yet.
-                var drawable = element != null
-                    && (SelectiveSafetyDefaults.IsType(element.Type, SelectiveSafetyPlacement.BotaType)
-                        || SelectiveSafetyDefaults.IsType(element.Type, SelectiveSafetyPlacement.LateralType));
-                var quantity = drawable
-                    ? (drawn.TryGetValue(selection.ElementId, out var drawnCount) ? drawnCount : 0)
-                    : selection.Quantity;
+                var quantity = IsCountedByHand(element)
+                    ? selection.Quantity
+                    : (drawn.TryGetValue(selection.ElementId, out var drawnCount) ? drawnCount : 0);
                 if (quantity <= 0)
                 {
                     continue;
@@ -461,6 +466,24 @@ namespace RackCad.Application.Systems.Selective
                 cabecera,
                 fondo == 0 ? SelectivePostGeometry.PostExtensionAt(system, post, back: false) : 0.0,
                 fondo == fondoCount - 1 ? SelectivePostGeometry.PostExtensionAt(system, post, back: true) : 0.0);
+
+        /// <summary>
+        /// Why a cabecera of a structural rack cannot be produced (its celosía does not fit on a post that low); null when they all can, and always
+        /// in a formed rack. Asked over the cabeceras that are drawn and counted, so it is the reason they would give (I-74 Lote 18).
+        /// </summary>
+        internal static string CabeceraBlockReason(SelectiveRackSystem system, RackCatalog catalog)
+        {
+            if (system == null || !HeaderConstructionRules.For(system.HeaderConstruction).IsStructural) return null;
+            try
+            {
+                foreach (var _ in EnumerateCabeceras(system, catalog)) { }
+                return null;
+            }
+            catch (Shared.RackOutputBlockedException ex)
+            {
+                return ex.Message;
+            }
+        }
 
         /// <summary>Every cabecera (frame) in the system: per fondo, one per frame position (custom on fondo 0, else a
         /// standard frame at that fondo's height/depth) plus one per medio-frente tramo boundary. Mirrors the planta.</summary>

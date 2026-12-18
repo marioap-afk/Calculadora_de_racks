@@ -153,6 +153,8 @@ namespace RackCad.UI.VentanaRackCad
                 if ((sender as FrameworkElement)?.DataContext is SystemLevelRow row) _viewModel.Systems.RemoveLevel(row.Index);
             });
 
+        private void OnLinkedFieldFailed(object sender, Exception ex) => _viewModel.Systems.FailLink(ex);
+
         // Enter writes the value of a box of a level (as leaving it does).
         private void OnSystemFieldKeyDown(object sender, KeyEventArgs e) => Contained(() =>
         {

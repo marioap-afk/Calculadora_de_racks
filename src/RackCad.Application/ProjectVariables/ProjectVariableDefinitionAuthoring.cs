@@ -50,6 +50,13 @@ namespace RackCad.Application.ProjectVariables
                 return false;
             }
 
+            // RACKVARIABLES writes lengths and numbers, so a condition has no place there (I-74 Lote 22, ADR-0067 §5).
+            if (ExpressionResultKinds.TryOf(bound.Expression, context.Symbols, out var kind) && kind == ExpressionResultKind.Condition)
+            {
+                error = ProjectVariableDiagnosticText.OtherKind(ExpressionResultKind.Number, source);
+                return false;
+            }
+
             definition = VariableDefinition.Expression(bound.Expression);
             return true;
         }

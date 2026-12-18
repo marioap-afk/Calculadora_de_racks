@@ -16,6 +16,11 @@
                 <ResourceDictionary Source="/RackCad.UI;component/Themes/AppStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="FlagToVisibility" />
+            <!-- I-74 Lote 23 (ADR-0068): the field of the variable of a list or a box, under it: «Variable…» of the list, or its button.
+                 Collapsed while nothing of it is in sight, so that no control is made for it. -->
+            <DataTemplate x:Key="VariableUnder" DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Margin="0,4,0,0" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
             <Style x:Key="OptionalText" TargetType="TextBlock">
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Style.Triggers>
@@ -78,11 +83,20 @@
                     <ComboBox Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
                               SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
                               AutomationProperties.Name="{Binding Label}" />
+                    <ContentControl Content="{Binding Variable}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                    Visibility="{Binding Variable.InSight, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}" />
                     <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" Margin="0,2,0,0"
                                Foreground="{DynamicResource ShellStatusErrorBrush}" />
                     <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" Margin="0,2,0,0"
                                Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                 </StackPanel>
+            </DataTemplate>
+            <!-- I-74 Lote 20 (ADR-0064): a field may be one that a variable governs: the control the rest of the systems have. -->
+            <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                <ContentControl Content="{Binding Linked}" Focusable="False" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Width="230" Margin="0,0,14,10" Failed="OnLinkedFieldFailed" />
             </DataTemplate>
             <!-- One value of «Calculado»: the value keeps a gap from its label and a manual one says so (dolor 7). -->
             <DataTemplate DataType="{x:Type local:CamaCalcItem}">

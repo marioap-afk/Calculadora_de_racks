@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
@@ -32,9 +33,11 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isCopy;
 
         /// <summary>A new cabecera of «Nuevo» (T7 cab): «Insertar en el dibujo…» hands the editor to the window, which inserts it.</summary>
-        public static CabeceraEditorViewModel ForNewRack(CabeceraDraftEditor editor, string rackId, Action<CabeceraEditorViewModel> update)
+        /// <param name="linked">The variables of the drawing for each linkable field (I-74 Lote 20); null when nobody read them.</param>
+        public static CabeceraEditorViewModel ForNewRack(CabeceraDraftEditor editor, string rackId, Action<CabeceraEditorViewModel> update,
+            IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> linked = null)
         {
-            var viewModel = new CabeceraEditorViewModel(editor, null, update, false, rackId) { _isNewRack = true };
+            var viewModel = new CabeceraEditorViewModel(editor, null, update, false, rackId, linked) { _isNewRack = true };
             viewModel.Rebuild();
             return viewModel;
         }
@@ -62,12 +65,16 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ «Duplicar» (the rule of the other drafts)
 
-        /// <summary>The copy of «Duplicar» takes the frame of its original as an edit over the base of its original: «Modificado» exactly when it differs.</summary>
-        internal bool TakeDesignAsEdit(RackFrameConfiguration design)
+        /// <summary>
+        /// The copy of «Duplicar» takes the frame of its original as an edit over the base of its original: «Modificado» exactly when it differs.
+        /// Not <paramref name="isCopy"/>: the links of a design of the library, over its numbers (I-74 Lote 20, ADR-0057).
+        /// </summary>
+        internal bool TakeDesignAsEdit(RackFrameConfiguration design, bool isCopy = true, IReadOnlyDictionary<PropertyId, string> variables = null)
         {
             if (design == null || !CanEdit || IsEmbedded) return false;
-            _editor.TakeAsEdit(design);
-            _isCopy = true; // T6 ui: its «Descartar» goes back to how its original opened, and its text says so
+            _editor.TakeAsEdit(design, variables);
+            _sidesTogether = _editor.SidesAreEqual;
+            _isCopy = isCopy; // T6 ui: its «Descartar» goes back to how its original opened, and its text says so
             CleanSelection(resetToFirst: true);
             Rebuild();
             return true;
@@ -186,6 +193,7 @@ namespace RackCad.UI.VentanaRackCad
                 var other = _otherRequestText?.Invoke() ?? string.Empty;
                 if (!string.IsNullOrEmpty(other)) return other;
                 if (_drawingChange?.IsChanged == true) return _drawingChange.InsertBlockedText; // T6 st: it would write the cabecera over the drawing
+                if (LinkPendingText is { } pending) return pending; // I-74 Lote 20
                 if (_isNewRack && PropertiesBlockUpdate) return PropertiesTab.BlockedText; // VA-S9: «Insertar en el dibujo…» writes them
                 if (_outputBlocked != null) return _outputBlocked; // I-72: a structural cabecera that does not resolve is drawn in no view
                 return string.Empty;
@@ -308,6 +316,7 @@ namespace RackCad.UI.VentanaRackCad
         private void RaiseNewRack()
         {
             OnPropertyChanged(nameof(IsNewRack));
+            OnPropertyChanged(nameof(OffersReopen));
             OnPropertyChanged(nameof(InsertViewLabel));
             OnPropertyChanged(nameof(InsertViewToolTip));
             OnPropertyChanged(nameof(CanInsertView));

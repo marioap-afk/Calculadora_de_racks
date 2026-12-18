@@ -174,7 +174,7 @@ namespace RackCad.Plugin
                 var blocked = new List<KeyValuePair<string, string>>();
                 foreach (var rack in approved)
                 {
-                    var reason = rack.Handler.OutputBlockedReason(rack.Embed, catalog);
+                    var reason = rack.Handler.OutputBlockedReason(rack.Embed, catalog, projectVariables); // I-74 Lote 07: as drawn
                     if (!string.IsNullOrWhiteSpace(reason))
                     {
                         blocked.Add(new KeyValuePair<string, string>(rack.Embed.Name, reason));
@@ -203,6 +203,16 @@ namespace RackCad.Plugin
                         // total without this rack would look complete and be wrong.
                         editor.WriteMessage("\n" + RackBomOutputGate.DescribeBrokenProjectVariableReference(
                             result.RackName, result.PropertyId, result.VariableId, result.Error));
+                        return;
+                    }
+
+                    if (result.Outcome == BomBuildOutcome.ItemNotComputable)
+                    {
+                        // I-77 (ADR-0063 §5): la cantidad de una partida calculada no se puede calcular. Nunca se cuenta como cero.
+                        editor.WriteMessage("\n" + RackBomOutputGate.DescribeBlocked(new[]
+                        {
+                            new KeyValuePair<string, string>(result.RackName, result.Error),
+                        }));
                         return;
                     }
 

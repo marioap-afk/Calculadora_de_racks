@@ -18,13 +18,29 @@ namespace RackCad.Application.ProjectVariables
         Domain,
         Syntax,
         Evaluation,
+
+        /// <summary>A choice takes only the name of a variable of its list, never a formula or a number (I-74 Lote 07, ADR-0059).</summary>
+        OnlyAVariable,
+
+        /// <summary>
+        /// The name alone of a variable of the other numeric type: a length where a number is asked, or the reverse (I-74 Lote 08, ADR-0060
+        /// §2). In a formula the two combine.
+        /// </summary>
+        OtherType,
+
+        /// <summary>The formula of a yes/no gives a number, or the one of a number gives Sí or No (I-74 Lote 22, ADR-0067 §5).</summary>
+        OtherResultKind,
+
+        /// <summary>The formula mixes numbers and conditions, or writes a condition or a function wrong (I-74 Lote 22, ADR-0067 §3).</summary>
+        Condition,
     }
 
     public sealed class LinkedPropertyEditDiagnostic
     {
-        internal LinkedPropertyEditDiagnostic(LinkedPropertyEditDiagnosticCode code)
+        internal LinkedPropertyEditDiagnostic(LinkedPropertyEditDiagnosticCode code, string words = null)
             : this(code, null, null)
         {
+            Words = words;
         }
 
         internal LinkedPropertyEditDiagnostic(
@@ -43,23 +59,43 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The original G7 result; diagnostics and root causes are never reconstructed from text.</summary>
         public RegistrySymbolResult RegistryResult { get; }
+
+        /// <summary>
+        /// What to write instead, with the piece of the formula that does not fit, in the words of the page «Variables»; null for a finding each
+        /// field says in its own words.
+        /// </summary>
+        public string Words { get; }
     }
 
     /// <summary>
     /// One coherent authoring pipeline for linked properties: parse, bind, canonicalize, evaluate and validate the
     /// property domain. The UI only supplies text and renders this result.
+    ///
+    /// <para>
+    /// The domain is data (I-74 Lote 02, Proposal V3 §§2, 4.4): built from an accredited authoring context, it is the domain of the
+    /// property that context was accredited for (<see cref="LinkedPropertyAuthoringContext.Domain"/>); built from options, the domain
+    /// those options carry when they come out of an accreditation (<see cref="LinkedPropertyOption.AccreditedDomainOf"/>: the list of
+    /// an accreditation carries it even when it is empty), and otherwise <see cref="LinkedPropertyDomain.Positive"/>, the behaviour every
+    /// linked editor had before the domain was data.
+    /// </para>
     /// </summary>
     internal sealed class LinkedPropertyExpressionAuthoring
     {
         private readonly IReadOnlyList<LinkedPropertyOption> _options;
+        private readonly LinkedPropertyDomain _domain;
         private readonly ExpressionContext _context;
         private readonly IReadOnlyDictionary<SymbolId, double> _values;
         private readonly HashSet<SymbolId> _failed;
         private readonly IReadOnlyDictionary<SymbolId, RegistrySymbolResult> _failedResults;
 
+        // I-74 Lote 08 (ADR-0060 §2): the type the property asks of a direct reference, and the type of each variable; empty when unknown.
+        private readonly VariableType? _type;
+        private readonly Dictionary<SymbolId, VariableType> _types = new Dictionary<SymbolId, VariableType>();
+
         internal LinkedPropertyExpressionAuthoring(IReadOnlyList<LinkedPropertyOption> options)
         {
             _options = options ?? Array.Empty<LinkedPropertyOption>();
+            _domain = LinkedPropertyOption.AccreditedDomainOf(_options) ?? LinkedPropertyDomain.Positive;
             var entries = new List<SymbolEntry>();
             var values = new Dictionary<SymbolId, double>();
             _failed = new HashSet<SymbolId>();
@@ -71,7 +107,8 @@ namespace RackCad.Application.ProjectVariables
                     id,
                     SymbolScope.Project,
                     option.Name ?? string.Empty,
-                    SymbolDefinition.FromLiteral(option.LiteralValue)));
+                    SymbolDefinition.FromLiteral(option.LiteralValue),
+                    VariableTypes.ResultKindOf(option.VariableType)));
                 values.Add(id, option.LiteralValue);
             }
 
@@ -86,6 +123,8 @@ namespace RackCad.Application.ProjectVariables
             if (authoringContext == null) throw new ArgumentNullException(nameof(authoringContext));
 
             _options = Array.Empty<LinkedPropertyOption>();
+            _domain = authoringContext.Domain;
+            _type = authoringContext.VariableType;
             _context = authoringContext.ExpressionContext;
             var values = new Dictionary<SymbolId, double>();
             _failed = new HashSet<SymbolId>();
@@ -93,6 +132,7 @@ namespace RackCad.Application.ProjectVariables
             foreach (var symbol in authoringContext.Symbols)
             {
                 var id = SymbolId.ProjectVariable(symbol.VariableId.Value);
+                _types[id] = symbol.VariableType;
                 if (symbol.Evaluation.Succeeded)
                 {
                     values.Add(id, symbol.Evaluation.Value);
@@ -110,6 +150,9 @@ namespace RackCad.Application.ProjectVariables
 
         internal SymbolTable Symbols => _context.Symbols;
 
+        /// <summary>The domain every value this authoring produces must satisfy (<see cref="LinkedPropertyDomains.Accepts"/>).</summary>
+        internal LinkedPropertyDomain Domain => _domain;
+
         internal LinkedPropertyAuthoringResult Run(string text)
         {
             var source = (text ?? string.Empty).TrimStart();
@@ -121,16 +164,37 @@ namespace RackCad.Application.ProjectVariables
             var parsed = ExpressionParser.Parse(source);
             if (!parsed.Succeeded)
             {
-                return LinkedPropertyAuthoringResult.Failure(parsed.Diagnostics.Select(Map));
+                return LinkedPropertyAuthoringResult.Failure(parsed.Diagnostics.Select(found => Map(found, source)));
             }
 
             var bound = ExpressionBinder.Bind(parsed.Syntax, _context, SymbolScope.Rack);
             if (!bound.Succeeded)
             {
-                return LinkedPropertyAuthoringResult.Failure(bound.Diagnostics.Select(Map));
+                return LinkedPropertyAuthoringResult.Failure(bound.Diagnostics.Select(found => Map(found, source)));
             }
 
             var expression = bound.Expression;
+            var shape = CanonicalShape.Classify(expression);
+
+            // A choice is governed by a variable of its list by its name, and by nothing else (ADR-0059 §4).
+            if (_domain == LinkedPropertyDomain.Choice && shape.Kind != CanonicalShapeKind.DirectReference)
+            {
+                return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.OnlyAVariable);
+            }
+
+            // A yes/no takes a condition and the others a number (ADR-0067 §5), also when what is written is only the name of a variable.
+            if (LinkedPropertyDomains.ResultKindOf(_domain) is { } wanted && !ExpressionResultKinds.Gives(expression, _context.Symbols, wanted))
+            {
+                return LinkedPropertyAuthoringResult.Failure(new LinkedPropertyEditDiagnostic(
+                    LinkedPropertyEditDiagnosticCode.OtherResultKind, ProjectVariableDiagnosticText.OtherKind(wanted, source)));
+            }
+
+            // The name alone of a variable asks for the type of the property; in a formula a length and a number combine (ADR-0060 §2).
+            if (_type.HasValue && shape.Kind == CanonicalShapeKind.DirectReference && _types.TryGetValue(shape.Reference, out var named) && named != _type.Value)
+            {
+                return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.OtherType);
+            }
+
             var failedDependency = BoundExpressionDependencies.DirectDependencies(expression)
                 .FirstOrDefault(id => _failed.Contains(id));
             if (failedDependency != null)
@@ -147,17 +211,17 @@ namespace RackCad.Application.ProjectVariables
             var evaluated = ExpressionEvaluator.Evaluate(expression, _context, _values);
             if (!evaluated.Succeeded)
             {
-                return LinkedPropertyAuthoringResult.Failure(evaluated.Diagnostics.Select(Map));
+                return LinkedPropertyAuthoringResult.Failure(evaluated.Diagnostics.Select(found => Map(found, null)));
             }
 
-            // Every currently linked editor in RackCad edits a positive length. Keep this boundary check here so a
-            // semantically valid expression cannot bypass the same domain the literal path must ultimately satisfy.
-            if (evaluated.Value <= 0.0)
+            // The domain of the property (I-74 Lote 02, V3 §4.4). Keep this boundary check here so a semantically valid
+            // expression cannot bypass the same domain the literal path must ultimately satisfy.
+            if (!LinkedPropertyDomains.Accepts(_domain, evaluated.Value))
             {
                 return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.Domain);
             }
 
-            return LinkedPropertyAuthoringResult.Success(expression, evaluated.Value, CanonicalShape.Classify(expression));
+            return LinkedPropertyAuthoringResult.Success(expression, evaluated.Value, shape);
         }
 
         internal string Format(BoundExpression expression) => ExpressionFormatter.Format(expression, _context.Symbols);
@@ -172,7 +236,7 @@ namespace RackCad.Application.ProjectVariables
             }
 
             var evaluated = ExpressionEvaluator.Evaluate(expression, _context, _values);
-            if (!evaluated.Succeeded || evaluated.Value <= 0.0)
+            if (!evaluated.Succeeded || !LinkedPropertyDomains.Accepts(_domain, evaluated.Value))
             {
                 return false;
             }
@@ -181,9 +245,14 @@ namespace RackCad.Application.ProjectVariables
             return true;
         }
 
-        private static LinkedPropertyEditDiagnosticCode Map(ExpressionDiagnostic diagnostic)
+        private static LinkedPropertyEditDiagnostic Map(ExpressionDiagnostic diagnostic, string source)
+            => CodeOf(diagnostic.Code) is var code && (code == LinkedPropertyEditDiagnosticCode.Condition || diagnostic.Code == ExpressionDiagnosticCode.AmbiguousDecimalComma)
+                ? new LinkedPropertyEditDiagnostic(code, ProjectVariableDiagnosticText.Describe(new[] { diagnostic.Code }, source, new[] { diagnostic.Span }))
+                : new LinkedPropertyEditDiagnostic(code);
+
+        private static LinkedPropertyEditDiagnosticCode CodeOf(ExpressionDiagnosticCode code)
         {
-            switch (diagnostic.Code)
+            switch (code)
             {
                 case ExpressionDiagnosticCode.UnknownSymbol: return LinkedPropertyEditDiagnosticCode.UnknownSymbol;
                 case ExpressionDiagnosticCode.AmbiguousName: return LinkedPropertyEditDiagnosticCode.AmbiguousName;
@@ -194,6 +263,15 @@ namespace RackCad.Application.ProjectVariables
                 case ExpressionDiagnosticCode.DivisionByZero:
                 case ExpressionDiagnosticCode.NonFiniteResult:
                     return LinkedPropertyEditDiagnosticCode.Evaluation;
+                case ExpressionDiagnosticCode.ChainedComparison:
+                case ExpressionDiagnosticCode.ConditionNeededByIf:
+                case ExpressionDiagnosticCode.ConditionNeeded:
+                case ExpressionDiagnosticCode.NumberNeeded:
+                case ExpressionDiagnosticCode.NumberNeededByComparison:
+                case ExpressionDiagnosticCode.BranchesOfDifferentKind:
+                case ExpressionDiagnosticCode.UnknownFunction:
+                case ExpressionDiagnosticCode.InvalidArguments:
+                    return LinkedPropertyEditDiagnosticCode.Condition;
                 default:
                     return LinkedPropertyEditDiagnosticCode.Syntax;
             }
@@ -224,21 +302,16 @@ namespace RackCad.Application.ProjectVariables
             => new LinkedPropertyAuthoringResult(expression, value, shape, Array.Empty<LinkedPropertyEditDiagnostic>());
 
         internal static LinkedPropertyAuthoringResult Failure(LinkedPropertyEditDiagnosticCode code)
-            => Failure(new[] { code });
+            => Failure(new LinkedPropertyEditDiagnostic(code));
 
         internal static LinkedPropertyAuthoringResult Failure(LinkedPropertyEditDiagnostic diagnostic)
-            => new LinkedPropertyAuthoringResult(
-                null,
-                0.0,
-                null,
-                new ReadOnlyCollection<LinkedPropertyEditDiagnostic>(new[] { diagnostic }));
+            => Failure(new[] { diagnostic });
 
-        internal static LinkedPropertyAuthoringResult Failure(IEnumerable<LinkedPropertyEditDiagnosticCode> codes)
+        internal static LinkedPropertyAuthoringResult Failure(IEnumerable<LinkedPropertyEditDiagnostic> diagnostics)
             => new LinkedPropertyAuthoringResult(
                 null,
                 0.0,
                 null,
-                new ReadOnlyCollection<LinkedPropertyEditDiagnostic>(
-                    codes.Select(code => new LinkedPropertyEditDiagnostic(code)).ToArray()));
+                new ReadOnlyCollection<LinkedPropertyEditDiagnostic>(diagnostics.ToArray()));
     }
 }

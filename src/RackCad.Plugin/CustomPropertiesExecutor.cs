@@ -195,7 +195,7 @@ namespace RackCad.Plugin
         /// guard, serializes and writes, and confirms once. Any refusal leaves without confirming.
         /// </summary>
         internal static CustomPropertiesProjectExecution ExecuteProjectDraft(
-            Document document, string fingerprint, IReadOnlyList<CustomPropertyDraftEntry> entries)
+            Document document, string fingerprint, IReadOnlyList<CustomPropertyDraftEntry> entries, PropertyTexts texts)
         {
             if (document == null)
             {
@@ -225,7 +225,7 @@ namespace RackCad.Plugin
                     return CustomPropertiesProjectExecution.NotWritten(fresh.Outcome, CustomPropertiesRejection.NotWritable, CustomPropertiesBatch.ChangedSinceReadText);
                 }
 
-                var applied = CustomPropertiesBatch.Apply(fresh, entries);
+                var applied = CustomPropertiesBatch.Apply(fresh, entries, texts); // I-74 Lote 19: with the texts the plan was made with
 
                 if (!applied.Succeeded)
                 {
@@ -349,13 +349,15 @@ namespace RackCad.Plugin
         /// <summary>
         /// The whole draft of the tab «Propiedades» of an editor of the RackCad window (I-64 A-14, cuarta tanda, va; VA-07, VA-08), on the
         /// rack as it is NOW: the same shape as <see cref="ExecuteRack"/>, with the batch of Application (<see cref="CustomPropertiesCommit.ForRackDraft"/>).
+        /// A linked property is written with the text of <paramref name="texts"/>, which the command gives (I-74 Lote 19, ADR-0065).
         /// </summary>
         internal static CustomPropertiesCommitResult ExecuteRackDraft(
             Document document,
             RackCustomPropertiesSelection selection,
             string fingerprint,
             IReadOnlyList<CustomPropertyDraftEntry> entries,
-            string unifiedFrom)
+            string unifiedFrom,
+            PropertyTexts texts)
         {
             if (document == null)
             {
@@ -368,7 +370,7 @@ namespace RackCad.Plugin
             using (var transaction = database.TransactionManager.StartTransaction())
             {
                 var fresh = ScanProjection(transaction, database, out var definitions);
-                var result = CustomPropertiesCommit.ForRackDraft(fresh, selection, IsKnownKind, fingerprint, entries, unifiedFrom);
+                var result = CustomPropertiesCommit.ForRackDraft(fresh, selection, IsKnownKind, fingerprint, entries, unifiedFrom, texts);
 
                 if (!result.IsPlanned)
                 {

@@ -31,6 +31,14 @@ namespace RackCad.Application.Systems.Selective
             + "en uno estructural el peralte lo da el poste seleccionado.";
 
         /// <summary>
+        /// The same rule for the post itself (I-74 Lote 07, ADR-0059): in a structural rack the post gives the peralte, so a variable of posts
+        /// would change both at once.
+        /// </summary>
+        public const string PostRefusalText =
+            "El poste está vinculado y el rack es estructural: solo un rack de poste formado admite ese vínculo, porque "
+            + "en uno estructural del poste sale el peralte.";
+
+        /// <summary>
         /// Why <paramref name="document"/> is not compatible with the rule, or null when it is: incompatible exactly when its
         /// construction is the structural bolted one (absent counts as formed) and it carries an entry of
         /// <see cref="ProjectPropertyIds.SelectivePostPeralte"/>.
@@ -42,10 +50,22 @@ namespace RackCad.Application.Systems.Selective
                 throw new ArgumentNullException(nameof(document));
             }
 
-            // An absent construction is formed (ADR-0054): only a present one can be structural.
-            var structural = document.HeaderConstruction is FrameConstruction construction && HeaderConstructionRules.For(construction).IsStructural;
-            return Refuse(structural, document.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte));
+            return Refusal(document, document.HeaderConstruction);
         }
+
+        /// <summary>The same for a document whose cabeceras are of <paramref name="construction"/>, the one a variable gives (I-74 Lote 18).</summary>
+        internal static string Refusal(SelectivePalletDesignDocument document, FrameConstruction? construction)
+        {
+            // An absent construction is formed (ADR-0054): only a present one can be structural.
+            var structural = construction.HasValue && HeaderConstructionRules.For(construction.Value).IsStructural;
+            return Refuse(structural, document.HasBindingEntry(ProjectPropertyIds.SelectivePostPeralte))
+                   ?? (structural && document.HasBindingEntry(SelectiveChoiceProperties.Post) ? PostRefusalText : null);
+        }
+
+        /// <summary>The same rule for a draft, with the post linked too (I-74 Lote 07).</summary>
+        public static string Refusal(FrameConstruction construction, bool peralteLinked, bool postLinked)
+            => Refusal(construction, peralteLinked)
+               ?? (postLinked && HeaderConstructionRules.For(construction).IsStructural ? PostRefusalText : null);
 
         /// <summary>
         /// The same rule for a draft, which holds the construction and whether the post peralte is linked instead of a document.

@@ -291,6 +291,7 @@ namespace RackCad.Tests
                 "Envelope $.SchemaVersion fila=$.SchemaVersion dueno=Envelope",
                 "Envelope $.Section fila=$.Section dueno=Envelope",
                 "Envelope $.View fila=$.View dueno=Envelope",
+                "Project $.BomItems fila=$.BomItems dueno=Envelope", // I-77-L02 (ADR-0063): the calculated items of the BOM, outside the pilot
                 "Project $.Cantilever fila=$.Cantilever dueno=Envelope",
                 "Project $.DynamicSystem fila=$.DynamicSystem dueno=Envelope",
                 "Project $.FlowBed fila=$.FlowBed dueno=Envelope",
@@ -306,12 +307,14 @@ namespace RackCad.Tests
                 "Payload $.DefensePieceId fila=$.DefensePieceId dueno=Editor",
                 "Payload $.Fronts fila=$.Fronts dueno=Editor",
                 "Payload $.LegacyHighEndBeamPeralte fila=$.LegacyHighEndBeamPeralte dueno=Editor",
+                "Payload $.PropertyValues fila=$.PropertyValues dueno=Envelope", // I-74 Lote 17 (ADR-0064): the links, outside the pilot
                 "Payload $.RearTopeOffCells fila=$.RearTopeOffCells dueno=Editor",
                 "Payload $.RearTopePieceId fila=$.RearTopePieceId dueno=Editor",
                 "Payload $.RearTopeSaque fila=$.RearTopeSaque dueno=Editor",
                 "Payload $.SchemaVersion fila=$.SchemaVersion dueno=Envelope",
                 "Payload $.SideB fila=$.SideB dueno=Editor",
                 "Payload $.Structure fila=$.Structure dueno=Editor",
+                "Payload $.TemplateFormulas fila=$.TemplateFormulas dueno=Envelope",
             });
 
             Assert.Equal(expected, log);

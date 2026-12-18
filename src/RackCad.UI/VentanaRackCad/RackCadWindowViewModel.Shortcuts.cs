@@ -22,6 +22,9 @@ namespace RackCad.UI.VentanaRackCad
         // The rack whose tab «Propiedades» is shown when the read of its «Editar aquí», asked by RACKPROPIEDADES, answers.
         private (SessionId Session, string RackId)? _propertiesAsked;
 
+        // The draft RACKCABECERA asked for, while its read of the variables runs inside the command (I-74 Lote 20).
+        private DraftWait _cabeceraAsked;
+
         // A command asks the window (correction 4 of the review): the presentation of the pages reads nothing on its own meanwhile.
         private bool _shortcutAsking;
 
@@ -55,6 +58,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 ask.Taken = true;
                 _propertiesAsked = null;
+                _cabeceraAsked = null;
                 if (ask.Target == RackCadShortcutTarget.RackProperties) ShowRackPropertiesByShortcut(ask);
                 else if (ask.Target == RackCadShortcutTarget.NewCabecera) StartNewCabeceraByShortcut(ask); // T7 cab: RACKCABECERA and RCB
                 else if (ask.Target == RackCadShortcutTarget.StructuralSection) ShowStructuralSectionByShortcut(ask); // T7 per: RACKSECCION
@@ -71,6 +75,11 @@ namespace RackCad.UI.VentanaRackCad
                 if (ask.Target == RackCadShortcutTarget.ProjectProperties)
                 {
                     if (VariablesPage is VariablesPageViewModel page) page.SelectedTab = ProjectPropertiesTabIndex;
+                }
+                else if (ask.Target == RackCadShortcutTarget.NewCabecera && _cabeceraAsked is { } wait)
+                {
+                    _cabeceraAsked = null;
+                    if (wait.Opening != null) SayNewCabecera(ask, wait.Opening);
                 }
                 else if (ask.Target == RackCadShortcutTarget.RackProperties && _propertiesAsked is { } asked)
                 {
@@ -150,10 +159,17 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // T7 cab (the Owner on 2026-11-27: «Abren la ventana»): RACKCABECERA and RCB, «Nuevo» › «Cabecera en esta ventana» as a click on it: a
-        // new draft with the defaults of the classic configurator (nothing to read). What the window said goes to the command line.
+        // new draft with the defaults of the classic configurator. What the window said goes to the command line; when the draft waits for the
+        // variables (I-74 Lote 20), whose read runs inside the command too, it is said when the command ends.
         private void StartNewCabeceraByShortcut(RackCadShortcutAsk ask)
         {
             var opening = StartNewCabecera();
+            if (opening.IsWaiting) _cabeceraAsked = _draftWait;
+            else SayNewCabecera(ask, opening);
+        }
+
+        private static void SayNewCabecera(RackCadShortcutAsk ask, RackCadDraftOpening opening)
+        {
             ask.Said = opening.Opened && opening.Draft != null ? RackCadShortcutRules.NewCabeceraText(opening.Draft.Label) : opening.Reason;
         }
 

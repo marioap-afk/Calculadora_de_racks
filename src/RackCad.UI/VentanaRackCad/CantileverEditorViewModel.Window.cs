@@ -15,7 +15,7 @@ namespace RackCad.UI.VentanaRackCad
     /// </summary>
     public sealed partial class CantileverEditorViewModel
     {
-        public const int PropertiesTabIndex = 4;
+        public const int PropertiesTabIndex = 5;
 
         private Action<CantileverEditorViewModel, IReadOnlyList<RackViewAddress>> _insertViews;
         private Action<CantileverEditorViewModel, IReadOnlyList<RackViewAddress>> _insertNew;
@@ -98,7 +98,9 @@ namespace RackCad.UI.VentanaRackCad
                 var drawing = OtherDrawingBlockedText;
                 if (drawing.Length > 0) return drawing;
                 if (SegmentsPending) return "Aplica o descarta antes la secuencia.";
+                if (LinkPendingText is { } pending) return pending; // I-74 Lote 20
                 if (!_draft.IsResolved) return "La línea no se resuelve: completa antes lo que falta.";
+                if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02: every view carries the items with the design
                 if (_isNewRack && PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T6 pr: «Insertar en el dibujo…» writes them (VA-S9)
                 if (_drawingChange?.IsChanged == true) return _drawingChange.InsertBlockedText; // T6 st: it would write the draft over the drawing
                 return string.Empty;
@@ -256,6 +258,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (_saveToLibrary == null) return "Aquí no se puede guardar en la biblioteca.";
                 if (SegmentsPending) return "Aplica o descarta antes la secuencia.";
+                if (LinkPendingText is { } pending) return pending; // I-74 Lote 20
                 if (!_draft.IsResolved) return "Corrige los datos: no se puede guardar una línea que no se resolvió.";
                 return string.Empty;
             }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
@@ -194,7 +195,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (written.Written)
                 {
                     var marked = (written.RedrawnRackIds ?? Array.Empty<string>())
-                        .Select(rack => MarkRedrawnByTemplates(request.Session, rack)).Where(name => name != null).ToList();
+                        .Select(rack => MarkRedrawn(request.Session, rack)).Where(name => name != null).ToList();
                     if (marked.Count > 0)
                     {
                         page.Say(page.Message + " El editor de " + string.Join(", ", marked)
@@ -210,12 +211,12 @@ namespace RackCad.UI.VentanaRackCad
             });
         }
 
-        // A rack the page redrew whose editor, opened and not touched, shows what there was before: it says so and offers to read it again.
-        // Its name; null when no editor of the window has it like that.
-        private string MarkRedrawnByTemplates(SessionId session, string rackId)
+        // A rack that a write of «Plantillas» or of «Variables» redrew, whose editor, opened and not touched, shows what there was before: it
+        // says so and offers to read it again. Its name; null when no editor of the window has it like that.
+        private string MarkRedrawn(SessionId session, string rackId)
         {
             var key = (session, rackId);
-            if (MarkRedrawnByVariables(session, rackId)) return SelectiveNameOf(_selectiveDrafts[key]);
+            if (MarkRedrawnSelective(session, rackId)) return SelectiveNameOf(_selectiveDrafts[key]);
             if (_dynamicDrafts.TryGetValue(key, out var dynamic) && !dynamic.Editor.IsNewRack && !dynamic.Editor.IsDirty && !dynamic.Editor.IsWriting)
             {
                 Mark(dynamic.Editor.DrawingChange, key, EditDynamicHere);
@@ -226,6 +227,24 @@ namespace RackCad.UI.VentanaRackCad
             {
                 Mark(pushBack.Editor.DrawingChange, key, EditPushBackHere);
                 return PushBackNameOf(pushBack);
+            }
+
+            if (_cantileverDrafts.TryGetValue(key, out var cantilever) && !cantilever.Editor.IsNewRack && !cantilever.Editor.IsDirty && !cantilever.Editor.IsWriting)
+            {
+                Mark(cantilever.Editor.DrawingChange, key, EditCantileverHere); // I-74 Lote 20: only a write of «Variables» redraws one
+                return CantileverNameOf(cantilever);
+            }
+
+            if (_camaDrafts.TryGetValue(key, out var cama) && !cama.Editor.IsNewRack && !cama.Editor.IsDirty && !cama.Editor.IsWriting)
+            {
+                Mark(cama.Editor.DrawingChange, key, EditCamaHere); // Lote 20 too
+                return CamaNameOf(cama);
+            }
+
+            if (_cabeceraDrafts.TryGetValue(key, out var cabecera) && !cabecera.Editor.IsNewRack && !cabecera.Editor.IsDirty && !cabecera.Editor.IsWriting)
+            {
+                Mark(cabecera.Editor.DrawingChange, key, EditCabeceraHere);
+                return CabeceraNameOf(cabecera);
             }
 
             return null;
@@ -247,6 +266,17 @@ namespace RackCad.UI.VentanaRackCad
             if (templates == null) return;
             _systemsOfDrawing[session] = templates;
             foreach (var pair in _selectiveDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingSystemTemplates(templates);
+        }
+
+        // I-74 Lote 21: a write of «Variables» gives other numbers to the templates that follow them, so the editors take the ones of the read that
+        // comes after it. The ones this window knows and the register does not have (a rack brought them) stay.
+        private void EditorsTakeTemplates(SessionId session, DrawingTemplatesRegister register)
+        {
+            if (_templatesDoor == null || register is not { IsReadable: true }) return;
+            if (_templatesOfDrawing.TryGetValue(session, out var known) && known.Any(template => DrawingCabeceraTemplates.Find(register.Cabeceras, template.Id) is { } now && !DrawingCabeceraTemplates.SameVersion(template, now)))
+                RememberTemplates(session, known.Select(template => DrawingCabeceraTemplates.Find(register.Cabeceras, template.Id) ?? template).ToList());
+            if (_systemsOfDrawing.TryGetValue(session, out var systems) && systems.Any(template => SelectiveSystemTemplates.Find(register.Systems, template.Id) is { } now && !SelectiveSystemTemplates.SameVersion(template, now)))
+                RememberSystemTemplates(session, systems.Select(template => SelectiveSystemTemplates.Find(register.Systems, template.Id) ?? template).ToList());
         }
 
         // What every Dinámico editor of the window gets: the templates known of its drawing (one for all its cabeceras).

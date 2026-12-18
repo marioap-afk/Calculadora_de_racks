@@ -63,6 +63,30 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnNewVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewVariable);
 
+        private void OnNewYesNoVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewYesNoVariable);
+
+        // I-74 Lote 08 (ADR-0060).
+        private void OnNewNumberVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewNumberVariable);
+
+        // I-74 Lote 19 (ADR-0065).
+        private void OnNewTextVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewTextVariable);
+
+        // I-74 Lote 07: «Nueva variable de lista» opens the menu of its lists, under the button.
+        private void OnNewChoiceVariableClick(object sender, RoutedEventArgs e)
+            => Contained(() =>
+            {
+                ChoiceKindsMenu.ItemsSource = _viewModel.ChoiceKinds;
+                ChoiceKindsMenu.PlacementTarget = NewChoiceVariableButton;
+                ChoiceKindsMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                ChoiceKindsMenu.IsOpen = true;
+            });
+
+        private void OnChoiceKindClick(object sender, RoutedEventArgs e)
+            => Contained(() =>
+            {
+                if ((sender as FrameworkElement)?.DataContext is VariableListKind kind) _viewModel.NewChoiceVariable(kind.Type);
+            });
+
         private void OnRowClick(object sender, RoutedEventArgs e)
             => Contained(() => _viewModel.Select((sender as FrameworkElement)?.DataContext as VariableRowItem));
 
@@ -80,7 +104,7 @@ namespace RackCad.UI.VentanaRackCad
             => Contained(() => _viewModel.OpenRack(((sender as FrameworkElement)?.DataContext as VariablesConflictItem)?.RackId));
 
         private void OnConsumerOpenClick(object sender, RoutedEventArgs e)
-            => Contained(() => _viewModel.OpenRack(((sender as FrameworkElement)?.DataContext as VariableConsumerItem)?.RackId));
+            => Contained(() => _viewModel.OpenConsumer((sender as FrameworkElement)?.DataContext as VariableConsumerItem));
 
         private void OnUndoDeleteClick(object sender, RoutedEventArgs e) => Contained(_viewModel.UndoDelete);
 

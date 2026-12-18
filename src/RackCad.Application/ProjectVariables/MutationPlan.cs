@@ -135,7 +135,7 @@ namespace RackCad.Application.ProjectVariables
                         VariableId = VariableId.Value,
                         Name = Name,
                         Type = Type.ToString(),
-                        Definition = ProjectVariableDefinitionDocument.From(Definition),
+                        Definition = ProjectVariableDefinitionDocument.From(Definition, Type),
                     });
                     break;
 
@@ -154,7 +154,10 @@ namespace RackCad.Application.ProjectVariables
 
                     if (toChange != null)
                     {
-                        toChange.Definition = ProjectVariableDefinitionDocument.From(Definition);
+                        // A variable of a list writes the text of its option (I-74 Lote 07, ADR-0059); its type is the stored one.
+                        toChange.Definition = VariableTypes.TryParseToken(toChange.Type, out var storedType)
+                            ? ProjectVariableDefinitionDocument.From(Definition, storedType)
+                            : ProjectVariableDefinitionDocument.From(Definition);
                     }
 
                     break;
@@ -224,12 +227,28 @@ namespace RackCad.Application.ProjectVariables
         private MutationPlan(
             RegistryMutation registryMutation,
             IReadOnlyList<RackMutation> rackMutations,
-            PlanReadSet planReadSet)
+            PlanReadSet planReadSet,
+            IReadOnlyList<LinkedRackMutation> linkedMutations = null,
+            IReadOnlyList<RackPropertiesMutation> propertyMutations = null)
         {
             RegistryMutation = registryMutation;
             RackMutations = rackMutations;
             PlanReadSet = planReadSet;
+            LinkedMutations = linkedMutations ?? Array.Empty<LinkedRackMutation>();
+            PropertyMutations = propertyMutations ?? Array.Empty<RackPropertiesMutation>();
         }
+
+        /// <summary>
+        /// The racks whose custom properties follow a text variable (I-74 Lote 19, ADR-0065). They are not drawn again, so they are not part of
+        /// <see cref="RackCount"/>; a rack can be in both.
+        /// </summary>
+        public IReadOnlyList<RackPropertiesMutation> PropertyMutations { get; }
+
+        /// <summary>The Dinámicos the plan writes (I-74 Lote 15, ADR-0064), beside the racks of the Selectivo in <see cref="RackMutations"/>.</summary>
+        public IReadOnlyList<LinkedRackMutation> LinkedMutations { get; }
+
+        /// <summary>How many racks the plan writes, of every system.</summary>
+        public int RackCount => RackMutations.Count + LinkedMutations.Count;
 
         public RegistryMutation RegistryMutation { get; }
 
@@ -238,7 +257,7 @@ namespace RackCad.Application.ProjectVariables
         public PlanReadSet PlanReadSet { get; }
 
         public bool IsEmpty
-            => RegistryMutation.Kind == RegistryMutationKind.None && RackMutations.Count == 0;
+            => RegistryMutation.Kind == RegistryMutationKind.None && RackCount == 0 && PropertyMutations.Count == 0;
 
         public static MutationPlan Empty { get; } = new MutationPlan(RegistryMutation.None, NoRacks, PlanReadSet.Empty);
 
@@ -248,8 +267,10 @@ namespace RackCad.Application.ProjectVariables
         public static MutationPlan Of(
             RegistryMutation registry,
             IReadOnlyList<RackMutation> racks,
-            PlanReadSet planReadSet)
-            => new MutationPlan(registry ?? RegistryMutation.None, racks ?? NoRacks, planReadSet ?? PlanReadSet.Empty);
+            PlanReadSet planReadSet,
+            IReadOnlyList<LinkedRackMutation> linked = null,
+            IReadOnlyList<RackPropertiesMutation> properties = null)
+            => new MutationPlan(registry ?? RegistryMutation.None, racks ?? NoRacks, planReadSet ?? PlanReadSet.Empty, linked, properties);
     }
 
     /// <summary>
@@ -258,11 +279,12 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     public sealed class VariableConsumerSummary
     {
-        public VariableConsumerSummary(string rackId, string rackName, IReadOnlyList<string> propertyIds)
+        public VariableConsumerSummary(string rackId, string rackName, IReadOnlyList<string> propertyIds, IReadOnlyList<string> formulaPropertyIds = null)
         {
             RackId = rackId;
             RackName = rackName;
             PropertyIds = propertyIds;
+            FormulaPropertyIds = formulaPropertyIds ?? Array.Empty<string>();
         }
 
         public string RackId { get; }
@@ -271,6 +293,27 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The properties of that rack bound to the variable.</summary>
         public IReadOnlyList<string> PropertyIds { get; }
+
+        /// <summary>
+        /// The properties of that rack whose formula reads the variable (smoke of I-74 Lote 04, OV-06 and OV-10). They are not
+        /// <see cref="PropertyIds"/>: «Desvincular todos y eliminar» cannot keep the value of a formula.
+        /// </summary>
+        public IReadOnlyList<string> FormulaPropertyIds { get; }
+
+        /// <summary>
+        /// The custom properties of that rack («Propiedades») linked to the variable, by their name (I-74 Lote 19, ADR-0065): only a variable of
+        /// text has them.
+        /// </summary>
+        public IReadOnlyList<string> CustomProperties { get; init; } = Array.Empty<string>();
+
+        /// <summary>The calculated items of the BOM of that rack whose formula reads the variable, by the name of their piece (I-77, ADR-0063).</summary>
+        public IReadOnlyList<string> BomItems { get; init; } = Array.Empty<string>();
+
+        internal VariableConsumerSummary WithBomItems(IReadOnlyList<string> pieces)
+            => new VariableConsumerSummary(RackId, RackName, PropertyIds, FormulaPropertyIds) { CustomProperties = CustomProperties, BomItems = pieces };
+
+        /// <summary>Whether the rack reads the variable inside a formula: of one of its properties, or of an item of its BOM.</summary>
+        public bool UsesItInAFormula => FormulaPropertyIds.Count > 0 || BomItems.Count > 0;
     }
 
     /// <summary>

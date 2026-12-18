@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Persistence;
@@ -92,6 +93,9 @@ namespace RackCad.UI.Systems.PushBack
         private bool hasValidModel;          // ever produced a valid model (a preview reference exists)
         private bool currentInputsAreValid;  // the CURRENT controls recomputed to a valid model
         private RackProject sourceProject;
+
+        // I-77-L02: what this window says instead of a BOM without the calculated items of the rack; null when it has none.
+        private string bomItemsNotice;
         private readonly IPushBackDraftStatePort draftPort; // WORKSPACE: the only channel to the draft (D-PBT2-05)
         private PushBackEditorComputation lastComputation; // the LAST VALID computation (only replaced on a valid build)
         private PushBackEditableState appliedState; // WORKSPACE: the state last applied to the draft (W0 at the start)
@@ -179,6 +183,7 @@ namespace RackCad.UI.Systems.PushBack
             UpdateCompositeEnabled();                                      // el sitio de LoadExisting
             sourceProject = launch.SourceProject;
             isEditingExisting = true;
+            bomItemsNotice = BomItemsDraft.ClassicBomNotice(sourceProject?.BomItems); // I-77-L02
             session.Identity.Adopt(launch.RackId, editable.Name);
             SyncName();
             lastComputation = null;                                        // nada del LoadNew encadenado llega al borrador
@@ -309,6 +314,7 @@ namespace RackCad.UI.Systems.PushBack
             // I-42: un rack nuevo nace de UN solo sentido, como siempre. El lado B se declara despues, si se quiere.
             var inputs = editable.LoadNewEditor();
             sourceProject = null;
+            bomItemsNotice = null;
             isEditingExisting = false;
             session.Identity.Adopt(null, null);
             SyncName();
@@ -338,6 +344,8 @@ namespace RackCad.UI.Systems.PushBack
             session.Identity.Adopt(null, rackName); // no id -> a fresh GUID is minted on insert
             SyncName();
             LoadFromModel(inputs, rackName);
+            bomItemsNotice = BomItemsDraft.ClassicLibraryNotice(sourceProject?.BomItems); // I-77-L02: it is inserted without them
+            if (bomItemsNotice != null) SetStatus(bomItemsNotice, true);
         }
 
         /// <summary>A system opened from the DWG (RACKEDITAR): keeps its GUID + name, carries the source project, enables
@@ -352,6 +360,7 @@ namespace RackCad.UI.Systems.PushBack
             UpdateCompositeEnabled();
             this.sourceProject = sourceProject;
             isEditingExisting = true;
+            bomItemsNotice = BomItemsDraft.ClassicBomNotice(sourceProject?.BomItems); // I-77-L02
             session.Identity.Adopt(rackId, rackName);
             SyncName();
             LoadFromModel(inputs, rackName);
@@ -3498,6 +3507,13 @@ namespace RackCad.UI.Systems.PushBack
             // I-42 (A3-GATE): el BOM es una salida mas y corre la misma carrera que Insertar/Actualizar.
             if (OutputBlockedAfterRecompute("Corrige los datos: no se puede listar un modelo bloqueado."))
             {
+                return;
+            }
+
+            // I-77-L02: this window does not know the calculated items of the rack, and a BOM without them looks complete.
+            if (bomItemsNotice != null)
+            {
+                SetStatus(bomItemsNotice, true);
                 return;
             }
 

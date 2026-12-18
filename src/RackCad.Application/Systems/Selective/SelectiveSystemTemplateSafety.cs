@@ -85,9 +85,11 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>
         /// Gives the largueros of the design what its templates ask, in the parrilla and the tope of <paramref name="safety"/> (those the rack
         /// chose; a family the rack did not choose is left alone). True when something changed; false, with <paramref name="conflict"/>, when
-        /// two templates disagree (nothing is changed then).
+        /// two templates disagree (nothing is changed then). <paramref name="leave"/>: the largueros left as they are, because a variable
+        /// governs them (I-74 Lote 13).
         /// </summary>
-        public static bool Impose(SelectivePalletDesign design, IList<SelectiveSafetySelection> safety, IEnumerable<SafetyElementCatalogEntry> elements, out string conflict)
+        public static bool Impose(SelectivePalletDesign design, IList<SelectiveSafetySelection> safety, IEnumerable<SafetyElementCatalogEntry> elements, out string conflict,
+            Func<Demand, bool> leave = null)
         {
             var demands = Demands(design);
             conflict = Conflict(demands);
@@ -99,7 +101,7 @@ namespace RackCad.Application.Systems.Selective
                 var selection = SelectiveSafetyFamilies.SelectedOfType(safety, elementList, type);
                 if (selection == null) continue;
                 var off = OffCells(selection, type);
-                foreach (var demand in demands.Where(d => d.Type == type).GroupBy(d => (d.Front, d.Grid)).Select(g => g.First()))
+                foreach (var demand in demands.Where(d => d.Type == type && leave?.Invoke(d) != true).GroupBy(d => (d.Front, d.Grid)).Select(g => g.First()))
                 {
                     var existing = off.Where(c => c != null && c.Frente == demand.Front && c.Level == demand.Grid).ToList();
                     if (demand.On && existing.Count > 0)
