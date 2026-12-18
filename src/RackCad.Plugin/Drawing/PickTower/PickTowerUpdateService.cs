@@ -43,7 +43,7 @@ namespace RackCad.Plugin.Drawing.PickTower
                         var (blockId, embed) = blocks[update.Index];
                         if (update.Erases)
                         {
-                            PickTowerMaterializer.EraseView(transaction, blockId);
+                            stale.UnionWith(PickTowerMaterializer.EraseView(transaction, blockId));
                             continue;
                         }
 

@@ -474,14 +474,18 @@ namespace RackCad.Application.Systems.PickTower
             return HeaderInstanceGrouper.Group(pieces, "TORRE_FRENTE");
         }
 
-        /// <summary>The plan of a level: the headers that stand there and the beams of its beds. The floor leaves out what stands on a tunnel beam.</summary>
+        /// <summary>
+        /// The plan of a level: the headers that stand there and the beams of its beds. The floor, and a level lower than the free height of the
+        /// tunnels, leave out what stands on a tunnel beam.
+        /// </summary>
         public HeaderRunPlan PlanOf(int level)
         {
             var groups = new List<HeaderGroup>();
             var pieces = new List<HeaderBlockInstance>();
             var whole = new DynamicSystemPlantaBuilder().BuildPlan(Whole(Rack.Height), _catalog);
+            var under = Layout.IsUnderTunnel(level);
             bool Stands(int line, PickTowerZone zone) => PickTowerLayout.LineExists(Rack, line)
-                && (level > 0 || !PickTowerLayout.IsRaised(zone, PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.B)));
+                && (!under || !PickTowerLayout.IsRaised(zone, PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.B)));
             foreach (var group in whole.Headers)
             {
                 if (group.Instances.Any(i => i.Role == HeaderBlockRole.Post) && group.Placements.All(p => HeaderAt(p) != null) && group.Instances.All(IsFramePiece)
@@ -506,7 +510,7 @@ namespace RackCad.Application.Systems.PickTower
             bool Keeps(HeaderBlockInstance instance)
             {
                 var line = LineAt(instance.ConnectionAnchor.Y);
-                return PickTowerLayout.LineExists(Rack, line) && (level > 0
+                return PickTowerLayout.LineExists(Rack, line) && (!under
                     || !IsRaised(instance, PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.B)));
             }
         }

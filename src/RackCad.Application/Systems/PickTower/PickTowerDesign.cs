@@ -69,7 +69,8 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>
         /// The project of a tower read from the design of its envelope. A design that is not a tower, a document of another major, a field
-        /// missing and a tower the rules refuse all throw <see cref="InvalidOperationException"/>: a tower is never read as something else.
+        /// missing and a tower the rules refuse all throw <see cref="InvalidOperationException"/>: a tower is never read as something else. One of
+        /// the first test versions says what to do with it.
         /// </summary>
         public static RackProject Read(string designJson)
         {
@@ -78,9 +79,11 @@ namespace RackCad.Application.Systems.PickTower
             {
                 project = new RackProjectStore().Deserialize(designJson);
             }
-            catch (ArgumentException ex)
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {
-                throw new InvalidOperationException(ex.Message, ex);
+                if (PickTowerDocument.IsFirstSchema(designJson)) throw new InvalidOperationException(PickTowerDocument.FirstSchemaText, ex);
+                if (ex is ArgumentException) throw new InvalidOperationException(ex.Message, ex);
+                throw;
             }
 
             if (project == null || project.Kind != RackSystemKind.PickTower || project.PickTower == null)

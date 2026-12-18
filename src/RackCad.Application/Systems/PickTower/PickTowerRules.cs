@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
 
@@ -37,8 +38,8 @@ namespace RackCad.Application.Systems.PickTower
 
         public const double MaxLength = 20000;
 
-        /// <summary>The least height of the headers over a tunnel (inches).</summary>
-        public const double MinHeaderOverTunnel = 36;
+        /// <summary>The least height of a header, on the floor or over a tunnel (inches): in a lower one the lattice does not fit.</summary>
+        public const double MinHeaderHeight = 36;
 
         private const double Tolerance = 1e-6;
 
@@ -69,6 +70,7 @@ namespace RackCad.Application.Systems.PickTower
         {
             if (!Enum.IsDefined(typeof(FrameConstruction), rack.Construction)) issues.Add(Error("Cabeceras: el tipo no existe."));
             Positive(rack.Height, "Altura", issues);
+            if (rack.Height > 0 && rack.Height < MinHeaderHeight - Tolerance) issues.Add(Error("Altura: como mínimo " + PickTowerNumbers.Inches(MinHeaderHeight) + "."));
             Headers(rack.HeadersA, "A", issues);
             Headers(rack.HeadersB, "B", issues);
             Positive(rack.HeaderDepth, "Fondo de cabecera", issues);
@@ -124,18 +126,15 @@ namespace RackCad.Application.Systems.PickTower
                 else if (levels[i] >= rack.Height - Tolerance)
                     issues.Add(Error(name + ": su elevación (" + PickTowerNumbers.Inches(levels[i]) + ") llega arriba de las cabeceras ("
                                      + PickTowerNumbers.Inches(rack.Height) + ").", i + 1));
-                else if (i > 0 && levels[i] - levels[i - 1] < rack.PalletHeight)
-                    issues.Add(Warning(name + ": del nivel " + i + " a este hay " + PickTowerNumbers.Inches(levels[i] - levels[i - 1])
-                                       + " y la tarima mide " + PickTowerNumbers.Inches(rack.PalletHeight) + " de alto.", i + 1));
             }
         }
 
         private static void CheckTunnels(PickTowerRack rack, List<PickTowerIssue> issues)
         {
             var tunnels = rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>();
-            if (HasTunnels(rack) && rack.Height - rack.TunnelTop < MinHeaderOverTunnel - Tolerance)
+            if (HasTunnels(rack) && rack.Height - rack.TunnelTop < MinHeaderHeight - Tolerance)
                 issues.Add(Error("Túnel: su alto libre más la viga llegan a " + PickTowerNumbers.Inches(rack.TunnelTop) + "; arriba deben quedar al menos "
-                                 + PickTowerNumbers.Inches(MinHeaderOverTunnel) + " de cabecera (la altura es " + PickTowerNumbers.Inches(rack.Height) + ")."));
+                                 + PickTowerNumbers.Inches(MinHeaderHeight) + " de cabecera (la altura es " + PickTowerNumbers.Inches(rack.Height) + ")."));
             var fronts = rack.Fronts?.Count ?? 0;
             for (var i = 0; i < tunnels.Count; i++)
             {
@@ -182,24 +181,29 @@ namespace RackCad.Application.Systems.PickTower
 
         private static void CheckCells(PickTowerRack rack, PickTowerLayout layout, List<PickTowerIssue> issues)
         {
-            var found = new List<(int Level, string Text, List<int> Fronts)>();
-            void Add(int level, int front, string text)
+            var found = new List<(int Level, string Text, bool IsError, List<int> Fronts)>();
+            void Add(int level, int front, string text, bool isError = true)
             {
                 var at = found.FindIndex(f => f.Level == level && f.Text == text);
-                if (at < 0) found.Add((level, text, new List<int> { front }));
+                if (at < 0) found.Add((level, text, isError, new List<int> { front }));
                 else found[at].Fronts.Add(front);
             }
 
             var loads = 0;
             for (var front = 1; front <= rack.Fronts.Count; front++)
+            {
+                var below = new List<(int Level, Stretch Load)>();
                 for (var level = 0; level < rack.LevelCount; level++)
                 {
+                    var here = new List<Stretch>();
                     var through = PickTowerLayout.EffectiveThrough(rack, front, level);
                     if (through != null)
                     {
                         loads++;
                         var text = ThroughFault(rack, layout, front, level, through);
                         if (text != null) Add(level, front, text);
+                        else here.Add(Stretch.Of(layout, level, through.LoadedAtB ? PickTowerSide.B : PickTowerSide.A, PickTowerBedKind.Dynamic, layout.TotalDepth));
+                        CheckHeights(level, front, here, below);
                         continue;
                     }
 
@@ -216,17 +220,75 @@ namespace RackCad.Application.Systems.PickTower
                             faults = true;
                             Add(level, front, "lado " + side + ": " + text);
                         }
-                        else spans[(int)side] = layout.ReachOf(front, level, side, bed).Length;
+                        else
+                        {
+                            spans[(int)side] = layout.ReachOf(front, level, side, bed).Length;
+                            here.Add(Stretch.Of(layout, level, side, bed.Kind, spans[(int)side]));
+                        }
                     }
 
                     if (!faults && spans[0] + spans[1] > layout.TotalDepth + PickTowerLayout.ReachTolerance)
                         Add(level, front, "las camas de los dos lados se enciman: la de A mide " + PickTowerNumbers.Inches(spans[0]) + ", la de B "
                                           + PickTowerNumbers.Inches(spans[1]) + " y la torre " + PickTowerNumbers.Inches(layout.TotalDepth) + ".");
+                    CheckHeights(level, front, here, below);
                 }
+            }
 
-            foreach (var (level, text, fronts) in found)
-                issues.Add(Error(FrontsText(fronts) + ", " + LevelName(level).ToLowerInvariant() + ", " + text, level));
+            foreach (var (level, text, isError, fronts) in found)
+            {
+                var whole = FrontsText(fronts) + ", " + LevelName(level).ToLowerInvariant() + ", " + text;
+                issues.Add(isError ? Error(whole, level) : Warning(whole, level));
+            }
+
             if (loads == 0) issues.Add(Warning("La torre no lleva ninguna tarima: elige celdas de la matriz y di qué llevan."));
+
+            // The beds rise from their lower end: what is free over and under them is measured along them, not from the elevation of the level.
+            void CheckHeights(int level, int front, List<Stretch> here, List<(int Level, Stretch Load)> below)
+            {
+                var top = here.Count == 0 ? 0 : here.Max(load => load.Top);
+                if (top > rack.Height + Tolerance)
+                    Add(level, front, "su cama sube hasta " + PickTowerNumbers.Inches(top) + " en la parte alta y las cabeceras llegan a " + PickTowerNumbers.Inches(rack.Height)
+                                      + ": baja el nivel o sube la altura.");
+
+                var tight = here.SelectMany(load => below.Select(one => (one.Level, Room: load.RoomOver(one.Load)))).Where(one => one.Room.HasValue)
+                    .OrderBy(one => one.Room.Value).FirstOrDefault();
+                if (tight.Room < Tolerance) Add(level, front, "se encima con lo que lleva " + UnderName(tight.Level) + ".");
+                else if (tight.Room < rack.PalletHeight - Tolerance)
+                    Add(level, front, "sobre " + UnderName(tight.Level) + " quedan " + PickTowerNumbers.Inches(tight.Room.Value) + " en la parte más justa y la tarima mide "
+                                      + PickTowerNumbers.Inches(rack.PalletHeight) + " de alto.", isError: false);
+                below.AddRange(here.Select(load => (level, load)));
+            }
+        }
+
+        private static string UnderName(int level) => level <= 0 ? "el piso" : "el nivel " + level.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// What a bed (or the pallets of the floor) takes along the tower and the elevation at each end of it. A Push Back is lowest at its face;
+        /// a Dinámico is highest at the face it is loaded at. They rise the slope of every bed of RackCad.
+        /// </summary>
+        private readonly record struct Stretch(double From, double To, double AtFrom, double AtTo)
+        {
+            public double Top => Math.Max(AtFrom, AtTo);
+
+            public static Stretch Of(PickTowerLayout layout, int level, PickTowerSide side, PickTowerBedKind kind, double length)
+            {
+                var from = side == PickTowerSide.A ? 0 : layout.TotalDepth - length;
+                if (kind == PickTowerBedKind.Floor) return new Stretch(from, from + length, 0, 0);
+                var low = layout.ElevationOf(level);
+                var high = low + DynamicHeaderHeightCalculator.CalculateSlope(length);
+                var highAtFrom = (side == PickTowerSide.A) == (kind == PickTowerBedKind.Dynamic);
+                return new Stretch(from, from + length, highAtFrom ? high : low, highAtFrom ? low : high);
+            }
+
+            /// <summary>The least height between this one and one below it, where both are; null when no post has both.</summary>
+            public double? RoomOver(Stretch below)
+            {
+                var from = Math.Max(From, below.From);
+                var to = Math.Min(To, below.To);
+                return to - from < Tolerance ? null : Math.Min(At(from) - below.At(from), At(to) - below.At(to));
+            }
+
+            private double At(double x) => AtFrom + (AtTo - AtFrom) * (x - From) / (To - From);
         }
 
         private static string ThroughFault(PickTowerRack rack, PickTowerLayout layout, int front, int level, PickTowerThroughBed bed)
@@ -245,6 +307,8 @@ namespace RackCad.Application.Systems.PickTower
             if (bed.Kind == PickTowerBedKind.Floor && level > 0) return "«Picking a piso» solo va en el piso.";
             var reach = layout.ReachOf(front, level, side, bed);
             if (reach.Fits) return null;
+            if (reach.Modules == 1 && reach.Needed <= reach.Room + PickTowerLayout.ReachTolerance)
+                return "antes del túnel solo hay una cabecera, y una cama ocupa al menos una cabecera y un separador.";
             return Needs(bed.Pallets, rack, reach.Needed) + " y hay " + PickTowerNumbers.Inches(reach.Room)
                    + (layout.IsUnderTunnel(level) && HasTunnels(rack) ? " antes del túnel." : ".");
         }

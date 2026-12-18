@@ -207,12 +207,13 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>
         /// Whether a side of a line of posts stands on the beam of a tunnel across: only the lines inside it, between two of its fronts. The
-        /// lines at its ends go down to the floor, because they carry the beam.
+        /// lines at its ends go down to the floor, because they carry the beam; so do the ones beside a blank front, where the tower ends.
         /// </summary>
         public static bool IsLineRaised(PickTowerRack rack, int line, PickTowerSide side)
         {
+            bool Stands(int front) => rack?.FrontAt(front) is PickTowerFront at && at.Use != PickTowerFrontUse.Blank;
             foreach (var tunnel in rack?.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>())
-                if (tunnel != null && tunnel.Side == side && line >= tunnel.From && line + 1 <= tunnel.To) return true;
+                if (tunnel != null && tunnel.Side == side && line >= tunnel.From && line + 1 <= tunnel.To) return Stands(line) && Stands(line + 1);
             return false;
         }
 

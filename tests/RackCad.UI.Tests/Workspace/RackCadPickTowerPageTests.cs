@@ -519,6 +519,91 @@ namespace RackCad.UI.Tests
             Assert.Equal("Total de la torre: 1,918 posiciones.", page.TotalText);
         }
 
+        // Review of Lote 7: the fronts taken away follow the levels of the tower, so they never come back with the beds of another level.
+        [Fact]
+        public void TheFrontsTakenAwayComeBackWithTheLevelsTheTowerHasNow()
+        {
+            var page = new Rig().Page;
+            while (page.Tunnels.Count > 0) page.RemoveTunnel(page.Tunnels[0]);
+            page.Height.Text = "400";
+            page.ChooseCell(11, 1, extend: false);
+            page.Pallets.Text = "6"; // level 1 of front 11: the one that goes
+
+            page.FrontCount.Text = "10";
+            page.RemoveLevel(page.Levels[0]);
+            page.FrontCount.Text = "34";
+            Assert.Equal(new[] { "P 5", "PB 9", "→ 18" }, Enumerable.Range(0, 3).Select(level => page.MatrixCell(11, level).Text).ToArray());
+
+            page.FrontCount.Text = "10";
+            page.AddLevel();
+            page.FrontCount.Text = "34";
+            Assert.Equal(new[] { "→ 18", "→ 18" }, new[] { 10, 30 }.Select(front => page.MatrixCell(front, 3).Text).ToArray());
+            Assert.True(page.CanInsert);
+        }
+
+        // Review of Lote 7: what a box could not read stays in the box of the same thing until it is corrected; it goes only with that thing.
+        [Fact]
+        public void WhatABoxCouldNotReadStaysWithItsPiece()
+        {
+            var page = new Rig().Page;
+
+            page.Tunnels[1].To.Text = "2x";
+            page.AddTunnel();
+            Assert.Equal(("2x", 3), (page.Tunnels[1].To.Text, page.Tunnels.Count));
+            page.RemoveTunnel(page.Tunnels[0]);
+            Assert.Equal(("2x", "Túnel transversal 1"), (page.Tunnels[0].To.Text, page.Tunnels[0].Name));
+            Assert.Equal(new[] { "Túnel transversal 1, al frente: escribe un número entero de 1 a 200." }, page.Errors.ToArray());
+            page.Tunnels[0].To.Text = "27";
+            Assert.Equal(new PickTowerCrossTunnel(PickTowerSide.B, 23, 27), page.Rack!.CrossTunnels[0]);
+
+            page.Levels[1].Elevation.Text = "18O";
+            page.AddLevel();
+            Assert.Equal("18O", page.Levels[1].Elevation.Text);
+            page.RemoveLevel(page.Levels[0]);
+            Assert.Equal(("18O", "Nivel 1", 1), (page.Levels[0].Elevation.Text, page.Levels[0].Name, page.Levels[0].Level));
+            Assert.Equal(new[] { "Elevación del nivel 1: escribe una medida en pulgadas." }, page.Errors.ToArray());
+            page.Levels[0].Elevation.Text = "180";
+            Assert.Equal(180, page.Rack!.Levels[0]);
+
+            // «Avanzado»: the first header of each side, then another number of headers on side A. The last piece is still the first header of B.
+            page.ChangeBothSides = false;
+            page.Modules[15].Depth.Text = "4o";
+            page.HeadersA.Text = "2";
+            Assert.Equal((14, "4o", string.Empty), (page.Modules.Count, page.Modules[13].Depth.Text, string.Concat(page.Modules.Take(13).Select(m => m.Depth.Problem))));
+            page.Modules[13].Depth.Text = "44";
+            Assert.Equal(44, page.Layout.Modules[13].Depth);
+            page.Modules[2].Depth.Text = "x"; // the second header of side A goes with it
+            page.HeadersA.Text = "1";
+            Assert.DoesNotContain(page.Modules, m => m.Depth.HasProblem);
+
+            // The cell of a front that is gone.
+            page.ResetExample();
+            page.ChooseCell(30, 1, extend: false);
+            page.Pallets.Text = "nueve";
+            Assert.True(page.HasErrors);
+            while (page.Tunnels.Count > 0) page.RemoveTunnel(page.Tunnels[0]);
+            page.FrontCount.Text = "20";
+            Assert.Equal(("Frente 1, nivel 1, lado A", "9", false), (page.ChosenText, page.Pallets.Text, page.HasErrors));
+        }
+
+        // Review of Lote 7: a cell is one square of the matrix, and a box that is only emptied changes nothing.
+        [Fact]
+        public void OneCellOfBothSidesIsOneCellAndAnEmptiedBoxIsNoChange()
+        {
+            var page = new Rig().Page;
+            page.SideMode = PickTowerSideMode.Both;
+            page.ChooseCell(3, 1, extend: false);
+            Assert.Equal("Frente 3, nivel 1, los dos lados", page.ChosenText);
+            page.ChooseCell(4, 1, extend: true);
+            Assert.Equal("2 celdas elegidas, de los dos lados", page.ChosenText);
+
+            page.Pallets.Text = string.Empty;
+            page.Modules[0].Depth.Text = string.Empty;
+            Assert.Equal(("9", "40", false), (page.Pallets.Text, page.Modules[0].Depth.Text, page.IsDirty));
+            page.Modules[0].Depth.Text = "48";
+            Assert.True(page.IsDirty);
+        }
+
         [Fact]
         public void OnlyTheViewsChosenGoToTheDoorAndNoneSwitchesInsertarOff()
         {
@@ -556,18 +641,18 @@ namespace RackCad.UI.Tests
             PickTowerViewOption PlanOf(int level) => page.PreviewViews.Single(o => o.Key == new PickTowerViewKey(PickTowerViewKind.LevelPlan, level + 1));
             var options = page.PreviewViews;
             page.PreviewView = PlanOf(2);
-            Assert.Equal(PlanOf(2).Key, page.OtherView.Key);
+            Assert.Equal(PlanOf(2).Key, page.OtherView?.Key);
 
             // A change of the tower draws the same view again, and the list is the same object: nothing to choose again.
             page.FrontWidth.Text = "50";
             Assert.Same(options, page.PreviewViews);
-            Assert.Equal(PlanOf(2).Key, page.OtherView.Key);
+            Assert.Equal(PlanOf(2).Key, page.OtherView?.Key);
 
             // An error hides the preview and keeps the choice; fixing it brings the view back.
             page.FrontWidth.Text = "x";
             Assert.Null(page.OtherView);
             page.FrontWidth.Text = "48";
-            Assert.Equal(PlanOf(2).Key, page.OtherView.Key);
+            Assert.Equal(PlanOf(2).Key, page.OtherView?.Key);
 
             // A choice that is not in the list, or none, is ignored.
             page.PreviewView = null!;
@@ -579,7 +664,7 @@ namespace RackCad.UI.Tests
             page.RemoveLevel(page.Levels[2]);
             Assert.Equal(new PickTowerViewKey(PickTowerViewKind.Face, 0), page.PreviewView.Key);
             page.SideMode = PickTowerSideMode.B;
-            Assert.Equal(new PickTowerViewKey(PickTowerViewKind.Face, 1), page.OtherView.Key);
+            Assert.Equal(new PickTowerViewKey(PickTowerViewKind.Face, 1), page.OtherView?.Key);
 
             // The cut is the one of the front chosen.
             page.ChooseCell(10, 1, extend: false);

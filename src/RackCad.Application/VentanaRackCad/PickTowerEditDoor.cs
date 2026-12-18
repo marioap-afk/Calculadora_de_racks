@@ -47,6 +47,9 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The cuts (one per group of equal fronts) that no block of the drawing shows, when the tower has cuts there.</summary>
         public int MissingCuts { get; init; }
 
+        /// <summary>The cuts of the drawing that are now like another one there: the update erases no view the tower still has.</summary>
+        public int RepeatedCuts { get; init; }
+
         public static PickTowerUpdatePlan Refused(string reason) => new PickTowerUpdatePlan(false, reason, null, null, Array.Empty<PickTowerViewUpdate>());
 
         public int Redrawn => Views.Count(view => !view.Erases);
@@ -150,10 +153,12 @@ namespace RackCad.Application.VentanaRackCad
             HashSet<int> Shown(PickTowerViewKind kind) => keys.Where(key => key.Kind == kind).Select(key => key.Number).ToHashSet();
             var plans = Shown(PickTowerViewKind.LevelPlan);
             var cuts = Shown(PickTowerViewKind.Section);
+            var groups = PickTowerViews.CutsOf(rack);
             return new PickTowerUpdatePlan(true, null, rack, PickTowerDesign.JsonOf(rack, project), updates)
             {
                 MissingPlans = plans.Count == 0 ? 0 : Enumerable.Range(1, rack.LevelCount).Count(level => !plans.Contains(level)),
-                MissingCuts = cuts.Count == 0 ? 0 : PickTowerViews.CutsOf(rack).Count(fronts => !fronts.Any(cuts.Contains)),
+                MissingCuts = cuts.Count == 0 ? 0 : groups.Count(fronts => !fronts.Any(cuts.Contains)),
+                RepeatedCuts = groups.Sum(fronts => Math.Max(0, fronts.Count(cuts.Contains) - 1)),
             };
         }
 
@@ -182,8 +187,11 @@ namespace RackCad.Application.VentanaRackCad
             if (plan.MissingCuts > 0) without.Add(plan.MissingCuts == 1 ? "1 corte distinto" : plan.MissingCuts + " cortes distintos");
             var missing = without.Count == 0 ? string.Empty
                 : " El dibujo no tiene " + string.Join(" ni ", without) + " de la torre como quedó: para verlos, insértala otra vez.";
+            var repeated = plan.RepeatedCuts == 0 ? string.Empty
+                : plan.RepeatedCuts == 1 ? " Un corte quedó igual a otro: si sobra, bórralo."
+                : " " + plan.RepeatedCuts + " cortes quedaron iguales a otro: si sobran, bórralos.";
             return new PickTowerUpdated(requestId, rackId, true,
-                "AutoCAD volvió a dibujar " + TowerOf(plan.Name) + " en su lugar: " + views + erased + "." + missing + " Un «U» lo deshace."
+                "AutoCAD volvió a dibujar " + TowerOf(plan.Name) + " en su lugar: " + views + erased + "." + missing + repeated + " Un «U» lo deshace."
                 + (string.IsNullOrWhiteSpace(error) ? string.Empty : " " + error.Trim()),
                 plan.Name, plan.Redrawn, plan.Erased);
         }
@@ -199,8 +207,6 @@ namespace RackCad.Application.VentanaRackCad
                 return NotATowerText;
             if (views.Any(view => !string.Equals((view.Id ?? string.Empty).Trim(), (rackId ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase)))
                 return NotATowerText;
-            if (views.Any(view => PickTowerViewWords.KeyOf(view.View, view.Section) == null))
-                return "Una vista de " + TowerOf(name) + " tiene un nombre de vista que esta versión no conoce: no se abre ni se escribe.";
             if (views.Any(view => !string.Equals(view.Design, views[0].Design, StringComparison.Ordinal))) return DivergentText(name);
 
             try
@@ -210,6 +216,13 @@ namespace RackCad.Application.VentanaRackCad
             catch (InvalidOperationException ex)
             {
                 return "Los datos de " + TowerOf(name) + " no se leen: " + ex.Message;
+            }
+
+            // After the design: the cut of a tower of the first test versions has words this one does not know, and what it has to say is its version.
+            if (views.Any(view => PickTowerViewWords.KeyOf(view.View, view.Section) == null))
+            {
+                project = null;
+                return "Una vista de " + TowerOf(name) + " tiene un nombre de vista que esta versión no conoce: no se abre ni se escribe.";
             }
 
             if (name.Length == 0) name = (project.PickTower.Name ?? string.Empty).Trim();

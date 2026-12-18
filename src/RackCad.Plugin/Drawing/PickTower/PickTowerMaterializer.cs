@@ -49,11 +49,20 @@ namespace RackCad.Plugin.Drawing.PickTower
 
         /// <summary>
         /// Lote 5 (D-38): a view the new tower lacks (the plan of a level gone): every reference of its block and the block itself are erased,
-        /// so the drawing keeps no view of the tower with the old design (the views of a rack are found by the data of their blocks).
+        /// so the drawing keeps no view of the tower with the old design (the views of a rack are found by the data of their blocks). It returns
+        /// the blocks that view nested, to be purged after the commit with the ones the other views no longer use.
         /// </summary>
-        internal static void EraseView(Transaction transaction, ObjectId blockId)
+        internal static IReadOnlyCollection<ObjectId> EraseView(Transaction transaction, ObjectId blockId)
         {
             var definition = (BlockTableRecord)transaction.GetObject(blockId, OpenMode.ForWrite);
+            var nested = new HashSet<ObjectId>();
+            foreach (ObjectId childId in definition)
+            {
+                var child = transaction.GetObject(childId, OpenMode.ForRead);
+                if (child is BlockReference piece && !piece.BlockTableRecord.IsNull) nested.Add(piece.BlockTableRecord);
+                else if (child is Dimension dimension && !dimension.DimBlockId.IsNull) nested.Add(dimension.DimBlockId);
+            }
+
             foreach (ObjectId referenceId in definition.GetBlockReferenceIds(directOnly: true, forceValidity: true))
             {
                 var reference = (BlockReference)transaction.GetObject(referenceId, OpenMode.ForWrite);
@@ -61,6 +70,7 @@ namespace RackCad.Plugin.Drawing.PickTower
             }
 
             definition.Erase();
+            return nested;
         }
 
         // The lines of a table, on the layer of its texts; the layer decides how they look.

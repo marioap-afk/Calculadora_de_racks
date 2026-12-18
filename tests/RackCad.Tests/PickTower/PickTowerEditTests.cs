@@ -154,6 +154,16 @@ namespace RackCad.Tests
                 node["Design"] = ((string)node["Design"]!).Replace("\"SchemaVersion\": \"2.0\"", "\"SchemaVersion\": \"" + version + "\"", StringComparison.Ordinal))).ToList());
             Assert.StartsWith("Los datos de la torre «Torre 3» no se leen: ", Of("9.0").Reason, StringComparison.Ordinal);
             Assert.Equal("Los datos de la torre «Torre 3» no se leen: " + PickTowerDocument.FirstSchemaText, Of("1.0").Reason);
+
+            // As those versions really wrote it, with the words of their one cut, which this one does not know: what it says is still what to do.
+            var first = new[] { ("corte", -1), ("cara", 0), ("posiciones", -1) }.Select(view => Clone(views[0], node =>
+            {
+                node["View"] = view.Item1;
+                node["Section"] = view.Item2;
+                node["Design"] = PickTowerDesignTests.FirstSchemaJson;
+            })).ToList();
+            Assert.Equal("Los datos de la torre «Torre 3» no se leen: " + PickTowerDocument.FirstSchemaText, PickTowerEditRules.AnswerForOpen(1, Id, first).Reason);
+            Assert.Equal("Los datos de la torre «Torre 3» no se leen: " + PickTowerDocument.FirstSchemaText, PickTowerEditRules.PlanUpdate(Update(Example()), first).Reason);
         }
 
         // ------------------------------------------------------------------ RACKTORREAPLICAR
@@ -265,6 +275,12 @@ namespace RackCad.Tests
             Assert.Equal(Start + "sus 9 vistas. El dibujo no tiene la planta de 1 nivel ni 1 corte distinto de la torre como quedó: para verlos, insértala otra vez. Un «U» lo deshace.",
                 Message(more, views));
             Assert.Equal(Start + "sus 2 vistas. Un «U» lo deshace.", Message(more, Inserted(Example(), PickTowerViewSet.Faces))); // no plan nor cut shown: nothing to say
+
+            // Without its tunnels across, the cuts of fronts 9 and 10 are the ones of 1 and 2: they stay, and the answer says so.
+            var open = Example() with { CrossTunnels = Array.Empty<PickTowerCrossTunnel>() };
+            Assert.Equal(Start + "sus 9 vistas. 2 cortes quedaron iguales a otro: si sobran, bórralos. Un «U» lo deshace.", Message(open, views));
+            Assert.Equal(Start + "sus 8 vistas. Un corte quedó igual a otro: si sobra, bórralo. Un «U» lo deshace.",
+                Message(open, views.Where(view => view.View != PickTowerViewWords.Section || view.Section != 10).ToList()));
 
             var written = PickTowerEditRules.AnswerForUpdate(5, Id, PickTowerEditRules.PlanUpdate(Update(Example()), views), true, null);
             Assert.Equal((true, "Torre 3", 9, 0), (written.Written, written.RackName, written.Redrawn, written.Erased));

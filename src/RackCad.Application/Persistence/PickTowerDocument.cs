@@ -17,9 +17,12 @@ namespace RackCad.Application.Persistence
     /// every property of the tower with a value of its own and reads it back, so a field added and forgotten here fails the build.</para>
     ///
     /// <para><b>Nullable fields, fail closed.</b> A required field missing makes the document unreadable (<see cref="ToDomain"/> throws), never a
-    /// tower of zeros. Unknown fields survive a load and save (I-11); a document of a higher MAJOR is refused by <see cref="SchemaGuard"/>. A
-    /// document of schema 1 is refused too: that schema (a cross-section, the same in every front) was only written by the test versions of the
-    /// first lots, never by a released RackCad, and says so instead of guessing a tower.</para>
+    /// tower of zeros; only <see cref="Name"/> and <see cref="DrawPallets"/> may be missing. Every front says its cells level by level, and one
+    /// with more or less is refused too. The unknown fields of the tower itself survive a load and save; the ones inside a front, a cell, a bed
+    /// or a tunnel do not, as in the other racks (I-11 is not recursive): a later version that adds one there has to raise the MAJOR. A document
+    /// of a higher MAJOR is refused by <see cref="SchemaGuard"/>. A document of schema 1 is refused too (<see cref="IsFirstSchema"/>): that
+    /// schema (a cross-section, the same in every front) was only written by the test versions of the first lots, never by a released RackCad,
+    /// and says so instead of guessing a tower.</para>
     /// </summary>
     public sealed class PickTowerDocument
     {
@@ -55,7 +58,7 @@ namespace RackCad.Application.Persistence
 
         public double? UpperHeaderDepth { get; set; }
 
-        /// <summary>The depths written in «Avanzado»; null or empty when there is none.</summary>
+        /// <summary>The depths written in «Avanzado»; empty when there is none.</summary>
         public List<PickTowerModuleDepthDocument> ModuleDepths { get; set; }
 
         public double? PalletFront { get; set; }
@@ -105,7 +108,7 @@ namespace RackCad.Application.Persistence
                 PalletHeight = rack.PalletHeight,
                 FrontWidth = rack.FrontWidth,
                 Levels = (rack.Levels ?? Array.Empty<double>()).ToList(),
-                Fronts = (rack.Fronts ?? Array.Empty<PickTowerFront>()).Select(PickTowerFrontDocument.FromDomain).ToList(),
+                Fronts = (rack.Fronts ?? Array.Empty<PickTowerFront>()).Select(front => PickTowerFrontDocument.FromDomain(front, rack.LevelCount)).ToList(),
                 CrossTunnels = (rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>())
                     .Select(tunnel => new PickTowerCrossTunnelDocument { Side = tunnel.Side, From = tunnel.From, To = tunnel.To }).ToList(),
                 DrawPallets = rack.DrawPallets,
@@ -116,6 +119,7 @@ namespace RackCad.Application.Persistence
         public PickTowerRack ToDomain()
         {
             if (SchemaVersionPolicy.MajorOf(SchemaVersion) < SchemaVersionPolicy.MajorOf(CurrentSchemaVersion)) throw new InvalidOperationException(FirstSchemaText);
+            var levels = Levels?.ToArray() ?? throw Missing(nameof(Levels));
             return new PickTowerRack
             {
                 Name = Name ?? string.Empty,
@@ -130,19 +134,46 @@ namespace RackCad.Application.Persistence
                 TunnelClear = TunnelClear ?? throw Missing(nameof(TunnelClear)),
                 TunnelBeam = TunnelBeam ?? throw Missing(nameof(TunnelBeam)),
                 UpperHeaderDepth = UpperHeaderDepth ?? throw Missing(nameof(UpperHeaderDepth)),
-                ModuleDepths = Each(ModuleDepths, nameof(ModuleDepths), (depth, where) => new PickTowerModuleDepth(
+                ModuleDepths = Each(ModuleDepths ?? throw Missing(nameof(ModuleDepths)), nameof(ModuleDepths), (depth, where) => new PickTowerModuleDepth(
                     depth.Index ?? throw Missing(where + nameof(depth.Index)), depth.Depth ?? throw Missing(where + nameof(depth.Depth)))),
                 PalletFront = PalletFront ?? throw Missing(nameof(PalletFront)),
                 PalletDepth = PalletDepth ?? throw Missing(nameof(PalletDepth)),
                 PalletHeight = PalletHeight ?? throw Missing(nameof(PalletHeight)),
                 FrontWidth = FrontWidth ?? throw Missing(nameof(FrontWidth)),
-                Levels = Levels?.ToArray() ?? throw Missing(nameof(Levels)),
-                Fronts = Each(Fronts ?? throw Missing(nameof(Fronts)), nameof(Fronts), (front, where) => front.ToDomain(where)),
-                CrossTunnels = Each(CrossTunnels, nameof(CrossTunnels), (tunnel, where) => new PickTowerCrossTunnel(
+                Levels = levels,
+                Fronts = Each(Fronts ?? throw Missing(nameof(Fronts)), nameof(Fronts), (front, where) => front.ToDomain(where, levels.Length + 1)),
+                CrossTunnels = Each(CrossTunnels ?? throw Missing(nameof(CrossTunnels)), nameof(CrossTunnels), (tunnel, where) => new PickTowerCrossTunnel(
                     Known(tunnel.Side, where + nameof(tunnel.Side)), tunnel.From ?? throw Missing(where + nameof(tunnel.From)),
                     tunnel.To ?? throw Missing(where + nameof(tunnel.To)))),
                 DrawPallets = DrawPallets ?? true,
             };
+        }
+
+        /// <summary>
+        /// Whether a design that could not be read is a tower of schema 1. Its fields have other shapes (its fronts are a number), so it fails
+        /// before its version is asked for: the version is looked up in the text.
+        /// </summary>
+        internal static bool IsFirstSchema(string designJson)
+        {
+            try
+            {
+                using var design = JsonDocument.Parse(designJson, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+                return Member(design.RootElement, nameof(RackProjectDocument.PickTower)) is JsonElement tower
+                       && Member(tower, nameof(SchemaVersion)) is JsonElement { ValueKind: JsonValueKind.String } version
+                       && SchemaVersionPolicy.MajorOf(version.GetString()) < SchemaVersionPolicy.MajorOf(CurrentSchemaVersion);
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+
+            static JsonElement? Member(JsonElement node, string name)
+            {
+                if (node.ValueKind != JsonValueKind.Object) return null;
+                foreach (var member in node.EnumerateObject())
+                    if (string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase)) return member.Value;
+                return null;
+            }
         }
 
         internal static IReadOnlyList<TOut> Each<TIn, TOut>(IReadOnlyList<TIn> items, string name, Func<TIn, string, TOut> read) where TIn : class
@@ -193,16 +224,21 @@ namespace RackCad.Application.Persistence
 
         public List<PickTowerCellDocument> Cells { get; set; }
 
-        internal static PickTowerFrontDocument FromDomain(PickTowerFront front) => new PickTowerFrontDocument
+        internal static PickTowerFrontDocument FromDomain(PickTowerFront front, int levels) => new PickTowerFrontDocument
         {
             Use = front.Use,
             Width = front.Width,
-            Cells = (front.Cells ?? Array.Empty<PickTowerCell>()).Select(PickTowerCellDocument.FromDomain).ToList(),
+            Cells = Enumerable.Range(0, levels).Select(level => PickTowerCellDocument.FromDomain(front.At(level))).ToList(),
         };
 
-        internal PickTowerFront ToDomain(string where) => new PickTowerFront(
-            PickTowerDocument.Known(Use, where + nameof(Use)), Width,
-            PickTowerDocument.Each(Cells ?? throw PickTowerDocument.Missing(where + nameof(Cells)), where + nameof(Cells), (cell, at) => cell.ToDomain(at)));
+        internal PickTowerFront ToDomain(string where, int levels)
+        {
+            var cells = PickTowerDocument.Each(Cells ?? throw PickTowerDocument.Missing(where + nameof(Cells)), where + nameof(Cells), (cell, at) => cell.ToDomain(at));
+            if (cells.Count != levels)
+                throw new InvalidOperationException("Los datos de la torre de picking tienen " + cells.Count + " celdas en «" + where + nameof(Cells)
+                                                    + "» y la torre lleva " + levels + " por frente: no se leen.");
+            return new PickTowerFront(PickTowerDocument.Known(Use, where + nameof(Use)), Width, cells);
+        }
     }
 
     /// <summary>

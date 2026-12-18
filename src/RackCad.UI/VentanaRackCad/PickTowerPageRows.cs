@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
@@ -37,7 +38,7 @@ namespace RackCad.UI.VentanaRackCad
         internal static PickTowerField Count(string name, int most, Action<PickTowerField> changed, string tip = null, bool isOptional = false) =>
             new PickTowerField(name, most, isOptional, tip, changed);
 
-        public string Name { get; }
+        public string Name { get; private set; }
 
         public string Tip { get; }
 
@@ -91,6 +92,21 @@ namespace RackCad.UI.VentanaRackCad
             _text = value.HasValue ? PickTowerNumbers.Plain(value.Value) : string.Empty;
             _problem = string.Empty;
             Value = value;
+            Raise();
+        }
+
+        /// <summary>Its row has another number now.</summary>
+        internal void Rename(string name)
+        {
+            Name = name;
+            OnPropertyChanged(nameof(Name));
+        }
+
+        /// <summary>What was written in the box of the same piece, which could not be read, goes on here: it is corrected, not lost.</summary>
+        internal void Keep(string unread)
+        {
+            _text = unread;
+            Read();
             Raise();
         }
 
@@ -148,14 +164,23 @@ namespace RackCad.UI.VentanaRackCad
 
         internal PickTowerLevelRow(int level, Action<PickTowerLevelRow> changed)
         {
-            Level = level;
-            Name = PickTowerRules.LevelName(level);
-            Elevation = PickTowerField.Length("Elevación del " + Name.ToLowerInvariant(), _ => changed(this));
+            Elevation = PickTowerField.Length(string.Empty, _ => changed(this));
+            Number(level);
         }
 
-        public int Level { get; }
+        public int Level { get; private set; }
 
-        public string Name { get; }
+        public string Name { get; private set; }
+
+        /// <summary>The level it is now: one below it was taken away.</summary>
+        internal void Number(int level)
+        {
+            Level = level;
+            Name = PickTowerRules.LevelName(level);
+            Elevation.Rename("Elevación del " + Name.ToLowerInvariant());
+            OnPropertyChanged(nameof(Level));
+            OnPropertyChanged(nameof(Name));
+        }
 
         public PickTowerField Elevation { get; }
 
@@ -176,15 +201,24 @@ namespace RackCad.UI.VentanaRackCad
         internal PickTowerTunnelRow(int index, Action<PickTowerTunnelRow> changed)
         {
             _changed = changed;
-            Index = index;
-            Name = "Túnel transversal " + (index + 1).ToString(CultureInfo.InvariantCulture);
-            From = PickTowerField.Count(Name + ", del frente", PickTowerRules.MaxFronts, _ => changed(this));
-            To = PickTowerField.Count(Name + ", al frente", PickTowerRules.MaxFronts, _ => changed(this));
+            From = PickTowerField.Count(string.Empty, PickTowerRules.MaxFronts, _ => changed(this));
+            To = PickTowerField.Count(string.Empty, PickTowerRules.MaxFronts, _ => changed(this));
+            Number(index);
         }
 
-        internal int Index { get; }
+        internal int Index { get; private set; }
 
-        public string Name { get; }
+        public string Name { get; private set; }
+
+        /// <summary>The place it has now: one before it was taken away.</summary>
+        internal void Number(int index)
+        {
+            Index = index;
+            Name = "Túnel transversal " + (index + 1).ToString(CultureInfo.InvariantCulture);
+            From.Rename(Name + ", del frente");
+            To.Rename(Name + ", al frente");
+            OnPropertyChanged(nameof(Name));
+        }
 
         public IReadOnlyList<PickTowerOption<PickTowerSide>> Sides { get; } = new[]
         {
@@ -229,6 +263,9 @@ namespace RackCad.UI.VentanaRackCad
 
         internal int Index { get; }
 
+        /// <summary>Which piece of the tower it shows, whatever its number: its zone, what it is and its place from the face of its side.</summary>
+        internal (PickTowerZone Zone, bool IsHeader, int Place, int Count) Piece { get; private set; }
+
         public string NumberText => (Index + 1).ToString(CultureInfo.InvariantCulture);
 
         /// <summary>«Cabecera 2», «Separador 1».</summary>
@@ -248,8 +285,13 @@ namespace RackCad.UI.VentanaRackCad
 
         public PickTowerField Depth { get; }
 
-        internal void Show(PickTowerModule module, string name)
+        /// <summary>Which piece a module is; over the tunnel the modules are one set, so with another number of them none is the one it was.</summary>
+        internal static (PickTowerZone Zone, bool IsHeader, int Place, int Count) PieceOf(IReadOnlyList<PickTowerModule> modules, PickTowerModule module) =>
+            (module.Zone, module.IsHeader, PickTowerEditing.Place(modules, module), module.Zone == PickTowerZone.Tunnel ? modules.Count(m => m.Zone == module.Zone) : 0);
+
+        internal void Show(IReadOnlyList<PickTowerModule> modules, PickTowerModule module, string name)
         {
+            Piece = PieceOf(modules, module);
             Name = name;
             StandsOn = module.Zone switch
             {

@@ -93,6 +93,22 @@ namespace RackCad.Tests
 
         private static JsonObject Wrapper(string designJson) => JsonNode.Parse(designJson)!.AsObject();
 
+        /// <summary>The design of a tower as the test versions of Lotes 4 to 6 wrote it: one cross-section, with the fronts as a number.</summary>
+        internal const string FirstSchemaJson = """
+            {
+              "SchemaVersion": "2.0",
+              "Kind": "PickTower",
+              "PickTower": {
+                "SchemaVersion": "1.0", "Name": "Torre 1", "Fronts": 34, "FrontWidth": 48, "LoadHeight": 48, "LeftBlockDepth": 196, "TunnelWidth": 292,
+                "TunnelClearHeight": 86.6, "TunnelBeamDepth": 21, "RightBlockDepth": 196, "HeaderDepth": 40, "BeamHeaderDepth": 48,
+                "Levels": [
+                  { "Elevation": 0, "PositionDepth": 38, "Left": { "Type": "PickCell", "Positions": 5 }, "Right": { "Type": "PickCell", "Positions": 5 } },
+                  { "Elevation": 107.6, "PositionDepth": 38, "Left": { "Type": "PushBack", "Positions": 9 }, "Right": { "Type": "PushBack", "Positions": 9 } }
+                ]
+              }
+            }
+            """;
+
         // ------------------------------------------------------------------ the document
 
         [Fact]
@@ -199,11 +215,13 @@ namespace RackCad.Tests
 
             // A later major, and the first schema, which described one cut for every front: it says what to do, it never guesses a tower.
             Refused(wrapper => wrapper["PickTower"]!["SchemaVersion"] = "3.0");
-            Assert.Contains(PickTowerDocument.FirstSchemaText, Refused(wrapper => wrapper["PickTower"]!["SchemaVersion"] = "1.0"), StringComparison.Ordinal);
+            Assert.Equal(PickTowerDocument.FirstSchemaText, Refused(wrapper => wrapper["PickTower"]!["SchemaVersion"] = "1.0"));
+            Assert.Equal(PickTowerDocument.FirstSchemaText, Assert.Throws<InvalidOperationException>(() => PickTowerDesign.Read(FirstSchemaJson)).Message);
+            Assert.DoesNotContain(PickTowerDocument.FirstSchemaText, Refused(wrapper => wrapper["PickTower"]!["Fronts"] = 34), StringComparison.Ordinal); // a 2.0 that is broken
 
             // Every required field missing, one by one: never a tower of zeros.
             foreach (var field in new[] { "Construction", "Height", "HeadersA", "HeadersB", "HeaderDepth", "SeparatorDepth", "HasTunnel", "TunnelWidth", "TunnelClear",
-                         "TunnelBeam", "UpperHeaderDepth", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth", "Levels", "Fronts" })
+                         "TunnelBeam", "UpperHeaderDepth", "ModuleDepths", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth", "Levels", "Fronts", "CrossTunnels" })
                 Assert.Contains("«" + field + "»", Refused(wrapper => wrapper["PickTower"]!.AsObject().Remove(field)), StringComparison.Ordinal);
             Assert.Contains("«Fronts[0].Cells[1].A.Pallets»",
                 Refused(wrapper => wrapper["PickTower"]!["Fronts"]![0]!["Cells"]![1]!["A"]!.AsObject().Remove("Pallets")), StringComparison.Ordinal);
@@ -211,6 +229,11 @@ namespace RackCad.Tests
                 Refused(wrapper => wrapper["PickTower"]!["Fronts"]![0]!["Cells"]![2]!["Through"]!.AsObject().Remove("LoadedAtB")), StringComparison.Ordinal);
             Assert.Contains("«Fronts[1]»", Refused(wrapper => wrapper["PickTower"]!["Fronts"]![1] = null), StringComparison.Ordinal);
             Assert.Contains("«ModuleDepths[0].Index»", Refused(wrapper => wrapper["PickTower"]!["ModuleDepths"]![0]!.AsObject().Remove("Index")), StringComparison.Ordinal);
+
+            // A front with a level less or more than the tower: it would open as another tower.
+            Assert.Contains("2 celdas en «Fronts[0].Cells» y la torre lleva 3 por frente", Refused(wrapper => wrapper["PickTower"]!["Fronts"]![0]!["Cells"]!.AsArray().RemoveAt(2)),
+                StringComparison.Ordinal);
+            Refused(wrapper => wrapper["PickTower"]!["Levels"]!.AsArray().RemoveAt(1));
 
             // A value this version does not know, by number or by name.
             Assert.Contains("un valor que esta versión no conoce", Refused(wrapper => wrapper["PickTower"]!["Fronts"]![0]!["Cells"]![0]!["A"]!["Kind"] = 9), StringComparison.Ordinal);
@@ -232,10 +255,19 @@ namespace RackCad.Tests
             var project = PickTowerDesign.Read(wrapper.ToJsonString());
             Assert.Contains("\"Futuro\": 7", PickTowerDesign.JsonOf(project.PickTower, project), StringComparison.Ordinal);
 
+            // Only the ones of the tower itself: one inside a front does not survive, as in the other racks (it needs another major).
+            wrapper["PickTower"]!["Fronts"]![0]!["Puerta"] = true;
+            project = PickTowerDesign.Read(wrapper.ToJsonString());
+            Assert.DoesNotContain("Puerta", PickTowerDesign.JsonOf(project.PickTower, project), StringComparison.Ordinal);
+
+            // A front the tower has with fewer cells is written with all of them, so it is read back.
+            var less = Full() with { Fronts = Full().Fronts.Select(front => front with { Cells = front.Cells.Take(1).ToArray() }).ToArray() };
+            Assert.All(PickTowerDesign.Read(PickTowerDesign.JsonOf(less)).PickTower.Fronts, front => Assert.Equal((3, true), (front.Cells.Count, front.Cells[2].IsEmpty)));
+
             var bare = Wrapper(PickTowerDesign.JsonOf(Full()));
-            foreach (var field in new[] { "Name", "ModuleDepths", "CrossTunnels", "DrawPallets" }) bare["PickTower"]!.AsObject().Remove(field);
+            foreach (var field in new[] { "Name", "DrawPallets" }) bare["PickTower"]!.AsObject().Remove(field);
             var read = PickTowerDesign.Read(bare.ToJsonString()).PickTower;
-            Assert.Equal((string.Empty, 0, 0, true), (read.Name, read.ModuleDepths.Count, read.CrossTunnels.Count, read.DrawPallets));
+            Assert.Equal((string.Empty, true), (read.Name, read.DrawPallets));
         }
 
         [Fact]

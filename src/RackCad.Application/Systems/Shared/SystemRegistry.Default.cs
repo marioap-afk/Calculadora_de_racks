@@ -252,7 +252,7 @@ namespace RackCad.Application.Systems.Shared
         // --- Picking tower (I-79 Lote 4, ADR-0073) ---
 
         /// <summary>
-        /// Writes the cross-section of the tower, and THROWS when there is none, as Cantilever does: a project of this kind with no section is a
+        /// Writes the tower, and THROWS when there is none, as Cantilever does: a project of this kind with no tower is a
         /// programming error, and the store's fallback would turn it into a file that says it is a cabecera.
         /// </summary>
         private static bool WritePickTower(RackProject project, RackProjectDocument document)
@@ -260,7 +260,7 @@ namespace RackCad.Application.Systems.Shared
             if (project.PickTower == null)
             {
                 throw new InvalidOperationException(
-                    "El proyecto declara tipo 'la torre de picking' pero no trae su corte; " +
+                    "El proyecto declara tipo 'la torre de picking' pero no trae sus datos; " +
                     "guardarlo lo convertiría en una cabecera vacía.");
             }
 

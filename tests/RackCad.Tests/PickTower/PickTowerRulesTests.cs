@@ -105,6 +105,10 @@ namespace RackCad.Tests
             Assert.Equal(5, PickTowerLayout.EffectiveBed(written, 9, 0, PickTowerSide.A).Pallets);
             Assert.False(PickTowerLayout.EffectiveBed(written, 9, 1, PickTowerSide.B).IsEmpty);
 
+            // Beside a blank front the tower ends: that line carries the beam too, so it goes down to the floor.
+            var ended = PickTowerEditing.WithUse(PickTowerEditing.WithFrontCount(rack, 13), new[] { 11, 12, 13 }, PickTowerFrontUse.Blank);
+            Assert.Equal(new[] { 9 }, Enumerable.Range(0, 14).Where(line => PickTowerLayout.IsLineRaised(ended, line, PickTowerSide.B)).ToArray());
+
             // A line between two blank fronts, or at the end of one, does not exist.
             var blank = PickTowerEditing.WithUse(rack, new[] { 1, 2, 5 }, PickTowerFrontUse.Blank);
             Assert.Equal(new[] { false, false, true, true, true, true, true }, Enumerable.Range(0, 7).Select(line => PickTowerLayout.LineExists(blank, line)).ToArray());
@@ -117,6 +121,7 @@ namespace RackCad.Tests
         {
             Assert.Equal(new[] { "Altura: debe ser mayor que 0." }, Errors(Example() with { Height = 0 }));
             Assert.Equal(new[] { "Altura: debe ser mayor que 0." }, Errors(Example() with { Height = double.NaN }));
+            Assert.Equal(new[] { "Altura: como mínimo 36\"." }, Errors(Example() with { Height = 35 }));
             Assert.Equal(new[] { "Cabeceras del lado A: pon de 1 a 12." }, Errors(Example() with { HeadersA = 0 }));
             Assert.Equal(new[] { "Cabeceras del lado B: pon de 1 a 12." }, Errors(Example() with { HeadersB = 13 }));
             Assert.Equal(new[] { "Fondo de cabecera: como máximo 20000\"." }, Errors(Example() with { HeaderDepth = 20001 }));
@@ -140,7 +145,8 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "Nivel 2: su elevación (90\") debe ser mayor que la del nivel 1 (100\")." }, Errors(Example() with { Levels = new[] { 100.0, 90, 260 } }));
             Assert.Equal(2, PickTowerRules.Check(Example() with { Levels = new[] { 100.0, 90, 260 } }).Single(issue => issue.IsError).Level);
             Assert.Equal(new[] { "Nivel 3: su elevación (324\") llega arriba de las cabeceras (324\")." }, Errors(Example() with { Levels = new[] { 100.0, 180, 324 } }));
-            Assert.Equal(new[] { "Nivel 2: del nivel 1 a este hay 45\" y la tarima mide 48\" de alto." }, Warnings(Example() with { Levels = new[] { 100.0, 145, 260 } }));
+            Assert.Equal(new[] { "Frentes 1 a 6, 8 a 20 y 22 a 34, nivel 2, sobre el nivel 1 quedan 45\" en la parte más justa y la tarima mide 48\" de alto." },
+                Warnings(Example() with { Levels = new[] { 100.0, 145, 260 } }));
 
             PickTowerRack Tunnels(params PickTowerCrossTunnel[] tunnels) => Example() with { CrossTunnels = tunnels };
             Assert.Equal(new[] { "Túnel transversal 1: va de un frente a otro, entre 1 y 34." }, Errors(Tunnels(new PickTowerCrossTunnel(PickTowerSide.A, 30, 35))));
@@ -158,6 +164,41 @@ namespace RackCad.Tests
                 Warnings(PickTowerEditing.WithUse(Example(), Enumerable.Range(1, 34), PickTowerFrontUse.Aisle)));
         }
 
+        // One front with these cells, from the floor up, in the example without tunnels across.
+        private static PickTowerRack One(PickTowerRack rack, double[] levels, params PickTowerCell[] cells) => rack with
+        {
+            Levels = levels, CrossTunnels = Array.Empty<PickTowerCrossTunnel>(), Fronts = new[] { new PickTowerFront(PickTowerFrontUse.Loaded, null, cells) },
+        };
+
+        [Fact]
+        public void TheBedsRiseSoWhatIsFreeOverAndUnderThemIsMeasuredAlongThem()
+        {
+            // 692" of bed rise 25.23": from 310 its high end is over the posts. At 298 it still is under them.
+            Assert.Equal(new[] { "Frentes 1 a 6, 8 a 20 y 22 a 34, nivel 3, su cama sube hasta 335.23\" en la parte alta y las cabeceras llegan a 324\": baja el nivel o sube la altura." },
+                Errors(Example() with { Levels = new[] { 100.0, 180, 310 } }));
+            Assert.Empty(PickTowerRules.Check(Example() with { Levels = new[] { 100.0, 180, 298 } }));
+            // A Push Back of nine rises half of that.
+            Assert.Empty(Errors(One(Example(), new[] { 310.0 }, PickTowerCell.Empty, new PickTowerCell(PickTowerTestKit.PushBack(9), PickTowerBed.Empty, null))));
+
+            // A bed that crosses from A is highest at A, where a Push Back is lowest: of 50" between the levels, 24.77" are left. From B it is lowest there.
+            PickTowerRack Over(bool loadedAtB) => One(Example() with { Height = 420 }, new[] { 110.0, 160 }, PickTowerCell.Empty, PickTowerCell.Crossing(18, loadedAtB),
+                new PickTowerCell(PickTowerTestKit.PushBack(5), PickTowerBed.Empty, null));
+            var tight = Assert.Single(PickTowerRules.Check(Over(loadedAtB: false)));
+            Assert.Equal((false, 2, "Frente 1, nivel 2, sobre el nivel 1 quedan 24.77\" en la parte más justa y la tarima mide 48\" de alto."), (tight.IsError, tight.Level, tight.Text));
+            Assert.Empty(PickTowerRules.Check(Over(loadedAtB: true)));
+
+            // The floor counts too: what its pallets leave free, and a bed on it that the one above would cross.
+            var flat = Example() with { HasTunnel = false };
+            var floor = new PickTowerCell(PickTowerTestKit.Floor(3), PickTowerBed.Empty, null);
+            var push = new PickTowerCell(PickTowerTestKit.PushBack(3), PickTowerBed.Empty, null);
+            Assert.Equal(new[] { "Frente 1, nivel 1, sobre el piso quedan 40\" en la parte más justa y la tarima mide 48\" de alto." }, Warnings(One(flat, new[] { 40.0 }, floor, push)));
+            Assert.Empty(PickTowerRules.Check(One(flat, new[] { 48.0 }, floor, push)));
+            Assert.Equal(new[] { "Frente 1, nivel 1, se encima con lo que lleva el piso." }, Errors(One(flat, new[] { 2.0 }, push, push)));
+            // Two levels up with an empty one between them, and the two sides, which are never one over the other.
+            Assert.Equal(new[] { "Frente 1, nivel 2, sobre el piso quedan 40\" en la parte más justa y la tarima mide 48\" de alto." }, Warnings(One(flat, new[] { 20.0, 40 }, floor, PickTowerCell.Empty, push)));
+            Assert.Empty(PickTowerRules.Check(One(flat, new[] { 20.0 }, floor, new PickTowerCell(PickTowerBed.Empty, PickTowerTestKit.PushBack(3), null))));
+        }
+
         [Fact]
         public void ABedThatDoesNotFitIsSaidOnceWithItsFronts()
         {
@@ -169,6 +210,10 @@ namespace RackCad.Tests
             // The beds of the two sides meet in the middle: 10 pallets deep from A and 9 from B do not fit in 692".
             var met = PickTowerEditing.WithPallets(Example(), new[] { Key(4, 1) }, 10);
             Assert.Equal(new[] { "Frente 4, nivel 1, las camas de los dos lados se enciman: la de A mide 395\", la de B 346\" y la torre 692\"." }, Errors(met));
+
+            // One header before the tunnel: the pallet would fit, what is missing is the second post of the bed.
+            Assert.Equal(new[] { "Frente 1, piso, lado A: antes del túnel solo hay una cabecera, y una cama ocupa al menos una cabecera y un separador." },
+                Errors(One(Example() with { HeadersA = 1 }, Array.Empty<double>(), new PickTowerCell(PickTowerTestKit.Dynamic(1), PickTowerBed.Empty, null))));
 
             Assert.Equal(new[] { "Frente 1, nivel 3, 19 tarimas de 38\" miden 722\" y la torre tiene 692\" de fondo." }, Errors(With(Example(), 1, 3, PickTowerCell.Crossing(19, false))));
             Assert.Equal(new[] { "Frente 1, piso, la cama corrida va en los niveles de arriba, no en el piso." }, Errors(With(Example(), 1, 0, PickTowerCell.Crossing(5, false))));

@@ -219,8 +219,8 @@ namespace RackCad.Application.Systems.PickTower
             return changed with { ModuleDepths = kept.OrderBy(depth => depth.Index).ToList() };
         }
 
-        // The place of a module in its zone, from the face of its side.
-        private static int Place(IReadOnlyList<PickTowerModule> modules, PickTowerModule module) =>
+        /// <summary>The place of a module in its zone, from the face of its side.</summary>
+        public static int Place(IReadOnlyList<PickTowerModule> modules, PickTowerModule module) =>
             module.Zone == PickTowerZone.SideB ? modules.Count - 1 - module.Index : module.Index - modules.First(m => m.Zone == module.Zone).Index;
 
         private static int Count(IReadOnlyList<PickTowerModule> modules, PickTowerZone zone) => modules.Count(module => module.Zone == zone);

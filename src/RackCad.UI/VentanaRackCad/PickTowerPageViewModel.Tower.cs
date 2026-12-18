@@ -78,7 +78,8 @@ namespace RackCad.UI.VentanaRackCad
             Pallets = PickTowerField.Count("Tarimas de fondo", PickTowerRules.MaxPallets, field =>
             {
                 if (field.Value.HasValue) _draft = PickTowerEditing.WithPallets(_draft, _chosen, field.Whole);
-                Changed();
+                if (field.Value.HasValue || field.HasProblem) Changed();
+                else Recompute(); // emptied: the number the cells have comes back, and nothing changed
             }, isOptional: true);
             Width = PickTowerField.Length("Largo de larguero del frente", field =>
             {
@@ -220,7 +221,8 @@ namespace RackCad.UI.VentanaRackCad
         {
             var index = row == null ? -1 : Tunnels.IndexOf(row);
             if (index < 0) return;
-            Tunnels.Clear(); // what another row had unreadable goes with them: the rows are numbered again
+            Tunnels.RemoveAt(index);
+            for (var i = index; i < Tunnels.Count; i++) Tunnels[i].Number(i);
             Write(PickTowerEditing.WithTunnelAcrossRemoved(_draft, index));
         }
 
@@ -232,15 +234,25 @@ namespace RackCad.UI.VentanaRackCad
 
         public void AddLevel()
         {
-            if (CanAddLevel) Write(PickTowerEditing.WithLevelAdded(_draft));
+            if (CanAddLevel) WriteLevels(PickTowerEditing.WithLevelAdded);
         }
 
         public void RemoveLevel(PickTowerLevelRow row)
         {
             var index = row == null ? -1 : Levels.IndexOf(row);
             if (index < 0) return;
-            Levels.Clear();
-            Write(PickTowerEditing.WithLevelRemoved(_draft, index + 1));
+            Levels.RemoveAt(index);
+            for (var i = index; i < Levels.Count; i++) Levels[i].Number(i + 1);
+            WriteLevels(rack => PickTowerEditing.WithLevelRemoved(rack, index + 1));
+        }
+
+        // The fronts taken away change with the tower, so they come back with the levels it has now and what each one carried.
+        private void WriteLevels(Func<PickTowerRack, PickTowerRack> change)
+        {
+            var count = _draft.Fronts.Count;
+            var whole = change(_draft with { Fronts = _draft.Fronts.Concat(_spare).ToList() });
+            _spare = whole.Fronts.Skip(count).ToList();
+            Write(whole with { Fronts = whole.Fronts.Take(count).ToList() });
         }
 
         // ------------------------------------------------------------------ the matrix
@@ -333,12 +345,15 @@ namespace RackCad.UI.VentanaRackCad
             MatrixChanged?.Invoke();
         }
 
-        // A front or a level the tower no longer has is not chosen.
-        private void KeepChosen()
+        // A front or a level the tower no longer has is not chosen. True when none of the cells is there any more: what could not be read in their
+        // boxes goes with them, it was not about the cell chosen now.
+        private bool KeepChosen()
         {
             _chosen.RemoveAll(key => key.Front > MatrixFronts || key.Level >= MatrixLevels);
-            if (_chosen.Count == 0) _chosen.AddRange(KeysAt(1, Math.Min(1, MatrixLevels - 1)));
+            var gone = _chosen.Count == 0;
+            if (gone) _chosen.AddRange(KeysAt(1, Math.Min(1, MatrixLevels - 1)));
             _chosenSet = new HashSet<PickTowerCellKey>(_chosen);
+            return gone;
         }
 
         /// <summary>The head of a column: the number of the front and what it is when it is not one with pallets.</summary>
@@ -383,10 +398,19 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ what is chosen
 
-        /// <summary>«Frente 3, nivel 1, lado A» or «12 celdas elegidas».</summary>
-        public string ChosenText => _chosen.Count == 1
-            ? "Frente " + _chosen[0].Front.ToString(CultureInfo.InvariantCulture) + ", " + PickTowerRules.LevelName(_chosen[0].Level).ToLowerInvariant() + ", lado " + _chosen[0].Side
-            : PickTowerNumbers.Count(_chosen.Count) + " celdas elegidas";
+        /// <summary>«Frente 3, nivel 1, lado A» or «12 celdas elegidas, de los dos lados»: a cell is one square of the matrix.</summary>
+        public string ChosenText
+        {
+            get
+            {
+                var cells = _chosen.Select(key => (key.Front, key.Level)).Distinct().Count();
+                var first = _chosen[0];
+                return cells == 1
+                    ? "Frente " + first.Front.ToString(CultureInfo.InvariantCulture) + ", " + PickTowerRules.LevelName(first.Level).ToLowerInvariant() + ", "
+                      + (_chosen.Count == 1 ? "lado " + first.Side : "los dos lados")
+                    : PickTowerNumbers.Count(cells) + " celdas elegidas" + (_sideMode == PickTowerSideMode.Both ? ", de los dos lados" : string.Empty);
+            }
+        }
 
         public string ChosenFrontsText => PickTowerRules.FrontsText(ChosenFronts);
 
@@ -530,18 +554,32 @@ namespace RackCad.UI.VentanaRackCad
 
         private void WriteModule(PickTowerModuleRow row)
         {
+            // An emptied box shows the calculated depth again; when it was the calculated one, nothing changed.
+            var was = _draft.ModuleDepths;
             if (!row.Depth.HasProblem) _draft = PickTowerEditing.WithModuleDepth(_draft, row.Index, row.Depth.Value, _bothSides);
-            Changed(); // an emptied box shows the calculated depth again
+            if (row.Depth.HasProblem || !_draft.ModuleDepths.SequenceEqual(was)) Changed();
+            else Recompute();
         }
 
         private void ShowModules()
         {
-            while (Modules.Count > _layout.Modules.Count) Modules.RemoveAt(Modules.Count - 1);
-            while (Modules.Count < _layout.Modules.Count) Modules.Add(new PickTowerModuleRow(Modules.Count, WriteModule));
+            // With other headers or another tunnel the rows are other pieces: what could not be read goes with its piece, or away with it.
+            var pieces = _layout.Modules.Select(module => PickTowerModuleRow.PieceOf(_layout.Modules, module)).ToList();
+            if (!Modules.Select(row => row.Piece).SequenceEqual(pieces))
+            {
+                var unread = Modules.Where(row => row.Depth.HasProblem).ToDictionary(row => row.Piece, row => row.Depth.Text);
+                Modules.Clear();
+                for (var i = 0; i < pieces.Count; i++)
+                {
+                    Modules.Add(new PickTowerModuleRow(i, WriteModule));
+                    if (unread.TryGetValue(pieces[i], out var text)) Modules[i].Depth.Keep(text);
+                }
+            }
+
             var headers = 0;
             var separators = 0;
             foreach (var module in _layout.Modules)
-                Modules[module.Index].Show(module, module.IsHeader
+                Modules[module.Index].Show(_layout.Modules, module, module.IsHeader
                     ? "Cabecera " + (++headers).ToString(CultureInfo.InvariantCulture)
                     : "Separador " + (++separators).ToString(CultureInfo.InvariantCulture));
         }
@@ -824,8 +862,7 @@ namespace RackCad.UI.VentanaRackCad
             ShowTunnels();
             ShowLevels();
             ShowModules();
-            KeepChosen();
-            ShowChosen(force: false);
+            ShowChosen(force: KeepChosen());
 
             var unreadable = Boxes().Select(box => box.Field).Concat(Tunnels.SelectMany(row => new[] { row.From, row.To })).Concat(Levels.Select(row => row.Elevation))
                 .Concat(Modules.Select(row => row.Depth)).Append(Pallets).Append(Width)
@@ -858,11 +895,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void ShowTunnels()
         {
-            if (Tunnels.Count != _draft.CrossTunnels.Count)
-            {
-                Tunnels.Clear();
-                for (var i = 0; i < _draft.CrossTunnels.Count; i++) Tunnels.Add(new PickTowerTunnelRow(i, WriteTunnel));
-            }
+            while (Tunnels.Count > _draft.CrossTunnels.Count) Tunnels.RemoveAt(Tunnels.Count - 1);
+            while (Tunnels.Count < _draft.CrossTunnels.Count) Tunnels.Add(new PickTowerTunnelRow(Tunnels.Count, WriteTunnel));
 
             for (var i = 0; i < Tunnels.Count; i++) Tunnels[i].Show(_draft.CrossTunnels[i]);
         }
@@ -877,11 +911,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void ShowLevels()
         {
-            if (Levels.Count != _draft.Levels.Count)
-            {
-                Levels.Clear();
-                for (var level = 1; level <= _draft.Levels.Count; level++) Levels.Add(new PickTowerLevelRow(level, WriteLevel));
-            }
+            while (Levels.Count > _draft.Levels.Count) Levels.RemoveAt(Levels.Count - 1);
+            while (Levels.Count < _draft.Levels.Count) Levels.Add(new PickTowerLevelRow(Levels.Count + 1, WriteLevel));
 
             foreach (var row in Levels) row.Elevation.Show(_draft.Levels[row.Level - 1]);
         }

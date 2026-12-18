@@ -174,7 +174,7 @@ namespace RackCad.Tests
             var apply = WorkspaceHostSource.BodyOf(service, @"internal static string Apply\(");
             InOrder(apply, "document.LockDocument()",
                 "PickTowerMaterializer.EnsureBlocks(document.Database, views.Values);", "using (RackUpdateAllScope.ReusePieces())", "StartTransaction()", "foreach (var update in plan.Views)", "var (blockId, embed) = blocks[update.Index];", "if (update.Erases)",
-                "PickTowerMaterializer.EraseView(transaction, blockId);", "continue;",
+                "stale.UnionWith(PickTowerMaterializer.EraseView(transaction, blockId));", "continue;",
                 "PickTowerMaterializer.RedefineBlock(document.Database, transaction, blockId, views[update.Key.Value], out var old)", "stale.UnionWith(old);",
                 // The envelope composed over the one the view had: its custom properties and unknown fields stay.
                 "RackBlockData.Write(transaction, blockId, PickTowerDesign.PayloadOf(plan.DesignJson, rackId, plan.Name, update.Key.Value, embed));",
@@ -200,8 +200,10 @@ namespace RackCad.Tests
             InOrder(WorkspaceHostSource.BodyOf(drawer, @"public LateralHeaderDrawOutcome RedefineSystemBlock\("), ".Erase();", ".Position = ", ".RecordGraphicsModified(true);");
 
             // A view gone: its references and its definition (the views of a rack are found by the data of their definitions).
-            var erase = WorkspaceHostSource.BodyOf(code, @"internal static void EraseView\(");
-            InOrder(erase, "definition.GetBlockReferenceIds(directOnly: true, forceValidity: true)", "reference.Erase();", "definition.Erase();");
+            // What it nested comes back to be purged with the rest, or each update would leave its blocks in the drawing.
+            var erase = WorkspaceHostSource.BodyOf(code, @"internal static IReadOnlyCollection<ObjectId> EraseView\(");
+            InOrder(erase, "nested.Add(piece.BlockTableRecord);", "nested.Add(dimension.DimBlockId);", "definition.GetBlockReferenceIds(directOnly: true, forceValidity: true)",
+                "reference.Erase();", "definition.Erase();", "return nested;");
         }
 
         [Fact]

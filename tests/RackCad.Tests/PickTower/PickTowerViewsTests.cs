@@ -241,6 +241,12 @@ namespace RackCad.Tests
             Assert.Equal(35 * 17, Posts(1));
             Assert.Equal(27 * 12 + 8 * 6, Posts(0));
 
+            // A level lower than the free height of the tunnels does not show the posts that stand over them either.
+            var cells = Enumerable.Range(1, 34).SelectMany(front => new[] { new PickTowerCellKey(front, 1, PickTowerSide.A), new PickTowerCellKey(front, 1, PickTowerSide.B) });
+            var low = Plans(PickTowerEditing.WithLoad(Example() with { Levels = new[] { 60.0, 180, 260 } }, cells, PickTowerLoad.Nothing));
+            Assert.Equal((27 * 12 + 8 * 6, 35 * 17), (low.PlanOf(1).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post),
+                low.PlanOf(2).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post)));
+
             // The beams of a level: the ones of its beds, in their fronts, none in an aisle.
             var beams = plans.PlanOf(1).Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Beam).ToList();
             Assert.NotEmpty(beams);
@@ -296,12 +302,39 @@ namespace RackCad.Tests
             Assert.All(bom.Components, component => Assert.False(string.IsNullOrWhiteSpace(component.Description)));
             Assert.DoesNotContain(bom.Components.SelectMany(component => component.Pieces), piece => piece.Category.Contains("arima", StringComparison.OrdinalIgnoreCase)); // pallets never are
 
+            // Fronts 11 to 13 blank, in the middle of a tunnel: the tower ends at the line after front 10, whose three headers of side B go down to the floor.
+            var ended = PickTowerBom.Build(PickTowerEditing.WithUse(PickTowerEditing.WithFrontCount(Example(), 13), new[] { 11, 12, 13 }, PickTowerFrontUse.Blank)
+                with { CrossTunnels = new[] { new PickTowerCrossTunnel(PickTowerSide.B, 9, 13) } }, PickTowerTestKit.Catalog);
+            Assert.Equal(new[] { 11 * 6 - 3, 11 * 2, 3 }, ended.Components.Where(component => component.Category == BomBuilder.Cabecera).Select(component => component.Quantity)
+                .OrderByDescending(quantity => quantity).ToArray());
+
             // One line per different piece: nothing is listed twice.
             Assert.Equal(bom.Components.Count, bom.Components.Select(component => (component.Category, component.ProfileId, component.Description, component.Length,
                 string.Join(";", component.Pieces.Select(piece => piece.Category + piece.ProfileId + piece.Length + "x" + piece.Quantity)))).Distinct().Count());
 
             Assert.Throws<ArgumentException>(() => PickTowerBom.Build(Example() with { Height = 0 }, PickTowerTestKit.Catalog));
             Assert.Throws<ArgumentNullException>(() => PickTowerBom.Build(null, PickTowerTestKit.Catalog));
+        }
+
+        [Theory]
+        [InlineData(FrameConstruction.StructuralBolted)]
+        [InlineData(FrameConstruction.Formed)]
+        public void TheLowestTowerTheRulesTakeCanBeDrawn(FrameConstruction construction)
+        {
+            // Headers of 36" on the floor and, with tunnels, over their beam.
+            var floor = new PickTowerCell(PickTowerTestKit.Floor(2), PickTowerBed.Empty, null);
+            var low = Example() with
+            {
+                Construction = construction, Height = PickTowerRules.MinHeaderHeight, HasTunnel = false, CrossTunnels = Array.Empty<PickTowerCrossTunnel>(),
+                Levels = Array.Empty<double>(), Fronts = new[] { new PickTowerFront(PickTowerFrontUse.Loaded, null, new[] { floor }) },
+            };
+            foreach (var rack in new[] { low, low with { HasTunnel = true, Height = low.TunnelTop + PickTowerRules.MinHeaderHeight } })
+            {
+                Assert.Empty(PickTowerRules.Check(rack));
+                var plans = Plans(rack);
+                Assert.All(PickTowerViews.KeysOf(rack), key => Assert.NotNull(PickTowerViews.Build(plans, key)));
+                Assert.True(Count(PickTowerBom.Build(plans), BomBuilder.Cabecera) > 0);
+            }
         }
 
         [Theory]
