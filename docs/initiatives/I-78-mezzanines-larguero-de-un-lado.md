@@ -107,14 +107,17 @@ Guía corta en [decisiones](../automation/decisions/I-78.md) §6, con el DLL Deb
 
 Estado: **READY FOR OWNER VALIDATION** (2026-12-18). La Owner Validation y la integración a `main` quedan para el Owner.
 
-- **Candidato `26cb05aa2`**: CI verde en los cuatro trabajos (ejecución 50310232924). Commits de la rama: `e878a333c` (reclamo),
+- **Candidato `699fa4b7d`**: CI verde en los cuatro trabajos (ejecución 50329224543). Commits de la rama: `e878a333c` (reclamo),
   `f8cd9ac15` (el campo), `1814ce057` (ideas del módulo de mezzanine y dos pruebas de ventana), `29c4807e4` (correcciones de la revisión; el
-  Candidato anterior) y `26cb05aa2` («Ninguno» en las dos listas, por la pregunta del Owner). Encima, solo documentos.
-- **Pruebas:** Core completa local 22 886 correctas, 0 fallos (403 omitidas, como siempre); `SelectiveBeamSidesTests` 37/37; la suite de
-  ventana (4 461 correctas, 0 fallos) corrió en CI, no en este equipo, para no robar el foco.
+  primer Candidato), `26cb05aa2` («Ninguno» en las dos listas, por la pregunta del Owner), `3d6702546` (frontal de lado izquierdo y de lado
+  derecho por fondo, por orden del Owner) y `699fa4b7d` (una llamada, en la forma que cuenta una prueba). Encima, solo documentos.
+- **Pruebas:** Core completa local 22 900 correctas, 0 fallos (403 omitidas, como siempre); la suite de ventana (4 461 correctas, 0 fallos) corrió en CI, no en este equipo, para
+  no robar el foco. Sin pantalla, en `accoreconsole` aislado y con el DLL del Candidato: «Actualizar» con cuatro frontales (dos fondos, dos
+  lados), al cambiar el lado de un nivel y al quitar un fondo; 17/17.
 - **Revisión independiente:** tres hallazgos importantes y tres menores; cinco corregidos y uno anotado
-  ([decisiones](../automation/decisions/I-78.md) §5). Fue sobre la primera versión, con la lista aparte.
-- **DLL Debug:** `D:\i78-ov2\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` (worktree separado, detached en
-  `26cb05aa2`; ProductVersion `1.0.0+26cb05aa2…`), SHA-256 `F4E20B30DA8B64E858E11FEABCA54ECB4479A58EC2011414BCE5844FDC3703CC`.
-- **Guía:** [decisiones](../automation/decisions/I-78.md) §6, nueve casos.
-- **No se probó en un AutoCAD** con este DLL: el dibujo, el BOM y la ventana se probaron sin AutoCAD y en CI.
+  ([decisiones](../automation/decisions/I-78.md) §5). Fue sobre la primera versión, con la lista aparte; las decisiones 18 y 20 no
+  tuvieron otra.
+- **DLL Debug:** `D:\i78-ov3\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` (worktree separado, detached en
+  `699fa4b7d`; ProductVersion `1.0.0+699fa4b7d…`), SHA-256 `354CDC9EE7A048C6D3D54070C80C7ACED9DBB240563FE948B5C670375240B6DB`.
+- **Guía:** [decisiones](../automation/decisions/I-78.md) §6, diez casos.
+- **No se probó la ventana dentro de AutoCAD** con este DLL: la ventana, la lateral, la planta y el BOM se probaron sin AutoCAD y en CI.
