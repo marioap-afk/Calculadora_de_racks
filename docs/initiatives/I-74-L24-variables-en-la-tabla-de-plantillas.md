@@ -85,8 +85,18 @@ pruebas de la página sin ventana en local, y la suite UI completa en el CI.
 
 ## 7. Validación del Owner
 
-Con el DLL Debug del Candidato y una guía corta. No la ejecuta ni la aprueba la sesión.
+Con el DLL Debug del Candidato y una [guía corta](../automation/evidence/I-74-L24-ov-guide.md) de seis casos. No la ejecuta ni la aprueba la sesión.
 
 ## 8. Resultado
 
-Pendiente.
+- **Estado: READY FOR OWNER VALIDATION.**
+- **Candidato:** `b0ac955da`, CI verde (ejecución 50240624139). El primer commit del lote, `a56006fd2`, también (ejecución 50237207769).
+- **DLL de la validación:** `D:\i74-l24-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, compilado del Candidato en un worktree
+  aparte. SHA-256 `956B98156DA063D4C3C8E83001C6A277D07FEEEFF1C88B8F7B6E80A572AABC3D`.
+- **Lo guardado no cambia:** seis ediciones hechas en `main` (`bc4b0e80`) con la sección y ahora en la tabla dan las mismas líneas, byte por byte
+  ([decisiones](../automation/decisions/I-74-L24.md) §5).
+- **Pruebas:** suite Core completa en local, 22 849 correctas y 0 fallos (403 omitidas, las de siempre). Pruebas de la página sin ventana: 57 de 57. La
+  suite UI completa, con la ventana y la lista abierta con el ratón, en el CI.
+- **Revisión independiente:** sin bloqueos; tres hallazgos corregidos y dos que quedan como límites ([decisiones](../automation/decisions/I-74-L24.md) §6).
+- La sesión no probó en su propio AutoCAD: la vista se dibuja con WPF en las pruebas, y la lista abierta con el ratón está en el CI.
+- Owner Validation e integración en `main` sin autorizar: las decide el Owner.
