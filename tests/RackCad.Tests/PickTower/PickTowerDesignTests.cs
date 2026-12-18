@@ -100,7 +100,7 @@ namespace RackCad.Tests
         {
             foreach (var rack in new[] { Full(), PickTowerExample.Create() })
             {
-                Assert.Empty(PickTowerRules.Check(rack).Where(issue => issue.IsError));
+                Assert.DoesNotContain(PickTowerRules.Check(rack), issue => issue.IsError);
                 var json = PickTowerDesign.JsonOf(rack);
                 var project = PickTowerDesign.Read(json);
 

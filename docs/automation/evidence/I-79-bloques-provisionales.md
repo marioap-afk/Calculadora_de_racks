@@ -1,5 +1,8 @@
 # I-79 — bloques provisionales de la torre de picking
 
+> **Ya no hacen falta (Lote 7, 2026-12-18).** La torre se dibuja con los bloques que RackCad ya tiene y no crea ninguno provisional
+> ([ADR-0076](../../adr/0076-la-torre-de-picking-por-frente.md)). Este documento queda como registro del Lote 3; no hay que dibujar esta lista.
+
 Bloques que RackCad inserta en la torre de picking y que todavía nadie ha dibujado. Cada uno tiene un nombre al estilo del catálogo
 (`pieza_VISTA`) **con su medida dentro**, y una geometría provisional, dibujada por código, que solo se usa **cuando ni el dibujo ni la
 biblioteca de bloques tienen un bloque con ese nombre** ([decisiones](../decisions/I-79.md) D-18).
