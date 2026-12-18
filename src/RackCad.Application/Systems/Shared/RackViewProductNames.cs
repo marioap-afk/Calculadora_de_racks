@@ -24,7 +24,8 @@ namespace RackCad.Application.Systems.Shared
                     ? RackViewBaseName.LinkedLateral(baseName, address.Variant.Index)
                         ?? RackViewBaseName.SelectiveLateral(rackName, address.Variant.Index)
                     : RackViewBaseName.LinkedSelectiveFrontal(baseName, address.Variant.Index,
-                        SelectiveDepthLayout.Count(resolved)) ?? RackViewBaseName.SelectiveFrontal(resolved, rackName);
+                        SelectiveDepthLayout.Count(resolved), address.Variant.FondoSide)
+                        ?? RackViewBaseName.SelectiveFrontal(resolved, rackName, address.Variant.FondoSide);
 
         public static string Header(
             RackCatalog catalog, RackFrameConfiguration resolved, RackViewAddress address, string rackName)

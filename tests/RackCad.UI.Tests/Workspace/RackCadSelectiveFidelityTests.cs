@@ -570,11 +570,11 @@ namespace RackCad.UI.Tests
             vm.SelectLevel(1);
             BackList().SelectedValue = none;
             Assert.Equal((BeamId, none, string.Empty), (FrontList().SelectedValue, BackList().SelectedValue, BackList().Error));
-            Assert.Equal("Sin larguero atrás: el nivel no lleva tarima, parrilla ni tope.", BackList().Hint);
+            Assert.Equal("Sin larguero en el lado derecho (atrás): el nivel no lleva tarima, parrilla ni tope.", BackList().Hint);
             Assert.All(vm.Draft.Design.Bays, bay => Assert.Equal(SelectiveBeamSides.Front, bay.Levels[1].BeamSides));
             Assert.Equal(SelectiveBeamSides.Both, vm.Draft.Design.Bays[0].Levels[2].BeamSides); // only that level (F2 has two levels)
-            Assert.EndsWith(" · solo ad.", Cell(0, 1).Detail);
-            Assert.Contains("larguero solo adelante", Cell(0, 1).AccessibleText);
+            Assert.EndsWith(" · solo izq.", Cell(0, 1).Detail);
+            Assert.Contains("larguero solo en el lado izquierdo", Cell(0, 1).AccessibleText);
             Assert.DoesNotContain("solo", Cell(0, 2).Detail);
 
             // The other side too is refused, and the list goes back to its larguero.
@@ -590,9 +590,9 @@ namespace RackCad.UI.Tests
             vm.SelectLevel(1);
             FrontList().SelectedValue = none;
             Assert.Equal((none, BeamId), (FrontList().SelectedValue, BackList().SelectedValue));
-            Assert.Equal("Sin larguero adelante: el nivel no lleva tarima, parrilla ni tope.", FrontList().Hint);
+            Assert.Equal("Sin larguero en el lado izquierdo (adelante): el nivel no lleva tarima, parrilla ni tope.", FrontList().Hint);
             Assert.DoesNotContain(BackList().Options, o => o.Value == "=");
-            Assert.EndsWith(" · solo at.", Cell(0, 1).Detail);
+            Assert.EndsWith(" · solo der.", Cell(0, 1).Detail);
             FrontList().SelectedValue = angle;
             Assert.Equal((angle, BeamId), (FrontList().SelectedValue, BackList().SelectedValue));
             Assert.All(vm.Draft.Design.Bays, bay => Assert.Equal((angle, BeamId, SelectiveBeamSides.Both), (bay.Levels[1].BeamId, bay.Levels[1].BackBeamId, bay.Levels[1].BeamSides)));

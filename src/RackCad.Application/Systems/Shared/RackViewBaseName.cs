@@ -19,14 +19,14 @@ namespace RackCad.Application.Systems.Shared
     {
         private const string CantileverPrefix = "RACKCAD_CANTILEVER_";
 
-        public static string SelectiveFrontal(SelectiveRackSystem system, string rackName)
-            => Standard(string.IsNullOrWhiteSpace(rackName)
+        public static string SelectiveFrontal(SelectiveRackSystem system, string rackName, RackFondoSide side = RackFondoSide.Left)
+            => Standard((string.IsNullOrWhiteSpace(rackName)
                 ? string.Format(
                     CultureInfo.InvariantCulture,
                     "Selectivo frontal - {0} frentes - H{1:0.##}",
                     system?.Bays?.Count ?? 0,
                     system?.Height ?? 0.0)
-                : rackName.Trim());
+                : rackName.Trim()) + SideSuffix(side));
 
         public static string SelectivePlanta(SelectiveRackSystem system, string rackName)
             => Standard(string.IsNullOrWhiteSpace(rackName)
@@ -191,12 +191,15 @@ namespace RackCad.Application.Systems.Shared
             return Standard(baseName.Trim() + suffix);
         }
 
-        public static string LinkedSelectiveFrontal(string baseName, int fondo, int fondoCount)
+        public static string LinkedSelectiveFrontal(string baseName, int fondo, int fondoCount, RackFondoSide side = RackFondoSide.Left)
             => string.IsNullOrWhiteSpace(baseName)
                 ? null
-                : Standard(fondoCount > 1
+                : Standard((fondoCount > 1
                     ? baseName.Trim() + " - frente F" + (fondo + 1).ToString(CultureInfo.InvariantCulture)
-                    : baseName.Trim());
+                    : baseName.Trim()) + SideSuffix(side));
+
+        // I-78: the frontal of the left side keeps the name every frontal had; the one of the right side says it.
+        private static string SideSuffix(RackFondoSide side) => side == RackFondoSide.Right ? " - lado derecho" : string.Empty;
 
         public static string CantileverGenerated(CantileverViewKind kind, int station, string requestedName)
         {

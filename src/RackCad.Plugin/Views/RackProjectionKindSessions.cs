@@ -439,7 +439,12 @@ namespace RackCad.Plugin.Views
             SelectiveRackSystem system, RackCatalog catalog, SelectiveViewAvailabilityFacts availability)
         {
             yield return RackViewAddress.Whole(DimensionViewKind.Planta);
-            for (var fondo = 0; fondo < availability.FondoCount; fondo++) yield return RackViewAddress.Fondo(fondo);
+            for (var fondo = 0; fondo < availability.FondoCount; fondo++)
+            {
+                yield return RackViewAddress.Fondo(fondo);
+                yield return RackViewAddress.Fondo(fondo, RackFondoSide.Right); // I-78: the other side of the same fondo
+            }
+
             foreach (var cut in new SelectiveLateralBuilder().Cortes(system, catalog))
                 yield return RackViewAddress.Post(cut.PostIndex);
         }

@@ -32,7 +32,10 @@ namespace RackCad.Application.Systems.Shared
                 var posts = SelectivePostGeometry.Compute(SelectiveDepthLayout.FondoSystemView(system, fondo), catalog).PostXs;
                 if (posts.Count == 0) return Empty();
                 var run0 = posts[0];
-                var depth = offsets[fondo];
+                // I-78: the right side of a fondo is the back face of its cabeceras, one depth of cabecera behind the left one.
+                var depth = offsets[fondo] + (address.Variant.FondoSide == RackFondoSide.Right
+                    ? SelectiveDepthLayout.CabeceraDepthOfFondo(system, fondo)
+                    : 0.0);
                 return RackViewFrame.TryCreate(
                     RackViewAxisMap.RunHeight, new RackPhysicalPoint(run0, depth, 0.0),
                     0.0, posts[posts.Count - 1] - run0,

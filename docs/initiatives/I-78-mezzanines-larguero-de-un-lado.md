@@ -63,10 +63,11 @@ Dos partes, por orden del Owner (2026-12-17):
 
 [ADR-0071](../adr/0071-larguero-de-un-solo-lado-por-celda.md). En la ventana RackCad, grupo «Larguero» de la celda: las listas «Larguero» y
 «Larguero trasero» tienen «Ninguno» (decisión 18). Seleccionar una fila de la matriz (un nivel) y elegir aplica a todo el nivel. La matriz marca
-la celda con « · solo ad.» o « · solo at.». La lista «Lados del larguero» solo aparece cuando el dibujo tiene una variable de ese tipo.
+la celda con « · solo izq.» o « · solo der.». La lista «Lados del larguero» solo aparece cuando el dibujo tiene una variable de ese tipo.
 
 - La altura del nivel no cambia; el larguero de adelante sigue gobernando la pila.
-- Frontal: la cara de adelante (un nivel «solo atrás» no tiene larguero ahí). Lateral y planta: cada lado donde está.
+- Frontal: cada fondo tiene dos, lado izquierdo (adelante, la de siempre) y lado derecho (atrás); cada una enseña los largueros de su lado
+  (decisión 20). Lateral y planta: cada lado donde está.
 - BOM: perfil y ménsulas solo donde hay larguero.
 - Un nivel de un solo lado no lleva tarima, ni posiciones de tarima, ni parrilla, ni tope. Sus casillas no se borran.
 - Guardado: `BeamSides` opcional en la celda; los dos lados no se escriben (dibujos de antes, mismos bytes).
@@ -78,7 +79,10 @@ la celda con « · solo ad.» o « · solo at.». La lista «Lados del larguero�
   (`SetFrontBeam`, `RemoveFrontBeam`, `RemoveBackBeam`, `SetBeamSides`); variables (`VariableType.ChoiceBeamSides`, `SelectiveBeamSidesOptions`, propiedad `selective.cell.beamSides`); plantillas
   (`SelectiveSystemTemplates`: comparar y dar los lados, rehusar hacer una plantilla con un nivel de un solo lado); `SelectiveBeamSidesRules`.
 - UI: «Ninguno» en las dos listas del larguero y la lista de la variable en `SelectiveEditorViewModel`; marca en la matriz.
-- No toca: `TemplatesPageView.xaml`, `SystemTemplatesViewModel*.cs`, el Plugin, el editor clásico.
+- Vistas (decisión 20): `RackFondoSide` en `RackViewAddress.Fondo`, vista `frontal-derecha` en `RackViewCodec`, `SelectiveRackSystem.ViewBackFace`,
+  `SelectiveFrontalBuilder`, nombres, marco de proyección y «Insertar vista…».
+- Plugin: los tres caminos que redibujan una frontal del Selectivo («Actualizar», «Insertar vista…» y «Variables») usan el lado que dice la vista.
+- No toca: `TemplatesPageView.xaml`, `SystemTemplatesViewModel*.cs`, el editor clásico.
 
 ## 5. Coordinación
 
@@ -89,6 +93,7 @@ L24, para no chocar al integrar.
 
 - Core: `SelectiveBeamSidesTests` (modelo, tres vistas, tarimas, BOM, parrilla y tope, documento, espejo, editor, plantillas, variable);
   ajustes en `LinkedChoiceTests` y `LinkedPropertyContractCases` (una lista más).
+- Core: `SelectiveFondoSideTests` (los dos lados de un fondo: qué enseña cada uno, qué se guarda, nombres, BOM igual, lista de racks).
 - UI (en CI): `RackCadSelectiveFidelityTests` («Ninguno» en cada lista, un nivel entero, la marca de la matriz) y
   `SelectiveBeamSidesLinksTests` (la variable).
 - Suite Core Full local; UI Full en CI.

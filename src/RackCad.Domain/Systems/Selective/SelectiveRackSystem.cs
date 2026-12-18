@@ -116,6 +116,12 @@ namespace RackCad.Domain.Systems.Selective
 
         /// <summary>The fondo of <see cref="ViewOf"/> this view shows (0 is fondo 1). 0 in the rack itself.</summary>
         public int ViewFondo { get; set; }
+
+        /// <summary>
+        /// I-78 (ADR-0071): this view looks at the RIGHT side of its fondo, the back face of its cabeceras. DERIVED, never saved, like
+        /// <see cref="ViewOf"/>; false in the rack itself and in the view of the left side.
+        /// </summary>
+        public bool ViewBackFace { get; set; }
     }
 
     /// <summary>One resolved bay: its beam length (which governs post spacing), its height, and its placed levels.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Systems.Shared;
 
 namespace RackCad.Application.Persistence
 {
@@ -105,7 +106,7 @@ namespace RackCad.Application.Persistence
         {
             var viewGroups = documents
                 .GroupBy(document => NormalizeView(document.View), StringComparer.OrdinalIgnoreCase)
-                .Select(views => (View: views.Key, Count: views.Select(document => document.Section).Distinct().Count()))
+                .Select(views => (View: views.Key, Count: views.Select(document => (document.Section, Right: IsRightFrontal(document.View))).Distinct().Count()))
                 .OrderBy(views => ViewOrder(views.View))
                 .ThenBy(views => views.View, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -114,8 +115,14 @@ namespace RackCad.Application.Persistence
             return (label, viewGroups.Sum(views => views.Count));
         }
 
+        // I-78: the frontal of the right side of a fondo is one more frontal of the rack.
         private static string NormalizeView(string view) =>
-            string.IsNullOrWhiteSpace(view) ? RackEmbedDocument.ViewLateral : view.Trim().ToLowerInvariant();
+            string.IsNullOrWhiteSpace(view) ? RackEmbedDocument.ViewLateral
+                : IsRightFrontal(view) ? RackEmbedDocument.ViewFrontal
+                : view.Trim().ToLowerInvariant();
+
+        private static bool IsRightFrontal(string view) =>
+            string.Equals(view?.Trim(), RackViewCodec.SelectiveRightFrontal, StringComparison.OrdinalIgnoreCase);
 
         private static int ViewOrder(string view)
         {

@@ -37,16 +37,21 @@ namespace RackCad.Application.Systems.Selective
         public HeaderRunPlan BuildPlan(SelectiveRackSystem system, RackCatalog catalog)
             => HeaderInstanceGrouper.Group(Build(system, catalog), GroupPrefix);
 
+        /// <summary>
+        /// The frontal of one side of the fondo: the left one (the front face of its cabeceras) unless the system is the view of the right
+        /// side (<see cref="SelectiveRackSystem.ViewBackFace"/>, I-78), which shows the largueros, posts and plates of the back face. Both
+        /// sides keep the order of the frentes, from left to right as the plan, the matrix and the cuts of the other systems: the right side
+        /// is a cut of the rack, not a mirror of it. Each side carries only the largueros of its posts
+        /// (<see cref="SelectiveLevel.HasFrontBeam"/>, <see cref="SelectiveLevel.HasBackBeam"/>).
+        /// </summary>
         public IReadOnlyList<HeaderBlockInstance> Build(SelectiveRackSystem system, RackCatalog catalog)
-            => Build(system, catalog, backFace: false);
+            => Build(system, catalog, backFace: system?.ViewBackFace == true);
 
         /// <summary>
-        /// I-75: the frontal seen from the BACK face — the same geometry, with each level's larguero replaced by its back
-        /// larguero (<see cref="SelectiveLevel.BackBeamOrFront"/>). Never drawn: the BOM counts the back largueros from it,
-        /// so a level whose back larguero differs from the front one is counted as one of each instead of two fronts.
-        /// I-78: each face carries only the largueros of its posts (<see cref="SelectiveLevel.HasFrontBeam"/>,
-        /// <see cref="SelectiveLevel.HasBackBeam"/>), so the frontal shows the front face as it is, and a level with the larguero
-        /// only at the back shows none there.
+        /// I-75: what the BOM counts the back largueros from — the same geometry with each level's larguero replaced by its back one
+        /// (<see cref="SelectiveLevel.BackBeamOrFront"/>), so a level whose back larguero differs from the front one is counted as one of
+        /// each instead of two fronts. It is not the drawing of the right side: that is <see cref="Build(SelectiveRackSystem, RackCatalog)"/>
+        /// of its view, which also takes the back posts and plates.
         /// </summary>
         public IReadOnlyList<HeaderBlockInstance> BuildBackFace(SelectiveRackSystem system, RackCatalog catalog)
             => Build(system, catalog, backFace: true);
@@ -61,6 +66,10 @@ namespace RackCad.Application.Systems.Selective
             }
 
             var view = SelectiveRackDefaults.View;
+
+            // I-78: the drawing of the right side also stands on the back posts and plates of its cabeceras. The count of the back
+            // largueros (BuildBackFace) reads the largueros only, so it keeps the front ones and cannot fail for a back piece.
+            var behind = system.ViewBackFace;
 
             // I-72 A-7: a larguero that does not bolt to a structural post is not drawn on it.
             SelectiveStructuralBeams.RequireInView(system, catalog);
@@ -119,7 +128,8 @@ namespace RackCad.Application.Systems.Selective
                     var header = (ownCabecera ? SelectiveCabeceraAuthority.EffectiveCustomAt(system, 0, postIndex) : null)
                         ?? SystemCabecera.BuildStructural(catalog, SelectiveCabeceraAuthority.StructuralPostAt(system, catalog, postIndex),
                             height, SelectiveDepthLayout.CabeceraDepthOfFondo(system, 0));
-                    return SystemCabecera.AppendFrontal(instances, header, catalog, origin, PostSide.Left, system.DrawBasePlate);
+                    return SystemCabecera.AppendFrontal(
+                        instances, header, catalog, origin, behind ? PostSide.Right : PostSide.Left, system.DrawBasePlate);
                 }
 
                 AddPostWithPlate(instances, catalog, view, system.PostId, postBlock, CachedBlock, origin,
@@ -149,10 +159,11 @@ namespace RackCad.Application.Systems.Selective
 
                 // Base plate (unless the toggle is off): from this post's cabecera if any, else the run default.
                 // PERALTE = the cabecera's manual override, else derived from the post (StandardPeralte).
-                var plateId = cabecera?.LeftBasePlate?.PlateCatalogId;
+                var ownPlate = behind ? cabecera?.RightBasePlate : cabecera?.LeftBasePlate;
+                var plateId = ownPlate?.PlateCatalogId;
                 if (string.IsNullOrWhiteSpace(plateId)) plateId = defaultPlateId;
                 var plateEntry = catalog?.BasePlates.FindBasePlate(plateId);
-                var platePeralte = cabecera?.LeftBasePlate?.PeralteOverride ?? plateEntry?.StandardPeralte(postPeralte) ?? 0.0;
+                var platePeralte = ownPlate?.PeralteOverride ?? plateEntry?.StandardPeralte(postPeralte) ?? 0.0;
 
                 // I-75: a railing post rises above its cabecera; seen from the front, the taller of the two posts of the frame shows.
                 var railing = Math.Max(SelectivePostGeometry.PostExtensionAt(system, i, back: false), SelectivePostGeometry.PostExtensionAt(system, i, back: true));
@@ -269,7 +280,8 @@ namespace RackCad.Application.Systems.Selective
             }
 
             // I-72 A-15: the point of the post and its pitch are the ones of the cabecera type, and on a CPS the tope lands by a
-            // point of its own. The frontal of a fondo looks at the front post of its cabeceras, as its post geometry does.
+            // point of its own. The frontal of a fondo looks at the front post of its cabeceras, as its post geometry does, and the one
+            // of its right side at the back post (I-78).
             var rules = SelectiveTopePlan.Rules(system);
             var saque = SelectiveTopePlacement.Saque(tope.Selection);
             var paso = rules.PostPitch; // single source for the troquel pitch (I-22)
@@ -282,7 +294,7 @@ namespace RackCad.Application.Systems.Selective
                 }
 
                 var troquelEntry = catalog?.ConnectionLayout.FindConnectionLayout(
-                    SelectiveTopePlan.AnchorPostId(system, catalog, 0, cell.Frente, atFront: true), rules.TopePostPoint, view);
+                    SelectiveTopePlan.AnchorPostId(system, catalog, 0, cell.Frente, atFront: !system.ViewBackFace), rules.TopePostPoint, view);
                 var postParams = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = SelectivePostGeometry.PostPeralteAt(system, cell.Frente) };
                 var troquel = SelectivePostGeometry.Resolve(troquelEntry, postParams);
 
@@ -335,7 +347,7 @@ namespace RackCad.Application.Systems.Selective
                 var level = bay.Levels[cell.Level];
                 var inicioX = SelectivePostGeometry.BeamProfileStartX(catalog, bay, view);
                 var baseX = postX[cell.Frente] + layout.TroquelXs[cell.Frente] + inicioX;
-                var surfaceY = level.Y + SelectivePostGeometry.BeamProfileStartY(catalog, level.BeamId, level.BeamPeralte, view);
+                var surfaceY = level.Y + SelectivePostGeometry.BeamProfileStartY(catalog, BeamShown(system, level), level.BeamPeralte, view);
 
                 foreach (var row in cell.Rows)
                 {
@@ -415,9 +427,14 @@ namespace RackCad.Application.Systems.Selective
 
             if (system.DrawRackName && !string.IsNullOrWhiteSpace(system.Name))
             {
-                instances.Add(SelectiveAnnotations.Label(system.Name.Trim(), view, new Point2D(postX[0], system.Height + h), h * 1.5));
+                // I-78: the two sides of a fondo look alike, so the one of the right says so next to the name.
+                var name = system.ViewBackFace ? system.Name.Trim() + " - lado derecho" : system.Name.Trim();
+                instances.Add(SelectiveAnnotations.Label(name, view, new Point2D(postX[0], system.Height + h), h * 1.5));
             }
         }
+
+        /// <summary>The larguero of a level this frontal shows, the one its tarimas and parrillas are seen resting on: the one of its side.</summary>
+        private static string BeamShown(SelectiveRackSystem system, SelectiveLevel level) => system.ViewBackFace ? level.BackBeamOrFront : level.BeamId;
 
         /// <summary>
         /// Pallets (tarimas) as a VISUAL reference when DrawPallets is on: one pallet block per load position, resting on
@@ -454,7 +471,7 @@ namespace RackCad.Application.Systems.Selective
                 {
                     var surfaceY = row.Level == null
                         ? 0.0
-                        : row.Level.Y + SelectivePostGeometry.BeamProfileStartY(catalog, row.Level.BeamId, row.Level.BeamPeralte, view);
+                        : row.Level.Y + SelectivePostGeometry.BeamProfileStartY(catalog, BeamShown(system, row.Level), row.Level.BeamPeralte, view);
                     SelectiveTarimaPlacement.AppendRow(instances, palletBlock, view, postX[i] + row.Offset + troquelX + inicioX, row.Length, surfaceY,
                         row.Level?.PalletFrente ?? bay.FloorPalletFrente, row.Level?.PalletAlto ?? bay.FloorPalletAlto, row.Count);
                 }

@@ -205,7 +205,7 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ the views offered and the dialog
 
         [Fact]
-        public void TheViewsOfferedAreTheOnesOfInsertarVariasOfTheClassicSelectivoForOneAndTwoFondos()
+        public void TheViewsOfferedAreTheTwoFrontalsOfEachFondoTheCutsAndThePlanForOneAndTwoFondos()
         {
             var rig = new Rig();
             var editor = rig.OpenEditor();
@@ -216,19 +216,19 @@ namespace RackCad.UI.Tests
             editor.InsertPanel.Close();
             Assert.False(editor.IsInsertPanelOpen);
             Assert.Empty(rig.Door.SelectiveWrites);
-            Assert.Equal(new[] { "Frontal · fondo 1", "Lateral · poste 1", "Lateral · poste 2", "Lateral · poste 3", "Planta" },
+            Assert.Equal(new[] { "Frontal · fondo 1 · lado izquierdo", "Frontal · fondo 1 · lado derecho", "Lateral · poste 1", "Lateral · poste 2", "Lateral · poste 3", "Planta" },
                 offered!.Select(o => o.Label).ToArray());
-            Assert.Equal(new[] { RackViewAddress.Fondo(0), RackViewAddress.Post(0), RackViewAddress.Post(1), RackViewAddress.Post(2), Planta },
+            Assert.Equal(new[] { RackViewAddress.Fondo(0), RackViewAddress.Fondo(0, RackFondoSide.Right), RackViewAddress.Post(0), RackViewAddress.Post(1), RackViewAddress.Post(2), Planta },
                 offered!.Select(o => o.Address).ToArray());
 
-            // The classic order (InsertBatch_Click): a frontal per fondo, a lateral per post with a cut, the plan.
+            // The classic order (InsertBatch_Click), with the two sides of each fondo (I-78): its frontals, a lateral per post with a cut, the plan.
             var two = new Rig().OpenEditor(TwoFondos());
             two.InsertView();
             offered = two.InsertPanel!.Choice.Options;
             Assert.False(two.InsertPanel.Insert()); // nothing chosen: nothing is inserted
             var expected = SelectiveDoorInsertion.ViewOptions(two.Draft.System, two.Draft.Catalog);
             Assert.Equal(expected.Select(o => o.Label).ToArray(), offered!.Select(o => o.Label).ToArray());
-            Assert.Equal(new[] { "Frontal · fondo 1", "Frontal · fondo 2" }, offered!.Take(2).Select(o => o.Label).ToArray());
+            Assert.Equal(new[] { "Frontal · fondo 1 · lado izquierdo", "Frontal · fondo 1 · lado derecho", "Frontal · fondo 2 · lado izquierdo", "Frontal · fondo 2 · lado derecho" }, offered!.Take(4).Select(o => o.Label).ToArray());
             Assert.Equal(new[] { "Lateral · poste 1", "Lateral · poste 2", "Lateral · poste 3", "Lateral · poste 4" },
                 offered!.Where(o => o.Address.Kind == DimensionViewKind.Lateral).Select(o => o.Label).ToArray());
             Assert.Equal("Planta", offered!.Last().Label);

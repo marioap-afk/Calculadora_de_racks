@@ -198,7 +198,8 @@ public class RackViewInsertChoiceTests
     [Fact]
     public void TheShortNameOfEveryViewInItsGroup()
     {
-        Assert.Equal("Fondo 2", RackViewInsertChoice.ChipOf(RackViewAddress.Fondo(1)));
+        Assert.Equal("Fondo 2 · izquierdo", RackViewInsertChoice.ChipOf(RackViewAddress.Fondo(1)));
+        Assert.Equal("Fondo 2 · derecho", RackViewInsertChoice.ChipOf(RackViewAddress.Fondo(1, RackFondoSide.Right)));
         Assert.Equal("Poste 3", RackViewInsertChoice.ChipOf(RackViewAddress.Post(2)));
         Assert.Equal("Estación 1", RackViewInsertChoice.ChipOf(RackViewAddress.Station(0)));
         Assert.Equal("Salida", RackViewInsertChoice.ChipOf(RackViewAddress.FlowEnd(RackFlowEnd.Exit)));

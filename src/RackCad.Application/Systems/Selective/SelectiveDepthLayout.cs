@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Selective
@@ -55,6 +56,17 @@ namespace RackCad.Application.Systems.Selective
             => SelectivePostGeometry.Compute(FondoSystemView(system, MasterFondoIndex(system)), catalog);
 
         /// <summary>
+        /// The view of one fondo a frontal draws, seen from the side its address says (I-78, ADR-0071): <see cref="FondoSystemView(SelectiveRackSystem, int)"/>
+        /// of its fondo and, for the right side, <see cref="SelectiveRackSystem.ViewBackFace"/>, which the frontal builder reads.
+        /// </summary>
+        public static SelectiveRackSystem FondoSystemView(SelectiveRackSystem system, RackViewVariant variant)
+        {
+            var view = FondoSystemView(system, variant.Index);
+            if (view != null) view.ViewBackFace = variant.FondoSide == RackFondoSide.Right;
+            return view;
+        }
+
+        /// <summary>
         /// A shallow one-fondo VIEW of the system: its own bays (levels/heights) plus the shared run settings, so the
         /// frontal builder / BOM can lay out that single fondo's face. Its <c>PostCabeceras</c> row is THAT fondo's
         /// row: cada frontal Fk representa fisicamente al fondo k (O-43-03), asi que la vista lleva la custom de
@@ -90,7 +102,8 @@ namespace RackCad.Application.Systems.Selective
                 // I-72 (H-7): the view says which rack it shows and which fondo of it, so the frontal can ask the WHOLE rack what
                 // stands on a line of posts. A view of a view keeps what the first one said: it is still that fondo of that rack.
                 ViewOf = system.ViewOf ?? system,
-                ViewFondo = system.ViewOf != null ? system.ViewFondo : k
+                ViewFondo = system.ViewOf != null ? system.ViewFondo : k,
+                ViewBackFace = system.ViewOf != null && system.ViewBackFace // I-78: a view of a view keeps the side too
             };
 
             foreach (var safety in system.SafetySelections)

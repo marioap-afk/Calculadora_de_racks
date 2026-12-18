@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Shared;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -173,7 +174,8 @@ namespace RackCad.Application.VentanaRackCad
             if (string.Equals(view, RackEmbedDocument.ViewLateral, StringComparison.OrdinalIgnoreCase))
                 return "Vista lateral · corte en el poste " + (section + 1).ToString(CultureInfo.InvariantCulture);
             if (string.Equals(view, RackEmbedDocument.ViewPlanta, StringComparison.OrdinalIgnoreCase)) return "Vista en planta";
-            return section > 0 ? "Vista frontal · fondo " + (section + 1).ToString(CultureInfo.InvariantCulture) : "Vista frontal";
+            var frontal = section > 0 ? "Vista frontal · fondo " + (section + 1).ToString(CultureInfo.InvariantCulture) : "Vista frontal";
+            return string.Equals(view, RackViewCodec.SelectiveRightFrontal, StringComparison.OrdinalIgnoreCase) ? frontal + " · lado derecho" : frontal; // I-78
         }
 
         private static string ContentOf(CustomPropertiesReadResult collection)

@@ -2968,7 +2968,7 @@ namespace RackCad.UI.VentanaRackCad
             var governed = variable == null && _editor.GovernedBackBeams(cells) > 0; // I-74 Lote 12: a variable of the list «Larguero» governs it
             return new SelectiveChoiceItem(key, "Larguero trasero", options, known,
                 onFloor ? NoBeamText : governed ? GovernedListText : back.Varies ? Varies : known == NoBeamValue ? NoBackBeamHint
-                    : "El de los postes de atrás; mismo troquel, largo y peralte.",
+                    : "El de los postes de atrás (lado derecho); mismo troquel, largo y peralte.",
                 value => Apply(() => value == NoBeamValue ? _editor.RemoveBackBeam(cells) : _editor.SetBackBeam(cells, value == SameAsFrontValue ? null : value)),
                 !CanEdit || back.Count == 0 || onFloor || governed)
                 .WithVariable(variable);
@@ -2980,8 +2980,8 @@ namespace RackCad.UI.VentanaRackCad
         // I-78: the option of the two lists for a side with no larguero, and what each one says under it.
         internal const string NoBeamValue = "-";
         internal const string NoBeamOptionText = "Ninguno";
-        internal const string NoFrontBeamHint = "Sin larguero adelante: el nivel no lleva tarima, parrilla ni tope.";
-        internal const string NoBackBeamHint = "Sin larguero atrás: el nivel no lleva tarima, parrilla ni tope.";
+        internal const string NoFrontBeamHint = "Sin larguero en el lado izquierdo (adelante): el nivel no lleva tarima, parrilla ni tope.";
+        internal const string NoBackBeamHint = "Sin larguero en el lado derecho (atrás): el nivel no lleva tarima, parrilla ni tope.";
 
         // I-78: the cells whose sides the two lists read. N1 on the floor has no larguero and «Ninguno» does not write it, so beside a level with
         // one side it is left out (else that level would say «Varía»); with both sides everywhere the lists read every cell, as always.
@@ -3024,20 +3024,20 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>I-78: what the list «Lados del larguero» says under it.</summary>
         public const string BeamSidesHint = "Con un solo lado el nivel no lleva tarima, parrilla ni tope (p. ej., el piso de un mezzanine).";
 
-        // I-78: « · solo ad.» or « · solo at.» in the detail of a cell of the matrix; nothing with both sides.
+        // I-78: « · solo izq.» or « · solo der.» in the detail of a cell of the matrix, the words of the two frontals of a fondo; nothing with both sides.
         private static string SidesMark(SelectiveScopedValue<SelectiveBeamSides> sides)
             => sides.Count == 0 ? string.Empty
                 : sides.Varies ? " · lados?"
-                : sides.Value == SelectiveBeamSides.Front ? " · solo ad."
-                : sides.Value == SelectiveBeamSides.Back ? " · solo at."
+                : sides.Value == SelectiveBeamSides.Front ? " · solo izq."
+                : sides.Value == SelectiveBeamSides.Back ? " · solo der."
                 : string.Empty;
 
         // I-78: the state the reader of the screen hears of a cell with the larguero on one side; null with both.
         private static string SidesState(SelectiveScopedValue<SelectiveBeamSides> sides)
             => sides.Count == 0 ? null
                 : sides.Varies ? "los lados del larguero varían entre los fondos"
-                : sides.Value == SelectiveBeamSides.Front ? "larguero solo adelante"
-                : sides.Value == SelectiveBeamSides.Back ? "larguero solo atrás"
+                : sides.Value == SelectiveBeamSides.Front ? "larguero solo en el lado izquierdo"
+                : sides.Value == SelectiveBeamSides.Back ? "larguero solo en el lado derecho"
                 : null;
 
         // The peralte of the larguero of those cells: only those the catalog allows for the larguero of every cell, as the classic list.
