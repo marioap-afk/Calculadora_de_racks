@@ -6,11 +6,10 @@
 > herramienta ([ADR-0001](adr/0001-ramas-por-iniciativa.md)). El plan de iniciativas vive en
 > [ROADMAP.md](ROADMAP.md); la migración inicial ya se ejecutó (nota en la sección 9).
 
-> **Vigencia.** Workflow V2 (sección 11) está efectivo desde el 2026-09-17:
-> `WORKFLOW_V2_EFFECTIVE_SHA` = `8a021fb67c16dfccd6afc18448ea7e6a71a32364` (§11.2), registrado en el tag
-> `integration/I-56`. La clasificación de cada unidad sale de §11.3; un reclamo nuevo, sin pausa activa,
-> es V2 (T4). Las secciones 1–10 describen Workflow V1. I-56 y los reclamos formales anteriores de I-49,
-> I-52, I-55 e I-57 siguen gobernados por V1. La pausa de activación terminó (§11.7).
+> **Vigencia.** Workflow V2 está efectivo desde el 2026-09-17 (§11.2). El tag `integration/I-56`
+> registra `WORKFLOW_V2_EFFECTIVE_SHA` y el fin de la pausa de activación (§11.7). La sección 11 recoge lo
+> propio de V2, y la clasificación de cada unidad sale de §11.3. I-56 y los reclamos formales anteriores
+> de I-49, I-52, I-55 e I-57 siguen gobernados por V1.
 
 ## 1. Estrategia de ramas
 
@@ -428,8 +427,7 @@ estructural distinta detiene la identificación.
 remoto acepta el push de `main` que lo publica. El merge local, la pausa, CI posterior, un tag, una
 limpieza o una corrección no crean otro SHA efectivo. No se escribe el SHA dentro de su propio commit.
 
-**Quedó establecido el 2026-09-17:** `8a021fb67c16dfccd6afc18448ea7e6a71a32364`, el merge que cumple la
-definición anterior. Lo registra el tag `integration/I-56`.
+**Quedó establecido el 2026-09-17.** El SHA está en el tag `integration/I-56`.
 
 No hay activación parcial: todas las normas aprobadas entran en ese único merge o la activación se
 detiene. I-56 conserva Workflow V1 durante toda su integración.

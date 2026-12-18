@@ -1,9 +1,9 @@
 # Initiative Lifecycle
 
-> **Efectivo desde el 2026-09-17.** `WORKFLOW_V2_EFFECTIVE_SHA` =
-> `8a021fb67c16dfccd6afc18448ea7e6a71a32364` ([WORKFLOW §11.2](WORKFLOW.md), tag `integration/I-56`).
-> Las notas «materialized by later I-56 normative gate» son anteriores a la activacion: ese gate ya se
-> integro y rige la autoridad que cada nota nombra.
+> **Efectivo desde el 2026-09-17** ([WORKFLOW §11.2](WORKFLOW.md), tag `integration/I-56`). El gate
+> normativo de I-56 ya se integro. Las frases de este texto que lo dan por futuro («materialized by later
+> I-56 normative gate», «gate posterior», «autoridad futura», «hasta entonces») son anteriores a la
+> activacion y no se han revisado una por una.
 >
 > Este documento materializa [Proposal V4](initiatives/I-56-proposal-v4.md) P-01..P-05, P-08..P-10,
 > P-12, P-16, P-19 y P-22 conforme a [ADR-0045](adr/0045-workflow-v2-ciclo-evidencia-e-integracion.md).
@@ -341,5 +341,5 @@ La evaluacion conserva la traza de las hipotesis auditadas:
 
 ```text
 WORKFLOW V2 = EFFECTIVE
-WORKFLOW_V2_EFFECTIVE_SHA = 8a021fb67c16dfccd6afc18448ea7e6a71a32364
+WORKFLOW_V2_EFFECTIVE_SHA = ver tag integration/I-56
 ```

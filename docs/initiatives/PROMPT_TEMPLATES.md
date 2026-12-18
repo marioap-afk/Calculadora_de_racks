@@ -1,6 +1,8 @@
 # Prompt Templates for Initiative Workflow V2
 
-> **Efectivo con Workflow V2 desde el 2026-09-17** ([WORKFLOW §11.2](../WORKFLOW.md)).
+> **Efectivo con Workflow V2 desde el 2026-09-17** ([WORKFLOW §11.2](../WORKFLOW.md)). El gate normativo
+> de I-56 ya se integro. Las frases que lo dan por futuro («materialized later», «gate posterior», «hasta
+> entonces») son anteriores a la activacion y no se han revisado una por una.
 >
 > Estas plantillas son procedimientos subordinados a
 > [INITIATIVE_LIFECYCLE.md](../INITIATIVE_LIFECYCLE.md),
@@ -273,5 +275,5 @@ Metodo: verificar contra Git y los registros, sin escribir.
 
 ```text
 WORKFLOW V2 = EFFECTIVE
-WORKFLOW_V2_EFFECTIVE_SHA = 8a021fb67c16dfccd6afc18448ea7e6a71a32364
+WORKFLOW_V2_EFFECTIVE_SHA = ver tag integration/I-56
 ```

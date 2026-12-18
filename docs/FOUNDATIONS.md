@@ -2,8 +2,8 @@
 
 ## Estado normativo
 
-Este registro es metadata **descriptiva** materializada por I-56, parte de Workflow V2, efectivo desde el
-2026-09-17 ([WORKFLOW §11](WORKFLOW.md)). Nunca prevalece sobre los hechos del codigo
+Este registro es metadata **descriptiva** materializada por I-56 y no crea politica. Workflow V2 esta
+efectivo desde el 2026-09-17 ([WORKFLOW §11](WORKFLOW.md)). Nunca prevalece sobre los hechos del codigo
 ni sobre un ADR aceptado o un Freeze integrado y sus enmiendas aplicables.
 
 Quien consuma o extienda una entrada debe volver a verificarla en su base actual mediante

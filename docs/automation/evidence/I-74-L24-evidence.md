@@ -39,15 +39,15 @@ después de la limpieza.
 
 | Métrica | Valor |
 | --- | --- |
-| Arquetipo inicial / final | FOUNDATION EVOLUTION / FOUNDATION EVOLUTION |
-| Rondas de Discovery y EXP | Una, en el contrato §3; sin EXP |
+| Arquetipo inicial / final y disparadores | FOUNDATION EVOLUTION / FOUNDATION EVOLUTION; M-04 y M-08 |
+| Rondas de Discovery y EXP | 0 con el formato DC-01..DC-09; el contrato §3 describe el diseño. Sin EXP |
 | Rondas Architect y modo | 0. Una revisión independiente al final, sobre `a56006fd2` (proceso corto) |
 | Gates totales / verificables | Sin gates intermedios (proceso corto) |
 | Full locales | Core: 2, sobre `a56006fd2` y sobre el Candidato. UI: 0 |
 | Intentos de Candidato e invalidaciones | 1, sin invalidaciones |
 | Intentos de CI y rojos no leídos | 8 corridas de push en la rama, todas verdes; cobertura del Candidato, 2 intentos; 0 rojos no leídos |
 | Rondas del Owner | 1 de producto (Owner Validation), sin hallazgos |
-| Desviaciones | Las de §7 |
+| Desviaciones | UI Full en local (§3) y las de §7 |
 | Invalidaciones de Freeze | No aplica: el lote no tiene Freeze |
 | Hallazgos escapados después del merge | 0 de producto; los errores de registro de §7 |
 | Duración activa del Owner | UNKNOWN (no declarada) |
@@ -58,13 +58,16 @@ Orden del Owner: «Sí, corrígelos» ([decisiones](../decisions/I-74-L24.md) §
 
 1. **Versión del proceso.** Este archivo decía «Workflow V1 (§4.5)». La unidad es V2: lo dicen su reclamo, su contrato y su tag, y su base `bc4b0e80` ya
    contiene el SHA efectivo (WORKFLOW §11.3, T4).
-2. **Desviación que el tag no declaró.** El lote no ejecutó READY-01 a READY-09 ni pidió la conformidad de Architect y Coordinator (READY-06), y no tiene
-   Freeze. Siguió el proceso corto que aprobó el Owner (CD-L03-05): un documento, pruebas automáticas, una revisión al final y su validación. Esa decisión no
-   dice de forma expresa que sustituya a READY. `integration/I-74-L24` solo declara la suite UI en local.
+2. **Desviaciones que el tag no declaró.** El lote no hizo el Discovery con DC-01 a DC-09, ni la revisión adversarial del Architect que pide FOUNDATION
+   EVOLUTION, ni el Freeze, ni READY-01 a READY-09 con su conformidad (READY-06). Siguió el proceso corto que aprobó el Owner (CD-L03-05) para «las unidades
+   de activación posteriores a U1»: un documento, pruebas automáticas, una revisión al final y su validación. Esa decisión no dice de forma expresa que
+   sustituya a lo anterior, y deja el cambio del WORKFLOW para otro documento. `integration/I-74-L24` solo declara la suite UI en local.
 3. **Orden de la evidencia local.** El lote se declaró listo para validar con la suite Core local de `a56006fd2`, anterior a los arreglos de la revisión. La
    del Candidato se corrió después de la validación del Owner. Pasó completa.
-4. **Cierre documental.** Sobre `34f8c5dc9` no se corrió ninguna suite en local, solo su CI. Es lo que pide WORKFLOW §4.5, paso 4; la tabla de AGENTS.md
-   («Cierre documental de iniciativa») pide también Core Full y UI Full. Las dos reglas no coinciden y esta ronda no lo resuelve.
+4. **Cierre documental.** Sobre `34f8c5dc9` no se corrió ninguna suite en local, solo su CI. Es otra desviación sin declarar: WORKFLOW §5 y la tabla de
+   AGENTS.md («Cierre documental de iniciativa») piden Core Full y UI Full en local también en el cierre. La sesión siguió solo el paso 4 de WORKFLOW §4.5,
+   que no las menciona.
 5. **Faltaba la fila de métricas** (§6), y el contrato enlazaba su evidencia a su propio §8.
+6. **El contrato §8 copia SHA, corridas y conteos,** que en V2 van en la evidencia, el tag y los cuerpos de commit (WORKFLOW §11.4). Se deja como está y se anota aquí.
 
 El tag publicado no se mueve (WORKFLOW §11.6). Si esta ronda se integra, `integration/I-74-L24-corr1` llevará la corrección.

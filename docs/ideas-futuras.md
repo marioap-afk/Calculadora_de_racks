@@ -1582,7 +1582,7 @@ Mientras tanto, la memoria local de Claude conserva una ayuda operativa con la m
 
 - Regla `-text`/fin de línea para copias byte a byte bajo `core.autocrlf=true`.
 - 13 contratos V1 (más `TEMPLATE.md`) con `automation.enabled: true` sin ejecutor real; 35 estados obsoletos, 3 con YAML inválido y enums desviados; `.agent/` no ignorado;
-  prosa «Workflow V2 no efectivo» desactualizada (Discovery §18.3, EXP-01 F-02).
+  prosa «Workflow V2 no efectivo» desactualizada (Discovery §18.3, EXP-01 F-02; corregida en la ronda correctiva 1 de I-74-L24, 2026-12-18).
 - D-4: `EditCama` redibuja solo la definición elegida (Discovery §19).
 
 ### Registro de cierre ajeno desactualizado (hallazgo de la revisión del cierre de I-61)
