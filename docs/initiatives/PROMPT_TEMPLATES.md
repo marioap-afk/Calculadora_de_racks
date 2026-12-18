@@ -1,11 +1,13 @@
 # Prompt Templates for Initiative Workflow V2
 
-> **Materialized for I-56; not effective until WORKFLOW_V2_EFFECTIVE_SHA exists.**
+> **Efectivo con Workflow V2 desde el 2026-09-17** ([WORKFLOW §11.2](../WORKFLOW.md)). El gate normativo
+> de I-56 ya se integro. Las frases que lo dan por futuro («materialized later», «gate posterior», «hasta
+> entonces») son anteriores a la activacion y no se han revisado una por una.
 >
 > Estas plantillas son procedimientos subordinados a
 > [INITIATIVE_LIFECYCLE.md](../INITIATIVE_LIFECYCLE.md),
 > [ADR-0045](../adr/0045-workflow-v2-ciclo-evidencia-e-integracion.md) y
-> [Proposal V4](I-56-proposal-v4.md) y, para §G, a [AUTOMATION_PLAN.md](../AUTOMATION_PLAN.md) §16. No crean politica ni activan Workflow V2.
+> [Proposal V4](I-56-proposal-v4.md) y, para §G, a [AUTOMATION_PLAN.md](../AUTOMATION_PLAN.md) §16. No crean politica.
 
 ## 1. Uso
 
@@ -272,6 +274,6 @@ Metodo: verificar contra Git y los registros, sin escribir.
 - Fuente aprobada de §G: Freeze de I-61 ([Proposal V9](I-61-proposal-v9.md)) y [AUTOMATION_PLAN.md](../AUTOMATION_PLAN.md) §16.
 
 ```text
-WORKFLOW V2 = NOT EFFECTIVE
-WORKFLOW_V2_EFFECTIVE_SHA = DOES NOT EXIST
+WORKFLOW V2 = EFFECTIVE
+WORKFLOW_V2_EFFECTIVE_SHA = ver tag integration/I-56
 ```

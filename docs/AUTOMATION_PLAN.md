@@ -17,8 +17,7 @@ La infraestructura documental, los contratos, estados, decisiones y evidencias q
 por I-06, pero **no existe actualmente una automatizacion nocturna activa**. I-06 no programa tareas,
 horarios, recordatorios ni ejecuciones recurrentes.
 
-Workflow V2 está materializado pero **no es efectivo** hasta que `WORKFLOW_V2_EFFECTIVE_SHA` exista
-según `WORKFLOW.md` §11. Este documento no lo activa, no inicia la pausa de activación y no reclasifica
+Workflow V2 está **efectivo** desde el 2026-09-17 (`WORKFLOW.md` §11). Este documento no reclasifica
 reclamos V1. Los scripts descritos por I-56 P-21 siguen siendo solo diseño; no existe implementación.
 
 La variante Git-only fue un mecanismo acotado de bootstrap y cierre manual de I-06. Demostro que

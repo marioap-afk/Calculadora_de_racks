@@ -1,6 +1,6 @@
 # Contratos de iniciativas
 
-> Workflow V1 sigue efectivo hasta que exista `WORKFLOW_V2_EFFECTIVE_SHA`. Para futuras unidades V2:
+> Workflow V2 está efectivo desde el 2026-09-17 ([WORKFLOW §11](../WORKFLOW.md)). Para unidades V2:
 > [INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) define Discovery, diseño, Freeze/A-n, READY y
 > conformidad; [PROMPT_TEMPLATES](PROMPT_TEMPLATES.md) ofrece procedimientos subordinados; y
 > [TEMPLATE](TEMPLATE.md) define los campos del contrato mutable. Los contratos V1/grandfathered no se
