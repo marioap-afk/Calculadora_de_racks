@@ -133,6 +133,313 @@
                     </Grid>
                 </Border>
             </DataTemplate>
+            <!-- I-74 Lote 24 (ADR-0070): the table of a frente or level template, with its variables in it. -->
+            <Style x:Key="MutedWhenAll" TargetType="TextBlock">
+                <Setter Property="Text" Value="varía" />
+                <Setter Property="Margin" Value="5,0,0,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="FontStyle" Value="Italic" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+                <Setter Property="Foreground" Value="{DynamicResource ShellTextSecondaryBrush}" />
+            </Style>
+            <!-- A box of numbers with no variable: the variables of the drawing were not read. -->
+            <DataTemplate x:Key="PlainCellBox" DataType="{x:Type local:DynamicFieldItem}">
+                <TextBox Padding="3,2" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsReadOnly}"
+                         AutomationProperties.Name="{Binding Label}" KeyDown="OnCellKeyDown" LostFocus="OnCellLostFocus">
+                    <TextBox.Style>
+                        <Style TargetType="TextBox">
+                            <Style.Triggers>
+                                <!-- The ContentControl of the cell, whose DataContext is the cell. -->
+                                <DataTrigger Binding="{Binding DataContext.IsMuted, RelativeSource={RelativeSource AncestorType=ContentControl}}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellTextSecondaryBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBox.Style>
+                </TextBox>
+            </DataTemplate>
+            <!-- A box of numbers that takes «=» and a variable or a formula: only the box; the line under the row says the rest. -->
+            <DataTemplate x:Key="LinkedCellBox" DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl IsCompact="True" IsBoxOnly="True" Failed="OnLinkedFieldFailed"
+                                                   IsMuted="{Binding DataContext.IsMuted, RelativeSource={RelativeSource AncestorType=ContentControl}}" />
+            </DataTemplate>
+            <DataTemplate x:Key="NumberCell" DataType="{x:Type local:TemplateCellItem}">
+                <Grid Margin="0,0,6,0">
+                    <ContentControl Content="{Binding Plain}" ContentTemplate="{StaticResource PlainCellBox}" Focusable="False">
+                        <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Plain}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
+                    <ContentControl Content="{Binding Linked}" ContentTemplate="{StaticResource LinkedCellBox}" Focusable="False">
+                        <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Linked}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
+                    <!-- «Todos», where its levels differ, while nothing is written in it. -->
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource MutedWhenAll}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Varies}" Value="True" />
+                                            <Condition Binding="{Binding Field.Text}" Value="" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </DataTemplate>
+            <DataTemplate x:Key="ListCell" DataType="{x:Type local:TemplateCellItem}">
+                <Grid Margin="0,0,6,0">
+                    <ComboBox ItemsSource="{Binding List.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                              SelectedValue="{Binding List.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding List.IsEnabled}" AutomationProperties.Name="{Binding List.Label}">
+                        <ComboBox.Style>
+                            <Style TargetType="ComboBox">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource ShellTextSecondaryBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ComboBox.Style>
+                    </ComboBox>
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource MutedWhenAll}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Varies}" Value="True" />
+                                            <Condition Binding="{Binding List.SelectedValue}" Value="{x:Null}" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </DataTemplate>
+            <!-- The field of the variable of a list, under its row: «Variable…» of the list shows it. -->
+            <DataTemplate x:Key="VariableUnder" DataType="{x:Type local:SelectiveLinkedFieldItem}">
+                <local:SelectiveLinkedFieldControl Width="220" HorizontalAlignment="Left" Failed="OnLinkedFieldFailed" />
+            </DataTemplate>
+            <!-- What a cell has to say, in the line under its row: its variable and its value in force, «Desvincular», the field of the variable of a list,
+                 and why a value was not taken. A level whose value is the one «Todos» gives leaves its variable to the line of «Todos». -->
+            <DataTemplate x:Key="CellNote" DataType="{x:Type local:TemplateCellItem}">
+                <StackPanel>
+                    <WrapPanel Margin="0,2,0,0">
+                        <WrapPanel.Style>
+                            <Style TargetType="WrapPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Linked.ShowsSource}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsMuted}" Value="True" />
+                                            <Condition Binding="{Binding Linked.IsPending}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </WrapPanel.Style>
+                        <TextBlock Text="{Binding Column, StringFormat={}{0}:}" FontWeight="SemiBold" Margin="0,0,6,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                        <TextBlock Text="{Binding Linked.ExpressionText}" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextPrimaryBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Linked.ExpressionText}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <!-- With no formula of its own («Todos» of levels with different variables), what governs it. -->
+                        <TextBlock Text="{Binding Linked.SourceLine}" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Linked.ExpressionText}" Value="">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding Linked.EffectiveText, StringFormat=En vigor: {0}}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource ShellTextSecondaryBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Linked.EffectiveText}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Button Content="Desvincular" Padding="8,1" Style="{DynamicResource SecondaryButtonStyle}" Click="OnCellUnlinkClick"
+                                Visibility="{Binding Linked.ShowsUnlink, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}"
+                                AutomationProperties.Name="{Binding Linked.UnlinkName}" ToolTip="{Binding Linked.UnlinkToolTip}" />
+                    </WrapPanel>
+                    <DockPanel Margin="0,2,0,0">
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding List.Variable.InSight}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsMuted}" Value="True" />
+                                            <Condition Binding="{Binding List.Variable.IsLinked}" Value="True" />
+                                            <Condition Binding="{Binding List.Variable.IsPending}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Column, StringFormat={}{0}:}" FontWeight="SemiBold" Margin="0,4,6,0"
+                                   Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                        <ContentControl Content="{Binding List.Variable}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False" HorizontalAlignment="Left" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding List.Hint}" FontStyle="Italic" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding List.Hint}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding List}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <WrapPanel Margin="0,2,0,0">
+                        <WrapPanel.Style>
+                            <Style TargetType="WrapPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Field.Error}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Field}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </WrapPanel.Style>
+                        <TextBlock Text="{Binding Column, StringFormat={}{0}:}" FontWeight="SemiBold" Margin="0,0,6,0" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                        <TextBlock Text="{Binding Field.Error}" TextWrapping="Wrap" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                    </WrapPanel>
+                    <WrapPanel Margin="0,2,0,0">
+                        <WrapPanel.Style>
+                            <Style TargetType="WrapPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding List.Error}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding List}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </WrapPanel.Style>
+                        <TextBlock Text="{Binding Column, StringFormat={}{0}:}" FontWeight="SemiBold" Margin="0,0,6,0" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                        <TextBlock Text="{Binding List.Error}" TextWrapping="Wrap" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                    </WrapPanel>
+                </StackPanel>
+            </DataTemplate>
+            <!-- One row of the table: «Todos» or a level, its cells, «Quitar», and the line under it. -->
+            <DataTemplate x:Key="LevelRow" DataType="{x:Type local:SystemLevelRow}">
+                <StackPanel Margin="0,0,0,2">
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="48" />
+                            <ColumnDefinition Width="68" />
+                            <ColumnDefinition Width="68" />
+                            <ColumnDefinition Width="60" />
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="86" />
+                            <ColumnDefinition Width="68" />
+                            <ColumnDefinition Width="68" />
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{Binding Label}" Style="{StaticResource PlainText}" FontWeight="SemiBold" />
+                        <ContentControl Grid.Column="1" Content="{Binding FrenteCell}" ContentTemplate="{StaticResource NumberCell}" Focusable="False" />
+                        <ContentControl Grid.Column="2" Content="{Binding AltoCell}" ContentTemplate="{StaticResource NumberCell}" Focusable="False" />
+                        <ContentControl Grid.Column="3" Content="{Binding CountCell}" ContentTemplate="{StaticResource NumberCell}" Focusable="False" />
+                        <ContentControl Grid.Column="4" Content="{Binding BeamCell}" ContentTemplate="{StaticResource ListCell}" Focusable="False" />
+                        <ContentControl Grid.Column="5" Content="{Binding BackCell}" ContentTemplate="{StaticResource ListCell}" Focusable="False" />
+                        <ContentControl Grid.Column="6" Content="{Binding PeralteCell}" ContentTemplate="{StaticResource ListCell}" Focusable="False" />
+                        <ContentControl Grid.Column="7" Content="{Binding LengthCell}" ContentTemplate="{StaticResource NumberCell}" Focusable="False" />
+                        <ContentControl Grid.Column="8" Content="{Binding ClearCell}" ContentTemplate="{StaticResource NumberCell}" Focusable="False" />
+                        <ContentControl Grid.Column="9" Content="{Binding ParrillaCell}" ContentTemplate="{StaticResource ListCell}" Focusable="False" />
+                        <ContentControl Grid.Column="10" Content="{Binding TopeCell}" ContentTemplate="{StaticResource ListCell}" Focusable="False" />
+                        <Button Grid.Column="11" Content="Quitar" Style="{StaticResource PageButton}" Margin="0" HorizontalAlignment="Left"
+                                IsEnabled="{Binding CanRemove}" AutomationProperties.Name="{Binding RemoveName}" Click="OnRemoveLevelClick"
+                                Visibility="{Binding ShowsRemove, Converter={StaticResource FlagToVisibility}}" />
+                    </Grid>
+                    <StackPanel Margin="48,0,0,2">
+                        <TextBlock Text="{Binding GovernedText}" Style="{StaticResource OptionalText}" FontStyle="Italic" />
+                        <ItemsControl ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource CellNote}" Focusable="False" />
+                    </StackPanel>
+                </StackPanel>
+            </DataTemplate>
+            <!-- «Niveles» and the elevation of the larguero a piso, above the table: a box of always, or one that takes «=». -->
+            <DataTemplate x:Key="FrenteField" DataType="{x:Type local:DynamicFieldItem}">
+                <ContentControl Content="{Binding}" Focusable="False">
+                    <ContentControl.Resources>
+                        <DataTemplate DataType="{x:Type local:DynamicFieldItem}">
+                            <StackPanel Width="200" Margin="0,0,12,10">
+                                <TextBlock Text="{Binding Label}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <DockPanel Margin="0,2,0,0">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                    <TextBox Padding="4,2" Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsReadOnly}"
+                                             AutomationProperties.Name="{Binding Label}" KeyDown="OnCellKeyDown" LostFocus="OnCellLostFocus" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" />
+                            </StackPanel>
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type local:SelectiveElementFieldItem}">
+                            <ContentControl Content="{Binding Linked}" Focusable="False" />
+                        </DataTemplate>
+                    </ContentControl.Resources>
+                </ContentControl>
+            </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -448,30 +755,32 @@
                             <StackPanel>
                                 <TextBlock Text="Qué lleva la plantilla" Style="{StaticResource CardTitle}" />
                                 <TextBlock Text="{Binding WhatText}" Style="{StaticResource QuietText}" Margin="0,0,0,8" />
-                                <StackPanel Visibility="{Binding IsFrente, Converter={StaticResource FlagToVisibility}}" Margin="0,0,0,8">
-                                    <CheckBox x:Name="SystemFloorBeamBox" Content="Larguero a piso" IsChecked="{Binding FloorBeam, Mode=TwoWay}"
-                                              IsEnabled="{Binding CanEditFloorBeam}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
-                                    <WrapPanel Margin="0,4,0,0">
-                                        <TextBlock Text="Elevación del larguero a piso" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                                        <TextBox x:Name="SystemFloorRiseBox" Width="70" Padding="4,2" AutomationProperties.Name="Elevación del larguero a piso"
-                                                 Text="{Binding FloorBeamRise, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditFloorBeamRise}"
-                                                 KeyDown="OnSystemFieldKeyDown" />
-                                        <TextBlock Text="in" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                                    </WrapPanel>
-                                    <TextBlock Text="{Binding FloorBeamRiseError}" Style="{StaticResource ErrorText}" />
-                                    <TextBlock x:Name="SystemGovernedText" Text="{Binding FrenteGovernedText}" Style="{StaticResource OptionalText}" FontStyle="Italic" Margin="0,4,0,0" />
-                                </StackPanel>
+                                <!-- I-74 Lote 24 (ADR-0070): the variables are written in the table itself; there is no other form of the same template. -->
+                                <TextBlock Style="{StaticResource QuietText}" Margin="0,0,0,8"
+                                           Text="En una casilla de número puedes escribir «=» y una variable del dibujo o una fórmula; en una lista, elige «Variable…». Cuando la variable cambie, cambiarán la plantilla y los racks que la usan." />
+                                <TextBlock x:Name="SystemLinksNotice" Text="{Binding LinksNotice}" Style="{StaticResource ErrorText}" Margin="0,0,0,8" />
+                                <WrapPanel Visibility="{Binding IsFrente, Converter={StaticResource FlagToVisibility}}" Margin="0,0,0,4">
+                                    <ContentControl x:Name="SystemLevelsField" Content="{Binding LevelsField}" ContentTemplate="{StaticResource FrenteField}" Focusable="False" />
+                                    <StackPanel Width="200" Margin="0,16,12,10">
+                                        <CheckBox x:Name="SystemFloorBeamBox" Content="Larguero a piso" IsChecked="{Binding FloorBeam, Mode=TwoWay}"
+                                                  IsEnabled="{Binding CanEditFloorBeam}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                        <ContentControl Content="{Binding FloorBeamVariable}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False" Margin="0,4,0,0"
+                                                        Visibility="{Binding FloorBeamVariable.InSight, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}" />
+                                    </StackPanel>
+                                    <ContentControl x:Name="SystemFloorRiseField" Content="{Binding FloorBeamRiseField}" ContentTemplate="{StaticResource FrenteField}" Focusable="False" />
+                                </WrapPanel>
+                                <TextBlock x:Name="SystemGovernedText" Text="{Binding FrenteGovernedText}" Style="{StaticResource OptionalText}" FontStyle="Italic" Margin="0,0,0,8" />
                                 <Grid Margin="0,0,0,2">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
-                                        <ColumnDefinition Width="62" />
-                                        <ColumnDefinition Width="62" />
-                                        <ColumnDefinition Width="56" />
+                                        <ColumnDefinition Width="48" />
+                                        <ColumnDefinition Width="68" />
+                                        <ColumnDefinition Width="68" />
+                                        <ColumnDefinition Width="60" />
                                         <ColumnDefinition Width="150" />
                                         <ColumnDefinition Width="150" />
                                         <ColumnDefinition Width="86" />
-                                        <ColumnDefinition Width="66" />
-                                        <ColumnDefinition Width="66" />
+                                        <ColumnDefinition Width="68" />
+                                        <ColumnDefinition Width="68" />
                                         <ColumnDefinition Width="96" />
                                         <ColumnDefinition Width="96" />
                                         <ColumnDefinition Width="*" />
@@ -490,82 +799,14 @@
                                     <TextBlock Grid.Column="10" Text="Tope" Style="{StaticResource QuietText}" FontWeight="SemiBold"
                                                ToolTip="Con o sin tope en el larguero del nivel, con la pieza que eligió cada rack («Cada rack»: la plantilla no lo decide)" />
                                 </Grid>
-                                <ItemsControl x:Name="SystemLevelList" ItemsSource="{Binding LevelRows}" AutomationProperties.Name="Niveles de la plantilla" Focusable="False">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type local:SystemLevelRow}">
-                                            <StackPanel>
-                                                <Grid Margin="0,2">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="36" />
-                                                        <ColumnDefinition Width="62" />
-                                                        <ColumnDefinition Width="62" />
-                                                        <ColumnDefinition Width="56" />
-                                                        <ColumnDefinition Width="150" />
-                                                        <ColumnDefinition Width="150" />
-                                                        <ColumnDefinition Width="86" />
-                                                        <ColumnDefinition Width="66" />
-                                                        <ColumnDefinition Width="66" />
-                                                        <ColumnDefinition Width="96" />
-                                                        <ColumnDefinition Width="96" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="0" Text="{Binding Label}" Style="{StaticResource PlainText}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                    <TextBox Grid.Column="1" Margin="0,0,6,0" Padding="3,2" Text="{Binding Frente, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditFrente}"
-                                                             AutomationProperties.Name="{Binding Label, StringFormat=Frente de tarima de {0}}" KeyDown="OnSystemFieldKeyDown" />
-                                                    <TextBox Grid.Column="2" Margin="0,0,6,0" Padding="3,2" Text="{Binding Alto, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditAlto}"
-                                                             AutomationProperties.Name="{Binding Label, StringFormat=Alto de tarima de {0}}" KeyDown="OnSystemFieldKeyDown" />
-                                                    <TextBox Grid.Column="3" Margin="0,0,6,0" Padding="3,2" Text="{Binding Count, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditCount}"
-                                                             AutomationProperties.Name="{Binding Label, StringFormat=Tarimas por nivel de {0}}" KeyDown="OnSystemFieldKeyDown" />
-                                                    <ComboBox Grid.Column="4" Margin="0,0,6,0" ItemsSource="{Binding Beam.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                              SelectedValue="{Binding Beam.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Beam.IsEnabled}" AutomationProperties.Name="{Binding Beam.Label}" />
-                                                    <ComboBox Grid.Column="5" Margin="0,0,6,0" ItemsSource="{Binding Back.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                              SelectedValue="{Binding Back.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Back.IsEnabled}" AutomationProperties.Name="{Binding Back.Label}" />
-                                                    <ComboBox Grid.Column="6" Margin="0,0,6,0" ItemsSource="{Binding Peralte.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                              SelectedValue="{Binding Peralte.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Peralte.IsEnabled}" AutomationProperties.Name="{Binding Peralte.Label}" />
-                                                    <TextBox Grid.Column="7" Margin="0,0,6,0" Padding="3,2" Text="{Binding Length, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditLength}"
-                                                             AutomationProperties.Name="{Binding Label, StringFormat=Largo manual del larguero de {0}}" KeyDown="OnSystemFieldKeyDown" />
-                                                    <TextBox Grid.Column="8" Margin="0,0,6,0" Padding="3,2" Text="{Binding Clear, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanEditClear}"
-                                                             AutomationProperties.Name="{Binding Label, StringFormat=Claro manual de {0}}" KeyDown="OnSystemFieldKeyDown" />
-                                                    <ComboBox Grid.Column="9" Margin="0,0,6,0" ItemsSource="{Binding Parrilla.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                              SelectedValue="{Binding Parrilla.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Parrilla.IsEnabled}" AutomationProperties.Name="{Binding Parrilla.Label}" />
-                                                    <ComboBox Grid.Column="10" Margin="0,0,6,0" ItemsSource="{Binding Tope.Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                                              SelectedValue="{Binding Tope.SelectedValue, Mode=TwoWay}" IsEnabled="{Binding Tope.IsEnabled}" AutomationProperties.Name="{Binding Tope.Label}" />
-                                                    <Button Grid.Column="11" Content="Quitar" Style="{StaticResource PageButton}" Margin="0" HorizontalAlignment="Left"
-                                                            IsEnabled="{Binding CanRemove}" AutomationProperties.Name="{Binding RemoveName}" Click="OnRemoveLevelClick" />
-                                                </Grid>
-                                                <TextBlock Text="{Binding GovernedText}" Style="{StaticResource OptionalText}" FontStyle="Italic" Margin="36,0,0,4" />
-                                                <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" />
-                                                <TextBlock Text="{Binding Beam.Error}" Style="{StaticResource ErrorText}" />
-                                                <TextBlock Text="{Binding Back.Error}" Style="{StaticResource ErrorText}" />
-                                                <TextBlock Text="{Binding Peralte.Error}" Style="{StaticResource ErrorText}" />
-                                                <TextBlock Text="{Binding Parrilla.Error}" Style="{StaticResource ErrorText}" />
-                                                <TextBlock Text="{Binding Tope.Error}" Style="{StaticResource ErrorText}" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <!-- «Todos»: what is written in it goes to every level; a level with the value it gives is gray. -->
+                                <ContentControl x:Name="SystemAllLevelsRow" Content="{Binding AllLevelsRow}" ContentTemplate="{StaticResource LevelRow}" Focusable="False"
+                                                Visibility="{Binding HasAllLevelsRow, Converter={StaticResource FlagToVisibility}}" />
+                                <ItemsControl x:Name="SystemLevelList" ItemsSource="{Binding LevelRows}" ItemTemplate="{StaticResource LevelRow}"
+                                              AutomationProperties.Name="Niveles de la plantilla" Focusable="False" />
                                 <Button x:Name="AddLevelButton" Content="Añadir nivel" Style="{StaticResource PageButton}" HorizontalAlignment="Left" Margin="0,6,0,0"
                                         IsEnabled="{Binding CanAddLevel}" Visibility="{Binding IsFrente, Converter={StaticResource FlagToVisibility}}" Click="OnAddLevelClick"
                                         AutomationProperties.Name="Añadir un nivel encima, copia del de arriba" />
-                            </StackPanel>
-                        </Border>
-                        <!-- I-74 Lote 21 (ADR-0066): what a variable or a formula may give to the template, for all its levels or for one. -->
-                        <Border x:Name="SystemLinksCard" Style="{StaticResource Card}" Visibility="{Binding OffersLinks, Converter={StaticResource FlagToVisibility}}">
-                            <StackPanel>
-                                <TextBlock Text="Variables y fórmulas" Style="{StaticResource CardTitle}" />
-                                <TextBlock Style="{StaticResource QuietText}" Margin="0,0,0,8"
-                                           Text="Escribe «=» y una variable del dibujo, o una fórmula. Cuando la variable cambie, cambiarán la plantilla y los racks que la usan." />
-                                <TextBlock x:Name="SystemLinksNotice" Text="{Binding LinksNotice}" Style="{StaticResource ErrorText}" Margin="0,0,0,8" />
-                                <ItemsControl x:Name="SystemFrenteLinkList" ItemsSource="{Binding FrenteLinkFields}" ItemsPanel="{StaticResource WrapItems}" Focusable="False"
-                                              AutomationProperties.Name="Variables del frente" />
-                                <StackPanel Width="200" HorizontalAlignment="Left" Margin="0,0,0,10" DataContext="{Binding LinkLevel}"
-                                            Visibility="{Binding DataContext.HasLinkLevels, ElementName=SystemDetailPanel, Converter={StaticResource FlagToVisibility}}">
-                                    <TextBlock Text="Nivel" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                                    <ComboBox x:Name="SystemLinkLevelBox" Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                              SelectedValue="{Binding SelectedValue, Mode=TwoWay}" AutomationProperties.Name="Nivel al que se aplican las variables" />
-                                </StackPanel>
-                                <ItemsControl x:Name="SystemLevelLinkList" ItemsSource="{Binding LevelLinkFields}" ItemsPanel="{StaticResource WrapItems}" Focusable="False"
-                                              AutomationProperties.Name="Variables de los niveles" />
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">

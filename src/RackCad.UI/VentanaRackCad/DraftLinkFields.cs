@@ -191,6 +191,20 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
+        /// <summary>
+        /// The fields whose key <paramref name="which"/> takes go, and what was written in them and not confirmed is said: their elements are others now,
+        /// as the cells of the levels above a level that leaves a template (I-74 Lote 24).
+        /// </summary>
+        internal void DropWhere(Func<string, bool> which)
+        {
+            foreach (var key in _items.Keys.Where(which).ToList())
+            {
+                var item = _items[key];
+                _items.Remove(key);
+                if (item?.Linked?.IsPending == true) Drop(item.Linked.NamedLabel, item.Error);
+            }
+        }
+
         /// <summary>What was written and not confirmed in the field of <paramref name="measure"/> goes: it does not apply to the rack of now, and it could not be confirmed.</summary>
         internal void Forget(PropertyId measure)
         {
