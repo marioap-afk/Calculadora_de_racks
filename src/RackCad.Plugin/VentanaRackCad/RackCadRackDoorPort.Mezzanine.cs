@@ -8,7 +8,8 @@ namespace RackCad.Plugin.VentanaRackCad
     /// active document, no command in progress, the request kept before it is handed over and the focus back to the drawing), as the doors of
     /// «Perfil estructural» and «Torre de picking». The command (RACKMEZZANINEINSERTAR) lives in <c>RackMezzanineCommands.cs</c>; it takes its
     /// request once and answers with its number, and a request the window abandoned (<see cref="Abandon"/>) is dropped, so a late command does
-    /// nothing. This file holds no AutoCAD transaction and no lock.
+    /// nothing. This file holds no AutoCAD transaction and no lock. I-78 Lote 3: the same door carries «Traer del dibujo…»
+    /// (RACKMEZZANINEABRIR) and «Actualizar en el dibujo» (RACKMEZZANINEACTUALIZAR); each command only takes a request of its own action.
     /// </summary>
     public sealed partial class RackCadRackDoorPort : IRackCadMezzanineDoorPort
     {
@@ -28,15 +29,19 @@ namespace RackCad.Plugin.VentanaRackCad
             if (refusal != null) return RackCadClassicResult.Without(RackCadClassicStatus.Failed, refusal);
 
             // The drawing of the page is immutable: the request itself is the copy that waits.
-            return Send(MezzanineDoorRules.InsertCommand + " ",
+            return Send(MezzanineDoorRules.CommandOf(request.Action) + " ",
                 document => _pendingMezzanineInsert = new PendingMezzanineInsert(request, KeyOf(document)),
                 () => _pendingMezzanineInsert = null);
         }
 
-        /// <summary>The insertion of the page that waits, taken once by its command; null when there is none.</summary>
-        internal static PendingMezzanineInsert TakePendingMezzanineInsert()
+        /// <summary>
+        /// The request of the page that waits, taken once by the command of its action; null when there is none, or it is of another action
+        /// (then it keeps waiting for its own command: an «Abrir» typed by hand never eats an insertion).
+        /// </summary>
+        internal static PendingMezzanineInsert TakePendingMezzanine(MezzanineDoorAction action)
         {
             var pending = _pendingMezzanineInsert;
+            if (pending == null || pending.Request.Action != action) return null;
             _pendingMezzanineInsert = null;
             return pending;
         }

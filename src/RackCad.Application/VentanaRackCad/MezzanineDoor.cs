@@ -2,6 +2,7 @@ using System;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Shared.Access;
 using RackCad.Application.Workspace;
+using RackCad.Domain.Systems.Mezzanine;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -10,14 +11,37 @@ namespace RackCad.Application.VentanaRackCad
     /// The request carries the drawing the page built and previewed (floor, layout, list of pieces and plan); it is immutable, so nothing the
     /// user does afterwards reaches what AutoCAD inserts.
     /// </summary>
-    public sealed record MezzanineInsertRequest(long RequestId, SessionId Session, MezzanineDrawing Drawing);
+    /// <remarks>
+    /// I-78 Lote 3 (ADR-0074): the same request also opens a mezzanine of the drawing in the page (<see cref="MezzanineDoorAction.Open"/>: no
+    /// drawing, AutoCAD asks to pick it) or redraws the block the page is tied to (<see cref="MezzanineDoorAction.Update"/>: the drawing and
+    /// <see cref="TargetBlock"/>, the name of that block). Each action has its command; a command only takes a request of its own action.
+    /// </remarks>
+    public sealed record MezzanineInsertRequest(long RequestId, SessionId Session, MezzanineDrawing Drawing,
+        MezzanineDoorAction Action = MezzanineDoorAction.Insert, string TargetBlock = null);
+
+    /// <summary>I-78 Lote 3: what a request of the page «Mezzanine» asks AutoCAD.</summary>
+    public enum MezzanineDoorAction
+    {
+        /// <summary>«Insertar en el dibujo…»: a new block at a point (RACKMEZZANINEINSERTAR).</summary>
+        Insert = 0,
+
+        /// <summary>«Traer del dibujo…»: pick a mezzanine of the drawing and bring its design to the page (RACKMEZZANINEABRIR).</summary>
+        Open = 1,
+
+        /// <summary>«Actualizar en el dibujo»: redraw, in place, the block the page is tied to (RACKMEZZANINEACTUALIZAR).</summary>
+        Update = 2,
+    }
 
     /// <summary>
     /// I-78 (Lote 2): what AutoCAD answered to the request of that number. <see cref="Message"/> is what the page says; <see cref="Report"/>
     /// is the line the command line received; <see cref="UnitsWarned"/> is whether the advisory of the units (I-05) fired before the point.
     /// </summary>
+    /// <remarks>
+    /// I-78 Lote 3: <see cref="Action"/> is the action of the request; <see cref="Floor"/> is the design an <see cref="MezzanineDoorAction.Open"/>
+    /// brought, and <see cref="BlockName"/> the block the page is now tied to (the one inserted, opened or updated).
+    /// </remarks>
     public sealed record MezzanineInserted(long RequestId, bool Inserted, bool Failed, string Message, string BlockName = null, string Report = null,
-        bool UnitsWarned = false);
+        bool UnitsWarned = false, MezzanineDoorAction Action = MezzanineDoorAction.Insert, MezzanineFloor Floor = null);
 
     /// <summary>
     /// I-78 (Lote 2): the door of the page «Mezzanine», with the rules of the other doors of the window (the doors of «Perfil estructural» and
@@ -41,6 +65,23 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>The command of the door: it takes the request, asks the point and draws (one «U»).</summary>
         public const string InsertCommand = "RACKMEZZANINEINSERTAR";
+
+        /// <summary>I-78 Lote 3: the command that asks to pick a mezzanine of the drawing and brings its design to the page.</summary>
+        public const string BringCommand = "RACKMEZZANINEABRIR";
+
+        /// <summary>I-78 Lote 3: the command that redraws, in place, the block the page is tied to (one «U»).</summary>
+        public const string UpdateCommand = "RACKMEZZANINEACTUALIZAR";
+
+        /// <summary>The block keeps the design under this key of its definition (ADR-0074); a block without it is never touched.</summary>
+        public const string PayloadKey = "RACKCAD_MEZZANINE";
+
+        /// <summary>The command of each action.</summary>
+        public static string CommandOf(MezzanineDoorAction action) => action switch
+        {
+            MezzanineDoorAction.Open => BringCommand,
+            MezzanineDoorAction.Update => UpdateCommand,
+            _ => InsertCommand,
+        };
 
         /// <summary>What the command line says when the command runs with no request (without accents, as the lines of the Plugin).</summary>
         public const string NoRequestText = "RACKMEZZANINEINSERTAR la usa la ventana RackCad: no hay ningun mezzanine pendiente de insertar.";
@@ -73,9 +114,11 @@ namespace RackCad.Application.VentanaRackCad
 
         public const string DrawingClosedText = "Se cerró el dibujo de la inserción: no se insertó nada.";
 
-        /// <summary>Why the request cannot be inserted; null when it can.</summary>
+        /// <summary>Why the request cannot go; null when it can. An «Open» needs nothing; an «Update» needs its block and a drawing.</summary>
         public static string RefusalOf(MezzanineInsertRequest request)
         {
+            if (request?.Action == MezzanineDoorAction.Open) return null;
+            if (request?.Action == MezzanineDoorAction.Update && string.IsNullOrWhiteSpace(request.TargetBlock)) return NoTargetText;
             var drawing = request?.Drawing;
             if (drawing?.Floor == null || drawing.Layout == null || drawing.Plan == null) return NothingToInsertText;
             if (!ReferenceEquals(drawing.Layout.Floor, drawing.Floor)) return MismatchText;
@@ -89,7 +132,7 @@ namespace RackCad.Application.VentanaRackCad
         public static MezzanineInserted Inserted(long requestId, string blockName, string report, bool unitsWarned, int provisionalBlocks = 0) =>
             new MezzanineInserted(requestId, true, false,
                 "AutoCAD insertó el mezzanine como el bloque «" + (blockName ?? string.Empty) + "». Es un esquema suelto, sin datos de rack: no sale "
-                + "en la lista de la ventana ni se reabre."
+                + "en la lista de la ventana. El bloque guarda el diseño: la página queda ligada a él y «Actualizar en el dibujo» lo redibuja."
                 + (provisionalBlocks > 0
                     ? " " + provisionalBlocks + (provisionalBlocks == 1 ? " bloque se dibujó" : " bloques se dibujaron")
                       + " con geometría provisional porque el dibujo no los tenía."
@@ -118,6 +161,91 @@ namespace RackCad.Application.VentanaRackCad
         public static MezzanineInserted Refused(long requestId, string text) =>
             new MezzanineInserted(requestId, false, true, string.IsNullOrWhiteSpace(text) ? NothingToInsertText : text.Trim());
 
+        // ------------------------------------------------------------------ I-78 Lote 3: «Traer del dibujo…» y «Actualizar en el dibujo»
+
+        public const string NoOpenRequestText = "RACKMEZZANINEABRIR la usa la ventana RackCad: no hay ninguna peticion de traer un mezzanine.";
+
+        public const string NoUpdateRequestText = "RACKMEZZANINEACTUALIZAR la usa la ventana RackCad: no hay ningun mezzanine pendiente de actualizar.";
+
+        public const string NoTargetText = "La página no está ligada a un mezzanine del dibujo: usa «Traer del dibujo…» o «Insertar en el dibujo…».";
+
+        public const string OpenWaitingText = "Esperando a que AutoCAD tome la petición de traer un mezzanine.";
+
+        public const string OpenTakenText =
+            "AutoCAD pide que elijas el mezzanine en el dibujo, en la línea de órdenes: elígelo o cancela con Esc. La ventana recibirá su respuesta.";
+
+        public const string UpdateWaitingText = "Esperando a que AutoCAD tome la actualización del mezzanine.";
+
+        public const string UpdateTakenText = "AutoCAD actualiza el mezzanine en el dibujo.";
+
+        public const string OpenCancelledText = "No se trajo nada: se canceló la elección. La página no cambió.";
+
+        public const string NotAMezzanineText =
+            "Eso no es un mezzanine de RackCad (un bloque insertado desde esta página): la página no cambió. Elige otro.";
+
+        /// <summary>The waiting text of the window for a request of that action, before and after its command takes it.</summary>
+        public static string WaitingTextOf(MezzanineDoorAction action, bool taken) => action switch
+        {
+            MezzanineDoorAction.Open => taken ? OpenTakenText : OpenWaitingText,
+            MezzanineDoorAction.Update => taken ? UpdateTakenText : UpdateWaitingText,
+            _ => taken ? TakenText : WaitingText,
+        };
+
+        /// <summary>The answer when the design of the block picked came to the page: the page shows it and is tied to that block.</summary>
+        public static MezzanineInserted Opened(long requestId, string blockName, MezzanineFloor floor) =>
+            new MezzanineInserted(requestId, false, false,
+                "Se trajo el mezzanine «" + (blockName ?? string.Empty) + "» del dibujo. Cámbialo aquí y pulsa «Actualizar en el dibujo» para "
+                + "redibujarlo en su lugar; el dibujo no cambió.",
+                blockName, null, false, MezzanineDoorAction.Open, floor);
+
+        /// <summary>The answer when nothing came: the pick was cancelled, or what was picked keeps no design this version reads.</summary>
+        public static MezzanineInserted NotOpened(long requestId, string text, bool failed) =>
+            new MezzanineInserted(requestId, false, failed, string.IsNullOrWhiteSpace(text) ? OpenCancelledText : text.Trim(), null, null, false,
+                MezzanineDoorAction.Open);
+
+        /// <summary>The answer when the block was redrawn in place: every copy of it changed, and one «U» undoes it.</summary>
+        public static MezzanineInserted Updated(long requestId, string blockName, int references, string report, bool unitsWarned, int provisionalBlocks = 0) =>
+            new MezzanineInserted(requestId, true, false,
+                "AutoCAD actualizó el mezzanine «" + (blockName ?? string.Empty) + "»"
+                + (references == 1 ? " (1 inserción)" : " (" + references + " inserciones)") + " en su lugar."
+                + (provisionalBlocks > 0
+                    ? " " + provisionalBlocks + (provisionalBlocks == 1 ? " bloque se dibujó" : " bloques se dibujaron")
+                      + " con geometría provisional porque el dibujo no los tenía."
+                    : string.Empty)
+                + " Un «U» lo deshace.",
+                blockName, report, unitsWarned, MezzanineDoorAction.Update);
+
+        /// <summary>The answer when the block was not updated: it is gone, it is not a mezzanine, or the redraw failed before the commit.</summary>
+        public static MezzanineInserted NotUpdated(long requestId, string error, string report, bool unitsWarned) =>
+            new MezzanineInserted(requestId, false, true,
+                "No se actualizó el mezzanine: " + (string.IsNullOrWhiteSpace(error) ? "sin detalle." : error.Trim()) + " El dibujo no cambió.",
+                null, report, unitsWarned, MezzanineDoorAction.Update);
+
+        /// <summary>The block WAS redrawn and committed, and what failed came after it (the regen): the answer says it changed.</summary>
+        public static MezzanineInserted UpdatedButFailed(long requestId, string blockName, string error, string report, bool unitsWarned) =>
+            new MezzanineInserted(requestId, true, true,
+                "AutoCAD actualizó el mezzanine «" + (blockName ?? string.Empty) + "», pero después falló: "
+                + (string.IsNullOrWhiteSpace(error) ? "sin detalle" : error.Trim().TrimEnd('.')) + ". Revisa el dibujo: un «U» deshace la actualización.",
+                blockName, report, unitsWarned, MezzanineDoorAction.Update);
+
+        /// <summary>The block of the page is no longer in the drawing (erased, purged, renamed).</summary>
+        public static string TargetGoneText(string blockName) =>
+            "el bloque «" + (blockName ?? string.Empty) + "» ya no está en el dibujo; usa «Insertar en el dibujo…» para dibujarlo otra vez.";
+
+        /// <summary>The block of the page exists but keeps no design: it is never touched.</summary>
+        public static string TargetNotMezzanineText(string blockName) =>
+            "el bloque «" + (blockName ?? string.Empty) + "» no es un mezzanine de RackCad, así que no se tocó.";
+
+        /// <summary>The line of the command line after the update (without accents).</summary>
+        public static string UpdateReportOf(MezzanineDrawing drawing, string blockName, int references, string error)
+        {
+            if (!string.IsNullOrWhiteSpace(error)) return "RackCad: no se pudo actualizar el mezzanine. " + error.Trim();
+            var floor = drawing?.Floor;
+            var size = floor == null ? string.Empty
+                : " " + AccessNumbers.Inches(floor.Length) + " x " + AccessNumbers.Inches(floor.Width) + " a " + AccessNumbers.Inches(floor.Elevation) + ".";
+            return "RackCad: mezzanine '" + (blockName ?? string.Empty) + "' actualizado en su lugar (" + references + " insercion(es))." + size;
+        }
+
         /// <summary>The line of the command line after the insertion (without accents, as the lines of the Plugin).</summary>
         public static string ReportOf(MezzanineDrawing drawing, string blockName, bool placed, string error)
         {
@@ -126,7 +254,7 @@ namespace RackCad.Application.VentanaRackCad
             var floor = drawing?.Floor;
             var size = floor == null ? string.Empty
                 : " " + AccessNumbers.Inches(floor.Length) + " x " + AccessNumbers.Inches(floor.Width) + " a " + AccessNumbers.Inches(floor.Elevation) + ".";
-            return "RackCad: mezzanine insertado como bloque '" + (blockName ?? string.Empty) + "' (esquema, sin datos de rack)." + size;
+            return "RackCad: mezzanine insertado como bloque '" + (blockName ?? string.Empty) + "' (esquema con su diseno, sin datos de rack)." + size;
         }
     }
 }

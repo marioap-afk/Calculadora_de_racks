@@ -1,5 +1,6 @@
 using Autodesk.AutoCAD.Runtime;
 using RackCad.Application.Diagnostics;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Plugin.Drawing.Mezzanine;
 using RackCad.Plugin.VentanaRackCad;
@@ -13,6 +14,9 @@ namespace RackCad.Plugin
     /// its plan: the units advisory, the point asked FIRST (a cancelled point creates nothing), the missing blocks, the definition and the
     /// reference in ONE transaction, so one «U» undoes it, and one regen. The command computes no geometry: the plan is the one the page
     /// previewed. Without a request, or for a request of another drawing, it inserts nothing. The floor stays a loose block with no rack data.
+    /// I-78 Lote 3 (ADR-0074): the definition keeps the design of the floor; <b>RACKMEZZANINEABRIR</b> asks to pick a mezzanine and brings its
+    /// design to the page without writing anything, and <b>RACKMEZZANINEACTUALIZAR</b> redraws, in place, the block the page is tied to, only
+    /// when it still keeps a mezzanine (one «U»).
     /// </summary>
     public sealed class RackMezzanineCommands
     {
@@ -38,7 +42,7 @@ namespace RackCad.Plugin
             var document = AcApplication.DocumentManager.MdiActiveDocument;
             if (document == null) return;
 
-            var pending = RackCadRackDoorPort.TakePendingMezzanineInsert();
+            var pending = RackCadRackDoorPort.TakePendingMezzanine(MezzanineDoorAction.Insert);
             if (pending == null)
             {
                 document.Editor.WriteMessage("\n" + MezzanineDoorRules.NoRequestText);
@@ -66,7 +70,7 @@ namespace RackCad.Plugin
                 {
                     // I-05: warn once if the drawing is not in inches. The plan is in inches and nothing converts it.
                     unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
-                    outcome = MezzanineInsertService.Insert(document, request.Drawing.Plan);
+                    outcome = MezzanineInsertService.Insert(document, request.Drawing.Plan, MezzanineFloorCodec.Write(request.Drawing.Floor));
                     answer = null; // worded below, out of this try: what the insertion did is already decided
                 }
             }
@@ -100,6 +104,130 @@ namespace RackCad.Plugin
             catch (System.Exception ex)
             {
                 RackLog.Exception("RackMezzanineCommands.RackMezzanineInsertar (línea de órdenes)", ex);
+            }
+        }
+
+        [CommandMethod("RACKMEZZANINEABRIR")]
+        public void RackMezzanineAbrir()
+        {
+            var door = RackCadRackDoorPort.Current;
+            var document = AcApplication.DocumentManager.MdiActiveDocument;
+            if (document == null) return;
+
+            var pending = RackCadRackDoorPort.TakePendingMezzanine(MezzanineDoorAction.Open);
+            if (pending == null)
+            {
+                document.Editor.WriteMessage("\n" + MezzanineDoorRules.NoOpenRequestText);
+                return;
+            }
+
+            door?.Started(pending.RequestId);
+            var id = pending.RequestId;
+            MezzanineInserted answer;
+            try
+            {
+                if (pending.Document != RackCadRackDoorPort.KeyOf(document))
+                {
+                    answer = MezzanineDoorRules.NotOpened(id, MezzanineDoorRules.OtherDrawingText, failed: true);
+                }
+                else
+                {
+                    // Only reads: the pick first, then the design of the definition. Nothing in the drawing changes.
+                    var outcome = MezzanineOpenService.Open(document);
+                    if (!outcome.Picked) answer = MezzanineDoorRules.NotOpened(id, MezzanineDoorRules.OpenCancelledText, failed: false);
+                    else if (outcome.ErrorMessage != null) answer = MezzanineDoorRules.NotOpened(id, "No se pudo leer el bloque: " + outcome.ErrorMessage, failed: true);
+                    else if (outcome.Payload == null) answer = MezzanineDoorRules.NotOpened(id, MezzanineDoorRules.NotAMezzanineText, failed: true);
+                    else
+                    {
+                        var floor = MezzanineFloorCodec.Read(outcome.Payload, out var problem);
+                        answer = floor == null
+                            ? MezzanineDoorRules.NotOpened(id, problem, failed: true)
+                            : MezzanineDoorRules.Opened(id, outcome.BlockName, floor);
+                    }
+                }
+            }
+            catch (System.Exception ex)
+            {
+                RackCommandSupport.Report(ex);
+                answer = MezzanineDoorRules.NotOpened(id, "No se pudo traer el mezzanine: " + ex.Message, failed: true);
+            }
+
+            door?.AnswerMezzanineInsert(answer);
+        }
+
+        [CommandMethod("RACKMEZZANINEACTUALIZAR")]
+        public void RackMezzanineActualizar()
+        {
+            var door = RackCadRackDoorPort.Current;
+            var document = AcApplication.DocumentManager.MdiActiveDocument;
+            if (document == null) return;
+
+            var pending = RackCadRackDoorPort.TakePendingMezzanine(MezzanineDoorAction.Update);
+            if (pending == null)
+            {
+                document.Editor.WriteMessage("\n" + MezzanineDoorRules.NoUpdateRequestText);
+                return;
+            }
+
+            door?.Started(pending.RequestId);
+            var request = pending.Request;
+            MezzanineInserted answer;
+            string report = null;
+            var unitsWarned = false;
+            MezzanineUpdateOutcome outcome = null;
+            try
+            {
+                if (pending.Document != RackCadRackDoorPort.KeyOf(document))
+                {
+                    answer = MezzanineDoorRules.NotUpdated(request.RequestId, MezzanineDoorRules.OtherDrawingText, null, false);
+                }
+                else if (MezzanineDoorRules.RefusalOf(request) is string refusal)
+                {
+                    answer = MezzanineDoorRules.NotUpdated(request.RequestId, refusal, null, false);
+                }
+                else
+                {
+                    unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
+                    outcome = MezzanineUpdateService.Update(document, request.Drawing.Plan, MezzanineFloorCodec.Write(request.Drawing.Floor), request.TargetBlock);
+                    answer = null;
+                }
+            }
+            catch (System.Exception ex)
+            {
+                RackCommandSupport.Report(ex);
+                answer = MezzanineDoorRules.NotUpdated(request.RequestId, ex.Message, null, false);
+                outcome = null;
+            }
+
+            if (outcome != null)
+            {
+                try
+                {
+                    report = MezzanineDoorRules.UpdateReportOf(request.Drawing, request.TargetBlock, outcome.References, outcome.Success ? null : outcome.ErrorMessage);
+                }
+                catch (System.Exception ex)
+                {
+                    RackCommandSupport.Report(ex);
+                }
+
+                answer = outcome.Success
+                    ? MezzanineDoorRules.Updated(request.RequestId, request.TargetBlock, outcome.References, report, unitsWarned, outcome.ProvisionalBlocks)
+                    : outcome.Updated
+                        ? MezzanineDoorRules.UpdatedButFailed(request.RequestId, request.TargetBlock, outcome.ErrorMessage, report, unitsWarned)
+                        : MezzanineDoorRules.NotUpdated(request.RequestId, outcome.ErrorMessage, report, unitsWarned);
+            }
+
+            answer ??= MezzanineDoorRules.NotUpdated(request.RequestId, "la actualización no dio respuesta.", null, unitsWarned);
+            door?.AnswerMezzanineInsert(answer);
+
+            if (report == null) return;
+            try
+            {
+                document.Editor.WriteMessage("\n" + report);
+            }
+            catch (System.Exception ex)
+            {
+                RackLog.Exception("RackMezzanineCommands.RackMezzanineActualizar (línea de órdenes)", ex);
             }
         }
 

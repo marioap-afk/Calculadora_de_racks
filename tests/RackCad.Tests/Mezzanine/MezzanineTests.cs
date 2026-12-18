@@ -429,7 +429,7 @@ namespace RackCad.Tests
             Assert.True(late.Inserted && late.Failed);
 
             var drawing = MezzanineDrawing.Of(Example());
-            Assert.Equal("RackCad: mezzanine insertado como bloque 'M' (esquema, sin datos de rack). 480\" x 240\" a 120\".",
+            Assert.Equal("RackCad: mezzanine insertado como bloque 'M' (esquema con su diseno, sin datos de rack). 480\" x 240\" a 120\".",
                 MezzanineDoorRules.ReportOf(drawing, "M", true, null));
             Assert.StartsWith("RackCad: insercion cancelada", MezzanineDoorRules.ReportOf(drawing, null, false, null));
             Assert.StartsWith("RackCad: no se pudo dibujar el mezzanine.", MezzanineDoorRules.ReportOf(drawing, null, false, "boom"));

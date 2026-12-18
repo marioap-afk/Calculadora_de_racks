@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -11,7 +12,9 @@ namespace RackCad.UI.VentanaRackCad
     /// the others, with the rules of the pages «Perfil estructural» and «Torre de picking», its models: ONE in flight for the whole window,
     /// numbered, «Dejar de esperar», the answer only for its request, the answer during the call and the prune of a closed drawing; to
     /// RACKMEZZANINEINSERTAR. Without a door that implements <see cref="IRackCadMezzanineDoorPort"/>, the page describes the floor, counts its
-    /// pieces and says it cannot write the drawing.
+    /// pieces and says it cannot write the drawing. I-78 Lote 3: «Traer del dibujo…» (RACKMEZZANINEABRIR) and «Actualizar en el dibujo»
+    /// (RACKMEZZANINEACTUALIZAR) are requests of the same door, with the same rules; the answer goes to the page with the drawing of the
+    /// request, the one its block belongs to.
     /// </summary>
     public sealed partial class RackCadWindowViewModel : IMezzaninePageHost
     {
@@ -67,8 +70,10 @@ namespace RackCad.UI.VentanaRackCad
         // ------------------------------------------------------------------ the door (RACKMEZZANINEINSERTAR)
 
         // The waiting text of the window while the insertion of the page waits.
-        private string MezzanineWaitingText =>
-            _inFlight != null && _inFlight.Started ? MezzanineDoorRules.TakenText : MezzanineDoorRules.WaitingText;
+        private string MezzanineWaitingText => MezzanineDoorRules.WaitingTextOf(_mezzanineAction, _inFlight != null && _inFlight.Started);
+
+        // The action of the request of the page that waits (insert, bring or update), for the waiting text of the window.
+        private MezzanineDoorAction _mezzanineAction;
 
         bool IMezzaninePageHost.HasInsertDoor => _mezzanineDoor != null;
 
@@ -76,29 +81,33 @@ namespace RackCad.UI.VentanaRackCad
 
         bool IMezzaninePageHost.OtherRequestWaiting => _inFlight != null && !_inFlight.IsMezzanine;
 
+        SessionId? IMezzaninePageHost.PresentedSession => Panel.PresentedSession;
+
         void IMezzaninePageHost.GoHome() => ShowPage(RackCadWindowPage.Nuevo);
 
         void IMezzaninePageHost.ShowError(Exception exception) => ShowError(exception);
 
-        string IMezzaninePageHost.RequestInsert(MezzanineDrawing drawing)
+        string IMezzaninePageHost.Request(MezzanineDoorAction action, MezzanineDrawing drawing, string targetBlock)
         {
             if (_mezzanineDoor == null) return MezzaninePageViewModel.NoDoorText;
             var session = Panel.PresentedSession;
             if (!session.HasValue) return MezzaninePageViewModel.NoDrawingText;
             if (_inFlight != null) return DoorBusyText;
-            var refusal = MezzanineDoorRules.RefusalOf(new MezzanineInsertRequest(0, session.Value, drawing));
+            var refusal = MezzanineDoorRules.RefusalOf(new MezzanineInsertRequest(0, session.Value, drawing, action, targetBlock));
             if (refusal != null) return refusal;
 
             // The request waits BEFORE it is handed over: AutoCAD may run the command, and answer, during the call (M-22). No rack in it.
+            // «Traer del dibujo…» only reads, but it waits as the others: one request of the window at a time.
             var id = ++_lastRequestId;
             _inFlight = new DoorRequest(id, true, session.Value, null, null, null, IsMezzanine: true);
-            Mezzanine.InsertWaiting(id);
+            _mezzanineAction = action;
+            Mezzanine.InsertWaiting(id, action);
             RaiseWaiting();
 
             RackCadClassicResult result;
             try
             {
-                result = _mezzanineDoor.RequestMezzanineInsert(new MezzanineInsertRequest(id, session.Value, drawing))
+                result = _mezzanineDoor.RequestMezzanineInsert(new MezzanineInsertRequest(id, session.Value, drawing, action, targetBlock))
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
@@ -134,7 +143,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (answer == null || request == null || !request.IsMezzanine || answer.RequestId != request.Id) return;
                 _inFlight = null;
                 RaiseWaiting();
-                Mezzanine.InsertAnswered(answer);
+                Mezzanine.InsertAnswered(answer, request.Session);
                 // The page says it; from another page the message of the window says it too.
                 if (!IsMezzaninePage) Say(answer.Message ?? string.Empty, failed: answer.Failed);
             });

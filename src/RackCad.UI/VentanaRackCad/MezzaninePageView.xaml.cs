@@ -112,5 +112,9 @@ namespace RackCad.UI.VentanaRackCad
             _viewModel.Contained(() => _viewModel.RemoveAccess((sender as FrameworkElement)?.DataContext as MezzanineAccessRow));
 
         private void OnInsertClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Insert);
+
+        private void OnUpdateClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Update);
+
+        private void OnBringClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Bring);
     }
 }

@@ -701,9 +701,9 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            if (request.Started && request.IsMezzanine) // I-78 L02: AutoCAD asks the point of the page «Mezzanine»
+            if (request.Started && request.IsMezzanine) // I-78 L02: AutoCAD asks the point of the page «Mezzanine» (L03: or the pick, or updates)
             {
-                Say(MezzanineDoorRules.TakenText, failed: true);
+                Say(MezzanineWaitingText, failed: true);
                 return;
             }
 

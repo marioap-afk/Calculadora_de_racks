@@ -17,9 +17,15 @@ namespace RackCad.Plugin.Systems.Shared
 
         private const int ChunkSize = 255;
 
-        public static void Write(Transaction transaction, ObjectId entityId, string json)
+        public static void Write(Transaction transaction, ObjectId entityId, string json) => Write(transaction, entityId, json, DictKey);
+
+        /// <summary>
+        /// I-78 Lote 3: the same Xrecord under another key of the extension dictionary, so a design that is not a rack (the mezzanine keeps
+        /// its own under <c>RACKCAD_MEZZANINE</c>) is never read as a rack.
+        /// </summary>
+        public static void Write(Transaction transaction, ObjectId entityId, string json, string key)
         {
-            if (transaction == null || entityId.IsNull || string.IsNullOrEmpty(json))
+            if (transaction == null || entityId.IsNull || string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key))
             {
                 return;
             }
@@ -38,22 +44,25 @@ namespace RackCad.Plugin.Systems.Shared
                 buffer.Add(new TypedValue((int)DxfCode.Text, json.Substring(i, Math.Min(ChunkSize, json.Length - i))));
             }
 
-            if (dictionary.Contains(DictKey))
+            if (dictionary.Contains(key))
             {
-                var existing = (Xrecord)transaction.GetObject(dictionary.GetAt(DictKey), OpenMode.ForWrite);
+                var existing = (Xrecord)transaction.GetObject(dictionary.GetAt(key), OpenMode.ForWrite);
                 existing.Data = buffer;
             }
             else
             {
                 var xrecord = new Xrecord { Data = buffer };
-                dictionary.SetAt(DictKey, xrecord);
+                dictionary.SetAt(key, xrecord);
                 transaction.AddNewlyCreatedDBObject(xrecord, true);
             }
         }
 
-        public static string Read(Transaction transaction, ObjectId entityId)
+        public static string Read(Transaction transaction, ObjectId entityId) => Read(transaction, entityId, DictKey);
+
+        /// <summary>I-78 Lote 3: the text under <paramref name="key"/>; null when there is none, or the entry is not an Xrecord.</summary>
+        public static string Read(Transaction transaction, ObjectId entityId, string key)
         {
-            if (transaction == null || entityId.IsNull)
+            if (transaction == null || entityId.IsNull || string.IsNullOrEmpty(key))
             {
                 return null;
             }
@@ -65,12 +74,12 @@ namespace RackCad.Plugin.Systems.Shared
             }
 
             var dictionary = (DBDictionary)transaction.GetObject(entity.ExtensionDictionary, OpenMode.ForRead);
-            if (!dictionary.Contains(DictKey))
+            if (!dictionary.Contains(key))
             {
                 return null;
             }
 
-            var xrecord = (Xrecord)transaction.GetObject(dictionary.GetAt(DictKey), OpenMode.ForRead);
+            var xrecord = transaction.GetObject(dictionary.GetAt(key), OpenMode.ForRead) as Xrecord;
             if (xrecord?.Data == null)
             {
                 return null;

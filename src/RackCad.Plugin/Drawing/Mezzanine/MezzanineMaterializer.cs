@@ -9,6 +9,7 @@ using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Shared.Access;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Plugin.Drawing.StructuralSections;
 using RackCad.Plugin.Systems.Shared;
 
@@ -31,14 +32,78 @@ namespace RackCad.Plugin.Drawing.Mezzanine
         /// The definition of the plan; <paramref name="provisionalBlocks"/> is how many blocks of the plan the drawing lacked and were defined
         /// from their provisional geometry.
         /// </summary>
-        internal static ObjectId CreateBlockDefinition(Database database, Transaction transaction, AccessSketch plan, out string blockName, out int provisionalBlocks)
+        /// <remarks>
+        /// I-78 Lote 3 (ADR-0074): <paramref name="payload"/> is the design of the floor (<c>MezzanineFloorCodec</c>); the definition keeps it
+        /// under <c>RACKCAD_MEZZANINE</c>, so the page opens it again and updates it in place. Null keeps nothing.
+        /// </remarks>
+        internal static ObjectId CreateBlockDefinition(Database database, Transaction transaction, AccessSketch plan, string payload, out string blockName,
+            out int provisionalBlocks)
         {
             if (plan == null) throw new ArgumentNullException(nameof(plan));
 
             var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForWrite);
             var annotationLayerId = LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2); // yellow
+            var nested = NestedBlocks(blockTable, transaction, plan, annotationLayerId, out provisionalBlocks);
 
-            // The blocks of the plan first: the drawing's own, or the provisional one where it has none.
+            blockName = UniqueBlockName(blockTable, SuggestName(plan));
+            var outer = new BlockTableRecord { Name = blockName, Origin = Point3d.Origin };
+            var outerId = blockTable.Add(outer);
+            transaction.AddNewlyCreatedDBObject(outer, true);
+
+            Fill(database, transaction, outer, plan, annotationLayerId, nested);
+            if (!string.IsNullOrEmpty(payload)) RackBlockData.Write(transaction, outerId, payload, MezzanineDoorRules.PayloadKey);
+            return outerId;
+        }
+
+        /// <summary>
+        /// I-78 Lote 3: the design a definition keeps; null when it keeps none (it is not a mezzanine of RackCad and is never touched).
+        /// </summary>
+        internal static string PayloadOf(Transaction transaction, ObjectId definitionId) =>
+            RackBlockData.Read(transaction, definitionId, MezzanineDoorRules.PayloadKey);
+
+        /// <summary>
+        /// I-78 Lote 3: redraws, in place, a definition that keeps a mezzanine: its own entities (lines, nested references and texts) go and
+        /// the plan is drawn again in it, with the new design; the blocks it nests (posts, gates, columns, the user's or the provisional ones)
+        /// are never opened. Every reference of it is told its graphics changed, and its position is set again so «U» and «REDO» refresh
+        /// (the measure of I-64 F4). Returns how many references it has. The caller checks <see cref="PayloadOf"/> first.
+        /// </summary>
+        internal static int Redefine(Database database, Transaction transaction, ObjectId definitionId, AccessSketch plan, string payload,
+            out int provisionalBlocks)
+        {
+            if (plan == null) throw new ArgumentNullException(nameof(plan));
+            if (PayloadOf(transaction, definitionId) == null) throw new InvalidOperationException("El bloque no guarda un mezzanine de RackCad.");
+
+            var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForWrite);
+            var annotationLayerId = LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2); // yellow
+            var nested = NestedBlocks(blockTable, transaction, plan, annotationLayerId, out provisionalBlocks);
+
+            var outer = (BlockTableRecord)transaction.GetObject(definitionId, OpenMode.ForWrite);
+            foreach (ObjectId id in outer)
+            {
+                // Its own entities only; a layer the user locked does not stop the redraw of the block (the insertion draws there too).
+                var entity = (Entity)transaction.GetObject(id, OpenMode.ForWrite, false, true);
+                entity.Erase();
+            }
+
+            Fill(database, transaction, outer, plan, annotationLayerId, nested);
+            RackBlockData.Write(transaction, definitionId, payload, MezzanineDoorRules.PayloadKey);
+
+            var references = 0;
+            foreach (ObjectId id in outer.GetBlockReferenceIds(true, false))
+            {
+                var reference = (BlockReference)transaction.GetObject(id, OpenMode.ForWrite);
+                reference.Position = reference.Position; // leaves an Undo record of the reference, so «U» refreshes it
+                reference.RecordGraphicsModified(true);
+                references++;
+            }
+
+            return references;
+        }
+
+        // The blocks of the plan: the drawing's own, or the provisional one where it has none (only those are created, never redefined).
+        private static Dictionary<string, ObjectId> NestedBlocks(BlockTable blockTable, Transaction transaction, AccessSketch plan, ObjectId annotationLayerId,
+            out int provisionalBlocks)
+        {
             provisionalBlocks = 0;
             var nested = new Dictionary<string, ObjectId>(StringComparer.OrdinalIgnoreCase);
             foreach (var definition in plan.Definitions)
@@ -56,11 +121,13 @@ namespace RackCad.Plugin.Drawing.Mezzanine
                 provisionalBlocks++;
             }
 
-            blockName = UniqueBlockName(blockTable, SuggestName(plan));
-            var outer = new BlockTableRecord { Name = blockName, Origin = Point3d.Origin };
-            var outerId = blockTable.Add(outer);
-            transaction.AddNewlyCreatedDBObject(outer, true);
+            return nested;
+        }
 
+        // The plan inside the outer definition: its lines, its nested blocks and its texts.
+        private static void Fill(Database database, Transaction transaction, BlockTableRecord outer, AccessSketch plan, ObjectId annotationLayerId,
+            IReadOnlyDictionary<string, ObjectId> nested)
+        {
             foreach (var curve in plan.Curves) Append(outer, transaction, curve, annotationLayerId);
 
             foreach (var placement in plan.Blocks)
@@ -102,8 +169,6 @@ namespace RackCad.Plugin.Drawing.Mezzanine
                 transaction.AddNewlyCreatedDBObject(label, true);
                 label.AdjustAlignment(database); // the drawn position follows the alignment modes
             }
-
-            return outerId;
         }
 
         /// <summary>
@@ -225,7 +290,7 @@ namespace RackCad.Plugin.Drawing.Mezzanine
     /// </summary>
     internal static class MezzanineInsertService
     {
-        internal static MezzanineInsertOutcome Insert(Document document, AccessSketch plan)
+        internal static MezzanineInsertOutcome Insert(Document document, AccessSketch plan, string payload)
         {
             var point = document.Editor.GetPoint(new PromptPointOptions("\nPunto de insercion del mezzanine (esquina del frente a la izquierda): ") { AllowNone = false });
             if (point.Status != PromptStatus.OK) return MezzanineInsertOutcome.Cancelled();
@@ -244,7 +309,7 @@ namespace RackCad.Plugin.Drawing.Mezzanine
 
                     using (var transaction = document.Database.TransactionManager.StartTransaction())
                     {
-                        var definitionId = MezzanineMaterializer.CreateBlockDefinition(document.Database, transaction, plan, out blockName, out provisional);
+                        var definitionId = MezzanineMaterializer.CreateBlockDefinition(document.Database, transaction, plan, payload, out blockName, out provisional);
                         MezzanineMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value, ucs);
                         transaction.Commit();
                         committed = true;
@@ -259,6 +324,144 @@ namespace RackCad.Plugin.Drawing.Mezzanine
             {
                 // Before the commit nothing reached the drawing; after it (the regen failed) the mezzanine IS in the drawing.
                 return committed ? MezzanineInsertOutcome.FailedAfterCommit(blockName, ex.Message) : MezzanineInsertOutcome.Failure(ex.Message);
+            }
+        }
+    }
+
+    /// <summary>I-78 Lote 3: what «Traer del dibujo…» found: nothing picked, a block that keeps no mezzanine, or the design of one.</summary>
+    internal sealed class MezzanineOpenOutcome
+    {
+        private MezzanineOpenOutcome(bool picked, string blockName, string payload, string errorMessage)
+        {
+            Picked = picked;
+            BlockName = blockName;
+            Payload = payload;
+            ErrorMessage = errorMessage;
+        }
+
+        public bool Picked { get; }
+
+        public string BlockName { get; }
+
+        /// <summary>The design the definition keeps; null when it keeps none.</summary>
+        public string Payload { get; }
+
+        public string ErrorMessage { get; }
+
+        internal static MezzanineOpenOutcome Cancelled() => new MezzanineOpenOutcome(false, null, null, null);
+
+        internal static MezzanineOpenOutcome Found(string blockName, string payload) => new MezzanineOpenOutcome(true, blockName, payload, null);
+
+        internal static MezzanineOpenOutcome Failure(string message) => new MezzanineOpenOutcome(true, null, null, message);
+    }
+
+    /// <summary>
+    /// I-78 Lote 3: «Traer del dibujo…»: asks to pick a block reference and reads, without writing anything, the design its definition keeps
+    /// (ADR-0074). Nothing in the drawing changes.
+    /// </summary>
+    internal static class MezzanineOpenService
+    {
+        internal static MezzanineOpenOutcome Open(Document document)
+        {
+            var options = new PromptEntityOptions("\nElige el mezzanine de RackCad: ");
+            options.SetRejectMessage("\nElige un bloque de mezzanine.");
+            options.AddAllowedClass(typeof(BlockReference), true);
+            var pick = document.Editor.GetEntity(options);
+            if (pick.Status != PromptStatus.OK) return MezzanineOpenOutcome.Cancelled();
+
+            try
+            {
+                using (var transaction = document.Database.TransactionManager.StartOpenCloseTransaction())
+                {
+                    var reference = (BlockReference)transaction.GetObject(pick.ObjectId, OpenMode.ForRead);
+                    var definition = (BlockTableRecord)transaction.GetObject(reference.BlockTableRecord, OpenMode.ForRead);
+                    var payload = MezzanineMaterializer.PayloadOf(transaction, definition.ObjectId);
+                    transaction.Commit();
+                    return MezzanineOpenOutcome.Found(definition.Name, payload);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                return MezzanineOpenOutcome.Failure(ex.Message);
+            }
+        }
+    }
+
+    /// <summary>I-78 Lote 3: what «Actualizar en el dibujo» did: refused before anything, redrawn (with its references), or failed.</summary>
+    internal sealed class MezzanineUpdateOutcome
+    {
+        private MezzanineUpdateOutcome(bool success, bool updated, string errorMessage, int references, int provisionalBlocks)
+        {
+            Success = success;
+            Updated = updated;
+            ErrorMessage = errorMessage;
+            References = references;
+            ProvisionalBlocks = provisionalBlocks;
+        }
+
+        public bool Success { get; }
+
+        /// <summary>The definition WAS redrawn and committed.</summary>
+        public bool Updated { get; }
+
+        public string ErrorMessage { get; }
+
+        public int References { get; }
+
+        public int ProvisionalBlocks { get; }
+
+        internal static MezzanineUpdateOutcome Done(int references, int provisionalBlocks) => new MezzanineUpdateOutcome(true, true, null, references, provisionalBlocks);
+
+        /// <summary>Refused or failed BEFORE the commit: the drawing did not change.</summary>
+        internal static MezzanineUpdateOutcome Failure(string message) => new MezzanineUpdateOutcome(false, false, message, 0, 0);
+
+        /// <summary>Committed, and what failed came after (the regen).</summary>
+        internal static MezzanineUpdateOutcome FailedAfterCommit(string message, int references) => new MezzanineUpdateOutcome(false, true, message, references, 0);
+    }
+
+    /// <summary>
+    /// I-78 Lote 3: «Actualizar en el dibujo»: redraws, in place, the block the page is tied to, only when the drawing still has it and it
+    /// keeps a mezzanine (checked BEFORE anything is imported or opened for writing); the missing blocks of the plan from the library first;
+    /// the redraw in ONE transaction, so one «U» undoes it, and one regen.
+    /// </summary>
+    internal static class MezzanineUpdateService
+    {
+        internal static MezzanineUpdateOutcome Update(Document document, AccessSketch plan, string payload, string blockName)
+        {
+            var committed = false;
+            var references = 0;
+            try
+            {
+                using (document.LockDocument())
+                {
+                    using (var check = document.Database.TransactionManager.StartOpenCloseTransaction())
+                    {
+                        var blockTable = (BlockTable)check.GetObject(document.Database.BlockTableId, OpenMode.ForRead);
+                        if (string.IsNullOrWhiteSpace(blockName) || !blockTable.Has(blockName) || blockTable[blockName].IsErased)
+                            return MezzanineUpdateOutcome.Failure(MezzanineDoorRules.TargetGoneText(blockName));
+                        if (MezzanineMaterializer.PayloadOf(check, blockTable[blockName]) == null)
+                            return MezzanineUpdateOutcome.Failure(MezzanineDoorRules.TargetNotMezzanineText(blockName));
+                        check.Commit();
+                    }
+
+                    BlockLibraryImporter.EnsureBlocks(document.Database, plan.Definitions.Select(d => d.Name));
+
+                    int provisional;
+                    using (var transaction = document.Database.TransactionManager.StartTransaction())
+                    {
+                        var blockTable = (BlockTable)transaction.GetObject(document.Database.BlockTableId, OpenMode.ForRead);
+                        references = MezzanineMaterializer.Redefine(document.Database, transaction, blockTable[blockName], plan, payload, out provisional);
+                        transaction.Commit();
+                        committed = true;
+                    }
+
+                    SystemBlockWriter.ApplyRegen(document, regen: true);
+                    return MezzanineUpdateOutcome.Done(references, provisional);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                return committed ? MezzanineUpdateOutcome.FailedAfterCommit(ex.Message, references) : MezzanineUpdateOutcome.Failure(ex.Message);
             }
         }
     }

@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Shared.Access;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
 using RackCad.Domain.Systems.Mezzanine;
 
 namespace RackCad.UI.VentanaRackCad
@@ -21,7 +22,14 @@ namespace RackCad.UI.VentanaRackCad
 
         bool OtherRequestWaiting { get; }
 
-        string RequestInsert(MezzanineDrawing drawing);
+        /// <summary>I-78 Lote 3: the drawing the window presents (a block of the page belongs to one drawing).</summary>
+        SessionId? PresentedSession { get; }
+
+        /// <summary>
+        /// A request of the door: «Insertar en el dibujo…», «Traer del dibujo…» (no drawing) or «Actualizar en el dibujo» (the drawing and
+        /// the block the page is tied to). It answers a refusal, or null when the request waits.
+        /// </summary>
+        string Request(MezzanineDoorAction action, MezzanineDrawing drawing, string targetBlock);
 
         void GoHome();
 
@@ -163,7 +171,9 @@ namespace RackCad.UI.VentanaRackCad
     /// I-78 (Lote 2): «Nuevo › Mezzanine», the page of the window that describes a rectangular mezzanine floor: its fields and its table of
     /// accesses as texts, read on every change into a <see cref="MezzanineFloor"/>; the findings of <see cref="MezzanineRules"/>; and, when
     /// the floor has no error, its drawing (<see cref="MezzanineDrawing"/>): the list of pieces and the plan, which the preview draws and
-    /// «Insertar en el dibujo…» hands to AutoCAD (RACKMEZZANINEINSERTAR) as a loose block. Nothing is saved (contract §3).
+    /// «Insertar en el dibujo…» hands to AutoCAD (RACKMEZZANINEINSERTAR) as a loose block. I-78 Lote 3 (ADR-0074): that block keeps the
+    /// design; «Traer del dibujo…» (RACKMEZZANINEABRIR) brings the design of a mezzanine of the drawing to the page, and the page stays tied
+    /// to the block it inserted or brought, in its drawing, so «Actualizar en el dibujo» (RACKMEZZANINEACTUALIZAR) redraws it in place.
     /// </summary>
     public sealed class MezzaninePageViewModel : ObservableObject
     {
@@ -181,6 +191,10 @@ namespace RackCad.UI.VentanaRackCad
 
         public const string OtherRequestText =
             "La ventana espera otra respuesta de AutoCAD: cuando termine, vuelve a pulsar «Insertar en el dibujo…».";
+
+        public const string NotLinkedText = "Para actualizar, trae un mezzanine con «Traer del dibujo…» o inserta uno.";
+
+        public const string OtherDrawingLinkText = "La página está ligada a un mezzanine de otro dibujo: vuelve a ese dibujo, o trae uno de este.";
 
         public static IReadOnlyList<MezzanineOption<MezzanineAccessType>> AccessTypes { get; } =
             new[] { MezzanineAccessType.Stair, MezzanineAccessType.PalletGate, MezzanineAccessType.Ladder, MezzanineAccessType.Opening }
@@ -232,7 +246,10 @@ namespace RackCad.UI.VentanaRackCad
         private IReadOnlyList<string> _warnings = Array.Empty<string>();
 
         private long? _request;
+        private MezzanineDoorAction _requestAction;
         private bool _taken;
+        private string _linkedBlock;
+        private SessionId? _linkedSession;
         private string _status = string.Empty;
         private bool _statusFailed;
         private string _report = string.Empty;
@@ -387,8 +404,12 @@ namespace RackCad.UI.VentanaRackCad
             Recompute();
         }
 
-        /// <summary>«Volver al ejemplo»: the generic floor the page starts with.</summary>
-        public void ResetExample() => Load(MezzanineExample.Create());
+        /// <summary>«Volver al ejemplo»: the generic floor the page starts with; the page is no longer tied to a block.</summary>
+        public void ResetExample()
+        {
+            Unlink();
+            Load(MezzanineExample.Create());
+        }
 
         // ------------------------------------------------------------------ what the page reads
 
@@ -576,7 +597,7 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 if (!_host.HasInsertDoor) return NoDoorText;
-                if (_request.HasValue) return _taken ? MezzanineDoorRules.TakenText : MezzanineDoorRules.WaitingText;
+                if (_request.HasValue) return MezzanineDoorRules.WaitingTextOf(_requestAction, _taken);
                 if (_drawing == null) return FixFirstText;
                 if (_host.OtherRequestWaiting) return OtherRequestText;
                 if (!_host.HasDrawing) return NoDrawingText;
@@ -590,8 +611,75 @@ namespace RackCad.UI.VentanaRackCad
         public void Insert()
         {
             if (!CanInsert) return;
-            var refusal = _host.RequestInsert(_drawing);
+            Ask(MezzanineDoorAction.Insert, _drawing, null);
+        }
+
+        // ------------------------------------------------------------------ I-78 Lote 3: «Traer del dibujo…» y «Actualizar en el dibujo»
+
+        /// <summary>«Traer del dibujo…» can go: a door, a drawing, and nothing that waits. It needs no valid floor: it replaces it.</summary>
+        public bool CanBring => _host.HasInsertDoor && !_request.HasValue && !_host.OtherRequestWaiting && _host.HasDrawing;
+
+        /// <summary>«Traer del dibujo…»: AutoCAD asks to pick a mezzanine and its design comes to the page.</summary>
+        public void Bring()
+        {
+            if (!CanBring) return;
+            Ask(MezzanineDoorAction.Open, null, null);
+        }
+
+        /// <summary>The block the page is tied to: the one it inserted or brought last; empty when none.</summary>
+        public string LinkedBlock => _linkedBlock ?? string.Empty;
+
+        public bool IsLinked => !string.IsNullOrEmpty(_linkedBlock);
+
+        /// <summary>What the page says of its block: «Ligada al bloque «X» del dibujo.».</summary>
+        public string LinkText => IsLinked ? "Ligada al bloque «" + _linkedBlock + "» del dibujo." : string.Empty;
+
+        public bool CanUpdate => UpdateRefusal == null;
+
+        public string UpdateReason => IsLinked ? UpdateRefusal ?? string.Empty : string.Empty;
+
+        public bool HasUpdateReason => UpdateReason.Length > 0;
+
+        private string UpdateRefusal
+        {
+            get
+            {
+                if (!_host.HasInsertDoor) return NoDoorText;
+                if (!IsLinked) return NotLinkedText;
+                if (_request.HasValue) return MezzanineDoorRules.WaitingTextOf(_requestAction, _taken);
+                if (_drawing == null) return FixFirstText;
+                if (_host.OtherRequestWaiting) return OtherRequestText;
+                if (!_host.HasDrawing) return NoDrawingText;
+                if (!Equals(_host.PresentedSession, _linkedSession)) return OtherDrawingLinkText;
+                return null;
+            }
+        }
+
+        /// <summary>«Actualizar en el dibujo»: the floor of the page redraws, in place, the block the page is tied to.</summary>
+        public void Update()
+        {
+            if (!CanUpdate) return;
+            Ask(MezzanineDoorAction.Update, _drawing, _linkedBlock);
+        }
+
+        private void Ask(MezzanineDoorAction action, MezzanineDrawing drawing, string target)
+        {
+            var refusal = _host.Request(action, drawing, target);
             if (refusal != null) SetStatus(refusal, failed: true, report: string.Empty, unitsWarned: false);
+            RaiseInsert();
+        }
+
+        private void Link(string blockName, SessionId? session)
+        {
+            if (string.IsNullOrWhiteSpace(blockName) || !session.HasValue) return;
+            _linkedBlock = blockName;
+            _linkedSession = session;
+        }
+
+        private void Unlink()
+        {
+            _linkedBlock = null;
+            _linkedSession = null;
             RaiseInsert();
         }
 
@@ -617,9 +705,10 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ what the window tells the page
 
-        internal void InsertWaiting(long requestId)
+        internal void InsertWaiting(long requestId, MezzanineDoorAction action = MezzanineDoorAction.Insert)
         {
             _request = requestId;
+            _requestAction = action;
             _taken = false;
             SetStatus(string.Empty, failed: false, report: string.Empty, unitsWarned: false);
             RaiseInsert();
@@ -632,11 +721,25 @@ namespace RackCad.UI.VentanaRackCad
             RaiseInsert();
         }
 
-        internal void InsertAnswered(MezzanineInserted answer)
+        /// <summary>
+        /// The answer of the request that waits. A design brought from the drawing replaces the fields; a block inserted, brought or updated
+        /// ties the page to it, in <paramref name="session"/>, the drawing of the request.
+        /// </summary>
+        internal void InsertAnswered(MezzanineInserted answer, SessionId? session = null)
         {
             if (answer == null || _request != answer.RequestId) return;
             _request = null;
             _taken = false;
+            if (answer.Action == MezzanineDoorAction.Open && answer.Floor != null)
+            {
+                Load(answer.Floor);
+                Link(answer.BlockName, session);
+            }
+            else if (answer.Inserted && answer.Action != MezzanineDoorAction.Open)
+            {
+                Link(answer.BlockName, session);
+            }
+
             SetStatus(answer.Message ?? string.Empty, answer.Failed, answer.Report ?? string.Empty, answer.UnitsWarned);
             RaiseInsert();
         }
@@ -686,6 +789,13 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(InsertReason));
             OnPropertyChanged(nameof(HasInsertReason));
             OnPropertyChanged(nameof(IsWaiting));
+            OnPropertyChanged(nameof(CanBring));
+            OnPropertyChanged(nameof(LinkedBlock));
+            OnPropertyChanged(nameof(IsLinked));
+            OnPropertyChanged(nameof(LinkText));
+            OnPropertyChanged(nameof(CanUpdate));
+            OnPropertyChanged(nameof(UpdateReason));
+            OnPropertyChanged(nameof(HasUpdateReason));
         }
     }
 }
