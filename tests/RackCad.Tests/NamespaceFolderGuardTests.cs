@@ -33,9 +33,12 @@ namespace RackCad.Tests
         /// `Cantilever` entra con I-37A y todavía NO es un <c>RackSystemKind</c>: la fundación de base y
         /// columna es pura —sin registro, sin persistencia de proyecto y sin dibujo—. El bucket se declara
         /// aquí ANTES que la carpeta porque esta guarda es justamente la que lo exige
-        /// (`docs/guias/agregar-un-sistema.md` §0.bis).</summary>
+        /// (`docs/guias/agregar-un-sistema.md` §0.bis).
+        ///
+        /// `Mezzanine` entra con I-78 (Lote 2) y tampoco es todavía un <c>RackSystemKind</c>: el piso de la página «Mezzanine» es puro y no
+        /// se guarda; su fila está en el contrato de I-78 Lote 2 (`docs/initiatives/I-78-L02-mezzanine-piso-y-accesos.md`).</summary>
         private static readonly string[] SystemBuckets =
-            { "Selective", "Dynamic", "PushBack", "FlowBed", "Larguero", "Cantilever", "Shared" };
+            { "Selective", "Dynamic", "PushBack", "FlowBed", "Larguero", "Cantilever", "Mezzanine", "Shared" };
 
         /// <summary>
         /// Los dos proyectos de prueba conservan UN namespace de ensamblado, como excepción explícita.

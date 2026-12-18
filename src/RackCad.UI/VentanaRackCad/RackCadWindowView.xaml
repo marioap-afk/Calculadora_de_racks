@@ -753,6 +753,9 @@
                     <!-- T7 per: «Nuevo › Perfil estructural», the inspector of RACKSECCION (StructuralSectionPageView, placed here by the code-behind). -->
                     <ContentControl x:Name="StructuralSectionPage" Focusable="False"
                                     Visibility="{Binding IsStructuralSectionPage, Converter={StaticResource FlagToVisibility}}" />
+                    <!-- I-78 L02: «Nuevo › Mezzanine», a mezzanine floor (MezzaninePageView, placed here by the code-behind). -->
+                    <ContentControl x:Name="MezzaninePage" Focusable="False"
+                                    Visibility="{Binding IsMezzaninePage, Converter={StaticResource FlagToVisibility}}" />
                 </Grid>
             </DockPanel>
         </Grid>

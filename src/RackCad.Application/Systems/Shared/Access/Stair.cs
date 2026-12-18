@@ -80,30 +80,44 @@ namespace RackCad.Application.Systems.Shared.Access
         /// </summary>
         public static IEnumerable<AccessIssue> Check(StairSpec spec, int? row = null, string name = "Escalera")
         {
-            if (spec == null) yield break;
-            if (!(spec.MaxRiser > 0)) yield return AccessIssue.Error("Peralte máximo: escribe una medida mayor que cero.", row);
-            else if (spec.MaxRiser > AccessStandards.StairRiserLimit)
-                yield return AccessIssue.Error("Peralte máximo de " + AccessNumbers.Inches(spec.MaxRiser) + ": la norma no deja pasar de "
+            if (spec == null) return Array.Empty<AccessIssue>();
+            return CheckSteps(spec.MaxRiser, spec.Tread, row).Concat(CheckWidth(spec.Width, row, name)).Concat(CheckAngle(spec, row, name)).ToList();
+        }
+
+        /// <summary>The rules of the steps alone (the highest riser and the tread), for a page that asks them once for all its stairs.</summary>
+        public static IEnumerable<AccessIssue> CheckSteps(double maxRiser, double tread, int? row = null)
+        {
+            if (!(maxRiser > 0)) yield return AccessIssue.Error("Peralte máximo: escribe una medida mayor que cero.", row);
+            else if (maxRiser > AccessStandards.StairRiserLimit)
+                yield return AccessIssue.Error("Peralte máximo de " + AccessNumbers.Inches(maxRiser) + ": la norma no deja pasar de "
                                                + AccessNumbers.Inches(AccessStandards.StairRiserLimit) + " (OSHA 1910.25).", row);
-            else if (spec.MaxRiser > AccessStandards.StairMaxRiser)
-                yield return AccessIssue.Warning("Peralte máximo de " + AccessNumbers.Inches(spec.MaxRiser) + ": pasa de "
+            else if (maxRiser > AccessStandards.StairMaxRiser)
+                yield return AccessIssue.Warning("Peralte máximo de " + AccessNumbers.Inches(maxRiser) + ": pasa de "
                                                  + AccessNumbers.Inches(AccessStandards.StairMaxRiser) + ", lo que pide el IBC si el piso lo usa gente que no es del almacén.", row);
 
-            if (!(spec.Tread > 0)) yield return AccessIssue.Error("Huella: escribe una medida mayor que cero.", row);
-            else if (spec.Tread < AccessStandards.StairTreadLimit)
-                yield return AccessIssue.Error("Huella de " + AccessNumbers.Inches(spec.Tread) + ": la norma pide al menos "
+            if (!(tread > 0)) yield return AccessIssue.Error("Huella: escribe una medida mayor que cero.", row);
+            else if (tread < AccessStandards.StairTreadLimit)
+                yield return AccessIssue.Error("Huella de " + AccessNumbers.Inches(tread) + ": la norma pide al menos "
                                                + AccessNumbers.Inches(AccessStandards.StairTreadLimit) + " (OSHA 1910.25).", row);
+        }
 
-            if (!(spec.Width > 0)) yield return AccessIssue.Error(name + ": el ancho debe ser mayor que cero.", row);
-            else if (spec.Width < AccessStandards.StairWidthLimit)
-                yield return AccessIssue.Error(name + " de " + AccessNumbers.Inches(spec.Width) + " de ancho: la norma pide al menos "
+        /// <summary>The rules of the width of a stair.</summary>
+        public static IEnumerable<AccessIssue> CheckWidth(double width, int? row = null, string name = "Escalera")
+        {
+            if (!(width > 0)) yield return AccessIssue.Error(name + ": el ancho debe ser mayor que cero.", row);
+            else if (width < AccessStandards.StairWidthLimit)
+                yield return AccessIssue.Error(name + " de " + AccessNumbers.Inches(width) + " de ancho: la norma pide al menos "
                                                + AccessNumbers.Inches(AccessStandards.StairWidthLimit) + " (OSHA 1910.25; NOM-001-STPS: 56 cm).", row);
-            else if (spec.Width < AccessStandards.StairWidth)
-                yield return AccessIssue.Warning(name + " de " + AccessNumbers.Inches(spec.Width) + " de ancho: el IBC pide "
+            else if (width < AccessStandards.StairWidth)
+                yield return AccessIssue.Warning(name + " de " + AccessNumbers.Inches(width) + " de ancho: el IBC pide "
                                                  + AccessNumbers.Inches(AccessStandards.StairWidth) + " si la usa gente que no es del almacén.", row);
+        }
 
+        /// <summary>The rule of the angle: out of 30° to 50° is said.</summary>
+        public static IEnumerable<AccessIssue> CheckAngle(StairSpec spec, int? row = null, string name = "Escalera")
+        {
             var layout = Lay(spec);
-            if (layout == null || !(spec.Tread > 0)) yield break;
+            if (layout == null) yield break;
             if (layout.AngleDegrees < AccessStandards.StairMinAngle || layout.AngleDegrees > AccessStandards.StairMaxAngle)
                 yield return AccessIssue.Warning(name + ": queda a " + AccessNumbers.Plain(layout.AngleDegrees) + "°; la norma pide de "
                                                  + AccessNumbers.Plain(AccessStandards.StairMinAngle) + "° a " + AccessNumbers.Plain(AccessStandards.StairMaxAngle)

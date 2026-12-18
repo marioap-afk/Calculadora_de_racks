@@ -65,7 +65,8 @@ namespace RackCad.UI.VentanaRackCad
         // The side column marks «Nuevo» while one of its pages is shown: «Larguero» (the crumb «Nuevo › Larguero») and, T7 per, «Perfil
         // estructural» (the crumb «Nuevo › Perfil estructural»).
         private bool IsUnderNuevo(RackCadWindowPage section) =>
-            section == RackCadWindowPage.Nuevo && (_page == RackCadWindowPage.Larguero || _page == RackCadWindowPage.PerfilEstructural); // T7 per: and «Nuevo › Perfil estructural»
+            section == RackCadWindowPage.Nuevo && (_page == RackCadWindowPage.Larguero || _page == RackCadWindowPage.PerfilEstructural // T7 per: and «Nuevo › Perfil estructural»
+                                                || _page == RackCadWindowPage.Mezzanine); // I-78 L02: and «Nuevo › Mezzanine»
 
         private static RackCatalog LoadRackCatalog() => JsonRackCatalogProvider.FromBaseDirectory().Load();
     }
