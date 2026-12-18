@@ -2622,6 +2622,18 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
   distintos adelante y atrás, la derecha usa el troquel (estructural) o el perfil (formado) general.
 - **La matriz no se separa por lado:** el Owner lo decidió («Con las frontales basta»). No volver a proponerlo.
 
+## I-78 Lote 5 — lo que el mezzanine modulado deja para después (2026-12-18)
+
+- **Zonas con columnas HSS o vigas IPR.** El Owner las dejó fuera al aprobar el boceto («solo la zona de HSS/IPR no la desarrolles»). No se hacen sin su orden.
+- **Variables en los campos del mezzanine** (ADR-0068, «nada debe quedar sin variable»): alturas, separaciones, anchos y listas. Es el lote que sigue.
+- **Guardar un mezzanine en la biblioteca de diseños** y usarlo como punto de partida de otro. Hoy se copia con RACKDUPLICAR.
+- **Postes que el catálogo no tiene:** el omega calibre 12 y el poste CPS de troquel redondo, que además necesita sus largueros de piso (invertido y con ángulo).
+- **Bloques que faltan:** cargador de lámina, cubierta, escalera, puerta de tarima, red y viga de pasillo. Se dibujan con líneas en capas `RACKCAD_MEZZANINE_*`
+  y ya se cuentan; con el bloque solo cambia el dibujo.
+- **Un bloque de la biblioteca no se estira:** `LARGUERO_ESCALON_INVERTIDO_CAL14_3_REMACHES_PLANTA`. Con cualquier `LONGITUD`, sus líneas miden 12" y quedan
+  junto al poste derecho, también en la planta del Selectivo. Los otros largueros (frontal y planta) sí se estiran: se midieron uno por uno con 60" y 92.5".
+  Se corrige en el DWG de la biblioteca, que mantiene el Owner.
+
 ## I-78 — hacia un módulo de mezzanine (2026-12-18, propuesta sin código)
 
 > **Aclarado por el Owner el 2026-12-18:** el mezzanine es **modulado**, hecho con cabeceras y largueros de rack, con HSS o IPR solo en ciertas zonas. Los

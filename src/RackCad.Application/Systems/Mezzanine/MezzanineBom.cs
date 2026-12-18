@@ -128,20 +128,19 @@ namespace RackCad.Application.Systems.Mezzanine
         {
             for (var cell = first; cell <= last; cell++)
                 foreach (var level in MezzanineRules.TypeAt(assembly.Rack, line, cell).Sections.SelectMany(section => section))
-                    if (level.Beam != MezzanineBeam.None && (level.Surface == MezzanineSurface.Sheet || level.Surface == MezzanineSurface.Mdf))
+                    if (MezzanineRules.HasShelf(level))
                         yield return Piece(Surface, level.Surface == MezzanineSurface.Sheet ? "ENTREPANO_LAMINA" : "MDF_15_MM", MezzanineCatalog.LabelOf(level.Surface), assembly.LengthOf(cell), 1);
         }
 
         private static IEnumerable<BomComponent> Separators(MezzanineAssembly assembly)
         {
             var rack = assembly.Rack;
-            if (rack.SeparatorsPerFrame <= 0) yield break;
             for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
             {
-                var posts = MezzanineRules.SeparatedPosts(rack, aisle).Count;
-                if (posts > 0)
+                var separators = MezzanineRules.SeparatedPosts(rack, aisle).Sum(post => assembly.SeparatorLevels(aisle, post).Count);
+                if (separators > 0)
                     yield return Piece(SelectiveBomBuilder.Separador, DynamicRackDefaults.SeparatorCatalogId,
-                        assembly.Catalog.DescribeId(DynamicRackDefaults.SeparatorCatalogId) ?? SelectiveBomBuilder.Separador, rack.Aisles[aisle].Width, posts * rack.SeparatorsPerFrame);
+                        assembly.Catalog.DescribeId(DynamicRackDefaults.SeparatorCatalogId) ?? SelectiveBomBuilder.Separador, rack.Aisles[aisle].Width, separators);
             }
         }
 

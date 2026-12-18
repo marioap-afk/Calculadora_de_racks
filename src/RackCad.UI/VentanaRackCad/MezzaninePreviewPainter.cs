@@ -31,6 +31,8 @@ namespace RackCad.UI.VentanaRackCad
         private static readonly Brush Joist = MezzaninePalette.Of(0x6F93B8);
         private static readonly Brush AisleBeam = MezzaninePalette.Of(0xE58AC0);
         private static readonly Brush Yellow = MezzaninePalette.Of(0xFFD166);
+        private static readonly Brush Shelf = MezzaninePalette.Of(0xB98B5E);
+        private static readonly Brush Net = MezzaninePalette.Of(0x7BC96F);
 
         private static readonly Dictionary<MezzanineBeam, Brush> Beams = new Dictionary<MezzanineBeam, Brush>
         {
@@ -44,7 +46,7 @@ namespace RackCad.UI.VentanaRackCad
         internal static IReadOnlyList<(Brush Brush, string Text)> Legend => new[]
         {
             (Beams[MezzanineBeam.Step], "Escalón"), (Beams[MezzanineBeam.Inverted], "Escalón invertido"), (Beams[MezzanineBeam.WithAngle], "Escalón con ángulo"), (Beams[MezzanineBeam.Tube], "Tubo"),
-            (Cover, "Piso"), (Joist, "Cargadores"), (AisleBeam, "Viga IPR"), (Yellow, "Barandal o acceso"),
+            (Cover, "Piso"), (Joist, "Cargadores"), (AisleBeam, "Viga IPR"), (Yellow, "Barandal o acceso"), (Shelf, "Entrepaño"), (Net, "Red"),
         };
 
         internal static MezzaninePainted Paint(Canvas canvas, MezzanineView view, RackCatalog catalog)
@@ -91,11 +93,13 @@ namespace RackCad.UI.VentanaRackCad
                     MezzanineShapeKind.Joist => (Joist, 1.0),
                     MezzanineShapeKind.AisleBeam => (AisleBeam, 1.4),
                     MezzanineShapeKind.Access => (Yellow, 1.2),
+                    MezzanineShapeKind.Shelf => (Shelf, 1.0),
+                    MezzanineShapeKind.Net => (Net, 1.2),
                     _ => (Yellow, 2.4),
                 };
                 if (shape.IsArea)
                 {
-                    var isFilled = shape.Kind is MezzanineShapeKind.Floor or MezzanineShapeKind.Railing or MezzanineShapeKind.AisleBeam;
+                    var isFilled = shape.Kind is MezzanineShapeKind.Floor or MezzanineShapeKind.Railing or MezzanineShapeKind.AisleBeam or MezzanineShapeKind.Shelf;
                     Box(In(brush, isFilled ? 0.4 : thickness, isFilled ? brush : null), shape.X1, shape.Y1, shape.X2, shape.Y2, isFilled);
                 }
                 else Line(In(brush, thickness), shape.X1, shape.Y1, shape.X2, shape.Y2);

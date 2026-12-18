@@ -21,8 +21,8 @@ namespace RackCad.Plugin.Drawing.Mezzanine
     /// </summary>
     internal static class MezzanineWriter
     {
-        /// <summary>The blocks of pieces the library copied into the drawing in the last write, for the answer of one that failed.</summary>
-        internal static int Imported { get; private set; }
+        /// <summary>The blocks of pieces the library copied into the drawing in this write, for the answer of one that failed; the command starts it at 0.</summary>
+        internal static int Imported { get; set; }
 
         /// <summary>
         /// Writes the plan. What throws comes BEFORE the commit and leaves the drawing as it was (the blocks of pieces the library copied aside); after it only the
@@ -30,7 +30,6 @@ namespace RackCad.Plugin.Drawing.Mezzanine
         /// </summary>
         internal static string[] Write(Document document, string rackId, MezzanineWritePlan plan, IReadOnlyList<(ObjectId BlockId, RackEmbedDocument Embed)> blocks, Point3d point)
         {
-            Imported = 0;
             var catalog = LateralHeaderDrawService.LoadCatalog();
             var assembly = new MezzanineAssembly(plan.Rack, catalog);
             var views = plan.Views.Where(update => !update.Erases).Select(update => update.Key.Value).Concat(plan.Insert).Distinct()
@@ -49,6 +48,7 @@ namespace RackCad.Plugin.Drawing.Mezzanine
                 using (RackUpdateAllScope.ReusePieces())
                 using (var transaction = database.TransactionManager.StartTransaction())
                 {
+                    var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
                     foreach (var update in plan.Views)
                     {
                         var (blockId, embed) = blocks[update.Index];
@@ -63,9 +63,9 @@ namespace RackCad.Plugin.Drawing.Mezzanine
                         stale.UnionWith(old);
                         AppendShapes(database, transaction, blockId, views[key]);
                         RackBlockData.Write(transaction, blockId, MezzanineDesign.PayloadOf(plan.DesignJson, rackId, plan.Name, key, embed));
+                        if (!string.Equals(embed.Name?.Trim(), plan.Name, StringComparison.Ordinal)) Rename(transaction, blockTable, blockId, MezzanineBlockNames.Suggest(plan.Name, views[key]));
                     }
 
-                    var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
                     var names = MezzanineBlockNames.Reserve(placed.Select(one => MezzanineBlockNames.Suggest(plan.Name, one.View)).ToArray(), blockTable.Has);
                     var joined = blocks.Count > 0 ? blocks[0].Embed : null; // a new view of a mezzanine takes its custom properties
                     for (var i = 0; i < placed.Count; i++)
@@ -95,6 +95,13 @@ namespace RackCad.Plugin.Drawing.Mezzanine
                     return new[] { lacks, "AutoCAD no regeneró el dibujo (" + ex.Message + "): usa REGEN para verlo." };
                 }
             }
+        }
+
+        // The mezzanine has another name: its blocks take it, as those of any other rack (RackBlockRenamer). One whose name is taken keeps the one it has.
+        private static void Rename(Transaction transaction, BlockTable blockTable, ObjectId blockId, string name)
+        {
+            if (blockTable.Has(name)) return;
+            ((BlockTableRecord)transaction.GetObject(blockId, OpenMode.ForWrite)).Name = name;
         }
 
         // A view the mezzanine no longer has: every reference of its block and the block itself are erased, so the drawing keeps no view with the old design. It
@@ -157,6 +164,8 @@ namespace RackCad.Plugin.Drawing.Mezzanine
             MezzanineShapeKind.Joist => ("RACKCAD_MEZZANINE_CARGADORES", 9),
             MezzanineShapeKind.AisleBeam => ("RACKCAD_MEZZANINE_VIGAS", 30),
             MezzanineShapeKind.Access => ("RACKCAD_MEZZANINE_ACCESOS", 6),
+            MezzanineShapeKind.Shelf => ("RACKCAD_MEZZANINE_ENTREPANOS", 33),
+            MezzanineShapeKind.Net => ("RACKCAD_MEZZANINE_RED", 3),
             _ => ("RACKCAD_MEZZANINE_BARANDAL", 40),
         };
 

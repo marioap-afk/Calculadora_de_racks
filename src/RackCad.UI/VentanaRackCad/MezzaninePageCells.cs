@@ -127,7 +127,22 @@ namespace RackCad.UI.VentanaRackCad
         internal Action WasRead { get; set; }
 
         /// <summary>The text that could not be read of the box that was here goes on being corrected.</summary>
-        internal void Keep(string unread) => Read(unread);
+        internal void Keep(string unread)
+        {
+            if (IsEnabled) Read(unread);
+        }
+
+        // One that can no longer be written has nothing to correct.
+        internal override void Refresh()
+        {
+            if (_unread != null && !IsEnabled)
+            {
+                _unread = null;
+                Problem = string.Empty;
+            }
+
+            base.Refresh();
+        }
 
         private void Read(string text)
         {

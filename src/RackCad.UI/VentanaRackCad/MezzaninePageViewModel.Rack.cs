@@ -31,7 +31,7 @@ namespace RackCad.UI.VentanaRackCad
         internal const int MaxPast = 60;
 
         private readonly Func<RackCatalog> _loadCatalog;
-        private readonly List<MezzanineRack> _past = new List<MezzanineRack>();
+        private readonly List<PastMezzanine> _past = new List<PastMezzanine>();
         private RackCatalog _catalog;
         private MezzanineRack _rack;
         private MezzanineRack _clean; // as it was loaded or written; null when what the page has was never written
@@ -57,6 +57,9 @@ namespace RackCad.UI.VentanaRackCad
         private string _viewsShape;
         private bool _isViewsOpen;
 
+        /// <summary>What «Deshacer» brings back: the mezzanine, and, where another one took its place, which one was opened and how it was written.</summary>
+        private sealed record PastMezzanine(MezzanineRack Rack, bool WasReplaced = false, OpenedMezzanine Opened = null, MezzanineRack Clean = null);
+
         internal MezzaninePageViewModel(IMezzaninePageHost host, Func<RackCatalog> loadCatalog)
         {
             _host = host ?? throw new ArgumentNullException(nameof(host));
@@ -66,11 +69,21 @@ namespace RackCad.UI.VentanaRackCad
                 (MezzanineTab.Mezzanine, "Mezzanine"), (MezzanineTab.Matrix, "Matriz"), (MezzanineTab.Fronts, "Frentes y niveles"), (MezzanineTab.Floors, "Pisos y pasillos"),
                 (MezzanineTab.Frames, "Postes y cabeceras"), (MezzanineTab.Ends, "Extremos y accesos"), (MezzanineTab.Bom, "BOM"),
             }.Select(tab => new MezzanineButton("Pestaña " + tab.Text, tab.Text, () => Tab = tab.Tab, isPressed: () => _tab == tab.Tab)).ToArray());
+            ReadCatalog();
             Load(MezzanineExample.Create(Catalog));
         }
 
-        /// <summary>The catalog of the page: loaded once.</summary>
-        internal RackCatalog Catalog => _catalog ??= _loadCatalog();
+        /// <summary>The catalog of the page: read when the page is shown or opens a mezzanine, as it may change while the window is open.</summary>
+        internal RackCatalog Catalog => _catalog;
+
+        // Whether it is another one now. One that could not be read has no posts: the page goes on with the one it had.
+        private bool ReadCatalog()
+        {
+            var now = _loadCatalog();
+            if (ReferenceEquals(now, _catalog) || (_catalog != null && (now?.PostProfiles.Count ?? 0) == 0)) return false;
+            _catalog = now;
+            return true;
+        }
 
         /// <summary>The mezzanine the page shows.</summary>
         public MezzanineRack Rack => _rack;
@@ -101,31 +114,46 @@ namespace RackCad.UI.VentanaRackCad
         {
             var changed = change(_rack);
             if (ReferenceEquals(changed, _rack)) return;
-            Remember(_rack);
-            Show(changed);
+            Remember(new PastMezzanine(_rack));
+            // Other floors cut the levels of a linked type in other places.
+            Show(MezzanineRules.IsWhole(changed) ? MezzanineEditing.WithLinkedLevels(changed, MezzanineGrid.Of(changed, Catalog)) : changed);
         }
 
-        private void Remember(MezzanineRack rack)
+        private void Remember(PastMezzanine past)
         {
-            _past.Add(rack);
+            _past.Add(past);
             if (_past.Count > MaxPast) _past.RemoveAt(0);
         }
 
-        public bool CanUndo => _past.Count > 0;
+        /// <summary>There is something to bring back. While a request waits, its answer is about the mezzanine of the page: another one does not take its place.</summary>
+        public bool CanUndo => _past.Count > 0 && (CanLetGo || !_past[_past.Count - 1].WasReplaced);
 
         public void Undo()
         {
             if (!CanUndo) return;
             var last = _past[_past.Count - 1];
             _past.RemoveAt(_past.Count - 1);
-            Show(last);
+            var rack = last.Rack;
+            if (last.WasReplaced)
+            {
+                CloseCabecera();
+                (_opened, _clean) = (last.Opened, last.Clean);
+            }
+            else if (rack.LastLineId < _rack.LastLineId)
+            {
+                // The lines added since are gone, but their numbers were given: their views may be in the drawing.
+                rack = rack with { LastLineId = _rack.LastLineId };
+                if (ReferenceEquals(last.Rack, _clean)) _clean = rack;
+            }
+
+            Show(rack);
         }
 
         /// <summary>«Volver al ejemplo»: the generic mezzanine the page starts with, as a new one; «Deshacer» brings back what the page had.</summary>
         public void Reset()
         {
             if (!CanLetGo) return;
-            var had = _rack;
+            var had = new PastMezzanine(_rack, true, _opened, _clean);
             if (IsEditing) LetGo();
             Load(MezzanineExample.Create(Catalog));
             Remember(had);
@@ -399,7 +427,9 @@ namespace RackCad.UI.VentanaRackCad
                     RaiseDoor();
                 })).ToList());
 
-            var whole = Enumerable.Range(0, _rack.FloorCount + 1).Select(floor => new MezzanineViewKey(MezzanineViewKind.Plan, floor)).Append(new MezzanineViewKey(MezzanineViewKind.Section, _viewCell + 1));
+            // The cut of the cell shown, and the ones already marked of other cells.
+            var cuts = _checkedViews.Where(key => key.Kind == MezzanineViewKind.Section).Append(new MezzanineViewKey(MezzanineViewKind.Section, _viewCell + 1)).Distinct().OrderBy(key => key.Number);
+            var whole = Enumerable.Range(0, _rack.FloorCount + 1).Select(floor => new MezzanineViewKey(MezzanineViewKind.Plan, floor)).Concat(cuts);
             ViewGroups = new[] { Group("Todo el mezzanine", whole.Select(key => (key, MezzanineViews.CaptionOf(_rack, key)))) }
                 .Concat(_rack.Lines.Select(line => Group("Línea " + line.Name, MezzanineViews.KindsOf(line.Kind).Select(kind => (new MezzanineViewKey(kind, line.Id), kind switch
                 {

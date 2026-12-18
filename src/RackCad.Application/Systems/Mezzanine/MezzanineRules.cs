@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.Selective;
 
@@ -43,6 +44,9 @@ namespace RackCad.Application.Systems.Mezzanine
         public const int MaxCells = 60;
         public const int MaxLines = 80;
         public const int MaxFloors = 8;
+
+        /// <summary>The highest identity of a line that is read: far more than the lines a mezzanine gets in its life.</summary>
+        public const int MaxLineId = 1000000;
 
         /// <summary>The depth a line of single posts takes: the post.</summary>
         public const double PostDepth = 3.0;
@@ -158,7 +162,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 if (section == rack.FloorCount) break;
                 var floorY = FloorY(rack, grid, section);
                 var clear = floorY - below;
-                rows.Add(new MezzanineStackRow(true, section, -1, floorY, clear, clear >= rack.Floors[section].BeamPeralte + RoomUnderFloor));
+                rows.Add(new MezzanineStackRow(true, section, -1, floorY, clear, levels.Count == 0 || clear >= rack.Floors[section].BeamPeralte + RoomUnderFloor));
                 below = floorY;
                 first = false;
             }
@@ -166,15 +170,27 @@ namespace RackCad.Application.Systems.Mezzanine
             return rows;
         }
 
-        /// <summary>How high the cabeceras must be: up to what the highest larguero carries, in whole steps of the post.</summary>
-        public static double AutomaticHeight(MezzanineRack rack, MezzanineGrid grid)
+        /// <summary>How high the cabeceras of automatic height are, all the same: up to what the highest larguero carries, in whole steps of the post.</summary>
+        public static double AutomaticHeight(MezzanineRack rack, MezzanineGrid grid) =>
+            HeightFor(grid, UsedTypes(rack).Select(type => TopOf(rack, grid, type)).Append(TopOf(rack, grid, null)).Max());
+
+        /// <summary>How high a cabecera must be at least: up to the last floor and to the levels of the fronts at the sides of the posts that use it; 0 when none does.</summary>
+        public static double LeastHeight(MezzanineRack rack, MezzanineGrid grid, MezzanineFrame frame)
         {
-            var top = rack.FloorCount == 0 ? 0.0 : Enumerable.Range(0, rack.FloorCount).Max(floor => FloorY(rack, grid, floor));
-            foreach (var type in UsedTypes(rack))
-                foreach (var row in StackOf(rack, grid, type))
-                    top = Math.Max(top, row.Y);
-            return Math.Ceiling((top + grid.BeamRise) / grid.Pitch - 1e-9) * grid.Pitch;
+            var tops = rack.Types.ToDictionary(type => type.Id, type => TopOf(rack, grid, type), StringComparer.Ordinal);
+            var floors = TopOf(rack, grid, null);
+            double At(int line, int cell) => TypeAt(rack, line, cell) is MezzanineFrontType type ? tops[type.Id] : floors;
+            var top = double.NegativeInfinity;
+            for (var line = 0; line < rack.Lines.Count; line++)
+                for (var post = 0; post <= rack.CellCount; post++)
+                    if (HasPost(rack, line, post) && ReferenceEquals(FrameAt(rack, line, post), frame)) top = Math.Max(top, Math.Max(At(line, post - 1), At(line, post)));
+            return double.IsNegativeInfinity(top) ? 0.0 : HeightFor(grid, top);
         }
+
+        // The highest larguero of a front of that type; of a front without one (a line of posts), the highest floor.
+        private static double TopOf(MezzanineRack rack, MezzanineGrid grid, MezzanineFrontType type) => StackOf(rack, grid, type).Max(row => row.Y);
+
+        private static double HeightFor(MezzanineGrid grid, double top) => Math.Ceiling((top + grid.BeamRise) / grid.Pitch - 1e-9) * grid.Pitch;
 
         private static IEnumerable<MezzanineFrontType> UsedTypes(MezzanineRack rack)
         {
@@ -220,7 +236,8 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>
         /// Whether the post of a face rises as railing (in a line of posts, its only one, asked at <see cref="MezzanineFace.Up"/>). At an end of the
         /// line the whole cabecera rises, where the line says so; on the long faces, the post of the face with no floor in front of the last floor, on
-        /// either of its fronts.
+        /// either of its fronts. Only where someone walks: at a front with the last floor, inside it or at one of its sides. The floor inside the rack at the
+        /// other side of a separator goes on from this one, so nothing rises between them.
         /// </summary>
         public static bool HasRailing(MezzanineRack rack, int line, int post, MezzanineFace face)
         {
@@ -228,19 +245,24 @@ namespace RackCad.Application.Systems.Mezzanine
             var one = rack.Lines[line];
             var isPost = one.Kind == MezzanineLineKind.Posts;
             if (isPost && face == MezzanineFace.Down) return false;
-            if (rack.Railing.Ends && ((one.RailLeft && !Has(rack, line, post - 1)) || (one.RailRight && !Has(rack, line, post)))) return true;
+            var top = rack.FloorCount - 1;
+            if (rack.Railing.Ends && ((one.RailLeft && !Has(rack, line, post - 1) && IsWalked(post)) || (one.RailRight && !Has(rack, line, post) && IsWalked(post - 1)))) return true;
             if (!rack.Railing.LongFaces) return false;
 
-            var top = rack.FloorCount - 1;
             for (var cell = post - 1; cell <= post; cell++)
             {
-                if (!Has(rack, line, cell)) continue;
-                var before = HasFloor(rack, line, cell, top);
-                var after = HasFloor(rack, line + 1, cell, top);
+                if (!Has(rack, line, cell) || !IsWalked(cell)) continue;
+                var before = HasFloor(rack, line, cell, top) || GoesOn(line, line - 1, cell);
+                var after = HasFloor(rack, line + 1, cell, top) || GoesOn(line + 1, line + 1, cell);
                 if (isPost ? !before || !after : face == MezzanineFace.Up ? !before : !after) return true;
             }
 
             return false;
+
+            bool IsWalked(int cell) => HasFloor(rack, line, cell, top) || HasFloor(rack, line + 1, cell, top) || HasInside(TypeAt(rack, line, cell), top);
+
+            bool GoesOn(int aisle, int next, int cell) =>
+                !IsEdge(rack, aisle) && rack.Aisles[aisle].Use == MezzanineAisleUse.Separator && HasInside(TypeAt(rack, next, cell), top);
         }
 
         // ------------------------------------------------------------------ between the lines
@@ -273,13 +295,15 @@ namespace RackCad.Application.Systems.Mezzanine
                     errors.Add("El Piso " + (floor + 1) + " no está más arriba que el Piso " + floor + ".");
             foreach (var type in UsedTypes(rack))
                 foreach (var row in StackOf(rack, grid, type))
-                    if (row.IsFloor && !row.Fits)
+                    if (row.IsFloor && !row.Fits && (row.Section == 0 || row.Y > FloorY(rack, grid, row.Section - 1))) // a floor that is not above is said already
                         errors.Add("«" + type.Name + "»: los niveles no caben debajo del Piso " + (row.Section + 1) + ". Quedan " + MezzanineNumbers.Plain(row.Clear)
                             + " in y hacen falta al menos " + MezzanineNumbers.Plain(rack.Floors[row.Section].BeamPeralte + RoomUnderFloor) + ".");
-            var height = AutomaticHeight(rack, grid);
             foreach (var frame in rack.Frames.Concat(rack.Posts))
-                if (!frame.AutoHeight && frame.Height < height && UsesOf(rack, frame) > 0)
-                    errors.Add("«" + frame.Name + "» mide " + MezzanineNumbers.Plain(frame.Height) + " in y los pisos piden " + MezzanineNumbers.Plain(height) + " in.");
+                if (!frame.AutoHeight && LeastHeight(rack, grid, frame) is var least && frame.Height < least)
+                    errors.Add("«" + frame.Name + "» mide " + MezzanineNumbers.Plain(frame.Height) + " in y los largueros que lleva piden " + MezzanineNumbers.Plain(least) + " in.");
+            for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
+                if (rack.Aisles[aisle].Width <= 0.0)
+                    errors.Add((rack.Aisles[aisle].Use == MezzanineAisleUse.Separator ? "Al separador entre " : "Al pasillo entre ") + rack.Lines[aisle - 1].Name + " y " + rack.Lines[aisle].Name + " le falta su ancho.");
             if (!rack.Lines.Any(line => line.Cells.Any(cell => cell != null))) errors.Add("Ninguna línea tiene frentes.");
             return errors;
         }
@@ -298,8 +322,22 @@ namespace RackCad.Application.Systems.Mezzanine
                     notices.Add("Pasillo entre " + rack.Lines[aisle - 1].Name + " y " + rack.Lines[aisle].Name + ", celda " + CellsText(alone) + ": el piso solo tiene apoyo de un lado.");
             }
 
+            // As the Selectivo places them, a level where they do not fit draws and counts none.
+            var (front, perLevel) = (rack.Grating.Front, rack.Grating.PerLevel);
+            var crowded = front <= 0.0 || perLevel <= 0 ? new List<int>() : Enumerable.Range(0, rack.CellCount)
+                .Where(cell => Enumerable.Range(0, rack.Lines.Count).Any(line => HasGratings(TypeAt(rack, line, cell))) && SelectiveFrontalBuilder.PalletFit(rack.CellLengths[cell] ?? rack.BeamLength, front) < perLevel)
+                .ToList();
+            if (crowded.Count > 0)
+                notices.Add("En la celda " + CellsText(crowded) + " no cabe" + (perLevel == 1 ? " la parrilla de " : "n " + perLevel + " parrillas de ") + MezzanineNumbers.Plain(front)
+                    + " in por nivel: ahí no se dibuja ni se cuenta la que falta. Cambia su frente o cuántas van por nivel.");
             return notices;
         }
+
+        /// <summary>Whether a level carries a shelf that is not a parrilla: one that has no block in the library.</summary>
+        public static bool HasShelf(MezzanineLevel level) => level.Beam != MezzanineBeam.None && (level.Surface == MezzanineSurface.Sheet || level.Surface == MezzanineSurface.Mdf);
+
+        private static bool HasGratings(MezzanineFrontType type) =>
+            type != null && type.Sections.Any(section => section.Any(level => level.Beam != MezzanineBeam.None && level.Surface == MezzanineSurface.Grating));
 
         /// <summary>Cells said as ranges, counted from 1: «3», «1 a 4, 9».</summary>
         public static string CellsText(IReadOnlyList<int> cells) =>
@@ -355,7 +393,10 @@ namespace RackCad.Application.Systems.Mezzanine
             if (rack.Posts.Count == 0 || !Ids(rack.Posts.Select(post => post?.Id))) return "Faltan los postes sueltos.";
             if (rack.Frames.Concat(rack.Posts).Any(frame => !Positive(frame.Height) || !NotNegative(frame.Reinforcement) || !NotNegative(frame.PanelClear)))
                 return "A una cabecera le falta una medida.";
-            if (rack.Lines.Any(line => line == null || line.Id < 1) || rack.Lines.Select(line => line.Id).Distinct().Count() != rack.Lines.Count) return "Dos líneas tienen la misma identidad.";
+            if (rack.Frames.Concat(rack.Posts).Any(frame => frame.Recipe is RackFrameConfiguration recipe && (!Positive(recipe.Height) || !Positive(recipe.Depth)
+                || string.IsNullOrWhiteSpace(recipe.LeftPost?.PostCatalogId) || string.IsNullOrWhiteSpace(recipe.RightPost?.PostCatalogId))))
+                return "A una cabecera editada le falta su alto, su fondo o un poste.";
+            if (rack.LastLineId < 0 || rack.LastLineId > MaxLineId || rack.Lines.Any(line => line == null || line.Id < 1 || line.Id > MaxLineId) || rack.Lines.Select(line => line.Id).Distinct().Count() != rack.Lines.Count) return "Dos líneas tienen la misma identidad.";
             foreach (var line in rack.Lines)
             {
                 var frames = FramesFor(rack, line.Kind);

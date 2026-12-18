@@ -116,6 +116,7 @@ namespace RackCad.Plugin
 
             // From here what runs is the write of the window, never a foreign change of the drawing.
             door?.Started(pending.Request.RequestId);
+            MezzanineWriter.Imported = 0;
             MezzanineWritten answer;
             try
             {
@@ -159,7 +160,7 @@ namespace RackCad.Plugin
             {
                 var answer = document.Editor.GetPoint(new PromptPointOptions(MezzanineDoorRules.PointPromptOf(plan.Insert)) { AllowNone = false });
                 if (answer.Status != PromptStatus.OK) return MezzanineDoorRules.Cancelled(request);
-                point = answer.Value;
+                point = answer.Value.TransformBy(document.Editor.CurrentUserCoordinateSystem); // the point is asked in the UCS and the blocks go in the world
             }
 
             var rackId = request.IsNew ? Guid.NewGuid().ToString() : blocks[0].Embed.Id;

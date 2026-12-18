@@ -20,17 +20,24 @@ namespace RackCad.Application.Systems.Mezzanine
 
         // ------------------------------------------------------------------ the size
 
-        /// <summary>Another number of cells; the new ones repeat the last one, in the lines and in the aisles.</summary>
+        /// <summary>
+        /// Another number of cells; the new ones repeat the last one, in the lines, in the aisles and in its largueros chosen by hand. The last post of the mezzanine goes on
+        /// being the last one where it has another cabecera.
+        /// </summary>
         public static MezzanineRack WithCells(MezzanineRack rack, int cells)
         {
             cells = Math.Clamp(cells, 1, MezzanineRules.MaxCells);
+            var old = rack.CellCount;
+            IReadOnlyList<int> Posts(IReadOnlyList<int> posts) =>
+                posts.Select(post => post == old + 1 ? cells + 1 : post).Where(post => post <= cells + 1).Distinct().OrderBy(post => post).ToArray();
             IReadOnlyList<T> Resized<T>(IReadOnlyList<T> list) => Enumerable.Range(0, cells).Select(cell => list[Math.Min(cell, list.Count - 1)]).ToArray();
             return rack with
             {
                 CellLengths = Resized(rack.CellLengths),
-                Lines = rack.Lines.Select(line => line with { Cells = Resized(line.Cells) }).ToArray(),
+                Lines = rack.Lines.Select(line => line with { Cells = Resized(line.Cells), OtherPosts = Posts(line.OtherPosts) }).ToArray(),
                 Aisles = rack.Aisles.Select(aisle => aisle with { Floors = Resized(aisle.Floors) }).ToArray(),
-                Overrides = rack.Overrides.Where(one => one.Cell < cells).ToArray(),
+                Overrides = rack.Overrides.Where(one => one.Cell < cells)
+                    .Concat(Enumerable.Range(old, Math.Max(0, cells - old)).SelectMany(cell => rack.Overrides.Where(one => one.Cell == old - 1).Select(one => one with { Cell = cell }))).ToArray(),
                 Accesses = rack.Accesses.Select(one => IsAcross(one.Side) ? one : one with { At = Math.Min(one.At, cells - 1) }).ToArray(),
             };
         }
@@ -95,7 +102,7 @@ namespace RackCad.Application.Systems.Mezzanine
             var last = rack.Lines.Count > 1 ? rack.Aisles[rack.Lines.Count - 1] : null;
             var floors = Enumerable.Range(0, rack.CellCount).Select(_ => (IReadOnlyList<bool>)Enumerable.Repeat(true, rack.FloorCount).ToArray()).ToArray();
             var aisle = last is { Use: MezzanineAisleUse.Aisle } ? last with { Floors = floors } : new MezzanineAisle(DefaultAisle, MezzanineAisleUse.Aisle, MezzanineAisleSupport.Joists, DefaultJoists, floors);
-            return rack with { Lines = rack.Lines.Append(line).ToArray(), Aisles = rack.Aisles.Take(rack.Lines.Count).Append(aisle).Append(rack.Aisles[rack.Lines.Count]).ToArray() };
+            return rack with { Lines = rack.Lines.Append(line).ToArray(), LastLineId = Math.Max(rack.LastLineId, line.Id), Aisles = rack.Aisles.Take(rack.Lines.Count).Append(aisle).Append(rack.Aisles[rack.Lines.Count]).ToArray() };
         }
 
         private const double DefaultAisle = 38.4;
@@ -114,13 +121,14 @@ namespace RackCad.Application.Systems.Mezzanine
             };
         }
 
-        /// <summary>A line before the one that was before it; the aisles stay.</summary>
+        /// <summary>A line before the one that was before it, with the stairs and gates beside each one; the aisles stay.</summary>
         public static MezzanineRack MoveLineUp(MezzanineRack rack, int line)
         {
             if (line <= 0) return rack;
             var lines = rack.Lines.ToArray();
             (lines[line - 1], lines[line]) = (lines[line], lines[line - 1]);
-            return rack with { Lines = lines };
+            int Moved(int at) => at == line ? line - 1 : at == line - 1 ? line : at;
+            return rack with { Lines = lines, Accesses = rack.Accesses.Select(one => IsAcross(one.Side) ? one with { At = Moved(one.At) } : one).ToArray() };
         }
 
         // ------------------------------------------------------------------ the fronts of the matrix
@@ -206,12 +214,13 @@ namespace RackCad.Application.Systems.Mezzanine
         public static (MezzanineRack Rack, string Id) AddType(MezzanineRack rack, MezzanineFrontType source = null)
         {
             var id = NewId("m", rack.Types.Select(type => type.Id));
-            var number = Enumerable.Range(1, rack.Types.Count + 1).First(one => rack.Types.All(type => type.Code != one.ToString(CultureInfo.InvariantCulture))).ToString(CultureInfo.InvariantCulture);
+            var number = Enumerable.Range(1, 2 * rack.Types.Count + 1).Select(one => one.ToString(CultureInfo.InvariantCulture))
+                .First(one => rack.Types.All(type => type.Code != one && (source != null || !Same(type.Name, "Módulo " + one))));
             var type = source == null
                 ? new MezzanineFrontType(id, "Módulo " + number, number, 0, null, Enumerable.Range(0, rack.FloorCount)
                     .Select(section => Enumerable.Range(0, 3).Select(i => new MezzanineLevel(i > 0 ? 30 : FirstAt(section), MezzanineBeam.Step, 3, MezzanineSurface.Grating)).ToArray())
                     .Append(Array.Empty<MezzanineLevel>()).ToArray(), Enumerable.Repeat(MezzanineInside.Automatic, rack.FloorCount).ToArray())
-                : source with { Id = id, Name = source.Name + " (copia)", Code = number };
+                : source with { Id = id, Name = CopyOf(source.Name, rack.Types.Select(one => one.Name)), Code = number };
             return (rack with { Types = rack.Types.Append(type with { Color = rack.Types.Max(one => one.Color) + 1 }).ToArray() }, id);
         }
 
@@ -261,12 +270,23 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>The levels of a source in a type, with the link; null keeps the levels it has as its own.</summary>
         public static MezzanineRack WithSource(MezzanineRack rack, MezzanineGrid grid, string id, MezzanineLevelSet set) => WithType(rack, id, type => set == null
-            ? type with { Source = null }
-            : type with { Source = set.Source, Sections = MezzanineSources.SectionsOf(rack, grid, set.Levels) });
+            ? type with { Source = null, SourceLevels = Array.Empty<MezzanineSourceLevel>() }
+            : type with { Source = set.Source, SourceLevels = set.Levels, Sections = MezzanineSources.SectionsOf(rack, grid, set.Levels) });
 
         /// <summary>
-        /// The linked types with the levels their sources have now, and the names of the ones that changed. A type whose source is not among them keeps the
-        /// levels it has.
+        /// The linked types cut again by the floors as they are now: the heights their sources gave stay, whatever was done to the floors. The same mezzanine when
+        /// nothing changes.
+        /// </summary>
+        public static MezzanineRack WithLinkedLevels(MezzanineRack rack, MezzanineGrid grid)
+        {
+            foreach (var type in rack.Types.Where(type => type.Source != null && type.SourceLevels.Count > 0).ToList())
+                if (MezzanineSources.SectionsOf(rack, grid, type.SourceLevels) is var now && !AreSame(now, type.Sections)) rack = WithType(rack, type.Id, one => one with { Sections = now });
+            return rack;
+        }
+
+        /// <summary>
+        /// The linked types with the levels (and the name) their sources have now, and the names of the ones whose levels changed. A type whose source is not among
+        /// them keeps the levels it has.
         /// </summary>
         public static (MezzanineRack Rack, IReadOnlyList<string> Changed) FollowSources(MezzanineRack rack, MezzanineGrid grid, IReadOnlyList<MezzanineLevelSet> sets)
         {
@@ -274,14 +294,16 @@ namespace RackCad.Application.Systems.Mezzanine
             foreach (var type in rack.Types.Where(type => type.Source != null).ToList())
             {
                 if (!(MezzanineSources.Find(sets, type.Source) is MezzanineLevelSet set)) continue;
-                var now = MezzanineSources.SectionsOf(rack, grid, set.Levels);
-                if (now.Zip(type.Sections, (one, other) => one.SequenceEqual(other)).All(same => same)) continue;
+                if (set.Source == type.Source && set.Levels.SequenceEqual(type.SourceLevels)) continue;
                 rack = WithSource(rack, grid, type.Id, set);
-                changed.Add(type.Name);
+                if (!AreSame(MezzanineRules.TypeOf(rack, type.Id).Sections, type.Sections)) changed.Add(type.Name);
             }
 
             return (rack, changed);
         }
+
+        private static bool AreSame(IReadOnlyList<IReadOnlyList<MezzanineLevel>> one, IReadOnlyList<IReadOnlyList<MezzanineLevel>> other) =>
+            one.Count == other.Count && one.Zip(other, (levels, others) => levels.SequenceEqual(others)).All(same => same);
 
         private static MezzanineRack WithSection(MezzanineRack rack, string id, int section, Func<IReadOnlyList<MezzanineLevel>, IReadOnlyList<MezzanineLevel>> change) =>
             WithType(rack, id, type => type with { Sections = At(type.Sections, section, change) });
@@ -302,7 +324,7 @@ namespace RackCad.Application.Systems.Mezzanine
         public static MezzanineRack DuplicateFrame(MezzanineRack rack, string id)
         {
             IReadOnlyList<MezzanineFrame> With(IReadOnlyList<MezzanineFrame> frames) => frames.FirstOrDefault(frame => frame.Id == id) is MezzanineFrame one
-                ? frames.Append(one with { Id = NewId("c", rack.Frames.Concat(rack.Posts).Select(frame => frame.Id)), Name = one.Name + " (copia)" }).ToArray() : frames;
+                ? frames.Append(one with { Id = NewId("c", rack.Frames.Concat(rack.Posts).Select(frame => frame.Id)), Name = CopyOf(one.Name, rack.Frames.Concat(rack.Posts).Select(frame => frame.Name)) }).ToArray() : frames;
             return rack with { Frames = With(rack.Frames), Posts = With(rack.Posts) };
         }
 
@@ -335,11 +357,12 @@ namespace RackCad.Application.Systems.Mezzanine
         public static MezzanineRack AddAccess(MezzanineRack rack, MezzanineAccessKind kind)
         {
             var stair = kind == MezzanineAccessKind.Stair;
-            var number = rack.Accesses.Count(one => one.Kind == kind) + 1;
+            var name = stair ? "Escalera " : "Puerta de tarima ";
+            var number = Enumerable.Range(1, rack.Accesses.Count + 1).First(at => rack.Accesses.All(one => !Same(one.Name, name + at.ToString(CultureInfo.InvariantCulture))));
             return rack with
             {
                 Accesses = rack.Accesses.Append(new MezzanineAccess(NewId("e", rack.Accesses.Select(one => one.Id)), kind,
-                    (stair ? "Escalera " : "Puerta de tarima ") + number.ToString(CultureInfo.InvariantCulture), MezzanineSide.Left, 0, 0, 1, stair ? 40 : 60)).ToArray(),
+                    name + number.ToString(CultureInfo.InvariantCulture), MezzanineSide.Left, 0, 0, 1, stair ? 40 : 60)).ToArray(),
             };
         }
 
@@ -380,7 +403,18 @@ namespace RackCad.Application.Systems.Mezzanine
 
         private static IReadOnlyList<T> At<T>(IReadOnlyList<T> list, int index, Func<T, T> change) => list.Select((one, at) => at == index ? change(one) : one).ToArray();
 
-        private static int NextLineId(MezzanineRack rack) => rack.Lines.Max(line => line.Id) + 1;
+        private static int NextLineId(MezzanineRack rack) => Math.Max(rack.LastLineId, rack.Lines.Max(line => line.Id)) + 1;
+
+        private static bool Same(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
+
+        // «X (copia)», «X (copia 2)»…: the first one that nothing is called.
+        private static string CopyOf(string name, IEnumerable<string> taken)
+        {
+            var known = taken.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            name = Regex.Replace(name, @" \(copia( [0-9]+)?\)$", string.Empty);
+            for (var index = 1; ; index++)
+                if (name + (index == 1 ? " (copia)" : " (copia " + index.ToString(CultureInfo.InvariantCulture) + ")") is string copy && !known.Contains(copy)) return copy;
+        }
 
         // The first free of A, B… Z, AA, AB… for a rack and of P1, P2… for a line of posts.
         private static string NextLineName(MezzanineRack rack, MezzanineLineKind kind)

@@ -4,6 +4,7 @@ using System.Linq;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Geometry;
+using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.Views.Placement;
 using RackCad.Domain.Systems.Shared;
@@ -95,6 +96,13 @@ namespace RackCad.Plugin.Views
 
                         if (isExternalReference || string.IsNullOrEmpty(payload))
                         {
+                            continue;
+                        }
+
+                        // I-78 L05: a mezzanine has views of its own, none of which is the projection of another. Set aside as those below.
+                        if (string.Equals(new RackEmbedStore().Deserialize(payload)?.Kind, RackEmbedDocument.KindMezzanine, StringComparison.OrdinalIgnoreCase))
+                        {
+                            setAside.Add("RackCad: un mezzanine no se proyecta. Para dibujar otra de sus vistas usa RACKEDITAR y «Insertar vista…» en su pagina.");
                             continue;
                         }
 

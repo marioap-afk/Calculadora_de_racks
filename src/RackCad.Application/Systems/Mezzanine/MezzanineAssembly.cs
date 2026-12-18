@@ -5,7 +5,9 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Geometry;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.Selective;
 
@@ -33,6 +35,9 @@ namespace RackCad.Application.Systems.Mezzanine
     /// </summary>
     public sealed class MezzanineAssembly
     {
+        /// <summary>How thick the cover of a floor is.</summary>
+        public const double DeckThickness = 1.5;
+
         private readonly Dictionary<(MezzanineFrame Frame, double Depth), RackFrameConfiguration> cabeceras = new();
         private readonly string gratingId;
         private readonly double beamStartX;
@@ -96,8 +101,21 @@ namespace RackCad.Application.Systems.Mezzanine
 
         public double FloorY(int floor) => MezzanineRules.FloorY(Rack, Grid, floor);
 
-        /// <summary>How far a stair rises: from the floor it starts at (0 is the ground) to the one it arrives at.</summary>
-        public double RiseOf(MezzanineAccess access) => FloorY(access.To - 1) - (access.From == 0 ? 0.0 : FloorY(access.From - 1));
+        /// <summary>How far a stair rises: from what is walked on at the floor it starts at (0 is the ground) to what is walked on at the one it arrives at.</summary>
+        public double RiseOf(MezzanineAccess access)
+        {
+            double Walked(int floor) => floor == 0 ? 0.0 : SurfaceOver(FloorY(floor - 1)) + DeckThickness;
+            return Walked(access.To) - Walked(access.From);
+        }
+
+        /// <summary>The heights of the separators of the two cabeceras back to back at a post: as many as each cabecera has, or the ones its height takes.</summary>
+        public IReadOnlyList<double> SeparatorLevels(int aisle, int post)
+        {
+            if (Rack.SeparatorsPerFrame <= 0) return Array.Empty<double>();
+            var (before, after) = (MezzanineRules.FrameAt(Rack, aisle - 1, post), MezzanineRules.FrameAt(Rack, aisle, post));
+            var hole = CatalogLookup.Local(Catalog, before.PostId, DynamicRackDefaults.SeparatorPostPoint, SelectiveLateralBuilder.LateralView);
+            return SeparatorLevelCalculator.Levels(Math.Min(MezzanineRules.HeightOf(before, Height), MezzanineRules.HeightOf(after, Height)), hole.Y, Grid.Pitch, Rack.SeparatorsPerFrame);
+        }
 
         /// <summary>The height of what a larguero at <paramref name="y"/> carries.</summary>
         public double SurfaceOver(double y) => y + Grid.BeamRise;

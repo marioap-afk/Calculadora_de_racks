@@ -12,9 +12,6 @@ using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Mezzanine
 {
-    /// <summary>One larguero of a source: its height from the ground, what it is and what rests on it.</summary>
-    public sealed record MezzanineSourceLevel(double Y, MezzanineBeam Beam, double BeamPeralte, MezzanineSurface Surface);
-
     /// <summary>A front of a Selectivo, or a front template, that a type of front can take its levels from.</summary>
     public sealed record MezzanineLevelSet(MezzanineLevelSource Source, IReadOnlyList<MezzanineSourceLevel> Levels);
 
@@ -84,6 +81,20 @@ namespace RackCad.Application.Systems.Mezzanine
             return sets;
         }
 
+        /// <summary>The front templates that the types of front of a mezzanine take their levels from, by the design of its envelope; none when it cannot be read.</summary>
+        public static IReadOnlyList<string> TemplatesOf(string designJson)
+        {
+            try
+            {
+                return MezzanineDesign.Read(designJson).Mezzanine.Types.Select(type => type.Source).Where(source => source?.Kind == MezzanineSourceKind.Template).Select(source => source.Id)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is System.Text.Json.JsonException)
+            {
+                return Array.Empty<string>();
+            }
+        }
+
         /// <summary>The set a link points to; null when the drawing no longer has it.</summary>
         public static MezzanineLevelSet Find(IEnumerable<MezzanineLevelSet> sets, MezzanineLevelSource source) => source == null ? null
             : sets?.FirstOrDefault(set => set.Source.Kind == source.Kind && set.Source.Front == source.Front && string.Equals(set.Source.Id, source.Id, StringComparison.OrdinalIgnoreCase));
@@ -91,7 +102,8 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>
         /// The sections of a type of front with the levels of a source. A source that fits under the first floor is repeated in every section but the one above
         /// the last floor, starting over each floor at <see cref="MezzanineRules.SeparationOverFloor"/>; a taller one is cut by the floors: each level goes to
-        /// the section it is in, and the largueros at the height of a floor are the ones of the floor, which the mezzanine already has.
+        /// the section it is in, and the largueros at the height of a floor are the ones of the floor, which the mezzanine already has. Each level goes to the
+        /// troquel closest to its height, at least one over the larguero below.
         /// </summary>
         public static IReadOnlyList<IReadOnlyList<MezzanineLevel>> SectionsOf(MezzanineRack rack, MezzanineGrid grid, IReadOnlyList<MezzanineSourceLevel> levels)
         {
@@ -100,26 +112,35 @@ namespace RackCad.Application.Systems.Mezzanine
             if (sorted.Count == 0) return sections;
 
             MezzanineLevel Level(MezzanineSourceLevel level, double separation) => new MezzanineLevel(Math.Max(grid.Pitch, Math.Round(separation, 2)), level.Beam, level.BeamPeralte, level.Surface);
+            double Apart(int at) => grid.Nearest(sorted[at].Y) - grid.Nearest(sorted[at - 1].Y);
             var floors = Enumerable.Range(0, rack.FloorCount).Select(floor => MezzanineRules.FloorY(rack, grid, floor)).ToList();
             if (sorted[sorted.Count - 1].Y < floors[0] - grid.Pitch / 2)
             {
-                for (var section = 0; section < rack.FloorCount; section++)
+                Place(sections[0], sorted, grid.Base);
+                for (var section = 1; section < rack.FloorCount; section++)
                     for (var i = 0; i < sorted.Count; i++)
-                        sections[section].Add(Level(sorted[i], i > 0 ? sorted[i].Y - sorted[i - 1].Y : section == 0 ? sorted[0].Y - grid.Base : MezzanineRules.SeparationOverFloor));
+                        sections[section].Add(Level(sorted[i], i > 0 ? Apart(i) : MezzanineRules.SeparationOverFloor));
                 return sections;
             }
 
-            var below = grid.Base;
-            var at = 0;
-            foreach (var level in sorted)
+            for (var section = 0; section <= floors.Count; section++)
             {
-                if (floors.Any(floor => Math.Abs(floor - level.Y) < grid.Pitch / 2)) continue;
-                while (at < floors.Count && level.Y > floors[at]) below = floors[at++];
-                sections[at].Add(Level(level, level.Y - below));
-                below = level.Y;
+                var (from, to) = (section == 0 ? double.MinValue : floors[section - 1], section == floors.Count ? double.MaxValue : floors[section]);
+                Place(sections[section], sorted.Where(level => level.Y > from && level.Y < to && !floors.Any(floor => Math.Abs(floor - level.Y) < grid.Pitch / 2)), section == 0 ? grid.Base : from);
             }
 
             return sections;
+
+            // From where the one below ended, so a level that had to go up (the first troquel is already one) does not take the others with it.
+            void Place(List<MezzanineLevel> section, IEnumerable<MezzanineSourceLevel> those, double below)
+            {
+                foreach (var one in those)
+                {
+                    var level = Level(one, grid.Nearest(one.Y) - below);
+                    section.Add(level);
+                    below += level.Separation;
+                }
+            }
         }
 
         // The largueros of a front, one per height: the front one, or the back one where the level has only that.

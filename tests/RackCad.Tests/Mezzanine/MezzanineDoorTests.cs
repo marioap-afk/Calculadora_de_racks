@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.Systems.Mezzanine;
+using RackCad.Domain.Systems.Selective;
 using Xunit;
 
 namespace RackCad.Tests
@@ -214,6 +216,46 @@ namespace RackCad.Tests
             Assert.Same(linked, MezzanineEditing.FollowSources(linked, grid, Array.Empty<MezzanineLevelSet>()).Rack);
         }
 
+        // ------------------------------------------------------------------ the lists of the racks of the drawing
+
+        [Fact]
+        public void TheListsNameTheViewsOfAMezzanineInItsWords()
+        {
+            var rack = Example();
+            var keys = new[]
+            {
+                Plan(0), Plan(1), new MezzanineViewKey(MezzanineViewKind.Section, 2), new MezzanineViewKey(MezzanineViewKind.FrontUp, 3), new MezzanineViewKey(MezzanineViewKind.FrontDown, 3),
+                new MezzanineViewKey(MezzanineViewKind.Lateral, 3), new MezzanineViewKey(MezzanineViewKind.LinePlan, 3),
+            };
+            var entry = Assert.Single(RackListBuilder.Build(keys.Select(key => View(rack, key)).ToList()));
+            Assert.Equal("corte del mezzanine, frontal de línea ×2, lateral de línea, planta de línea, planta del mezzanine ×2", entry.Views);
+
+            // One word repeated is not another view, and what is not of a mezzanine stays as it was.
+            Assert.Null(MezzanineViewWords.KindOf("planta", 0));
+            Assert.Null(MezzanineViewWords.KindOf("linea-lateral", 0));
+        }
+
+        [Fact]
+        public void TheTemplatesOfTheDrawingKnowTheMezzaninesThatTakeTheirLevels()
+        {
+            var rack = Example();
+            var linked = rack with { Types = rack.Types.Select((type, at) => at == 0 ? type with { Source = new MezzanineLevelSource(MezzanineSourceKind.Template, "F1", 0, "Plantilla «Tres niveles»") } : type).ToList() };
+            Assert.Equal(new[] { "F1" }, MezzanineSources.TemplatesOf(AsText(linked)));
+            Assert.Empty(MezzanineSources.TemplatesOf(AsText(rack)));
+            Assert.Empty(MezzanineSources.TemplatesOf("{}"));
+            Assert.Empty(MezzanineSources.TemplatesOf("no es un diseño"));
+            Assert.Empty(MezzanineSources.TemplatesOf(null));
+
+            var template = new DrawingSystemTemplate { Id = "f1", Name = "Tres niveles", Kind = DrawingSystemTemplateKind.Frente };
+            template.Levels.Add(new SelectiveCell { PalletCount = 1 });
+            var register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithSystems(new[] { template }));
+            TemplateRackSource Rack(string id, string name, MezzanineRack of) => new TemplateRackSource(id, name, AsText(of), RackEmbedDocument.KindMezzanine);
+            var read = DrawingTemplatesRules.Read(register, new[] { Rack("R2", "Sur", linked), Rack("R1", "Norte", linked), Rack("R3", "Otro", rack) }, ProjectVariablesReadResult.Absent(), null);
+            var entry = Assert.Single(read.Systems);
+            Assert.Equal(new[] { "Norte", "Sur" }, entry.Mezzanines);
+            Assert.Empty(entry.Uses); // a write of the page never redraws a mezzanine
+        }
+
         // ------------------------------------------------------------------ the Plugin side, by its source
 
         private const string Commands = "src/RackCad.Plugin/RackMezzanineCommands.cs";
@@ -259,6 +301,30 @@ namespace RackCad.Tests
                 ".CreateSystemBlock(", "RackBlockData.Write(", "Place(", "transaction.Commit();", "SystemBlockWriter.PurgeAfterCommit(", "SystemBlockWriter.ApplyRegen(document, regen: true);");
             Assert.Equal(1, WorkspaceHostSource.Count(write, @"StartTransaction\("));
             Assert.Equal(1, WorkspaceHostSource.Count(write, @"\.Commit\("));
+        }
+
+        // The point is said in the UCS of the user and the blocks go in the world; a mezzanine with another name takes it to its blocks; and what counts pieces starts at 0.
+        [Fact]
+        public void WhereAndWithWhichNameItIsWritten()
+        {
+            var command = WorkspaceHostSource.Code(Commands);
+            Assert.Contains("point = answer.Value.TransformBy(document.Editor.CurrentUserCoordinateSystem);", command);
+            InOrder(WorkspaceHostSource.BodyOf(command, @"private static void Write\(bool inserts\)"), "MezzanineWriter.Imported = 0;", "try", "catch (System.Exception ex)", "MezzanineDoorRules.Failed(");
+            var writer = WorkspaceHostSource.Code(Writer);
+            InOrder(WorkspaceHostSource.BodyOf(writer, @"internal static string\[\] Write\("), "!string.Equals(embed.Name?.Trim(), plan.Name, StringComparison.Ordinal)", "Rename(", "MezzanineBlockNames.Reserve(");
+            InOrder(WorkspaceHostSource.BodyOf(writer, @"private static void Rename\("), "if (blockTable.Has(name)) return;", ".Name = name;");
+            foreach (var kind in Enum.GetNames(typeof(MezzanineShapeKind)).Where(kind => kind != nameof(MezzanineShapeKind.Railing)))
+                Assert.Contains("MezzanineShapeKind." + kind, WorkspaceHostSource.BodyOf(writer, @"LayerOf\("));
+        }
+
+        // What does not serve a mezzanine says so, and never «draw its planta first».
+        [Fact]
+        public void TheWarehouseAndTheProjectionSayAMezzanineIsNotForThem()
+        {
+            foreach (var file in new[] { "src/RackCad.Plugin/RackLayoutCommands.cs", "src/RackCad.Plugin/RackLayoutCommands.Fill.cs" })
+                InOrder(WorkspaceHostSource.Code(file), "if (SaysItIsAMezzanine(editor, embed)) return;", "Where(IsPlantaViewBlock)");
+            InOrder(WorkspaceHostSource.Code("src/RackCad.Plugin/RackLayoutCommands.Ventana.cs"), "if (IsMezzanine(blocks[0].Embed))", "MezzanineDoorRules.NoWarehouseText", "Where(IsPlantaViewBlock)");
+            Assert.Contains("RackEmbedDocument.KindMezzanine", WorkspaceHostSource.Code("src/RackCad.Plugin/Views/RackProjectionSnapshotReader.cs"));
         }
 
         [Fact]

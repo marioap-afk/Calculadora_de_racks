@@ -92,6 +92,37 @@ namespace RackCad.UI.Tests
             Assert.Equal(2, rig.Door.Design("SEL-3").Bays[1].Levels[0].PalletCount); // it uses none
         }
 
+        // I-78 L05: a mezzanine that takes the levels of a front from the template is no rack the page redraws, but it is not «ningún rack la usa» either.
+        [Fact]
+        public void Systems_TheMezzaninesThatTakeTheirLevelsFromAFrenteAreNamed()
+        {
+            var rig = new Rig(("SEL-1", "Selectivo A", WithFrente(Structure(), 0)));
+            var rack = RackCad.Application.Systems.Mezzanine.MezzanineExample.Create(UiSupport.LoadCatalogSafe());
+            var linked = rack with
+            {
+                Types = rack.Types.Select((type, at) => at > 0 ? type : type with
+                {
+                    Source = new RackCad.Domain.Systems.Mezzanine.MezzanineLevelSource(RackCad.Domain.Systems.Mezzanine.MezzanineSourceKind.Template, FrenteId, 0, "Plantilla «Tres niveles»"),
+                }).ToList(),
+            };
+            rig.Door.Racks.Add(new TemplateRackSource("MEZ-1", "Norte", RackCad.Application.Systems.Mezzanine.MezzanineDesign.JsonOf(linked), RackEmbedDocument.KindMezzanine));
+            rig.Door.Register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithSystems(new[] { ThreeLevels() }));
+            var page = rig.Show();
+            page.OpenSystem(FrenteId);
+            Assert.Empty(page.Systems.UnusedText); // the Selectivo uses it
+            page.Systems.AskDelete();
+            Assert.Contains("1 rack", page.Systems.DeleteText);
+            Assert.Contains("El mezzanine «Norte» toma de ella los niveles de un frente: sin ella se quedan los que ya tiene.", page.Systems.DeleteText);
+
+            rig.Door.Racks.RemoveAt(0); // only the mezzanine is left
+            page = rig.Show();
+            page.OpenSystem(FrenteId);
+            Assert.Equal("El mezzanine «Norte» toma de ella los niveles de un frente: los pone al día cuando lo abres en su página.", page.Systems.UnusedText);
+            page.Systems.AskDelete();
+            Assert.False(page.Systems.DeleteIsInUse);
+            Assert.StartsWith("El mezzanine «Norte»", page.Systems.DeleteText);
+        }
+
         [Fact]
         public void Systems_EachLevelSaysItsParrillaAndItsTope_AndANewLevelIsLikeTheTopOne()
         {

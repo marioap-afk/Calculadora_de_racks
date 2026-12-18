@@ -255,6 +255,12 @@ namespace RackCad.Plugin
             }
 
             name = blocks.Select(b => b.Embed?.Name).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))?.Trim();
+            if (IsMezzanine(blocks[0].Embed))
+            {
+                problem = WarehouseLayoutRules.Sentence(MezzanineDoorRules.NoWarehouseText); // I-78 L05
+                return null;
+            }
+
             var who = string.IsNullOrWhiteSpace(name) ? "Este rack" : name;
             var plantas = blocks.Where(IsPlantaViewBlock).ToList();
             if (plantas.Count == 0)

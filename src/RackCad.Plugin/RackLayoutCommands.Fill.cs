@@ -56,6 +56,8 @@ namespace RackCad.Plugin
                     return;
                 }
 
+                if (SaysItIsAMezzanine(editor, embed)) return; // I-78 L05
+
                 var plantaBlocks = RackCommandSupport.FindRackBlocks(document, embed.Id).Where(IsPlantaViewBlock).ToList();
                 if (plantaBlocks.Count == 0)
                 {

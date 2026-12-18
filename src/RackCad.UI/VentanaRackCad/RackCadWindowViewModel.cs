@@ -1010,6 +1010,7 @@ namespace RackCad.UI.VentanaRackCad
                 .Concat(UnwrittenCamaNames(session)) // T5 cm
                 .Concat(UnwrittenCantileverNames(session)) // T5 ct
                 .Concat(UnwrittenPushBackNames(session)) // T5 pb
+                .Concat(UnwrittenMezzanineNames(session)) // I-78 L05
                 .Concat(_selectiveDrafts
                     .Where(p => p.Key.Session == session && (p.Value.Editor.IsDirty || p.Value.Editor.IsWriting))
                     .Select(p => SelectiveNameOf(p.Value)))
@@ -1164,7 +1165,8 @@ namespace RackCad.UI.VentanaRackCad
                 dirty = selective.Editor.IsDirty;
             }
             else if (CantileverDraftState(session, rackId, out writing, out dirty)) { } // T5 ct: a Cantilever line
-            else if (!CabeceraDraftState(session, rackId, out writing, out dirty) && !CamaDraftState(session, rackId, out writing, out dirty) && !PushBackDraftState(session, rackId, out writing, out dirty)) // T4 cb; T5 cm, pb
+            else if (!CabeceraDraftState(session, rackId, out writing, out dirty) && !CamaDraftState(session, rackId, out writing, out dirty) && !PushBackDraftState(session, rackId, out writing, out dirty)
+                     && !MezzanineDraftState(session, rackId, out writing, out dirty)) // T4 cb; T5 cm, pb; I-78 L05
             {
                 return null;
             }

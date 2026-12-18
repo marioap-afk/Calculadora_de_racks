@@ -39,6 +39,7 @@ namespace RackCad.UI.VentanaRackCad
             _viewModel.Drawn += () => Post(ref _staleMatrix);
             _viewModel.PreviewStale += () => Post(ref _staleDrawing);
             IsVisibleChanged += (_, _) => Post(ref _staleParts);
+            AddHandler(Keyboard.LostKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(OnBoxLeft), handledEventsToo: true);
             SizeChanged += (_, e) =>
             {
                 if (e.WidthChanged) Place();
@@ -187,6 +188,13 @@ namespace RackCad.UI.VentanaRackCad
             _viewModel.Contained(() => box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource());
             box.SelectAll();
             e.Handled = true;
+        }
+
+        // A box left for AutoCAD keeps the focus of the window, so «LostFocus» does not come: it is read here too. Its own menu does not leave it.
+        private void OnBoxLeft(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            if (!(e.OriginalSource is TextBox box) || CabeceraView != null || e.NewFocus is ContextMenu || e.NewFocus is MenuItem) return;
+            _viewModel.Contained(() => box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource());
         }
 
         // What scrolls only sideways leaves the wheel to the page, as anywhere else; an open list keeps it.

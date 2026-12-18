@@ -522,6 +522,156 @@ namespace RackCad.UI.Tests
             rig.OpenNorte();
             rig.Present(8);
             Assert.Equal((false, MezzanineDoorRules.OtherDrawingOfText("Norte")), (rig.Page.CanUpdate, rig.Page.UpdateTip));
+
+            rig.Page.Reset(); // «Deshacer» does not go back to a drawing that is no longer there
+            rig.Summary.Dead.Add(Session);
+            rig.Present(9);
+            rig.Page.Undo();
+            Assert.Equal((false, "Norte", true), (rig.Page.IsEditing, rig.Page.Rack.Name, rig.Page.IsDirty));
+
+            var open = new Rig();
+            var norte = open.OpenNorte();
+            open.Summary.Dead.Add(Session);
+            open.Present(8);
+            Assert.Equal((false, true, "Sin insertar"), (open.Page.IsEditing, open.Page.IsDirty, open.Page.StateText));
+            Assert.Same(norte, open.Page.Rack);
+            Assert.StartsWith("Se cerró el dibujo", open.Page.StatusText);
+        }
+
+        [Fact]
+        public void ResetAndUndoBringBackTheOneOfTheDrawing()
+        {
+            var rig = new Rig();
+            var norte = rig.OpenNorte();
+            rig.Page.Reset();
+            Assert.Equal((false, false, "Sin insertar"), (rig.Page.IsEditing, rig.Page.IsDirty, rig.Page.StateText));
+            rig.Page.Undo();
+            Assert.Same(norte, rig.Page.Rack);
+            Assert.Equal(("MEZ-1", false, true), (rig.Page.OpenedRackId, rig.Page.IsDirty, rig.Page.CanUpdate));
+
+            // While a write waits, its answer is about the mezzanine of the page: another one does not take its place.
+            rig.Page.Reset();
+            rig.Page.IsViewsOpen = true;
+            rig.Page.ViewGroups[0].Views[0].IsChecked = true;
+            rig.Page.Insert();
+            Assert.Equal((true, false), (rig.Page.IsWaiting, rig.Page.CanUndo));
+            rig.Page.Undo();
+            Assert.NotSame(norte, rig.Page.Rack);
+            rig.Window.StopWaiting();
+            Assert.True(rig.Page.CanUndo);
+        }
+
+        // «Actualizar» of one that is gone from the drawing: what the page shows stays, as a new one that can be inserted.
+        [Fact]
+        public void AMezzanineThatIsGoneLetsGo()
+        {
+            var rig = new Rig();
+            rig.OpenNorte();
+            rig.Page.Change(rack => rack with { Net = true });
+            rig.Page.UpdateDrawing();
+            rig.Door.Written(MezzanineDoorRules.Refused(rig.Door.Writes.Single(), MezzanineDoorRules.GoneText));
+            Assert.Equal((false, true, MezzanineDoorRules.GoneText, true), (rig.Page.IsEditing, rig.Page.Rack.Net, rig.Page.StatusText, rig.Page.StatusFailed));
+
+            // Any other refusal keeps it opened.
+            var other = new Rig();
+            other.OpenNorte();
+            other.Page.Change(rack => rack with { Net = true });
+            other.Page.UpdateDrawing();
+            other.Door.Written(MezzanineDoorRules.Refused(other.Door.Writes.Single(), "Una capa está bloqueada."));
+            Assert.Equal((true, true), (other.Page.IsEditing, other.Page.IsDirty));
+        }
+
+        // What the window says of any other rack with changes not written: the list, the BOM and the warning before closing.
+        [Fact]
+        public void TheWindowKnowsTheMezzanineHasChangesToWrite()
+        {
+            var rig = new Rig();
+            rig.OpenNorte();
+            var bom = (IRackBomPageHost)rig.Window;
+            Assert.Null(rig.Window.UnwrittenWorkOf(Session));
+            Assert.DoesNotContain(bom.UnwrittenDraftsOf(Session), draft => draft.RackId == "MEZ-1");
+
+            rig.Page.Change(rack => rack with { Net = true });
+            Assert.Contains("Norte", rig.Window.UnwrittenWorkOf(Session));
+            Assert.Contains(bom.UnwrittenDraftsOf(Session), draft => draft.RackId == "MEZ-1");
+            Assert.NotNull(bom.DraftBomOf(Session, "MEZ-1"));
+            Assert.Null(bom.DraftBomOf(Session, "MEZ-2"));
+            Assert.Null(rig.Window.UnwrittenWorkOf(new SessionId(8)));
+
+            rig.Page.UpdateDrawing();
+            Assert.Contains("Norte", rig.Window.UnwrittenWorkOf(Session)); // AutoCAD is writing it
+            rig.Door.Written(Done(rig.Door.Writes.Single(), "MEZ-1", "Norte"));
+            Assert.Null(rig.Window.UnwrittenWorkOf(Session));
+        }
+
+        // The number of a line is in its views of the drawing: one that was given is not given again, not even after «Deshacer».
+        [Fact]
+        public void ANumberOfALineIsNotGivenTwice()
+        {
+            var page = new Rig().Page;
+            Press(page, "Agregar línea de postes");
+            var first = page.Rack.Lines.Last().Id;
+            page.Undo();
+            Assert.Equal((6, false), (page.Rack.Lines.Count, page.IsDirty));
+            Press(page, "Agregar línea de postes");
+            Assert.True(page.Rack.Lines.Last().Id > first);
+        }
+
+        [Fact]
+        public void ABoxThatCannotBeWrittenHasNothingToCorrect()
+        {
+            var page = new Rig().Page;
+            page.Tab = MezzanineTab.Frames;
+            Check(page, "Altura automática de Cabecera 340").IsChecked = false;
+            Box(page, "Altura de Cabecera 340").Text = "alta";
+            Assert.False(page.CanInsert);
+            Check(page, "Altura automática de Cabecera 340").IsChecked = true;
+            Assert.Equal((false, string.Empty), (Box(page, "Altura de Cabecera 340").IsEnabled, Box(page, "Altura de Cabecera 340").Problem));
+            Assert.True(page.CanInsert);
+        }
+
+        [Fact]
+        public void TheCutsMarkedOfOtherCellsStay()
+        {
+            var page = new Rig().Page;
+            MezzanineViewKey Cut(int cell) => new(MezzanineViewKind.Section, cell);
+            Choose((MezzanineList)PreviewFields(page, () => Press(page.PreviewBar, "Dibujo: Corte")).Single(cell => cell.Name == "Celda del corte"), "Por la celda 4");
+            page.ViewGroups[0].Views.Single(view => view.Key == Cut(4)).IsChecked = true;
+            Choose((MezzanineList)page.PreviewBar.Fields.Single(cell => cell.Name == "Celda del corte"), "Por la celda 7");
+            Assert.Equal(new[] { 1, 4, 7 }, page.ViewGroups[0].Views.Where(view => view.Key.Kind == MezzanineViewKind.Section).Select(view => view.Key.Number));
+            Assert.Equal(new[] { 1, 4 }, page.ChosenViews.Where(key => key.Kind == MezzanineViewKind.Section).Select(key => key.Number));
+        }
+
+        private static void Press(MezzanineFields bar, string name) => bar.Fields.OfType<MezzanineButtons>().SelectMany(buttons => buttons.Buttons).Single(button => button.Name == name).Press();
+
+        private static IEnumerable<MezzanineCell> PreviewFields(MezzaninePageViewModel page, Action first)
+        {
+            first();
+            return page.PreviewBar.Fields;
+        }
+
+        // The floor moved: the levels a type takes from a Selectivo are cut again at its height.
+        [Fact]
+        public void ALinkedTypeIsCutAgainWhenAFloorMoves()
+        {
+            var rig = new Rig();
+            var page = rig.Page;
+            page.Tab = MezzanineTab.Fronts;
+            Press(page, "Leer los niveles del dibujo");
+            var floor = page.Rack.Floors[0].Height;
+            var from = MezzanineGrid.Of(page.Rack, LoadedCatalog.Value).Base;
+            rig.Door.Read(new MezzanineDesignRead(rig.Door.Reads.Single().RequestId, null, false, null, null, null, new[]
+            {
+                new MezzanineLevelSet(new MezzanineLevelSource(MezzanineSourceKind.Selective, "S1", 1, "Selectivo «Uno», frente 1"),
+                    Enumerable.Range(1, 6).Select(level => new MezzanineSourceLevel(from + 24 * level, MezzanineBeam.Step, 4, MezzanineSurface.None)).ToArray()),
+            }));
+            Choose(List(page, "Niveles tomados de"), "Selectivo «Uno», frente 1");
+            var below = page.Rack.Types[0].Sections[0].Count;
+            page.Tab = MezzanineTab.Floors;
+            Box(page, "Altura del Piso 1").Text = MezzanineNumbers.Plain(floor - 24);
+            Assert.True(page.Rack.Types[0].Sections[0].Count < below, below + " → " + page.Rack.Types[0].Sections[0].Count);
+            page.Undo();
+            Assert.Equal(below, page.Rack.Types[0].Sections[0].Count);
         }
 
         [Fact]

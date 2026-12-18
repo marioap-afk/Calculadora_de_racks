@@ -47,6 +47,8 @@ namespace RackCad.Application.Persistence
 
         public List<MezzanineLineDocument> Lines { get; set; }
 
+        public int? LastLineId { get; set; }
+
         public List<MezzanineAisleDocument> Aisles { get; set; }
 
         public List<MezzanineBeamOverrideDocument> Overrides { get; set; }
@@ -89,6 +91,7 @@ namespace RackCad.Application.Persistence
                 Frames = rack.Frames.Select(MezzanineFrameDocument.FromDomain).ToList(),
                 Posts = rack.Posts.Select(MezzanineFrameDocument.FromDomain).ToList(),
                 Lines = rack.Lines.Select(MezzanineLineDocument.FromDomain).ToList(),
+                LastLineId = rack.LastLineId,
                 Aisles = rack.Aisles.Select(MezzanineAisleDocument.FromDomain).ToList(),
                 Overrides = rack.Overrides.Select(one => new MezzanineBeamOverrideDocument { Line = one.LineId, Cell = one.Cell, Floor = one.Floor, Face = one.Face, Beam = one.Beam }).ToList(),
                 RailingRise = rack.Railing.Rise,
@@ -116,6 +119,7 @@ namespace RackCad.Application.Persistence
             Frames = Each(Frames, nameof(Frames), (frame, where) => frame.ToDomain(where)),
             Posts = Each(Posts, nameof(Posts), (post, where) => post.ToDomain(where)),
             Lines = Each(Lines, nameof(Lines), (line, where) => line.ToDomain(where)),
+            LastLineId = LastLineId ?? throw Missing(nameof(LastLineId)),
             Aisles = Each(Aisles, nameof(Aisles), (aisle, where) => aisle.ToDomain(where, CellLengths.Count)),
             Overrides = Each(Overrides, nameof(Overrides), (one, where) => new MezzanineBeamOverride(one.Line ?? throw Missing(where + nameof(one.Line)),
                 one.Cell ?? throw Missing(where + nameof(one.Cell)), one.Floor ?? throw Missing(where + nameof(one.Floor)),
@@ -193,6 +197,10 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string SourceName { get; set; }
 
+        /// <summary>The levels of the source as it had them, each at its height from the ground.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<MezzanineSourceLevelDocument> SourceLevels { get; set; }
+
         public List<List<MezzanineLevelDocument>> Sections { get; set; }
 
         public List<MezzanineInside> Inside { get; set; }
@@ -207,6 +215,8 @@ namespace RackCad.Application.Persistence
             SourceId = type.Source?.Id,
             SourceFront = type.Source?.Front,
             SourceName = type.Source?.Name,
+            SourceLevels = type.Source == null ? null
+                : type.SourceLevels.Select(level => new MezzanineSourceLevelDocument { Y = level.Y, Beam = level.Beam, BeamPeralte = level.BeamPeralte, Surface = level.Surface }).ToList(),
             Sections = type.Sections.Select(section => section.Select(level => new MezzanineLevelDocument
             {
                 Separation = level.Separation, Beam = level.Beam, BeamPeralte = level.BeamPeralte, Surface = level.Surface,
@@ -221,7 +231,24 @@ namespace RackCad.Application.Persistence
             MezzanineDocument.Each(Sections, where + nameof(Sections), (section, at) => MezzanineDocument.Each(section, at.TrimEnd('.'), (level, place) => new MezzanineLevel(
                 level.Separation ?? throw MezzanineDocument.Missing(place + nameof(level.Separation)), MezzanineDocument.Known(level.Beam, place + nameof(level.Beam)),
                 level.BeamPeralte ?? throw MezzanineDocument.Missing(place + nameof(level.BeamPeralte)), MezzanineDocument.Known(level.Surface, place + nameof(level.Surface))))),
-            Inside?.Select(one => MezzanineDocument.Known<MezzanineInside>(one, where + nameof(Inside))).ToArray() ?? throw MezzanineDocument.Missing(where + nameof(Inside)));
+            Inside?.Select(one => MezzanineDocument.Known<MezzanineInside>(one, where + nameof(Inside))).ToArray() ?? throw MezzanineDocument.Missing(where + nameof(Inside)))
+        {
+            SourceLevels = SourceKind == null ? Array.Empty<MezzanineSourceLevel>() : MezzanineDocument.Each(SourceLevels, where + nameof(SourceLevels), (level, place) => new MezzanineSourceLevel(
+                level.Y ?? throw MezzanineDocument.Missing(place + nameof(level.Y)), MezzanineDocument.Known(level.Beam, place + nameof(level.Beam)),
+                level.BeamPeralte ?? throw MezzanineDocument.Missing(place + nameof(level.BeamPeralte)), MezzanineDocument.Known(level.Surface, place + nameof(level.Surface)))),
+        };
+    }
+
+    /// <summary>I-78 (Lote 5): one larguero of the source of a type of front, at its height.</summary>
+    public sealed class MezzanineSourceLevelDocument
+    {
+        public double? Y { get; set; }
+
+        public MezzanineBeam? Beam { get; set; }
+
+        public double? BeamPeralte { get; set; }
+
+        public MezzanineSurface? Surface { get; set; }
     }
 
     /// <summary>I-78 (Lote 5): a cabecera or a single post; <see cref="Recipe"/> only when it was edited in its editor.</summary>
@@ -265,7 +292,9 @@ namespace RackCad.Application.Persistence
         internal MezzanineFrame ToDomain(string where) => new MezzanineFrame(Id ?? throw MezzanineDocument.Missing(where + nameof(Id)), Name ?? string.Empty, PostId,
             AutoHeight ?? throw MezzanineDocument.Missing(where + nameof(AutoHeight)), Height ?? throw MezzanineDocument.Missing(where + nameof(Height)),
             Reinforcement ?? throw MezzanineDocument.Missing(where + nameof(Reinforcement)), WholeReinforcement ?? throw MezzanineDocument.Missing(where + nameof(WholeReinforcement)),
-            PanelClear ?? throw MezzanineDocument.Missing(where + nameof(PanelClear)), PlateId, Recipe?.ToConfiguration());
+            PanelClear ?? throw MezzanineDocument.Missing(where + nameof(PanelClear)), PlateId,
+            // Its own document takes a null among its pieces for granted never to come.
+            Recipe == null ? null : Recipe.Horizontals?.Contains(null) == true || Recipe.Panels?.Contains(null) == true ? throw MezzanineDocument.Missing(where + nameof(Recipe)) : Recipe.ToConfiguration());
     }
 
     /// <summary>I-78 (Lote 5): a line.</summary>

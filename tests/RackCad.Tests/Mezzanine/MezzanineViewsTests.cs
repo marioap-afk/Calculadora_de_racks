@@ -206,6 +206,19 @@ namespace RackCad.Tests
             Assert.DoesNotContain(cut, piece => piece.Insertion.X > 4 && piece.Insertion.X < assembly.LineYs[1] - 3 && piece.Role != HeaderBlockRole.Dimension && piece.Role != HeaderBlockRole.Annotation);
         }
 
+        // The depth of a line of posts (3 in) has no dimension of its own: its text would lie over the one of the aisle.
+        [Theory]
+        [InlineData(MezzanineViewKind.Plan, 0)]
+        [InlineData(MezzanineViewKind.Plan, 1)]
+        [InlineData(MezzanineViewKind.Section, 3)]
+        public void TheAislesAndTheDepthsOfTheRacksAreMeasured(MezzanineViewKind kind, int number)
+        {
+            var across = Pieces(Example(), Key(kind, number)).Where(piece => piece.Role == HeaderBlockRole.Dimension)
+                .Select(piece => kind == MezzanineViewKind.Plan ? Math.Abs(piece.ConnectionAnchor.Y - piece.Insertion.Y) : Math.Abs(piece.ConnectionAnchor.X - piece.Insertion.X))
+                .Where(size => size > 0.001).Select(size => Math.Round(size, 2)).ToList();
+            Assert.Equal((5, 5, 11), (across.Count(size => size == 32.68), across.Count(size => size == 38.4), across.Count)); // and the total
+        }
+
         [Fact]
         public void TheFrontOfALineShowsTheFaceAsked()
         {
@@ -225,6 +238,37 @@ namespace RackCad.Tests
             Assert.Equal(3, Count(Pieces(rack, Key(MezzanineViewKind.Section, 1)), HeaderBlockRole.Separator));
             var bom = MezzanineBom.Build(rack, MezzanineTestKit.Catalog);
             Assert.Equal(39, bom.Components.Where(one => one.Category == SelectiveBomBuilder.Separador).Sum(one => one.Quantity));
+
+            // As many as are drawn: cabeceras that hold fewer are counted with fewer.
+            var low = Example() with
+            {
+                SeparatorsPerFrame = 60,
+                Floors = new[] { new MezzanineFloor(60, 4.5, MezzanineDeck.Chipboard) },
+                Types = rack.Types.Select(type => type with { Sections = new IReadOnlyList<MezzanineLevel>[] { Array.Empty<MezzanineLevel>(), Array.Empty<MezzanineLevel>() }, Inside = new[] { MezzanineInside.Yes } }).ToArray(),
+                Accesses = Array.Empty<MezzanineAccess>(),
+                Aisles = rack.Aisles.Select(aisle => aisle with { Floors = aisle.Floors.Select(_ => (IReadOnlyList<bool>)new[] { true }).ToArray() }).ToArray(),
+            };
+            var drawn = Count(Pieces(low, Key(MezzanineViewKind.Section, 1)), HeaderBlockRole.Separator);
+            Assert.InRange(drawn, 1, 59);
+            Assert.Equal(13 * drawn, MezzanineBom.Build(low, MezzanineTestKit.Catalog).Components.Where(one => one.Category == SelectiveBomBuilder.Separador).Sum(one => one.Quantity));
+        }
+
+        [Fact]
+        public void ShelvesWithNoBlockAndTheNetAreDrawn()
+        {
+            int Shapes(MezzanineRack one, MezzanineViewKind kind, int number, MezzanineShapeKind shape) => MezzanineViews.Build(Assembly(one), Key(kind, number)).Shapes.Count(it => it.Kind == shape);
+            var rack = MezzanineEditing.WithLevel(MezzanineEditing.WithLevel(Example(), "m1", 0, 2, level => level with { Surface = MezzanineSurface.Mdf }), "m1", 1, 0, level => level with { Surface = MezzanineSurface.Sheet }) with { Net = true };
+            var fronts = rack.Lines.Sum(line => line.Cells.Count(cell => cell == "m1"));
+            var line = rack.Lines[1].Cells.Count(cell => cell == "m1");
+            foreach (var (kind, number, shelves, nets) in new[]
+                     {
+                         (MezzanineViewKind.Plan, 0, fronts, 1), (MezzanineViewKind.Plan, 1, 0, 1), (MezzanineViewKind.LinePlan, 2, line, 0), (MezzanineViewKind.FrontUp, 2, 2 * line, 0),
+                         (MezzanineViewKind.Lateral, 2, 2, 0), (MezzanineViewKind.Section, 1, 4, 2), (MezzanineViewKind.Section, 5, 0, 2),
+                     })
+            {
+                Assert.Equal((kind, number, shelves, nets), (kind, number, Shapes(rack, kind, number, MezzanineShapeKind.Shelf), Shapes(rack, kind, number, MezzanineShapeKind.Net)));
+                Assert.Equal((0, 0), (Shapes(Example(), kind, number, MezzanineShapeKind.Shelf), Shapes(Example(), kind, number, MezzanineShapeKind.Net)));
+            }
         }
 
         // ------------------------------------------------------------------ the BOM
@@ -250,7 +294,7 @@ namespace RackCad.Tests
                 Enumerable.Range(1, 5).Count(aisle => MezzanineRules.HasFloor(rack, aisle, cell, floor)) + Enumerable.Range(0, 6).Count(line => MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor))));
             Assert.Equal(4 * cells, bom.Components.Where(one => one.ProfileId == MezzanineBom.JoistId).Sum(one => one.Quantity));
             Assert.Equal(3, bom.Components.Count(one => one.Description.StartsWith("Cubierta del Piso", StringComparison.Ordinal)));
-            Assert.Equal(new[] { "Escalera de 40\" de ancho, sube 110.61\"", "Puerta de tarima de 60\" de ancho, Piso 2" }, bom.Components.Where(one => one.Category == MezzanineBom.Access).Select(one => one.Description).ToArray());
+            Assert.Equal(new[] { "Escalera de 40\" de ancho, sube 117.04\"", "Puerta de tarima de 60\" de ancho, Piso 2" }, bom.Components.Where(one => one.Category == MezzanineBom.Access).Select(one => one.Description).ToArray());
         }
 
         [Fact]

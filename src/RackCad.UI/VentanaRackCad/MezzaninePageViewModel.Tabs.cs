@@ -27,7 +27,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private string ShapeOf(MezzanineTab tab) => tab + ":" + tab switch
         {
-            MezzanineTab.Mezzanine => LinesShape + FramesShape,
+            MezzanineTab.Mezzanine => LinesShape + FramesShape + "/" + _rack.CellCount,
             MezzanineTab.Fronts => Type.Id + Type.Source + string.Join("|", Type.Sections.Select(section => section.Count)) + string.Concat(_sources.Select(set => "|" + set.Source)) + PeraltesShape,
             MezzanineTab.Floors => LinesShape + _rack.FloorCount + PeraltesShape,
             MezzanineTab.Frames => LinesShape + FramesShape,
@@ -136,7 +136,7 @@ namespace RackCad.UI.VentanaRackCad
                     ("Paso de cada celda", () => _rack.CellLengths.All(length => length == null) ? Inches(_rack.BeamLength + Grid.PostGap) : "varía"),
                     ("Largo total", () => Inches(Assembly.Length)),
                     ("Ancho total", () => Inches(Assembly.Width)),
-                    ("Altura de cabecera que piden los pisos", () => Inches(Assembly.Height)),
+                    ("Altura automática de las cabeceras", () => Inches(Assembly.Height)),
                 }.Select(one => new MezzanineTableRow(new MezzanineText(one.Name), new MezzanineText(one.Text, isStrong: true, isNumber: true)))),
             };
         }

@@ -31,14 +31,15 @@ namespace RackCad.Tests
             rack = MezzanineEditing.WithBeam(rack, new[] { (2, 7) }, 1, MezzanineFace.Down, MezzanineBeam.Tube);
             rack = MezzanineEditing.WithType(rack, "m2", type => type with
             {
-                Source = new MezzanineLevelSource(MezzanineSourceKind.Selective, "abc", 2, "Selectivo «Rack 1», frente 2"), Inside = new[] { MezzanineInside.Yes, MezzanineInside.No, MezzanineInside.Automatic },
+                Source = new MezzanineLevelSource(MezzanineSourceKind.Selective, "abc", 2, "Selectivo «Rack 1», frente 2"),
+                SourceLevels = new[] { new MezzanineSourceLevel(12.5, MezzanineBeam.Tube, 4, MezzanineSurface.Grating), new MezzanineSourceLevel(60, MezzanineBeam.Step, 5, MezzanineSurface.Mdf) }, Inside = new[] { MezzanineInside.Yes, MezzanineInside.No, MezzanineInside.Automatic },
             });
             rack = MezzanineEditing.WithType(rack, "m1", type => type with { Source = new MezzanineLevelSource(MezzanineSourceKind.Template, "T1", 0, "Plantilla") });
             rack = MezzanineEditing.WithLevel(rack, "m1", 1, 2, _ => new MezzanineLevel(16, MezzanineBeam.WithAngle, 5, MezzanineSurface.Sheet));
             rack = MezzanineEditing.WithFloor(rack, 1, floor => floor with { Deck = MezzanineDeck.Grating, BeamPeralte = 5.5 });
             rack = MezzanineEditing.WithFrame(rack, "c2", frame => frame with { AutoHeight = false, Height = 360 });
             rack = MezzanineTestKit.Line(rack, 3, line => line with { RailLeft = false, OtherPosts = new[] { 1, 13 }, Depth = 42 });
-            return rack with { Name = "Mezzanine Norte", Net = true, SeparatorsPerFrame = 4, Grating = new MezzanineGrating(40, 3), Railing = new MezzanineRailing(48, false, true) };
+            return rack with { Name = "Mezzanine Norte", Net = true, LastLineId = 9, SeparatorsPerFrame = 4, Grating = new MezzanineGrating(40, 3), Railing = new MezzanineRailing(48, false, true) };
         }
 
         // A record with lists is not equal to another by value: their texts are.
@@ -153,6 +154,17 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void ALinkedTypeWithoutTheLevelsOfItsSourceIsRefused()
+        {
+            var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
+            var types = json["Mezzanine"]!["Types"]!.AsArray();
+            Assert.Null(types[2]!["SourceLevels"]); // a type with no link says nothing of it
+            Assert.Equal(2, types[1]!["SourceLevels"]!.AsArray().Count);
+            types[1]!.AsObject().Remove("SourceLevels");
+            Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
+        }
+
+        [Fact]
         public void WhatThisVersionDoesNotKnowSurvives()
         {
             var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
@@ -175,6 +187,14 @@ namespace RackCad.Tests
             var read = MezzanineDesign.Read(MezzanineDesign.JsonOf(rack)).Mezzanine;
             Assert.Equal((300.0, 123.0), (read.Frames[0].Recipe.Height, read.Frames[0].Recipe.LeftPost.ReinforcementHeight));
             Assert.Null(read.Frames[1].Recipe);
+
+            // An edited cabecera with a hole in its pieces, or with no post, is a design that cannot be read, not a page that breaks later.
+            foreach (var spoil in new Action<JsonObject>[] { one => one["Horizontals"]!.AsArray().Insert(0, null), one => one["Panels"]!.AsArray().Add(null), one => one["LeftPost"] = null, one => one["Height"] = 0 })
+            {
+                var json = JsonNode.Parse(MezzanineDesign.JsonOf(rack))!.AsObject();
+                spoil(json["Mezzanine"]!["Frames"]![0]!["Recipe"]!.AsObject());
+                Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
+            }
         }
 
         [Fact]

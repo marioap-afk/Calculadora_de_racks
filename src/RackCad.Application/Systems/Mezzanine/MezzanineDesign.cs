@@ -41,6 +41,17 @@ namespace RackCad.Application.Systems.Mezzanine
             return null;
         }
 
+        /// <summary>The name of a kind of view in a list of the views of a rack, by the words of its envelope; null when the words are not of a mezzanine.</summary>
+        public static string KindOf(string view, int section) => KeyOf(view, section)?.Kind switch
+        {
+            null => null,
+            MezzanineViewKind.Plan => "planta del mezzanine",
+            MezzanineViewKind.Section => "corte del mezzanine",
+            MezzanineViewKind.Lateral => "lateral de línea",
+            MezzanineViewKind.LinePlan => "planta de línea",
+            _ => "frontal de línea",
+        };
+
         /// <summary>How the window names a view by the words of its envelope, with no mezzanine at hand; null when the words are not of one.</summary>
         public static string LabelOf(string view, int section)
         {

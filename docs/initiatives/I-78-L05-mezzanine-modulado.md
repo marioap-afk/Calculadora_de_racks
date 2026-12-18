@@ -75,10 +75,11 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
    de carga; un tipo puede decir que sí o que no. El pasillo lleva piso celda por celda y piso por piso.
 4. **El larguero de piso de cada cara sale solo** (§3.1) y se puede cambiar en una celda, incluso a «Ninguno».
 5. **Cabeceras y postes.** El mezzanine tiene una lista de cabeceras y una de postes sueltos; cada línea usa una, y puede usar otra en algunos postes. Su
-   altura se calcula del último piso, o se escribe. La receta de una cabecera se edita en el editor de cabeceras de siempre.
+   altura se calcula del último piso, o se escribe. Una cabecera escrita o editada que no alcanza para sus largueros se marca en rojo con lo que falta. La
+   receta de una cabecera se edita en el editor de cabeceras de siempre.
 6. **Pasillos.** Ancho; piso apoyado en cargadores de lámina (varios por frente) o en una viga IPR en cada poste; o separadores en vez de pasillo.
 7. **Extremos y accesos.** El poste de la orilla sube como barandal en las caras largas y en los extremos, línea por línea; escaleras, puertas de tarima
-   y red de nylon.
+   y red de nylon. Solo hay barandal donde se camina: no en una celda sin el último piso, ni hacia un rack pegado con separadores cuyo piso continúa.
 8. **Dibujo.** «Insertar vista…» pone las vistas marcadas, una junto a otra: planta general, planta de un piso, corte por una celda, y de
    cada línea su frontal (cara de arriba y de abajo), su lateral y su planta. Todas las vistas insertadas son del mismo mezzanine. «Actualizar» las vuelve
    a dibujar en su lugar.

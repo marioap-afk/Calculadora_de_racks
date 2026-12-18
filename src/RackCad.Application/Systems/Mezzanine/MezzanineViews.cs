@@ -63,6 +63,12 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>A post that rises as railing.</summary>
         Railing = 5,
+
+        /// <summary>What a load level carries that is not a parrilla: a sheet steel shelf or MDF.</summary>
+        Shelf = 6,
+
+        /// <summary>The nylon net around the mezzanine.</summary>
+        Net = 7,
     }
 
     /// <summary>A piece the library has no block for: the outline of a rectangle between two corners, or the line between two points.</summary>
@@ -94,12 +100,13 @@ namespace RackCad.Application.Systems.Mezzanine
 
         private const string PlanView = "PLANTA";
         private const string GroupPrefix = "MEZ";
-        private const double DeckThickness = 1.5;
         private const double JoistHeight = 1.5;
         private const double AisleBeamHeight = 6;
         private const double AisleBeamWidth = 4;
         private const double NextFloorWidth = 24;
         private const double StairStep = 12;
+        private const double ShelfThickness = 0.6;
+        private const double NetGap = 3;
 
         /// <summary>The views a new mezzanine is offered with: the plans of the ground and of every floor and a cut by its first cell with a front.</summary>
         public static IReadOnlyList<MezzanineViewKey> DefaultKeys(MezzanineRack rack)
@@ -203,7 +210,12 @@ namespace RackCad.Application.Systems.Mezzanine
             var sheet = new Sheet();
             var floor = key.Number - 1;
             var keep = floor < 0 ? MezzanineParts.LoadsOf(0) : MezzanineParts.FloorAt(floor);
-            for (var line = 0; line < rack.Lines.Count; line++) AddLinePlan(sheet, assembly, line, keep, assembly.LineYs[line]);
+            for (var line = 0; line < rack.Lines.Count; line++)
+            {
+                AddLinePlan(sheet, assembly, line, keep, assembly.LineYs[line]);
+                if (floor < 0) AddPlanShelves(sheet, assembly, line, assembly.LineYs[line]);
+            }
+
             AddPlanSeparators(sheet, assembly);
             if (floor >= 0) AddPlanFloor(sheet, assembly, floor);
             if (floor >= 0 && floor == rack.FloorCount - 1) AddPlanRailing(sheet, assembly);
@@ -211,6 +223,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 if (access.To == key.Number || (access.Kind == MezzanineAccessKind.Stair && access.From == key.Number)) AddAccess(sheet, assembly, access);
 
             var (length, width) = (assembly.Length, assembly.Width);
+            if (rack.Net) sheet.Area(MezzanineShapeKind.Net, -NetGap, -width - NetGap, length + NetGap, NetGap);
             for (var cell = 0; cell < rack.CellCount; cell++)
                 sheet.Text(SelectiveAnnotations.Num(cell + 1), PlanView, (assembly.PostXs[cell] + assembly.PostXs[cell + 1]) / 2, 12, TextHeight);
             for (var line = 0; line < rack.Lines.Count; line++)
@@ -220,7 +233,7 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var line = 0; line < rack.Lines.Count; line++)
             {
                 var top = assembly.LineYs[line];
-                sheet.Measure(PlanView, length, -top, length, -(top + assembly.DepthOf(line)), maxX - length + 24);
+                if (IsMeasured(rack, line)) sheet.Measure(PlanView, length, -top, length, -(top + assembly.DepthOf(line)), maxX - length + 24);
                 if (line > 0) sheet.Measure(PlanView, length, -(assembly.LineYs[line - 1] + assembly.DepthOf(line - 1)), length, -top, maxX - length + 24);
             }
 
@@ -231,12 +244,16 @@ namespace RackCad.Application.Systems.Mezzanine
             return sheet.View(rack, key, minX - 48, minY - 72, maxX + 48, maxY + 36);
         }
 
+        // The depth of a line of posts is the post itself: its text does not fit and would lie over the one of the next aisle.
+        private static bool IsMeasured(MezzanineRack rack, int line) => rack.Lines[line].Kind == MezzanineLineKind.Rack;
+
         private static MezzanineView LinePlan(MezzanineAssembly assembly, MezzanineViewKey key)
         {
             var rack = assembly.Rack;
             var sheet = new Sheet();
             var line = LineOf(rack, key.Number);
             AddLinePlan(sheet, assembly, line, MezzanineParts.LoadsOf(0), 0);
+            AddPlanShelves(sheet, assembly, line, 0);
             var (first, last) = SpanOf(rack, line);
             var (left, right, depth) = (assembly.PostXs[first], assembly.PostXs[last + 1] + rack.PostPeralte, assembly.DepthOf(line));
             for (var cell = first; cell <= last; cell++)
@@ -264,6 +281,23 @@ namespace RackCad.Application.Systems.Mezzanine
                 foreach (var piece in plan.LooseInstances)
                     if (!posts || IsFrontPost(piece)) sheet.Piece(Turned(piece, at, assembly.PostXs[first]));
             }
+        }
+
+        // The shelves under Floor 1 that are not a parrilla, one outline for each front: the ones of its levels are one over another.
+        private static void AddPlanShelves(Sheet sheet, MezzanineAssembly assembly, int line, double at)
+        {
+            for (var cell = 0; cell < assembly.Rack.CellCount; cell++)
+                if (MezzanineRules.TypeAt(assembly.Rack, line, cell) is MezzanineFrontType type && type.Sections[0].Any(MezzanineRules.HasShelf))
+                    sheet.Area(MezzanineShapeKind.Shelf, assembly.PostXs[cell] + assembly.Rack.PostPeralte, -(at + assembly.DepthOf(line)), assembly.PostXs[cell + 1], -at);
+        }
+
+        // The ones of an elevation: from post to post in a front, from one post to the other in a cut.
+        private static void AddShelves(Sheet sheet, MezzanineAssembly assembly, int line, int cell, double x1, double x2)
+        {
+            if (!(MezzanineRules.TypeAt(assembly.Rack, line, cell) is MezzanineFrontType type)) return;
+            foreach (var row in MezzanineRules.StackOf(assembly.Rack, assembly.Grid, type))
+                if (!row.IsFloor && MezzanineRules.HasShelf(type.Sections[row.Section][row.Index]))
+                    sheet.Area(MezzanineShapeKind.Shelf, x1, assembly.SurfaceOver(row.Y), x2, assembly.SurfaceOver(row.Y) + ShelfThickness);
         }
 
         private static void AddPlanSeparators(Sheet sheet, MezzanineAssembly assembly)
@@ -387,9 +421,12 @@ namespace RackCad.Application.Systems.Mezzanine
 
             for (var line = 0; line < rack.Lines.Count; line++)
             {
-                sheet.Measure(view, assembly.LineYs[line], 0, BackOf(assembly, line), 0, -30);
+                if (IsMeasured(rack, line)) sheet.Measure(view, assembly.LineYs[line], 0, BackOf(assembly, line), 0, -30);
                 if (line > 0) sheet.Measure(view, BackOf(assembly, line - 1), 0, assembly.LineYs[line], 0, -30);
             }
+
+            if (rack.Net)
+                foreach (var x in new[] { -NetGap, assembly.Width + NetGap }) sheet.Line(MezzanineShapeKind.Net, x, 0, x, assembly.Height);
 
             sheet.Measure(view, 0, 0, assembly.Width, 0, -54);
             var left = rack.Aisles[0].Floors[cell].Any(one => one) ? -NextFloorWidth : 0;
@@ -427,6 +464,7 @@ namespace RackCad.Application.Systems.Mezzanine
             var cabecera = new LateralHeaderLayoutBuilder().BuildForSystem(cut.Cabecera, LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera), assembly.Catalog).Instances;
             foreach (var piece in cabecera.Concat(cut.Largueros))
                 if (!posts || IsFrontPost(piece)) sheet.Piece(Moved(piece, at, 0));
+            AddShelves(sheet, assembly, line, cell, at, at + assembly.DepthOf(line));
             if (MezzanineRules.FacesOf(assembly.Rack.Lines[line].Kind).Any(face => MezzanineRules.HasRailing(assembly.Rack, line, cell, face))) sheet.Railing = true;
         }
 
@@ -434,7 +472,7 @@ namespace RackCad.Application.Systems.Mezzanine
         {
             var rack = assembly.Rack;
             var top = assembly.SurfaceOver(assembly.FloorY(floor));
-            void Deck(MezzanineShapeKind kind, double x1, double x2) => sheet.Area(kind, x1, top, x2, top + DeckThickness);
+            void Deck(MezzanineShapeKind kind, double x1, double x2) => sheet.Area(kind, x1, top, x2, top + MezzanineAssembly.DeckThickness);
             for (var line = 0; line < rack.Lines.Count; line++)
             {
                 if (!MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor)) continue;
@@ -466,10 +504,8 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
             {
                 if (!MezzanineRules.SeparatedPosts(rack, aisle).Contains(cell)) continue;
-                var (before, after) = (MezzanineRules.FrameAt(rack, aisle - 1, cell), MezzanineRules.FrameAt(rack, aisle, cell));
-                var hole = CatalogLookup.Local(catalog, before.PostId, DynamicRackDefaults.SeparatorPostPoint, SelectiveLateralBuilder.LateralView);
-                var height = Math.Min(MezzanineRules.HeightOf(before, assembly.Height), MezzanineRules.HeightOf(after, assembly.Height));
-                foreach (var y in SeparatorLevelCalculator.Levels(height, hole.Y, assembly.Grid.Pitch, rack.SeparatorsPerFrame))
+                var hole = CatalogLookup.Local(catalog, MezzanineRules.FrameAt(rack, aisle - 1, cell).PostId, DynamicRackDefaults.SeparatorPostPoint, SelectiveLateralBuilder.LateralView);
+                foreach (var y in assembly.SeparatorLevels(aisle, cell))
                     sheet.Piece(SelectiveSeparadorPlacement.Separador(block, DynamicRackDefaults.SeparatorView, new Point2D(BackOf(assembly, aisle - 1) - hole.X, y), mate, rack.Aisles[aisle].Width));
             }
         }
@@ -498,6 +534,7 @@ namespace RackCad.Application.Systems.Mezzanine
             {
                 sheet.Text(SelectiveAnnotations.Num(cell + 1), view, (assembly.PostXs[cell] + assembly.PostXs[cell + 1]) / 2, -12, TextHeight);
                 sheet.Measure(view, assembly.PostXs[cell], 0, assembly.PostXs[cell + 1], 0, -30);
+                AddShelves(sheet, assembly, line, cell, assembly.PostXs[cell] + rack.PostPeralte, assembly.PostXs[cell + 1]);
             }
 
             sheet.Measure(view, left, 0, right, 0, -54);

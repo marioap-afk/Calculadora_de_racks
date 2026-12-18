@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RackCad.Application.Bom;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
@@ -73,23 +74,27 @@ namespace RackCad.UI.VentanaRackCad
         private bool _taken;
         private MezzanineRack _sent;
 
-        private string _openedRackId;
-        private SessionId? _openedSession;
-        private string _openedName;
+        private OpenedMezzanine _opened;
         private MezzanineDesignRead _lastRead;
         private string _status = string.Empty;
         private bool _statusFailed;
 
         // ------------------------------------------------------------------ the mezzanine of the drawing opened in the page
 
+        /// <summary>Which mezzanine of which drawing is the one opened.</summary>
+        private sealed record OpenedMezzanine(string RackId, SessionId Session, string Name);
+
         /// <summary>A mezzanine of the drawing is opened in the page.</summary>
-        public bool IsEditing => _openedRackId != null;
+        public bool IsEditing => _opened != null;
 
-        public string OpenedRackId => _openedRackId;
+        public string OpenedRackId => _opened?.RackId;
 
-        public string OpenedName => _openedName;
+        public string OpenedName => _opened?.Name;
 
-        internal SessionId? OpenedSession => _openedSession;
+        internal SessionId? OpenedSession => _opened?.Session;
+
+        /// <summary>Whether that rack of that drawing is the one opened.</summary>
+        internal bool IsOpened(SessionId session, string rackId) => _opened != null && _opened.Session == session && string.Equals(_opened.RackId, rackId, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>The page, or the cabecera open in it, changed since it was loaded or written; going back with «Deshacer» to what it had is no change.</summary>
         public bool IsDirty => !ReferenceEquals(_rack, _clean) || _cabecera?.IsDirty == true;
@@ -101,7 +106,10 @@ namespace RackCad.UI.VentanaRackCad
         /// Why a mezzanine of the drawing does not open in the page now, or null: a request waits, or the page has changes not written. Opening the same
         /// one again with no change only reads it again.
         /// </summary>
-        internal string OpenRefusal() => _request.HasValue ? WaitingText : IsDirty ? MezzanineDoorRules.UnwrittenText(IsEditing ? _openedName ?? string.Empty : null) : null;
+        internal string OpenRefusal() => _request.HasValue ? WaitingText : IsDirty ? MezzanineDoorRules.UnwrittenText(IsEditing ? OpenedName ?? string.Empty : null) : null;
+
+        /// <summary>The BOM of the mezzanine as the page has it, or why there is none.</summary>
+        internal BomBuildResult DraftBom() => IsValid ? BomBuildResult.Success(MezzanineBom.Build(Assembly)) : BomBuildResult.UnreadablePayload(OpenedRackId, OpenedName, FixFirstText);
 
         // ------------------------------------------------------------------ «Actualizar» and «Insertar vista…»
 
@@ -124,10 +132,13 @@ namespace RackCad.UI.VentanaRackCad
             : !IsValid ? FixFirstText
             : _host.OtherRequestWaiting ? OtherRequestText
             : !_host.HasDrawing ? NoDrawingText
-            : IsEditing && !(_openedSession is SessionId session && _host.IsPresented(session)) ? MezzanineDoorRules.OtherDrawingOfText(_openedName)
+            : IsEditing && !_host.IsPresented(_opened.Session) ? MezzanineDoorRules.OtherDrawingOfText(OpenedName)
             : null;
 
         public bool IsWaiting => _request.HasValue;
+
+        /// <summary>AutoCAD is writing the mezzanine of the page.</summary>
+        internal bool IsWriting => _request.HasValue && IsWrite;
 
         /// <summary>«Actualizar»: the mezzanine of the page in the place of the one opened.</summary>
         public void UpdateDrawing()
@@ -143,7 +154,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private void Write(IReadOnlyList<MezzanineViewKey> insert)
         {
-            var refusal = _host.RequestMezzanineWrite(_rack, _openedRackId, insert);
+            var refusal = _host.RequestMezzanineWrite(_rack, OpenedRackId, insert);
             if (refusal != null) Say(refusal, failed: true);
         }
 
@@ -160,17 +171,17 @@ namespace RackCad.UI.VentanaRackCad
 
         private void LetGo()
         {
-            _openedRackId = null;
-            _openedSession = null;
-            _openedName = null;
+            _opened = null;
             _clean = null;
             RaiseDoor();
         }
 
-        /// <summary>The drawing of the mezzanine opened was closed: the page keeps what it shows, as a new one.</summary>
-        internal void OpenedDrawingClosed()
+        /// <summary>Some drawing was closed. If it was the one of the mezzanine opened, the page keeps what it shows, as a new one; «Deshacer» does not go back to it either.</summary>
+        internal void DrawingsClosed(Func<SessionId, bool> isAlive)
         {
-            if (!IsEditing) return;
+            for (var at = 0; at < _past.Count; at++)
+                if (_past[at].Opened is OpenedMezzanine before && !isAlive(before.Session)) _past[at] = _past[at] with { Opened = null, Clean = null };
+            if (!IsEditing || isAlive(_opened.Session)) return;
             LetGo();
             Say("Se cerró el dibujo del mezzanine que estaba abierto: la página sigue con él, como uno nuevo.", failed: false);
         }
@@ -240,16 +251,12 @@ namespace RackCad.UI.VentanaRackCad
 
             if (read.Opens)
             {
-                _openedRackId = read.RackId;
-                _openedSession = session;
-                _openedName = read.Name;
+                _opened = new OpenedMezzanine(read.RackId, session, read.Name);
                 Load(read.Rack);
             }
             else if (read.Reason != null)
             {
-                // The one opened is no longer a mezzanine of the drawing: what the page shows stays, as a new one.
-                if (IsEditing && string.Equals(read.RackId, _openedRackId, StringComparison.OrdinalIgnoreCase) && session == _openedSession
-                    && (read.Reason == MezzanineDoorRules.GoneText || read.Reason == MezzanineDoorRules.NotAMezzanineText)) LetGo();
+                if (IsOpened(session, read.RackId)) LetGoIfGone(read.Reason);
                 Say(read.Reason, failed: true);
                 return;
             }
@@ -259,6 +266,12 @@ namespace RackCad.UI.VentanaRackCad
             Say(followed.Length > 0 ? followed : !isLevels ? string.Empty
                 : _sources.Count == 0 ? "El dibujo no tiene Selectivos ni plantillas de frente con niveles."
                 : "Ya puedes elegir en «Niveles tomados de» " + (_sources.Count == 1 ? "lo que tiene el dibujo." : "entre " + _sources.Count + " frentes y plantillas del dibujo."), failed: false);
+        }
+
+        // The one opened is no longer a mezzanine of the drawing: what the page shows stays, as a new one.
+        private void LetGoIfGone(string reason)
+        {
+            if (reason == MezzanineDoorRules.GoneText || reason == MezzanineDoorRules.NotAMezzanineText) LetGo();
         }
 
         /// <summary>
@@ -271,12 +284,11 @@ namespace RackCad.UI.VentanaRackCad
             _request = null;
             if (answer.Written)
             {
-                _openedRackId = answer.RackId;
-                _openedSession = session;
-                _openedName = answer.RackName;
+                _opened = new OpenedMezzanine(answer.RackId, session, answer.RackName);
                 Written(_sent, answer.RackName);
                 if (_operation == MezzanineOperation.Insert) CloseViews();
             }
+            else if (IsEditing) LetGoIfGone(answer.Message);
 
             Say(answer.Message, answer.Failed);
         }
@@ -287,8 +299,16 @@ namespace RackCad.UI.VentanaRackCad
             RaiseDoor();
         }
 
-        /// <summary>Shown: the page keeps what it had; it only says again what can be asked.</summary>
-        public void Shown() => RaiseDoor();
+        /// <summary>Shown: the page keeps what it had, read with the catalog as it is now, and says again what can be asked.</summary>
+        public void Shown()
+        {
+            if (ReadCatalog())
+            {
+                _shape = _sideShape = null;
+                Show(_rack);
+            }
+            else RaiseDoor();
+        }
 
         public void GoHome() => _host.GoHome();
 

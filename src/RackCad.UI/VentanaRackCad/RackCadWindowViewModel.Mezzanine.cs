@@ -41,6 +41,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _mezzanineDoor = _door as IRackCadMezzanineDoorPort;
             Mezzanine = new MezzaninePageViewModel(this, _catalog);
+            Mezzanine.PropertyChanged += OnMezzanineChanged;
             if (_mezzanineDoor != null)
             {
                 _mezzanineDoor.MezzanineRead += OnMezzanineRead;
@@ -248,10 +249,39 @@ namespace RackCad.UI.VentanaRackCad
             if (!IsMezzaninePage) Say(text, failed: false);
         }
 
-        // The drawing of the mezzanine opened in the page was closed: the page lets it go.
-        private void PruneMezzanineOpened(Func<SessionId, bool> alive)
+        // A drawing was closed: the page lets go of the mezzanine it had of it.
+        private void PruneMezzanineOpened(Func<SessionId, bool> alive) => Mezzanine?.DrawingsClosed(alive);
+
+        // ------------------------------------------------------------------ the mezzanine opened, with changes to write: what the window says of any other rack
+
+        private (string Rack, SessionId? Session, bool Dirty, bool Writing) _mezzanineState;
+
+        // The list, the BOM and the warning before closing the drawing follow it.
+        private void OnMezzanineChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (Mezzanine?.OpenedSession is SessionId session && !alive(session)) Mezzanine.OpenedDrawingClosed();
+            if (e.PropertyName != nameof(MezzaninePageViewModel.IsDirty)) return;
+            var state = (Mezzanine.OpenedRackId, Mezzanine.OpenedSession, Mezzanine.IsDirty, Mezzanine.IsWriting);
+            if (state == _mezzanineState) return;
+            _mezzanineState = state;
+            Contained(() => RackList.RefreshStates());
         }
+
+        private bool MezzanineDraftState(SessionId session, string rackId, out bool writing, out bool dirty)
+        {
+            var isOpened = Mezzanine.IsOpened(session, rackId);
+            writing = isOpened && Mezzanine.IsWriting;
+            dirty = isOpened && Mezzanine.IsDirty;
+            return isOpened;
+        }
+
+        private bool HasUnwrittenMezzanine(SessionId session, string rackId) => MezzanineDraftState(session, rackId, out _, out var dirty) && dirty;
+
+        private IEnumerable<(string RackId, string Name)> UnwrittenMezzanines(SessionId session) =>
+            HasUnwrittenMezzanine(session, Mezzanine.OpenedRackId) ? new[] { (Mezzanine.OpenedRackId, MezzanineName) } : Array.Empty<(string, string)>();
+
+        private IEnumerable<string> UnwrittenMezzanineNames(SessionId session) =>
+            MezzanineDraftState(session, Mezzanine.OpenedRackId, out var writing, out var dirty) && (writing || dirty) ? new[] { MezzanineName } : Array.Empty<string>();
+
+        private string MezzanineName => string.IsNullOrWhiteSpace(Mezzanine.OpenedName) ? "un mezzanine sin nombre" : Mezzanine.OpenedName.Trim();
     }
 }

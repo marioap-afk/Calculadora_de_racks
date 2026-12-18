@@ -76,6 +76,12 @@ namespace RackCad.Tests
             var fewer = Whole(MezzanineEditing.WithCells(chosen, 4));
             Assert.Empty(fewer.Overrides);
             Assert.Equal(3, fewer.Accesses[1].At); // the gate was at cell 6
+
+            // What the last cell had chosen by hand, the new ones have; and the last post goes on being the last one where it has another cabecera.
+            Assert.Equal(new[] { 11, 12, 13 }, Whole(MezzanineEditing.WithCells(chosen, 14)).Overrides.Select(one => one.Cell).ToArray());
+            var other = MezzanineTestKit.Line(Example(), 1, line => line with { OtherPosts = new[] { 1, 6, 13 } });
+            Assert.Equal(new[] { 1, 6, 15 }, MezzanineEditing.WithCells(other, 14).Lines[1].OtherPosts);
+            Assert.Equal(new[] { 1, 5 }, MezzanineEditing.WithCells(other, 4).Lines[1].OtherPosts);
             Assert.Equal(MezzanineRules.MaxCells, MezzanineEditing.WithCells(Example(), 999).CellCount);
         }
 
@@ -127,6 +133,9 @@ namespace RackCad.Tests
             Assert.Same(wide.Aisles[6], rack.Aisles[7]); // the edge stays at the edge
             Assert.Equal("P2", MezzanineEditing.AddLine(rack, MezzanineLineKind.Posts).Lines[7].Name);
 
+            // The number of a line that went is not given again: its views may still be in the drawing.
+            Assert.Equal((8, 8), (MezzanineEditing.AddLine(MezzanineEditing.RemoveLine(rack, 6), MezzanineLineKind.Rack) is var again ? again.Lines[6].Id : 0, again.LastLineId));
+
             var chosen = MezzanineEditing.WithBeam(Example(), new[] { (1, 0) }, 0, MezzanineFace.Up, MezzanineBeam.Tube);
             var repeated = Whole(MezzanineEditing.RepeatLine(chosen, 1));
             Assert.Equal(MezzanineBeam.Tube, MezzanineRules.BeamAt(repeated, 6, 0, 0, MezzanineFace.Up));
@@ -144,6 +153,7 @@ namespace RackCad.Tests
             var moved = Whole(MezzanineEditing.MoveLineUp(rack, 2));
             Assert.Equal(new[] { "P1", "B", "A", "C" }, moved.Lines.Take(4).Select(line => line.Name).ToArray());
             Assert.Same(rack, MezzanineEditing.MoveLineUp(rack, 0));
+            Assert.Equal(new[] { 1, 3, 2 }, new[] { 2, 3, 4 }.Select(line => MezzanineEditing.MoveLineUp(rack, line).Accesses[0].At).ToArray()); // the stair goes with B
         }
 
         [Fact]
@@ -195,6 +205,21 @@ namespace RackCad.Tests
             Assert.NotEqual(rack.Types[0].Color, rack.Types[4].Color);
             Assert.Equal(4, MezzanineEditing.RemoveType(rack, id).Types.Count);
             Assert.Same(rack, MezzanineEditing.RemoveType(rack, "m1"));
+        }
+
+        [Fact]
+        public void WhatIsAddedHasAName()
+        {
+            var rack = Example();
+            foreach (var _ in Enumerable.Range(0, 3)) rack = MezzanineEditing.AddType(rack, rack.Types[rack.Types.Count - 1]).Rack;
+            Assert.Equal(new[] { "Columna (copia)", "Columna (copia 2)", "Columna (copia 3)" }, rack.Types.Skip(4).Select(type => type.Name).ToArray());
+            foreach (var _ in Enumerable.Range(0, 2)) rack = MezzanineEditing.DuplicateFrame(rack, "c1");
+            Assert.Equal(new[] { "Cabecera 340 (copia)", "Cabecera 340 (copia 2)" }, rack.Frames.Skip(2).Select(frame => frame.Name).ToArray());
+
+            rack = MezzanineEditing.AddAccess(MezzanineEditing.AddAccess(rack, MezzanineAccessKind.Stair), MezzanineAccessKind.Stair);
+            rack = MezzanineEditing.AddAccess(MezzanineEditing.RemoveAccess(rack, rack.Accesses[2].Id), MezzanineAccessKind.Stair);
+            Assert.Equal(new[] { "Escalera 1", "Escalera 3", "Escalera 2" }, rack.Accesses.Where(one => one.Kind == MezzanineAccessKind.Stair).Select(one => one.Name).ToArray());
+            Assert.Equal("Módulo 3", MezzanineEditing.AddType(Example()).Rack.Types[4].Name);
         }
 
         [Fact]
@@ -302,6 +327,62 @@ namespace RackCad.Tests
             Assert.Equal(("R1", 2), (linked.Types[0].Source.Id, linked.Types[0].Source.Front));
             Assert.Null(MezzanineEditing.WithSource(linked, grid, "m1", null).Types[0].Source);
             Assert.Equal(linked.Types[0].Sections, MezzanineEditing.WithSource(linked, grid, "m1", null).Types[0].Sections);
+            Assert.Equal(set.Levels, linked.Types[0].SourceLevels);
+            Assert.Empty(MezzanineEditing.WithSource(linked, grid, "m1", null).Types[0].SourceLevels);
+        }
+
+        [Fact]
+        public void EachLevelOfASourceGoesToTheTroquelClosestToItsHeight()
+        {
+            // Two levels at a troquel and one that had to go up (it is under the first one): the others do not go up with it.
+            var rack = Example();
+            var grid = MezzanineTestKit.Grid(rack);
+            foreach (var offset in new[] { -0.9, 0.0, 0.9 })
+            {
+                var sections = MezzanineSources.SectionsOf(rack, grid, new[] { At(grid.Base - 1), At(grid.Base + 30 + offset), At(grid.Base + 60 + offset) });
+                var type = rack.Types[0] with { Sections = sections };
+                Assert.Equal(new[] { grid.Base + 2, grid.Base + 30, grid.Base + 60 }.Select(y => Math.Round(y, 6)).ToArray(), MezzanineRules.StackOf(rack, grid, type).Where(row => !row.IsFloor && row.Section == 0).Select(row => Math.Round(row.Y, 6)).OrderBy(y => y).ToArray());
+            }
+        }
+
+        [Fact]
+        public void ALinkedTypeKeepsTheHeightsOfItsSourceWhenTheFloorsChange()
+        {
+            var rack = Example();
+            var grid = MezzanineTestKit.Grid(rack);
+            var floor = MezzanineRules.FloorY(rack, grid, 0);
+            var set = new MezzanineLevelSet(new MezzanineLevelSource(MezzanineSourceKind.Selective, "R1", 2, "Rack 1"), new[] { At(grid.Base + 40), At(floor - 20), At(floor + 30), At(floor + 200) });
+            var linked = Whole(MezzanineEditing.WithSource(rack, grid, "m1", set));
+            Assert.Same(linked, MezzanineEditing.WithLinkedLevels(linked, grid)); // nothing changed
+            Assert.Same(rack, MezzanineEditing.WithLinkedLevels(rack, grid));
+
+            double[] Heights(MezzanineRack one) => MezzanineRules.StackOf(one, grid, one.Types[0]).Where(row => !row.IsFloor).Select(row => Math.Round(row.Y, 6)).OrderBy(y => y).ToArray();
+            var before = Heights(linked);
+            Assert.Equal(new[] { 2, 1, 1, 0 }, linked.Types[0].Sections.Select(section => section.Count).ToArray());
+
+            // Floor 1 goes down under the second level: the level is now over it, at the height it had.
+            var lower = MezzanineEditing.WithLinkedLevels(MezzanineEditing.WithFloor(linked, 0, one => one with { Height = one.Height - 40 }), grid);
+            Assert.Equal(new[] { 1, 2, 1, 0 }, lower.Types[0].Sections.Select(section => section.Count).ToArray());
+            Assert.Equal(before, Heights(lower));
+            Assert.Equal(before, Heights(MezzanineEditing.WithLinkedLevels(MezzanineEditing.RemoveFloor(linked, 1), grid)));
+            Assert.Equal(before, Heights(MezzanineEditing.WithLinkedLevels(MezzanineEditing.AddFloor(linked), grid)));
+        }
+
+        [Fact]
+        public void ASourceWithAnotherNameIsFollowedWithoutSayingThatItsLevelsChanged()
+        {
+            var rack = Example();
+            var grid = MezzanineTestKit.Grid(rack);
+            var set = new MezzanineLevelSet(new MezzanineLevelSource(MezzanineSourceKind.Selective, "R1", 2, "Rack 1"), new[] { At(grid.Base + 40) });
+            var linked = MezzanineEditing.WithSource(rack, grid, "m1", set);
+            Assert.Same(linked, MezzanineEditing.FollowSources(linked, grid, new[] { set }).Rack);
+
+            var (named, quiet) = MezzanineEditing.FollowSources(linked, grid, new[] { set with { Source = set.Source with { Name = "Rack 9" } } });
+            Assert.Equal("Rack 9", named.Types[0].Source.Name);
+            Assert.Empty(quiet);
+            var (moved, changed) = MezzanineEditing.FollowSources(linked, grid, new[] { set with { Levels = new[] { At(grid.Base + 60) } } });
+            Assert.Equal("Módulo 1", Assert.Single(changed));
+            Assert.Equal(60, moved.Types[0].Sections[0][0].Separation);
         }
 
         [Fact]

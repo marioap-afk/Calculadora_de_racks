@@ -111,12 +111,19 @@ namespace RackCad.Domain.Systems.Mezzanine
     /// <summary>The link of a type of front: the template, or the rack and its front (1-based). <see cref="Name"/> is how it is shown.</summary>
     public sealed record MezzanineLevelSource(MezzanineSourceKind Kind, string Id, int Front, string Name);
 
+    /// <summary>One larguero of a source: its height from the ground, what it is and what rests on it.</summary>
+    public sealed record MezzanineSourceLevel(double Y, MezzanineBeam Beam, double BeamPeralte, MezzanineSurface Surface);
+
     /// <summary>
     /// A type of front: the load levels of each section (the one under Floor 1, the ones between floors and the one above the last: one more than
     /// the floors) and whether it has floor inside at each floor. A type with no levels is a passage or a column of the building.
     /// </summary>
     public sealed record MezzanineFrontType(string Id, string Name, string Code, int Color, MezzanineLevelSource Source,
-        IReadOnlyList<IReadOnlyList<MezzanineLevel>> Sections, IReadOnlyList<MezzanineInside> Inside);
+        IReadOnlyList<IReadOnlyList<MezzanineLevel>> Sections, IReadOnlyList<MezzanineInside> Inside)
+    {
+        /// <summary>The levels of <see cref="Source"/> as it had them when they were taken: the sections are cut again from them when the floors change. Empty without a source.</summary>
+        public IReadOnlyList<MezzanineSourceLevel> SourceLevels { get; init; } = Array.Empty<MezzanineSourceLevel>();
+    }
 
     /// <summary>
     /// A cabecera of the mezzanine, or a single post. <see cref="AutoHeight"/>: as high as the floors ask. <see cref="Reinforcement"/> is how high the
@@ -188,6 +195,9 @@ namespace RackCad.Domain.Systems.Mezzanine
         public IReadOnlyList<MezzanineFrame> Posts { get; init; } = Array.Empty<MezzanineFrame>();
 
         public IReadOnlyList<MezzanineLine> Lines { get; init; } = Array.Empty<MezzanineLine>();
+
+        /// <summary>The highest <see cref="MezzanineLine.Id"/> ever given: a new line never takes the one of a line that went, whose views may still be drawn.</summary>
+        public int LastLineId { get; init; }
 
         public IReadOnlyList<MezzanineAisle> Aisles { get; init; } = Array.Empty<MezzanineAisle>();
 

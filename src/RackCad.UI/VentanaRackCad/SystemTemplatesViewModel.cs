@@ -360,7 +360,13 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
+        // I-78 L05: the mezzanines that take the levels of a front from it, with what happens to them; empty when there is none.
+        private string MezzaninesText(string id, string what) => Entry(id)?.Mezzanines is { Count: > 0 } names
+            ? (names.Count == 1 ? "El mezzanine " : "Los mezzanines ") + string.Join(", ", names.Select(name => "«" + name + "»")) + (names.Count == 1 ? " toma" : " toman") + " de ella los niveles de un frente: " + what
+            : string.Empty;
+
         public string UnusedText => Selected == null || UsesOf(Selected.Id).Count > 0 ? string.Empty
+            : MezzaninesText(Selected.Id, "los pone al día cuando lo abres en su página.") is { Length: > 0 } mezzanines ? mezzanines
             : "Ningún rack la usa todavía. " + (Entry(Selected.Id) == null ? "Guárdala, abre" : "Abre")
               + " un Selectivo en «Racks del dibujo» y, en «Matriz», elige " + (IsFrente ? "un frente" : "una celda") + " y esta plantilla en la sección «Plantilla» del inspector.";
 
@@ -519,9 +525,16 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool CanConfirm => CanEdit && (!ShowsUpdateRows || _updateRows.All(r => !r.HasProblem || r.KeepsOwn));
 
-        public string DeleteText => UsesOf(_selectedId).Count is var count && count == 0
-            ? "Ningún rack la usa."
-            : "La " + (count == 1 ? "usa " : "usan ") + DrawingTemplatesText.Racks(count) + ". ¿Qué hacemos con " + (count == 1 ? "él?" : "ellos?");
+        public string DeleteText
+        {
+            get
+            {
+                var mezzanines = MezzaninesText(_selectedId, "sin ella se quedan los que ya tiene.");
+                return UsesOf(_selectedId).Count is var count && count == 0
+                    ? mezzanines.Length > 0 ? mezzanines : "Ningún rack la usa."
+                    : "La " + (count == 1 ? "usa " : "usan ") + DrawingTemplatesText.Racks(count) + ". ¿Qué hacemos con " + (count == 1 ? "él?" : "ellos?") + (mezzanines.Length > 0 ? " " + mezzanines : string.Empty);
+            }
+        }
 
         public bool DeleteIsInUse => UsesOf(_selectedId).Count > 0;
 

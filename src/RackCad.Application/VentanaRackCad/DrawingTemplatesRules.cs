@@ -8,6 +8,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
@@ -64,8 +65,10 @@ namespace RackCad.Application.VentanaRackCad
             var uses = new List<TemplateRackUse>();
             var systemUses = new List<TemplateSystemUse>();
             var unread = new List<string>();
+            var mezzanines = new List<(string Template, string Name)>(); // I-78 L05
             foreach (var rack in racks ?? Enumerable.Empty<TemplateRackSource>())
             {
+                if (rack?.Kind == RackEmbedDocument.KindMezzanine) mezzanines.AddRange(MezzanineSources.TemplatesOf(rack.DesignJson).Select(template => (template, NameOf(rack))));
                 var cabeceras = MayUseTemplates(rack);
                 var systems = MayUseSystems(rack);
                 if (!cabeceras && !systems) continue;
@@ -96,6 +99,7 @@ namespace RackCad.Application.VentanaRackCad
                 .Select(entry => new DrawingSystemTemplateEntry(entry.Template, systemUses.Where(u => SelectiveSystemTemplates.SameId(u.Version.Id, entry.Template.Id))
                     .OrderBy(u => u.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.RackId, StringComparer.OrdinalIgnoreCase).ToList())
                 {
+                    Mezzanines = mezzanines.Where(one => SelectiveSystemTemplates.SameId(one.Template, entry.Template.Id)).Select(one => one.Name).OrderBy(one => one, StringComparer.CurrentCultureIgnoreCase).ToList(),
                     Links = entry.Links,
                     LinksNotice = entry.Effective == null ? null : LinksNotice(entry.Effective),
                     GivesOthers = GivesOthers(entry.Effective),
