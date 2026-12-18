@@ -87,4 +87,11 @@ Un caso nuevo en la guía única de lo pendiente. No la ejecuta ni la aprueba la
 
 ## 8. Resultado
 
-En curso.
+**READY FOR OWNER VALIDATION.**
+
+- Candidato: `c5fd9b028eeb538019cb4b6305360fc827b72d88`. CI en verde (ejecución 50205474065), con la suite de interfaz entera.
+- Pruebas locales: la suite principal sin las Legacy, 22 773 bien y ninguna mal; de la interfaz, las de las partidas, 62.
+- Revisión independiente, una pasada: en las [decisiones](../automation/decisions/I-77-L03.md), §4.
+- Smoke de la sesión en AutoCAD: no hecho, a la espera de la computadora libre.
+- Caso 35 de la guía única de lo pendiente, con el DLL de la copia combinada local `acdd42251`.
+- Owner Validation e integración sin autorizar.
