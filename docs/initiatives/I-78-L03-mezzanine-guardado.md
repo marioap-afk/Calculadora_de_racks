@@ -75,7 +75,10 @@ Validation y la integración a `main` son solo del Owner.
 
 ## 7. Resultado
 
-**READY FOR OWNER VALIDATION** (2026-12-18).
+**NO APROBADO por el Owner (2026-12-18). No integrar.** El Owner pidió un mezzanine **modulado**: filas de racks hechas con cabeceras y
+largueros, que cargan los pisos, con elementos estructurales (HSS o IPR) solo en ciertas zonas. Este lote hace otra cosa: una plataforma
+rectangular con sus accesos. No se siguió lo ya aprendido en `docs/guias/entrepiso-selectivo.md`. La rama se conserva sin integrar y el
+módulo se replantea sobre el rack Selectivo. Lo que sigue queda como registro de lo que se entregó.
 
 - **Candidato:** `df31841a7`.
   - CI 50265818591: las cuatro tareas en verde.
