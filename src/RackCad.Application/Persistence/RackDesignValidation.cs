@@ -1,7 +1,9 @@
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Domain.RackFrames;
+using RackCad.Application.Systems.PickTower;
 using RackCad.Domain.Systems.Cantilever;
+using RackCad.Domain.Systems.PickTower;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
 using RackCad.Domain.Systems.Larguero;
@@ -86,5 +88,12 @@ namespace RackCad.Application.Persistence
                && !string.IsNullOrWhiteSpace(design.StationTopology.ColumnBaseTemplate.ColumnSectionId)
                && design.StationTopology.ColumnBaseTemplate.Base != null
                && !string.IsNullOrWhiteSpace(design.StationTopology.ColumnBaseTemplate.Base.SectionId);
-    }
+    
+        /// <summary>
+        /// Whether a picking tower is worth opening (I-79 Lote 4): a section that the rules of the page accept, the same gate the page and the
+        /// door use before drawing it.
+        /// </summary>
+        public static bool IsUsablePickTower(PickTowerSection section)
+            => section != null && PickTowerRules.IsValid(section);
+}
 }

@@ -50,13 +50,13 @@ namespace RackCad.Tests
             var tryBlock = body.Substring(body.IndexOf("try", StringComparison.Ordinal), body.IndexOf("catch (System.Exception ex)", StringComparison.Ordinal) - body.IndexOf("try", StringComparison.Ordinal));
             Assert.DoesNotContain("ReportOf", tryBlock);
             var report = WorkspaceHostSource.BodyOf(command, @"private static string ReportOf\(");
-            InOrder(report, "try", "return PickTowerDoorRules.ReportOf(request.Sheet, outcome.BlockNames, outcome.Placed,", "catch (System.Exception ex)",
+            InOrder(report, "try", "return PickTowerDoorRules.ReportOf(request.Sheet, outcome.BlockNames, outcome.Placed,", "outcome.RackName);", "catch (System.Exception ex)",
                 "RackCommandSupport.Report(ex);", "return null;");
 
             // Its answer: drawn but failed after the commit, failed before it, cancelled at the point, or drawn.
             var answer = WorkspaceHostSource.BodyOf(command, @"private static PickTowerInserted AnswerOf\(");
             InOrder(answer, "if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(", "if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned, outcome.LibraryBlocks);",
-                "if (!outcome.Placed) return PickTowerDoorRules.Cancelled(", "return PickTowerDoorRules.Inserted(");
+                "if (!outcome.Placed) return PickTowerDoorRules.Cancelled(", "return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName);");
 
             // The command computes and materialises nothing of its own.
             Assert.DoesNotMatch(new Regex(@"StartTransaction|LockDocument|GetPoint|CreateBlockDefinition|InsertReference|ApplyRegen|SendStringToExecute|PickTowerSchematicBuilder"), command);
@@ -70,6 +70,11 @@ namespace RackCad.Tests
 
             // Lote 2: every view of the sheet, its definition and its reference at its offset, inside the ONE transaction.
             InOrder(insert, "GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(sheet))", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();", "var committed = false;", "var imported = 0;",
+                // Lote 4 (D-27, ADR-0073): the name of the rack resolved and the sheet laid out again with it, ONE identity for the insertion and
+                // the design of the named section, all before the lock: a failure there leaves the drawing as it was.
+                "try", "rackName = RackNewRackName.Resolve(document, RackSystemKind.PickTower, sheet.Section.Name?.Trim());",
+                "sheet = PickTowerSheetBuilder.Named(sheet, rackName);", "var rackId = Guid.NewGuid().ToString();",
+                "var designJson = PickTowerDesign.JsonOf(sheet.Section);",
                 "document.LockDocument()",
                 // Lote 3: the blocks of the pieces the library has come in first, OUTSIDE the transaction, as every import of RackCad; how many,
                 // so a failure after them does not say the drawing did not change (review of Lote 3).
@@ -78,10 +83,14 @@ namespace RackCad.Tests
                 // Review of Lote 2: the names of every view reserved together, inside the transaction, sharing one number.
                 "var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, sheet);", "for (var i = 0; i < views.Count; i++)",
                 "PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, views[i].Schematic, names[i]);",
+                // Lote 4: every definition carries the envelope of the tower, in the same transaction (one «U» takes the rack with its views).
+                "RackBlockData.Write(transaction, definitionId, PickTowerDesign.PayloadOf(designJson, rackId, rackName, views[i].Schematic));",
                 "PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value + new Vector3d(views[i].OffsetX, 0.0, 0.0));",
                 "blockNames.Add(names[i]);", "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);",
-                "return PickTowerInsertOutcome.Inserted(blockNames);",
-                "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message, imported);");
+                "return PickTowerInsertOutcome.Inserted(blockNames, rackName);",
+                "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message, rackName) : PickTowerInsertOutcome.Failure(ex.Message, imported);");
+            Assert.Equal(1, WorkspaceHostSource.Count(insert, @"RackBlockData\.Write\("));
+            Assert.Equal(1, WorkspaceHostSource.Count(insert, @"Guid\.NewGuid\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"StartTransaction\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"GetPoint\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"\.Commit\("));

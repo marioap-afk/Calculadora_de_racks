@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RackCad.Domain.Systems.PickTower;
 
 namespace RackCad.Application.Systems.PickTower
@@ -98,6 +99,28 @@ namespace RackCad.Application.Systems.PickTower
             }
 
             return new PickTowerSheet(section, PickTowerCount.Of(section), placed);
+        }
+
+        /// <summary>
+        /// Lote 4 (decision D-27): the same views of <paramref name="sheet"/>, of a copy of its section named <paramref name="name"/>, laid out
+        /// again, so the titles and the blocks of a saved tower say the name of the rack (the automatic «Torre N» when the page left it blank).
+        /// Only the texts change: the geometry is the one of the same builder. A sheet already of that name is returned as it is.
+        /// </summary>
+        public static PickTowerSheet Named(PickTowerSheet sheet, string name)
+        {
+            if (sheet?.Section == null) throw new ArgumentNullException(nameof(sheet));
+            if (string.Equals(sheet.Section.Name, name, StringComparison.Ordinal)) return sheet;
+
+            var named = sheet.Section with { Name = name };
+            var all = Views(named);
+            var views = new List<PickTowerSchematic>();
+            foreach (var placed in sheet.ViewsOrEmpty)
+            {
+                var view = placed.Schematic;
+                views.Add(all.First(candidate => candidate.View == view.View && candidate.Level == view.Level));
+            }
+
+            return Arrange(named, views);
         }
     }
 }

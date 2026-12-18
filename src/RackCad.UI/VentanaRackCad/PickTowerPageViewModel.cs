@@ -204,7 +204,8 @@ namespace RackCad.UI.VentanaRackCad
     /// its table of levels as texts, read on every change into a <see cref="PickTowerSection"/>; the findings of <see cref="PickTowerRules"/>;
     /// the count of positions per level, per type and in total; and, when the section has no error, its views (Lote 2: the lateral, the two
     /// faces, the plan of each level and the table of positions), one of which the preview draws; «Insertar en el dibujo…» hands the views
-    /// chosen in «Vistas a insertar» to AutoCAD (RACKTORREINSERTAR), each as a loose block. Nothing is saved (contract §9).
+    /// chosen in «Vistas a insertar» to AutoCAD (RACKTORREINSERTAR), each as a block; since Lote 4 (ADR-0073) the views are saved as one tower,
+    /// a rack of the drawing. The page itself keeps nothing.
     /// </summary>
     public sealed class PickTowerPageViewModel : ObservableObject
     {
@@ -212,8 +213,8 @@ namespace RackCad.UI.VentanaRackCad
             "Describe el corte de una torre de picking: un bloque de carriles a cada lado y el túnel en medio, con la viga encima. Cada nivel lleva "
             + "un carril por lado (Dinámico, Push Back o Célula de picking) con sus posiciones de fondo; la página cuenta las posiciones por nivel y "
             + "en total. «Insertar en el dibujo…» pide el punto en AutoCAD y dibuja, de izquierda a derecha, las vistas que elijas (la lateral, las "
-            + "caras, la planta de cada nivel, la tabla de posiciones y la de piezas de la estructura), cada una como un esquema suelto, sin datos de "
-            + "rack; un «U» las deshace. La lateral dibuja la estructura (cabeceras, separadores, postes y viga) con bloques provisionales hasta que "
+            + "caras, la planta de cada nivel, la tabla de posiciones y la de piezas de la estructura), cada una como un bloque; juntas son una "
+            + "torre del dibujo, con su nombre, que sale en la lista de la ventana y en el BOM; un «U» las deshace. La lateral dibuja la estructura (cabeceras, separadores, postes y viga) con bloques provisionales hasta que "
             + "dibujes los tuyos con el mismo nombre. Las medidas van en pulgadas.";
 
         public const string NoDoorText = "Aquí no se puede escribir el dibujo.";

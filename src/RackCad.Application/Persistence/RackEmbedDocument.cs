@@ -26,9 +26,12 @@ namespace RackCad.Application.Persistence
         /// </summary>
         public const string KindCantilever = "cantilever";
 
+        /// <summary>A picking TOWER (I-79 Lote 4, ADR-0073). FROZEN from the first persistence, as <see cref="KindCantilever"/>.</summary>
+        public const string KindPickTower = "picktower";
+
         /// <summary>The kinds this version knows, compared without case; a rack of another one is of a later version, and only that one writes it.</summary>
         internal static bool IsKnownKind(string kind)
-            => new[] { KindSelective, KindDynamic, KindCabecera, KindCama, KindPushBack, KindCantilever }
+            => new[] { KindSelective, KindDynamic, KindCabecera, KindCama, KindPushBack, KindCantilever, KindPickTower }
                 .Any(known => string.Equals(known, kind, StringComparison.OrdinalIgnoreCase));
 
         public const string ViewFrontal = "frontal";

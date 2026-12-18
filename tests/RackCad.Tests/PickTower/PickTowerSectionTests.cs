@@ -518,10 +518,14 @@ namespace RackCad.Tests
             Assert.True(inserted.UnitsWarned);
             Assert.Equal(new[] { "RACKCAD_TORRE_Torre_1" }, inserted.BlockNames);
 
-            // Lote 2: several views, several blocks, one «U».
-            var several = PickTowerDoorRules.Inserted(3, new[] { "A", "B_CARA_IZQUIERDA" }, "linea", unitsWarned: false);
-            Assert.Equal("AutoCAD insertó la torre en 2 bloques: «A», «B_CARA_IZQUIERDA». Son esquemas sueltos, sin datos de rack: no salen en la lista "
-                         + "de la ventana ni se reabren. Un «U» los deshace todos.", several.Message);
+            // Lote 2: several views, several blocks, one «U». Lote 4: the tower is a rack of the drawing, with its name.
+            var several = PickTowerDoorRules.Inserted(3, new[] { "A", "B_CARA_IZQUIERDA" }, "linea", unitsWarned: false, rackName: " Torre 2 ");
+            Assert.Equal("AutoCAD insertó la torre «Torre 2» en 2 bloques: «A», «B_CARA_IZQUIERDA». Ya es un rack del dibujo: sale en la lista de la "
+                         + "ventana y en el BOM, y RACKDUPLICAR la copia; esta versión todavía no la reabre para editarla. Un «U» los deshace todos.",
+                several.Message);
+            Assert.Equal("Torre 2", several.RackName);
+            Assert.Null(inserted.RackName);
+            Assert.StartsWith("AutoCAD insertó la torre como el bloque «RACKCAD_TORRE_Torre_1». Ya es un rack del dibujo", inserted.Message, StringComparison.Ordinal);
 
             var cancelled = PickTowerDoorRules.Cancelled(3, null, false);
             Assert.False(cancelled.Inserted);
@@ -553,9 +557,9 @@ namespace RackCad.Tests
         {
             var sheet = PickTowerSheetBuilder.Build(PickTowerExample.Create(), PickTowerViewSet.All);
 
-            Assert.Equal("RackCad: torre insertada como bloque 'B' (esquema, sin datos de rack). 900 posiciones.", PickTowerDoorRules.ReportOf(sheet, new[] { "B" }, true, null));
-            Assert.Equal("RackCad: torre insertada en 2 bloques ('B', 'C'; esquemas, sin datos de rack). 900 posiciones.",
-                PickTowerDoorRules.ReportOf(sheet, new[] { "B", "C" }, true, null));
+            Assert.Equal("RackCad: torre insertada como bloque 'B'. 900 posiciones.", PickTowerDoorRules.ReportOf(sheet, new[] { "B" }, true, null));
+            Assert.Equal("RackCad: torre 'Torre 1' insertada en 2 bloques ('B', 'C'). 900 posiciones.",
+                PickTowerDoorRules.ReportOf(sheet, new[] { "B", "C" }, true, null, "Torre 1"));
             Assert.Equal("RackCad: insercion cancelada; no se dejo nada en el dibujo.", PickTowerDoorRules.ReportOf(sheet, null, false, null));
             Assert.Equal("RackCad: no se pudo dibujar la torre. x", PickTowerDoorRules.ReportOf(sheet, null, false, " x "));
 
@@ -578,9 +582,9 @@ namespace RackCad.Tests
             Assert.Equal(names, inserted.BlockNames);
             Assert.StartsWith("AutoCAD insertó la torre en 6 bloques: «A», «B», «C» y 3 más, pero después falló: x.",
                 PickTowerDoorRules.DrawnButFailed(3, names, "x", null, false).Message, StringComparison.Ordinal);
-            Assert.Equal("RackCad: torre insertada en 6 bloques ('A', 'B', 'C' y 3 mas; esquemas, sin datos de rack). 900 posiciones.",
+            Assert.Equal("RackCad: torre insertada en 6 bloques ('A', 'B', 'C' y 3 mas). 900 posiciones.",
                 PickTowerDoorRules.ReportOf(sheet, names, true, null));
-            Assert.Equal("RackCad: torre insertada en 4 bloques ('A', 'B', 'C', 'D'; esquemas, sin datos de rack). 900 posiciones.",
+            Assert.Equal("RackCad: torre insertada en 4 bloques ('A', 'B', 'C', 'D'). 900 posiciones.",
                 PickTowerDoorRules.ReportOf(sheet, names.Take(4).ToArray(), true, null));
         }
 

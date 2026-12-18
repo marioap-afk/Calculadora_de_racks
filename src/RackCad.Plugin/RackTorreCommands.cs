@@ -12,8 +12,8 @@ namespace RackCad.Plugin
     /// «Perfil estructural». <b>RACKTORREINSERTAR</b> takes the request that waits in the door (<see cref="RackCadRackDoorPort"/>) and draws
     /// the views of its sheet (Lote 2): the units advisory, the point asked FIRST (a cancelled point creates nothing), every definition and
     /// reference in ONE transaction, so one «U» undoes them all, and one regen. The command computes no geometry: the views are the ones the
-    /// page previewed. Without a request, or for a request of another drawing, it inserts nothing. The tower stays loose blocks with no rack
-    /// data.
+    /// page previewed (Lote 4: laid out again with the name of the rack, decision D-27). Without a request, or for a request of another drawing,
+    /// it inserts nothing. Since Lote 4 (ADR-0073) the views are one tower, a rack of the drawing, with its name.
     /// </summary>
     public sealed class RackTorreCommands
     {
@@ -108,7 +108,7 @@ namespace RackCad.Plugin
         {
             try
             {
-                return PickTowerDoorRules.ReportOf(request.Sheet, outcome.BlockNames, outcome.Placed, outcome.Success ? null : outcome.ErrorMessage);
+                return PickTowerDoorRules.ReportOf(request.Sheet, outcome.BlockNames, outcome.Placed, outcome.Success ? null : outcome.ErrorMessage, outcome.RackName);
             }
             catch (System.Exception ex)
             {
@@ -122,7 +122,7 @@ namespace RackCad.Plugin
             if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(request.RequestId, outcome.BlockNames, outcome.ErrorMessage, report, unitsWarned);
             if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned, outcome.LibraryBlocks);
             if (!outcome.Placed) return PickTowerDoorRules.Cancelled(request.RequestId, report, unitsWarned);
-            return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned);
+            return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName);
         }
     }
 }

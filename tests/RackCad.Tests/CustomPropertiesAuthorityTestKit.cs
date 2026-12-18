@@ -27,7 +27,7 @@ namespace RackCad.Tests
 
         /// <summary>Los kinds que este build conoce, sin distinguir mayusculas, como hara el registro de handlers.</summary>
         internal static readonly Func<string, bool> KnownKinds = kind =>
-            new[] { "selective", "dynamic", "cabecera", "cama", "pushback", "cantilever" }
+            new[] { "selective", "dynamic", "cabecera", "cama", "pushback", "cantilever", "picktower" }
                 .Contains(kind, StringComparer.OrdinalIgnoreCase);
 
         /// <summary>El texto JSON de un sobre con los miembros de BASE y, si se da, el miembro <c>CustomProperties</c> crudo.</summary>

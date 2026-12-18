@@ -18,17 +18,19 @@ namespace RackCad.Application.VentanaRackCad
     /// <summary>
     /// I-79 (Lote 1): what AutoCAD answered to the request of that number. <see cref="Message"/> is what the page says; <see cref="Report"/>
     /// is the line the command line received; <see cref="UnitsWarned"/> is whether the advisory of the units (I-05) fired before the point.
-    /// <see cref="BlockNames"/> (Lote 2) are the blocks drawn, one per view, in the order of the sheet.
+    /// <see cref="BlockNames"/> (Lote 2) are the blocks drawn, one per view, in the order of the sheet. <see cref="RackName"/> (Lote 4) is the
+    /// name the tower was saved with: the one of the page or the automatic «Torre N».
     /// </summary>
     public sealed record PickTowerInserted(long RequestId, bool Inserted, bool Failed, string Message, IReadOnlyList<string> BlockNames = null,
-        string Report = null, bool UnitsWarned = false);
+        string Report = null, bool UnitsWarned = false, string RackName = null);
 
     /// <summary>
     /// I-79 (Lote 1): the door of the page «Torre de picking», with the rules of the other doors of the window (the door of «Perfil
     /// estructural» is its model): ONE numbered request that waits BEFORE its command is handed over, only in the drawing that was active,
     /// «Dejar de esperar» (<see cref="IRackCadRackDoorPort.Abandon"/>) and <see cref="IRackCadRackDoorPort.RequestStarted"/> when the command
-    /// takes it. The command asks the insertion point and draws each view of the sheet as a loose block (one transaction, one regen), so one
-    /// «U» undoes them all; its answer comes with <see cref="PickTowerInserted"/>.
+    /// takes it. The command asks the insertion point and draws each view of the sheet as a block (one transaction, one regen), so one «U» undoes
+    /// them all; since Lote 4 (ADR-0073) every view carries the envelope of the tower, a rack of the drawing. Its answer comes with
+    /// <see cref="PickTowerInserted"/>.
     /// </summary>
     public interface IRackCadPickTowerDoorPort : IRackCadRackDoorPort
     {
@@ -108,18 +110,31 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// The answer when the views were drawn: their blocks, that they are loose schematics (no rack: not in the list and never reopened) and
-        /// that one «U» undoes them. One block keeps the words of Lote 1.
+        /// Lote 4 (decision D-29): what RACKEDITAR says on a tower (without accents, as the lines of the Plugin): this version does not reopen it
+        /// yet, and how to change it.
         /// </summary>
-        public static PickTowerInserted Inserted(long requestId, IReadOnlyList<string> blockNames, string report, bool unitsWarned)
+        public static string NoEditText(string name) =>
+            "la torre de picking" + (string.IsNullOrWhiteSpace(name) ? string.Empty : " '" + name.Trim() + "'")
+            + " todavia no se reabre para editarla en esta version. Para cambiarla, describe el corte en la pagina 'Torre de picking' (RACKTORRE), "
+            + "inserta la nueva y borra la anterior.";
+
+        /// <summary>Lote 4: what a saved tower is, after the blocks of an insertion.</summary>
+        public const string SavedText =
+            "Ya es un rack del dibujo: sale en la lista de la ventana y en el BOM, y RACKDUPLICAR la copia; esta versión todavía no la reabre para "
+            + "editarla.";
+
+        /// <summary>
+        /// The answer when the views were drawn: the name the tower was saved with (Lote 4), its blocks, that it is a rack of the drawing
+        /// (<see cref="SavedText"/>) and that one «U» undoes them.
+        /// </summary>
+        public static PickTowerInserted Inserted(long requestId, IReadOnlyList<string> blockNames, string report, bool unitsWarned, string rackName = null)
         {
             var names = NamesOf(blockNames);
+            var tower = string.IsNullOrWhiteSpace(rackName) ? "la torre" : "la torre «" + rackName.Trim() + "»";
             var message = names.Count == 1
-                ? "AutoCAD insertó la torre como el bloque «" + names[0] + "». Es un esquema suelto, sin datos de rack: no sale en la lista de la "
-                  + "ventana ni se reabre. Un «U» lo deshace."
-                : "AutoCAD insertó la torre en " + names.Count + " bloques: " + Quoted(names) + ". Son esquemas sueltos, sin datos de rack: no "
-                  + "salen en la lista de la ventana ni se reabren. Un «U» los deshace todos.";
-            return new PickTowerInserted(requestId, true, false, message, names, report, unitsWarned);
+                ? "AutoCAD insertó " + tower + " como el bloque «" + names[0] + "». " + SavedText + " Un «U» lo deshace."
+                : "AutoCAD insertó " + tower + " en " + names.Count + " bloques: " + Quoted(names) + ". " + SavedText + " Un «U» los deshace todos.";
+            return new PickTowerInserted(requestId, true, false, message, names, report, unitsWarned, string.IsNullOrWhiteSpace(rackName) ? null : rackName.Trim());
         }
 
         /// <summary>The answer when the user cancelled the point: nothing was created.</summary>
@@ -157,10 +172,10 @@ namespace RackCad.Application.VentanaRackCad
             new PickTowerInserted(requestId, false, true, string.IsNullOrWhiteSpace(text) ? NothingToInsertText : text.Trim());
 
         /// <summary>
-        /// The line of the command line after the insertion (without accents, as the lines of the Plugin). One block keeps the words of Lote 1.
-        /// A failure AFTER the blocks reached the drawing (placed and an error) says they are there, as the page does.
+        /// The line of the command line after the insertion (without accents, as the lines of the Plugin), with the name the tower was saved with
+        /// (Lote 4). A failure AFTER the blocks reached the drawing (placed and an error) says they are there, as the page does.
         /// </summary>
-        public static string ReportOf(PickTowerSheet sheet, IReadOnlyList<string> blockNames, bool placed, string error)
+        public static string ReportOf(PickTowerSheet sheet, IReadOnlyList<string> blockNames, bool placed, string error, string rackName = null)
         {
             var failed = !string.IsNullOrWhiteSpace(error);
             if (failed && !placed) return "RackCad: no se pudo dibujar la torre. " + error.Trim();
@@ -170,10 +185,8 @@ namespace RackCad.Application.VentanaRackCad
             if (failed)
                 return "RackCad: torre insertada " + where + ", pero despues fallo: " + error.Trim().TrimEnd('.') + ". Revisa el dibujo: un 'U' deshace la insercion.";
             var total = sheet?.Count == null ? "0" : PickTowerNumbers.Count(sheet.Count.Total);
-            if (names.Count == 1)
-                return "RackCad: torre insertada " + where + " (esquema, sin datos de rack). " + total + " posiciones.";
-            return "RackCad: torre insertada en " + names.Count + " bloques (" + Listed(names, "'", "'", "mas") + "; esquemas, sin datos de rack). "
-                   + total + " posiciones.";
+            var tower = string.IsNullOrWhiteSpace(rackName) ? "torre" : "torre '" + rackName.Trim() + "'";
+            return "RackCad: " + tower + " insertada " + where + ". " + total + " posiciones.";
         }
 
         /// <summary>How many names an answer lists in full; with more, the first ones and «y N más» (the page has the whole list in BlockNames).</summary>
