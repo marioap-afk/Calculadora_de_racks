@@ -94,4 +94,5 @@ Un caso nuevo en la guía única de lo pendiente. No la ejecuta ni la aprueba la
 - Revisión independiente, una pasada: en las [decisiones](../automation/decisions/I-77-L03.md), §4.
 - Smoke de la sesión en AutoCAD: no hecho, a la espera de la computadora libre.
 - Caso 35 de la guía única de lo pendiente, con el DLL de la copia combinada local `acdd42251`.
-- Owner Validation e integración sin autorizar.
+- Owner Validation: hecha por el Owner el 2026-12-17 con el DLL de la copia combinada `acdd42251`: «Ya lo probé, funciona bien» (decisiones §6).
+- Integración sin autorizar; va después de los lotes sobre los que está apilada.
