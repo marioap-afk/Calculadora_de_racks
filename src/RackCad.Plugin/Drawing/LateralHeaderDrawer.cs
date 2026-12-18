@@ -315,8 +315,8 @@ namespace RackCad.Plugin.Drawing
             var definitionId = blockTable[instance.BlockName];
             referencedDefs?.Add(definitionId);
 
-            // I-76: inside «Actualizar todo» a dynamic piece is configured once and the ones that are equal are copies of it.
-            var configuredKey = RackCad.Plugin.Systems.Shared.RackUpdateAllScope.IsActive ? ConfiguredPieceKey.Of(instance) : null;
+            // I-76: inside «Actualizar todo» (and I-79, the views of a picking tower) a dynamic piece is configured once and the ones that are equal are copies of it.
+            var configuredKey = RackCad.Plugin.Systems.Shared.RackUpdateAllScope.RemembersPieces ? ConfiguredPieceKey.Of(instance) : null;
             if (RackCad.Plugin.Systems.Shared.RackUpdateAllScope.TryGetConfigured(configuredKey, out var configuredId)
                 && AppendConfiguredCopy(space, tr, configuredId, instance))
             {

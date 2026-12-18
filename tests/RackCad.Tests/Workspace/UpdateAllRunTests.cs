@@ -943,12 +943,17 @@ public sealed class UpdateAllRunTests
         Assert.DoesNotContain("ReadProjectVariables(_document, out _)", command, StringComparison.Ordinal); // the register, without the sweep
 
         // One configuration of each piece: the copy is tried only with a piece of this pass, and a piece that was not copied is configured.
-        Assert.Contains("return IsActive && key != null && ConfiguredPieces.TryGetValue(key, out pieceId) && !pieceId.IsNull && !pieceId.IsErased;",
+        Assert.Contains("return RemembersPieces && key != null && ConfiguredPieces.TryGetValue(key, out pieceId) && !pieceId.IsNull && !pieceId.IsErased;",
             scope, StringComparison.Ordinal);
-        Assert.Contains("if (IsActive && key != null) ConfiguredPieces[key] = pieceId;", scope, StringComparison.Ordinal);
+        Assert.Contains("if (RemembersPieces && key != null) ConfiguredPieces[key] = pieceId;", scope, StringComparison.Ordinal);
+        // I-79 (Lote 7): the views of one picking tower reuse them too, in their one transaction, and nothing else of the scope; what they
+        // remember is forgotten when that transaction ends, and inside «Actualizar todo» they leave its scope as it was.
+        Assert.Contains("internal static bool RemembersPieces => IsActive || _reusingPieces;", scope, StringComparison.Ordinal);
+        InOrder(scope.Substring(scope.IndexOf("private sealed class PieceReuse", StringComparison.Ordinal)), "_outer = RemembersPieces;", "if (_outer) return;",
+            "ConfiguredPieces.Clear();", "_reusingPieces = true;", "public void Dispose()", "if (_outer) return;", "_reusingPieces = false;", "ConfiguredPieces.Clear();");
         var drawer = WorkspaceHostSource.CodeOnly(Source("src", "RackCad.Plugin", "Drawing", "LateralHeaderDrawer.cs"));
         InOrder(drawer.Substring(drawer.IndexOf("private static bool AppendInstance(", StringComparison.Ordinal)),
-            "RackUpdateAllScope.IsActive ? ConfiguredPieceKey.Of(instance) : null;", "RackUpdateAllScope.TryGetConfigured(configuredKey, out var configuredId)",
+            "RackUpdateAllScope.RemembersPieces ? ConfiguredPieceKey.Of(instance) : null;", "RackUpdateAllScope.TryGetConfigured(configuredKey, out var configuredId)",
             "&& AppendConfiguredCopy(space, tr, configuredId, instance))", "ApplyDynamicParameters(reference, instance.DynamicParameters);",
             "RackUpdateAllScope.RememberConfigured(configuredKey, reference.ObjectId);");
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(drawer, @"DeepCloneObjects\("));

@@ -8,7 +8,7 @@ namespace RackCad.Application.Systems.PickTower
 {
     /// <summary>
     /// I-79 (Lote 2, review): the names of the blocks of one insertion. Each view: the prefix, the name of the tower (cut so the suffix of its
-    /// view always fits) and the suffix of the view; the lateral keeps the name of Lote 1. The views of one insertion share ONE number: when a
+    /// view always fits) and the suffix of the view. The views of one insertion share ONE number: when a
     /// name is taken, all of them take the first «_n» free for every one, so the blocks of an insertion are found together by their name.
     /// </summary>
     public static class PickTowerBlockNames
@@ -18,15 +18,14 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The longest the prefix and the name of the tower get; the suffix of a view and «_n» always fit in the 255 of AutoCAD.</summary>
         public const int HeadLength = 180;
 
-        /// <summary>The name the block of a view would take when it is free.</summary>
-        public static string Suggest(PickTowerSchematic schematic)
+        /// <summary>The name the block of a view of the tower would take when it is free.</summary>
+        public static string Suggest(string towerName, PickTowerView view)
         {
-            if (schematic == null) throw new ArgumentNullException(nameof(schematic));
-            var name = schematic.Section?.Name;
-            if (string.IsNullOrWhiteSpace(name)) name = "TORRE";
-            var head = Sanitize(Prefix + name.Trim());
+            if (view == null) throw new ArgumentNullException(nameof(view));
+            var name = string.IsNullOrWhiteSpace(towerName) ? "TORRE" : towerName.Trim();
+            var head = Sanitize(Prefix + name);
             if (head.Length > HeadLength) head = head.Substring(0, HeadLength);
-            return head + Sanitize(schematic.BlockSuffix ?? string.Empty);
+            return head + Sanitize(view.BlockSuffix ?? string.Empty);
         }
 
         /// <summary>

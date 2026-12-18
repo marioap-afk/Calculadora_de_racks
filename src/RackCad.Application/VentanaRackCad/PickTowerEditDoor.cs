@@ -10,16 +10,16 @@ namespace RackCad.Application.VentanaRackCad
 {
     /// <summary>
     /// I-79 (Lote 5, decision D-37): what RACKTORREABRIR read for «Editar aquí» of a tower (or for RACKEDITAR): whether it opens in the page
-    /// «Torre de picking», its name and its cross-section (named as the rack), and, when it does not open, why.
+    /// «Torre de picking», its name and the tower (named as the rack), and, when it does not open, why.
     /// </summary>
-    public sealed record PickTowerDesignRead(long RequestId, string RackId, bool Opens, string Name, PickTowerSection Section, string Reason)
+    public sealed record PickTowerDesignRead(long RequestId, string RackId, bool Opens, string Name, PickTowerRack Rack, string Reason)
     {
         public static PickTowerDesignRead Refused(long requestId, string rackId, string name, string reason) =>
             new PickTowerDesignRead(requestId, rackId, false, name, null, reason);
     }
 
-    /// <summary>I-79 (Lote 5, D-38): «Actualizar en el dibujo» of the page: the tower to redraw and the cross-section of the page (immutable).</summary>
-    public sealed record PickTowerUpdateRequest(long RequestId, SessionId Session, string RackId, PickTowerSection Section);
+    /// <summary>I-79 (Lote 5, D-38): «Actualizar en el dibujo» of the page: the tower of the drawing to redraw and the one of the page (immutable).</summary>
+    public sealed record PickTowerUpdateRequest(long RequestId, SessionId Session, string RackId, PickTowerRack Rack);
 
     /// <summary>
     /// I-79 (Lote 5): the answer of RACKTORREAPLICAR: whether the tower was written, what the page says, the name it has now and how many views
@@ -27,20 +27,25 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public sealed record PickTowerUpdated(long RequestId, string RackId, bool Written, string Message, string RackName = null, int Redrawn = 0, int Erased = 0);
 
-    /// <summary>One view of the plan of «Actualizar»: the schematic its block gets, or none when the view is erased (a plan of a level gone).</summary>
-    public sealed record PickTowerViewUpdate(int Index, PickTowerSchematic Schematic)
+    /// <summary>One view of the plan of «Actualizar»: which view its block gets, or none when it is erased (a level or a front that is gone).</summary>
+    public sealed record PickTowerViewUpdate(int Index, PickTowerViewKey? Key)
     {
-        public bool Erases => Schematic == null;
+        public bool Erases => Key == null;
     }
 
     /// <summary>
-    /// The plan of RACKTORREAPLICAR (D-38): whether it writes and, if not, why; the name of the tower, the design every view gets, and the
-    /// schematic of each view of the drawing, in the order of the views it was given.
+    /// The plan of RACKTORREAPLICAR (D-38): whether it writes and, if not, why; the tower with its name, the design every view gets, and which
+    /// view goes in each block of the drawing, in the order of the views it was given.
     /// </summary>
-    public sealed record PickTowerUpdatePlan(bool CanWrite, string Reason, string Name, string DesignJson, IReadOnlyList<PickTowerViewUpdate> Views)
+    public sealed record PickTowerUpdatePlan(bool CanWrite, string Reason, PickTowerRack Rack, string DesignJson, IReadOnlyList<PickTowerViewUpdate> Views)
     {
-        /// <summary>The levels of the new section whose plan is not in the drawing, when the tower has plans (the update adds no view).</summary>
+        public string Name => Rack?.Name;
+
+        /// <summary>The levels whose plan is not in the drawing, when the tower has plans there (the update adds no view).</summary>
         public int MissingPlans { get; init; }
+
+        /// <summary>The cuts (one per group of equal fronts) that no block of the drawing shows, when the tower has cuts there.</summary>
+        public int MissingCuts { get; init; }
 
         public static PickTowerUpdatePlan Refused(string reason) => new PickTowerUpdatePlan(false, reason, null, null, Array.Empty<PickTowerViewUpdate>());
 
@@ -71,9 +76,9 @@ namespace RackCad.Application.VentanaRackCad
 
         public const string NotATowerText = "El rack no es una torre de picking: esta página no lo abre.";
 
-        public const string NothingToWriteText = "No hay una torre válida que escribir: corrige el corte en la página.";
+        public const string NothingToWriteText = "No hay una torre válida que escribir: corrígela en la página.";
 
-        public const string NoSurvivorText = "Con este corte no quedaría ninguna vista de la torre en el dibujo: no se escribió nada.";
+        public const string NoSurvivorText = "Con estos cambios no quedaría ninguna vista de la torre en el dibujo: no se escribió nada.";
 
         /// <summary>Review of Lote 5: a view of the tower (or a layer it draws on) is locked; nothing was written.</summary>
         public const string LockedLayerText = "una vista de la torre, o una capa que usa, está bloqueada: desbloquéala y vuelve a intentarlo.";
@@ -90,9 +95,9 @@ namespace RackCad.Application.VentanaRackCad
 
         public const string UpdateTakenText = "AutoCAD está volviendo a dibujar la torre: espera su respuesta.";
 
-        /// <summary>The views of a tower do not keep the same section (D-39, M-02 of the other editors).</summary>
+        /// <summary>The views of a tower do not keep the same design (D-39, M-02 of the other editors).</summary>
         public static string DivergentText(string name) =>
-            "Las vistas de " + TowerOf(name) + " no guardan el mismo corte: no se abre ni se escribe. Borra las vistas que sobren o inserta la torre otra vez.";
+            "Las vistas de " + TowerOf(name) + " no guardan los mismos datos: no se abre ni se escribe. Borra las vistas que sobren o inserta la torre otra vez.";
 
         /// <summary>The page while a tower of the drawing is opened in it.</summary>
         public static string EditingText(string name) =>
@@ -115,46 +120,41 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// The answer of RACKTORREABRIR from the envelopes of the views of the tower (D-37, D-39): every view a tower of this identity, with
-        /// words this version knows, all with the same design, a design this version reads. The section opens with the name of the rack.
+        /// words this version knows, all with the same design, a design this version reads. The tower opens with the name of the rack.
         /// </summary>
         public static PickTowerDesignRead AnswerForOpen(long requestId, string rackId, IReadOnlyList<RackEmbedDocument> views)
         {
             var reason = Check(rackId, views, out var name, out var project);
             return reason != null
                 ? PickTowerDesignRead.Refused(requestId, rackId, name, reason)
-                : new PickTowerDesignRead(requestId, rackId, true, name, project.PickTowerSection with { Name = name }, null);
+                : new PickTowerDesignRead(requestId, rackId, true, name, project.PickTower with { Name = name }, null);
         }
 
         /// <summary>
         /// The plan of RACKTORREAPLICAR (D-38): the same checks as the read; the name of the page (in blank, the one the tower has); every view
-        /// of the drawing gets the view of the same kind (and level, for a plan) of the new section, and a view the new section lacks is
-        /// erased, as long as another one stays. The design keeps the unknown fields of the first level of the one it replaces.
+        /// of the drawing stays the view it is (the cut of that front, the plan of that level) with the new tower, and one the new tower lacks
+        /// is erased, as long as another one stays. The design keeps the unknown fields of the first level of the one it replaces.
         /// </summary>
         public static PickTowerUpdatePlan PlanUpdate(PickTowerUpdateRequest request, IReadOnlyList<RackEmbedDocument> views)
         {
-            if (request?.Section == null || !PickTowerRules.IsValid(request.Section)) return PickTowerUpdatePlan.Refused(NothingToWriteText);
+            if (request?.Rack == null || !PickTowerRules.IsValid(request.Rack)) return PickTowerUpdatePlan.Refused(NothingToWriteText);
             var reason = Check(request.RackId, views, out var current, out var project);
             if (reason != null) return PickTowerUpdatePlan.Refused(reason);
 
-            var name = NameForUpdate(request.Section.Name, current);
-            var section = request.Section with { Name = name };
-            var sheet = PickTowerSheetBuilder.Build(section, PickTowerViewSet.All);
-            var updates = new List<PickTowerViewUpdate>();
-            for (var i = 0; i < views.Count; i++)
-            {
-                var (kind, level) = PickTowerViewWords.KindOf(views[i].View, views[i].Section)!.Value;
-                var schematic = sheet.ViewsOrEmpty.Select(placed => placed.Schematic)
-                    .FirstOrDefault(view => view.View == kind && (kind != PickTowerViewKind.Plan || view.Level == level));
-                updates.Add(new PickTowerViewUpdate(i, schematic));
-            }
-
+            var rack = request.Rack with { Name = NameForUpdate(request.Rack.Name, current) };
+            var keys = views.Select(view => PickTowerViewWords.KeyOf(view.View, view.Section)!.Value).ToList();
+            var updates = keys.Select((key, i) => new PickTowerViewUpdate(i, PickTowerViews.Has(rack, key) ? key : null)).ToList();
             if (updates.All(update => update.Erases)) return PickTowerUpdatePlan.Refused(NoSurvivorText);
 
-            // The tower shows plans and the new section has levels without one: the answer says so (D-38: nothing is added).
-            var plans = views.Select(view => PickTowerViewWords.KindOf(view.View, view.Section)!.Value)
-                .Where(kind => kind.View == PickTowerViewKind.Plan).Select(kind => kind.Level).ToHashSet();
-            var missing = plans.Count == 0 ? 0 : Enumerable.Range(1, section.LevelsOrEmpty.Count).Count(level => !plans.Contains(level));
-            return new PickTowerUpdatePlan(true, null, name, PickTowerDesign.JsonOf(section, project), updates) { MissingPlans = missing };
+            // The tower shows plans (or cuts) and now has levels (or different fronts) without one: the answer says so (D-38: nothing is added).
+            HashSet<int> Shown(PickTowerViewKind kind) => keys.Where(key => key.Kind == kind).Select(key => key.Number).ToHashSet();
+            var plans = Shown(PickTowerViewKind.LevelPlan);
+            var cuts = Shown(PickTowerViewKind.Section);
+            return new PickTowerUpdatePlan(true, null, rack, PickTowerDesign.JsonOf(rack, project), updates)
+            {
+                MissingPlans = plans.Count == 0 ? 0 : Enumerable.Range(1, rack.LevelCount).Count(level => !plans.Contains(level)),
+                MissingCuts = cuts.Count == 0 ? 0 : PickTowerViews.CutsOf(rack).Count(fronts => !fronts.Any(cuts.Contains)),
+            };
         }
 
         /// <summary>The name «Actualizar» writes: the one of the page, or, in blank, the one the tower has.</summary>
@@ -175,11 +175,13 @@ namespace RackCad.Application.VentanaRackCad
 
             var views = plan.Redrawn == 1 ? "su vista" : "sus " + plan.Redrawn + " vistas";
             var erased = plan.Erased == 0 ? string.Empty
-                : plan.Erased == 1 ? ", y borró la planta de un nivel que ya no tiene"
-                : ", y borró las plantas de " + plan.Erased + " niveles que ya no tiene";
-            var missing = plan.MissingPlans == 0 ? string.Empty
-                : plan.MissingPlans == 1 ? " Un nivel nuevo no tiene planta en el dibujo: para verla, inserta la torre otra vez."
-                : " " + plan.MissingPlans + " niveles nuevos no tienen planta en el dibujo: para verlas, inserta la torre otra vez.";
+                : plan.Erased == 1 ? ", y borró una vista de un nivel o un frente que ya no tiene"
+                : ", y borró " + plan.Erased + " vistas de niveles o frentes que ya no tiene";
+            var without = new List<string>();
+            if (plan.MissingPlans > 0) without.Add(plan.MissingPlans == 1 ? "la planta de 1 nivel" : "la planta de " + plan.MissingPlans + " niveles");
+            if (plan.MissingCuts > 0) without.Add(plan.MissingCuts == 1 ? "1 corte distinto" : plan.MissingCuts + " cortes distintos");
+            var missing = without.Count == 0 ? string.Empty
+                : " El dibujo no tiene " + string.Join(" ni ", without) + " de la torre como quedó: para verlos, insértala otra vez.";
             return new PickTowerUpdated(requestId, rackId, true,
                 "AutoCAD volvió a dibujar " + TowerOf(plan.Name) + " en su lugar: " + views + erased + "." + missing + " Un «U» lo deshace."
                 + (string.IsNullOrWhiteSpace(error) ? string.Empty : " " + error.Trim()),
@@ -197,7 +199,7 @@ namespace RackCad.Application.VentanaRackCad
                 return NotATowerText;
             if (views.Any(view => !string.Equals((view.Id ?? string.Empty).Trim(), (rackId ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase)))
                 return NotATowerText;
-            if (views.Any(view => PickTowerViewWords.KindOf(view.View, view.Section) == null))
+            if (views.Any(view => PickTowerViewWords.KeyOf(view.View, view.Section) == null))
                 return "Una vista de " + TowerOf(name) + " tiene un nombre de vista que esta versión no conoce: no se abre ni se escribe.";
             if (views.Any(view => !string.Equals(view.Design, views[0].Design, StringComparison.Ordinal))) return DivergentText(name);
 
@@ -210,7 +212,7 @@ namespace RackCad.Application.VentanaRackCad
                 return "Los datos de " + TowerOf(name) + " no se leen: " + ex.Message;
             }
 
-            if (name.Length == 0) name = (project.PickTowerSection.Name ?? string.Empty).Trim();
+            if (name.Length == 0) name = (project.PickTower.Name ?? string.Empty).Trim();
             return null;
         }
     }

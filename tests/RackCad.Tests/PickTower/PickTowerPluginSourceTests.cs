@@ -8,7 +8,7 @@ namespace RackCad.Tests
     /// <summary>
     /// I-79 (Lote 1, review of the lot, finding 2): the Plugin side of «Torre de picking», by its source, as <c>StructuralSectionDoorTests</c>
     /// guards «Perfil estructural»: RACKTORRE opens the page; RACKTORREINSERTAR takes the request, says it started, refuses another drawing or
-    /// a wrong request, and draws the schematic with the point FIRST, ONE transaction and the regen after the commit, so one «U» undoes it;
+    /// a wrong request, and draws the views with the point FIRST, ONE transaction and the regen after the commit, so one «U» undoes it;
     /// its report is a step of its own; the door keeps the request before handing it over and forgets it when abandoned.
     /// </summary>
     public class PickTowerPluginSourceTests
@@ -29,7 +29,7 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void TheDoorCommandDrawsTheSchematicOfThePageInOneUndoStepAndWordsItsReportApart()
+        public void TheDoorCommandDrawsTheTowerOfThePageInOneUndoStepAndWordsItsReportApart()
         {
             var command = WorkspaceHostSource.Code(Commands);
 
@@ -39,7 +39,7 @@ namespace RackCad.Tests
             InOrder(body, "RackCadRackDoorPort.TakePendingPickTowerInsert()", "if (pending == null)", "PickTowerDoorRules.NoRequestText",
                 "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)", "PickTowerDoorRules.OtherDrawingText",
                 "PickTowerDoorRules.RefusalOf(request)", "unitsWarned = RackUnitsGuard.WarnIfNotInches(document);",
-                "outcome = PickTowerInsertService.Insert(document, request.Sheet);",
+                "outcome = PickTowerInsertService.Insert(document, request);",
                 "catch (System.Exception ex)", "RackCommandSupport.Report(ex);", "answer = PickTowerDoorRules.Failed(request.RequestId, ex.Message, null, false);",
                 "if (outcome != null)", "report = ReportOf(request, outcome);", "answer = AnswerOf(request, outcome, report, unitsWarned);",
                 "door?.AnswerPickTowerInsert(answer);", "document.Editor.WriteMessage(\"\\n\" + report);");
@@ -51,16 +51,16 @@ namespace RackCad.Tests
             var tryBlock = body.Substring(body.IndexOf("try", StringComparison.Ordinal), body.IndexOf("catch (System.Exception ex)", StringComparison.Ordinal) - body.IndexOf("try", StringComparison.Ordinal));
             Assert.DoesNotContain("ReportOf", tryBlock);
             var report = WorkspaceHostSource.BodyOf(command, @"private static string ReportOf\(");
-            InOrder(report, "try", "return PickTowerDoorRules.ReportOf(request.Sheet, outcome.BlockNames, outcome.Placed,", "outcome.RackName);", "catch (System.Exception ex)",
+            InOrder(report, "try", "return PickTowerDoorRules.ReportOf(request.Rack, outcome.BlockNames, outcome.Placed,", "outcome.RackName);", "catch (System.Exception ex)",
                 "RackCommandSupport.Report(ex);", "return null;");
 
             // Its answer: drawn but failed after the commit, failed before it, cancelled at the point, or drawn.
             var answer = WorkspaceHostSource.BodyOf(command, @"private static PickTowerInserted AnswerOf\(");
             InOrder(answer, "if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(", "if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned, outcome.LibraryBlocks);",
-                "if (!outcome.Placed) return PickTowerDoorRules.Cancelled(", "return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName);");
+                "if (!outcome.Placed) return PickTowerDoorRules.Cancelled(", "return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing);");
 
             // The command computes and materialises nothing of its own.
-            Assert.DoesNotMatch(new Regex(@"StartTransaction|LockDocument|GetPoint|CreateBlockDefinition|InsertReference|ApplyRegen|SendStringToExecute|PickTowerSchematicBuilder"), command);
+            Assert.DoesNotMatch(new Regex(@"StartTransaction|LockDocument|GetPoint|CreateBlockDefinition|InsertReference|ApplyRegen|SendStringToExecute|PickTowerPlans|PickTowerViews"), command);
         }
 
         [Fact]
@@ -69,26 +69,28 @@ namespace RackCad.Tests
             var code = WorkspaceHostSource.Code(Materializer);
             var insert = WorkspaceHostSource.BodyOf(code, @"internal static PickTowerInsertOutcome Insert\(");
 
-            // Lote 2: every view of the sheet, its definition and its reference at its offset, inside the ONE transaction.
-            InOrder(insert, "GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(sheet))", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();", "var committed = false;", "var imported = 0;",
-                // Lote 4 (D-27, ADR-0073): the name of the rack resolved and the sheet laid out again with it, ONE identity for the insertion and
-                // the design of the named section, all before the lock: a failure there leaves the drawing as it was.
-                "try", "rackName = RackNewRackName.Resolve(document, RackSystemKind.PickTower, sheet.Section.Name?.Trim());",
-                "sheet = PickTowerSheetBuilder.Named(sheet, rackName);", "var rackId = Guid.NewGuid().ToString();",
-                "var designJson = PickTowerDesign.JsonOf(sheet.Section);",
+            InOrder(insert, "GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(request))", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();",
+                "var committed = false;", "var imported = 0;",
+                // Lote 4 (D-27, ADR-0073): the name of the rack, ONE identity and the design, and (Lote 7) every view built with the catalog of the
+                // drawing half, all before the lock: a failure there leaves the drawing as it was.
+                "try", "rackName = RackNewRackName.Resolve(document, RackSystemKind.PickTower, request.Rack.Name?.Trim());",
+                "var rack = request.Rack with { Name = rackName };", "var rackId = Guid.NewGuid().ToString();", "var designJson = PickTowerDesign.JsonOf(rack);",
+                "var catalog = LateralHeaderDrawService.LoadCatalog();", "var plans = new PickTowerPlans(rack, catalog);",
+                "PickTowerViews.Arrange(PickTowerViews.KeysOf(rack, request.Views).Select(key => PickTowerViews.Build(plans, key)));",
                 "document.LockDocument()",
-                // Lote 3: the blocks of the pieces the library has come in first, OUTSIDE the transaction, as every import of RackCad; how many,
-                // so a failure after them does not say the drawing did not change (review of Lote 3).
-                "imported = BlockLibraryImporter.EnsureBlocks(document.Database, PickTowerMaterializer.PieceBlockNames(sheet));",
-                "StartTransaction()", "var views = sheet.ViewsOrEmpty;",
+                // The blocks of the library come in first, OUTSIDE the transaction, as every import of RackCad; how many, so a failure after them
+                // does not say the drawing did not change (review of Lote 3).
+                "imported = PickTowerMaterializer.EnsureBlocks(document.Database, views);",
+                // Lote 7: the equal pieces of the views are configured once; what it remembers ends after the transaction.
+                "using (RackUpdateAllScope.ReusePieces())", "StartTransaction()",
                 // Review of Lote 2: the names of every view reserved together, inside the transaction, sharing one number.
-                "var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, sheet);", "for (var i = 0; i < views.Count; i++)",
-                "PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, views[i].Schematic, names[i]);",
+                "var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, rackName, views);", "for (var i = 0; i < placed.Count; i++)",
+                "PickTowerMaterializer.CreateBlock(document.Database, transaction, views[i], names[i]);",
                 // Lote 4: every definition carries the envelope of the tower, in the same transaction (one «U» takes the rack with its views).
-                "RackBlockData.Write(transaction, definitionId, PickTowerDesign.PayloadOf(designJson, rackId, rackName, views[i].Schematic));",
-                "PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value + new Vector3d(views[i].OffsetX, 0.0, 0.0));",
-                "blockNames.Add(names[i]);", "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);",
-                "return PickTowerInsertOutcome.Inserted(blockNames, rackName);",
+                "RackBlockData.Write(transaction, block.DefinitionId, PickTowerDesign.PayloadOf(designJson, rackId, rackName, views[i].Key));",
+                "PickTowerMaterializer.InsertReference(document.Database, transaction, block.DefinitionId, point.Value + new Vector3d(placed[i].OffsetX, 0.0, 0.0));",
+                "blockNames.Add(block.BlockName);", "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);",
+                "return PickTowerInsertOutcome.Inserted(blockNames, rackName, PickTowerMaterializer.MissingText(catalog, outcomes));",
                 "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message, rackName) : PickTowerInsertOutcome.Failure(ex.Message, imported);");
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"RackBlockData\.Write\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"Guid\.NewGuid\("));
@@ -96,33 +98,16 @@ namespace RackCad.Tests
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"GetPoint\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"\.Commit\("));
             var reserve = WorkspaceHostSource.BodyOf(code, @"internal static IReadOnlyList<string> ReserveNames\(");
-            InOrder(reserve, "PickTowerBlockNames.Suggest(view.Schematic)", "return PickTowerBlockNames.Reserve(suggested, blockTable.Has);");
+            InOrder(reserve, "PickTowerBlockNames.Reserve(", "PickTowerBlockNames.Suggest(towerName, view)", "blockTable.Has);");
 
-            // The structure takes the layer and the look of the block; the annotations, the ones of their layer, whatever is current.
-            var create = WorkspaceHostSource.BodyOf(code, @"internal static ObjectId CreateBlockDefinition\(");
-            // Lote 5: the drawing of a view lives apart (DrawInto), shared by a new definition and one redefined in place.
-            InOrder(create, "new BlockTableRecord { Name = blockName, Origin = Point3d.Origin }", "blockTable.Add(definition);",
-                "DrawInto(database, transaction, blockTable, definition, schematic);", "return definitionId;");
-            var draw = WorkspaceHostSource.BodyOf(code, @"private static void DrawInto\(");
-            InOrder(draw, "AppendCurve(definition, transaction, curve, annotationLayerId);", "LayerId = annotationLayerId,", "ColorIndex = 256,",
-                "label.AdjustAlignment(database);",
-                // Lote 3: each piece, a reference to its block at its corner, on layer 0 «por bloque».
-                "foreach (var piece in schematic.PiecesOrEmpty)", "EnsurePieceDefinition(transaction, blockTable, piece);",
-                // Review of Lote 3 (D-23): a mirrored piece at the lower right corner of its box, with an X scale of -1.
-                "new BlockReference(new Point3d(piece.Mirrored ? piece.Corner.X + piece.Width : piece.Corner.X, piece.Corner.Y, 0.0), pieceId)",
-                "ScaleFactors = piece.Mirrored ? new Scale3d(-1.0, 1.0, 1.0) : new Scale3d(1.0),", "Layer = \"0\",", "ColorIndex = 0,", "Linetype = \"ByBlock\",",
-                "definition.AppendEntity(reference);");
-            var append = WorkspaceHostSource.BodyOf(code, @"private static void AppendCurve\(");
-            InOrder(append, "if (IsAnnotation(curve.Role) && !annotationLayerId.IsNull)", "polyline.LayerId = annotationLayerId;", "polyline.ColorIndex = 256;",
-                "polyline.Linetype = \"ByLayer\";", "polyline.Layer = \"0\";", "polyline.ColorIndex = 0;", "polyline.Linetype = \"ByBlock\";");
-
-            // Lote 3 (decision D-18): a block of the name of a piece that the drawing has is used as it is, never opened to write, erased or
-            // redefined; only a missing one is created, with the provisional geometry.
-            var ensure = WorkspaceHostSource.BodyOf(code, @"internal static ObjectId EnsurePieceDefinition\(");
-            InOrder(ensure, "var name = piece.BlockName;", "if (blockTable.Has(name))", "var existing = blockTable[name];", "if (!existing.IsErased) return existing;",
-                "new BlockTableRecord { Name = name, Origin = Point3d.Origin }", "blockTable.Add(definition);",
-                "PickTowerProvisionalBlocks.CurvesOf(piece.Kind, piece.Width, piece.Height)", "AppendCurve(definition, transaction, curve, ObjectId.Null);");
-            Assert.DoesNotMatch(new Regex(@"GetObject\(existing|OpenMode\.ForWrite|\.Erase\(|UpgradeOpen|Purge"), ensure);
+            // Lote 7: the blocks, the texts and the dimensions are the ones of every other rack, placed by its drawer; only the lines of a table are
+            // added here, on the layer of the texts. No block of the tower is its own.
+            var create = WorkspaceHostSource.BodyOf(code, @"internal static LateralHeaderBlockResult CreateBlock\(");
+            InOrder(create, "new LateralHeaderDrawer().CreateSystemBlock(database, transaction, view.Plan, blockName);", "AppendLines(database, transaction, result.DefinitionId, view);", "return result;");
+            var lines = WorkspaceHostSource.BodyOf(code, @"private static void AppendLines\(");
+            InOrder(lines, "if (view.Lines.Count == 0) return;", "LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer", "foreach (var line in view.Lines)",
+                "LayerId = layerId,", "ColorIndex = 256,", "Linetype = \"ByLayer\",", "definition.AppendEntity(entity);");
+            Assert.DoesNotMatch(new Regex(@"new BlockTableRecord|Polyline|DBText|PickTowerProvisionalBlocks"), code);
         }
 
         [Fact]
@@ -188,17 +173,19 @@ namespace RackCad.Tests
             var service = WorkspaceHostSource.Code(UpdateService);
             var apply = WorkspaceHostSource.BodyOf(service, @"internal static string Apply\(");
             InOrder(apply, "document.LockDocument()",
-                "BlockLibraryImporter.EnsureBlocks(document.Database, PickTowerMaterializer.PieceBlockNames(plan.Views.Select(view => view.Schematic)));",
-                "StartTransaction()", "foreach (var update in plan.Views)", "var (blockId, embed) = views[update.Index];", "if (update.Erases)",
+                "PickTowerMaterializer.EnsureBlocks(document.Database, views.Values);", "using (RackUpdateAllScope.ReusePieces())", "StartTransaction()", "foreach (var update in plan.Views)", "var (blockId, embed) = blocks[update.Index];", "if (update.Erases)",
                 "PickTowerMaterializer.EraseView(transaction, blockId);", "continue;",
-                "PickTowerMaterializer.RedefineBlock(document.Database, transaction, blockId, update.Schematic);",
+                "PickTowerMaterializer.RedefineBlock(document.Database, transaction, blockId, views[update.Key.Value], out var old)", "stale.UnionWith(old);",
                 // The envelope composed over the one the view had: its custom properties and unknown fields stay.
-                "RackBlockData.Write(transaction, blockId, PickTowerDesign.PayloadOf(plan.DesignJson, rackId, plan.Name, update.Schematic, embed));",
-                "transaction.Commit();", "SystemBlockWriter.ApplyRegen(document, regen: true);", "return null;", "catch (System.Exception ex)",
-                "return \"AutoCAD no regeneró el dibujo (\" + ex.Message + \"): usa REGEN para verla.\";");
+                "RackBlockData.Write(transaction, blockId, PickTowerDesign.PayloadOf(plan.DesignJson, rackId, plan.Name, update.Key.Value, embed));",
+                "transaction.Commit();",
+                // The nested blocks nobody uses any more go after the commit, so the drawing does not grow with each update.
+                "SystemBlockWriter.PurgeAfterCommit(document.Database, stale);", "var missing = PickTowerMaterializer.MissingText(catalog, outcomes);",
+                "SystemBlockWriter.ApplyRegen(document, regen: true);", "return missing;", "catch (System.Exception ex)",
+                "return \"AutoCAD no regeneró el dibujo (\" + ex.Message + \"): usa REGEN para verla.\"");
             Assert.Equal(1, WorkspaceHostSource.Count(apply, @"StartTransaction\("));
             Assert.Equal(1, WorkspaceHostSource.Count(apply, @"\.Commit\("));
-            Assert.DoesNotMatch(new Regex(@"GetPoint|Guid\.NewGuid|CreateBlockDefinition|InsertReference|RackNewRackName"), service);
+            Assert.DoesNotMatch(new Regex(@"GetPoint|Guid\.NewGuid|CreateBlock|InsertReference|RackNewRackName"), service);
         }
 
         [Fact]
@@ -206,14 +193,11 @@ namespace RackCad.Tests
         {
             var code = WorkspaceHostSource.Code(Materializer);
 
-            // Redefined in place: its entities erased, drawn again, and every reference recomputes its graphics (and its extents).
-            var redefine = WorkspaceHostSource.BodyOf(code, @"internal static void RedefineBlock\(");
-            InOrder(redefine, "var definition = (BlockTableRecord)transaction.GetObject(blockId, OpenMode.ForWrite);", "foreach (ObjectId entityId in definition)",
-                "entity.Erase();", "DrawInto(database, transaction, blockTable, definition, schematic);",
-                "definition.GetBlockReferenceIds(directOnly: true, forceValidity: true)",
-                // Review of Lote 5 (F4-S2-03): opening for write records no undo; the no-op assignment does, so «U» repaints the old tower.
-                "reference.Position = reference.Position;", "reference.RecordGraphicsModified(true);");
-            Assert.DoesNotMatch(new Regex(@"\.Name\s*=|blockTable\.Add"), redefine);
+            // Redefined in place by the drawer of every rack, which erases, draws again and makes every reference recompute its graphics.
+            var redefine = WorkspaceHostSource.BodyOf(code, @"internal static LateralHeaderDrawOutcome RedefineBlock\(");
+            InOrder(redefine, "new LateralHeaderDrawer().RedefineSystemBlock(database, transaction, blockId, view.Plan, out stale);", "AppendLines(database, transaction, blockId, view);", "return outcome;");
+            var drawer = WorkspaceHostSource.Code("src/RackCad.Plugin/Drawing/LateralHeaderDrawer.cs");
+            InOrder(WorkspaceHostSource.BodyOf(drawer, @"public LateralHeaderDrawOutcome RedefineSystemBlock\("), ".Erase();", ".Position = ", ".RecordGraphicsModified(true);");
 
             // A view gone: its references and its definition (the views of a rack are found by the data of their definitions).
             var erase = WorkspaceHostSource.BodyOf(code, @"internal static void EraseView\(");
@@ -238,8 +222,7 @@ namespace RackCad.Tests
             var handler = WorkspaceHostSource.Code("src/RackCad.Plugin/KindHandlers/PickTowerKindHandler.cs");
             var bom = WorkspaceHostSource.BodyOf(handler,
                 @"public BomBuildResult BuildBom\(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables\)");
-            Assert.Contains("BomBuildResult.Success(PickTowerBom.Build(section, catalog));", bom);
-            Assert.DoesNotContain("PickTowerBom.Build(section)", bom);
+            Assert.Contains("BomBuildResult.Success(PickTowerBom.Build(PickTowerDesign.Read(embed?.Design).PickTower, catalog));", bom);
         }
 
         [Fact]

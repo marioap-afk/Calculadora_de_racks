@@ -1,264 +1,296 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Globalization;
+using System.Linq;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
 
 namespace RackCad.Application.Systems.PickTower
 {
-    /// <summary>I-79 (Lote 1): whether a finding of the rules stops the insertion (an error) or is only said (a warning).</summary>
     public enum PickTowerIssueSeverity
     {
         Error,
         Warning,
     }
 
-    /// <summary>
-    /// I-79 (Lote 1): one finding of <see cref="PickTowerRules.Check"/>: its severity, the number of the level it is about (1-based; null
-    /// for the tower) and the sentence the page shows.
-    /// </summary>
+    /// <summary>One finding about a tower: its level (0 = the floor) when it is about one, and the text the page shows.</summary>
     public sealed record PickTowerIssue(PickTowerIssueSeverity Severity, int? Level, string Text)
     {
         public bool IsError => Severity == PickTowerIssueSeverity.Error;
     }
 
     /// <summary>
-    /// I-79 (Lote 1): the rules of the cross-section of a tower, pure, so the page and the door say the same thing. An error stops the
-    /// insertion; a warning is only said. The rules of the contract (§8):
-    /// <list type="bullet">
-    /// <item>the elevations go up from level to level;</item>
-    /// <item>a lane of a level that stays under the beam of the tunnel cannot enter the tunnel: its length fits in its block;</item>
-    /// <item>above the beam, the two lanes of a level together fit in the depth of the tower;</item>
-    /// <item>positive numbers where they are needed, and an empty side carries no positions.</item>
-    /// </list>
+    /// I-79 (Lote 7): what is wrong in a tower described front by front. An error stops the drawing; a warning only says. The same fault in
+    /// many fronts is one finding with the fronts it is in.
     /// </summary>
     public static class PickTowerRules
     {
-        /// <summary>
-        /// The most fronts a tower takes (Lote 2, decision D-13; 10,000 in Lote 1): the front views and the plans draw a piece per front. The
-        /// length limit comes first: with fronts of 45" a tower takes at most 444 fronts; the 500 are reached with fronts of 40" or less.
-        /// </summary>
-        public const int MaxFronts = 500;
+        public const int MaxFronts = 200;
 
-        /// <summary>
-        /// The longest length of a tower, in inches (about 500 m): far above any tower, it keeps an absurd number (a typo of many digits) out
-        /// of the count and of the drawing, whose coordinates must stay finite.
-        /// </summary>
+        public const int MaxHeaders = 12;
+
+        public const int MaxLevels = 12;
+
+        public const int MaxPallets = 60;
+
+        public const double MinModuleDepth = 5;
+
         public const double MaxLength = 20000;
 
-        /// <summary>The most levels a tower takes.</summary>
-        public const int MaxLevels = 20;
-
-        /// <summary>The most pallet positions a lane takes.</summary>
-        public const int MaxPositions = 100;
+        /// <summary>The least height of the headers over a tunnel (inches).</summary>
+        public const double MinHeaderOverTunnel = 36;
 
         private const double Tolerance = 1e-6;
 
-        /// <summary>Every finding, errors and warnings, in the order of the page (the tower, then each level). Never null.</summary>
-        public static IReadOnlyList<PickTowerIssue> Check(PickTowerSection section)
+        public static IReadOnlyList<PickTowerIssue> Check(PickTowerRack rack)
         {
             var issues = new List<PickTowerIssue>();
-            if (section == null)
+            if (rack == null)
             {
-                issues.Add(Error(null, "No hay ningún corte que revisar."));
+                issues.Add(Error("No hay ninguna torre que revisar."));
                 return issues;
             }
 
-            CheckTower(section, issues);
-            var levels = section.LevelsOrEmpty;
-            for (var i = 0; i < levels.Count; i++) CheckLevel(section, levels, i, issues);
+            CheckMeasures(rack, issues);
+            if (issues.Count > 0) return issues; // the rest measures beds with these numbers
+
+            var layout = PickTowerLayout.Of(rack);
+            CheckModules(rack, layout, issues);
+            CheckLevels(rack, issues);
+            CheckFronts(rack, issues);
+            CheckTunnels(rack, issues);
+            if (!issues.Any(i => i.IsError)) CheckCells(rack, layout, issues);
             return issues;
         }
 
-        /// <summary>Whether the section has no error (warnings allowed): what the insertion needs.</summary>
-        public static bool IsValid(PickTowerSection section)
+        public static bool IsValid(PickTowerRack rack) => Check(rack).All(issue => !issue.IsError);
+
+        private static void CheckMeasures(PickTowerRack rack, List<PickTowerIssue> issues)
         {
-            foreach (var issue in Check(section))
-                if (issue.IsError) return false;
-            return true;
-        }
-
-        /// <summary>The length of a lane (its positions times the depth of one position); 0 for an empty side.</summary>
-        public static double LaneLength(PickTowerLevel level, PickTowerLane lane)
-        {
-            if (level == null || lane == null || lane.IsEmpty || lane.Positions <= 0 || !(level.PositionDepth > 0)) return 0;
-            return lane.Positions * level.PositionDepth;
-        }
-
-        /// <summary>Whether a level stays under the top of the beam of the tunnel, so its lanes cannot cross the tunnel.</summary>
-        public static bool IsUnderTunnelBeam(PickTowerSection section, PickTowerLevel level) =>
-            section != null && level != null && level.Elevation < section.TunnelTop - Tolerance;
-
-        private static void CheckTower(PickTowerSection section, List<PickTowerIssue> issues)
-        {
-            if (section.Fronts < 1) issues.Add(Error(null, "Frentes: pon al menos 1 frente."));
-            else if (section.Fronts > MaxFronts) issues.Add(Error(null, "Frentes: como máximo " + Count(MaxFronts) + "."));
-
-            // Lote 2: the width of a front, and the length of the tower (fronts × width), which the front views and the plans draw.
-            if (Positive(section.FrontWidth, "Ancho de frente", issues) && section.Fronts >= 1 && section.Fronts <= MaxFronts
-                && section.Length > MaxLength + Tolerance)
-                issues.Add(Error(null, "Largo de la torre: " + Count(section.Fronts) + " frentes de " + PickTowerNumbers.Inches(section.FrontWidth) + " miden "
-                                       + PickTowerNumbers.Inches(section.Length) + "; como máximo " + PickTowerNumbers.Inches(MaxLength) + "."));
-
-            Positive(section.LoadHeight, "Alto de la carga", issues);
-
-            var leftOk = NonNegative(section.LeftBlockDepth, "Fondo del bloque izquierdo", issues);
-            var rightOk = NonNegative(section.RightBlockDepth, "Fondo del bloque derecho", issues);
-            if (leftOk && rightOk && section.LeftBlockDepth <= 0 && section.RightBlockDepth <= 0)
-                issues.Add(Error(null, "La torre necesita fondo en al menos uno de los dos bloques."));
-
-            Positive(section.TunnelWidth, "Ancho del túnel", issues);
-            Positive(section.TunnelClearHeight, "Alto libre del túnel", issues);
-            var beamOk = NonNegative(section.TunnelBeamDepth, "Peralte de la viga del túnel", issues);
-
-            var count = section.LevelsOrEmpty.Count;
-            if (count == 0) issues.Add(Error(null, "Agrega al menos un nivel."));
-            else if (count > MaxLevels) issues.Add(Error(null, "Como máximo " + MaxLevels + " niveles."));
-
-            // Lote 3: the depths of the headers the lateral draws, and where none fits (a warning: that part is drawn without headers).
-            var headerOk = Positive(section.HeaderDepth, "Fondo de cabecera", issues);
-            var beamHeaderOk = Positive(section.BeamHeaderDepth, "Fondo de cabecera sobre viga", issues);
-            if (headerOk && leftOk && section.LeftBlockDepth > 0 && PickTowerStructure.FramesOf(section.LeftBlockDepth, section.HeaderDepth).Headers == 0)
-                issues.Add(Warning(null, NoHeaderText("izquierdo", section.LeftBlockDepth, section.HeaderDepth)));
-            if (headerOk && rightOk && section.RightBlockDepth > 0 && PickTowerStructure.FramesOf(section.RightBlockDepth, section.HeaderDepth).Headers == 0)
-                issues.Add(Warning(null, NoHeaderText("derecho", section.RightBlockDepth, section.HeaderDepth)));
-            if (beamHeaderOk && beamOk && leftOk && rightOk && IsFinite(section.TunnelWidth) && section.TunnelWidth > 0 && IsFinite(section.TunnelClearHeight)
-                && section.LevelsOrEmpty.Any(level => level != null && IsFinite(level.Elevation) && !IsUnderTunnelBeam(section, level)))
+            if (!Enum.IsDefined(typeof(FrameConstruction), rack.Construction)) issues.Add(Error("Cabeceras: el tipo no existe."));
+            Positive(rack.Height, "Altura", issues);
+            Headers(rack.HeadersA, "A", issues);
+            Headers(rack.HeadersB, "B", issues);
+            Positive(rack.HeaderDepth, "Fondo de cabecera", issues);
+            Positive(rack.SeparatorDepth, "Separador", issues);
+            if (rack.HasTunnel)
             {
-                // Review of Lote 3: the room is the stretch between the posts, and whether a header fits is the rule the drawing uses.
-                var room = PickTowerStructure.TunnelSpanOf(section).Length;
-                if (!(section.TunnelBeamDepth > 0))
-                    issues.Add(Warning(null, "Sobre el túnel: sin viga (peralte 0) no hay dónde apoyar cabeceras; los niveles de arriba se dibujan sin ellas."));
-                else if (PickTowerStructure.TunnelFramesOf(room, section.BeamHeaderDepth).Headers == 0)
-                    issues.Add(Warning(null, "Sobre el túnel: en " + PickTowerNumbers.Inches(room) + " no cabe una cabecera de "
-                                             + PickTowerNumbers.Inches(section.BeamHeaderDepth) + " con un separador de "
-                                             + PickTowerNumbers.Inches(PickTowerStructure.MinimumSeparator) + " a cada lado; se dibuja sin cabeceras sobre la viga."));
+                Positive(rack.TunnelWidth, "Ancho del túnel", issues);
+                Positive(rack.UpperHeaderDepth, "Fondo de cabecera arriba del túnel", issues);
+            }
+
+            if (HasTunnels(rack))
+            {
+                Positive(rack.TunnelClear, "Alto libre del túnel", issues);
+                if (!(rack.TunnelBeam >= 0) || rack.TunnelBeam > MaxLength) issues.Add(Error("Alto de la viga: no puede ser negativo."));
+            }
+
+            Positive(rack.PalletFront, "Frente de tarima", issues);
+            Positive(rack.PalletDepth, "Fondo de tarima", issues);
+            Positive(rack.PalletHeight, "Alto de tarima", issues);
+            Positive(rack.FrontWidth, "Ancho de frente", issues);
+            foreach (var depth in rack.ModuleDepths ?? Array.Empty<PickTowerModuleDepth>())
+                if (depth == null || !(depth.Depth > 0) || depth.Depth > MaxLength) issues.Add(Error("Avanzado: un fondo debe ser mayor que 0."));
+        }
+
+        private static void CheckModules(PickTowerRack rack, PickTowerLayout layout, List<PickTowerIssue> issues)
+        {
+            var headers = 0;
+            var separators = 0;
+            foreach (var module in layout.Modules)
+            {
+                var name = module.IsHeader ? "Cabecera " + ++headers : "Separador " + ++separators;
+                if (module.Depth < MinModuleDepth - Tolerance)
+                    issues.Add(Error(name + ": mide " + PickTowerNumbers.Inches(module.Depth) + "; el mínimo es " + PickTowerNumbers.Inches(MinModuleDepth) + "."));
+            }
+
+            foreach (var depth in rack.ModuleDepths ?? Array.Empty<PickTowerModuleDepth>())
+                if (depth.Index < 0 || depth.Index >= layout.Modules.Count) issues.Add(Error("Avanzado: hay un fondo de una pieza que la torre ya no tiene."));
+            if (layout.TotalDepth > MaxLength)
+                issues.Add(Error("La torre mide " + PickTowerNumbers.Inches(layout.TotalDepth) + " de fondo; el máximo es " + PickTowerNumbers.Inches(MaxLength) + "."));
+        }
+
+        private static void CheckLevels(PickTowerRack rack, List<PickTowerIssue> issues)
+        {
+            var levels = rack.Levels ?? Array.Empty<double>();
+            if (levels.Count > MaxLevels) issues.Add(Error("Como máximo " + MaxLevels + " niveles."));
+            for (var i = 0; i < levels.Count; i++)
+            {
+                var name = LevelName(i + 1);
+                if (!(levels[i] > 0) || levels[i] > MaxLength) issues.Add(Error(name + ": la elevación debe ser mayor que 0.", i + 1));
+                else if (i > 0 && levels[i] <= levels[i - 1] + Tolerance)
+                    issues.Add(Error(name + ": su elevación (" + PickTowerNumbers.Inches(levels[i]) + ") debe ser mayor que la del nivel " + i + " ("
+                                     + PickTowerNumbers.Inches(levels[i - 1]) + ").", i + 1));
+                else if (levels[i] >= rack.Height - Tolerance)
+                    issues.Add(Error(name + ": su elevación (" + PickTowerNumbers.Inches(levels[i]) + ") llega arriba de las cabeceras ("
+                                     + PickTowerNumbers.Inches(rack.Height) + ").", i + 1));
+                else if (i > 0 && levels[i] - levels[i - 1] < rack.PalletHeight)
+                    issues.Add(Warning(name + ": del nivel " + i + " a este hay " + PickTowerNumbers.Inches(levels[i] - levels[i - 1])
+                                       + " y la tarima mide " + PickTowerNumbers.Inches(rack.PalletHeight) + " de alto.", i + 1));
             }
         }
 
-        // A block where not even one header, its separator and the post at the edge of the tunnel fit.
-        private static string NoHeaderText(string side, double depth, double header) =>
-            "Bloque " + side + ": en " + PickTowerNumbers.Inches(depth) + " no cabe una cabecera de " + PickTowerNumbers.Inches(header) + " con un separador de "
-            + PickTowerNumbers.Inches(PickTowerStructure.MinimumSeparator) + " y el poste de orilla de " + PickTowerNumbers.Inches(PickTowerStructure.EdgePostWidth)
-            + "; se dibuja sin cabeceras.";
-
-        private static void CheckLevel(PickTowerSection section, IReadOnlyList<PickTowerLevel> levels, int index, List<PickTowerIssue> issues)
+        private static void CheckTunnels(PickTowerRack rack, List<PickTowerIssue> issues)
         {
-            var number = index + 1;
-            var level = levels[index];
-            if (level == null)
+            var tunnels = rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>();
+            if (HasTunnels(rack) && rack.Height - rack.TunnelTop < MinHeaderOverTunnel - Tolerance)
+                issues.Add(Error("Túnel: su alto libre más la viga llegan a " + PickTowerNumbers.Inches(rack.TunnelTop) + "; arriba deben quedar al menos "
+                                 + PickTowerNumbers.Inches(MinHeaderOverTunnel) + " de cabecera (la altura es " + PickTowerNumbers.Inches(rack.Height) + ")."));
+            var fronts = rack.Fronts?.Count ?? 0;
+            for (var i = 0; i < tunnels.Count; i++)
             {
-                issues.Add(Error(number, "Nivel " + number + ": está vacío."));
+                var tunnel = tunnels[i];
+                var name = "Túnel transversal " + (i + 1);
+                if (tunnel == null || !Enum.IsDefined(typeof(PickTowerSide), tunnel.Side)) issues.Add(Error(name + ": elige su lado."));
+                else if (tunnel.From < 1 || tunnel.To > fronts || tunnel.From > tunnel.To)
+                    issues.Add(Error(name + ": va de un frente a otro, entre 1 y " + fronts + "."));
+                else
+                    for (var j = 0; j < i; j++)
+                        if (tunnels[j] != null && tunnels[j].Side == tunnel.Side && tunnels[j].From <= tunnel.To && tunnel.From <= tunnels[j].To)
+                            issues.Add(Error(name + ": se encima con el túnel transversal " + (j + 1) + ", del mismo lado."));
+            }
+        }
+
+        private static void CheckFronts(PickTowerRack rack, List<PickTowerIssue> issues)
+        {
+            var fronts = rack.Fronts ?? Array.Empty<PickTowerFront>();
+            if (fronts.Count < 1)
+            {
+                issues.Add(Error("Frentes: pon al menos 1 frente."));
                 return;
             }
 
-            var elevationOk = IsFinite(level.Elevation) && level.Elevation >= 0 && level.Elevation <= MaxLength;
-            if (!(IsFinite(level.Elevation) && level.Elevation >= 0)) issues.Add(Error(number, "Nivel " + number + ": la elevación no puede ser negativa."));
-            else if (!elevationOk) issues.Add(Error(number, "Nivel " + number + ": la elevación no puede pasar de " + PickTowerNumbers.Inches(MaxLength) + "."));
+            if (fronts.Count > MaxFronts) issues.Add(Error("Frentes: como máximo " + MaxFronts + "."));
+            for (var i = 0; i < fronts.Count; i++)
+            {
+                var front = fronts[i];
+                if (front == null || !Enum.IsDefined(typeof(PickTowerFrontUse), front.Use)) issues.Add(Error("Frente " + (i + 1) + ": no dice qué es."));
+                else if (front.Width.HasValue && (!(front.Width.Value > 0) || front.Width.Value > MaxLength))
+                    issues.Add(Error("Frente " + (i + 1) + ": su ancho debe ser mayor que 0."));
+            }
 
-            var previous = index > 0 ? levels[index - 1] : null;
-            if (elevationOk && previous != null && IsFinite(previous.Elevation) && level.Elevation <= previous.Elevation + Tolerance)
-                issues.Add(Error(number, "Nivel " + number + ": la elevación (" + PickTowerNumbers.Inches(level.Elevation) + ") debe ser mayor que la del nivel "
-                                         + index + " (" + PickTowerNumbers.Inches(previous.Elevation) + ")."));
-
-            var depthOk = level.PositionDepth > 0 && IsFinite(level.PositionDepth) && level.PositionDepth <= MaxLength;
-            if (!(level.PositionDepth > 0 && IsFinite(level.PositionDepth))) issues.Add(Error(number, "Nivel " + number + ": el fondo por posición debe ser mayor que 0."));
-            else if (!depthOk) issues.Add(Error(number, "Nivel " + number + ": el fondo por posición no puede pasar de " + PickTowerNumbers.Inches(MaxLength) + "."));
-
-            var leftOk = CheckLane(number, "izquierda", level.Left, issues);
-            var rightOk = CheckLane(number, "derecha", level.Right, issues);
-            var left = level.Left ?? PickTowerLane.Empty;
-            var right = level.Right ?? PickTowerLane.Empty;
-            if (leftOk && rightOk && left.IsEmpty && right.IsEmpty)
-                issues.Add(Warning(number, "Nivel " + number + ": no tiene carriles."));
-
-            if (elevationOk && depthOk && leftOk && rightOk) CheckFit(section, level, number, issues);
-
-            var next = index + 1 < levels.Count ? levels[index + 1] : null;
-            if (elevationOk && next != null && IsFinite(next.Elevation) && next.Elevation > level.Elevation && section.LoadHeight > 0
-                && level.Elevation + section.LoadHeight > next.Elevation + Tolerance)
-                issues.Add(Warning(number, "Nivel " + number + ": la carga llega a " + PickTowerNumbers.Inches(level.Elevation + section.LoadHeight)
-                                           + " y el nivel " + (number + 1) + " está a " + PickTowerNumbers.Inches(next.Elevation) + "."));
+            if (issues.Any(issue => issue.IsError)) return;
+            if (fronts.All(front => front.Use == PickTowerFrontUse.Blank))
+                issues.Add(Error("Todos los frentes están en blanco: deja al menos uno con tarimas o de pasillo."));
+            var length = fronts.Sum(rack.WidthOf);
+            if (length > MaxLength)
+                issues.Add(Error("La torre mide " + PickTowerNumbers.Inches(length) + " de largo; el máximo es " + PickTowerNumbers.Inches(MaxLength) + "."));
+            var narrow = Enumerable.Range(1, fronts.Count)
+                .Where(n => fronts[n - 1].Use == PickTowerFrontUse.Loaded && rack.WidthOf(fronts[n - 1]) < rack.PalletFront).ToList();
+            if (narrow.Count > 0) issues.Add(Warning(FrontsText(narrow) + ": la tarima (" + PickTowerNumbers.Inches(rack.PalletFront) + " de frente) no cabe en el ancho."));
         }
 
-        // A side: an empty side carries no positions; a lane carries 1 to MaxPositions. True when the side is right.
-        private static bool CheckLane(int number, string side, PickTowerLane lane, List<PickTowerIssue> issues)
+        private static void CheckCells(PickTowerRack rack, PickTowerLayout layout, List<PickTowerIssue> issues)
         {
-            lane ??= PickTowerLane.Empty;
-            if (!Enum.IsDefined(typeof(PickTowerLaneType), lane.Type))
+            var found = new List<(int Level, string Text, List<int> Fronts)>();
+            void Add(int level, int front, string text)
             {
-                issues.Add(Error(number, "Nivel " + number + ", " + side + ": el tipo de carril no existe."));
-                return false;
+                var at = found.FindIndex(f => f.Level == level && f.Text == text);
+                if (at < 0) found.Add((level, text, new List<int> { front }));
+                else found[at].Fronts.Add(front);
             }
 
-            if (lane.IsEmpty)
-            {
-                if (lane.Positions == 0) return true;
-                issues.Add(Error(number, "Nivel " + number + ", " + side + ": hay posiciones sin tipo de carril; elige el tipo o pon 0."));
-                return false;
-            }
+            var loads = 0;
+            for (var front = 1; front <= rack.Fronts.Count; front++)
+                for (var level = 0; level < rack.LevelCount; level++)
+                {
+                    var through = PickTowerLayout.EffectiveThrough(rack, front, level);
+                    if (through != null)
+                    {
+                        loads++;
+                        var text = ThroughFault(rack, layout, front, level, through);
+                        if (text != null) Add(level, front, text);
+                        continue;
+                    }
 
-            if (lane.Positions < 1)
-            {
-                issues.Add(Error(number, "Nivel " + number + ", " + side + ": pon cuántas posiciones de fondo tiene el carril."));
-                return false;
-            }
+                    var spans = new double[2];
+                    var faults = false;
+                    foreach (var side in new[] { PickTowerSide.A, PickTowerSide.B })
+                    {
+                        var bed = PickTowerLayout.EffectiveBed(rack, front, level, side);
+                        if (bed.IsEmpty) continue;
+                        loads++;
+                        var text = BedFault(rack, layout, front, level, side, bed);
+                        if (text != null)
+                        {
+                            faults = true;
+                            Add(level, front, "lado " + side + ": " + text);
+                        }
+                        else spans[(int)side] = layout.ReachOf(front, level, side, bed).Length;
+                    }
 
-            if (lane.Positions > MaxPositions)
-            {
-                issues.Add(Error(number, "Nivel " + number + ", " + side + ": como máximo " + MaxPositions + " posiciones de fondo."));
-                return false;
-            }
+                    if (!faults && spans[0] + spans[1] > layout.TotalDepth + PickTowerLayout.ReachTolerance)
+                        Add(level, front, "las camas de los dos lados se enciman: la de A mide " + PickTowerNumbers.Inches(spans[0]) + ", la de B "
+                                          + PickTowerNumbers.Inches(spans[1]) + " y la torre " + PickTowerNumbers.Inches(layout.TotalDepth) + ".");
+                }
 
-            return true;
+            foreach (var (level, text, fronts) in found)
+                issues.Add(Error(FrontsText(fronts) + ", " + LevelName(level).ToLowerInvariant() + ", " + text, level));
+            if (loads == 0) issues.Add(Warning("La torre no lleva ninguna tarima: elige celdas de la matriz y di qué llevan."));
         }
 
-        // Under the beam each lane fits in its block; above it, the two lanes together fit in the depth of the tower.
-        private static void CheckFit(PickTowerSection section, PickTowerLevel level, int number, List<PickTowerIssue> issues)
+        private static string ThroughFault(PickTowerRack rack, PickTowerLayout layout, int front, int level, PickTowerThroughBed bed)
         {
-            var left = LaneLength(level, level.Left);
-            var right = LaneLength(level, level.Right);
-            if (IsUnderTunnelBeam(section, level))
+            if (level == 0) return "la cama corrida va en los niveles de arriba, no en el piso.";
+            if (bed.Pallets < 1 || bed.Pallets > MaxPallets) return "pon de 1 a " + MaxPallets + " tarimas de fondo.";
+            var reach = layout.ReachOf(front, level, bed);
+            if (reach.Modules == 0) return "la cama corrida pasaría por el túnel: sube el nivel a " + PickTowerNumbers.Inches(rack.TunnelClear) + " o más.";
+            return reach.Fits ? null : Needs(bed.Pallets, rack, reach.Needed) + " y la torre tiene " + PickTowerNumbers.Inches(reach.Room) + " de fondo.";
+        }
+
+        private static string BedFault(PickTowerRack rack, PickTowerLayout layout, int front, int level, PickTowerSide side, PickTowerBed bed)
+        {
+            if (!Enum.IsDefined(typeof(PickTowerBedKind), bed.Kind)) return "no dice qué lleva.";
+            if (bed.Pallets < 1 || bed.Pallets > MaxPallets) return "pon de 1 a " + MaxPallets + " tarimas de fondo.";
+            if (bed.Kind == PickTowerBedKind.Floor && level > 0) return "«Picking a piso» solo va en el piso.";
+            var reach = layout.ReachOf(front, level, side, bed);
+            if (reach.Fits) return null;
+            return Needs(bed.Pallets, rack, reach.Needed) + " y hay " + PickTowerNumbers.Inches(reach.Room)
+                   + (layout.IsUnderTunnel(level) && HasTunnels(rack) ? " antes del túnel." : ".");
+        }
+
+        private static bool HasTunnels(PickTowerRack rack) => rack.HasTunnel || rack.CrossTunnels?.Count > 0;
+
+        private static string Needs(int pallets, PickTowerRack rack, double needed) =>
+            pallets + (pallets == 1 ? " tarima de " + PickTowerNumbers.Inches(rack.PalletDepth) + " mide " : " tarimas de " + PickTowerNumbers.Inches(rack.PalletDepth) + " miden ")
+            + PickTowerNumbers.Inches(needed);
+
+        /// <summary>«Piso», «Nivel 1»…</summary>
+        public static string LevelName(int level) => level <= 0 ? "Piso" : "Nivel " + level.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>«Frente 3», «Frentes 1 a 6», «Frentes 1, 3 y 8 a 12».</summary>
+        public static string FrontsText(IReadOnlyList<int> fronts)
+        {
+            var sorted = (fronts ?? Array.Empty<int>()).Distinct().OrderBy(n => n).ToList();
+            if (sorted.Count == 0) return "Ningún frente";
+            if (sorted.Count == 1) return "Frente " + sorted[0];
+            var parts = new List<string>();
+            for (var i = 0; i < sorted.Count;)
             {
-                var why = "; este nivel queda bajo la viga del túnel (" + PickTowerNumbers.Inches(level.Elevation) + " es menos que "
-                          + PickTowerNumbers.Inches(section.TunnelTop) + ") y no puede entrar al túnel.";
-                if (left > section.LeftBlockDepth + Tolerance)
-                    issues.Add(Error(number, "Nivel " + number + ", izquierda: " + level.Left.Positions + " posiciones miden " + PickTowerNumbers.Inches(left)
-                                             + " y el bloque izquierdo tiene " + PickTowerNumbers.Inches(section.LeftBlockDepth) + why));
-                if (right > section.RightBlockDepth + Tolerance)
-                    issues.Add(Error(number, "Nivel " + number + ", derecha: " + level.Right.Positions + " posiciones miden " + PickTowerNumbers.Inches(right)
-                                             + " y el bloque derecho tiene " + PickTowerNumbers.Inches(section.RightBlockDepth) + why));
-                return;
+                var j = i;
+                while (j + 1 < sorted.Count && sorted[j + 1] == sorted[j] + 1) j++;
+                if (j - i >= 2) parts.Add(sorted[i] + " a " + sorted[j]);
+                else
+                    for (var k = i; k <= j; k++) parts.Add(sorted[k].ToString(CultureInfo.InvariantCulture));
+                i = j + 1;
             }
 
-            var total = section.TotalDepth;
-            if (left + right > total + Tolerance)
-                issues.Add(Error(number, "Nivel " + number + ": los dos carriles juntos miden " + PickTowerNumbers.Inches(left + right)
-                                         + " y la torre tiene " + PickTowerNumbers.Inches(total) + " de fondo."));
+            return "Frentes " + (parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " y " + parts[parts.Count - 1]);
         }
 
-        private static bool Positive(double value, string what, List<PickTowerIssue> issues)
+        private static void Headers(int count, string side, List<PickTowerIssue> issues)
         {
-            if (!(value > 0 && IsFinite(value))) issues.Add(Error(null, what + ": debe ser mayor que 0."));
-            else if (value > MaxLength) issues.Add(Error(null, what + ": como máximo " + PickTowerNumbers.Inches(MaxLength) + "."));
-            else return true;
-            return false;
+            if (count < 1 || count > MaxHeaders) issues.Add(Error("Cabeceras del lado " + side + ": pon de 1 a " + MaxHeaders + "."));
         }
 
-        private static bool NonNegative(double value, string what, List<PickTowerIssue> issues)
+        private static void Positive(double value, string what, List<PickTowerIssue> issues)
         {
-            if (!(value >= 0 && IsFinite(value))) issues.Add(Error(null, what + ": no puede ser negativo."));
-            else if (value > MaxLength) issues.Add(Error(null, what + ": como máximo " + PickTowerNumbers.Inches(MaxLength) + "."));
-            else return true;
-            return false;
+            if (!(value > 0) || double.IsInfinity(value)) issues.Add(Error(what + ": debe ser mayor que 0."));
+            else if (value > MaxLength) issues.Add(Error(what + ": como máximo " + PickTowerNumbers.Inches(MaxLength) + "."));
         }
 
-        private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+        private static PickTowerIssue Error(string text, int? level = null) => new PickTowerIssue(PickTowerIssueSeverity.Error, level, text);
 
-        private static string Count(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
-
-        private static PickTowerIssue Error(int? level, string text) => new PickTowerIssue(PickTowerIssueSeverity.Error, level, text);
-
-        private static PickTowerIssue Warning(int? level, string text) => new PickTowerIssue(PickTowerIssueSeverity.Warning, level, text);
+        private static PickTowerIssue Warning(string text, int? level = null) => new PickTowerIssue(PickTowerIssueSeverity.Warning, level, text);
     }
 }

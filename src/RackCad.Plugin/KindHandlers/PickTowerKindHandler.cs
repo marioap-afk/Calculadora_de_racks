@@ -12,7 +12,7 @@ namespace RackCad.Plugin.KindHandlers
 {
     /// <summary>
     /// I-79 (Lote 4, ADR-0073): the picking tower, a rack of the drawing. A thin façade over the pure Application parts: its design is read by
-    /// <see cref="PickTowerDesign"/>, its BOM is <see cref="PickTowerBom"/> (decision D-28) and an independent copy renames the section inside.
+    /// <see cref="PickTowerDesign"/>, its BOM is <see cref="PickTowerBom"/> (ADR-0076) and an independent copy renames the tower inside.
     /// Lote 5 (D-37): RACKEDITAR opens the tower in the page «Torre de picking» of the window.
     /// </summary>
     internal sealed class PickTowerKindHandler : IRackKindHandler
@@ -28,13 +28,12 @@ namespace RackCad.Plugin.KindHandlers
             RackCadWindowShortcuts.Open(document, new RackCadShortcutAsk(RackCadShortcutTarget.PickTowerRack, embed?.Id, null));
         }
 
-        /// <summary>The BOM of the structure and the beds of the tower; a design that cannot be read, or a section the rules refuse, is an unreadable payload.</summary>
+        /// <summary>The BOM of the structure and the beds of the tower; a design that cannot be read, or a tower the rules refuse, is an unreadable payload.</summary>
         public BomBuildResult BuildBom(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
         {
             try
             {
-                var section = PickTowerDesign.Read(embed?.Design).PickTowerSection;
-                return BomBuildResult.Success(PickTowerBom.Build(section, catalog)); // Lote 6: the beds with their pieces
+                return BomBuildResult.Success(PickTowerBom.Build(PickTowerDesign.Read(embed?.Design).PickTower, catalog));
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
@@ -42,10 +41,10 @@ namespace RackCad.Plugin.KindHandlers
             }
         }
 
-        /// <summary>A tower has no diagnostics of its own beyond the rules of its section, which a design that is read already passed.</summary>
+        /// <summary>A tower has no diagnostics of its own beyond its rules, which a design that is read already passed.</summary>
         public string OutputBlockedReason(RackEmbedDocument embed, RackCatalog catalog) => null;
 
-        /// <summary>The copy carries its own name inside the section too (I-47 G14: a design that cannot be renamed fails the copy).</summary>
+        /// <summary>The copy carries its own name inside the tower too (I-47 G14: a design that cannot be renamed fails the copy).</summary>
         public RestampResult RestampDesign(string designJson, string newId, string copyName)
         {
             try

@@ -257,14 +257,14 @@ namespace RackCad.Application.Systems.Shared
         /// </summary>
         private static bool WritePickTower(RackProject project, RackProjectDocument document)
         {
-            if (project.PickTowerSection == null)
+            if (project.PickTower == null)
             {
                 throw new InvalidOperationException(
                     "El proyecto declara tipo 'la torre de picking' pero no trae su corte; " +
                     "guardarlo lo convertiría en una cabecera vacía.");
             }
 
-            document.PickTower = PickTowerDocument.FromDomain(project.PickTowerSection, project.SourceDocument?.PickTower);
+            document.PickTower = PickTowerDocument.FromDomain(project.PickTower, project.SourceDocument?.PickTower);
             return true;
         }
 
@@ -277,7 +277,7 @@ namespace RackCad.Application.Systems.Shared
         }
 
         private static bool IsUsablePickTower(RackProject project)
-            => RackDesignValidation.IsUsablePickTower(project.PickTowerSection);
+            => RackDesignValidation.IsUsablePickTower(project.PickTower);
 
         private static void RequirePayload<T>(T payload, string typeName)
             where T : class

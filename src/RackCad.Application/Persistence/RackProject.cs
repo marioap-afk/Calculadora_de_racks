@@ -54,8 +54,8 @@ namespace RackCad.Application.Persistence
         /// </summary>
         public CantileverLineAssembly CantileverLineAssembly { get; private set; }
 
-        /// <summary>The cross-section of a picking tower (I-79 Lote 4, ADR-0073); set when <see cref="Kind"/> is PickTower.</summary>
-        public PickTowerSection PickTowerSection { get; private set; }
+        /// <summary>A picking tower (I-79 Lote 4, ADR-0073; front by front since ADR-0076); set when <see cref="Kind"/> is PickTower.</summary>
+        public PickTowerRack PickTower { get; private set; }
 
         /// <summary>
         /// The persistence document this project was loaded from, kept so a re-save can carry forward JSON fields this
@@ -197,10 +197,10 @@ namespace RackCad.Application.Persistence
             };
         }
 
-        /// <summary>A picking tower project (I-79 Lote 4, ADR-0073): its cross-section, the persisted intention; the views and the structure are computed from it.</summary>
-        public static RackProject ForPickTower(PickTowerSection section)
+        /// <summary>A picking tower project (I-79 Lote 4, ADR-0073): the tower, the persisted intention; the views and the structure are computed from it.</summary>
+        public static RackProject ForPickTower(PickTowerRack rack)
         {
-            return new RackProject { Kind = RackSystemKind.PickTower, PickTowerSection = section };
+            return new RackProject { Kind = RackSystemKind.PickTower, PickTower = rack };
         }
     }
 }

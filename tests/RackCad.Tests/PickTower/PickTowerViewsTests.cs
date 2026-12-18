@@ -1,445 +1,326 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Bom;
+using RackCad.Application.Drawing;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PickTower;
+using RackCad.Application.Systems.PushBack;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
 using Xunit;
 
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-79 (Lote 2): the views of a tower along its length: the width of a front and its rules, the face of each outer block, the plan of
-    /// each level, the table of positions and the sheet that lays the chosen views out from left to right.
+    /// I-79 (Lote 7, ADR-0076): the views and the BOM of a tower, made of the blocks RackCad already has, with the catalog of the repository. What
+    /// stands on a tunnel beam is raised and cut, each bed goes from its face to its post, a view is drawn once per group of equal fronts, and the
+    /// BOM counts the pieces the views draw.
     /// </summary>
     public class PickTowerViewsTests
     {
-        private const double Tolerance = 1e-9;
+        private static PickTowerRack Example() => PickTowerExample.Create();
 
-        private static PickTowerLane Lane(PickTowerLaneType type, int positions) => new PickTowerLane(type, positions);
+        private static PickTowerPlans Plans(PickTowerRack rack) => new PickTowerPlans(rack, PickTowerTestKit.Catalog);
 
-        private static PickTowerLevel Level(double elevation, PickTowerLane left, PickTowerLane right, double depth = 49) =>
-            new PickTowerLevel(elevation, depth, left, right);
+        private static PickTowerViewKey Cut(int front) => new PickTowerViewKey(PickTowerViewKind.Section, front);
 
-        // Two blocks of 196", a tunnel of 292" (87" clear, beam of 14": top at 101"), 20 fronts of 45", a load of 60".
-        private static PickTowerSection Tower(params PickTowerLevel[] levels) =>
-            new PickTowerSection("Torre", 20, 60, 196, 292, 87, 14, 196, levels);
+        private static PickTowerViewKey Face(int side) => new PickTowerViewKey(PickTowerViewKind.Face, side);
 
-        private static List<string> Errors(PickTowerSection section) =>
-            PickTowerRules.Check(section).Where(i => i.IsError).Select(i => i.Text).ToList();
+        private static PickTowerViewKey Plan(int level) => new PickTowerViewKey(PickTowerViewKind.LevelPlan, level + 1);
 
-        private static IEnumerable<PickTowerCurve> Of(PickTowerSchematic view, PickTowerSchematicRole role) => view.Curves.Where(c => c.Role == role);
+        private static IReadOnlyList<HeaderBlockInstance> Pieces(PickTowerPlans plans, PickTowerViewKey key) => PickTowerViews.Build(plans, key).Plan.Flatten().Instances;
 
-        private static (double MinX, double MinY, double MaxX, double MaxY) BoxOf(PickTowerCurve curve) =>
-            (curve.Points.Min(p => p.X), curve.Points.Min(p => p.Y), curve.Points.Max(p => p.X), curve.Points.Max(p => p.Y));
+        private static double Width(HeaderBlockInstance piece) => piece.DynamicParameters.Where(pair => pair.Key.Equals("LONGITUD", StringComparison.OrdinalIgnoreCase)).Select(pair => pair.Value).FirstOrDefault();
 
-        private static PickTowerText TextOf(PickTowerSchematic view, string text) => Assert.Single(view.Texts, t => t.Text == text);
-
-        // ================================================================ the width of a front
+        // ------------------------------------------------------------------ which views there are
 
         [Fact]
-        public void TheExampleHasFrontsOf45InchesAndIsNineHundredLong()
+        public void ATowerHasOneCutPerGroupOfEqualFronts()
         {
-            var example = PickTowerExample.Create();
+            // With pallets on the floor, without them, the aisles, and the fronts of the tunnels across with and without pallets on side A.
+            var cuts = PickTowerViews.CutsOf(Example());
+            Assert.Equal(new[] { 1, 2, 7, 9, 10 }, cuts.Select(fronts => fronts[0]).ToArray());
+            Assert.Equal(new[] { 7, 21 }, cuts[2]);
+            Assert.Equal(34, cuts.Sum(fronts => fronts.Count));
 
-            Assert.Equal(PickTowerSection.DefaultFrontWidth, example.FrontWidth);
-            Assert.Equal(45, example.FrontWidth);
-            Assert.Equal(900, example.Length);
-        }
+            // Another width, or what a cell in a tunnel has written, does not change a cut; another number of pallets does; a blank front has none.
+            Assert.Equal(cuts, PickTowerViews.CutsOf(PickTowerEditing.WithWidth(Example(), new[] { 4 }, 96)));
+            Assert.Equal(6, PickTowerViews.CutsOf(PickTowerEditing.WithPallets(Example(), new[] { new PickTowerCellKey(4, 1, PickTowerSide.A) }, 8)).Count);
+            Assert.Equal(33, PickTowerViews.CutsOf(PickTowerEditing.WithUse(Example(), new[] { 4 }, PickTowerFrontUse.Blank)).Sum(fronts => fronts.Count));
 
-        public static TheoryData<string, PickTowerSection, string> FrontErrors()
-        {
-            var good = PickTowerExample.Create();
-            return new TheoryData<string, PickTowerSection, string>
-            {
-                { "ancho cero", good with { FrontWidth = 0 }, "Ancho de frente: debe ser mayor que 0." },
-                { "ancho negativo", good with { FrontWidth = -45 }, "Ancho de frente: debe ser mayor que 0." },
-                { "ancho infinito", good with { FrontWidth = double.PositiveInfinity }, "Ancho de frente: debe ser mayor que 0." },
-                { "ancho absurdo", good with { FrontWidth = 20001 }, "Ancho de frente: como máximo 20000\"." },
-                { "torre muy larga", good with { Fronts = 500 }, "Largo de la torre: 500 frentes de 45\" miden 22500\"; como máximo 20000\"." },
-                { "demasiados frentes", good with { Fronts = 501 }, "Frentes: como máximo 500." },
-            };
+            Assert.Equal(13, PickTowerViews.KeysOf(Example()).Count);
+            Assert.Equal(new[] { Face(0), Face(1) }, PickTowerViews.KeysOf(Example(), PickTowerViewSet.Faces));
+            Assert.Empty(PickTowerViews.KeysOf(Example(), PickTowerViewSet.None));
+            Assert.Equal(new[] { true, false, false, true, false },
+                new[] { Cut(34), Cut(35), Cut(0), Plan(3), Plan(4) }.Select(key => PickTowerViews.Has(Example(), key)).ToArray());
+            Assert.False(PickTowerViews.Has(PickTowerEditing.WithUse(Example(), new[] { 4 }, PickTowerFrontUse.Blank), Cut(4)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => PickTowerViews.Build(Plans(Example()), Cut(35)));
         }
 
         [Theory]
-        [MemberData(nameof(FrontErrors))]
-        public void TheWidthOfAFrontAndTheLengthOfTheTowerHaveTheirRules(string why, PickTowerSection section, string error)
+        [InlineData(FrameConstruction.StructuralBolted)]
+        [InlineData(FrameConstruction.Formed)]
+        public void EveryViewIsMadeOfBlocksAndStaysInsideItsBox(FrameConstruction construction)
         {
-            Assert.False(string.IsNullOrEmpty(why));
-            Assert.Equal(new[] { error }, Errors(section));
-        }
-
-        [Fact]
-        public void TheLongestTowerThatFitsIsValid()
-        {
-            Assert.Empty(Errors(PickTowerExample.Create() with { Fronts = 444 }));
-            Assert.Empty(Errors(PickTowerExample.Create() with { Fronts = 400, FrontWidth = 50 }));
-        }
-
-        // ================================================================ the faces
-
-        [Fact]
-        public void EachFaceSaysWhatTheLaneOfEachLevelDoesThere()
-        {
-            var example = PickTowerExample.Create();
-            var levels = example.Levels;
-
-            Assert.Equal("Dinámico 4 · carga", PickTowerFaceBuilder.LaneAt(example, levels[0], leftFace: true).Text);
-            Assert.Equal("Dinámico 4 · carga", PickTowerFaceBuilder.LaneAt(example, levels[0], leftFace: false).Text);
-            Assert.Equal("Push Back 6 · carga y descarga", PickTowerFaceBuilder.LaneAt(example, levels[1], leftFace: true).Text);
-            Assert.Equal("Dinámico 13 · carga", PickTowerFaceBuilder.LaneAt(example, levels[3], leftFace: true).Text);
-            // 13 × 49" = 637", short of the 684" of the tower: it does not reach the right face.
-            Assert.Equal("sin carril en esta cara", PickTowerFaceBuilder.LaneAt(example, levels[3], leftFace: false).Text);
-            Assert.False(PickTowerFaceBuilder.LaneAt(example, levels[3], leftFace: false).Reaches);
-        }
-
-        [Fact]
-        public void ALaneThatCrossesTheTowerIsUnloadedAtTheOtherFaceUnlessItIsAPushBack()
-        {
-            // 12 × 57" = 684": the whole depth of the tower.
-            var tower = Tower(Level(6, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)),
-                Level(245, Lane(PickTowerLaneType.Dynamic, 12), PickTowerLane.Empty, 57),
-                Level(315, PickTowerLane.Empty, Lane(PickTowerLaneType.PushBack, 12), 57),
-                Level(385, Lane(PickTowerLaneType.PickCell, 12), PickTowerLane.Empty, 57));
-            Assert.True(PickTowerRules.IsValid(tower));
-
-            var through = PickTowerFaceBuilder.LaneAt(tower, tower.Levels[1], leftFace: false);
-            Assert.Equal(PickTowerFaceUse.Unload, through.Use);
-            Assert.Equal("Dinámico 12 · descarga", through.Text);
-            Assert.Equal(PickTowerFaceUse.Back, PickTowerFaceBuilder.LaneAt(tower, tower.Levels[2], leftFace: true).Use);
-            Assert.Equal("Push Back 12 · fondo del carril", PickTowerFaceBuilder.LaneAt(tower, tower.Levels[2], leftFace: true).Text);
-            Assert.Equal(PickTowerFaceUse.Unload, PickTowerFaceBuilder.LaneAt(tower, tower.Levels[3], leftFace: false).Use);
-            Assert.Equal(PickTowerFaceUse.Load, PickTowerFaceBuilder.LaneAt(tower, tower.Levels[3], leftFace: true).Use);
-        }
-
-        [Fact]
-        public void TheLeftFaceHasAPostPerEdgeAndAPalletPerFrontOfEveryLevelThatReachesIt()
-        {
-            var example = PickTowerExample.Create();
-            var face = PickTowerFaceBuilder.Build(example, PickTowerViewKind.LeftFace);
-
-            Assert.Equal(PickTowerViewKind.LeftFace, face.View);
-            Assert.Equal("Cara izquierda", face.Caption);
-            Assert.Equal("_CARA_IZQUIERDA", face.BlockSuffix);
-            Assert.Same(example, face.Section);
-            Assert.Equal("Torre 1: cara izquierda · 20 frentes de 45\"", face.Title);
-            Assert.Equal(21, Of(face, PickTowerSchematicRole.Post).Count());
-            // The four levels reach the left face: a beam each and 20 pallets each.
-            Assert.Equal(4, Of(face, PickTowerSchematicRole.Bed).Count());
-            Assert.Equal(80, Of(face, PickTowerSchematicRole.Pallet).Count());
-            TextOf(face, "Largo 900\" (20 frentes de 45\")");
-            TextOf(face, "45\"");
-            foreach (var number in new[] { "N1", "N2", "N3", "N4" }) TextOf(face, number);
-        }
-
-        [Fact]
-        public void TheRightFaceLeavesOutALevelWhoseLaneDoesNotReachIt()
-        {
-            var face = PickTowerFaceBuilder.Build(PickTowerExample.Create(), PickTowerViewKind.RightFace);
-
-            Assert.Equal("Torre 1: cara derecha · 20 frentes de 45\"", face.Title);
-            Assert.Equal("_CARA_DERECHA", face.BlockSuffix);
-            Assert.Equal(3, Of(face, PickTowerSchematicRole.Bed).Count());
-            Assert.Equal(60, Of(face, PickTowerSchematicRole.Pallet).Count());
-            var n4 = TextOf(face, "sin carril en esta cara");
-            Assert.Equal(245 + 30, n4.Position.Y, 6);
-            Assert.DoesNotContain(Of(face, PickTowerSchematicRole.Pallet), p => BoxOf(p).MinY >= 245 - Tolerance);
-        }
-
-        [Fact]
-        public void EveryPalletOfAFaceStaysInsideItsFrontAndClearOfThePosts()
-        {
-            foreach (var width in new[] { 45.0, 4.0, 1.0 })
+            foreach (var rack in new[] { Example() with { Construction = construction }, PickTowerTestKit.Full() with { Construction = construction, DrawPallets = true } })
             {
-                var section = PickTowerExample.Create() with { FrontWidth = width, Fronts = 7 };
-                var face = PickTowerFaceBuilder.Build(section, PickTowerViewKind.LeftFace);
-                var posts = Of(face, PickTowerSchematicRole.Post).Select(BoxOf).ToList();
-                foreach (var pallet in Of(face, PickTowerSchematicRole.Pallet).Select(BoxOf))
+                var plans = Plans(rack);
+                var views = PickTowerViews.KeysOf(rack).Select(key => PickTowerViews.Build(plans, key)).ToList();
+                foreach (var view in views)
                 {
-                    var front = Math.Floor((pallet.MinX + pallet.MaxX) / 2 / width);
-                    Assert.True(pallet.MinX > front * width - Tolerance && pallet.MaxX < (front + 1) * width + Tolerance, "front " + front + " at " + width);
-                    Assert.True(pallet.MaxX > pallet.MinX, "an empty pallet at " + width);
-                    Assert.DoesNotContain(posts, post => post.MinX < pallet.MaxX - Tolerance && pallet.MinX < post.MaxX - Tolerance);
+                    var pieces = view.Plan.Flatten().Instances;
+                    Assert.NotEmpty(pieces);
+                    // A block of the library for each piece, or a text or a dimension: the tower has no block of its own.
+                    Assert.All(pieces, piece => Assert.True(piece.Role is HeaderBlockRole.Annotation or HeaderBlockRole.Dimension || !string.IsNullOrWhiteSpace(piece.BlockName), view.Caption));
+                    Assert.DoesNotContain(pieces, piece => piece.BlockName != null && piece.BlockName.StartsWith("PICKING", StringComparison.OrdinalIgnoreCase));
+                    Assert.All(pieces, piece => Assert.True(piece.Insertion.X >= view.MinX && piece.Insertion.X <= view.MaxX && piece.Insertion.Y >= view.MinY && piece.Insertion.Y <= view.MaxY,
+                        view.Caption + " " + piece.Role + " " + piece.Insertion.X + "," + piece.Insertion.Y));
+                    // Two nested definitions of one view never share a name with different pieces by accident: each has its pieces and its places.
+                    Assert.All(view.Plan.Headers, group => Assert.True(group.Instances.Count > 0 && group.Placements.Count > 0));
                 }
 
-                // The posts stay inside the tower: the two ends do not stick out.
-                Assert.True(posts.Min(p => p.MinX) >= -Tolerance);
-                Assert.True(posts.Max(p => p.MaxX) <= section.Length + Tolerance);
+                Assert.Equal(views.Count, views.Select(view => view.BlockSuffix).Distinct().Count());
+
+                // Laid out from left to right with ten feet between two, the first one at the point.
+                var placed = PickTowerViews.Arrange(views);
+                Assert.Equal(0, placed[0].OffsetX);
+                for (var i = 1; i < placed.Count; i++)
+                    Assert.Equal(120, placed[i].OffsetX + placed[i].View.MinX - placed[i - 1].OffsetX - placed[i - 1].View.MaxX, 6);
             }
         }
 
-        [Fact]
-        public void AFaceRefusesASectionWithErrorsAndAViewThatIsNotAFace()
-        {
-            Assert.Throws<ArgumentException>(() => PickTowerFaceBuilder.Build(PickTowerExample.Create() with { Fronts = 0 }, PickTowerViewKind.LeftFace));
-            Assert.Throws<ArgumentOutOfRangeException>(() => PickTowerFaceBuilder.Build(PickTowerExample.Create(), PickTowerViewKind.Plan));
-        }
-
-        // ================================================================ the plans
+        // ------------------------------------------------------------------ the cut
 
         [Fact]
-        public void ThePlanOfTheFloorLevelHasACellPerPositionAndTheTunnelBetweenItsBlocks()
+        public void TheCutHasTheHeadersOnTheFloorAndTheOnesOnTheTunnelBeamOverIt()
         {
-            var example = PickTowerExample.Create();
-            var plan = PickTowerPlanBuilder.Build(example, 1);
+            var rack = Example();
+            var plans = Plans(rack);
 
-            Assert.Equal(PickTowerViewKind.Plan, plan.View);
-            Assert.Equal(1, plan.Level);
-            Assert.Equal("Planta del nivel 1", plan.Caption);
-            Assert.Equal("_PLANTA_N1", plan.BlockSuffix);
-            Assert.Equal("Torre 1: planta del nivel 1 (6\") · 160 posiciones", plan.Title);
+            // A plain front: six headers on the floor and two on the beam, at 107.6" and with the 216.4" that are left.
+            var plain = plans.Cut(false, false);
+            var floor = plain.Headers.Where(group => !group.Name.EndsWith("VIGA", StringComparison.Ordinal)).SelectMany(group => group.Placements).ToList();
+            var over = plain.Headers.Where(group => group.Name.EndsWith("VIGA", StringComparison.Ordinal)).SelectMany(group => group.Placements).ToList();
+            Assert.Equal((6, 2), (floor.Count, over.Count));
+            Assert.All(floor, placement => Assert.Equal(0, placement.InsertionY));
+            Assert.All(over, placement => Assert.Equal(107.6, placement.InsertionY, 6));
 
-            // The tower and the edges of its blocks.
-            var outline = Of(plan, PickTowerSchematicRole.Outline).ToList();
-            Assert.Equal(3, outline.Count);
-            Assert.Equal((0.0, 0.0, 684.0, 900.0), BoxOf(outline[0]));
-            Assert.Equal((196.0, 0.0, 196.0, 900.0), BoxOf(outline[1]));
-            Assert.Equal((488.0, 0.0, 488.0, 900.0), BoxOf(outline[2]));
+            double[] Posts(HeaderRunPlan plan) => plan.Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Post).Select(piece => Math.Round(Width(piece), 1)).Distinct().OrderBy(v => v).ToArray();
+            Assert.Equal(new[] { 216.4, 324.0 }, Posts(plain));
 
-            // Two lanes of four positions: their outline, three lines between positions and nineteen between fronts each.
-            var beds = Of(plan, PickTowerSchematicRole.Bed).Select(BoxOf).ToList();
-            Assert.Equal(new[] { (0.0, 0.0, 196.0, 900.0), (488.0, 0.0, 684.0, 900.0) }, beds);
-            var lines = Of(plan, PickTowerSchematicRole.Pallet).Select(BoxOf).ToList();
-            Assert.Equal(2 * (3 + 19), lines.Count);
-            Assert.Equal(new[] { 49.0, 98, 147 }, lines.Where(l => l.MaxX <= 196 && l.MinX == l.MaxX).Select(l => l.MinX).OrderBy(x => x));
-            Assert.Equal(new[] { 537.0, 586, 635 }, lines.Where(l => l.MinX >= 488 && l.MinX == l.MaxX).Select(l => l.MinX).OrderBy(x => x));
-            Assert.Equal(Enumerable.Range(1, 19).Select(j => j * 45.0), lines.Where(l => l.MinX == 0 && l.MinY == l.MaxY).Select(l => l.MinY).OrderBy(y => y));
+            // Inside a tunnel across of side B its three headers are raised too; the line at its end is not.
+            var across = plans.Cut(false, true);
+            Assert.Equal((3, 5), (across.Headers.Where(group => !group.Name.EndsWith("VIGA", StringComparison.Ordinal)).Sum(group => group.Placements.Count),
+                across.Headers.Where(group => group.Name.EndsWith("VIGA", StringComparison.Ordinal)).Sum(group => group.Placements.Count)));
 
-            TextOf(plan, "Túnel de picking");
-            TextOf(plan, "Largo 900\"");
-            TextOf(plan, "20 frentes de 45\"");
-            TextOf(plan, "Fondo total 684\"");
-            // Arrows above the plan, one per lane, one head each (Dinámico).
-            var arrows = Of(plan, PickTowerSchematicRole.Arrow).ToList();
-            Assert.Equal(4, arrows.Count);
-            Assert.All(arrows, a => Assert.True(BoxOf(a).MinY > 900));
+            // Nothing stands under the free height between the two sides.
+            var layout = plans.Layout;
+            Assert.DoesNotContain(Pieces(plans, Cut(1)).Where(PickTowerPlans.IsFramePiece), piece =>
+                piece.Insertion.X > layout.Modules[5].Start + 1 && piece.Insertion.X < layout.Modules[10].End - 1 && piece.Insertion.Y < rack.TunnelClear);
         }
 
         [Fact]
-        public void APlanAboveTheBeamDrawsTheLanesThatCrossTheTunnelAndPushBackPointsBothWays()
+        public void WithoutTunnelsEveryHeaderStandsOnTheFloor()
         {
-            var example = PickTowerExample.Create();
-
-            var second = PickTowerPlanBuilder.Build(example, 2);
-            Assert.Equal(new[] { (0.0, 0.0, 294.0, 900.0), (390.0, 0.0, 684.0, 900.0) }, Of(second, PickTowerSchematicRole.Bed).Select(BoxOf));
-            Assert.DoesNotContain(second.Texts, t => t.Text == "Túnel de picking" || t.Text == "Sobre el túnel");
-            Assert.Equal(2 + 4, Of(second, PickTowerSchematicRole.Arrow).Count());
-
-            var top = PickTowerPlanBuilder.Build(example, 4);
-            Assert.Equal(new[] { (0.0, 0.0, 637.0, 900.0) }, Of(top, PickTowerSchematicRole.Bed).Select(BoxOf));
-            Assert.Equal("Torre 1: planta del nivel 4 (245\") · 260 posiciones", top.Title);
-
-            // Above the beam with the lanes in their blocks: the level is over the tunnel.
-            var over = Tower(Level(6, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)),
-                Level(105, Lane(PickTowerLaneType.PushBack, 3), Lane(PickTowerLaneType.PushBack, 3)));
-            TextOf(PickTowerPlanBuilder.Build(over, 2), "Sobre el túnel");
+            var rack = Example() with { HasTunnel = false, CrossTunnels = Array.Empty<PickTowerCrossTunnel>(), TunnelClear = 0, TunnelBeam = 0, TunnelWidth = 0 };
+            var plan = Plans(rack).Cut(false, false);
+            Assert.Equal(6, plan.Headers.Sum(group => group.Placements.Count));
+            Assert.All(plan.Headers.SelectMany(group => group.Placements), placement => Assert.Equal(0, placement.InsertionY));
+            Assert.All(plan.Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Post), piece => Assert.Equal(324, Width(piece), 6));
         }
 
         [Fact]
-        public void APlanDrawsALinePerPositionAndPerFrontNotABoxPerPallet()
+        public void EachBedGoesFromItsFaceToItsPostWithItsPallets()
         {
-            var longest = PickTowerExample.Create() with { Fronts = 444 };
-            var plan = PickTowerPlanBuilder.Build(longest, 1);
+            var rack = Example();
+            var plans = Plans(rack);
+            var total = plans.Layout.TotalDepth;
 
-            Assert.DoesNotContain(Of(plan, PickTowerSchematicRole.Pallet), c => c.IsClosed);
-            Assert.Equal(2 * (3 + 443), Of(plan, PickTowerSchematicRole.Pallet).Count());
-        }
-
-        [Fact]
-        public void APlanRefusesALevelThatDoesNotExist()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => PickTowerPlanBuilder.Build(PickTowerExample.Create(), 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => PickTowerPlanBuilder.Build(PickTowerExample.Create(), 5));
-        }
-
-        // ================================================================ the table of positions
-
-        [Fact]
-        public void TheTableHasARowPerLevelAndSideThenPerTypeAndTheTotal()
-        {
-            var rows = PickTowerTableBuilder.Rows(PickTowerExample.Create());
-
-            Assert.Equal(new[] { "Nivel", "Elevación", "Lado", "Tipo", "Frentes", "Fondo", "Total" }, PickTowerTableBuilder.Heads);
-            Assert.Equal(10, rows.Count);
-            Assert.Equal(new[] { "N1", "6\"", "Izquierda", "Dinámico", "20", "4", "80" }, rows[0]);
-            Assert.Equal(new[] { "N1", "6\"", "Derecha", "Dinámico", "20", "4", "80" }, rows[1]);
-            Assert.Equal(new[] { "N2", "105\"", "Izquierda", "Push Back", "20", "6", "120" }, rows[2]);
-            Assert.Equal(new[] { "N4", "245\"", "Izquierda", "Dinámico", "20", "13", "260" }, rows[6]);
-            Assert.Equal(new[] { "Total", "", "", "Dinámico", "", "", "420" }, rows[7]);
-            Assert.Equal(new[] { "Total", "", "", "Push Back", "", "", "480" }, rows[8]);
-            Assert.Equal(new[] { "Total", "", "", "Toda la torre", "", "", "900" }, rows[9]);
-        }
-
-        [Fact]
-        public void ALevelWithNoLaneGetsOneRowThatSaysSoAndBigTotalsHaveTheirSeparator()
-        {
-            var tower = Tower(Level(6, Lane(PickTowerLaneType.Dynamic, 4), PickTowerLane.Empty), Level(105, PickTowerLane.Empty, PickTowerLane.Empty))
-                with { Fronts = 400 };
-            var rows = PickTowerTableBuilder.Rows(tower);
-
-            Assert.Equal(new[] { "N1", "6\"", "Izquierda", "Dinámico", "400", "4", "1,600" }, rows[0]);
-            Assert.Equal(new[] { "N2", "105\"", "—", "Sin carriles", "400", "0", "0" }, rows[1]);
-            Assert.Equal(new[] { "Total", "", "", "Toda la torre", "", "", "1,600" }, rows[rows.Count - 1]);
-        }
-
-        [Fact]
-        public void TheTableDrawsItsGridAndEachTextInsideItsCell()
-        {
-            var table = PickTowerTableBuilder.Build(PickTowerExample.Create());
-
-            Assert.Equal(PickTowerViewKind.Table, table.View);
-            Assert.Equal("Tabla de posiciones", table.Caption);
-            Assert.Equal("_POSICIONES", table.BlockSuffix);
-            Assert.Equal("Torre 1: posiciones por nivel · 900 posiciones", table.Title);
-
-            var lines = Of(table, PickTowerSchematicRole.Table).Select(BoxOf).ToList();
-            var rows = lines.Where(l => l.MinY == l.MaxY).ToList();
-            var columns = lines.Where(l => l.MinX == l.MaxX).ToList();
-            Assert.Equal(11 + 1, rows.Count);
-            Assert.Equal(7 + 1, columns.Count);
-            var height = 11 * PickTowerTableBuilder.RowHeight;
-            Assert.Equal(height, rows.Max(r => r.MaxY), 6);
-            Assert.Equal(0, rows.Min(r => r.MinY), 6);
-
-            // Review of Lote 2: each text fits its cell even when every character is a whole text height wide (txt.shx), with room on each
-            // side; the 0.8 of the other views would not catch a cell sized too tight.
-            var edges = columns.Select(c => c.MinX).OrderBy(x => x).ToList();
-            foreach (var text in table.Texts.Where(t => t.Text != table.Title))
+            (double From, double To) Span(PickTowerPlans of, PickTowerBedKey key)
             {
-                var width = text.Text.Length * text.Height * 1.0;
-                var cell = edges.Zip(edges.Skip(1), (a, b) => (a, b)).Single(c => c.a < text.Position.X && text.Position.X < c.b);
-                Assert.True(text.Position.X - width / 2 >= cell.a + 5.9 && text.Position.X + width / 2 <= cell.b - 5.9, text.Text);
-                Assert.InRange(text.Position.Y, 0, height);
+                var beams = of.BedOf(key).Lateral.Where(piece => piece.Role == HeaderBlockRole.Beam).Select(piece => piece.ConnectionAnchor.X).ToList();
+                return (beams.Min(), beams.Max());
             }
 
-            Assert.Equal(7 + 7 * 7 + 3 * 3, table.Texts.Count - 1);
-        }
+            var keys = plans.BedsAt(1, 1).ToList();
+            Assert.Equal(new[] { (PickTowerBedKind.PushBack, PickTowerSide.A, 8, 100.0, 9), (PickTowerBedKind.PushBack, PickTowerSide.B, 8, 100.0, 9) },
+                keys.Select(key => (key.Kind, key.LoadedAt, key.Modules, key.Elevation, key.Pallets)).ToArray());
+            Assert.InRange(Span(plans, keys[0]).From, -4, 4);
+            Assert.InRange(Span(plans, keys[0]).To, 338, 350);
+            Assert.InRange(Span(plans, keys[1]).From, total - 350, total - 338);
+            Assert.InRange(Span(plans, keys[1]).To, total - 4, total + 4);
 
-        // ================================================================ the sheet
+            // Side B is side A seen in a mirror.
+            var a = plans.BedOf(keys[0]).Pallets.Select(pallet => Math.Round(pallet.Insertion.X, 3)).OrderBy(x => x).ToArray();
+            Assert.Equal((9, 9), (a.Length, plans.BedOf(keys[1]).Pallets.Count));
 
-        [Fact]
-        public void TheSheetHasEveryViewInItsOrder()
-        {
-            var example = PickTowerExample.Create();
-            var views = PickTowerSheetBuilder.Views(example);
-
-            Assert.Equal(new[] { "Lateral (corte)", "Cara izquierda", "Cara derecha", "Planta del nivel 1", "Planta del nivel 2", "Planta del nivel 3",
-                "Planta del nivel 4", "Tabla de posiciones", "Piezas de la estructura" }, views.Select(v => v.Caption));
-            Assert.All(views, v => Assert.Same(example, v.Section));
-            Assert.Equal(views.Count, views.Select(v => v.BlockSuffix).Distinct().Count());
-            Assert.Equal(string.Empty, views[0].BlockSuffix);
-            Assert.All(views, v => Assert.All(v.Curves.SelectMany(c => c.Points), p => Assert.True(double.IsFinite(p.X) && double.IsFinite(p.Y))));
-        }
-
-        [Fact]
-        public void TheSheetLaysTheViewsOutFromLeftToRightWithoutOverlapping()
-        {
-            var sheet = PickTowerSheetBuilder.Build(PickTowerExample.Create(), PickTowerViewSet.All);
-
-            Assert.Equal(9, sheet.Views.Count);
-            Assert.Equal(0, sheet.Views[0].OffsetX);
-            Assert.Equal(900, sheet.Count.Total);
-            for (var i = 1; i < sheet.Views.Count; i++)
+            // «Cama corrida»: one bed, from face to face; its high end is where it is loaded.
+            var crossing = Assert.Single(plans.BedsAt(1, 3));
+            Assert.Equal((PickTowerBedKind.Dynamic, 16, 18), (crossing.Kind, crossing.Modules, plans.BedOf(crossing).Pallets.Count));
+            Assert.InRange(Span(plans, crossing).To - Span(plans, crossing).From, total - 8, total + 8);
+            double Rise(PickTowerBedKey key)
             {
-                var before = sheet.Views[i - 1];
-                var after = sheet.Views[i];
-                var gap = after.OffsetX + after.Schematic.Bounds().MinX - (before.OffsetX + before.Schematic.Bounds().MaxX);
-                Assert.Equal(PickTowerSheetBuilder.Gap, gap, 6);
+                var pallets = plans.BedOf(key).Pallets.OrderBy(pallet => pallet.Insertion.X).ToList();
+                return pallets[pallets.Count - 1].Insertion.Y - pallets[0].Insertion.Y;
             }
+
+            Assert.True(Rise(crossing) < -10, "loaded at A, it goes down towards B: " + Rise(crossing));
+            Assert.True(Rise(crossing with { LoadedAt = PickTowerSide.B }) > 10);
+            // A Push Back rises away from the face it is loaded at.
+            Assert.True(Rise(keys[0]) > 5 && Rise(keys[1]) < -5);
+
+            // Pallets on the floor are not a bed; a front of a tunnel keeps side A alone; an aisle has nothing.
+            Assert.Empty(plans.BedsAt(1, 0));
+            Assert.Empty(plans.BedsAt(7, 1));
+            Assert.Equal(10, Pieces(plans, Cut(1)).Count(piece => piece.Role == HeaderBlockRole.Pallet && Math.Abs(piece.Insertion.Y) < 1e-6));
+            Assert.Equal(5, Pieces(plans, Cut(9)).Count(piece => piece.Role == HeaderBlockRole.Pallet && Math.Abs(piece.Insertion.Y) < 1e-6));
+
+            // Without «Mostrar tarimas» there is none, and everything else is the same.
+            var without = Plans(rack with { DrawPallets = false });
+            Assert.DoesNotContain(Pieces(without, Cut(1)), piece => piece.Role == HeaderBlockRole.Pallet);
+            Assert.Equal(Pieces(plans, Cut(1)).Count(piece => piece.Role != HeaderBlockRole.Pallet), Pieces(without, Cut(1)).Count);
         }
 
         [Fact]
-        public void TheSheetTakesOnlyTheGroupsChosenAndTheFirstGoesAtThePoint()
+        public void TheDepthsOfAvanzadoMoveTheHeadersAndTheBedsFollow()
         {
-            var example = PickTowerExample.Create();
+            var rack = PickTowerEditing.WithModuleDepth(PickTowerEditing.WithModuleDepth(Example(), 0, 48, both: true), 5, 60, both: true);
+            var plans = Plans(rack);
+            var headers = plans.Cut(false, false).Headers.SelectMany(group => group.Placements)
+                .Select(placement => plans.Layout.Modules.Single(module => module.IsHeader && Math.Abs((placement.Mirrored ? module.End : module.Start) - placement.InsertionX) < 1).Index)
+                .OrderBy(index => index).ToArray();
+            Assert.Equal(new[] { 0, 2, 4, 6, 9, 11, 13, 15 }, headers);
 
-            var some = PickTowerSheetBuilder.Build(example, PickTowerViewSet.Faces | PickTowerViewSet.Table);
-            Assert.Equal(new[] { PickTowerViewKind.LeftFace, PickTowerViewKind.RightFace, PickTowerViewKind.Table }, some.Views.Select(v => v.Schematic.View));
-            Assert.Equal(0, some.Views[0].OffsetX);
+            // 48 + 40 × 4 + 60 + 48 + 49 = 365: the rear post of the Push Back of side A.
+            var bed = plans.BedOf(plans.BedsAt(1, 1).First());
+            Assert.InRange(bed.Lateral.Where(piece => piece.Role == HeaderBlockRole.Beam).Max(piece => piece.ConnectionAnchor.X), 357, 369);
 
-            Assert.Equal(new[] { 1, 2, 3, 4 }, PickTowerSheetBuilder.Build(example, PickTowerViewSet.Plans).Views.Select(v => v.Schematic.Level));
-            Assert.Empty(PickTowerSheetBuilder.Build(example, PickTowerViewSet.None).Views);
-            Assert.Equal(PickTowerViewSet.Faces, PickTowerSheetBuilder.SetOf(PickTowerViewKind.RightFace));
+            // The cut measures each piece and the real tunnel, 314".
+            var measures = Pieces(plans, Cut(1)).Where(piece => piece.Role == HeaderBlockRole.Dimension)
+                .Select(piece => Math.Round(Math.Abs(piece.ConnectionAnchor.X - piece.Insertion.X) + Math.Abs(piece.ConnectionAnchor.Y - piece.Insertion.Y), 1)).ToList();
+            Assert.Equal(new[] { 48, 40, 40, 40, 40, 60, 48, 49, 49, 48, 60, 40, 40, 40, 40, 48, 730, 314, 86.6, 324 }, measures);
+
+            // The BOM counts a header of 48" apart from the ones of 40".
+            var depths = PickTowerBom.Build(rack, PickTowerTestKit.Catalog).Components.Where(component => component.Category == BomBuilder.Cabecera)
+                .GroupBy(component => component.Description).ToDictionary(group => group.Key, group => group.Sum(component => component.Quantity));
+            Assert.Equal(280, depths.Values.Sum()); // 35 lines of 8 headers
+            Assert.True(depths.Count >= 3, string.Join(" / ", depths.Keys));
+        }
+
+        // ------------------------------------------------------------------ the front views and the plans
+
+        [Fact]
+        public void TheFrontViewOfASideShowsItsLinesAndWhatReachesIt()
+        {
+            var plans = Plans(Example());
+            Assert.Equal(35, plans.Lines.Count);
+
+            int Posts(PickTowerSide side, bool raised) => plans.Face(side).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post && (piece.Insertion.Y > 100) == raised);
+            Assert.Equal((35, 0), (Posts(PickTowerSide.A, false), Posts(PickTowerSide.A, true)));
+            Assert.Equal((27, 8), (Posts(PickTowerSide.B, false), Posts(PickTowerSide.B, true))); // four lines inside each tunnel across
+
+            // A pallet per bed that reaches that face: 32 fronts × 3 levels, and the 22 of the floor (17 on side B, whose tunnels take five).
+            int Pallets(PickTowerSide side) => plans.Face(side).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Pallet);
+            var floorB = Enumerable.Range(1, 34).Count(front => !PickTowerLayout.EffectiveBed(plans.Rack, front, 0, PickTowerSide.B).IsEmpty);
+            Assert.Equal((96 + 22, 96 + floorB), (Pallets(PickTowerSide.A), Pallets(PickTowerSide.B)));
+
+            // Two blank fronts together: the line between them is gone, in every view.
+            var blank = Plans(PickTowerEditing.WithUse(Example(), new[] { 4, 5 }, PickTowerFrontUse.Blank));
+            Assert.Equal(34, blank.Face(PickTowerSide.A).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post));
+            Assert.Equal(plans.PlanOf(1).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post) / 35 * 34, blank.PlanOf(1).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post));
         }
 
         [Fact]
-        public void TheSheetRefusesAViewOfAnotherSection()
+        public void ThePlanOfTheFloorLeavesOutWhatStandsOnATunnelBeam()
         {
-            var example = PickTowerExample.Create();
-            var foreign = PickTowerSchematicBuilder.Build(PickTowerExample.Create());
+            var plans = Plans(Example());
+            int Posts(int level) => plans.PlanOf(level).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post);
 
-            Assert.Throws<ArgumentException>(() => PickTowerSheetBuilder.Arrange(example, new[] { foreign }));
-            Assert.Throws<ArgumentException>(() => PickTowerSheetBuilder.Views(example with { Fronts = 0 }));
+            // Each line: eight headers of two posts and the loose one over the tunnel; on the floor, six headers, and three in the eight lines inside a tunnel.
+            Assert.Equal(35 * 17, Posts(1));
+            Assert.Equal(27 * 12 + 8 * 6, Posts(0));
+
+            // The beams of a level: the ones of its beds, in their fronts, none in an aisle.
+            var beams = plans.PlanOf(1).Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Beam).ToList();
+            Assert.NotEmpty(beams);
+            bool InFront(HeaderBlockInstance piece, int front) => piece.ConnectionAnchor.Y > plans.Lines[front - 1] + 6 && piece.ConnectionAnchor.Y < plans.Lines[front] - 6;
+            Assert.DoesNotContain(beams, piece => InFront(piece, 7));
+            Assert.DoesNotContain(plans.PlanOf(0).Flatten().Instances, piece => piece.Role == HeaderBlockRole.Beam); // pallets on the floor need none
         }
 
-        // ================================================================ review of Lote 2
+        // ------------------------------------------------------------------ the tables
 
         [Fact]
-        public void TheBlockNamesKeepTheSuffixOfTheViewWhenTheNameOfTheTowerIsCut()
+        public void ThePositionsAreCountedByLevelSideAndLoad()
         {
-            var longName = PickTowerExample.Create() with { Name = new string('x', 300) };
-            var sheet = PickTowerSheetBuilder.Build(longName, PickTowerViewSet.All);
-            var names = sheet.Views.Select(v => PickTowerBlockNames.Suggest(v.Schematic)).ToList();
-
-            foreach (var (view, name) in sheet.Views.Zip(names, (v, n) => (v, n)))
+            var groups = PickTowerPositions.Of(Example());
+            Assert.Equal(new[]
             {
-                Assert.EndsWith(view.Schematic.BlockSuffix, name, StringComparison.Ordinal);
-                Assert.Equal(PickTowerBlockNames.HeadLength + view.Schematic.BlockSuffix.Length, name.Length);
-                Assert.StartsWith(PickTowerBlockNames.Prefix + "xxx", name, StringComparison.Ordinal);
-                Assert.True(name.Length + "_999".Length <= 255, name);
-            }
+                "0 A Picking a piso 5×22", "0 B Picking a piso 5×16", "1 A Push Back 9×32", "1 B Push Back 9×32", "2 A Push Back 9×32", "2 B Push Back 9×32", "3 A hacia B Cama corrida 18×32",
+            }, groups.Select(group => group.Level + " " + group.Side + " " + group.What + " " + group.Pallets + "×" + group.Fronts).ToArray());
+            Assert.Equal(1918, PickTowerPositions.TotalOf(Example()));
 
-            Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-            Assert.Equal("RACKCAD_TORRE_Torre_1", PickTowerBlockNames.Suggest(PickTowerSchematicBuilder.Build(PickTowerExample.Create())));
-            Assert.Equal("RACKCAD_TORRE_Torre_N_1_CARA_IZQUIERDA",
-                PickTowerBlockNames.Suggest(PickTowerFaceBuilder.Build(PickTowerExample.Create() with { Name = "Torre Ñ 1" }, PickTowerViewKind.LeftFace)));
+            var rows = PickTowerPositions.Rows(Example());
+            Assert.Equal(new[] { "Nivel 3", "260\"", "A hacia B", "Cama corrida", "32", "18", "576" }, rows[6]);
+            Assert.Equal(new[] { "190", "1,152", "576", "1,918" }, rows.Skip(7).Select(row => row[6]).ToArray());
+            Assert.All(rows, row => Assert.Equal(PickTowerPositions.Heads.Count, row.Count));
+
+            // The table is its rows inside its lines.
+            var view = PickTowerViews.Build(Plans(Example()), new PickTowerViewKey(PickTowerViewKind.Positions, -1));
+            Assert.Equal((rows.Count + 2) + PickTowerPositions.Heads.Count + 1, view.Lines.Count);
+            Assert.Equal(1 + PickTowerPositions.Heads.Count + rows.Sum(row => row.Count(text => text.Length > 0)), view.Plan.LooseInstances.Count);
+            Assert.All(view.Lines, line => Assert.True(line.X1 >= view.MinX && line.X2 <= view.MaxX && Math.Max(line.Y1, line.Y2) <= view.MaxY));
         }
 
+        // ------------------------------------------------------------------ the BOM
+
+        private static int Count(BillOfMaterials bom, string category) => bom.Components.Where(component => component.Category == category).Sum(component => component.Quantity);
+
         [Fact]
-        public void TheViewsOfOneInsertionShareOneNumberWhenANameIsTaken()
+        public void TheBomCountsThePiecesOfTheWholeTower()
         {
-            var wanted = new[] { "T", "T_CARA_IZQUIERDA", "T_POSICIONES" };
+            var bom = PickTowerBom.Build(Example(), PickTowerTestKit.Catalog);
 
-            Assert.Equal(wanted, PickTowerBlockNames.Reserve(wanted, _ => false));
+            // 35 lines of 8 headers: on the floor the six of the sides, but the three of side B in the 8 lines inside a tunnel across.
+            var headers = bom.Components.Where(component => component.Category == BomBuilder.Cabecera).OrderByDescending(component => component.Quantity).ToList();
+            Assert.Equal(new[] { 186, 70, 24 }, headers.Select(header => header.Quantity).ToArray());
+            Assert.Equal(new[] { 324.0, 216.4, 216.4 }, headers.Select(header => Math.Round(header.Pieces.Where(piece => piece.Category == BomBuilder.Post).Max(piece => piece.Length), 1)).ToArray());
 
-            // Only the lateral of an earlier insertion is there: every view takes «_2», not just the lateral.
-            var drawing = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "t" };
-            Assert.Equal(new[] { "T_2", "T_CARA_IZQUIERDA_2", "T_POSICIONES_2" }, PickTowerBlockNames.Reserve(wanted, drawing.Contains));
+            var posts = bom.Components.Single(component => component.Category == SystemBomBuilder.DerivedPost);
+            Assert.Equal((35, 216.4), (posts.Quantity, Math.Round(posts.Length, 1))); // the one between the two separators over the tunnel
 
-            // «_2» is taken for one view only: all of them go to «_3».
-            drawing.Add("T_POSICIONES_2");
-            Assert.Equal(new[] { "T_3", "T_CARA_IZQUIERDA_3", "T_POSICIONES_3" }, PickTowerBlockNames.Reserve(wanted, drawing.Contains));
+            // 32 loaded fronts: two levels with a Push Back per side and one bed that crosses.
+            Assert.Equal((128 + 32, 128, 128), (Count(bom, SystemBomBuilder.Cama), Count(bom, PushBackBomBuilder.HighEndBeam), Count(bom, PushBackBomBuilder.RearTope)));
+            Assert.Equal(128 + 64, Count(bom, SystemBomBuilder.InOutBeam));
+            Assert.All(bom.Components, component => Assert.False(string.IsNullOrWhiteSpace(component.Description)));
+            Assert.DoesNotContain(bom.Components.SelectMany(component => component.Pieces), piece => piece.Category.Contains("arima", StringComparison.OrdinalIgnoreCase)); // pallets never are
 
-            Assert.Throws<ArgumentException>(() => PickTowerBlockNames.Reserve(new[] { "T", "t" }, _ => false));
+            // One line per different piece: nothing is listed twice.
+            Assert.Equal(bom.Components.Count, bom.Components.Select(component => (component.Category, component.ProfileId, component.Description, component.Length,
+                string.Join(";", component.Pieces.Select(piece => piece.Category + piece.ProfileId + piece.Length + "x" + piece.Quantity)))).Distinct().Count());
+
+            Assert.Throws<ArgumentException>(() => PickTowerBom.Build(Example() with { Height = 0 }, PickTowerTestKit.Catalog));
+            Assert.Throws<ArgumentNullException>(() => PickTowerBom.Build(null, PickTowerTestKit.Catalog));
         }
 
-        [Fact]
-        public void TheLargestTowerTheRulesAllowDrawsFiniteViewsInPlace()
+        [Theory]
+        [InlineData(FrameConstruction.StructuralBolted)]
+        [InlineData(FrameConstruction.Formed)]
+        public void TheStructureOfTheBomIsWhatTheCutsDraw(FrameConstruction construction)
         {
-            // 444 fronts of 45" (19,980" long), 20 levels: the floor one in the blocks, the rest over the beam, as deep as the tower allows.
-            var levels = new List<PickTowerLevel> { Level(6, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)) };
-            for (var i = 1; i < PickTowerRules.MaxLevels; i++)
-                levels.Add(i % 2 == 0
-                    ? Level(105 + (i - 1) * 70, Lane(PickTowerLaneType.Dynamic, 13), PickTowerLane.Empty)
-                    : Level(105 + (i - 1) * 70, Lane(PickTowerLaneType.PushBack, 6), Lane(PickTowerLaneType.PushBack, 6)));
-            var section = Tower(levels.ToArray()) with { Fronts = 444 };
-            Assert.Empty(Errors(section));
-
-            var sheet = PickTowerSheetBuilder.Build(section, PickTowerViewSet.All);
-            Assert.Equal(1 + 2 + PickTowerRules.MaxLevels + 2, sheet.Views.Count);
-            foreach (var view in sheet.Views)
+            var plans = Plans(Example() with { Construction = construction });
+            var drawn = new Dictionary<HeaderBlockRole, int>();
+            for (var line = 0; line < plans.Lines.Count; line++)
             {
-                var (minX, minY, maxX, maxY) = view.Schematic.Bounds();
-                foreach (var value in new[] { minX, minY, maxX, maxY, view.OffsetX }) Assert.True(double.IsFinite(value), view.Schematic.Caption);
-                Assert.InRange(maxY - minY, 0, section.Length + 200);
-                Assert.True(view.Schematic.Curves.All(c => c.Points.All(p => double.IsFinite(p.X) && double.IsFinite(p.Y))), view.Schematic.Caption);
-                Assert.True(view.Schematic.Texts.All(t => double.IsFinite(t.Position.X) && double.IsFinite(t.Position.Y) && t.Height > 0), view.Schematic.Caption);
+                var cut = plans.Cut(PickTowerLayout.IsLineRaised(plans.Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(plans.Rack, line, PickTowerSide.B));
+                foreach (var piece in cut.LooseInstances) drawn[piece.Role] = drawn.TryGetValue(piece.Role, out var known) ? known + 1 : 1;
             }
 
-            // The plan of a level over the beam is as long as the tower: its outline from 0 to the length.
-            var plan = sheet.Views.Single(v => v.Schematic.View == PickTowerViewKind.Plan && v.Schematic.Level == 2).Schematic;
-            Assert.Equal(section.Length, Of(plan, PickTowerSchematicRole.Outline).Max(c => BoxOf(c).MaxY), 6);
-            var names = sheet.Views.Select(v => PickTowerBlockNames.Suggest(v.Schematic)).ToList();
-            Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            var bom = PickTowerBom.Build(plans);
+            Assert.Equal(drawn[HeaderBlockRole.Separator], Count(bom, SystemBomBuilder.Separator));
+            Assert.Equal(drawn[HeaderBlockRole.Post], Count(bom, SystemBomBuilder.DerivedPost));
+            Assert.Equal(280, Count(bom, BomBuilder.Cabecera));
         }
     }
 }

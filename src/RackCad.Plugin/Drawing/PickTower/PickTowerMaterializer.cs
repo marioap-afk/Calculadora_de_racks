@@ -5,6 +5,7 @@ using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
+using RackCad.Application.Drawing;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Shared;
@@ -14,69 +15,40 @@ using RackCad.Plugin.Systems.Shared;
 namespace RackCad.Plugin.Drawing.PickTower
 {
     /// <summary>
-    /// I-79 (Lote 1): turns one view of a tower into ONE block definition: a polyline per curve and a text per text of the schematic, the
-    /// very object the page previewed; it computes no geometry. Structure (floor, posts, beam, beds, pallets, outlines) on layer 0 «por
-    /// bloque», as the section of «Perfil estructural», so the reference decides colour, linetype and lineweight; the arrows, the dimension
-    /// lines, the lines of the table (Lote 2) and the texts on <c>RACKCAD_ANOTACIONES</c> (decision D-08). Since Lote 4 (ADR-0073) the insertion
-    /// writes the envelope of the tower on each definition (<see cref="PickTowerInsertService"/>); this class draws, it stores nothing.
-    /// The name of the block comes from <see cref="PickTowerBlockNames"/>: the one of the tower plus the suffix of its view, and one number
-    /// shared by every view of the insertion when a name is taken.
+    /// I-79 (Lote 7, ADR-0076): turns one view of a tower into ONE block, with the drawer every other rack uses
+    /// (<see cref="LateralHeaderDrawer"/>): the blocks of the library, the texts and the dimensions come from the plan of the view; only the
+    /// lines of a table are added here. It computes no geometry.
     /// </summary>
     internal static class PickTowerMaterializer
     {
-        /// <summary>The names of the blocks of every view of the sheet, free in the drawing and sharing one number (review of Lote 2).</summary>
-        internal static IReadOnlyList<string> ReserveNames(Database database, Transaction transaction, PickTowerSheet sheet)
+        /// <summary>The names of the blocks of every view, free in the drawing and sharing one number (review of Lote 2).</summary>
+        internal static IReadOnlyList<string> ReserveNames(Database database, Transaction transaction, string towerName, IEnumerable<PickTowerView> views)
         {
             var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
-            var suggested = sheet.ViewsOrEmpty.Select(view => PickTowerBlockNames.Suggest(view.Schematic)).ToArray();
-            return PickTowerBlockNames.Reserve(suggested, blockTable.Has);
+            return PickTowerBlockNames.Reserve(views.Select(view => PickTowerBlockNames.Suggest(towerName, view)).ToArray(), blockTable.Has);
         }
 
-        internal static ObjectId CreateBlockDefinition(Database database, Transaction transaction, PickTowerSchematic schematic, string blockName)
+        internal static LateralHeaderBlockResult CreateBlock(Database database, Transaction transaction, PickTowerView view, string blockName)
         {
-            if (schematic == null) throw new ArgumentNullException(nameof(schematic));
-            if (string.IsNullOrWhiteSpace(blockName)) throw new ArgumentException("Falta el nombre del bloque.", nameof(blockName));
-
-            var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForWrite);
-            var definition = new BlockTableRecord { Name = blockName, Origin = Point3d.Origin };
-            var definitionId = blockTable.Add(definition);
-            transaction.AddNewlyCreatedDBObject(definition, true);
-            DrawInto(database, transaction, blockTable, definition, schematic);
-            return definitionId;
+            var result = new LateralHeaderDrawer().CreateSystemBlock(database, transaction, view.Plan, blockName);
+            AppendLines(database, transaction, result.DefinitionId, view);
+            return result;
         }
 
         /// <summary>
-        /// Lote 5 (decision D-38): redefines the block of a view IN PLACE with a new schematic: its entities are erased and the view is drawn
-        /// again inside the caller's transaction, so every reference keeps its place and changes on the regen. The blocks of the pieces it
-        /// referenced stay in the drawing (never redefined, D-18). Each reference recomputes its graphics and extents: a view that grew is
-        /// selectable over its new part (the defect the header drawer and Cantilever document).
+        /// Lote 5 (decision D-38): redefines the block of a view IN PLACE: every reference keeps its place and changes on the regen. The nested
+        /// blocks the new view no longer uses come back in <paramref name="stale"/>, to be purged after the commit.
         /// </summary>
-        internal static void RedefineBlock(Database database, Transaction transaction, ObjectId blockId, PickTowerSchematic schematic)
+        internal static LateralHeaderDrawOutcome RedefineBlock(Database database, Transaction transaction, ObjectId blockId, PickTowerView view,
+            out IReadOnlyCollection<ObjectId> stale)
         {
-            if (schematic == null) throw new ArgumentNullException(nameof(schematic));
-
-            var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForWrite);
-            var definition = (BlockTableRecord)transaction.GetObject(blockId, OpenMode.ForWrite);
-            foreach (ObjectId entityId in definition)
-            {
-                var entity = (Entity)transaction.GetObject(entityId, OpenMode.ForWrite);
-                entity.Erase();
-            }
-
-            DrawInto(database, transaction, blockTable, definition, schematic);
-
-            foreach (ObjectId referenceId in definition.GetBlockReferenceIds(directOnly: true, forceValidity: true))
-            {
-                var reference = (BlockReference)transaction.GetObject(referenceId, OpenMode.ForWrite);
-                // Opening for write records no undo; this no-op assignment does, so U and REDO repaint every reference of the redefined
-                // block (F4-S2-03, review of Lote 5).
-                reference.Position = reference.Position;
-                reference.RecordGraphicsModified(true);
-            }
+            var outcome = new LateralHeaderDrawer().RedefineSystemBlock(database, transaction, blockId, view.Plan, out stale);
+            AppendLines(database, transaction, blockId, view);
+            return outcome;
         }
 
         /// <summary>
-        /// Lote 5 (D-38): a view the new section lacks (the plan of a level gone): every reference of its block and the block itself are erased,
+        /// Lote 5 (D-38): a view the new tower lacks (the plan of a level gone): every reference of its block and the block itself are erased,
         /// so the drawing keeps no view of the tower with the old design (the views of a rack are found by the data of their blocks).
         /// </summary>
         internal static void EraseView(Transaction transaction, ObjectId blockId)
@@ -91,110 +63,24 @@ namespace RackCad.Plugin.Drawing.PickTower
             definition.Erase();
         }
 
-        // The curves, the texts and the pieces of a view, inside its definition (a new one, or one whose entities were just erased).
-        private static void DrawInto(Database database, Transaction transaction, BlockTable blockTable, BlockTableRecord definition, PickTowerSchematic schematic)
+        // The lines of a table, on the layer of its texts; the layer decides how they look.
+        private static void AppendLines(Database database, Transaction transaction, ObjectId definitionId, PickTowerView view)
         {
-            var annotationLayerId = LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2); // yellow
-
-            foreach (var curve in schematic.Curves) AppendCurve(definition, transaction, curve, annotationLayerId);
-
-            foreach (var text in schematic.Texts)
+            if (view.Lines.Count == 0) return;
+            var layerId = LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2); // yellow
+            var definition = (BlockTableRecord)transaction.GetObject(definitionId, OpenMode.ForWrite);
+            foreach (var line in view.Lines)
             {
-                var anchor = new Point3d(text.Position.X, text.Position.Y, 0.0);
-                var label = new DBText
+                var entity = new Line(new Point3d(line.X1, line.Y1, 0.0), new Point3d(line.X2, line.Y2, 0.0))
                 {
-                    Height = text.Height > 0 ? text.Height : PickTowerSchematicBuilder.TextHeight,
-                    TextString = text.Text ?? string.Empty,
-                    LayerId = annotationLayerId,
+                    LayerId = layerId,
                     ColorIndex = 256,
                     Linetype = "ByLayer",
-                    HorizontalMode = text.Align == PickTowerTextAlign.Left ? TextHorizontalMode.TextLeft
-                        : text.Align == PickTowerTextAlign.Right ? TextHorizontalMode.TextRight
-                        : TextHorizontalMode.TextCenter,
-                    VerticalMode = TextVerticalMode.TextVerticalMid,
-                    Position = anchor,
-                    AlignmentPoint = anchor,
+                    LineWeight = LineWeight.ByLayer,
                 };
-                definition.AppendEntity(label);
-                transaction.AddNewlyCreatedDBObject(label, true);
-                label.AdjustAlignment(database); // the drawn position follows the alignment modes
+                definition.AppendEntity(entity);
+                transaction.AddNewlyCreatedDBObject(entity, true);
             }
-
-            // Lote 3 (decision D-18): each piece of the structure, a reference to the block of its name at its corner: the block of the drawing
-            // or of the library when there is one, else the provisional one, created once. On layer 0 «por bloque», as the structure. A mirrored
-            // piece (the right block, D-23) goes at the lower RIGHT corner of its box with an X scale of -1, as the lateral of the headers does.
-            foreach (var piece in schematic.PiecesOrEmpty)
-            {
-                var pieceId = EnsurePieceDefinition(transaction, blockTable, piece);
-                var reference = new BlockReference(new Point3d(piece.Mirrored ? piece.Corner.X + piece.Width : piece.Corner.X, piece.Corner.Y, 0.0), pieceId)
-                {
-                    ScaleFactors = piece.Mirrored ? new Scale3d(-1.0, 1.0, 1.0) : new Scale3d(1.0),
-                    Layer = "0",
-                    ColorIndex = 0,
-                    Linetype = "ByBlock",
-                    LineWeight = LineWeight.ByBlock,
-                };
-                definition.AppendEntity(reference);
-                transaction.AddNewlyCreatedDBObject(reference, true);
-            }
-        }
-
-        /// <summary>
-        /// Lote 3 (decision D-18): the block of a piece. A block of that name that the drawing has (drawn by the Owner, imported from the library
-        /// or created by an earlier insertion) is used as it is and NEVER redefined; when there is none, it is created with the provisional
-        /// geometry of <see cref="PickTowerProvisionalBlocks"/>, on layer 0 «por bloque».
-        /// </summary>
-        internal static ObjectId EnsurePieceDefinition(Transaction transaction, BlockTable blockTable, PickTowerPiece piece)
-        {
-            var name = piece.BlockName;
-            if (blockTable.Has(name))
-            {
-                var existing = blockTable[name];
-                if (!existing.IsErased) return existing;
-            }
-
-            var definition = new BlockTableRecord { Name = name, Origin = Point3d.Origin };
-            var definitionId = blockTable.Add(definition);
-            transaction.AddNewlyCreatedDBObject(definition, true);
-            foreach (var curve in PickTowerProvisionalBlocks.CurvesOf(piece.Kind, piece.Width, piece.Height))
-                AppendCurve(definition, transaction, curve, ObjectId.Null);
-            return definitionId;
-        }
-
-        /// <summary>The names of the blocks of the pieces of every view of the sheet, once each.</summary>
-        internal static IReadOnlyList<string> PieceBlockNames(PickTowerSheet sheet) =>
-            PieceBlockNames(sheet.ViewsOrEmpty.Select(view => view.Schematic));
-
-        /// <summary>Lote 5: the same, for the views «Actualizar» redraws.</summary>
-        internal static IReadOnlyList<string> PieceBlockNames(IEnumerable<PickTowerSchematic> views) =>
-            views.Where(view => view != null).SelectMany(view => view.PiecesOrEmpty).Select(piece => piece.BlockName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-
-        // One polyline of a curve: the structure on layer 0 «por bloque», so the reference decides how it looks; the annotation on its layer.
-        private static void AppendCurve(BlockTableRecord definition, Transaction transaction, PickTowerCurve curve, ObjectId annotationLayerId)
-        {
-            var polyline = new Polyline(curve.Points.Count);
-            for (var i = 0; i < curve.Points.Count; i++)
-                polyline.AddVertexAt(i, new Point2d(curve.Points[i].X, curve.Points[i].Y), 0.0, 0.0, 0.0);
-            polyline.Closed = curve.IsClosed;
-            if (IsAnnotation(curve.Role) && !annotationLayerId.IsNull)
-            {
-                // The annotation layer decides how they look, whatever the current color or linetype of the drawing.
-                polyline.LayerId = annotationLayerId;
-                polyline.ColorIndex = 256;
-                polyline.Linetype = "ByLayer";
-                polyline.LineWeight = LineWeight.ByLayer;
-            }
-            else
-            {
-                // Layer 0 set explicitly: a new entity is born on the current layer.
-                polyline.Layer = "0";
-                polyline.ColorIndex = 0;
-                polyline.Linetype = "ByBlock";
-                polyline.LineWeight = LineWeight.ByBlock;
-            }
-
-            definition.AppendEntity(polyline);
-            transaction.AddNewlyCreatedDBObject(polyline, true);
         }
 
         internal static ObjectId InsertReference(Database database, Transaction transaction, ObjectId definitionId, Point3d insertion)
@@ -206,16 +92,25 @@ namespace RackCad.Plugin.Drawing.PickTower
             return reference.ObjectId;
         }
 
-        /// <summary>The arrows, the dimension lines and the lines of the table are annotation; the rest is structure.</summary>
-        internal static bool IsAnnotation(PickTowerSchematicRole role) =>
-            role == PickTowerSchematicRole.Arrow || role == PickTowerSchematicRole.Dimension || role == PickTowerSchematicRole.Table;
+        /// <summary>The blocks of every view come into the drawing from the library in one import.</summary>
+        internal static int EnsureBlocks(Database database, IEnumerable<PickTowerView> views) =>
+            BlockLibraryImporter.EnsureForPlan(database, new HeaderRunPlan(
+                views.SelectMany(view => view.Plan.Headers).ToList(), views.SelectMany(view => view.Plan.LooseInstances).ToList()));
+
+        /// <summary>The pieces that have no block in the drawing nor in the library, said once each; null when none is missing.</summary>
+        internal static string MissingText(RackCad.Application.Catalogs.RackCatalog catalog, IEnumerable<LateralHeaderDrawOutcome> outcomes)
+        {
+            var names = outcomes.SelectMany(outcome => LateralHeaderDrawService.DescribeMissing(catalog, outcome) ?? Array.Empty<string>())
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            return names.Count == 0 ? null : "Faltan bloques en la biblioteca y sus piezas no se dibujaron: " + string.Join(", ", names) + ".";
+        }
     }
 
     /// <summary>I-79 (Lote 1): what an insertion did: placed or not, its blocks (one per view), its failure, whether the failure came after the commit.</summary>
     internal sealed class PickTowerInsertOutcome
     {
         private PickTowerInsertOutcome(bool success, bool placed, IReadOnlyList<string> blockNames, string errorMessage, int libraryBlocks = 0,
-            string rackName = null)
+            string rackName = null, string missing = null)
         {
             RackName = rackName;
             LibraryBlocks = libraryBlocks;
@@ -223,6 +118,7 @@ namespace RackCad.Plugin.Drawing.PickTower
             Placed = placed;
             BlockNames = blockNames ?? Array.Empty<string>();
             ErrorMessage = errorMessage;
+            Missing = missing;
         }
 
         /// <summary>False only when something failed; a cancelled point is a SUCCESS that placed nothing.</summary>
@@ -234,14 +130,17 @@ namespace RackCad.Plugin.Drawing.PickTower
 
         public string ErrorMessage { get; }
 
-        /// <summary>Lote 3: the blocks of pieces the library copied into the drawing before a failure that left no view.</summary>
+        /// <summary>The blocks of pieces the library copied into the drawing before a failure that left no view.</summary>
         public int LibraryBlocks { get; }
 
         /// <summary>Lote 4: the name the tower was saved with, once the views reached the drawing; null otherwise.</summary>
         public string RackName { get; }
 
-        internal static PickTowerInsertOutcome Inserted(IReadOnlyList<string> blockNames, string rackName) =>
-            new PickTowerInsertOutcome(true, true, blockNames, null, 0, rackName);
+        /// <summary>Lote 7: what the drawing lacks because the library has no block for it; null when nothing is missing.</summary>
+        public string Missing { get; }
+
+        internal static PickTowerInsertOutcome Inserted(IReadOnlyList<string> blockNames, string rackName, string missing) =>
+            new PickTowerInsertOutcome(true, true, blockNames, null, 0, rackName, missing);
 
         internal static PickTowerInsertOutcome Cancelled() => new PickTowerInsertOutcome(true, false, null, null);
 
@@ -253,17 +152,17 @@ namespace RackCad.Plugin.Drawing.PickTower
     }
 
     /// <summary>
-    /// I-79 (Lote 1): asks the insertion point FIRST (a cancelled point creates nothing) and then draws there every view of the sheet (Lote 2),
-    /// each one its definition and its reference, the first at the point and the next ones to its right as the sheet says: all in ONE
-    /// transaction, so one «U» undoes them all, and one regen; the model is the insertion of «Perfil estructural». Lote 4 (ADR-0073): the tower
-    /// is a rack: its name (the one of the page, or the automatic «Torre N», decision D-27) is resolved before the lock, the sheet is laid out
-    /// again with it, and every definition gets the envelope of the tower (one new identity for the insertion) in the same transaction.
+    /// I-79 (Lote 1): asks the insertion point FIRST (a cancelled point creates nothing) and then draws there every view chosen, each one its
+    /// definition and its reference, the first at the point and the next ones to its right: all in ONE transaction, so one «U» undoes them all,
+    /// and one regen. Lote 4 (ADR-0073): the tower is a rack: its name (the one of the page, or the automatic «Torre N», decision D-27) is
+    /// resolved before the lock, the views are built with it, and every definition gets the envelope of the tower (one new identity for the
+    /// insertion) in the same transaction.
     /// </summary>
     internal static class PickTowerInsertService
     {
-        internal static PickTowerInsertOutcome Insert(Document document, PickTowerSheet sheet)
+        internal static PickTowerInsertOutcome Insert(Document document, PickTowerInsertRequest request)
         {
-            var point = document.Editor.GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(sheet)) { AllowNone = false });
+            var point = document.Editor.GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(request)) { AllowNone = false });
             if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();
 
             var blockNames = new List<string>();
@@ -272,30 +171,35 @@ namespace RackCad.Plugin.Drawing.PickTower
             string rackName = null;
             try
             {
-                // Lote 4 (D-27): the name of the rack, read from the envelopes of the drawing (a read of its own); the views are laid out again
-                // with it, so their titles and blocks say it. Before the lock and the import: a failure here leaves the drawing as it was.
-                rackName = RackNewRackName.Resolve(document, RackSystemKind.PickTower, sheet.Section.Name?.Trim());
-                sheet = PickTowerSheetBuilder.Named(sheet, rackName);
+                // Lote 4 (D-27): the name of the rack, read from the envelopes of the drawing (a read of its own), so the titles and the blocks
+                // say it. Before the lock and the import: a failure here leaves the drawing as it was.
+                rackName = RackNewRackName.Resolve(document, RackSystemKind.PickTower, request.Rack.Name?.Trim());
+                var rack = request.Rack with { Name = rackName };
                 var rackId = Guid.NewGuid().ToString();
-                var designJson = PickTowerDesign.JsonOf(sheet.Section);
+                var designJson = PickTowerDesign.JsonOf(rack);
+                var catalog = LateralHeaderDrawService.LoadCatalog();
+                var plans = new PickTowerPlans(rack, catalog);
+                var placed = PickTowerViews.Arrange(PickTowerViews.KeysOf(rack, request.Views).Select(key => PickTowerViews.Build(plans, key)));
+                var views = placed.Select(one => one.View).ToList();
+                var outcomes = new List<LateralHeaderDrawOutcome>();
 
                 using (document.LockDocument())
                 {
-                    // Lote 3: the blocks of the pieces that the drawing lacks and the library has come in first, outside the transaction, as
-                    // every import of RackCad; the ones neither has are created provisional inside it. Best effort: a library missing or
-                    // locked leaves them to the provisional ones.
-                    imported = BlockLibraryImporter.EnsureBlocks(document.Database, PickTowerMaterializer.PieceBlockNames(sheet));
+                    // The blocks the drawing lacks and the library has come in first, outside the transaction, as every import of RackCad.
+                    imported = PickTowerMaterializer.EnsureBlocks(document.Database, views);
 
+                    // A piece equal to one of another view is a copy of it: the dynamic blocks are evaluated once, not hundreds of times.
+                    using (RackUpdateAllScope.ReusePieces())
                     using (var transaction = document.Database.TransactionManager.StartTransaction())
                     {
-                        var views = sheet.ViewsOrEmpty;
-                        var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, sheet);
-                        for (var i = 0; i < views.Count; i++)
+                        var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, rackName, views);
+                        for (var i = 0; i < placed.Count; i++)
                         {
-                            var definitionId = PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, views[i].Schematic, names[i]);
-                            RackBlockData.Write(transaction, definitionId, PickTowerDesign.PayloadOf(designJson, rackId, rackName, views[i].Schematic));
-                            PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value + new Vector3d(views[i].OffsetX, 0.0, 0.0));
-                            blockNames.Add(names[i]);
+                            var block = PickTowerMaterializer.CreateBlock(document.Database, transaction, views[i], names[i]);
+                            RackBlockData.Write(transaction, block.DefinitionId, PickTowerDesign.PayloadOf(designJson, rackId, rackName, views[i].Key));
+                            PickTowerMaterializer.InsertReference(document.Database, transaction, block.DefinitionId, point.Value + new Vector3d(placed[i].OffsetX, 0.0, 0.0));
+                            blockNames.Add(block.BlockName);
+                            outcomes.Add(block.Outcome);
                         }
 
                         transaction.Commit();
@@ -305,7 +209,7 @@ namespace RackCad.Plugin.Drawing.PickTower
                     SystemBlockWriter.ApplyRegen(document, regen: true);
                 }
 
-                return PickTowerInsertOutcome.Inserted(blockNames, rackName);
+                return PickTowerInsertOutcome.Inserted(blockNames, rackName, PickTowerMaterializer.MissingText(catalog, outcomes));
             }
             catch (System.Exception ex)
             {

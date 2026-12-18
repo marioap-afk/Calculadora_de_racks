@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using RackCad.Domain.Systems.PickTower;
 
 namespace RackCad.Application.Systems.PickTower
 {
@@ -67,18 +66,6 @@ namespace RackCad.Application.Systems.PickTower
         /// </summary>
         public static bool TryParseCount(string text, out int value) =>
             int.TryParse((text ?? string.Empty).Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
-
-        /// <summary>The name of a type of lane, as the page and the drawing say it.</summary>
-        public static string LaneTypeText(PickTowerLaneType type)
-        {
-            switch (type)
-            {
-                case PickTowerLaneType.Dynamic: return "Dinámico";
-                case PickTowerLaneType.PushBack: return "Push Back";
-                case PickTowerLaneType.PickCell: return "Célula de picking";
-                default: return "Sin carril";
-            }
-        }
 
         private static bool TryParseDecimal(string text, out double value)
         {

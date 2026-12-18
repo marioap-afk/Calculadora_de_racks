@@ -32,6 +32,7 @@ namespace RackCad.Plugin.Systems.Shared
         private static readonly HashSet<ObjectId> Purge = new HashSet<ObjectId>();
         private static readonly Dictionary<string, ObjectId> ConfiguredPieces = new Dictionary<string, ObjectId>(StringComparer.Ordinal);
         private static Dictionary<string, List<ObjectId>> _viewsByRack;
+        private static bool _reusingPieces;
 
         /// <summary>The outer transaction of «Actualizar todo» is open.</summary>
         internal static bool IsActive { get; private set; }
@@ -84,16 +85,47 @@ namespace RackCad.Plugin.Systems.Shared
             return _viewsByRack.TryGetValue(rackId, out var found) ? found : null;
         }
 
+        /// <summary>
+        /// I-79 (Lote 7): the drawer reuses its configured pieces, inside «Actualizar todo» or inside <see cref="ReusePieces"/>.
+        /// </summary>
+        internal static bool RemembersPieces => IsActive || _reusingPieces;
+
+        /// <summary>
+        /// I-79 (Lote 7): one insertion or update that draws many views in ONE transaction (a picking tower: a dozen views, hundreds of equal
+        /// rollers and beams) reuses its configured pieces as «Actualizar todo» does, and nothing else of this scope: the library, the purge
+        /// and the regen work as always. It ends when it is disposed, after that transaction.
+        /// </summary>
+        internal static IDisposable ReusePieces() => new PieceReuse();
+
+        private sealed class PieceReuse : IDisposable
+        {
+            private readonly bool _outer = RemembersPieces; // already inside one: it stays as it was
+
+            internal PieceReuse()
+            {
+                if (_outer) return;
+                ConfiguredPieces.Clear();
+                _reusingPieces = true;
+            }
+
+            public void Dispose()
+            {
+                if (_outer) return;
+                _reusingPieces = false;
+                ConfiguredPieces.Clear();
+            }
+        }
+
         /// <summary>A piece of this pass that is already configured with <paramref name="key"/> (<c>ConfiguredPieceKey</c>).</summary>
         internal static bool TryGetConfigured(string key, out ObjectId pieceId)
         {
             pieceId = ObjectId.Null;
-            return IsActive && key != null && ConfiguredPieces.TryGetValue(key, out pieceId) && !pieceId.IsNull && !pieceId.IsErased;
+            return RemembersPieces && key != null && ConfiguredPieces.TryGetValue(key, out pieceId) && !pieceId.IsNull && !pieceId.IsErased;
         }
 
         internal static void RememberConfigured(string key, ObjectId pieceId)
         {
-            if (IsActive && key != null) ConfiguredPieces[key] = pieceId;
+            if (RemembersPieces && key != null) ConfiguredPieces[key] = pieceId;
         }
 
         /// <summary>The write of the next draft starts: its own observations start empty.</summary>

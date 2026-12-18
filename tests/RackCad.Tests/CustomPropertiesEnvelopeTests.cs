@@ -708,7 +708,7 @@ namespace RackCad.Tests
             // las nueve de antes, la composicion del nombre logico de I-55 G16, el PREPARE puro de I-64 F4-T4A1 y la fuente editada de la vista
             // nueva de I-64 A-14 (B-1); y la envoltura de cada vista de la torre de picking de I-79 Lote 4 (ADR-0073)
             Assert.Equal(13, calls.Count);
-            Assert.Single(calls, call => call.Path == "src/RackCad.Application/Systems/PickTower/PickTowerSaved.cs"
+            Assert.Single(calls, call => call.Path == "src/RackCad.Application/Systems/PickTower/PickTowerDesign.cs"
                                          && call.Member == "PayloadOf" && call.FirstArgument == "source");
             Assert.Single(calls, call => call.Path == "src/RackCad.Application/Views/Preparation/RackInsertedViewSource.cs"
                                          && call.Member == "Edited" && call.FirstArgument == "source");

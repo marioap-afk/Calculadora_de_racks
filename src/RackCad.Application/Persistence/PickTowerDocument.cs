@@ -3,167 +3,260 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
 
 namespace RackCad.Application.Persistence
 {
     /// <summary>
-    /// I-79 (Lote 4, ADR-0073, decision D-25): the versioned persistence DTO of a picking TOWER, in the slot <c>PickTower</c> of the design
-    /// wrapper. It keeps the INTENTION, the cross-section the page describes; the views, the structure and the BOM are computed from it and
-    /// never stored.
+    /// I-79 (Lote 4, ADR-0073; schema 2.0 since Lote 7, ADR-0076): the versioned persistence DTO of a picking TOWER, in the slot
+    /// <c>PickTower</c> of the design wrapper. It keeps the INTENTION, what the page describes; the views, the structure and the BOM are computed
+    /// from it and never stored.
     ///
-    /// <para><b>A mirror, field by field.</b> The cross-section is made of immutable positional records, so the document copies each field
-    /// under a name of its own on disk. The names written here are FROZEN: a rename orphans every tower saved. A guard test fills every
-    /// property of the section with a value of its own and reads it back, so a field added to the section and forgotten here fails the build
-    /// instead of being dropped on save.</para>
+    /// <para><b>A mirror, field by field</b>, under names of its own on disk, FROZEN: a rename orphans every tower saved. A guard test fills
+    /// every property of the tower with a value of its own and reads it back, so a field added and forgotten here fails the build.</para>
     ///
-    /// <para><b>Nullable fields, fail closed.</b> A field missing from the JSON is told apart from a zero: a required one missing makes the
-    /// document unreadable (<see cref="ToDomain"/> throws), never a tower of zeros. The three that came with Lote 2 and 3 (front width, header
-    /// depths) fall back to the defaults of the section. Unknown fields survive a load and save (I-11); a document of a higher MAJOR is
-    /// refused by <see cref="SchemaGuard"/>.</para>
+    /// <para><b>Nullable fields, fail closed.</b> A required field missing makes the document unreadable (<see cref="ToDomain"/> throws), never a
+    /// tower of zeros. Unknown fields survive a load and save (I-11); a document of a higher MAJOR is refused by <see cref="SchemaGuard"/>. A
+    /// document of schema 1 is refused too: that schema (a cross-section, the same in every front) was only written by the test versions of the
+    /// first lots, never by a released RackCad, and says so instead of guessing a tower.</para>
     /// </summary>
     public sealed class PickTowerDocument
     {
         /// <summary>Schema version this build writes; a file with a higher MAJOR is rejected (see <see cref="SchemaGuard"/>).</summary>
-        public const string CurrentSchemaVersion = "1.0";
+        public const string CurrentSchemaVersion = "2.0";
 
-        public string SchemaVersion { get; set; } = CurrentSchemaVersion;
+        public const string FirstSchemaText =
+            "La torre es de la primera versión de prueba (un solo corte para todos los frentes) y esta ya no la abre: insértala otra vez desde «Torre de picking».";
+
+        public string SchemaVersion { get; set; }
 
         public string Name { get; set; }
 
-        public int? Fronts { get; set; }
+        public FrameConstruction? Construction { get; set; }
 
-        public double? FrontWidth { get; set; }
+        public double? Height { get; set; }
 
-        public double? LoadHeight { get; set; }
+        public int? HeadersA { get; set; }
 
-        public double? LeftBlockDepth { get; set; }
-
-        public double? TunnelWidth { get; set; }
-
-        public double? TunnelClearHeight { get; set; }
-
-        public double? TunnelBeamDepth { get; set; }
-
-        public double? RightBlockDepth { get; set; }
+        public int? HeadersB { get; set; }
 
         public double? HeaderDepth { get; set; }
 
-        public double? BeamHeaderDepth { get; set; }
+        public double? SeparatorDepth { get; set; }
 
-        public List<PickTowerLevelDocument> Levels { get; set; }
+        public bool? HasTunnel { get; set; }
+
+        public double? TunnelWidth { get; set; }
+
+        public double? TunnelClear { get; set; }
+
+        public double? TunnelBeam { get; set; }
+
+        public double? UpperHeaderDepth { get; set; }
+
+        /// <summary>The depths written in «Avanzado»; null or empty when there is none.</summary>
+        public List<PickTowerModuleDepthDocument> ModuleDepths { get; set; }
+
+        public double? PalletFront { get; set; }
+
+        public double? PalletDepth { get; set; }
+
+        public double? PalletHeight { get; set; }
+
+        public double? FrontWidth { get; set; }
+
+        public List<double> Levels { get; set; }
+
+        public List<PickTowerFrontDocument> Fronts { get; set; }
+
+        public List<PickTowerCrossTunnelDocument> CrossTunnels { get; set; }
+
+        public bool? DrawPallets { get; set; }
 
         /// <summary>JSON fields this build does not know about, preserved verbatim across a load/save (I-11, D3).</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement> ExtensionData { get; set; }
 
-        /// <summary>The document of a section; <paramref name="source"/>, a document loaded before, gives its unknown fields and a non-downgraded version.</summary>
-        public static PickTowerDocument FromDomain(PickTowerSection section, PickTowerDocument source = null)
+        /// <summary>The document of a tower; <paramref name="source"/>, a document loaded before, gives its unknown fields and a non-downgraded version.</summary>
+        public static PickTowerDocument FromDomain(PickTowerRack rack, PickTowerDocument source = null)
         {
-            if (section == null) throw new ArgumentNullException(nameof(section));
+            if (rack == null) throw new ArgumentNullException(nameof(rack));
             return new PickTowerDocument
             {
                 SchemaVersion = SchemaVersionPolicy.ResolveWriteVersion(source?.SchemaVersion, CurrentSchemaVersion),
                 ExtensionData = source?.ExtensionData,
-                Name = section.Name,
-                Fronts = section.Fronts,
-                FrontWidth = section.FrontWidth,
-                LoadHeight = section.LoadHeight,
-                LeftBlockDepth = section.LeftBlockDepth,
-                TunnelWidth = section.TunnelWidth,
-                TunnelClearHeight = section.TunnelClearHeight,
-                TunnelBeamDepth = section.TunnelBeamDepth,
-                RightBlockDepth = section.RightBlockDepth,
-                HeaderDepth = section.HeaderDepth,
-                BeamHeaderDepth = section.BeamHeaderDepth,
-                Levels = section.LevelsOrEmpty.Select(PickTowerLevelDocument.FromDomain).ToList(),
+                Name = rack.Name,
+                Construction = rack.Construction,
+                Height = rack.Height,
+                HeadersA = rack.HeadersA,
+                HeadersB = rack.HeadersB,
+                HeaderDepth = rack.HeaderDepth,
+                SeparatorDepth = rack.SeparatorDepth,
+                HasTunnel = rack.HasTunnel,
+                TunnelWidth = rack.TunnelWidth,
+                TunnelClear = rack.TunnelClear,
+                TunnelBeam = rack.TunnelBeam,
+                UpperHeaderDepth = rack.UpperHeaderDepth,
+                ModuleDepths = (rack.ModuleDepths ?? Array.Empty<PickTowerModuleDepth>())
+                    .Select(depth => new PickTowerModuleDepthDocument { Index = depth.Index, Depth = depth.Depth }).ToList(),
+                PalletFront = rack.PalletFront,
+                PalletDepth = rack.PalletDepth,
+                PalletHeight = rack.PalletHeight,
+                FrontWidth = rack.FrontWidth,
+                Levels = (rack.Levels ?? Array.Empty<double>()).ToList(),
+                Fronts = (rack.Fronts ?? Array.Empty<PickTowerFront>()).Select(PickTowerFrontDocument.FromDomain).ToList(),
+                CrossTunnels = (rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>())
+                    .Select(tunnel => new PickTowerCrossTunnelDocument { Side = tunnel.Side, From = tunnel.From, To = tunnel.To }).ToList(),
+                DrawPallets = rack.DrawPallets,
             };
         }
 
-        /// <summary>The section this document describes; a required field missing throws <see cref="InvalidOperationException"/>.</summary>
-        public PickTowerSection ToDomain()
+        /// <summary>The tower this document describes; schema 1 and a required field missing throw <see cref="InvalidOperationException"/>.</summary>
+        public PickTowerRack ToDomain()
         {
-            if (Levels == null) throw Missing("Levels");
-            var levels = new List<PickTowerLevel>(Levels.Count);
-            for (var i = 0; i < Levels.Count; i++)
+            if (SchemaVersionPolicy.MajorOf(SchemaVersion) < SchemaVersionPolicy.MajorOf(CurrentSchemaVersion)) throw new InvalidOperationException(FirstSchemaText);
+            return new PickTowerRack
             {
-                if (Levels[i] == null) throw Missing("Levels[" + i + "]");
-                levels.Add(Levels[i].ToDomain(i));
-            }
-
-            return new PickTowerSection(
-                Name,
-                Fronts ?? throw Missing(nameof(Fronts)),
-                LoadHeight ?? throw Missing(nameof(LoadHeight)),
-                LeftBlockDepth ?? throw Missing(nameof(LeftBlockDepth)),
-                TunnelWidth ?? throw Missing(nameof(TunnelWidth)),
-                TunnelClearHeight ?? throw Missing(nameof(TunnelClearHeight)),
-                TunnelBeamDepth ?? throw Missing(nameof(TunnelBeamDepth)),
-                RightBlockDepth ?? throw Missing(nameof(RightBlockDepth)),
-                levels)
-            {
-                FrontWidth = FrontWidth ?? PickTowerSection.DefaultFrontWidth,
-                HeaderDepth = HeaderDepth ?? PickTowerSection.DefaultHeaderDepth,
-                BeamHeaderDepth = BeamHeaderDepth ?? PickTowerSection.DefaultBeamHeaderDepth,
+                Name = Name ?? string.Empty,
+                Construction = Known(Construction, nameof(Construction)),
+                Height = Height ?? throw Missing(nameof(Height)),
+                HeadersA = HeadersA ?? throw Missing(nameof(HeadersA)),
+                HeadersB = HeadersB ?? throw Missing(nameof(HeadersB)),
+                HeaderDepth = HeaderDepth ?? throw Missing(nameof(HeaderDepth)),
+                SeparatorDepth = SeparatorDepth ?? throw Missing(nameof(SeparatorDepth)),
+                HasTunnel = HasTunnel ?? throw Missing(nameof(HasTunnel)),
+                TunnelWidth = TunnelWidth ?? throw Missing(nameof(TunnelWidth)),
+                TunnelClear = TunnelClear ?? throw Missing(nameof(TunnelClear)),
+                TunnelBeam = TunnelBeam ?? throw Missing(nameof(TunnelBeam)),
+                UpperHeaderDepth = UpperHeaderDepth ?? throw Missing(nameof(UpperHeaderDepth)),
+                ModuleDepths = Each(ModuleDepths, nameof(ModuleDepths), (depth, where) => new PickTowerModuleDepth(
+                    depth.Index ?? throw Missing(where + nameof(depth.Index)), depth.Depth ?? throw Missing(where + nameof(depth.Depth)))),
+                PalletFront = PalletFront ?? throw Missing(nameof(PalletFront)),
+                PalletDepth = PalletDepth ?? throw Missing(nameof(PalletDepth)),
+                PalletHeight = PalletHeight ?? throw Missing(nameof(PalletHeight)),
+                FrontWidth = FrontWidth ?? throw Missing(nameof(FrontWidth)),
+                Levels = Levels?.ToArray() ?? throw Missing(nameof(Levels)),
+                Fronts = Each(Fronts ?? throw Missing(nameof(Fronts)), nameof(Fronts), (front, where) => front.ToDomain(where)),
+                CrossTunnels = Each(CrossTunnels, nameof(CrossTunnels), (tunnel, where) => new PickTowerCrossTunnel(
+                    Known(tunnel.Side, where + nameof(tunnel.Side)), tunnel.From ?? throw Missing(where + nameof(tunnel.From)),
+                    tunnel.To ?? throw Missing(where + nameof(tunnel.To)))),
+                DrawPallets = DrawPallets ?? true,
             };
+        }
+
+        internal static IReadOnlyList<TOut> Each<TIn, TOut>(IReadOnlyList<TIn> items, string name, Func<TIn, string, TOut> read) where TIn : class
+        {
+            var result = new List<TOut>(items?.Count ?? 0);
+            for (var i = 0; i < (items?.Count ?? 0); i++)
+                result.Add(read(items[i] ?? throw Missing(name + "[" + i + "]"), name + "[" + i + "]."));
+            return result;
+        }
+
+        internal static T Known<T>(T? value, string where) where T : struct, Enum
+        {
+            var known = value ?? throw Missing(where);
+            if (!Enum.IsDefined(typeof(T), known))
+                throw new InvalidOperationException("Los datos de la torre de picking tienen en «" + where + "» un valor que esta versión no conoce: no se leen.");
+            return known;
         }
 
         internal static InvalidOperationException Missing(string field) =>
             new InvalidOperationException("Los datos de la torre de picking no tienen el campo «" + field + "»: no se leen.");
     }
 
-    /// <summary>I-79 (Lote 4): one level of the persisted cross-section. Its names on disk are FROZEN.</summary>
-    public sealed class PickTowerLevelDocument
+    /// <summary>I-79 (Lote 7): a depth written in «Avanzado». Its names on disk are FROZEN.</summary>
+    public sealed class PickTowerModuleDepthDocument
     {
-        public double? Elevation { get; set; }
+        public int? Index { get; set; }
 
-        public double? PositionDepth { get; set; }
+        public double? Depth { get; set; }
+    }
 
-        public PickTowerLaneDocument Left { get; set; }
+    /// <summary>I-79 (Lote 7): a tunnel across. Its names on disk, and the ones of its side, are FROZEN.</summary>
+    public sealed class PickTowerCrossTunnelDocument
+    {
+        public PickTowerSide? Side { get; set; }
 
-        public PickTowerLaneDocument Right { get; set; }
+        public int? From { get; set; }
 
-        public static PickTowerLevelDocument FromDomain(PickTowerLevel level) => new PickTowerLevelDocument
+        public int? To { get; set; }
+    }
+
+    /// <summary>I-79 (Lote 7): a front of the tower. Its names on disk, and the ones of its use, are FROZEN.</summary>
+    public sealed class PickTowerFrontDocument
+    {
+        public PickTowerFrontUse? Use { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Width { get; set; }
+
+        public List<PickTowerCellDocument> Cells { get; set; }
+
+        internal static PickTowerFrontDocument FromDomain(PickTowerFront front) => new PickTowerFrontDocument
         {
-            Elevation = level.Elevation,
-            PositionDepth = level.PositionDepth,
-            Left = PickTowerLaneDocument.FromDomain(level.Left),
-            Right = PickTowerLaneDocument.FromDomain(level.Right),
+            Use = front.Use,
+            Width = front.Width,
+            Cells = (front.Cells ?? Array.Empty<PickTowerCell>()).Select(PickTowerCellDocument.FromDomain).ToList(),
         };
 
-        internal PickTowerLevel ToDomain(int index)
-        {
-            var where = "Levels[" + index + "].";
-            return new PickTowerLevel(
-                Elevation ?? throw PickTowerDocument.Missing(where + nameof(Elevation)),
-                PositionDepth ?? throw PickTowerDocument.Missing(where + nameof(PositionDepth)),
-                (Left ?? throw PickTowerDocument.Missing(where + nameof(Left))).ToDomain(where + nameof(Left)),
-                (Right ?? throw PickTowerDocument.Missing(where + nameof(Right))).ToDomain(where + nameof(Right)));
-        }
+        internal PickTowerFront ToDomain(string where) => new PickTowerFront(
+            PickTowerDocument.Known(Use, where + nameof(Use)), Width,
+            PickTowerDocument.Each(Cells ?? throw PickTowerDocument.Missing(where + nameof(Cells)), where + nameof(Cells), (cell, at) => cell.ToDomain(at)));
     }
 
     /// <summary>
-    /// I-79 (Lote 4): the lane of one side of a persisted level. <see cref="Type"/> is written by the NAME of its value (the store writes
-    /// enums as text), so the names of <see cref="PickTowerLaneType"/> are FROZEN.
+    /// I-79 (Lote 7): one front on one level: a bed on each side, or one that crosses the tower. A side with nothing is not written. The names on
+    /// disk, and the ones of the kinds (the store writes enums as text), are FROZEN.
     /// </summary>
-    public sealed class PickTowerLaneDocument
+    public sealed class PickTowerCellDocument
     {
-        public PickTowerLaneType? Type { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PickTowerBedDocument A { get; set; }
 
-        public int? Positions { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PickTowerBedDocument B { get; set; }
 
-        public static PickTowerLaneDocument FromDomain(PickTowerLane lane) => new PickTowerLaneDocument
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PickTowerThroughDocument Through { get; set; }
+
+        internal static PickTowerCellDocument FromDomain(PickTowerCell cell)
         {
-            Type = (lane ?? PickTowerLane.Empty).Type,
-            Positions = (lane ?? PickTowerLane.Empty).Positions,
-        };
-
-        internal PickTowerLane ToDomain(string where)
-        {
-            var type = Type ?? throw PickTowerDocument.Missing(where + "." + nameof(Type));
-            if (!Enum.IsDefined(typeof(PickTowerLaneType), type))
-                throw new InvalidOperationException("Los datos de la torre de picking tienen un tipo de carril que esta versión no conoce en «" + where + "»: no se leen.");
-            return new PickTowerLane(type, Positions ?? throw PickTowerDocument.Missing(where + "." + nameof(Positions)));
+            cell ??= PickTowerCell.Empty;
+            return new PickTowerCellDocument
+            {
+                A = PickTowerBedDocument.FromDomain(cell.On(PickTowerSide.A)),
+                B = PickTowerBedDocument.FromDomain(cell.On(PickTowerSide.B)),
+                Through = cell.Through == null ? null : new PickTowerThroughDocument { Pallets = cell.Through.Pallets, LoadedAtB = cell.Through.LoadedAtB },
+            };
         }
+
+        internal PickTowerCell ToDomain(string where) => new PickTowerCell(
+            A?.ToDomain(where + nameof(A)) ?? PickTowerBed.Empty,
+            B?.ToDomain(where + nameof(B)) ?? PickTowerBed.Empty,
+            Through == null ? null : new PickTowerThroughBed(
+                Through.Pallets ?? throw PickTowerDocument.Missing(where + nameof(Through) + ".Pallets"),
+                Through.LoadedAtB ?? throw PickTowerDocument.Missing(where + nameof(Through) + ".LoadedAtB")));
+    }
+
+    /// <summary>I-79 (Lote 7): what one side of a cell carries.</summary>
+    public sealed class PickTowerBedDocument
+    {
+        public PickTowerBedKind? Kind { get; set; }
+
+        public int? Pallets { get; set; }
+
+        internal static PickTowerBedDocument FromDomain(PickTowerBed bed) => bed.IsEmpty ? null : new PickTowerBedDocument { Kind = bed.Kind, Pallets = bed.Pallets };
+
+        internal PickTowerBed ToDomain(string where) => new PickTowerBed(
+            PickTowerDocument.Known(Kind, where + "." + nameof(Kind)), Pallets ?? throw PickTowerDocument.Missing(where + "." + nameof(Pallets)));
+    }
+
+    /// <summary>I-79 (Lote 7): a bed that crosses the tower.</summary>
+    public sealed class PickTowerThroughDocument
+    {
+        public int? Pallets { get; set; }
+
+        public bool? LoadedAtB { get; set; }
     }
 }

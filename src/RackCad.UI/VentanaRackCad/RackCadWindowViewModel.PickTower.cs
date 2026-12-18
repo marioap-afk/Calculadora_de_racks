@@ -9,7 +9,7 @@ using RackCad.Domain.Systems.PickTower;
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// I-79 (Lote 1): «Nuevo › Torre de picking», the page of the window with the cross-section of a picking tower
+    /// I-79 (Lote 1): «Nuevo › Torre de picking», the page of the window with a picking tower
     /// (<see cref="PickTowerPageViewModel"/>). The card «Torre de picking» of «Nuevo», RACKTORRE and «En la ventana» of the help open it. Its
     /// «Insertar en el dibujo…» is a request of the door like the others, with the rules of the page «Perfil estructural», its model: ONE in
     /// flight for the whole window, numbered, «Dejar de esperar», the answer only for its request, the answer during the call and the prune of
@@ -43,7 +43,7 @@ namespace RackCad.UI.VentanaRackCad
         private void WirePickTower()
         {
             _towerDoor = _door as IRackCadPickTowerDoorPort;
-            PickTower = new PickTowerPageViewModel(this);
+            PickTower = new PickTowerPageViewModel(this, _catalog);
             if (_towerDoor != null)
             {
                 _towerDoor.PickTowerInserted += OnPickTowerInserted;
@@ -232,23 +232,23 @@ namespace RackCad.UI.VentanaRackCad
 
         bool IPickTowerPageHost.IsPresented(SessionId session) => Panel.PresentedSession == session;
 
-        string IPickTowerPageHost.RequestTowerUpdate(SessionId session, string rackId, PickTowerSection section)
+        string IPickTowerPageHost.RequestTowerUpdate(SessionId session, string rackId, PickTowerRack rack)
         {
             if (_towerDoor == null) return PickTowerPageViewModel.NoDoorText;
             if (Panel.PresentedSession != session) return PickTowerEditRules.OtherDrawingOfText(PickTower.OpenedName);
             if (_inFlight != null) return DoorBusyText;
-            if (section == null || !PickTowerRules.IsValid(section)) return PickTowerEditRules.NothingToWriteText;
+            if (rack == null || !PickTowerRules.IsValid(rack)) return PickTowerEditRules.NothingToWriteText;
 
             // The request waits BEFORE it is handed over: AutoCAD may run the command, and answer, during the call (M-22).
             var id = ++_lastRequestId;
-            _inFlight = new DoorRequest(id, true, session, rackId, null, section.Name, IsPickTower: true);
+            _inFlight = new DoorRequest(id, true, session, rackId, null, rack.Name, IsPickTower: true);
             PickTower.RequestWaiting(id, PickTowerOperation.Update);
             RaiseWaiting();
 
             RackCadClassicResult result;
             try
             {
-                result = _towerDoor.RequestPickTowerUpdate(new PickTowerUpdateRequest(id, session, rackId, section))
+                result = _towerDoor.RequestPickTowerUpdate(new PickTowerUpdateRequest(id, session, rackId, rack))
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
@@ -267,13 +267,13 @@ namespace RackCad.UI.VentanaRackCad
 
         void IPickTowerPageHost.ShowError(Exception exception) => ShowError(exception);
 
-        string IPickTowerPageHost.RequestInsert(PickTowerSection section, PickTowerSheet sheet)
+        string IPickTowerPageHost.RequestInsert(PickTowerRack rack, PickTowerViewSet views)
         {
             if (_towerDoor == null) return PickTowerPageViewModel.NoDoorText;
             var session = Panel.PresentedSession;
             if (!session.HasValue) return PickTowerPageViewModel.NoDrawingText;
             if (_inFlight != null) return DoorBusyText;
-            var refusal = PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(0, session.Value, section, sheet));
+            var refusal = PickTowerDoorRules.RefusalOf(new PickTowerInsertRequest(0, session.Value, rack, views));
             if (refusal != null) return refusal;
 
             // The request waits BEFORE it is handed over: AutoCAD may run the command, and answer, during the call (M-22). No rack in it.
@@ -285,7 +285,7 @@ namespace RackCad.UI.VentanaRackCad
             RackCadClassicResult result;
             try
             {
-                result = _towerDoor.RequestPickTowerInsert(new PickTowerInsertRequest(id, session.Value, section, sheet))
+                result = _towerDoor.RequestPickTowerInsert(new PickTowerInsertRequest(id, session.Value, rack, views))
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)

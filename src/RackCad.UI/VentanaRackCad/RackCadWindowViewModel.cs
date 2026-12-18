@@ -208,7 +208,7 @@ namespace RackCad.UI.VentanaRackCad
                 new RackCadNewSystemCard(RackCadClassicAction.NewFlowBed, "Cama", "Camas de rodamiento: riel, rodillos y frenos."),
                 new RackCadNewSystemCard(RackCadClassicAction.NewLarguero, "Larguero", "Larguero (perfil y ménsulas); vista y BOM."),
                 new RackCadNewSystemCard(RackCadClassicAction.StructuralSection, "Perfil estructural", "Perfiles W, HSS, C, L y S del catálogo AISC, en esta ventana."), // T7 per: opens the page
-                new RackCadNewSystemCard(RackCadClassicAction.PickTower, "Torre de picking", "Corte de la torre: niveles, túnel y posiciones, en esta ventana."), // I-79: opens the page
+                new RackCadNewSystemCard(RackCadClassicAction.PickTower, "Torre de picking", "Torre por frente: cabeceras, túneles, niveles y camas, en esta ventana."), // I-79: opens the page
             };
             WireBom(); // T4 bom
             WireWarehouse(); // T5 al: the page «Almacén» (RackCadWindowViewModel.Warehouse.cs)

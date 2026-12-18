@@ -138,6 +138,7 @@ namespace RackCad.Tests
             ["Dynamic/DynamicSystemFrontalBuilder.cs"] = 1,
             ["Dynamic/DynamicSystemLateralBuilder.cs"] = 2,
             ["Dynamic/DynamicSystemPlantaBuilder.cs"] = 2,
+            ["PickTower/PickTowerExample.cs"] = 1, // I-79 (Lote 7): the type of the example, a value and not a branch
             ["PushBack/PushBackEditableState.cs"] = 2,
             ["PushBack/PushBackEditorDesignAssembler.cs"] = 1,
             ["PushBack/PushBackTroquelGrid.cs"] = 1,

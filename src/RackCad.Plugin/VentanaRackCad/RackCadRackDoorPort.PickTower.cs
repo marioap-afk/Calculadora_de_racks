@@ -13,7 +13,7 @@ namespace RackCad.Plugin.VentanaRackCad
     /// </summary>
     public sealed partial class RackCadRackDoorPort : IRackCadPickTowerDoorPort
     {
-        /// <summary>An insertion of the page that waits for its command: the request (its immutable section and schematic) and the drawing it is for.</summary>
+        /// <summary>An insertion of the page that waits for its command: the request (its immutable tower) and the drawing it is for.</summary>
         internal sealed record PendingPickTowerInsert(PickTowerInsertRequest Request, long Document)
         {
             public long RequestId => Request.RequestId;
@@ -21,7 +21,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
         private static PendingPickTowerInsert _pendingPickTowerInsert;
 
-        /// <summary>Lote 5: «Actualizar en el dibujo» that waits for RACKTORREAPLICAR: the request (its immutable section) and its drawing.</summary>
+        /// <summary>Lote 5: «Actualizar en el dibujo» that waits for RACKTORREAPLICAR: the request (its immutable tower) and its drawing.</summary>
         internal sealed record PendingPickTowerUpdate(PickTowerUpdateRequest Request, long Document)
         {
             public long RequestId => Request.RequestId;
@@ -47,10 +47,10 @@ namespace RackCad.Plugin.VentanaRackCad
                 () => _pendingPickTowerRead = null);
         }
 
-        /// <summary>Lote 5 (D-38): «Actualizar en el dibujo»; the section is immutable, so the request itself is the copy that waits.</summary>
+        /// <summary>Lote 5 (D-38): «Actualizar en el dibujo»; the tower is immutable, so the request itself is the copy that waits.</summary>
         public RackCadClassicResult RequestPickTowerUpdate(PickTowerUpdateRequest request)
         {
-            if (request == null || string.IsNullOrWhiteSpace(request.RackId) || request.Section == null)
+            if (request == null || string.IsNullOrWhiteSpace(request.RackId) || request.Rack == null)
                 return RackCadClassicResult.Without(RackCadClassicStatus.Failed, PickTowerEditRules.NothingToWriteText);
 
             var copy = request with { RackId = request.RackId.Trim() };
@@ -84,7 +84,7 @@ namespace RackCad.Plugin.VentanaRackCad
             var refusal = PickTowerDoorRules.RefusalOf(request);
             if (refusal != null) return RackCadClassicResult.Without(RackCadClassicStatus.Failed, refusal);
 
-            // The section and the schematic are immutable: the request itself is the copy that waits.
+            // The tower is immutable: the request itself is the copy that waits.
             return Send(PickTowerDoorRules.InsertCommand + " ",
                 document => _pendingPickTowerInsert = new PendingPickTowerInsert(request, KeyOf(document)),
                 () => _pendingPickTowerInsert = null);

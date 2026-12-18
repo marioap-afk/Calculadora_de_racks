@@ -11,9 +11,9 @@ namespace RackCad.Plugin
     /// <summary>
     /// I-79 (Lote 1): the commands of the page «Torre de picking» of the RackCad window. <b>RACKTORRE</b> opens the page, as RACKSECCION opens
     /// «Perfil estructural». <b>RACKTORREINSERTAR</b> takes the request that waits in the door (<see cref="RackCadRackDoorPort"/>) and draws
-    /// the views of its sheet (Lote 2): the units advisory, the point asked FIRST (a cancelled point creates nothing), every definition and
-    /// reference in ONE transaction, so one «U» undoes them all, and one regen. The command computes no geometry: the views are the ones the
-    /// page previewed (Lote 4: laid out again with the name of the rack, decision D-27). Without a request, or for a request of another drawing,
+    /// the views it chose: the units advisory, the point asked FIRST (a cancelled point creates nothing), every definition and
+    /// reference in ONE transaction, so one «U» undoes them all, and one regen. The command computes no geometry: the views come from the
+    /// engine the page previews with (<c>PickTowerViews</c>, Lote 7), with the name of the rack (decision D-27). Without a request, or for a request of another drawing,
     /// it inserts nothing. Since Lote 4 (ADR-0073) the views are one tower, a rack of the drawing, with its name. Lote 5: <b>RACKTORREABRIR</b>
     /// reads a tower of the drawing for the page and <b>RACKTORREAPLICAR</b> redraws it in place.
     /// </summary>
@@ -67,9 +67,9 @@ namespace RackCad.Plugin
                 }
                 else
                 {
-                    // I-05: warn once if the drawing is not in inches. The schematic is in inches and nothing converts it.
+                    // I-05: warn once if the drawing is not in inches. The tower is in inches and nothing converts it.
                     unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
-                    outcome = PickTowerInsertService.Insert(document, request.Sheet);
+                    outcome = PickTowerInsertService.Insert(document, request);
                     answer = null; // worded below, out of this try: what the insertion did is already decided
                 }
             }
@@ -108,7 +108,7 @@ namespace RackCad.Plugin
 
         /// <summary>
         /// Lote 5 (D-37, D-39): «Editar aquí» of a tower, and RACKEDITAR on one (inside its command). It only reads: the views of the tower,
-        /// found by the data of their blocks, must be one tower with one section; the answer opens it in the page or says why not.
+        /// found by the data of their blocks, must be one tower with one design; the answer opens it in the page or says why not.
         /// </summary>
         [CommandMethod("RACKTORREABRIR", CommandFlags.NoUndoMarker | CommandFlags.NoHistory)]
         public void ReadPickTower()
@@ -212,7 +212,7 @@ namespace RackCad.Plugin
         {
             try
             {
-                return PickTowerDoorRules.ReportOf(request.Sheet, outcome.BlockNames, outcome.Placed, outcome.Success ? null : outcome.ErrorMessage, outcome.RackName);
+                return PickTowerDoorRules.ReportOf(request.Rack, outcome.BlockNames, outcome.Placed, outcome.Success ? null : outcome.ErrorMessage, outcome.RackName);
             }
             catch (System.Exception ex)
             {
@@ -226,7 +226,7 @@ namespace RackCad.Plugin
             if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(request.RequestId, outcome.BlockNames, outcome.ErrorMessage, report, unitsWarned);
             if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned, outcome.LibraryBlocks);
             if (!outcome.Placed) return PickTowerDoorRules.Cancelled(request.RequestId, report, unitsWarned);
-            return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName);
+            return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing);
         }
     }
 }

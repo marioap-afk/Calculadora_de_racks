@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.PickTower;
+
+namespace RackCad.Application.Systems.PickTower
+{
+    /// <summary>Where a header or a separator of the tower is.</summary>
+    public enum PickTowerZone
+    {
+        /// <summary>On the floor of side A, unless a tunnel across passes there.</summary>
+        SideA,
+
+        /// <summary>On the floor of side B, unless a tunnel across passes there.</summary>
+        SideB,
+
+        /// <summary>Over the central tunnel: always on its beam.</summary>
+        Tunnel,
+
+        /// <summary>The separator that joins the two sides of a tower with no central tunnel.</summary>
+        Middle,
+    }
+
+    /// <summary>One header or separator of the tower, from side A to side B.</summary>
+    public sealed record PickTowerModule(int Index, bool IsHeader, double Depth, double Calculated, bool IsOwn, PickTowerZone Zone, double Start)
+    {
+        public double End => Start + Depth;
+    }
+
+    /// <summary>What a bed of the tower takes: how many modules from its face, its length, what its pallets need, the room there is and whether they fit.</summary>
+    public readonly record struct PickTowerReach(int Modules, double Length, double Needed, double Room, bool Fits);
+
+    /// <summary>
+    /// I-79 (Lote 7, ADR-0076): the row of headers and separators of a tower, computed once for the window, the rules, the views and the BOM.
+    /// The calculated depths come from the fields of the tower; the ones written in «Avanzado» replace them one by one.
+    /// </summary>
+    public sealed class PickTowerLayout
+    {
+        /// <summary>Less than this besides the two headers over the tunnel leaves no room for them: the tunnel is crossed by two separators.</summary>
+        internal const double SeparatorsOverTunnel = 60;
+
+        /// <summary>A pallet may hang this much past the last post of its bed (inches).</summary>
+        public const double ReachTolerance = 2;
+
+        private readonly PickTowerRack _rack;
+
+        private PickTowerLayout(PickTowerRack rack, IReadOnlyList<PickTowerModule> modules)
+        {
+            _rack = rack;
+            Modules = modules;
+            TotalDepth = modules.Count == 0 ? 0 : modules[modules.Count - 1].End;
+            TunnelWidth = modules.Where(m => m.Zone == PickTowerZone.Tunnel).Sum(m => m.Depth);
+        }
+
+        public IReadOnlyList<PickTowerModule> Modules { get; }
+
+        public double TotalDepth { get; }
+
+        /// <summary>The real width of the central tunnel: the sum of what stands over it; 0 without a tunnel.</summary>
+        public double TunnelWidth { get; }
+
+        public static PickTowerLayout Of(PickTowerRack rack)
+        {
+            if (rack == null) throw new ArgumentNullException(nameof(rack));
+            var plan = new List<(bool Header, double Depth, PickTowerZone Zone)>();
+            void Side(int headers, PickTowerZone zone)
+            {
+                for (var i = 0; i < Math.Max(0, headers); i++)
+                {
+                    if (i > 0) plan.Add((false, rack.SeparatorDepth, zone));
+                    plan.Add((true, rack.HeaderDepth, zone));
+                }
+            }
+
+            Side(rack.HeadersA, PickTowerZone.SideA);
+            if (!rack.HasTunnel) plan.Add((false, rack.SeparatorDepth, PickTowerZone.Middle));
+            else if (rack.TunnelWidth > 2 * rack.UpperHeaderDepth + SeparatorsOverTunnel)
+            {
+                // Two headers on the beam, and a post between them where their inner separators meet.
+                var gap = (rack.TunnelWidth - 2 * rack.UpperHeaderDepth) / 4;
+                plan.Add((false, gap, PickTowerZone.Tunnel));
+                plan.Add((true, rack.UpperHeaderDepth, PickTowerZone.Tunnel));
+                plan.Add((false, gap, PickTowerZone.Tunnel));
+                plan.Add((false, gap, PickTowerZone.Tunnel));
+                plan.Add((true, rack.UpperHeaderDepth, PickTowerZone.Tunnel));
+                plan.Add((false, gap, PickTowerZone.Tunnel));
+            }
+            else
+            {
+                plan.Add((false, rack.TunnelWidth / 2, PickTowerZone.Tunnel));
+                plan.Add((false, rack.TunnelWidth / 2, PickTowerZone.Tunnel));
+            }
+
+            Side(rack.HeadersB, PickTowerZone.SideB);
+
+            var own = new Dictionary<int, double>();
+            foreach (var depth in rack.ModuleDepths ?? Array.Empty<PickTowerModuleDepth>())
+                if (depth != null) own[depth.Index] = depth.Depth;
+
+            var modules = new List<PickTowerModule>(plan.Count);
+            var x = 0.0;
+            for (var i = 0; i < plan.Count; i++)
+            {
+                var isOwn = own.TryGetValue(i, out var written);
+                var depth = isOwn ? written : plan[i].Depth;
+                modules.Add(new PickTowerModule(i, plan[i].Header, depth, plan[i].Depth, isOwn, plan[i].Zone, x));
+                x += depth;
+            }
+
+            return new PickTowerLayout(rack, modules);
+        }
+
+        /// <summary>Whether a module stands on a tunnel beam where side A, side B or both are over a tunnel across.</summary>
+        public static bool IsRaised(PickTowerZone zone, bool raisedA, bool raisedB) => zone switch
+        {
+            PickTowerZone.Tunnel => true,
+            PickTowerZone.SideA => raisedA,
+            PickTowerZone.SideB => raisedB,
+            _ => raisedA || raisedB,
+        };
+
+        /// <summary>The end of the first <paramref name="count"/> modules from the face of a side, as a distance to that face.</summary>
+        public double DepthFrom(PickTowerSide side, int count)
+        {
+            var sum = 0.0;
+            for (var i = 0; i < count && i < Modules.Count; i++) sum += Modules[side == PickTowerSide.A ? i : Modules.Count - 1 - i].Depth;
+            return sum;
+        }
+
+        /// <summary>How many modules from the face of a side stand on the floor, in a front whose sides are or are not over a tunnel across.</summary>
+        public int FloorModules(PickTowerSide side, bool raisedA, bool raisedB)
+        {
+            var count = 0;
+            while (count < Modules.Count && !IsRaised(Modules[side == PickTowerSide.A ? count : Modules.Count - 1 - count].Zone, raisedA, raisedB)) count++;
+            return count;
+        }
+
+        /// <summary>Whether the beds of a level have to stay out of the tunnels: the floor, and a level lower than their free height.</summary>
+        public bool IsUnderTunnel(int level) => level <= 0 || ElevationOf(level) < _rack.TunnelClear - 1e-6;
+
+        /// <summary>The elevation of the lower end of the beds of a level; on the floor, that of the lowest bed of a Dinámico.</summary>
+        public double ElevationOf(int level) => level <= 0 || _rack.Levels == null || level > _rack.Levels.Count
+            ? DynamicRackDefaults.DefaultFirstLevelHeight
+            : _rack.Levels[level - 1];
+
+        /// <summary>
+        /// The reach of the bed of a side in a front: from its face to the first post where its pallets fit. Under a tunnel the bed stops at the
+        /// last post that stands on the floor. Pallets on the floor need no post.
+        /// </summary>
+        public PickTowerReach ReachOf(int front, int level, PickTowerSide side, PickTowerBed bed)
+        {
+            bed ??= PickTowerBed.Empty;
+            var needed = Math.Max(0, bed.Pallets) * _rack.PalletDepth;
+            var limit = IsUnderTunnel(level) ? FloorModulesAt(front, side) : Modules.Count;
+            var room = DepthFrom(side, limit);
+            if (bed.IsEmpty) return new PickTowerReach(0, 0, 0, room, true);
+            if (bed.Kind == PickTowerBedKind.Floor) return new PickTowerReach(0, needed, needed, room, needed <= room + ReachTolerance);
+
+            for (var count = 2; count <= limit; count++)
+            {
+                var length = DepthFrom(side, count);
+                if (length >= needed - ReachTolerance) return new PickTowerReach(count, length, needed, room, true);
+            }
+
+            return new PickTowerReach(limit, room, needed, room, false);
+        }
+
+        /// <summary>The reach of a bed that crosses the tower: all of it, or nothing when a tunnel is in its way.</summary>
+        public PickTowerReach ReachOf(int front, int level, PickTowerThroughBed bed)
+        {
+            var needed = Math.Max(0, bed?.Pallets ?? 0) * _rack.PalletDepth;
+            var free = !IsUnderTunnel(level) || FloorModulesAt(front, PickTowerSide.A) == Modules.Count;
+            var room = free ? TotalDepth : 0;
+            return new PickTowerReach(free ? Modules.Count : 0, room, needed, room, free && needed <= room + ReachTolerance);
+        }
+
+        private int FloorModulesAt(int front, PickTowerSide side) =>
+            FloorModules(side, _rack.TunnelAt(PickTowerSide.A, front) != null, _rack.TunnelAt(PickTowerSide.B, front) != null);
+
+        /// <summary>Whether the cell of a side on a level is taken by a tunnel across: what it has written stays, and is not drawn or counted.</summary>
+        public static bool IsTunnelCell(PickTowerRack rack, int front, int level, PickTowerSide side) => level <= 0 && rack?.TunnelAt(side, front) != null;
+
+        /// <summary>The bed of a side of a cell as the tower draws and counts it: nothing in an aisle, in a blank front or in a tunnel across.</summary>
+        public static PickTowerBed EffectiveBed(PickTowerRack rack, int front, int level, PickTowerSide side)
+        {
+            var at = rack?.FrontAt(front);
+            if (at == null || at.Use != PickTowerFrontUse.Loaded || IsTunnelCell(rack, front, level, side)) return PickTowerBed.Empty;
+            var cell = at.At(level);
+            return cell.Through != null ? PickTowerBed.Empty : cell.On(side);
+        }
+
+        /// <summary>The bed that crosses the tower in a cell, as the tower draws and counts it, or null.</summary>
+        public static PickTowerThroughBed EffectiveThrough(PickTowerRack rack, int front, int level)
+        {
+            var at = rack?.FrontAt(front);
+            return at == null || at.Use != PickTowerFrontUse.Loaded ? null : at.At(level).Through;
+        }
+
+        /// <summary>Whether a line of posts exists: the one between two blank fronts, or at the end of a blank one, does not. Line 0 is before front 1.</summary>
+        public static bool LineExists(PickTowerRack rack, int line)
+        {
+            var before = rack?.FrontAt(line);
+            var after = rack?.FrontAt(line + 1);
+            return (before != null && before.Use != PickTowerFrontUse.Blank) || (after != null && after.Use != PickTowerFrontUse.Blank);
+        }
+
+        /// <summary>
+        /// Whether a side of a line of posts stands on the beam of a tunnel across: only the lines inside it, between two of its fronts. The
+        /// lines at its ends go down to the floor, because they carry the beam.
+        /// </summary>
+        public static bool IsLineRaised(PickTowerRack rack, int line, PickTowerSide side)
+        {
+            foreach (var tunnel in rack?.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>())
+                if (tunnel != null && tunnel.Side == side && line >= tunnel.From && line + 1 <= tunnel.To) return true;
+            return false;
+        }
+
+        /// <summary>The line of posts the cut of a front shows: the one inside its tunnel across when there is one, else the one before it.</summary>
+        public static int CutLineOf(PickTowerRack rack, int front)
+        {
+            int Raised(int line) => (IsLineRaised(rack, line, PickTowerSide.A) ? 1 : 0) + (IsLineRaised(rack, line, PickTowerSide.B) ? 1 : 0);
+            return LineExists(rack, front) && Raised(front) > Raised(front - 1) ? front : front - 1;
+        }
+    }
+}

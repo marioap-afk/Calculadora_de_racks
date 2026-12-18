@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+using RackCad.Domain.RackFrames;
+
+namespace RackCad.Domain.Systems.PickTower
+{
+    /// <summary>I-79 (Lote 7, ADR-0076): the two load faces of a picking tower. A is the left one of the lateral, B the right one.</summary>
+    public enum PickTowerSide
+    {
+        A = 0,
+        B = 1,
+    }
+
+    /// <summary>What a front of the tower is: it carries pallets, it is an aisle (its posts stay, no beds) or there is no rack in it.</summary>
+    public enum PickTowerFrontUse
+    {
+        Loaded = 0,
+        Aisle = 1,
+        Blank = 2,
+    }
+
+    /// <summary>What a side of a cell carries.</summary>
+    public enum PickTowerBedKind
+    {
+        /// <summary>Nothing.</summary>
+        None = 0,
+
+        /// <summary>A Push Back bed: it is loaded and unloaded at the face of its side.</summary>
+        PushBack = 1,
+
+        /// <summary>A Dinámico bed: it is loaded at the face of its side and unloaded at its inner end (the picking tunnel).</summary>
+        Dynamic = 2,
+
+        /// <summary>Pallets on the floor, with no bed. Only on the floor level.</summary>
+        Floor = 3,
+    }
+
+    /// <summary>One side of a cell: what it carries and how many pallets deep.</summary>
+    public sealed record PickTowerBed(PickTowerBedKind Kind, int Pallets)
+    {
+        public static PickTowerBed Empty { get; } = new PickTowerBed(PickTowerBedKind.None, 0);
+
+        public bool IsEmpty => Kind == PickTowerBedKind.None;
+    }
+
+    /// <summary>A Dinámico bed that crosses the tower from face to face. <see cref="LoadedAtB"/> false: from A to B; true: from B to A.</summary>
+    public sealed record PickTowerThroughBed(int Pallets, bool LoadedAtB);
+
+    /// <summary>One front on one level: a bed per side, or one that crosses the tower (and then the sides are empty).</summary>
+    public sealed record PickTowerCell(PickTowerBed A, PickTowerBed B, PickTowerThroughBed Through)
+    {
+        public static PickTowerCell Empty { get; } = new PickTowerCell(PickTowerBed.Empty, PickTowerBed.Empty, null);
+
+        public static PickTowerCell Crossing(int pallets, bool loadedAtB) =>
+            new PickTowerCell(PickTowerBed.Empty, PickTowerBed.Empty, new PickTowerThroughBed(pallets, loadedAtB));
+
+        /// <summary>The bed of a side, never null.</summary>
+        public PickTowerBed On(PickTowerSide side) => (side == PickTowerSide.A ? A : B) ?? PickTowerBed.Empty;
+
+        public PickTowerCell With(PickTowerSide side, PickTowerBed bed) => side == PickTowerSide.A
+            ? this with { A = bed ?? PickTowerBed.Empty, Through = null }
+            : this with { B = bed ?? PickTowerBed.Empty, Through = null };
+
+        public bool IsEmpty => Through == null && On(PickTowerSide.A).IsEmpty && On(PickTowerSide.B).IsEmpty;
+    }
+
+    /// <summary>One front: what it is, its own width (null: the one of the tower) and its cells, the floor first and then the levels upwards.</summary>
+    public sealed record PickTowerFront(PickTowerFrontUse Use, double? Width, IReadOnlyList<PickTowerCell> Cells)
+    {
+        /// <summary>The cell of a level (0 = the floor), never null.</summary>
+        public PickTowerCell At(int level) => Cells != null && level >= 0 && level < Cells.Count ? Cells[level] ?? PickTowerCell.Empty : PickTowerCell.Empty;
+
+        // A record compares a list by reference; two fronts with the same cells are the same front (the distinct cuts depend on it).
+        public bool Equals(PickTowerFront other) =>
+            other != null && Use == other.Use && Width == other.Width && PickTowerLists.Same(Cells, other.Cells);
+
+        public override int GetHashCode() => HashCode.Combine(Use, Width, Cells?.Count ?? 0);
+    }
+
+    /// <summary>A tunnel across the tower: on one side, the fronts <see cref="From"/> to <see cref="To"/> (1-based) leave the floor free.</summary>
+    public sealed record PickTowerCrossTunnel(PickTowerSide Side, int From, int To)
+    {
+        public bool Covers(int front) => front >= From && front <= To;
+    }
+
+    /// <summary>«Avanzado»: the depth written by hand for one header or separator, by its position from side A (0-based).</summary>
+    public sealed record PickTowerModuleDepth(int Index, double Depth);
+
+    /// <summary>
+    /// I-79 (Lote 7, ADR-0076): a picking tower described front by front, in inches. Its structure is a row of headers and separators from
+    /// side A to side B, the same in every front; the headers over the central tunnel, and those of a side over a tunnel across, stand on the
+    /// tunnel beam. Everything here is what the user writes; what follows from it (each module, each bed length) is computed in Application.
+    /// </summary>
+    public sealed record PickTowerRack
+    {
+        public const double DefaultFrontWidth = 48;
+
+        public string Name { get; init; } = string.Empty;
+
+        /// <summary>The type of header of the whole tower: formed or structural. A rack has one (I-72).</summary>
+        public FrameConstruction Construction { get; init; } = FrameConstruction.StructuralBolted;
+
+        /// <summary>The height of the headers that stand on the floor.</summary>
+        public double Height { get; init; }
+
+        /// <summary>How many headers stand on the floor on each side.</summary>
+        public int HeadersA { get; init; }
+
+        public int HeadersB { get; init; }
+
+        public double HeaderDepth { get; init; }
+
+        public double SeparatorDepth { get; init; }
+
+        public bool HasTunnel { get; init; }
+
+        /// <summary>
+        /// The width the modules over the central tunnel are calculated from. The real one, between the headers of side A and those of side B,
+        /// is the sum of those modules: the same, unless «Avanzado» changed one (<c>PickTowerLayout.TunnelWidth</c>).
+        /// </summary>
+        public double TunnelWidth { get; init; }
+
+        /// <summary>The free height of the tunnels, the central one and those across.</summary>
+        public double TunnelClear { get; init; }
+
+        /// <summary>The height of the tunnel beam: its place is kept; the beam itself is not drawn yet.</summary>
+        public double TunnelBeam { get; init; }
+
+        /// <summary>The depth of the headers over the central tunnel.</summary>
+        public double UpperHeaderDepth { get; init; }
+
+        /// <summary>«Avanzado»: the depths written by hand. A module that is not here has the calculated one.</summary>
+        public IReadOnlyList<PickTowerModuleDepth> ModuleDepths { get; init; } = Array.Empty<PickTowerModuleDepth>();
+
+        public double PalletFront { get; init; }
+
+        /// <summary>The depth one pallet takes along a bed.</summary>
+        public double PalletDepth { get; init; }
+
+        public double PalletHeight { get; init; }
+
+        /// <summary>The length of the beams of a front; a front may have its own.</summary>
+        public double FrontWidth { get; init; } = DefaultFrontWidth;
+
+        /// <summary>The elevation of the lower end of the beds of each level over the floor, from the bottom up. The floor is not in the list.</summary>
+        public IReadOnlyList<double> Levels { get; init; } = Array.Empty<double>();
+
+        public IReadOnlyList<PickTowerFront> Fronts { get; init; } = Array.Empty<PickTowerFront>();
+
+        public IReadOnlyList<PickTowerCrossTunnel> CrossTunnels { get; init; } = Array.Empty<PickTowerCrossTunnel>();
+
+        /// <summary>Whether the views draw the pallets (a visual reference; never in the BOM).</summary>
+        public bool DrawPallets { get; init; } = true;
+
+        /// <summary>What the headers on a tunnel stand on, from the floor.</summary>
+        public double TunnelTop => TunnelClear + TunnelBeam;
+
+        /// <summary>The floor and the levels over it.</summary>
+        public int LevelCount => 1 + (Levels?.Count ?? 0);
+
+        /// <summary>A front by its number, 1-based; null outside the tower.</summary>
+        public PickTowerFront FrontAt(int number) => Fronts != null && number >= 1 && number <= Fronts.Count ? Fronts[number - 1] : null;
+
+        /// <summary>The tunnel across that a front of a side is in, or null.</summary>
+        public PickTowerCrossTunnel TunnelAt(PickTowerSide side, int front)
+        {
+            foreach (var tunnel in CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>())
+                if (tunnel != null && tunnel.Side == side && tunnel.Covers(front)) return tunnel;
+            return null;
+        }
+
+        public double WidthOf(PickTowerFront front) => front?.Width ?? FrontWidth;
+    }
+
+    internal static class PickTowerLists
+    {
+        internal static bool Same<T>(IReadOnlyList<T> one, IReadOnlyList<T> other)
+        {
+            var count = one?.Count ?? 0;
+            if (count != (other?.Count ?? 0)) return false;
+            for (var i = 0; i < count; i++)
+                if (!Equals(one[i], other[i])) return false;
+            return true;
+        }
+    }
+}

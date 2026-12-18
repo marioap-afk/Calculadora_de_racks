@@ -1,154 +1,233 @@
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
+using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shapes;
 using RackCad.Application.Systems.PickTower;
 
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// I-79 (Lote 1): the view of the page «Torre de picking». The fields, the table and the answer are bindings of
-    /// <see cref="PickTowerPageViewModel"/>; this file only routes the buttons and draws the preview: every curve and text of the schematic of
-    /// the page, the very object «Insertar en el dibujo…» hands to AutoCAD, on a canvas the view box fits to the page. The curves go in one
-    /// path per look of line (review of Lote 2): a face of 500 fronts has some ten thousand curves, and a shape each would slow the page.
+    /// I-79 (Lote 1; Lote 7, ADR-0076): the view of the page «Torre de picking». The boxes, the lists and the answer are bindings of
+    /// <see cref="PickTowerPageViewModel"/>; this file routes the buttons, keeps the buttons of the matrix in step with the tower and draws the
+    /// two previews (<see cref="PickTowerPreviewPainter"/>), only while the page is seen.
     /// </summary>
     public partial class PickTowerPageView : UserControl
     {
-        /// <summary>The margin around the schematic in the preview (inches of the drawing).</summary>
-        internal const double PreviewPadding = 12;
+        private static readonly Brush PushBackFill = Fill(0xCF, 0xE3, 0xF5);
+        private static readonly Brush DynamicFill = Fill(0xDF, 0xD9, 0xF3);
+        private static readonly Brush ThroughFill = Fill(0xD5, 0xEC, 0xD9);
+        private static readonly Brush FloorFill = Fill(0xFB, 0xE3, 0xC0);
+        private static readonly Brush TunnelFill = Fill(0xD3, 0xD8, 0xDD);
+        private static readonly Brush OffFill = Fill(0xF1, 0xF4, 0xF8);
+        private static readonly Brush Plain = Fill(0xFF, 0xFF, 0xFF);
 
         private readonly PickTowerPageViewModel _viewModel;
+        private Button[] _frontHeads = Array.Empty<Button>();
+        private Button[,] _cells = new Button[0, 0];
+        private PickTowerMatrixCell[,] _shown = new PickTowerMatrixCell[0, 0];
+        private bool _staleMatrix = true;
+        private bool _staleSection = true;
+        private bool _staleOther = true;
 
         public PickTowerPageView(PickTowerPageViewModel viewModel)
         {
             _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
             InitializeComponent();
             DataContext = viewModel;
+            Legend();
             _viewModel.PropertyChanged += OnViewModelChanged;
-            DrawPreview();
+            _viewModel.MatrixChanged += OnMatrixChanged;
+            IsVisibleChanged += (_, _) => Refresh();
         }
 
-        private int _previewCurves;
+        /// <summary>What the preview of the cut draws. What the tests read.</summary>
+        internal PickTowerPainted SectionPainted { get; private set; }
 
-        private int _previewTexts;
+        internal PickTowerPainted OtherPainted { get; private set; }
 
-        /// <summary>How many elements the canvas holds: a path per look of line and a text block per text. What the tests read.</summary>
-        internal int PreviewShapeCount => TowerPreviewCanvas.Children.Count;
+        /// <summary>The button of a cell of the matrix.</summary>
+        internal Button CellButton(int front, int level) => _cells[front - 1, level];
 
-        private int _previewPieces;
+        internal Button FrontButton(int front) => _frontHeads[front - 1];
 
-        /// <summary>How many curves the paths of the preview draw: those of the schematic and, Lote 3, those of its pieces.</summary>
-        internal int PreviewCurveCount => _previewCurves;
+        private static Brush Fill(byte r, byte g, byte b) => UiSupport.FrozenBrush(Color.FromRgb(r, g, b));
 
-        /// <summary>How many pieces of the structure the preview draws with their provisional geometry.</summary>
-        internal int PreviewPieceCount => _previewPieces;
-
-        /// <summary>How many texts of the schematic the preview writes.</summary>
-        internal int PreviewTextCount => _previewTexts;
-
-        /// <summary>How many paths hold the curves: one per look of line, never one per curve.</summary>
-        internal int PreviewPathCount => TowerPreviewCanvas.Children.OfType<Path>().Count();
+        // ------------------------------------------------------------------ what is drawn here, only while it is seen
 
         private void OnViewModelChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(PickTowerPageViewModel.Schematic)) _viewModel.Contained(DrawPreview);
+            if (e.PropertyName == nameof(PickTowerPageViewModel.SectionView)) _staleSection = true;
+            else if (e.PropertyName == nameof(PickTowerPageViewModel.OtherView)) _staleOther = true;
+            else return;
+            if (IsVisible) Refresh();
         }
 
-        // Y goes up in the drawing and down on the canvas: a point (x, y) is drawn at (x - minX + pad, maxY - y + pad).
-        private void DrawPreview()
+        private void OnMatrixChanged()
         {
-            TowerPreviewCanvas.Children.Clear();
-            _previewCurves = 0;
-            _previewTexts = 0;
-            _previewPieces = 0;
-            var schematic = _viewModel.Schematic;
-            if (schematic == null)
+            _staleMatrix = true;
+            if (IsVisible) Refresh();
+        }
+
+        /// <summary>Draws what is stale: the matrix and the two previews.</summary>
+        internal void Refresh(bool evenUnseen = false)
+        {
+            if (!IsVisible && !evenUnseen) return;
+            _viewModel.Contained(() =>
             {
-                TowerPreviewCanvas.Width = 0;
-                TowerPreviewCanvas.Height = 0;
-                return;
-            }
+                if (_staleMatrix)
+                {
+                    _staleMatrix = false;
+                    ShowMatrix();
+                }
 
-            var (minX, minY, maxX, maxY) = schematic.Bounds();
-            TowerPreviewCanvas.Width = maxX - minX + 2 * PreviewPadding;
-            TowerPreviewCanvas.Height = maxY - minY + 2 * PreviewPadding;
-            Point At(double x, double y) => new Point(x - minX + PreviewPadding, maxY - y + PreviewPadding);
+                if (_staleSection)
+                {
+                    _staleSection = false;
+                    SectionPainted = PickTowerPreviewPainter.Paint(TowerSectionCanvas, _viewModel.SectionView, _viewModel.PreviewCatalog, Token);
+                    TowerSectionPanel.Visibility = _viewModel.SectionView == null ? Visibility.Collapsed : Visibility.Visible;
+                }
 
-            var primary = Brush("ShellTextPrimaryBrush", Brushes.Black);
-            var secondary = Brush("ShellTextSecondaryBrush", Brushes.Gray);
-            var accent = Brush("ShellStatusWarningBrush", Brushes.DarkOrange);
+                if (_staleOther)
+                {
+                    _staleOther = false;
+                    OtherPainted = PickTowerPreviewPainter.Paint(TowerOtherCanvas, _viewModel.OtherView, _viewModel.PreviewCatalog, Token);
+                    TowerLyingText.Visibility = PickTowerPreviewPainter.IsLying(_viewModel.OtherView) ? Visibility.Visible : Visibility.Collapsed;
+                }
+            });
+        }
 
-            // One geometry per look of line, in the order the looks first appear.
-            var looks = new List<(Brush Stroke, double Thickness, StreamGeometry Geometry, StreamGeometryContext Context)>();
-            StreamGeometryContext ContextOf(Brush stroke, double thickness)
+        private Brush Token(string key) => TryFindResource(key) as Brush ?? Brushes.Gray;
+
+        // ------------------------------------------------------------------ the matrix
+
+        // The buttons are made again only when the tower has other fronts or levels; a change of a cell changes only its button.
+        private void ShowMatrix()
+        {
+            var fronts = _viewModel.MatrixFronts;
+            var levels = _viewModel.MatrixLevels;
+            if (_cells.GetLength(0) != fronts || _cells.GetLength(1) != levels) MakeMatrix(fronts, levels);
+            for (var front = 1; front <= fronts; front++)
             {
-                foreach (var look in looks)
-                    if (ReferenceEquals(look.Stroke, stroke) && look.Thickness == thickness) return look.Context;
-                var geometry = new StreamGeometry();
-                var context = geometry.Open();
-                looks.Add((stroke, thickness, geometry, context));
-                return context;
-            }
+                var head = _viewModel.FrontHead(front);
+                var headButton = _frontHeads[front - 1];
+                if (((TextBlock)headButton.Content).Text != head)
+                {
+                    ((TextBlock)headButton.Content).Text = head;
+                    AutomationProperties.SetName(headButton, "Elegir el frente " + head.Replace("\n", ", "));
+                }
 
-            // Lote 3: the pieces of the structure, with their provisional geometry at their corner (AutoCAD draws the block of their name).
-            var curves = new List<PickTowerCurve>(schematic.Curves);
-            foreach (var piece in schematic.PiecesOrEmpty)
-                foreach (var curve in PickTowerProvisionalBlocks.CurvesOf(piece.Kind, piece.Width, piece.Height))
-                    curves.Add(curve with
-                    {
-                        // A mirrored piece (the right block, D-23) is drawn mirrored inside its box, as AutoCAD inserts it.
-                        Points = curve.Points.Select(p => new PickTowerPoint(piece.Mirrored ? piece.Corner.X + piece.Width - p.X : piece.Corner.X + p.X,
-                            p.Y + piece.Corner.Y)).ToList(),
-                    });
-            _previewPieces = schematic.PiecesOrEmpty.Count;
-
-            foreach (var curve in curves)
-            {
-                if (curve.Points.Count == 0) continue;
-                var stroke = curve.Role == PickTowerSchematicRole.Pallet || curve.Role == PickTowerSchematicRole.Dimension ? secondary
-                    : curve.Role == PickTowerSchematicRole.Arrow ? accent
-                    : primary;
-                var thickness = curve.Role == PickTowerSchematicRole.Post || curve.Role == PickTowerSchematicRole.Beam
-                                || curve.Role == PickTowerSchematicRole.Floor || curve.Role == PickTowerSchematicRole.Bed ? 2.0 : 1.0;
-                var context = ContextOf(stroke, thickness);
-                context.BeginFigure(At(curve.Points[0].X, curve.Points[0].Y), false, curve.IsClosed);
-                var rest = new List<Point>(curve.Points.Count - 1);
-                for (var i = 1; i < curve.Points.Count; i++) rest.Add(At(curve.Points[i].X, curve.Points[i].Y));
-                if (rest.Count > 0) context.PolyLineTo(rest, true, false);
-                _previewCurves++;
-            }
-
-            foreach (var look in looks)
-            {
-                look.Context.Close();
-                look.Geometry.Freeze();
-                TowerPreviewCanvas.Children.Add(new Path { Data = look.Geometry, Stroke = look.Stroke, StrokeThickness = look.Thickness });
-            }
-
-            foreach (var text in schematic.Texts)
-            {
-                // AutoCAD's height is the height of the capitals: about 0.7 of the size of a WPF font.
-                var block = new TextBlock { Text = text.Text, FontSize = Math.Max(1, text.Height / 0.7), Foreground = primary };
-                block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                var size = block.DesiredSize;
-                var at = At(text.Position.X, text.Position.Y);
-                var left = text.Align == PickTowerTextAlign.Left ? at.X : text.Align == PickTowerTextAlign.Right ? at.X - size.Width : at.X - size.Width / 2;
-                Canvas.SetLeft(block, left);
-                Canvas.SetTop(block, at.Y - size.Height / 2);
-                TowerPreviewCanvas.Children.Add(block);
-                _previewTexts++;
+                for (var level = 0; level < levels; level++)
+                {
+                    var cell = _viewModel.MatrixCell(front, level);
+                    if (cell == _shown[front - 1, level]) continue;
+                    _shown[front - 1, level] = cell;
+                    var button = _cells[front - 1, level];
+                    ((TextBlock)button.Content).Text = cell.Text;
+                    button.Background = FillOf(cell.Look);
+                    button.BorderThickness = new Thickness(cell.IsSelected ? 2 : 1);
+                    button.SetResourceReference(BorderBrushProperty, cell.IsSelected ? "ShellSelectionIncludedBrush" : "ShellBorderBrush");
+                    button.FontWeight = cell.IsSelected ? FontWeights.SemiBold : FontWeights.Normal;
+                    button.ToolTip = cell.Name;
+                    AutomationProperties.SetName(button, cell.Name);
+                    AutomationProperties.SetItemStatus(button, cell.IsSelected ? "elegida" : string.Empty);
+                }
             }
         }
 
-        private Brush Brush(string key, Brush fallback) => TryFindResource(key) as Brush ?? fallback;
+        private void MakeMatrix(int fronts, int levels)
+        {
+            TowerMatrix.Children.Clear();
+            TowerMatrix.ColumnDefinitions.Clear();
+            TowerMatrix.RowDefinitions.Clear();
+            for (var column = 0; column <= fronts; column++) TowerMatrix.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            for (var row = 0; row <= levels; row++) TowerMatrix.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // The table scrolls only sideways: the wheel over it scrolls the page, as anywhere else.
-        private void OnLevelsWheel(object sender, MouseWheelEventArgs e)
+            var all = Add(0, 0, "Todo", "Elegir toda la matriz", _ => _viewModel.ChooseAll());
+            all.Width = 66;
+            _frontHeads = new Button[fronts];
+            _cells = new Button[fronts, levels];
+            _shown = new PickTowerMatrixCell[fronts, levels];
+            for (var level = 0; level < levels; level++)
+            {
+                var at = level;
+                var name = PickTowerRules.LevelName(level);
+                // The floor at the bottom, as in the drawing.
+                Add(levels - level, 0, name, "Elegir todo el renglón " + name, extend => _viewModel.ChooseLevel(at, extend)).Width = 66;
+            }
+
+            for (var front = 1; front <= fronts; front++)
+            {
+                var number = front;
+                _frontHeads[front - 1] = Add(0, front, front.ToString(CultureInfo.InvariantCulture), "Elegir el frente " + front.ToString(CultureInfo.InvariantCulture),
+                    extend => _viewModel.ChooseFront(number, extend));
+                for (var level = 0; level < levels; level++)
+                {
+                    var at = level;
+                    _cells[front - 1, level] = Add(levels - level, front, string.Empty, string.Empty, extend => _viewModel.ChooseCell(number, at, extend));
+                }
+            }
+        }
+
+        private Button Add(int row, int column, string text, string name, Action<bool> choose)
+        {
+            var button = new Button
+            {
+                Style = (Style)FindResource("TowerCellButton"),
+                Content = new TextBlock { Text = text, TextAlignment = TextAlignment.Center },
+            };
+            AutomationProperties.SetName(button, name);
+            button.Click += (_, _) => _viewModel.Contained(() => choose((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control));
+            Grid.SetRow(button, row);
+            Grid.SetColumn(button, column);
+            TowerMatrix.Children.Add(button);
+            return button;
+        }
+
+        private static Brush FillOf(PickTowerCellLook look) => look switch
+        {
+            PickTowerCellLook.PushBack => PushBackFill,
+            PickTowerCellLook.Dynamic => DynamicFill,
+            PickTowerCellLook.Through => ThroughFill,
+            PickTowerCellLook.Floor => FloorFill,
+            PickTowerCellLook.Tunnel => TunnelFill,
+            PickTowerCellLook.Off => OffFill,
+            _ => Plain,
+        };
+
+        private void Legend()
+        {
+            foreach (var (look, text) in new[]
+            {
+                (PickTowerCellLook.PushBack, "PB, Push Back"), (PickTowerCellLook.Dynamic, "D, Dinámico"), (PickTowerCellLook.Through, "→, cama corrida de lado a lado"),
+                (PickTowerCellLook.Floor, "P, picking a piso"), (PickTowerCellLook.Tunnel, "Túnel transversal"),
+            })
+            {
+                var one = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 2) };
+                one.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(2), Background = FillOf(look), Margin = new Thickness(0, 0, 5, 0) });
+                var label = new TextBlock { Text = text };
+                label.SetResourceReference(TextBlock.ForegroundProperty, "ShellTextSecondaryBrush");
+                one.Children.Add(label);
+                TowerLegend.Children.Add(one);
+            }
+        }
+
+        // ------------------------------------------------------------------ the gestures
+
+        // Enter reads the box, as leaving it does.
+        private void OnKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter || !(e.OriginalSource is TextBox box)) return;
+            _viewModel.Contained(() => box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource());
+            box.SelectAll();
+            e.Handled = true;
+        }
+
+        // What scrolls only sideways leaves the wheel to the page, as anywhere else.
+        private void OnSidewaysWheel(object sender, MouseWheelEventArgs e)
         {
             if (e.Handled) return;
             e.Handled = true;
@@ -157,12 +236,25 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnHomeClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.GoHome);
 
-        private void OnAddLevelClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.AddLevel);
+        private void OnSideAClick(object sender, RoutedEventArgs e) => _viewModel.Contained(() => _viewModel.SideMode = PickTowerSideMode.A);
 
-        private void OnExampleClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.ResetExample);
+        private void OnSideBClick(object sender, RoutedEventArgs e) => _viewModel.Contained(() => _viewModel.SideMode = PickTowerSideMode.B);
+
+        private void OnSideBothClick(object sender, RoutedEventArgs e) => _viewModel.Contained(() => _viewModel.SideMode = PickTowerSideMode.Both);
+
+        private void OnAddTunnelClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.AddTunnel);
+
+        private void OnRemoveTunnelClick(object sender, RoutedEventArgs e) =>
+            _viewModel.Contained(() => _viewModel.RemoveTunnel((sender as FrameworkElement)?.DataContext as PickTowerTunnelRow));
+
+        private void OnAddLevelClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.AddLevel);
 
         private void OnRemoveLevelClick(object sender, RoutedEventArgs e) =>
             _viewModel.Contained(() => _viewModel.RemoveLevel((sender as FrameworkElement)?.DataContext as PickTowerLevelRow));
+
+        private void OnResetDepthsClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.ResetDepths);
+
+        private void OnExampleClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.ResetExample);
 
         private void OnInsertClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Insert);
 

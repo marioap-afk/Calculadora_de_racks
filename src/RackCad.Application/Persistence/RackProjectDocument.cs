@@ -66,7 +66,7 @@ namespace RackCad.Application.Persistence
         public CantileverLineDocument Cantilever { get; set; }
 
         /// <summary>
-        /// A picking TOWER (I-79 Lote 4, ADR-0073): its cross-section (schema-versioned, flat DTO with its own ExtensionData); set when Kind is
+        /// A picking TOWER (I-79 Lote 4, ADR-0073): the tower (schema-versioned, flat DTO with its own ExtensionData); set when Kind is
         /// PickTower. Never written when null: the files of every other kind keep their bytes. Additive — it does NOT bump the wrapper major.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

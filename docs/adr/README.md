@@ -107,6 +107,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0069](0069-partida-personalizada-del-bom.md) | Una partida del BOM puede ser una pieza personalizada: una descripción libre en vez de una pieza del catálogo | aceptado |
 | [0070](0070-variables-en-la-tabla-de-las-plantillas.md) | Las variables de una plantilla de frente o de nivel se escriben en su tabla: «=» en los números, «Variable…» en las listas y un renglón «Todos» | aceptado |
 | [0073](0073-la-torre-de-picking-como-rack-guardado.md) | La torre de picking es un rack guardado, con su tipo, su envoltura en cada vista y su documento | aceptado |
+| [0076](0076-la-torre-de-picking-por-frente.md) | La torre de picking se describe frente por frente y se arma con los bloques que ya existen; esquema 2.0 | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -376,3 +377,9 @@ sección «Variables y fórmulas». Modifica la pantalla de ADR-0066; lo guardad
 (avanzar hacia el módulo de picking completo sin esperar su aprobación): la torre de picking es un tipo de rack guardado, como Cantiléver
 (ADR-0028). No reemplaza a ninguno. Registro en [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §8. Los números 0070 a
 0072 los usan ramas que todavía no están en main.
+
+**ADR-0076 nació `aceptado` el 2026-12-18** con el Lote 7 de I-79, por la misma delegación y por el rumbo que dio el Owner ese día («la idea es usar
+los bloques que ya se tienen», «debe de ser por frente»): la torre de picking se describe frente por frente. Modifica ADR-0073 (el documento pasa
+al esquema 2.0 y la sección de `corte` es el número del frente); no reemplaza a ninguno. Registro en
+[`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §11. Los números 0071, 0072, 0074 y 0075 los usan ramas que todavía no están
+en main.
