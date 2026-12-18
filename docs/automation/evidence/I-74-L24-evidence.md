@@ -71,3 +71,17 @@ Orden del Owner: «Sí, corrígelos» ([decisiones](../decisions/I-74-L24.md) §
 6. **El contrato §8 copia SHA, corridas y conteos,** que en V2 van en la evidencia, el tag y los cuerpos de commit (WORKFLOW §11.4). Se deja como está y se anota aquí.
 
 El tag publicado no se mueve (WORKFLOW §11.6). Si esta ronda se integra, `integration/I-74-L24-corr1` llevará la corrección.
+
+## 8. Ronda correctiva 1
+
+- **Rama:** `docs/i74-l24-registros-y-vigencia-v2`, desde `main` `97dfa7f69`, con el mismo Claim-Id. `main` no avanzó, así que no hubo rebase.
+- **`FINAL_CANDIDATE_SHA`:** `ce9239b2d57cbf3e5504f69ac5281d6472b48ac9`. Solo archivos `.md`.
+- **CI de push:** ejecución `50335655379` sobre ese SHA, los cuatro trabajos en verde.
+- **Core Full en local,** antes de integrar, sobre ese SHA con árbol limpio: 23 252 pruebas = 22 849 correctas, 0 fallos,
+  403 omitidas (31 min, con otra suite a la vez). Build Debug del Plugin, que compila también la UI: 0 errores.
+- **Revisión independiente:** dos vueltas de un agente que no escribió el cambio. Ocho hallazgos sobre `451cdf5bc` y tres sobre su arreglo, corregidos o
+  anotados en las [decisiones](../decisions/I-74-L24.md) §10 antes de fijar el Candidato.
+- **Owner Validation:** no aplica; no cambia el dibujo ni la ventana.
+- **Desviaciones:** las del proceso corto (§7.2) y UI Full en local sin correr, porque roba el foco; cuenta la del CI sobre el mismo SHA.
+- **Cierre:** Core Full en local también sobre el SHA del cierre, antes del merge (§7.4); su resultado va en el tag.
+- El merge, su CI, la cobertura y la limpieza se registran en `integration/I-74-L24-corr1`.
