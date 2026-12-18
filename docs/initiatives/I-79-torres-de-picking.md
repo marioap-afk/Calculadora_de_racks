@@ -145,8 +145,8 @@ posiciones por nivel. La lateral esquemática es el Lote 1; las demás llegan co
 |---|---|---|
 | **L01 — El corte** (este) | Página «Torre de picking»: el corte, la cuenta de posiciones por nivel y total, y la vista lateral esquemática como bloque suelto | Fija qué es una torre sin tocar nada guardado; ya sirve para cotizar por posición |
 | L02 — A lo largo | Frontal de cada cara, planta de cada nivel y tabla de posiciones, como bloques sueltos ([contrato](I-79-L02-vistas-a-lo-largo.md)) | Son los planos con los que se cotiza; salen del corte y no se guardan |
-| L03 — La estructura | En la lateral: cabeceras para pickeo, poste de orilla, viga del túnel como perfil (I-36) y cabeceras sobre la viga; bloques provisionales donde no hay pieza | Sobre las vistas del L02, sin guardar |
-| L04 — La torre como rack | `RackSystemKind`, persistencia, la lista de la ventana, reabrir y actualizar; su BOM; ADR | Cuando el contenido de la torre esté asentado (D-10) |
+| L03 — La estructura | En la lateral: cabeceras para pickeo, separadores, poste de orilla, viga del túnel y cabeceras sobre la viga, con bloques provisionales; tabla de piezas ([contrato](I-79-L03-la-estructura.md)). La viga como perfil (I-36) pasa al L04 (D-19) | Sobre las vistas del L02, sin guardar |
+| L04 — La torre como rack | `RackSystemKind`, persistencia, la lista de la ventana, reabrir y actualizar; su BOM, con la viga del túnel como perfil (I-36); ADR | Cuando el contenido de la torre esté asentado (D-10) |
 | L05 — Los niveles con sus camas | Cada carril con las piezas del Dinámico o del Push Back; célula de picking; su BOM | Reutiliza lo que ya existe, sobre la torre guardada |
 | L06 — Aberturas y frentes distintos | Aberturas, pasillos con escalera, frentes distintos en un nivel | Necesita la torre guardada |
 | L07 — Seguridad | Defensas, botas, protectores, desviadores, red sobre el túnel, malla trasera | Sobre la estructura completa |
