@@ -151,7 +151,8 @@ namespace RackCad.Tests
             // A type of lane this version does not know, by number or by name.
             var number = Wrapper(json);
             number["PickTower"]!["Levels"]![0]!["Left"]!["Type"] = 9;
-            Assert.Throws<InvalidOperationException>(() => PickTowerDesign.Read(number.ToJsonString()));
+            Assert.Contains("tipo de carril que esta versión no conoce en «Levels[0].Left»",
+                Assert.Throws<InvalidOperationException>(() => PickTowerDesign.Read(number.ToJsonString())).Message, StringComparison.Ordinal);
             var name = Wrapper(json);
             name["PickTower"]!["Levels"]![0]!["Left"]!["Type"] = "CartonFlow";
             Assert.Throws<InvalidOperationException>(() => PickTowerDesign.Read(name.ToJsonString()));
