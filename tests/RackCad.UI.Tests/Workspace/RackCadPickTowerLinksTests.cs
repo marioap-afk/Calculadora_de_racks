@@ -418,7 +418,7 @@ namespace RackCad.UI.Tests
 
             Choose(page, "Reforzada");
             Assert.Equal(string.Empty, TemplateList(page).Error);
-            Assert.Equal(("t1", FrameConstruction.Formed, 360.0), (page.Rack!.CabeceraTemplate.Id, page.Rack.Construction, page.Rack.Height));
+            Assert.Equal(("t1", FrameConstruction.Formed, 360.0), (page.Rack!.CabeceraTemplate!.Id, page.Rack.Construction, page.Rack.Height));
             Assert.Equal((false, "360", "La da la plantilla «Reforzada»."), (page.Height.IsEnabled, page.Height.Text + page.Height.Placeholder, page.Height.Note));
             Assert.True(page.HeaderChoices[0].IsReadOnly);
 
