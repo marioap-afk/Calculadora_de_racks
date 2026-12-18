@@ -71,4 +71,18 @@ integración a `main` son solo del Owner.
 
 ## 7. Resultado
 
-Se llena al entregar.
+Estado: **READY FOR OWNER VALIDATION** (2026-12-18). La Owner Validation y la integración a `main` quedan para el Owner.
+
+- **Candidato `b154fa494`**: CI verde en los cuatro trabajos (ejecución 50257799133). Commits de la rama: `1964ccabd` (reclamo),
+  `c59d43874` (piezas compartidas), `003fd15fd` (la página) y `b154fa494` (correcciones de la revisión). Encima, solo documentos.
+- **Pruebas:** Core completa local 22 868 correctas, 0 fallos (403 omitidas, como siempre); la suite de ventana corrió en CI, no en
+  este equipo, para no robar el foco.
+- **Revisión independiente:** 3 hallazgos medios y 5 bajos, todos corregidos ([decisiones](../automation/decisions/I-78-L02.md) §3).
+- **Prueba en el motor de AutoCAD, sin pantalla:** un `accoreconsole` propio, con perfil aislado, dibujó el ejemplo, un piso con
+  accesos en los cuatro lados y un SCP girado; todo pasó (decisiones §3). La ventana, el punto en pantalla y el «U» no se probaron en un
+  AutoCAD con este DLL.
+- **DLL Debug:** `D:\i78-l02-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` (worktree separado, detached en
+  `b154fa494`; ProductVersion `1.0.0+b154fa494…`), SHA-256 `1823FDCD73133C3635B64E0E8BFCA8CBE6702601DB05096D84E2EF4D6CC7AD0E`.
+- **Guía:** [decisiones](../automation/decisions/I-78-L02.md) §6, ocho casos.
+- **Bloques simulados:** cuatro, en la [lista de bloques provisionales](../automation/evidence/I-78-bloques-provisionales.md).
+- **Compartido con I-79:** las piezas de `Systems/Shared/Access`; la torre de picking las toma con `merge --no-ff` de esta rama.
