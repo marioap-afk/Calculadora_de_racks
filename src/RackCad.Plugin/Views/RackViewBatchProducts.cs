@@ -173,7 +173,7 @@ namespace RackCad.Plugin.Views
             if (address.Kind == DimensionViewKind.Planta) return new SelectivePlantaBuilder().BuildPlan(system, catalog);
             if (address.Kind == DimensionViewKind.Frontal)
                 return new SelectiveFrontalBuilder().BuildPlan(
-                    SelectiveDepthLayout.FondoSystemView(system, address.Variant.Index), catalog);
+                    SelectiveDepthLayout.FondoSystemView(system, address.Variant), catalog);
             var cut = new SelectiveLateralBuilder().Cortes(system, catalog)
                 .First(c => c.PostIndex == address.Variant.Index);
             var parameters = LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera);

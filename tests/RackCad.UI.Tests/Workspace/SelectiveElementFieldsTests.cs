@@ -77,6 +77,8 @@ namespace RackCad.UI.Tests
                 var expected = vm.Draft.ElementMeasures.Where(measure => (design.DepthCount > 1 || measure != SelectiveElementMeasures.Separator)
                     && measure != SelectiveElementMeasures.TopeCell && measure != SelectiveElementMeasures.ParrillaCell
                     && measure != SelectiveElementMeasures.SegmentLength && measure != SelectiveElementMeasures.SegmentLoaded
+                    // The sides of the larguero (I-78) are there only with a variable of their list: SelectiveBeamSidesLinksTests.
+                    && measure != SelectiveChoiceProperties.BeamSides
                     // The side and the levels of a family of a post (Lote 18) are in «Extremos y seguridad»: SelectiveSafetyFieldLinksTests.
                     && !measure.Value.StartsWith("selective.safetyPost", StringComparison.Ordinal));
                 Assert.Empty(vm.SegmentLinkFields);

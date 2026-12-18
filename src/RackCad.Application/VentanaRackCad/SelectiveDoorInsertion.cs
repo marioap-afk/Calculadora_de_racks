@@ -40,14 +40,20 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>
         /// The views «Insertar vista…» offers for a Selectivo, in the order of «Insertar varias…» of the classic editor
-        /// (<c>RackSelectiveWindow.InsertBatch_Click</c>): a frontal per fondo, a lateral cut per post that has one, and the plan.
+        /// (<c>RackSelectiveWindow.InsertBatch_Click</c>): the frontals of each fondo, a lateral cut per post that has one, and the plan.
+        /// I-78 (ADR-0071): each fondo has a frontal per side, left and right as the lateral shows them, because a larguero on one side only
+        /// is seen from that side; the classic editor keeps its one frontal per fondo, the left one (ADR-0052).
         /// </summary>
         public static IReadOnlyList<SelectiveInsertOption> ViewOptions(SelectiveRackSystem system, RackCatalog catalog)
         {
             var options = new List<SelectiveInsertOption>();
             var fondos = SelectiveDepthLayout.Count(system);
             for (var i = 0; i < fondos; i++)
-                options.Add(new SelectiveInsertOption("Frontal · fondo " + (i + 1), RackViewAddress.Fondo(i)));
+            {
+                options.Add(new SelectiveInsertOption("Frontal · fondo " + (i + 1) + " · lado izquierdo", RackViewAddress.Fondo(i)));
+                options.Add(new SelectiveInsertOption("Frontal · fondo " + (i + 1) + " · lado derecho", RackViewAddress.Fondo(i, RackFondoSide.Right)));
+            }
+
             if (system != null)
             {
                 foreach (var cut in new SelectiveLateralBuilder().Cortes(system, catalog))

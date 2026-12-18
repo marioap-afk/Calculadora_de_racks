@@ -5,9 +5,8 @@ canónicos y la definición de terminado viven en [AGENTS.md](../../AGENTS.md); 
 integración, en [WORKFLOW.md](../WORKFLOW.md). Un build verde demuestra que el código compila y que
 las pruebas automatizadas pasan; **no demuestra que AutoCAD dibuje, edite o persista correctamente**.
 
-> **Transicion:** estas reglas de Owner Validation se materializan para Workflow V2, pero no cambian
-> por si mismas la clasificacion de I-56 ni de reclamos V1. Workflow V2 solo sera efectivo cuando
-> exista `WORKFLOW_V2_EFFECTIVE_SHA` conforme a [WORKFLOW §11](../WORKFLOW.md).
+> **Vigencia:** Workflow V2 esta efectivo desde el 2026-09-17 ([WORKFLOW §11](../WORKFLOW.md)). Estas
+> reglas de Owner Validation no cambian por si mismas la clasificacion de I-56 ni de los reclamos V1.
 
 ## 1. Preparar el entorno
 

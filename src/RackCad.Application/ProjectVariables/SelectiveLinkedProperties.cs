@@ -466,6 +466,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>I-74 Lote 12: the back larguero of a cell (I-75), by its id in the catalog; the list «Larguero» too.</summary>
         public static readonly PropertyId BackBeam = PropertyId.Parse("selective.cell.backBeam");
 
+        /// <summary>I-78: the sides of a cell that carry a larguero (<see cref="SelectiveBeamSidesOptions"/>): the list «Lados del larguero».</summary>
+        public static readonly PropertyId BeamSides = PropertyId.Parse("selective.cell.beamSides");
+
         /// <summary>The post of the rack, by its id in the catalog (only a formed cabecera links it).</summary>
         public static readonly PropertyId Post = PropertyId.Parse("selective.postProfile");
 
@@ -842,6 +845,14 @@ namespace RackCad.Application.ProjectVariables
                         cell => ChoiceCodes.OfOrNull(SelectiveBackBeam.OrFront(cell.BackBeamId, cell.BeamId)),
                         (cell, value) => cell.BackBeamId = SelectiveBackBeam.Own(ChoiceCodes.TextOf(value) ?? cell.BackBeamId, cell.BeamId)),
                     new SelectiveLinkedText("Larguero trasero", "el larguero trasero", "su larguero trasero", "un larguero trasero", false, 49)),
+                // I-78: the sides of a cell that carry a larguero, by a variable of its own list. Both is stored as nothing, as by hand.
+                new SelectiveLinkedPropertyDescriptor(SelectiveChoiceProperties.BeamSides, VariableType.ChoiceBeamSides, LinkedPropertyDomain.Choice,
+                    SelectiveLinkedTarget.Place.OfCell(false,
+                        cell => SelectiveBeamSidesOptions.Code(SelectiveBeamSidesRules.FromStored(cell.BeamSides)),
+                        (cell, value) => cell.BeamSides = SelectiveBeamSidesRules.ToStored(SelectiveBeamSidesOptions.Of(value ?? 0.0) ?? SelectiveBeamSidesRules.FromStored(cell.BeamSides)),
+                        cell => SelectiveBeamSidesOptions.Code(cell.BeamSides),
+                        (cell, value) => cell.BeamSides = SelectiveBeamSidesOptions.Of(value ?? 0.0) ?? cell.BeamSides),
+                    new SelectiveLinkedText("Lados del larguero", "el lado del larguero", "el lado de su larguero", "un lado del larguero", false, 60)),
                 new SelectiveLinkedPropertyDescriptor(SelectiveChoiceProperties.Post, VariableType.ChoicePost, LinkedPropertyDomain.Choice,
                     new SelectiveLinkedTarget.Rack(
                         authored => ChoiceCodes.OfOrNull(authored.PostId) ?? 0.0,

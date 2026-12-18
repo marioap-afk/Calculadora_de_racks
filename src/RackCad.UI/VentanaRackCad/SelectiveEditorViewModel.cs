@@ -1994,7 +1994,8 @@ namespace RackCad.UI.VentanaRackCad
                 ? string.Empty
                 : string.Join("|", Num(cell.Frente), Num(cell.Alto), cell.PalletCount.ToString(CultureInfo.InvariantCulture), (cell.BeamId ?? string.Empty).Trim().ToUpperInvariant(),
                     Num(cell.BeamPeralte), cell.BeamLength.HasValue ? Num(cell.BeamLength.Value) : "-", cell.Clear.HasValue ? Num(cell.Clear.Value) : "-",
-                    (cell.BackBeamId ?? string.Empty).Trim().ToUpperInvariant());
+                    (cell.BackBeamId ?? string.Empty).Trim().ToUpperInvariant())
+               + (cell.BeamSides == SelectiveBeamSides.Both ? string.Empty : "|" + cell.BeamSides); // I-78: a cell with both sides keeps the key it had
 
         private string StateKey(int fondo, int front, int level)
             => CellKey(_editor.Cell(fondo, front, level)) + "|" + (_editor.Front(fondo, front)?.FloorBeam == true ? "piso" : "-");
@@ -2369,11 +2370,12 @@ namespace RackCad.UI.VentanaRackCad
                     var alto = _editor.ReadCells(at, c => c.Alto);
                     var count = _editor.ReadCells(at, c => c.PalletCount);
                     var peralte = _editor.ReadCells(at, c => c.BeamPeralte);
+                    var sides = _editor.ReadCells(at, c => c.BeamSides); // I-78
                     var varies = frente.Varies || alto.Varies;
                     var onFloor = IsOnFloor(f, l);
                     var text = varies ? "varía" : Num(frente.Value) + "×" + Num(alto.Value);
                     var detail = "×" + (count.Varies ? "?" : count.Value.ToString(CultureInfo.InvariantCulture))
-                                 + (onFloor ? " · piso" : " · P" + (peralte.Varies ? "?" : Num(peralte.Value)));
+                                 + (onFloor ? " · piso" : " · P" + (peralte.Varies ? "?" : Num(peralte.Value)) + SidesMark(sides));
                     var selected = _selection.Contains(at[0]);
                     var holders = scope.Where(k => now.ContainsKey((k, f, l))).Select(k => now[(k, f, l)]).ToList();
                     var modified = scope.Any(k => now.TryGetValue((k, f, l), out var held)
@@ -2382,6 +2384,7 @@ namespace RackCad.UI.VentanaRackCad
                     var manual = holders.Any(h => h.Manual);
                     var states = new List<string>();
                     if (onFloor) states.Add("en el piso, sin larguero");
+                    else if (SidesState(sides) is { } oneSide) states.Add(oneSide); // I-78
                     if (modified) states.Add("modificada en el borrador");
                     else if (distinct) states.Add("distinta del resto");
                     if (manual) states.Add("con un valor manual");
@@ -2399,7 +2402,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _palletFields = _cellFields.Where(f => new[] { "cFront", "cHeight", "cCount" }.Contains(KeyOf(f))).ToList();
                 // I-75: the back larguero goes in the group of the larguero, beside the front one (the smoke found it built and never shown).
-                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBackBeam", "cPeralte" }.Contains(KeyOf(f))).ToList(); // I-74 Lote 10 / Lote 23: each list has its variable under it
+                _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBackBeam", "cBeamSides", "cPeralte" }.Contains(KeyOf(f))).ToList(); // I-74 Lote 10 / Lote 23: each list has its variable under it
                 _manualFields = _cellFields.Where(f => new[] { "cLength", "cClear" }.Contains(KeyOf(f))).ToList();
                 OnPropertyChanged(nameof(PalletFields));
                 OnPropertyChanged(nameof(BeamFields));
@@ -2889,8 +2892,12 @@ namespace RackCad.UI.VentanaRackCad
                     SelectiveElementMeasures.PalletHeight),
                 OfCells(CellInt("cCount", "Tarimas por nivel", cells), SelectiveElementMeasures.PalletCount), // I-74 Lote 08 (ADR-0060)
                 // I-74 Lotes 07, 12 and 13: no field without variables, and where N1 is on the floor and has no larguero (revisión única, hallazgo 7)
-                BeamChoice("cBeam", cells, onFloor, write => write(), onFloor ? null : BeamLink("cBeamLink", cells, _editor.ScopeFondos, whole: false)),
-                BackBeamChoice("cBackBeam", cells, onFloor, onFloor ? null : BackBeamLink("cBackBeamLink", cells, _editor.ScopeFondos)),
+                // I-78: each side says «Ninguno» when it has no larguero, and then there is none for a variable to choose
+                CellBeamChoice("cBeam", cells, onFloor, onFloor || LacksSide(cells, SelectiveBeamSides.Back, _editor.GovernedBeams)
+                    ? null : BeamLink("cBeamLink", cells, _editor.ScopeFondos, whole: false)),
+                BackBeamChoice("cBackBeam", cells, onFloor, onFloor || LacksSide(cells, SelectiveBeamSides.Front, _editor.GovernedBackBeams)
+                    ? null : BackBeamLink("cBackBeamLink", cells, _editor.ScopeFondos)),
+                onFloor || !OffersBeamSides(cells) ? null : BeamSidesChoice("cBeamSides", cells, BeamSidesLink("cBeamSidesLink", cells, _editor.ScopeFondos)),
                 PeralteChoice("cPeralte", cells, onFloor, string.Empty, write => write(), onFloor ? null : PeralteLink("cPeralteLink", cells, _editor.ScopeFondos, whole: false)),
                 OfCells(CellOptional("cLength", "Largo de larguero", cells, c => c.BeamLength, (p, v) => _editor.SetBeamLengthOverride(p, v),
                     "El largo del larguero debe ser un número mayor que cero, o vacío para automático.", hint: lengthHint), SelectiveElementMeasures.BeamLength),
@@ -2927,24 +2934,111 @@ namespace RackCad.UI.VentanaRackCad
                 value => Apply(() => through(() => _editor.SetBeam(cells, value))), !CanEdit || beam.Count == 0 || onFloor || governed).WithVariable(variable);
         }
 
+        // I-78: the front larguero of the cells of the matrix: the list of the rack and, before it, «Ninguno», a level with the larguero only behind.
+        private SelectiveChoiceItem CellBeamChoice(string key, IReadOnlyList<SelectiveMatrixPosition> cells, bool onFloor, DynamicFieldItem variable)
+        {
+            var beam = _editor.ReadCells(BeamCells(cells), c => c.BeamSides == SelectiveBeamSides.Back ? NoBeamValue : c.BeamId?.Trim(), StringComparer.OrdinalIgnoreCase);
+            var options = new List<SelectiveChoiceOption> { new SelectiveChoiceOption(NoBeamValue, NoBeamOptionText) };
+            options.AddRange(_editor.BeamChoices.Select(b => new SelectiveChoiceOption(b.Id.Trim(), Label(b.Label, b.Id))));
+            var known = beam.HasValue ? options.FirstOrDefault(o => string.Equals(o.Value, beam.Value, StringComparison.OrdinalIgnoreCase))?.Value : null;
+            var governed = variable == null && _editor.GovernedBeams(cells) > 0; // I-74 Lote 07: a variable of the list «Larguero» governs it
+            return new SelectiveChoiceItem(key, "Larguero", options, known,
+                onFloor ? NoBeamText : governed ? GovernedListText : beam.Varies ? Varies : known == NoBeamValue ? NoFrontBeamHint : string.Empty,
+                value => Apply(() => value == NoBeamValue ? _editor.RemoveFrontBeam(cells) : _editor.SetFrontBeam(cells, value)),
+                !CanEdit || beam.Count == 0 || onFloor || governed).WithVariable(variable);
+        }
+
         // I-75: the BACK larguero of those cells (the one on the back posts). «Igual que el delantero» is a cell that never named one, and the
         // choice that clears it; a choice item ignores an empty value, so it travels as its own sentinel. It shares the troquel, the length
-        // and the peralte of the front one.
+        // and the peralte of the front one. I-78: «Ninguno» is a level with the larguero only in front; a cell with none in front has no
+        // «delantero» to follow, so its list names the larguero of the level.
         private SelectiveChoiceItem BackBeamChoice(string key, IReadOnlyList<SelectiveMatrixPosition> cells, bool onFloor, DynamicFieldItem variable)
         {
-            var back = _editor.ReadCells(cells, c => string.IsNullOrWhiteSpace(c.BackBeamId) ? SameAsFrontValue : c.BackBeamId.Trim(), StringComparer.OrdinalIgnoreCase);
-            var options = new List<SelectiveChoiceOption> { new SelectiveChoiceOption(SameAsFrontValue, SameAsFrontText) };
+            var read = BeamCells(cells);
+            var back = _editor.ReadCells(read,
+                c => c.BeamSides == SelectiveBeamSides.Front ? NoBeamValue
+                    : !string.IsNullOrWhiteSpace(c.BackBeamId) ? c.BackBeamId.Trim()
+                    : c.BeamSides == SelectiveBeamSides.Back ? c.BeamId?.Trim() : SameAsFrontValue, StringComparer.OrdinalIgnoreCase);
+            var sides = _editor.ReadCells(read, c => c.BeamSides);
+            var options = new List<SelectiveChoiceOption>();
+            if (!sides.HasValue || sides.Value != SelectiveBeamSides.Back) options.Add(new SelectiveChoiceOption(SameAsFrontValue, SameAsFrontText));
+            options.Add(new SelectiveChoiceOption(NoBeamValue, NoBeamOptionText));
             options.AddRange(_editor.BeamChoices.Select(b => new SelectiveChoiceOption(b.Id.Trim(), Label(b.Label, b.Id))));
             var known = back.HasValue ? options.FirstOrDefault(o => string.Equals(o.Value, back.Value, StringComparison.OrdinalIgnoreCase))?.Value : null;
             var governed = variable == null && _editor.GovernedBackBeams(cells) > 0; // I-74 Lote 12: a variable of the list «Larguero» governs it
             return new SelectiveChoiceItem(key, "Larguero trasero", options, known,
-                onFloor ? NoBeamText : governed ? GovernedListText : back.Varies ? Varies : "El de los postes de atrás; mismo troquel, largo y peralte.",
-                value => Apply(() => _editor.SetBackBeam(cells, value == SameAsFrontValue ? null : value)), !CanEdit || back.Count == 0 || onFloor || governed)
+                onFloor ? NoBeamText : governed ? GovernedListText : back.Varies ? Varies : known == NoBeamValue ? NoBackBeamHint
+                    : "El de los postes de atrás (lado derecho); mismo troquel, largo y peralte.",
+                value => Apply(() => value == NoBeamValue ? _editor.RemoveBackBeam(cells) : _editor.SetBackBeam(cells, value == SameAsFrontValue ? null : value)),
+                !CanEdit || back.Count == 0 || onFloor || governed)
                 .WithVariable(variable);
         }
 
         private const string SameAsFrontValue = "=";
         private const string SameAsFrontText = "Igual que el delantero";
+
+        // I-78: the option of the two lists for a side with no larguero, and what each one says under it.
+        internal const string NoBeamValue = "-";
+        internal const string NoBeamOptionText = "Ninguno";
+        internal const string NoFrontBeamHint = "Sin larguero en el lado izquierdo (adelante): el nivel no lleva tarima, parrilla ni tope.";
+        internal const string NoBackBeamHint = "Sin larguero en el lado derecho (atrás): el nivel no lleva tarima, parrilla ni tope.";
+
+        // I-78: the cells whose sides the two lists read. N1 on the floor has no larguero and «Ninguno» does not write it, so beside a level with
+        // one side it is left out (else that level would say «Varía»); with both sides everywhere the lists read every cell, as always.
+        private IReadOnlyList<SelectiveMatrixPosition> BeamCells(IReadOnlyList<SelectiveMatrixPosition> cells)
+        {
+            var carrying = cells.Where(p => !HasNoLarguero(p.FrontIndex, p.LevelIndex)).ToList();
+            var sides = _editor.ReadCells(carrying, c => c.BeamSides);
+            return sides.Varies || (sides.HasValue && sides.Value != SelectiveBeamSides.Both) ? carrying : cells;
+        }
+
+        // I-78: some of those cells has no larguero on one side, and no variable chooses it: there is none to link there.
+        private bool LacksSide(IReadOnlyList<SelectiveMatrixPosition> cells, SelectiveBeamSides other, Func<IEnumerable<SelectiveMatrixPosition>, int> governed)
+        {
+            var lacks = _editor.ReadCells(BeamCells(cells), c => c.BeamSides == other);
+            return (lacks.Varies || (lacks.HasValue && lacks.Value)) && governed(cells) == 0;
+        }
+
+        // I-78: the sides of a level are chosen by hand with «Ninguno»; their own list is only for a variable of «Lados del larguero», so it is
+        // there when the drawing has one, or when one already governs a cell.
+        private bool OffersBeamSides(IReadOnlyList<SelectiveMatrixPosition> cells)
+            => _editor.GovernedBeamSides(cells) > 0
+               || (_elementOptions.TryGetValue(SelectiveChoiceProperties.BeamSides, out var options) && options.Options.Count > 0);
+
+        // I-78: the sides of those cells that carry a larguero: both (what every cell had), only the front or only the back. A level with one side
+        // holds no pallet, parrilla or tope; a whole level is one row of the matrix, chosen at once.
+        private SelectiveChoiceItem BeamSidesChoice(string key, IReadOnlyList<SelectiveMatrixPosition> cells, DynamicFieldItem variable)
+        {
+            // N1 on the floor has no larguero, so the list neither writes nor reads it (SetBeamSides leaves it out too).
+            var sides = _editor.ReadCells(cells.Where(p => !HasNoLarguero(p.FrontIndex, p.LevelIndex)).ToList(), c => c.BeamSides.ToString(), StringComparer.Ordinal);
+            var options = SelectiveBeamSidesOptions.Options.Select(o => new SelectiveChoiceOption(o.Text, o.Label)).ToList();
+            var known = sides.HasValue ? options.FirstOrDefault(o => string.Equals(o.Value, sides.Value, StringComparison.Ordinal))?.Value : null;
+            var governed = variable == null && _editor.GovernedBeamSides(cells) > 0;
+            return new SelectiveChoiceItem(key, "Lados del larguero", options, known,
+                governed ? GovernedListText : sides.Varies ? Varies : BeamSidesHint,
+                value => Apply(() => _editor.SetBeamSides(cells, Enum.TryParse<SelectiveBeamSides>(value, out var chosen) ? chosen : (SelectiveBeamSides)(-1))),
+                !CanEdit || sides.Count == 0 || governed)
+                .WithVariable(variable);
+        }
+
+        /// <summary>I-78: what the list «Lados del larguero» says under it.</summary>
+        public const string BeamSidesHint = "Con un solo lado el nivel no lleva tarima, parrilla ni tope (p. ej., el piso de un mezzanine).";
+
+        // I-78: « · solo izq.» or « · solo der.» in the detail of a cell of the matrix, the words of the two frontals of a fondo; nothing with both sides.
+        private static string SidesMark(SelectiveScopedValue<SelectiveBeamSides> sides)
+            => sides.Count == 0 ? string.Empty
+                : sides.Varies ? " · lados?"
+                : sides.Value == SelectiveBeamSides.Front ? " · solo izq."
+                : sides.Value == SelectiveBeamSides.Back ? " · solo der."
+                : string.Empty;
+
+        // I-78: the state the reader of the screen hears of a cell with the larguero on one side; null with both.
+        private static string SidesState(SelectiveScopedValue<SelectiveBeamSides> sides)
+            => sides.Count == 0 ? null
+                : sides.Varies ? "los lados del larguero varían entre los fondos"
+                : sides.Value == SelectiveBeamSides.Front ? "larguero solo en el lado izquierdo"
+                : sides.Value == SelectiveBeamSides.Back ? "larguero solo en el lado derecho"
+                : null;
 
         // The peralte of the larguero of those cells: only those the catalog allows for the larguero of every cell, as the classic list.
         private SelectiveChoiceItem PeralteChoice(string key, IReadOnlyList<SelectiveMatrixPosition> cells, bool onFloor, string hint,
@@ -3194,7 +3288,8 @@ namespace RackCad.UI.VentanaRackCad
                 for (var k = 0; k < _editor.FondoCount; k++)
                     for (var f = 0; f < _editor.FrontCount(k); f++)
                         for (var l = 0; l < _editor.LevelCount(k, f); l++)
-                            positions += Math.Max(1, _editor.Cell(k, f, l)?.PalletCount ?? 1);
+                            if (_editor.HoldsPallets(k, f, l)) // I-78: a level with the larguero on one side holds none, as in the BOM
+                                positions += Math.Max(1, _editor.Cell(k, f, l)?.PalletCount ?? 1);
                 items.Add(new SelectiveCalcItem("Posiciones de tarima", positions.ToString(CultureInfo.InvariantCulture),
                     "Celdas × tarimas por nivel" + (several ? ", en todos los fondos." : ".")));
                 if (several)

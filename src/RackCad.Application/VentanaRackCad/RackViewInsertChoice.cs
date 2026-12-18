@@ -216,7 +216,7 @@ namespace RackCad.Application.VentanaRackCad
                && (address.Variant.Kind == RackViewVariantKind.Post || address.Variant.Kind == RackViewVariantKind.Station);
 
         /// <summary>
-        /// The name of the view inside its group (the chip of the prototype): «Fondo 1», «Salida», «Entrada», «Entrada/salida A»,
+        /// The name of the view inside its group (the chip of the prototype): «Fondo 1 · izquierdo», «Salida», «Entrada», «Entrada/salida A»,
         /// «Posterior B», «Frontal», «Poste 3», «Estación 2», «Lateral», «Planta».
         /// </summary>
         public static string ChipOf(RackViewAddress address)
@@ -224,7 +224,7 @@ namespace RackCad.Application.VentanaRackCad
             var variant = address.Variant;
             switch (variant.Kind)
             {
-                case RackViewVariantKind.Fondo: return "Fondo " + Number(variant.Index);
+                case RackViewVariantKind.Fondo: return "Fondo " + Number(variant.Index) + (variant.FondoSide == RackFondoSide.Right ? " · derecho" : " · izquierdo");
                 case RackViewVariantKind.Post: return "Poste " + Number(variant.Index);
                 case RackViewVariantKind.Station: return "Estación " + Number(variant.Index);
                 case RackViewVariantKind.FlowEnd: return variant.FlowEnd == RackFlowEnd.Exit ? "Salida" : "Entrada";
@@ -252,6 +252,7 @@ namespace RackCad.Application.VentanaRackCad
                 case RackViewVariantKind.FlowEnd: return variant.FlowEnd == RackFlowEnd.Exit ? 0 : 1;
                 case RackViewVariantKind.PushBackCut:
                     return (variant.PushBackSide == RackPushBackSide.A ? 0 : 2) + (variant.PushBackEnd == RackPushBackEnd.EntradaSalida ? 0 : 1);
+                case RackViewVariantKind.Fondo: return variant.Index * 2 + (variant.FondoSide == RackFondoSide.Left ? 0 : 1);
                 default: return variant.Index;
             }
         }

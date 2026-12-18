@@ -1132,6 +1132,14 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string BackBeamId { get; set; }
 
+        /// <summary>
+        /// I-78: the sides that carry a larguero (<see cref="SelectiveBeamSides"/>: 1 = only the front, 2 = only the back). Additive and
+        /// nullable like <see cref="BackBeamId"/>: null, and any number this build does not know, read as both sides, which is what every
+        /// drawing before it shows; both is never written, so a design with both sides everywhere keeps exactly the bytes it had.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? BeamSides { get; set; }
+
         public double BeamPeralte { get; set; }
         public double? BeamLengthOverride { get; set; }
         public double? ClearOverride { get; set; }
@@ -1149,6 +1157,7 @@ namespace RackCad.Application.Persistence
                 PalletCount = cell.PalletCount,
                 BeamId = cell.BeamId,
                 BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId) ? null : cell.BackBeamId.Trim(),
+                BeamSides = SelectiveBeamSidesRules.ToStored(cell.BeamSides),
                 BeamPeralte = cell.BeamPeralte,
                 BeamLengthOverride = cell.BeamLengthOverride,
                 ClearOverride = cell.ClearOverride
@@ -1163,6 +1172,7 @@ namespace RackCad.Application.Persistence
                 PalletCount = PalletCount,
                 BeamId = BeamId,
                 BackBeamId = string.IsNullOrWhiteSpace(BackBeamId) ? null : BackBeamId.Trim(),
+                BeamSides = SelectiveBeamSidesRules.FromStored(BeamSides),
                 BeamPeralte = BeamPeralte,
                 BeamLengthOverride = BeamLengthOverride,
                 ClearOverride = ClearOverride,

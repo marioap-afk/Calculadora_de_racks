@@ -55,6 +55,8 @@ namespace RackCad.Application.ProjectVariables
                     return SafetySides.Options;
                 case VariableType.ChoiceBeds:
                     return PushBackBeds.Options;
+                case VariableType.ChoiceBeamSides:
+                    return SelectiveBeamSidesOptions.Options;
                 case VariableType.ChoiceTopeWhere:
                     return TopePositions.WhereOptions;
                 case VariableType.ChoiceTopeAgainst:
@@ -154,6 +156,11 @@ namespace RackCad.Application.ProjectVariables
                 return PushBackBeds.Of(value.Value).HasValue ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
             }
 
+            if (type == VariableType.ChoiceBeamSides)
+            {
+                return SelectiveBeamSidesOptions.Of(value.Value).HasValue ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
+            }
+
             if (CantileverChoices.Of(type) is { } fixedList)
             {
                 return fixedList.Any(option => ChoiceCodes.Same(option.Text, text)) ? null : "«" + text + "» no es una opción de la lista «" + VariableTypes.ListName(type) + "»";
@@ -236,7 +243,7 @@ namespace RackCad.Application.ProjectVariables
         /// </summary>
         internal static string FixedLabel(string text)
             => DimensionLevels.Concat(SafetySides.Options).Concat(PushBackBeds.Options).Concat(TopePositions.WhereOptions).Concat(TopePositions.AgainstOptions).Concat(HeaderTypes.Options)
-                .Concat(CantileverChoices.All).Concat(CamaBedTypes.Options).Concat(CabeceraTemplateOptions.Options)
+                .Concat(CantileverChoices.All).Concat(CamaBedTypes.Options).Concat(CabeceraTemplateOptions.Options).Concat(SelectiveBeamSidesOptions.Options)
                 .FirstOrDefault(option => ChoiceCodes.Same(option.Text, text))?.Label ?? StructuralProfiles.LabelOf(text);
 
         /// <summary>The text of the level of dimensions stored as <paramref name="stored"/> (the clamp of the document: anything else is «None»).</summary>

@@ -193,7 +193,7 @@ namespace RackCad.Application.Systems.Selective
                     var largueroYs = new List<double>();
                     for (var lvl = 0; lvl < bay.Levels.Count; lvl++)
                     {
-                        if (!offCells.Contains((b, lvl)))
+                        if (!offCells.Contains((b, lvl)) && bay.Levels[lvl].CarriesLoad) // I-78: no pallet to stop on one larguero
                         {
                             largueroYs.Add(bay.Levels[lvl].Y);
                         }
@@ -326,9 +326,9 @@ namespace RackCad.Application.Systems.Selective
                 var topes = new List<FrontalTope>();
                 for (var lvl = 0; lvl < bay.Levels.Count; lvl++)
                 {
-                    if (offCells.Contains((i, lvl)))
+                    if (offCells.Contains((i, lvl)) || !bay.Levels[lvl].CarriesLoad)
                     {
-                        continue; // this (frente, level) cell is off
+                        continue; // this (frente, level) cell is off, or (I-78) it has the larguero on one side only: no pallet to stop
                     }
 
                     var sourceY = bay.Levels[lvl].Y;

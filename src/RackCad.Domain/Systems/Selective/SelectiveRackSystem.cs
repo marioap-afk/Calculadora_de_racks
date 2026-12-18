@@ -116,6 +116,12 @@ namespace RackCad.Domain.Systems.Selective
 
         /// <summary>The fondo of <see cref="ViewOf"/> this view shows (0 is fondo 1). 0 in the rack itself.</summary>
         public int ViewFondo { get; set; }
+
+        /// <summary>
+        /// I-78 (ADR-0071): this view looks at the RIGHT side of its fondo, the back face of its cabeceras. DERIVED, never saved, like
+        /// <see cref="ViewOf"/>; false in the rack itself and in the view of the left side.
+        /// </summary>
+        public bool ViewBackFace { get; set; }
     }
 
     /// <summary>One resolved bay: its beam length (which governs post spacing), its height, and its placed levels.</summary>
@@ -171,6 +177,21 @@ namespace RackCad.Domain.Systems.Selective
 
         /// <summary>The back larguero, falling back to the front one for a level built by hand (tests, legacy callers).</summary>
         public string BackBeamOrFront => string.IsNullOrWhiteSpace(BackBeamId) ? BeamId : BackBeamId;
+
+        /// <summary>I-78: which sides of this level carry a larguero (both, unless the cell chose one).</summary>
+        public SelectiveBeamSides BeamSides { get; set; }
+
+        /// <summary>I-78: a larguero on the FRONT posts of the fondo: drawn in the frontal, the front line of the planta and the front section of the lateral.</summary>
+        public bool HasFrontBeam => BeamSides != SelectiveBeamSides.Back;
+
+        /// <summary>I-78: a larguero on the BACK posts of the fondo: the back line of the planta, the back section of the lateral and the back face of the BOM.</summary>
+        public bool HasBackBeam => BeamSides != SelectiveBeamSides.Front;
+
+        /// <summary>
+        /// I-78: the level carries load — a pallet, a parrilla and a tope need a larguero on each side. The one rule the frontal, the lateral,
+        /// the BOM and the places of pallet (I-77) read: a level with one larguero is a floor beam, never a place to store.
+        /// </summary>
+        public bool CarriesLoad => BeamSides.CarriesLoad();
 
         /// <summary>Beam peralte (block parameter) at this level.</summary>
         public double BeamPeralte { get; set; }
