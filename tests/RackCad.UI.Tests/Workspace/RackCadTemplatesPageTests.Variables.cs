@@ -78,7 +78,7 @@ namespace RackCad.UI.Tests
             // The template follows ALTO, from its page.
             var page = rig.Show();
             page.OpenSystem(FrenteId);
-            Enter(page.Systems.LevelLinkFields.OfType<SelectiveElementFieldItem>().Single(f => f.Key == "height").Linked, "=ALTO");
+            Enter(page.Systems.AllLevelsRow!.AltoCell.Linked!, "=ALTO"); // «Todos» of the table (I-74 Lote 24)
             page.Systems.AskUpdate();
             if (page.Systems.IsAsking) page.Systems.Confirm();
             AnswerWriteAndRead(rig);

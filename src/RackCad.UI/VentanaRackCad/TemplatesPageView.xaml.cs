@@ -155,12 +155,25 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnLinkedFieldFailed(object sender, Exception ex) => _viewModel.Systems.FailLink(ex);
 
-        // Enter writes the value of a box of a level (as leaving it does).
-        private void OnSystemFieldKeyDown(object sender, KeyEventArgs e) => Contained(() =>
+        // A box of the table of a template, or above it (I-74 Lote 24): Enter writes its value, as leaving it does.
+        private void OnCellKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Enter || !(sender is TextBox box)) return;
+            if (e.Key != Key.Enter) return;
             e.Handled = true;
-            box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            CommitCell(sender);
+        }
+
+        private void OnCellLostFocus(object sender, RoutedEventArgs e) => CommitCell(sender);
+
+        private void CommitCell(object sender) => Contained(() =>
+        {
+            if ((sender as FrameworkElement)?.DataContext is DynamicFieldItem field) field.Commit();
+        });
+
+        // «Desvincular» in the line under a row: the number of the cell stays with the value in force.
+        private void OnCellUnlinkClick(object sender, RoutedEventArgs e) => Contained(() =>
+        {
+            if ((sender as FrameworkElement)?.DataContext is TemplateCellItem cell) cell.Linked?.Unlink();
         });
 
         private void Contained(Action action)

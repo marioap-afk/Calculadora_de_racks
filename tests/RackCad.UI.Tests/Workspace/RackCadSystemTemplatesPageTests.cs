@@ -101,7 +101,7 @@ namespace RackCad.UI.Tests
             page.OpenSystem(FrenteId);
 
             var top = systems.LevelRows[0];
-            Assert.Equal(new[] { "Cada rack", "Con", "Sin" }, top.Parrilla.Options.Select(o => o.Label));
+            Assert.Equal(new[] { "Cada rack", "Con", "Sin", "Variable…" }, top.Parrilla.Options.Select(o => o.Label)); // «Variable…»: I-74 Lote 24
             Assert.Equal("Cada rack", top.Parrilla.Options.Single(o => o.Value == top.Parrilla.SelectedValue).Label);
             Assert.Equal("Parrilla de N3", top.Parrilla.Label);
             Assert.Equal("Tope de N3", top.Tope.Label);
@@ -121,7 +121,7 @@ namespace RackCad.UI.Tests
             systems.FloorBeam = false;
             var floor = systems.LevelRows[^1];
             Assert.False(floor.Parrilla.IsEnabled);
-            Assert.Equal("Sin larguero", Assert.Single(floor.Parrilla.Options).Label);
+            Assert.Equal(("Sin larguero", false), (floor.Parrilla.Options[0].Label, floor.Parrilla.IsEnabled)); // and «Variable…», which is not chosen there
             systems.FloorBeam = true;
 
             systems.AskUpdate();
@@ -200,6 +200,10 @@ namespace RackCad.UI.Tests
             systems.LevelRows[0].Frente = "36";
             systems.LevelRows[0].Alto = "x";
             Assert.NotEmpty(systems.LevelRows[0].Error);
+            // The box takes «=» (I-74 Lote 24): a text it does not take stops the save, as in every field that takes a variable, until it is a number.
+            Assert.False(systems.CanUpdate);
+            systems.LevelRows[0].Alto = "48";
+            Assert.Empty(systems.LevelRows[0].Error);
 
             systems.AskUpdate(); // no rack uses it: written at once
             AnswerWriteAndRead(rig);
@@ -207,6 +211,7 @@ namespace RackCad.UI.Tests
             var saved = Assert.Single(rig.Door.Register.Systems, t => t.Kind == DrawingSystemTemplateKind.Nivel);
             Assert.Equal("Tarima chica", saved.Name);
             Assert.Equal(36.0, saved.Levels[0].Pallet.Frente);
+            Assert.Equal(48.0, saved.Levels[0].Pallet.Alto);
             Assert.Equal("Al día", systems.State);
             Assert.Equal("Tarima chica", Assert.Single(systems.NivelRows).Name);
         }
@@ -440,6 +445,12 @@ namespace RackCad.UI.Tests
                     // Five lists a level: larguero, trasero, peralte, parrilla and tope.
                     Assert.Equal(3, Descendants<ComboBox>(view.SystemLevelList).Count(c => c.IsVisible) / 5);
                     Assert.True(view.SystemFloorBeamBox.IsChecked);
+                    // I-74 Lote 24 (ADR-0070): «Todos» above the levels, «Niveles» above the table, and no section «Variables y fórmulas».
+                    Assert.True(view.SystemAllLevelsRow.IsVisible);
+                    Assert.Contains("Todos", Descendants<TextBlock>(view.SystemAllLevelsRow).Select(t => t.Text));
+                    Assert.Equal(5, Descendants<ComboBox>(view.SystemAllLevelsRow).Count(c => c.IsVisible));
+                    Assert.True(view.SystemLevelsField.IsVisible);
+                    Assert.Null(view.FindName("SystemLinksCard"));
 
                     Click(view.AddLevelButton);
                     Assert.Equal(4, view.ViewModel.Systems.LevelRows.Count);
@@ -448,9 +459,27 @@ namespace RackCad.UI.Tests
 
                     // A larguero of a level from its list, which stays the same list.
                     var beam = Descendants<ComboBox>(view.SystemLevelList).First();
-                    beam.SelectedIndex = beam.Items.Count - 1;
+                    beam.SelectedIndex = beam.Items.Cast<SelectiveChoiceOption>().ToList().FindLastIndex(o => o.Value != ListVariable.Value); // not «Variable…»
                     Pump();
                     Assert.Same(beam, Descendants<ComboBox>(view.SystemLevelList).First());
+
+                    // «Todos» with the mouse, on its open list (I-74 Lote 24): the larguero goes to every level, and no list is made again under the
+                    // mouse (one that was closed AutoCAD, I-73).
+                    var all = Descendants<ComboBox>(view.SystemAllLevelsRow).First();
+                    var levelLists = Descendants<ComboBox>(view.SystemLevelList).ToList();
+                    Assert.Null(all.SelectedValue); // the levels differ: «varía»
+                    all.IsDropDownOpen = true;
+                    Pump();
+                    var option = Assert.IsType<ComboBoxItem>(all.ItemContainerGenerator.ContainerFromIndex(1));
+                    option.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+                    {
+                        RoutedEvent = UIElement.MouseLeftButtonUpEvent,
+                    });
+                    Pump();
+                    Assert.Same(all, Descendants<ComboBox>(view.SystemAllLevelsRow).First());
+                    Assert.Equal(levelLists, Descendants<ComboBox>(view.SystemLevelList).ToList());
+                    var chosen = ((SelectiveChoiceOption)all.Items[1]).Value;
+                    Assert.All(view.ViewModel.Systems.LevelRows, row => Assert.Equal(chosen, row.Beam.SelectedValue));
 
                     Click(view.SystemUpdateButton);
                     Assert.True(view.SystemQuestionPanel.IsVisible);

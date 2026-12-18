@@ -18,6 +18,19 @@ namespace RackCad.UI.VentanaRackCad
         public static readonly DependencyProperty IsCompactProperty =
             DependencyProperty.Register(nameof(IsCompact), typeof(bool), typeof(SelectiveLinkedFieldControl), new PropertyMetadata(false));
 
+        /// <summary>
+        /// The field is a cell of the table of a template (I-74 Lote 24, ADR-0070): only its box is drawn, and the line under the row says its source,
+        /// its value in force, «Desvincular» and its error.
+        /// </summary>
+        public static readonly DependencyProperty IsBoxOnlyProperty =
+            DependencyProperty.Register(nameof(IsBoxOnly), typeof(bool), typeof(SelectiveLinkedFieldControl),
+                new PropertyMetadata(false, (control, args) => ((SelectiveLinkedFieldControl)control).Below.Visibility = (bool)args.NewValue ? Visibility.Collapsed : Visibility.Visible));
+
+        /// <summary>The box shows a value another one gives (the row «Todos» of the table of a template, I-74 Lote 24): its text is gray.</summary>
+        public static readonly DependencyProperty IsMutedProperty =
+            DependencyProperty.Register(nameof(IsMuted), typeof(bool), typeof(SelectiveLinkedFieldControl),
+                new PropertyMetadata(false, (control, args) => ((SelectiveLinkedFieldControl)control).ShowMuted((bool)args.NewValue)));
+
         private SelectiveLinkedFieldItem _followed;
 
         public SelectiveLinkedFieldControl()
@@ -56,6 +69,16 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         public bool IsCompact { get => (bool)GetValue(IsCompactProperty); set => SetValue(IsCompactProperty, value); }
+
+        public bool IsBoxOnly { get => (bool)GetValue(IsBoxOnlyProperty); set => SetValue(IsBoxOnlyProperty, value); }
+
+        public bool IsMuted { get => (bool)GetValue(IsMutedProperty); set => SetValue(IsMutedProperty, value); }
+
+        private void ShowMuted(bool muted)
+        {
+            if (muted) Editor.Box.SetResourceReference(Control.ForegroundProperty, "ShellTextSecondaryBrush");
+            else Editor.Box.ClearValue(Control.ForegroundProperty);
+        }
 
         /// <summary>A failure of the control: the view that shows it says it in its own line of messages.</summary>
         public event EventHandler<Exception> Failed;
