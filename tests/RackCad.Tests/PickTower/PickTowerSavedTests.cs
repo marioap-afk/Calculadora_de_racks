@@ -332,8 +332,10 @@ namespace RackCad.Tests
             var structure = PickTowerStructure.Of(section);
             var bom = PickTowerBom.Build(section);
 
-            var line = Assert.Single(bom.Components);
+            // Lote 6: the beds of the lanes go after the line (PickTowerBedsTests); without a catalog they have no pieces.
+            var line = bom.Components[0];
             Assert.Equal(PickTowerBom.LineCategory, line.Category);
+            Assert.All(bom.Components.Skip(1), bed => Assert.Empty(bed.Pieces));
             Assert.Equal(section.Fronts + 1, line.Quantity);
             Assert.Equal(section.TotalDepth, line.Length);
             Assert.Null(line.ProfileId);
@@ -391,8 +393,10 @@ namespace RackCad.Tests
 
             var reading = RackBomReadingRules.Compose(1, null, "d", facts, ProjectVariablesReadResult.Absent(), _ => new TowerBomKind());
 
+            // Lote 6: the line of headers comes first, then the beds of the lanes.
             Assert.Equal(new[] { ("Torre 1", 21), ("Torre 2", 11) },
-                reading.Racks.OrderBy(rack => rack.Name, StringComparer.Ordinal).Select(rack => (rack.Name, Assert.Single(rack.Bom.Components).Quantity)).ToArray());
+                reading.Racks.OrderBy(rack => rack.Name, StringComparer.Ordinal).Select(rack => (rack.Name, rack.Bom.Components[0].Quantity)).ToArray());
+            Assert.All(reading.Racks, rack => Assert.Equal(4, rack.Bom.Components.Count));
             Assert.All(reading.Racks, rack => Assert.Equal(RackBomRackState.Quoted, rack.State));
             Assert.Empty(reading.Refusals);
         }

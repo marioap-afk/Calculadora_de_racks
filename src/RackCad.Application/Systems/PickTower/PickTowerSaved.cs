@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using RackCad.Application.Bom;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Domain.Systems.PickTower;
 using RackCad.Domain.Systems.Shared;
@@ -150,17 +151,21 @@ namespace RackCad.Application.Systems.PickTower
     }
 
     /// <summary>
-    /// I-79 (Lote 4, decision D-28): the BOM of a tower: ONE component, the line of headers, as many times as the tower has lines, with the
-    /// pieces of one line, the ones of the list of pieces of Lote 3. The column of the profile carries the block of the piece, which tells
-    /// every size apart and is the one the Owner replaces. No weights and no prices (D-21).
+    /// I-79 (Lote 4, decision D-28): the BOM of a tower: the line of headers, as many times as the tower has lines, with the pieces of one line,
+    /// the ones of the list of pieces of Lote 3. The column of the profile carries the block of the piece, which tells every size apart and is
+    /// the one the Owner replaces. No weights and no prices (D-21). Lote 6 (decision D-50): after it, the beds of the lanes
+    /// (<see cref="PickTowerBeds.Components"/>), each with its pieces when there is a catalog.
     /// </summary>
     public static class PickTowerBom
     {
         /// <summary>The category of the component.</summary>
         public const string LineCategory = "Línea de cabeceras";
 
-        /// <summary>The BOM of a valid section; an invalid one throws <see cref="ArgumentException"/>, as its views do.</summary>
-        public static BillOfMaterials Build(PickTowerSection section)
+        /// <summary>
+        /// The BOM of a valid section; an invalid one throws <see cref="ArgumentException"/>, as its views do. Without a catalog the beds are
+        /// counted without their pieces.
+        /// </summary>
+        public static BillOfMaterials Build(PickTowerSection section, RackCatalog catalog = null)
         {
             if (section == null) throw new ArgumentNullException(nameof(section));
             if (!PickTowerRules.IsValid(section)) throw new ArgumentException("El corte tiene errores: no se cuenta.", nameof(section));
@@ -186,7 +191,9 @@ namespace RackCad.Application.Systems.PickTower
                 Quantity = structure.Lines,
                 Pieces = pieces,
             };
-            return new BillOfMaterials(new List<BomComponent> { line });
+            var components = new List<BomComponent> { line };
+            components.AddRange(PickTowerBeds.Components(section, catalog));
+            return new BillOfMaterials(components);
         }
 
         /// <summary>The length a quote counts of a piece: a header or a post is as long as it is tall; the beam and a separator, as long as they run.</summary>

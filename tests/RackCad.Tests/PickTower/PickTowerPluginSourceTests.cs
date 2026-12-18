@@ -232,6 +232,17 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void TheBomOfATowerInTheDrawingHasTheCatalogSoItsBedsHaveTheirPieces()
+        {
+            // Lote 6 (D-50): without the catalog the beds are counted alone; the handler of the drawing passes the one it receives.
+            var handler = WorkspaceHostSource.Code("src/RackCad.Plugin/KindHandlers/PickTowerKindHandler.cs");
+            var bom = WorkspaceHostSource.BodyOf(handler,
+                @"public BomBuildResult BuildBom\(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables\)");
+            Assert.Contains("BomBuildResult.Success(PickTowerBom.Build(section, catalog));", bom);
+            Assert.DoesNotContain("PickTowerBom.Build(section)", bom);
+        }
+
+        [Fact]
         public void TheDoorKeepsTheReadAndTheUpdateBeforeHandingThemOverAndForgetsThemWhenAbandoned()
         {
             var door = WorkspaceHostSource.Code(DoorPartial);

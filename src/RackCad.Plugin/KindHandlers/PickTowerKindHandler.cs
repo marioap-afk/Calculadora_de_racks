@@ -28,13 +28,13 @@ namespace RackCad.Plugin.KindHandlers
             RackCadWindowShortcuts.Open(document, new RackCadShortcutAsk(RackCadShortcutTarget.PickTowerRack, embed?.Id, null));
         }
 
-        /// <summary>The BOM of the structure of the tower; a design that cannot be read, or a section the rules refuse, is an unreadable payload.</summary>
+        /// <summary>The BOM of the structure and the beds of the tower; a design that cannot be read, or a section the rules refuse, is an unreadable payload.</summary>
         public BomBuildResult BuildBom(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
         {
             try
             {
                 var section = PickTowerDesign.Read(embed?.Design).PickTowerSection;
-                return BomBuildResult.Success(PickTowerBom.Build(section));
+                return BomBuildResult.Success(PickTowerBom.Build(section, catalog)); // Lote 6: the beds with their pieces
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
