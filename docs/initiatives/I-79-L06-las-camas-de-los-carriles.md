@@ -51,9 +51,10 @@ Lote 4 ([ADR-0073](../adr/0073-la-torre-de-picking-como-rack-guardado.md)); este
 1. **Cada carril es una cama de RackCad** (D-45): un carril de Dinámico, una cama de Dinámico; uno de Push Back, una de Push Back; una
    célula de picking, una de Push Back sin pendiente. Sale del carril, del fondo por posición y del rodillo de siempre; no se guarda nada.
 2. **Su largo** (D-46): el Dinámico, el carril menos 4"; el Push Back y la célula, el carril entero.
-3. **Sus frenos** (D-47): solo en el Dinámico, uno menos que sus posiciones.
-4. **El BOM de la torre** (D-50): después de la línea de cabeceras, un componente «Cama» por cada clase de cama, con cuántas hay (frentes ×
-   carriles), dónde van y las piezas de una cama (riel, tope, rodillos y frenos). La célula es su propia clase (D-48).
+3. **Sus frenos** (D-47): solo en el Dinámico, uno menos que sus posiciones con fondos de 40" a 60" enteros y hasta 20 posiciones; con
+   fracciones o carriles muy largos la cama puede poner uno menos, nunca más.
+4. **El BOM de la torre** (D-50, D-52): después de la línea de cabeceras, un componente por cada clase de cama, con su tipo como categoría,
+   cuántas hay (frentes × carriles) y las piezas de una cama (riel, tope, rodillos y frenos). La célula es su propia clase (D-48).
 
 ## 2. Fuera
 

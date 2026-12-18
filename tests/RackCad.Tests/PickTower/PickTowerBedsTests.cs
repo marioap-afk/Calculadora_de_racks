@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
-using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.FlowBed;
 using RackCad.Application.Systems.PickTower;
+using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
 using RackCad.Domain.Systems.PickTower;
 using Xunit;
 
-namespace RackCad.Tests.PickTower
+namespace RackCad.Tests
 {
     /// <summary>I-79 (Lote 6, decisions D-45 to D-50): the bed of each lane of the tower, the cama of RackCad, and its place in the BOM.</summary>
     public sealed class PickTowerBedsTests
@@ -61,7 +61,8 @@ namespace RackCad.Tests.PickTower
             Assert.Equal(192, PickTowerBeds.LengthOf(PickTowerLaneType.Dynamic, 196));
             Assert.Equal(196, PickTowerBeds.LengthOf(PickTowerLaneType.PushBack, 196));
             Assert.Equal(196, PickTowerBeds.LengthOf(PickTowerLaneType.PickCell, 196));
-            Assert.Equal(PickTowerBeds.DynamicClearance, 4);
+            Assert.Equal(4, PickTowerBeds.DynamicClearance);
+            Assert.Equal(DynamicRackDefaults.FlowBedLengthClearance, PickTowerBeds.DynamicClearance);
 
             // A Dinámico brakes by the depth of a position less the 1" a brake clears the pallet by; the others have no brakes.
             Assert.Equal(48, PickTowerBeds.PalletDepthOf(PickTowerLaneType.Dynamic, 49));
@@ -80,14 +81,44 @@ namespace RackCad.Tests.PickTower
         [InlineData(4, 3)]
         [InlineData(13, 12)]
         [InlineData(2, 1)]
+        [InlineData(1, 0)]
         public void ADinamicoBedHasOneBrakeLessThanItsPositions(int positions, int brakes)
         {
-            var bed = new PickTowerBed(1, PickTowerSide.Left, PickTowerLaneType.Dynamic, positions,
-                PickTowerBeds.LengthOf(PickTowerLaneType.Dynamic, positions * 49.0), PickTowerBeds.PalletDepthOf(PickTowerLaneType.Dynamic, 49));
+            Assert.Equal(brakes, BrakesOf(positions, 49));
+        }
 
-            var pieces = PickTowerBeds.PiecesOf(bed, Catalog);
+        [Fact]
+        public void WithWholeInchDepthsOf40To60AndUpTo20PositionsTheBrakesAreOneLessThanThePositions()
+        {
+            // Review of Lote 6 (D-47): the rule holds in the usual range of the towers.
+            for (var depth = 40; depth <= 60; depth++)
+                for (var positions = 1; positions <= 20; positions++)
+                    Assert.True(BrakesOf(positions, depth) == positions - 1, depth + "\" x " + positions + ": " + BrakesOf(positions, depth) + " frenos");
+        }
 
-            Assert.Equal(brakes, pieces.Where(piece => piece.Category == FlowBedBomBuilder.Brake).Sum(piece => piece.Quantity));
+        [Fact]
+        public void TheCamaNeverPutsMoreBrakesThanOneLessThanThePositionsAndWithAFractionItMayPutOneLess()
+        {
+            // The cama places a brake on its troqueles, so with a depth with a fraction its brakes drift and a long lane may lose the last one.
+            for (var depth = 40.0; depth <= 60.0; depth += 0.25)
+                for (var positions = 1; positions <= 20; positions++)
+                {
+                    var brakes = BrakesOf(positions, depth);
+                    Assert.InRange(brakes, Math.Max(0, positions - 2), positions - 1);
+                }
+
+            Assert.Equal(17, BrakesOf(19, 41.25)); // one less than N−1: the drift of 41¼" over 19 positions
+            Assert.Equal(34, BrakesOf(36, 48)); // a very long lane of whole inches loses one too
+        }
+
+        [Fact]
+        public void AShortBedHasItsRailAndItsTopeEvenWithoutRollers()
+        {
+            var dynamic = new PickTowerBed(1, PickTowerSide.Left, PickTowerLaneType.Dynamic, 1, PickTowerBeds.LengthOf(PickTowerLaneType.Dynamic, 10), 9);
+            var pieces = PickTowerBeds.PiecesOf(dynamic, Catalog);
+
+            Assert.Equal(new[] { (FlowBedBomBuilder.Rail, 1), (FlowBedBomBuilder.Stop, 1) }, pieces.Select(piece => (piece.Category, piece.Quantity)));
+            Assert.Equal(6, pieces[0].Length);
         }
 
         [Fact]
@@ -128,16 +159,15 @@ namespace RackCad.Tests.PickTower
 
             Assert.Equal(PickTowerBom.LineCategory, bom.Components[0].Category);
             var beds = bom.Components.Skip(1).ToList();
-            Assert.All(beds, bed => Assert.Equal(SystemBomBuilder.Cama, bed.Category));
             Assert.All(beds, bed => Assert.Null(bed.ProfileId));
             Assert.Equal(
                 new[]
                 {
-                    ("Cama de Dinámico de 192\" (nivel 1, los dos lados)", 192.0, 40),
-                    ("Cama de Push Back de 294\" (niveles 2 y 3, los dos lados)", 294.0, 80),
-                    ("Cama de Dinámico de 633\" (nivel 4, izquierda)", 633.0, 20),
+                    ("Cama de Dinámico", "Cama de Dinámico de 192\" (4 posiciones)", 192.0, 40),
+                    ("Cama de Push Back", "Cama de Push Back de 294\"", 294.0, 80),
+                    ("Cama de Dinámico", "Cama de Dinámico de 633\" (13 posiciones)", 633.0, 20),
                 },
-                beds.Select(bed => (bed.Description, bed.Length, bed.Quantity)));
+                beds.Select(bed => (bed.Category, bed.Description, bed.Length, bed.Quantity)));
 
             // Each one with the pieces of ONE bed; the flat total multiplies them by the beds.
             Assert.Equal(PickTowerBeds.PiecesOf(PickTowerBeds.Of(section)[0], Catalog).Select(Key), beds[0].Pieces.Select(Key));
@@ -153,19 +183,63 @@ namespace RackCad.Tests.PickTower
         }
 
         [Fact]
-        public void AKindOfBedSaysWhereItGoes()
+        public void AKindOfBedSaysWhatItIs()
         {
-            PickTowerBed At(int level, PickTowerSide side) => new(level, side, PickTowerLaneType.PushBack, 6, 294, 0);
-
-            Assert.Equal("nivel 1, los dos lados", PickTowerBeds.WhereText(new[] { At(1, PickTowerSide.Left), At(1, PickTowerSide.Right) }));
-            Assert.Equal("niveles 1, 2 y 5, derecha", PickTowerBeds.WhereText(new[] { At(1, PickTowerSide.Right), At(2, PickTowerSide.Right), At(5, PickTowerSide.Right) }));
-            Assert.Equal("nivel 1, izquierda; nivel 2, los dos lados",
-                PickTowerBeds.WhereText(new[] { At(1, PickTowerSide.Left), At(2, PickTowerSide.Left), At(2, PickTowerSide.Right) }));
-            Assert.Equal(string.Empty, PickTowerBeds.WhereText(Array.Empty<PickTowerBed>()));
+            Assert.Equal("Cama de Dinámico de 192\" (4 posiciones)", PickTowerBeds.DescriptionOf(new PickTowerBed(1, PickTowerSide.Left, PickTowerLaneType.Dynamic, 4, 192, 48)));
+            Assert.Equal("Cama de Dinámico de 45\" (1 posición)", PickTowerBeds.DescriptionOf(new PickTowerBed(1, PickTowerSide.Left, PickTowerLaneType.Dynamic, 1, 45, 48)));
+            Assert.Equal("Cama de Push Back de 294.5\"", PickTowerBeds.DescriptionOf(new PickTowerBed(2, PickTowerSide.Right, PickTowerLaneType.PushBack, 6, 294.5, 0)));
+            Assert.Equal("Cama de célula de picking de 196\"", PickTowerBeds.DescriptionOf(new PickTowerBed(1, PickTowerSide.Left, PickTowerLaneType.PickCell, 4, 196, 0)));
+            Assert.Equal(string.Empty, PickTowerBeds.DescriptionOf(null!));
 
             Assert.Equal("Cama de Dinámico", PickTowerBeds.NameOf(PickTowerLaneType.Dynamic));
             Assert.Equal("Cama de Push Back", PickTowerBeds.NameOf(PickTowerLaneType.PushBack));
             Assert.Equal("Cama de célula de picking", PickTowerBeds.NameOf(PickTowerLaneType.PickCell));
+        }
+
+        [Fact]
+        public void TwoDinamicoBedsOfTheSameLengthButOtherPositionsAreTwoKinds()
+        {
+            // 4 × 49 and 5 × 39.2 are both 192" of bed, but they brake differently.
+            var levels = new[]
+            {
+                new PickTowerLevel(6, 49, new PickTowerLane(PickTowerLaneType.Dynamic, 4), PickTowerLane.Empty),
+                new PickTowerLevel(105, 39.2, new PickTowerLane(PickTowerLaneType.Dynamic, 5), PickTowerLane.Empty),
+            };
+            var section = PickTowerExample.Create() with { Levels = levels };
+
+            var beds = PickTowerBeds.Components(section, Catalog);
+
+            Assert.Equal(new[] { "Cama de Dinámico de 192\" (4 posiciones)", "Cama de Dinámico de 192\" (5 posiciones)" }, beds.Select(bed => bed.Description));
+            Assert.Equal(new[] { 3, 4 }, beds.Select(bed => bed.Pieces.Where(piece => piece.Category == FlowBedBomBuilder.Brake).Sum(piece => piece.Quantity)));
+            Assert.Throws<ArgumentException>(() => PickTowerBeds.Components(section with { Fronts = 0 }, Catalog));
+            Assert.Throws<ArgumentNullException>(() => PickTowerBeds.Components(null!, Catalog));
+        }
+
+        [Fact]
+        public void TheTotalOfTheDrawingKeepsACellApartFromAPushBackAndJoinsEqualBedsOfTwoTowers()
+        {
+            // Review of Lote 6 (D-52): the total joins components by category, length and pieces.
+            var cellLevel = new PickTowerLevel(6, 49, new PickTowerLane(PickTowerLaneType.PickCell, 4), new PickTowerLane(PickTowerLaneType.PushBack, 4));
+            var one = PickTowerExample.Create() with { Levels = new[] { cellLevel } };
+            var two = PickTowerExample.Create() with { Fronts = 10 };
+
+            var total = ConsolidatedBomBuilder.Build(new[]
+            {
+                new ConsolidatedRackBom { Name = "Torre 1", Kind = "Torre", Bom = PickTowerBom.Build(one, Catalog) },
+                new ConsolidatedRackBom { Name = "Torre 2", Kind = "Torre", Bom = PickTowerBom.Build(two, Catalog) },
+            }).GrandTotal;
+
+            var beds = total.Components.Where(component => component.Category.StartsWith("Cama", StringComparison.Ordinal)).ToList();
+            Assert.Equal(
+                new[]
+                {
+                    ("Cama de célula de picking de 196\"", 20),
+                    ("Cama de Push Back de 196\"", 20),
+                    ("Cama de Dinámico de 192\" (4 posiciones)", 20),
+                    ("Cama de Push Back de 294\"", 40),
+                    ("Cama de Dinámico de 633\" (13 posiciones)", 10),
+                },
+                beds.Select(bed => (bed.Description, bed.Quantity)));
         }
 
         [Fact]
@@ -176,9 +250,16 @@ namespace RackCad.Tests.PickTower
 
             var beds = PickTowerBom.Build(section, Catalog).Components.Skip(1).ToList();
 
-            Assert.Equal(new[] { "Cama de célula de picking de 196\" (nivel 1, izquierda)", "Cama de Push Back de 196\" (nivel 1, derecha)" },
-                beds.Select(bed => bed.Description));
+            Assert.Equal(new[] { ("Cama de célula de picking", "Cama de célula de picking de 196\""), ("Cama de Push Back", "Cama de Push Back de 196\"") },
+                beds.Select(bed => (bed.Category, bed.Description)));
             Assert.All(beds, bed => Assert.Equal(section.Fronts, bed.Quantity));
+        }
+
+        private static int BrakesOf(int positions, double depth)
+        {
+            var bed = new PickTowerBed(1, PickTowerSide.Left, PickTowerLaneType.Dynamic, positions,
+                PickTowerBeds.LengthOf(PickTowerLaneType.Dynamic, positions * depth), PickTowerBeds.PalletDepthOf(PickTowerLaneType.Dynamic, depth));
+            return PickTowerBeds.PiecesOf(bed, Catalog).Where(piece => piece.Category == FlowBedBomBuilder.Brake).Sum(piece => piece.Quantity);
         }
 
         private static (string, string, double, int) Key(BomLine line) => (line.Category, line.ProfileId, line.Length, line.Quantity);

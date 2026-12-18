@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
-using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.FlowBed;
+using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
 using RackCad.Domain.Systems.PickTower;
 
@@ -41,8 +41,8 @@ namespace RackCad.Application.Systems.PickTower
     /// </summary>
     public static class PickTowerBeds
     {
-        /// <summary>A Dinámico bed is this much shorter than its lane, as the bed of a Dinámico is its span less 4" (decision D-46).</summary>
-        public const double DynamicClearance = 4;
+        /// <summary>A Dinámico bed is this much shorter than its lane: the same 4" a bed of a Dinámico is shorter than its span (decision D-46).</summary>
+        public const double DynamicClearance = DynamicRackDefaults.FlowBedLengthClearance;
 
         /// <summary>
         /// The beds of a section, level by level and the left before the right. A lane whose bed has no length (a Dinámico lane of 4" or less)
@@ -70,7 +70,9 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>
         /// The depth of the pallet a Dinámico bed brakes by: the depth of a position less the 1" a brake clears the pallet by, so the cama puts a
-        /// brake about every position, one less than its positions (decision D-47). A Push Back or a cell has no brakes.
+        /// brake about every position: one less than its positions with whole-inch depths of 40" to 60" and up to 20 positions. The cama places
+        /// its brakes on its troqueles, so with a depth with a fraction, or a very long lane, it can put one less; never more (decision D-47,
+        /// review of Lote 6). A Push Back or a cell has no brakes.
         /// </summary>
         public static double PalletDepthOf(PickTowerLaneType type, double positionDepth) =>
             type == PickTowerLaneType.Dynamic ? Math.Max(0, positionDepth - FlowBedDefaults.BrakeClearanceOverPallet) : 0;
@@ -92,23 +94,27 @@ namespace RackCad.Application.Systems.PickTower
         }
 
         /// <summary>
-        /// The components of the BOM of the beds: one per kind of bed (its type and length, and the depth it brakes by), as many as fronts × the
-        /// lanes that have it, in the order of the levels. Each one says where it goes: «Cama de Push Back de 294" (niveles 2 y 3, los dos lados)».
+        /// The components of the BOM of the beds: one per kind of bed, as many as fronts × the lanes that have it, in the order of the levels, each
+        /// with the pieces of one bed. A kind is its type and its length and, in a Dinámico, its positions (they set its brakes). Its category is
+        /// its type and its description says only what it is, «Cama de Dinámico de 192" (4 posiciones)», so the total of the drawing, which joins
+        /// equal components of every rack by category, length and pieces, never mixes a cell with a Push Back nor labels the beds of one tower
+        /// with the levels of another (review of Lote 6, D-52). An invalid section throws <see cref="ArgumentException"/>, as its BOM does.
         /// </summary>
         public static IReadOnlyList<BomComponent> Components(PickTowerSection section, RackCatalog catalog)
         {
-            var groups = Of(section)
-                .GroupBy(bed => (bed.Type, Length: Math.Round(bed.Length, 4), PalletDepth: Math.Round(bed.PalletDepth, 4)))
-                .ToList();
-            return groups
+            if (section == null) throw new ArgumentNullException(nameof(section));
+            if (!PickTowerRules.IsValid(section)) throw new ArgumentException("El corte tiene errores: no se cuenta.", nameof(section));
+
+            return Of(section)
+                .GroupBy(bed => (bed.Type, Length: Math.Round(bed.Length, 2), Positions: bed.Type == PickTowerLaneType.Dynamic ? bed.Positions : 0))
                 .Select(group =>
                 {
                     var beds = group.ToList();
                     return new BomComponent
                     {
-                        Category = SystemBomBuilder.Cama,
+                        Category = NameOf(group.Key.Type),
                         ProfileId = null,
-                        Description = NameOf(group.Key.Type) + " de " + PickTowerNumbers.Inches(beds[0].Length) + " (" + WhereText(beds) + ")",
+                        Description = DescriptionOf(beds[0]),
                         Length = beds[0].Length,
                         Quantity = section.Fronts * beds.Count,
                         Pieces = PiecesOf(beds[0], catalog),
@@ -117,32 +123,13 @@ namespace RackCad.Application.Systems.PickTower
                 .ToList();
         }
 
-        /// <summary>Where the beds of a kind go: «nivel 1, los dos lados», «niveles 2 y 3, los dos lados», «nivel 4, izquierda».</summary>
-        public static string WhereText(IReadOnlyList<PickTowerBed> beds)
+        /// <summary>«Cama de Dinámico de 192" (4 posiciones)», «Cama de Push Back de 294"».</summary>
+        public static string DescriptionOf(PickTowerBed bed)
         {
-            if (beds == null || beds.Count == 0) return string.Empty;
-            var byLevel = beds.GroupBy(bed => bed.Level).OrderBy(group => group.Key)
-                .Select(group => (Level: group.Key, Sides: SidesText(group.Select(bed => bed.Side))))
-                .ToList();
-
-            // The same sides in every level: the levels together; otherwise each level with its sides.
-            if (byLevel.All(entry => entry.Sides == byLevel[0].Sides))
-                return LevelsText(byLevel.Select(entry => entry.Level).ToList()) + ", " + byLevel[0].Sides;
-            return string.Join("; ", byLevel.Select(entry => LevelsText(new[] { entry.Level }) + ", " + entry.Sides));
-        }
-
-        private static string SidesText(IEnumerable<PickTowerSide> sides)
-        {
-            var set = sides.Distinct().ToList();
-            if (set.Count == 2) return "los dos lados";
-            return set[0] == PickTowerSide.Left ? "izquierda" : "derecha";
-        }
-
-        private static string LevelsText(IReadOnlyList<int> levels)
-        {
-            var numbers = levels.Select(level => PickTowerNumbers.Count(level)).ToList();
-            if (numbers.Count == 1) return "nivel " + numbers[0];
-            return "niveles " + string.Join(", ", numbers.Take(numbers.Count - 1)) + " y " + numbers[numbers.Count - 1];
+            if (bed == null) return string.Empty;
+            var text = NameOf(bed.Type) + " de " + PickTowerNumbers.Inches(bed.Length);
+            if (bed.Type != PickTowerLaneType.Dynamic) return text;
+            return text + " (" + PickTowerNumbers.Count(bed.Positions) + " " + (bed.Positions == 1 ? "posición" : "posiciones") + ")";
         }
 
         private static void Add(List<PickTowerBed> beds, int level, PickTowerSide side, PickTowerLevel row, PickTowerLane lane)
