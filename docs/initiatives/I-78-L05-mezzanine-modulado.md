@@ -1,0 +1,118 @@
+---
+schema: rackcad-initiative/v2
+id: I-78-L05
+title: Mezzanine modulado — un mezzanine hecho con cabeceras y largueros de rack
+type: feature
+status: claimed
+workflow: V2
+conceptual_initiative: I-78
+delivery_unit: I-78-L05 (Lote 05)
+archetype: PRODUCT FEATURE
+materiality: [M-01, M-02, M-03, M-04, M-08]
+branch: feature/i78-l05-mezzanine-modulado
+base_branch: main
+priority:
+size: L
+depends_on: [I-78]
+conflicts_with: [feature/i79-l07-la-torre-por-frente]
+hot_files: [docs/ROADMAP.md, docs/HANDOFF.md]
+coordination_strategy: rama propia desde main a2be103d0; toca las mismas listas de sistemas que I-79 (torres de picking), y quien integre después las une
+context_packs: [architecture-kernel, system-selective, ui-editors, persistence, autocad-plugin]
+consumes: [I-78 Lote 1 (larguero de un solo lado, en main), I-75 (larguero trasero y barandal), I-76 (plantillas de dibujo)]
+extends: [RackSystemKind; SystemRegistry; RackProjectDocument; ventana RackCad]
+introduces: [Sistema «Mezzanine»; líneas de puros postes; piso en los pasillos]
+discovery_ref: docs/initiatives/I-78-L05-mezzanine-modulado.md §3
+freeze_ref:
+freeze_delta_ref:
+amendment_refs: []
+ov_assignment_ref: docs/initiatives/I-78-L05-mezzanine-modulado.md §7
+decision_refs: [docs/automation/decisions/I-78.md]
+evidence_ref: docs/initiatives/I-78-L05-mezzanine-modulado.md §8
+automation_state_path:
+requires_ci: true
+requires_plugin_build: true
+requires_autocad: true
+requires_owner_decision: true
+requires_owner_validation: true
+automation:
+  enabled: false
+  auto_merge: false
+  max_attempts: 3
+---
+
+# I-78-L05 — Mezzanine modulado
+
+Proceso corto (CD-L03-05): **este es el único documento del lote**, con pruebas automáticas, una revisión independiente al final y la validación del
+Owner. Órdenes literales: [decisiones](../automation/decisions/I-78.md) §8. Decisión de arquitectura: [ADR-0077](../adr/0077-el-mezzanine-es-racks.md).
+
+## 1. Objetivo
+
+Un mezzanine **modulado** se arma con las piezas de un rack: líneas de cabeceras con largueros de carga, y largueros de piso que sostienen los pisos de
+adentro de los racks y de los pasillos. Hoy cada línea se captura a mano como un Selectivo. Este lote añade a la ventana RackCad la página
+**«Nuevo › Mezzanine»**, que describe el mezzanine completo, lo dibuja con los bloques de siempre y lo cuenta en el BOM. La página sigue el boceto que
+el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR no la desarrolles»).
+
+## 2. Fuera
+
+- **Las zonas con columnas HSS o vigas IPR** (orden del Owner).
+- Cálculo de cargas o de capacidad (ADR-0017) y precios.
+- Cabeceras estructurales (poste CPS): el catálogo no tiene largueros de piso, invertido ni con ángulo, para su troquel redondo.
+- Variables en los campos del mezzanine (ADR-0068): van en un lote siguiente.
+- Bloques de las piezas que la biblioteca no tiene (cargador de lámina, cubierta, escalera, puerta de tarima, red): se dibujan con líneas, con su
+  nombre en el BOM, hasta que el Owner agregue sus bloques.
+- El editor clásico (ADR-0052) y «Llevar al almacén» (RACKLAYOUT).
+
+## 3. Cómo funciona
+
+1. **Celdas y líneas.** Las celdas van a lo largo, todas con el mismo paso; cada una puede tener su largo de larguero. Las líneas van una detrás de otra,
+   con un pasillo entre cada dos. Una línea es un **rack** (cabeceras) o una **línea de puros postes** (un poste por marco, con largueros entre ellos).
+   Cada celda de una línea dice su tipo de frente, o queda vacía: una línea puede empezar en la celda 3 o tener un hueco.
+2. **Tipos de frente.** Un tipo da los niveles de carga de cada tramo (debajo del Piso 1, entre pisos y arriba del último): separación, larguero, peralte
+   y superficie. Un tipo sin niveles es un paso o una columna. Los niveles se escriben, o se toman de una plantilla de frente del dibujo o de un frente
+   de un Selectivo dibujado; tomados, son de solo lectura hasta soltarlos, y «Volver a tomar» trae lo que la fuente diga ahora.
+3. **Pisos.** Cada piso tiene su altura, su cubierta y el peralte de su larguero. El interior de un rack lleva piso cuando arriba de él no hay niveles
+   de carga; un tipo puede decir que sí o que no. El pasillo lleva piso celda por celda y piso por piso.
+4. **El larguero de piso de cada cara sale solo** (§3.1) y se puede cambiar en una celda, incluso a «Ninguno».
+5. **Cabeceras y postes.** El mezzanine tiene una lista de cabeceras y una de postes sueltos; cada línea usa una, y puede usar otra en algunos postes. Su
+   altura se calcula del último piso, o se escribe. La receta de una cabecera se edita en el editor de cabeceras de siempre.
+6. **Pasillos.** Ancho; piso apoyado en cargadores de lámina (varios por frente) o en una viga IPR en cada poste; o separadores en vez de pasillo.
+7. **Extremos y accesos.** El poste de la orilla sube como barandal en las caras largas y en los extremos, línea por línea; escaleras, puertas de tarima
+   y red de nylon.
+8. **Dibujo.** «Insertar vista…» pone una vista: planta general, planta de un piso, corte por una celda, y de cada línea su frontal (cara de arriba y de
+   abajo), su lateral y su planta. Todas las vistas insertadas son del mismo mezzanine. «Actualizar» las vuelve a dibujar en su lugar.
+9. **Guardado.** Es un rack más del dibujo: sale en la lista, en el BOM total, se abre con «Editar aquí» o RACKEDITAR, y RACKDUPLICAR lo copia.
+
+### 3.1 El larguero de piso
+
+| Piso en el pasillo de esa cara | Piso dentro del rack | Larguero |
+|---|---|---|
+| sí | sí | Escalón con ángulo |
+| sí | no | Escalón invertido |
+| no | sí | Escalón normal |
+| no | no | Ninguno |
+
+En una línea de puros postes hay un larguero por piso: con ángulo si lleva piso de los dos lados, escalón normal si lo lleva de uno, ninguno si de ninguno.
+
+## 4. Puntos que toca
+
+Dominio: `Systems/Mezzanine`, `RackSystemKind`. Application: `Systems/Mezzanine` (reglas, acomodo, armado de cada línea como Selectivo, vistas, BOM),
+`Persistence` (documento, lugar en el proyecto, envoltura `mezzanine`, nombres), `SystemRegistry`, `VentanaRackCad` (puertas). UI: la página y su tarjeta
+en «Nuevo». Plugin: RACKMEZZANINE y las órdenes de insertar, leer y actualizar, y el manejador de su clase.
+
+## 5. Coordinación
+
+I-79 (torres de picking, sin integrar) agrega otro sistema en las mismas listas: usa la clase 7; el mezzanine usa la 8. Quien integre después une las listas.
+
+## 6. Pruebas
+
+Las reglas (larguero de piso, piso interior, niveles, alturas, barandal), el armado de una línea contra un Selectivo hecho a mano, las vistas contra el
+acomodo, el BOM, el documento (ida y vuelta, versión posterior, datos incompletos), los censos de sistemas, la página y sus gestos. Fuera del repositorio, el
+conteo contra un proyecto real del mismo tipo. Suites completas Core y UI, y CI en Release.
+
+## 7. Validación del Owner
+
+La guía se escribe con el candidato. No la ejecuta ni la aprueba la sesión.
+
+## 8. Resultado
+
+En curso.
