@@ -507,7 +507,11 @@ namespace RackCad.UI.Tests
                 var page = (PickTowerPageView)view.PickTowerPage.Content;
 
                 var pageElements = new[] { (FrameworkElement)page }.Concat(Descendants<FrameworkElement>(page)).ToList();
-                var named = pageElements.Select(AutomationProperties.GetName).Where(n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.Ordinal).ToList();
+                var named = pageElements.Select(AutomationProperties.GetName).Where(n => !string.IsNullOrEmpty(n)).ToList();
+                // Each row names its controls by its level, so no name repeats inside the page either.
+                Assert.Contains("Quitar el nivel N2", named);
+                Assert.Contains("Carril de la derecha del nivel N4", named);
+                Assert.Equal(named.Count, named.Distinct(StringComparer.Ordinal).Count());
                 var outside = Descendants<FrameworkElement>(view).Except(pageElements)
                     .Select(AutomationProperties.GetName).Where(n => !string.IsNullOrEmpty(n)).ToHashSet(StringComparer.Ordinal);
                 Assert.Contains("Torre de picking", outside); // the card of «Nuevo»

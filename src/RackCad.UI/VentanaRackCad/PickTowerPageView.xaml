@@ -127,19 +127,19 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="{Binding NumberText}" VerticalAlignment="Center" FontWeight="SemiBold" />
                                 <TextBox Grid.Column="1" Style="{StaticResource FieldBox}" Margin="0,0,6,0"
-                                         Text="{Binding ElevationText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Elevación del nivel" />
+                                         Text="{Binding ElevationText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding NumberText, StringFormat='Elevación del nivel {0}'}" />
                                 <TextBox Grid.Column="2" Style="{StaticResource FieldBox}" Margin="0,0,6,0"
-                                         Text="{Binding PositionDepthText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Fondo por posición del nivel" />
+                                         Text="{Binding PositionDepthText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding NumberText, StringFormat='Fondo por posición del nivel {0}'}" />
                                 <ComboBox Grid.Column="3" Style="{StaticResource TowerCell}" ItemsSource="{Binding LaneTypes}" DisplayMemberPath="Label"
-                                          SelectedItem="{Binding LeftType}" AutomationProperties.Name="Carril de la izquierda" />
+                                          SelectedItem="{Binding LeftType}" AutomationProperties.Name="{Binding NumberText, StringFormat='Carril de la izquierda del nivel {0}'}" />
                                 <TextBox Grid.Column="4" Style="{StaticResource FieldBox}" Margin="0,0,6,0"
-                                         Text="{Binding LeftPositionsText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Posiciones de la izquierda" />
+                                         Text="{Binding LeftPositionsText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding NumberText, StringFormat='Posiciones de la izquierda del nivel {0}'}" />
                                 <ComboBox Grid.Column="5" Style="{StaticResource TowerCell}" ItemsSource="{Binding LaneTypes}" DisplayMemberPath="Label"
-                                          SelectedItem="{Binding RightType}" AutomationProperties.Name="Carril de la derecha" />
+                                          SelectedItem="{Binding RightType}" AutomationProperties.Name="{Binding NumberText, StringFormat='Carril de la derecha del nivel {0}'}" />
                                 <TextBox Grid.Column="6" Style="{StaticResource FieldBox}" Margin="0,0,6,0"
-                                         Text="{Binding RightPositionsText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Posiciones de la derecha" />
+                                         Text="{Binding RightPositionsText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding NumberText, StringFormat='Posiciones de la derecha del nivel {0}'}" />
                                 <Button Grid.Column="7" Content="Quitar" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center"
-                                        AutomationProperties.Name="Quitar el nivel" Click="OnRemoveLevelClick" />
+                                        AutomationProperties.Name="{Binding NumberText, StringFormat='Quitar el nivel {0}'}" Click="OnRemoveLevelClick" />
                             </Grid>
                             <TextBlock Text="{Binding ErrorText}" Style="{StaticResource UtError}" Margin="34,2,0,0"
                                        Visibility="{Binding HasError, Converter={StaticResource UtFlagToVisibility}}" />
