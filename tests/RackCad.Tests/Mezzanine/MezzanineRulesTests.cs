@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Systems.Mezzanine;
+using RackCad.Domain.Systems.Mezzanine;
+using Xunit;
+
+namespace RackCad.Tests
+{
+    /// <summary>What the tests of a mezzanine share: the catalog of the repository and small changes of the example.</summary>
+    internal static class MezzanineTestKit
+    {
+        private static readonly Lazy<RackCatalog> Loaded = new Lazy<RackCatalog>(() => JsonRackCatalogProvider.FromBaseDirectory().Load());
+
+        internal static RackCatalog Catalog => Loaded.Value;
+
+        internal static MezzanineRack Example() => MezzanineExample.Create(Catalog);
+
+        internal static MezzanineGrid Grid(MezzanineRack rack) => MezzanineGrid.Of(rack, Catalog);
+
+        /// <summary>Changes one line of a mezzanine.</summary>
+        internal static MezzanineRack Line(MezzanineRack rack, int line, Func<MezzanineLine, MezzanineLine> change) => MezzanineEditing.WithLine(rack, line, change);
+    }
+
+    /// <summary>
+    /// I-78 (Lote 5, ADR-0077): the rules of a modular mezzanine: which larguero each face of a floor takes, where each thing is, how high the
+    /// cabeceras are, which posts rise as railing and what is wrong.
+    /// </summary>
+    public class MezzanineRulesTests
+    {
+        private const MezzanineFace Up = MezzanineFace.Up;
+        private const MezzanineFace Down = MezzanineFace.Down;
+
+        private static MezzanineRack Example() => MezzanineTestKit.Example();
+
+        private static MezzanineRack Aisle(MezzanineRack rack, int aisle, int cell, int floor, bool on) => MezzanineEditing.WithAisleFloor(rack, new[] { (aisle, cell) }, floor, on);
+
+        // ------------------------------------------------------------------ the larguero of a floor
+
+        [Fact]
+        public void TheExampleHasNoErrors()
+        {
+            var rack = Example();
+            Assert.Empty(MezzanineRules.ErrorsOf(rack, MezzanineTestKit.Catalog));
+            Assert.Empty(MezzanineRules.NoticesOf(rack));
+            Assert.True(MezzanineRules.IsWhole(rack));
+        }
+
+        [Fact]
+        public void EachFaceOfARackTakesTheLargueroOfTheFloorsAtItsSides()
+        {
+            // Line A, cell 1: levels over Floors 1 and 2, so no floor inside there; none over Floor 3.
+            var rack = Example();
+            Assert.Equal(new[] { MezzanineBeam.Inverted, MezzanineBeam.Inverted, MezzanineBeam.WithAngle }, Enumerable.Range(0, 3).Select(floor => MezzanineRules.BeamAt(rack, 1, 0, floor, Up)).ToArray());
+
+            // The passage (cell 5) has floor inside at every floor.
+            Assert.Equal(MezzanineBeam.WithAngle, MezzanineRules.BeamAt(rack, 1, 4, 0, Up));
+
+            // With no floor in the aisle of one face, that face only holds the floor inside, or nothing.
+            var without = Aisle(Aisle(rack, 1, 0, 0, false), 1, 4, 0, false);
+            Assert.Equal(MezzanineBeam.None, MezzanineRules.BeamAt(without, 1, 0, 0, Up));
+            Assert.Equal(MezzanineBeam.Step, MezzanineRules.BeamAt(without, 1, 4, 0, Up));
+            Assert.Equal(MezzanineBeam.Inverted, MezzanineRules.BeamAt(without, 1, 0, 0, Down));
+        }
+
+        [Fact]
+        public void ALineOfPostsTakesOneLarguero()
+        {
+            // The example has floor only after P1: a step. With floor before it too, an angle; with none, nothing.
+            var rack = Example();
+            Assert.Equal(MezzanineBeam.Step, MezzanineRules.BeamAt(rack, 0, 0, 0, Up));
+            Assert.Equal(MezzanineBeam.WithAngle, MezzanineRules.BeamAt(Aisle(rack, 0, 0, 0, true), 0, 0, 0, Up));
+            Assert.Equal(MezzanineBeam.None, MezzanineRules.BeamAt(Aisle(rack, 1, 0, 0, false), 0, 0, 0, Up));
+            Assert.Single(MezzanineRules.FacesOf(MezzanineLineKind.Posts));
+        }
+
+        [Fact]
+        public void TheFloorInsideFollowsTheLevelsRightAboveItAndCanBeSaid()
+        {
+            var type = Example().Types[0];
+            Assert.Equal(new[] { false, false, true }, Enumerable.Range(0, 3).Select(floor => MezzanineRules.HasInside(type, floor)).ToArray());
+            var said = type with { Inside = new[] { MezzanineInside.Yes, MezzanineInside.Automatic, MezzanineInside.No } };
+            Assert.Equal(new[] { true, false, false }, Enumerable.Range(0, 3).Select(floor => MezzanineRules.HasInside(said, floor)).ToArray());
+        }
+
+        [Fact]
+        public void AChosenLargueroRulesOnlyItsFace()
+        {
+            var rack = MezzanineEditing.WithBeam(Example(), new[] { (1, 0) }, 0, Up, MezzanineBeam.Tube);
+            Assert.Equal(MezzanineBeam.Tube, MezzanineRules.BeamAt(rack, 1, 0, 0, Up));
+            Assert.Equal(MezzanineBeam.Inverted, MezzanineRules.AutomaticBeam(rack, 1, 0, 0, Up));
+            Assert.Equal(MezzanineBeam.Inverted, MezzanineRules.BeamAt(rack, 1, 0, 0, Down));
+            Assert.Equal(MezzanineBeam.Inverted, MezzanineRules.BeamAt(rack, 1, 1, 0, Up));
+            Assert.Null(MezzanineRules.ChosenBeam(MezzanineEditing.WithBeam(rack, new[] { (1, 0) }, 0, Up, null), 1, 0, 0, Up));
+        }
+
+        [Fact]
+        public void AnAisleNeedsALineThatHoldsItAndASeparatorHasNoFloor()
+        {
+            // Lines D and E have no front in cell 1: the aisle between them has no floor there even when its mark is on.
+            var rack = Aisle(Example(), 5, 0, 0, true);
+            Assert.False(MezzanineRules.HasFloor(rack, 5, 0, 0));
+            Assert.True(MezzanineRules.HasFloor(Aisle(rack, 4, 0, 0, true), 4, 0, 0)); // C has one there
+            Assert.Contains("entre C y D, celda 1", Assert.Single(MezzanineRules.NoticesOf(Aisle(rack, 4, 0, 0, true))));
+
+            var separated = MezzanineEditing.WithAisle(Example(), 2, aisle => aisle with { Use = MezzanineAisleUse.Separator });
+            Assert.False(MezzanineRules.HasFloor(separated, 2, 3, 0));
+            Assert.Equal(13, MezzanineRules.SeparatedPosts(separated, 2).Count);
+            Assert.Empty(MezzanineRules.SeparatedPosts(separated, 3));
+        }
+
+        // ------------------------------------------------------------------ heights
+
+        [Fact]
+        public void EveryLargueroGoesToATroquel()
+        {
+            var rack = Example();
+            var grid = MezzanineTestKit.Grid(rack);
+            Assert.Equal(2.0, grid.Pitch);
+            foreach (var row in MezzanineRules.StackOf(rack, grid, rack.Types[0]))
+                Assert.Equal(0.0, (row.Y - grid.Base) / grid.Pitch - Math.Round((row.Y - grid.Base) / grid.Pitch), 9);
+
+            // A separation that is not a number of troqueles goes up to the next one; a floor goes to the closest.
+            Assert.Equal(14.0, grid.Step(12.5));
+            Assert.Equal(grid.Base + 110, grid.Nearest(111.2), 9);
+        }
+
+        [Fact]
+        public void TheCabecerasReachTheHighestLarguero()
+        {
+            var rack = Example();
+            var height = MezzanineRules.AutomaticHeight(rack, MezzanineTestKit.Grid(rack));
+            Assert.Equal(340, height);
+
+            // Levels over the last floor, in a type that some front uses, make them taller.
+            var taller = MezzanineEditing.AddLevel(MezzanineEditing.AddLevel(rack, "m1", 3), "m1", 3);
+            Assert.True(MezzanineRules.AutomaticHeight(taller, MezzanineTestKit.Grid(rack)) > height);
+            var unused = MezzanineEditing.AddType(rack, taller.Types[0]).Rack;
+            Assert.Equal(height, MezzanineRules.AutomaticHeight(unused, MezzanineTestKit.Grid(rack)));
+        }
+
+        [Fact]
+        public void LevelsThatDoNotFitAndShortCabecerasAreErrors()
+        {
+            var rack = Example();
+            var tight = MezzanineEditing.AddLevel(MezzanineEditing.AddLevel(MezzanineEditing.AddLevel(rack, "m1", 0), "m1", 0), "m1", 0);
+            Assert.Contains("«Módulo 1»: los niveles no caben debajo del Piso 1", Assert.Single(MezzanineRules.ErrorsOf(tight, MezzanineTestKit.Catalog)));
+
+            var low = MezzanineEditing.WithFrame(rack, "c1", frame => frame with { AutoHeight = false, Height = 300 });
+            Assert.Contains("«Cabecera 340» mide 300 in", Assert.Single(MezzanineRules.ErrorsOf(low, MezzanineTestKit.Catalog)));
+            Assert.Empty(MezzanineRules.ErrorsOf(MezzanineEditing.WithFrame(rack, "c2", frame => frame with { AutoHeight = false, Height = 300 }), MezzanineTestKit.Catalog)); // nobody uses it
+
+            var upside = MezzanineEditing.WithFloor(rack, 1, floor => floor with { Height = 100 });
+            Assert.Contains(MezzanineRules.ErrorsOf(upside, MezzanineTestKit.Catalog), error => error.Contains("El Piso 2 no está más arriba que el Piso 1"));
+        }
+
+        // ------------------------------------------------------------------ the railing
+
+        [Fact]
+        public void ThePostsWithNoFloorInFrontRiseAsRailing()
+        {
+            var rack = Example();
+
+            // At an end the whole cabecera rises; in the middle of a line between two aisles with floor, none.
+            Assert.True(MezzanineRules.HasRailing(rack, 1, 0, Up));
+            Assert.True(MezzanineRules.HasRailing(rack, 1, 0, Down));
+            Assert.False(MezzanineRules.HasRailing(rack, 1, 5, Up));
+
+            // The last line has no floor after it: the post of that face rises, all along.
+            Assert.True(MezzanineRules.HasRailing(rack, 5, 6, Down));
+            Assert.False(MezzanineRules.HasRailing(rack, 5, 6, Up));
+
+            // Where the end gives to another structure, nothing rises there.
+            var open = MezzanineTestKit.Line(rack, 1, line => line with { RailLeft = false });
+            Assert.False(MezzanineRules.HasRailing(open, 1, 0, Up));
+            Assert.False(MezzanineRules.HasRailing(rack with { Railing = new MezzanineRailing(0, true, true) }, 5, 6, Down));
+        }
+
+        // ------------------------------------------------------------------ what is saved is whole
+
+        [Fact]
+        public void EveryPartThatDoesNotMatchIsFound()
+        {
+            var rack = Example();
+            void Broken(MezzanineRack broken) => Assert.False(MezzanineRules.IsWhole(broken));
+            Broken(null);
+            Broken(rack with { CellLengths = new double?[0] });
+            Broken(rack with { CellLengths = new double?[11] });
+            Broken(rack with { Lines = Array.Empty<MezzanineLine>() });
+            Broken(rack with { Floors = Array.Empty<MezzanineFloor>() });
+            Broken(rack with { BeamLength = double.NaN });
+            Broken(rack with { Depth = 0 });
+            Broken(rack with { Types = rack.Types.Take(1).ToArray() });
+            Broken(rack with { Types = rack.Types.Append(rack.Types[0]).ToArray() });
+            Broken(rack with { Types = rack.Types.Select(type => type with { Inside = type.Inside.Take(2).ToArray() }).ToArray() });
+            Broken(rack with { Frames = rack.Frames.Skip(1).ToArray() });
+            Broken(rack with { Posts = Array.Empty<MezzanineFrame>() });
+            Broken(rack with { Aisles = rack.Aisles.Skip(1).ToArray() });
+            Broken(rack with { Accesses = new[] { rack.Accesses[0] with { To = 4 } } });
+            Broken(rack with { Accesses = new[] { rack.Accesses[0] with { At = 6 } } });
+            Broken(rack with { Overrides = new[] { new MezzanineBeamOverride(99, 0, 0, Up, MezzanineBeam.Step) } });
+            Broken(rack with { Grating = null });
+            Broken(MezzanineTestKit.Line(rack, 1, line => line with { Id = 1 }));
+            Broken(MezzanineTestKit.Line(rack, 0, line => line with { Cells = line.Cells.Select(_ => "m1").ToArray() }));
+            Assert.Equal("Ninguna línea tiene frentes.", Assert.Single(MezzanineRules.ErrorsOf(
+                rack with { Lines = rack.Lines.Select(line => line with { Cells = new string[12] }).ToArray() }, MezzanineTestKit.Catalog)));
+        }
+
+        [Fact]
+        public void CellsAreSaidAsRanges() => Assert.Equal("1 a 4, 9", MezzanineRules.CellsText(new[] { 0, 1, 2, 3, 8 }));
+    }
+}

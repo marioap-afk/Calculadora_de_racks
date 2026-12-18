@@ -358,6 +358,7 @@ namespace RackCad.UI.Tests
                 {
                     RackCadClassicAction.NewSelective, RackCadClassicAction.NewPushBack, RackCadClassicAction.NewDynamic, RackCadClassicAction.NewCantilever,
                     RackCadClassicAction.NewHeader, RackCadClassicAction.NewFlowBed, RackCadClassicAction.NewLarguero, RackCadClassicAction.StructuralSection,
+                    RackCadClassicAction.Mezzanine, // I-78
                 },
                 rig.Window.NewSystems.Select(c => c.Action).ToArray());
         }

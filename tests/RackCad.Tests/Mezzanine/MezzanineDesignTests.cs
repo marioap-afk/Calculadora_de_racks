@@ -1,0 +1,233 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Mezzanine;
+using RackCad.Application.Systems.Shared;
+using RackCad.Domain.Systems.Mezzanine;
+using RackCad.Domain.Systems.Shared;
+using Xunit;
+
+namespace RackCad.Tests
+{
+    /// <summary>
+    /// I-78 (Lote 5, ADR-0077): a mezzanine saved and read back. Every field travels, a field missing or a later version is never read as something
+    /// else, and each view says which one it is with words no other rack uses.
+    /// </summary>
+    public class MezzanineDesignTests
+    {
+        private static readonly JsonSerializerOptions Plain = new JsonSerializerOptions { IncludeFields = false };
+
+        /// <summary>A mezzanine with every field away from its default, at least once.</summary>
+        private static MezzanineRack Full()
+        {
+            var rack = MezzanineTestKit.Example();
+            rack = MezzanineEditing.WithCellLength(rack, new[] { 3 }, 60);
+            rack = MezzanineEditing.WithAisle(rack, 2, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 });
+            rack = MezzanineEditing.WithAisle(rack, 3, aisle => aisle with { Support = MezzanineAisleSupport.Beam, JoistsPerCell = 5 });
+            rack = MezzanineEditing.WithAisleFloor(rack, new[] { (0, 1), (3, 4) }, 1, true);
+            rack = MezzanineEditing.WithBeam(rack, new[] { (2, 7) }, 1, MezzanineFace.Down, MezzanineBeam.Tube);
+            rack = MezzanineEditing.WithType(rack, "m2", type => type with
+            {
+                Source = new MezzanineLevelSource(MezzanineSourceKind.Selective, "abc", 2, "Selectivo «Rack 1», frente 2"), Inside = new[] { MezzanineInside.Yes, MezzanineInside.No, MezzanineInside.Automatic },
+            });
+            rack = MezzanineEditing.WithType(rack, "m1", type => type with { Source = new MezzanineLevelSource(MezzanineSourceKind.Template, "T1", 0, "Plantilla") });
+            rack = MezzanineEditing.WithLevel(rack, "m1", 1, 2, _ => new MezzanineLevel(16, MezzanineBeam.WithAngle, 5, MezzanineSurface.Sheet));
+            rack = MezzanineEditing.WithFloor(rack, 1, floor => floor with { Deck = MezzanineDeck.Grating, BeamPeralte = 5.5 });
+            rack = MezzanineEditing.WithFrame(rack, "c2", frame => frame with { AutoHeight = false, Height = 360 });
+            rack = MezzanineTestKit.Line(rack, 3, line => line with { RailLeft = false, OtherPosts = new[] { 1, 13 }, Depth = 42 });
+            return rack with { Name = "Mezzanine Norte", Net = true, SeparatorsPerFrame = 4, Grating = new MezzanineGrating(40, 3), Railing = new MezzanineRailing(48, false, true) };
+        }
+
+        // A record with lists is not equal to another by value: their texts are.
+        private static string Text(MezzanineRack rack) => JsonSerializer.Serialize(rack with
+        {
+            Frames = rack.Frames.Select(frame => frame with { Recipe = null }).ToArray(),
+        }, Plain);
+
+        [Fact]
+        public void EveryFieldComesBack()
+        {
+            var rack = Full();
+            Assert.Null(MezzanineRules.StructureProblem(rack));
+            var read = MezzanineDesign.Read(MezzanineDesign.JsonOf(rack)).Mezzanine;
+            Assert.Equal(Text(rack), Text(read));
+            Assert.Equal(Text(MezzanineTestKit.Example()), Text(MezzanineDesign.Read(MezzanineDesign.JsonOf(MezzanineTestKit.Example())).Mezzanine));
+        }
+
+        [Fact]
+        public void EveryNumberOfTheDocumentIsRead()
+        {
+            // Each number, each text and each yes or no of the document, changed one at a time, changes the mezzanine or makes it unreadable: none is forgotten.
+            var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
+            var before = Text(Full());
+            var checkedPaths = 0;
+            foreach (var path in Leaves(json["Mezzanine"]!, "").Distinct().ToList())
+            {
+                if (path.EndsWith("SchemaVersion", StringComparison.Ordinal)) continue;
+                var copy = JsonNode.Parse(json.ToJsonString())!.AsObject();
+                Change(copy["Mezzanine"]!, path);
+                string after;
+                try
+                {
+                    after = Text(MezzanineDesign.Read(copy.ToJsonString()).Mezzanine);
+                }
+                catch (InvalidOperationException)
+                {
+                    after = null;
+                }
+
+                Assert.True(after != before, path);
+                checkedPaths++;
+            }
+
+            Assert.InRange(checkedPaths, 60, 5000);
+        }
+
+        // The first leaf of each kind: «Lines[].Cells[]», with the position of the first one that has it.
+        private static IEnumerable<string> Leaves(JsonNode node, string path)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            return Walk(node, path).Where(leaf => seen.Add(System.Text.RegularExpressions.Regex.Replace(leaf, "\\[[0-9]+\\]", "[]"))).ToList();
+        }
+
+        private static IEnumerable<string> Walk(JsonNode node, string path)
+        {
+            if (node is JsonObject members)
+            {
+                foreach (var member in members)
+                    foreach (var leaf in Walk(member.Value, path + "." + member.Key)) yield return leaf;
+            }
+            else if (node is JsonArray items)
+            {
+                for (var i = 0; i < items.Count; i++)
+                    foreach (var leaf in Walk(items[i], path + "[" + i + "]")) yield return leaf;
+            }
+            else if (node != null) yield return path;
+        }
+
+        private static void Change(JsonNode root, string path)
+        {
+            var steps = System.Text.RegularExpressions.Regex.Matches(path, "\\.([A-Za-z]+)|\\[([0-9]+)\\]").ToList();
+            var node = root;
+            JsonNode Next(JsonNode from, System.Text.RegularExpressions.Match step) => step.Groups[1].Success ? from[step.Groups[1].Value] : from[int.Parse(step.Groups[2].Value)];
+            foreach (var step in steps.Take(steps.Count - 1)) node = Next(node, step);
+            var last = steps[steps.Count - 1];
+            var value = Next(node, last)!.AsValue();
+            JsonNode changed = value.GetValueKind() switch
+            {
+                JsonValueKind.True => JsonValue.Create(false),
+                JsonValueKind.False => JsonValue.Create(true),
+                JsonValueKind.Number => JsonValue.Create(value.GetValue<double>() + 1),
+                _ => JsonValue.Create(value.GetValue<string>() is { Length: > 0 } text && text.All(one => one == '0' || one == '1') ? (text[0] == '1' ? "0" : "1") + text.Substring(1) : value.GetValue<string>() + "x"),
+            };
+            if (last.Groups[1].Success) node[last.Groups[1].Value] = changed;
+            else node[int.Parse(last.Groups[2].Value)] = changed;
+        }
+
+        [Fact]
+        public void ARequiredFieldMissingIsNeverAMezzanineOfZeros()
+        {
+            var optional = new[] { "Name", "SchemaVersion", "ExtensionData" };
+            foreach (var property in typeof(MezzanineDocument).GetProperties().Where(property => !optional.Contains(property.Name)))
+            {
+                var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
+                Assert.True(json["Mezzanine"]!.AsObject().Remove(property.Name), property.Name);
+                Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
+            }
+        }
+
+        [Fact]
+        public void ALaterVersionAndAnotherRackAreRefused()
+        {
+            var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
+            json["Mezzanine"]!["SchemaVersion"] = "2.0";
+            Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
+            Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read("{}"));
+            Assert.ThrowsAny<Exception>(() => MezzanineDesign.Read("no es json"));
+            json["Mezzanine"]!["SchemaVersion"] = "1.0";
+            json["Mezzanine"]!["Aisles"]!.AsArray().RemoveAt(0);
+            Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString())); // its parts do not match
+        }
+
+        [Fact]
+        public void WhatThisVersionDoesNotKnowSurvives()
+        {
+            var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
+            json["Mezzanine"]!["Futuro"] = 7;
+            var project = MezzanineDesign.Read(json.ToJsonString());
+            var saved = JsonNode.Parse(MezzanineDesign.JsonOf(project.Mezzanine with { Net = false }, project))!;
+            Assert.Equal(7, saved["Mezzanine"]!["Futuro"]!.GetValue<int>());
+
+            var copy = JsonNode.Parse(MezzanineDesign.Renamed(json.ToJsonString(), "Mezzanine Sur"))!;
+            Assert.Equal(("Mezzanine Sur", 7), (copy["Mezzanine"]!["Name"]!.GetValue<string>(), copy["Mezzanine"]!["Futuro"]!.GetValue<int>()));
+            Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Renamed("{}", "Otro"));
+        }
+
+        [Fact]
+        public void AnEditedCabeceraTravelsWithItsMezzanine()
+        {
+            var recipe = MezzanineFrames.Build(Full().Frames[1], 300, 40, 3, MezzanineTestKit.Catalog);
+            recipe.LeftPost.ReinforcementHeight = 123;
+            var rack = MezzanineEditing.WithFrame(Full(), "c1", frame => frame with { Recipe = recipe });
+            var read = MezzanineDesign.Read(MezzanineDesign.JsonOf(rack)).Mezzanine;
+            Assert.Equal((300.0, 123.0), (read.Frames[0].Recipe.Height, read.Frames[0].Recipe.LeftPost.ReinforcementHeight));
+            Assert.Null(read.Frames[1].Recipe);
+        }
+
+        [Fact]
+        public void TheMezzanineIsAKindOfRackLikeTheOthers()
+        {
+            Assert.Equal(8, (int)RackSystemKind.Mezzanine); // frozen: 7 is kept for the picking tower
+            Assert.True(RackEmbedDocument.IsKnownKind(RackEmbedDocument.KindMezzanine));
+            Assert.Equal("Mezzanine 2", RackLogicalNameAllocator.Next(RackSystemKind.Mezzanine, new[] { "Mezzanine 1", "Selectivo 4" }));
+            Assert.True(SystemRegistry.Default.TryGet(RackSystemKind.Mezzanine, out _));
+        }
+
+        // ------------------------------------------------------------------ the envelope of each view
+
+        [Fact]
+        public void EveryViewIsFoundByTheWordsOfItsEnvelope()
+        {
+            foreach (var kind in Enum.GetValues<MezzanineViewKind>())
+            {
+                var key = new MezzanineViewKey(kind, 3);
+                var (word, section) = MezzanineViewWords.Of(key);
+                Assert.Equal(key, MezzanineViewWords.KeyOf(word, section));
+                Assert.Equal(key, MezzanineViewWords.KeyOf(word.ToUpperInvariant(), section));
+                Assert.False(string.IsNullOrWhiteSpace(MezzanineViewWords.LabelOf(word, section)));
+                Assert.DoesNotContain(word, new[] { "frontal", "lateral", "planta", "posterior" }); // the words of the other racks
+            }
+
+            Assert.Equal(new MezzanineViewKey(MezzanineViewKind.Plan, 0), MezzanineViewWords.KeyOf("planta-mezzanine", 0));
+            Assert.Null(MezzanineViewWords.KeyOf("corte-mezzanine", 0));
+            Assert.Null(MezzanineViewWords.KeyOf("planta", 1));
+            Assert.Null(MezzanineViewWords.LabelOf("planta", 1));
+        }
+
+        [Fact]
+        public void EachViewCarriesTheSameDesignWithItsOwnView()
+        {
+            var design = MezzanineDesign.JsonOf(Full());
+            var embed = new RackEmbedStore().Deserialize(MezzanineDesign.PayloadOf(design, "R1", "Mezzanine 1", new MezzanineViewKey(MezzanineViewKind.Section, 4)));
+            Assert.Equal((RackEmbedDocument.KindMezzanine, "R1", "Mezzanine 1", "corte-mezzanine", 4), (embed.Kind, embed.Id, embed.Name, embed.View, embed.Section));
+            Assert.Equal(design, embed.Design);
+            Assert.Throws<ArgumentException>(() => MezzanineDesign.PayloadOf(design, " ", "x", default));
+            Assert.Throws<ArgumentException>(() => MezzanineDesign.PayloadOf(null, "R1", "x", default));
+        }
+
+        [Fact]
+        public void TheBlocksOfOneInsertionShareTheirNumber()
+        {
+            var assembly = new MezzanineAssembly(Full(), MezzanineTestKit.Catalog);
+            var names = new[] { new MezzanineViewKey(MezzanineViewKind.Plan, 0), new MezzanineViewKey(MezzanineViewKind.Plan, 1) }
+                .Select(key => MezzanineBlockNames.Suggest("Mezzanine Ñandú 1", MezzanineViews.Build(assembly, key))).ToArray();
+            Assert.Equal(new[] { "RACKCAD_MEZZANINE_Mezzanine_Nandu_1_PLANTA", "RACKCAD_MEZZANINE_Mezzanine_Nandu_1_PLANTA_PISO_1" }, names);
+            Assert.Same(names, MezzanineBlockNames.Reserve(names, _ => false));
+            Assert.Equal(names.Select(name => name + "_3").ToArray(), MezzanineBlockNames.Reserve(names, name => name == names[1] || name == names[0] + "_2"));
+            Assert.True(MezzanineBlockNames.Suggest(new string('x', 400), MezzanineViews.Build(assembly, new MezzanineViewKey(MezzanineViewKind.Plan, 1))).Length < 220);
+        }
+    }
+}

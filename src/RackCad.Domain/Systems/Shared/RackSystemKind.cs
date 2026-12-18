@@ -27,6 +27,12 @@ namespace RackCad.Domain.Systems.Shared
         /// or duplicable, and per-station persistence would let a line's stations drift apart in the drawing
         /// while the design said they were one rack.
         /// </summary>
-        Cantilever
+        Cantilever,
+
+        /// <summary>
+        /// A modular mezzanine: lines of cabeceras and largueros of rack that carry the floors, stored as ONE rack of the drawing (I-78 Lote 5,
+        /// ADR-0077). Its number is written out: 7 belongs to the picking tower of I-79, which is not in this branch.
+        /// </summary>
+        Mezzanine = 8
     }
 }

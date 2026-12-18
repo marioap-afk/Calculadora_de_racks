@@ -136,7 +136,7 @@ namespace RackCad.Tests
         // haya duplicados, no que el registro tenga para siempre cinco entradas. Cantilever entra DESPUES de Push
         // Back, asi que la relacion protegida no se toca y el conteo sube a seis.
         [Fact]
-        public void Registry_RegistersSixHandlers_PushBackImmediatelyAfterDynamic_InExactOrder()
+        public void Registry_RegistersSevenHandlers_PushBackImmediatelyAfterDynamic_InExactOrder()
         {
             var order = new[]
             {
@@ -146,6 +146,7 @@ namespace RackCad.Tests
                 "new CantileverKindHandler()",
                 "new CabeceraKindHandler()",
                 "new CamaKindHandler()",
+                "new MezzanineKindHandler()",
             };
 
             var previous = -1;
@@ -156,7 +157,7 @@ namespace RackCad.Tests
                 previous = index;
             }
 
-            Assert.Equal(6, Count(Registry, "KindHandler()")); // exactly six constructions, no duplicates
+            Assert.Equal(7, Count(Registry, "KindHandler()")); // exactly seven constructions (I-78 Lote 5: the mezzanine), no duplicates
             Assert.Equal(1, Count(Registry, "new PushBackKindHandler()"));
 
             // Push Back sigue pegado a Dynamic: nada se colo entre los dos.
@@ -166,9 +167,10 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void Registry_CommentUpdatedToSixKinds()
+        public void Registry_CommentUpdatedToSevenKinds()
         {
-            Assert.Contains("six embedded kinds", Registry);
+            Assert.Contains("seven embedded kinds", Registry); // I-78 Lote 5
+            Assert.DoesNotContain("six embedded kinds", Registry);
             Assert.DoesNotContain("four embedded kinds", Registry);
             Assert.DoesNotContain("five embedded kinds", Registry);
         }

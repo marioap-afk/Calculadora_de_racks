@@ -1,0 +1,706 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Systems.Mezzanine;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
+using RackCad.Domain.Systems.Mezzanine;
+using RackCad.UI.VentanaRackCad;
+using RackCad.UI.Workspace;
+using Xunit;
+
+namespace RackCad.UI.Tests
+{
+    /// <summary>
+    /// I-78 (Lote 5, ADR-0077): «Nuevo › Mezzanine» of the RackCad window: the page describes a modular mezzanine with its tabs, its matrix and its drawing; what it
+    /// asks AutoCAD is ONE request of the window; and a mezzanine of the drawing opens in it with «Editar aquí» or RACKEDITAR.
+    /// </summary>
+    public class RackCadMezzaninePageTests
+    {
+        private static readonly SessionId Session = new(7);
+
+        private sealed class MezzanineDoor : IRackCadMezzanineDoorPort, IRackCadShortcutPort
+        {
+            public List<RackDoorRequest> Reads { get; } = new();
+
+            public List<MezzanineWriteRequest> Writes { get; } = new();
+
+            public List<long> Abandoned { get; } = new();
+
+            public RackCadClassicResult Answer { get; set; } = RackCadClassicResult.Started();
+
+            /// <summary>What AutoCAD does during the call: RACKEDITAR runs the read inside its command.</summary>
+            public Action<RackDoorRequest>? DuringTheRead { get; set; }
+
+            public event Action<RackDesignRead>? DesignRead { add { } remove { } }
+
+            public event Action<RackDesignWritten>? DesignWritten { add { } remove { } }
+
+            public event Action<long>? RequestStarted;
+
+            public event Action<MezzanineDesignRead>? MezzanineRead;
+
+            public event Action<MezzanineWritten>? MezzanineWritten;
+
+            public event Action<RackCadShortcutAsk>? ShortcutAsked;
+
+            public event Action<RackCadShortcutAsk>? ShortcutDone;
+
+            public RackCadClassicResult RequestDesign(RackDoorRequest request) => RackCadClassicResult.Started();
+
+            public RackCadClassicResult RequestDynamicUpdate(RackDoorWrite write) => RackCadClassicResult.Started();
+
+            public RackCadClassicResult RequestMezzanineDesign(RackDoorRequest request)
+            {
+                Reads.Add(request);
+                DuringTheRead?.Invoke(request);
+                return Answer;
+            }
+
+            public RackCadClassicResult RequestMezzanineWrite(MezzanineWriteRequest request)
+            {
+                Writes.Add(request);
+                return Answer;
+            }
+
+            public void Abandon(long requestId) => Abandoned.Add(requestId);
+
+            public void Start(long requestId) => RequestStarted?.Invoke(requestId);
+
+            public void Read(MezzanineDesignRead read) => MezzanineRead?.Invoke(read);
+
+            public void Written(MezzanineWritten answer) => MezzanineWritten?.Invoke(answer);
+
+            public RackCadShortcutAsk Ask(RackCadShortcutTarget target, string? rackId)
+            {
+                var ask = new RackCadShortcutAsk(target, rackId!, null!);
+                ShortcutAsked?.Invoke(ask);
+                if (ask.Taken) ShortcutDone?.Invoke(ask);
+                return ask;
+            }
+        }
+
+        private sealed class ClassicDouble : IRackCadClassicCommandPort
+        {
+            public List<RackCadClassicAction> Runs { get; } = new();
+
+            public RackCadClassicResult Run(RackCadClassicAction action)
+            {
+                Runs.Add(action);
+                return RackCadClassicResult.Started();
+            }
+        }
+
+        private sealed class SettingsDouble : IRackCadSettingsAccess
+        {
+            public string BlockLibraryPath => string.Empty;
+
+            public bool BlockLibraryOverridden => false;
+
+            public bool BlockLibraryExists => false;
+
+            public string DesignLibraryPath => string.Empty;
+
+            public void SetBlockLibraryPath(string? path)
+            {
+            }
+        }
+
+        private static readonly Lazy<RackCatalog> LoadedCatalog = new(UiSupport.LoadCatalogSafe);
+
+        private sealed class Rig
+        {
+            public Rig(bool withDoor = true)
+            {
+                Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
+                Summary = new WorkspaceBrowserSummaryPortDouble
+                {
+                    ListResponder = (_, _) => BrowserRackList.Ready(new[]
+                    {
+                        new BrowserRackListEntry("DIN-1", "Dinámico sur", "dynamic", new[] { "lateral" }),
+                        new BrowserRackListEntry("MEZ-1", "Norte", "mezzanine", new[] { "planta-general" }),
+                        new BrowserRackListEntry("MEZ-2", "Sur", "mezzanine", new[] { "planta-general" }),
+                    }),
+                };
+                Panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), Summary, new WorkspacePilotEditPortDouble());
+                Window = new RackCadWindowViewModel(Panel, Classic, new SettingsDouble(), withDoor ? Door : null, () => LoadedCatalog.Value);
+                Window.Refresh();
+            }
+
+            public WorkspacePortDouble Host { get; }
+
+            public WorkspaceBrowserSummaryPortDouble Summary { get; }
+
+            public WorkspacePanelViewModel Panel { get; }
+
+            public MezzanineDoor Door { get; } = new();
+
+            public ClassicDouble Classic { get; } = new();
+
+            public RackCadWindowViewModel Window { get; }
+
+            public MezzaninePageViewModel Page => Window.Mezzanine;
+
+            public RackCadNewSystemCard Card => Window.NewSystems.Single(card => card.Action == RackCadClassicAction.Mezzanine);
+
+            public void Open()
+            {
+                Window.ShowPage(RackCadWindowPage.Nuevo);
+                Window.OpenNewSystem(Card);
+            }
+
+            public void Present(long session)
+            {
+                Host.Snapshot = WorkspacePanelFixtures.Ready(session: session);
+                Window.Refresh();
+            }
+
+            /// <summary>«Editar aquí» of MEZ-1, answered.</summary>
+            public MezzanineRack OpenNorte()
+            {
+                var rack = Example with { Name = "Norte" };
+                Window.OpenRack("MEZ-1");
+                Window.EditMezzanineHere();
+                Door.Read(Answered(Door.Reads.Last(), rack));
+                return rack;
+            }
+        }
+
+        private static MezzanineRack Example => MezzanineExample.Create(LoadedCatalog.Value);
+
+        private static MezzanineDesignRead Answered(RackDoorRequest request, MezzanineRack rack, params MezzanineLevelSet[] sources) =>
+            new(request.RequestId, request.RackId, true, rack.Name, rack, null, sources);
+
+        private static MezzanineWritten Done(MezzanineWriteRequest request, string rackId, string name) => new(request.RequestId, true, false, "Hecho.", rackId, name);
+
+        private static IEnumerable<MezzanineCell> Cells(MezzaninePageViewModel page) =>
+            page.Blocks.Concat(page.SideBlocks).SelectMany(block => block.Cells).SelectMany(cell => cell is MezzanineButtons buttons ? (IEnumerable<MezzanineCell>)buttons.Buttons : new[] { cell });
+
+        private static MezzanineBox Box(MezzaninePageViewModel page, string name) => Cells(page).OfType<MezzanineBox>().Single(cell => cell.Name == name);
+
+        private static MezzanineList List(MezzaninePageViewModel page, string name) => Cells(page).OfType<MezzanineList>().Single(cell => cell.Name == name);
+
+        private static MezzanineCheck Check(MezzaninePageViewModel page, string name) => Cells(page).OfType<MezzanineCheck>().Single(cell => cell.Name == name);
+
+        private static void Press(MezzaninePageViewModel page, string name) => Cells(page).OfType<MezzanineButton>().Single(cell => cell.Name == name).Press();
+
+        private static void Choose(MezzanineList list, string label) => list.Selected = list.Options.Single(option => option.Label == label);
+
+        // ------------------------------------------------------------------ the page
+
+        [Fact]
+        public void TheCardTheCommandAndTheHelpOpenThePageAndNothingClassicRuns()
+        {
+            var rig = new Rig();
+            Assert.Equal("Mezzanine", rig.Card.Title);
+            rig.Open();
+            Assert.True(rig.Window.IsMezzaninePage);
+            Assert.Equal(new[] { RackCadWindowPage.Nuevo }, rig.Window.Sections.Where(section => section.IsActive).Select(section => section.Page).ToArray());
+            Assert.Empty(rig.Classic.Runs);
+
+            rig.Page.GoHome();
+            Assert.True(rig.Window.IsNuevoPage);
+
+            var ask = rig.Door.Ask(RackCadShortcutTarget.Mezzanine, null);
+            Assert.True(ask.Taken);
+            Assert.True(rig.Window.IsMezzaninePage);
+            Assert.Equal("RackCad: «Nuevo» › «Mezzanine» en la ventana RackCad.", RackCadShortcutRules.CommandLineText(ask));
+
+            rig.Window.ShowPage(RackCadWindowPage.Bom);
+            rig.Window.Help.GoTo(RackCadHelpViewModel.AllRows.Single(row => row.Command == "RACKMEZZANINE"));
+            Assert.True(rig.Window.IsMezzaninePage);
+        }
+
+        [Fact]
+        public void ThePageStartsWithTheExampleWholeAndNotChanged()
+        {
+            var page = new Rig().Page;
+            Assert.Equal((false, false, false, "Sin insertar"), (page.HasProblems, page.IsDirty, page.IsEditing, page.StateText));
+            Assert.Equal((true, string.Empty), (page.CanInsert, page.InsertReason));
+            Assert.Equal((false, MezzaninePageViewModel.NotInsertedText), (page.CanUpdate, page.UpdateTip));
+            Assert.Equal(new[] { "Mezzanine", "Matriz", "Frentes y niveles", "Pisos y pasillos", "Postes y cabeceras", "Extremos y accesos", "BOM" }, page.Tabs.Buttons.Select(tab => tab.Text).ToArray());
+            Assert.Equal(new[] { "Planta general", "Planta del Piso 1", "Planta del Piso 2", "Planta del Piso 3", "Corte por la celda 1" },
+                page.ViewGroups[0].Views.Where(view => view.IsChecked).Select(view => view.Text).ToArray());
+            Assert.NotNull(page.BuildPreview());
+        }
+
+        // Everything that is shown in each tab reads, and every name is said once: a screen reader and a test find one thing.
+        [Fact]
+        public void EveryTabShowsItsPartsAndNoNameRepeats()
+        {
+            var page = new Rig().Page;
+            foreach (MezzanineTab tab in Enum.GetValues(typeof(MezzanineTab)))
+            {
+                page.Tab = tab;
+                var names = Cells(page).Select(cell => cell.Name).Where(name => name.Length > 0).ToList();
+                Assert.Equal(names.Distinct(), names);
+                Assert.Equal(tab != MezzanineTab.Bom, names.Count > 0);
+                Assert.True(page.Blocks.Count > 0 || tab == MezzanineTab.Matrix);
+                foreach (var list in Cells(page).OfType<MezzanineList>()) Assert.True(list.Options.Count > 0 && list.Options.All(option => option.Label.Length > 0), list.Name);
+                foreach (var box in Cells(page).OfType<MezzanineBox>()) Assert.Equal((string.Empty, string.Empty), (box.Problem, box.Hint));
+            }
+        }
+
+        [Fact]
+        public void ABoxWritesTheMezzanineAndUndoBringsItBack()
+        {
+            var page = new Rig().Page;
+            var before = page.Rack;
+            Box(page, "Largo del larguero").Text = "96 1/2\"";
+            Assert.Equal(96.5, page.Rack.BeamLength);
+            Assert.Equal("96.5", Box(page, "Largo del larguero").Text);
+            Assert.True(page.IsDirty);
+
+            // The fields of the tab are the same ones: what is used stays where it is.
+            var blocks = page.Blocks;
+            Box(page, "Fondo de la línea B").Text = "42";
+            Assert.Same(blocks, page.Blocks);
+            Assert.Equal(42, page.Rack.Lines[2].Depth);
+
+            page.Undo();
+            page.Undo();
+            Assert.Same(before, page.Rack);
+            Assert.Equal((false, false), (page.IsDirty, page.CanUndo));
+        }
+
+        [Fact]
+        public void WhatIsNotANumberStaysInItsBoxUntilItIsCorrected()
+        {
+            var page = new Rig().Page;
+            var before = page.Rack;
+            var box = Box(page, "Celdas a lo largo");
+            box.Text = "doce";
+            Assert.Equal(("doce", "Escribe un número entero de 1 a " + MezzanineRules.MaxCells + "."), (box.Text, box.Problem));
+            Assert.Same(before, page.Rack);
+            Assert.Equal((false, MezzaninePageViewModel.FixFirstText), (page.CanInsert, page.InsertReason));
+
+            // Another change makes the tab again: the text goes on in the box of that name.
+            Press(page, "Repetir la línea B");
+            Assert.NotSame(box, Box(page, "Celdas a lo largo"));
+            Assert.Equal("doce", Box(page, "Celdas a lo largo").Text);
+
+            Box(page, "Celdas a lo largo").Text = "";
+            Assert.Equal(("12", string.Empty), (Box(page, "Celdas a lo largo").Text, Box(page, "Celdas a lo largo").Problem));
+            Assert.True(page.CanInsert);
+        }
+
+        [Fact]
+        public void TheTabsWriteEachPartOfTheMezzanine()
+        {
+            var page = new Rig().Page;
+            Press(page, "Agregar línea de postes");
+            Assert.Equal((7, MezzanineLineKind.Posts), (page.Rack.Lines.Count, page.Rack.Lines[6].Kind));
+            Choose(List(page, "Qué es la línea B"), "Línea de postes");
+            Assert.Equal(MezzanineLineKind.Posts, page.Rack.Lines[2].Kind);
+            page.Undo();
+
+            page.Tab = MezzanineTab.Floors;
+            Box(page, "Altura del Piso 2").Text = "230";
+            Assert.Equal(230, page.Rack.Floors[1].Height);
+            Box(page, "Ancho, Pasillo entre A y B").Text = "60";
+            Choose(List(page, "Apoyo del piso, Pasillo entre A y B"), "Viga IPR en cada poste");
+            Check(page, "Piso 3, Pasillo entre A y B").IsChecked = false;
+            var aisle = page.Rack.Aisles[2];
+            Assert.Equal((60, MezzanineAisleSupport.Beam, true, true), (aisle.Width, aisle.Support, aisle.Floors.All(cell => cell[0]), aisle.Floors.All(cell => !cell[2])));
+            Press(page, "Agregar piso");
+            Assert.Equal(4, page.Rack.FloorCount);
+            page.Undo();
+
+            page.Tab = MezzanineTab.Frames;
+            Check(page, "Altura automática de Cabecera 340").IsChecked = false;
+            Box(page, "Altura de Cabecera 340").Text = "360";
+            Assert.Equal((false, 360), (page.Rack.Frames[0].AutoHeight, page.Rack.Frames[0].Height));
+
+            page.Tab = MezzanineTab.Ends;
+            Box(page, "Altura del barandal").Text = "48";
+            Check(page, "Extremo izquierdo de la línea A").IsChecked = false;
+            Press(page, "Agregar escalera");
+            Assert.Equal((48, false, 3), (page.Rack.Railing.Rise, page.Rack.Lines[1].RailLeft, page.Rack.Accesses.Count));
+        }
+
+        [Fact]
+        public void TheLevelsOfATypeAreEditedOneByOne()
+        {
+            var page = new Rig().Page;
+            page.Tab = MezzanineTab.Fronts;
+            var type = page.Rack.Types[0];
+            Press(page, "Agregar nivel, Entre el Piso 1 y el Piso 2");
+            Assert.Equal(type.Sections[1].Count + 1, page.Rack.Types[0].Sections[1].Count);
+            page.Undo();
+            Box(page, "Separación del nivel 2").Text = "18";
+            Choose(List(page, "Larguero del nivel 2"), "Tubo 1.9\"");
+            Choose(List(page, "Superficie del nivel 2"), "Nada");
+            var level = page.Rack.Types[0].Sections[0][1];
+            Assert.Equal((18, MezzanineBeam.Tube, MezzanineSurface.None), (level.Separation, level.Beam, level.Surface));
+
+            Press(page, "Duplicar el tipo de frente");
+            Assert.Equal(5, page.Rack.Types.Count);
+            Press(page, "Quitar el tipo de frente"); // the copy is the one shown, and nothing uses it
+            Assert.Equal(4, page.Rack.Types.Count);
+        }
+
+        // ------------------------------------------------------------------ the matrix
+
+        [Fact]
+        public void TheMatrixSelectsAndChangesOnlyWhatIsSelected()
+        {
+            var page = new Rig().Page;
+            page.Tab = MezzanineTab.Matrix;
+            page.Pick(3, 1); // line A, cell 2
+            page.Pick(5, 3, extend: true); // to line B, cell 4
+            Assert.Equal(6, page.Selection.Count);
+            Choose(List(page, "Tipo de frente"), "Columna");
+            Assert.All(new[] { 1, 2 }, line => Assert.Equal(new[] { "m1", "co", "co", "co", "pa" }, page.Rack.Lines[line].Cells.Take(5)));
+            Assert.Equal("m2", page.Rack.Lines[3].Cells[1]);
+
+            page.Pick(3, 5);
+            Choose(List(page, "Larguero del Piso 1, cara de arriba"), "Ninguno");
+            Assert.Equal(MezzanineBeam.None, MezzanineRules.BeamAt(page.Rack, 1, 5, 0, MezzanineFace.Up));
+            Assert.Equal(MezzanineBeam.Inverted, MezzanineRules.BeamAt(page.Rack, 1, 6, 0, MezzanineFace.Up));
+
+            page.Pick(4, 6); // the aisle between A and B: a hole for a stair
+            page.Pick(4, 7, toggle: true);
+            Check(page, "Piso 1 en lo seleccionado").IsChecked = false;
+            Assert.Equal(new[] { true, false, false, true }, Enumerable.Range(5, 4).Select(cell => MezzanineRules.HasFloor(page.Rack, 2, cell, 0)).ToArray());
+            Assert.Equal("23", page.MatrixCell(4, 6).Text);
+        }
+
+        [Fact]
+        public void SomeFrontsTakeLevelsOfTheirOwn()
+        {
+            var page = new Rig().Page;
+            page.Tab = MezzanineTab.Matrix;
+            page.Pick(3, 0);
+            Press(page, "Niveles solo para lo seleccionado");
+            Assert.Equal(MezzanineTab.Fronts, page.Tab);
+            Box(page, "Separación del nivel 2").Text = "20";
+            Assert.Equal((20, 12), (page.Rack.Types.Single(type => type.Id == page.Rack.Lines[1].Cells[0]).Sections[0][1].Separation, page.Rack.Types[0].Sections[0][1].Separation));
+            Assert.Equal("m1", page.Rack.Lines[1].Cells[1]);
+        }
+
+        [Fact]
+        public void WithFewerCellsTheSelectionStaysInside()
+        {
+            var page = new Rig().Page;
+            page.Pick(11, 11);
+            page.Change(rack => MezzanineEditing.WithCells(rack, 5));
+            Assert.Equal(new[] { (0, 0) }, page.Selection);
+            page.Tab = MezzanineTab.Matrix;
+            Assert.True(Cells(page).Any());
+        }
+
+        // ------------------------------------------------------------------ what it asks AutoCAD
+
+        [Fact]
+        public void InsertHandsTheMezzanineAndItsViewsAndItBecomesTheOneOpened()
+        {
+            var rig = new Rig();
+            rig.Open();
+            var page = rig.Page;
+            page.NameText = "Norte";
+            var sent = page.Rack;
+            page.Insert();
+            var request = Assert.Single(rig.Door.Writes);
+            Assert.Same(sent, request.Rack);
+            Assert.Equal((Session, (string?)null, 5), (request.Session, request.RackId, request.Insert.Count));
+            Assert.Equal((true, false, MezzanineDoorRules.InsertWaitingText), (rig.Window.IsWaitingForAutoCad, page.CanInsert, page.StatusText));
+
+            rig.Door.Start(request.RequestId);
+            Assert.Equal(MezzanineDoorRules.InsertTakenText, page.StatusText);
+
+            // What changes meanwhile does not reach the request, and stays to be written.
+            page.Change(rack => rack with { Net = true });
+            rig.Door.Written(Done(request, "MEZ-9", "Norte 2"));
+            Assert.Equal((true, "MEZ-9", "Norte 2", true, "Norte 2"), (page.IsEditing, page.OpenedRackId, page.OpenedName, page.IsDirty, page.NameText));
+            Assert.Equal((false, "Hecho.", false), (rig.Window.IsWaitingForAutoCad, page.StatusText, page.StatusFailed));
+            Assert.Empty(page.ChosenViews); // the next insertion starts with none
+            Assert.Equal((true, false), (page.CanUpdate, page.CanInsert));
+
+            page.UpdateDrawing();
+            var update = rig.Door.Writes.Last();
+            Assert.Equal(("MEZ-9", 0, true), (update.RackId, update.Insert.Count, update.Rack.Net));
+            rig.Door.Written(Done(update, "MEZ-9", "Norte 2"));
+            Assert.False(page.IsDirty);
+        }
+
+        [Fact]
+        public void OnlyTheAnswerOfItsRequestCounts()
+        {
+            var rig = new Rig();
+            rig.Page.Insert();
+            var request = rig.Door.Writes.Single();
+            rig.Door.Written(new MezzanineWritten(request.RequestId + 1, true, false, "otro", "X", "X"));
+            Assert.True(rig.Page.IsWaiting);
+            rig.Door.Written(MezzanineDoorRules.Cancelled(request));
+            Assert.Equal((false, false, MezzanineDoorRules.CancelledText, false), (rig.Page.IsWaiting, rig.Page.IsEditing, rig.Page.StatusText, rig.Page.StatusFailed));
+
+            rig.Page.Insert();
+            rig.Window.StopWaiting();
+            Assert.Equal(rig.Door.Writes.Last().RequestId, Assert.Single(rig.Door.Abandoned));
+            Assert.Equal(MezzanineDoorRules.WriteStoppedText, rig.Page.StatusText);
+        }
+
+        [Fact]
+        public void ARefusalIsSaidAndNothingWaits()
+        {
+            var rig = new Rig();
+            rig.Door.Answer = RackCadClassicResult.Without(RackCadClassicStatus.Busy, "hay una orden en curso.");
+            rig.Page.Insert();
+            Assert.Equal((false, true, true), (rig.Page.IsWaiting, rig.Page.StatusFailed, rig.Page.CanInsert));
+
+            var blind = new Rig(withDoor: false);
+            Assert.Equal((false, MezzaninePageViewModel.NoDoorText), (blind.Page.CanInsert, blind.Page.InsertReason));
+            Assert.True(blind.Page.IsValid);
+        }
+
+        [Fact]
+        public void AMezzanineOfTheListOpensInThePage()
+        {
+            var rig = new Rig();
+            rig.Window.OpenRack("DIN-1");
+            Assert.False(rig.Window.ShowMezzanineOffer);
+            var norte = rig.OpenNorte();
+            Assert.Equal(("MEZ-1", Session), (rig.Door.Reads[0].RackId, rig.Door.Reads[0].Session));
+            Assert.True(rig.Window.ShowMezzanineOffer);
+            Assert.True(rig.Window.IsMezzaninePage);
+            Assert.Same(norte, rig.Page.Rack);
+            Assert.Equal((true, false, false, "Del dibujo", true, 0), (rig.Page.IsEditing, rig.Page.IsDirty, rig.Page.CanUndo, rig.Page.StateText, rig.Page.CanUpdate, rig.Page.ChosenViews.Count));
+
+            // With changes not written another one does not open over it, and the same one is only shown.
+            rig.Page.Change(rack => rack with { Net = true });
+            rig.Window.OpenRack("MEZ-2");
+            rig.Window.EditMezzanineHere();
+            Assert.Single(rig.Door.Reads);
+            Assert.Equal(MezzanineDoorRules.UnwrittenText("Norte"), rig.Window.ActionMessage);
+            rig.Window.OpenRack("MEZ-1");
+            rig.Window.EditMezzanineHere();
+            Assert.Single(rig.Door.Reads);
+            Assert.Equal(MezzanineDoorRules.AlreadyOpenText("Norte"), rig.Window.ActionMessage);
+
+            rig.Page.StopEditing();
+            Assert.Equal((false, true), (rig.Page.IsEditing, rig.Page.Rack.Net));
+        }
+
+        [Fact]
+        public void AReadDoesNotOpenOverWhatWasChangedWhileItWaited()
+        {
+            var rig = new Rig();
+            rig.Window.OpenRack("MEZ-1");
+            rig.Window.EditMezzanineHere();
+            rig.Page.Change(rack => rack with { Net = true });
+            rig.Door.Read(Answered(rig.Door.Reads.Single(), Example with { Name = "Norte" }));
+            Assert.Equal((false, true, MezzanineDoorRules.ChangedWhileReadingText, true), (rig.Page.IsEditing, rig.Page.Rack.Net, rig.Page.StatusText, rig.Page.StatusFailed));
+        }
+
+        [Fact]
+        public void RackEditarOpensItInsideItsCommandAndSaysIt()
+        {
+            var rig = new Rig();
+            rig.Door.DuringTheRead = read => rig.Door.Read(Answered(read, Example with { Name = "Norte" }));
+            var ask = rig.Door.Ask(RackCadShortcutTarget.MezzanineRack, "MEZ-1");
+            Assert.True(ask.Taken);
+            Assert.True(rig.Window.IsMezzaninePage);
+            Assert.Equal("RackCad: el mezzanine en «Mezzanine» de la ventana RackCad: se abrió el mezzanine «Norte».", RackCadShortcutRules.CommandLineText(ask));
+
+            var other = new Rig();
+            other.Door.DuringTheRead = read => other.Door.Read(MezzanineDesignRead.Refused(read.RequestId, read.RackId, "Norte", MezzanineDoorRules.GoneText));
+            Assert.EndsWith(MezzanineDoorRules.GoneText, RackCadShortcutRules.CommandLineText(other.Door.Ask(RackCadShortcutTarget.MezzanineRack, "MEZ-1")));
+            Assert.False(other.Page.IsEditing);
+        }
+
+        [Fact]
+        public void AnotherDrawingDoesNotTakeItAndItsClosingLetsItGo()
+        {
+            var rig = new Rig();
+            rig.OpenNorte();
+            rig.Present(8);
+            Assert.Equal((false, MezzanineDoorRules.OtherDrawingOfText("Norte")), (rig.Page.CanUpdate, rig.Page.UpdateTip));
+        }
+
+        [Fact]
+        public void ATypeTakesItsLevelsFromTheDrawing()
+        {
+            var rig = new Rig();
+            var page = rig.Page;
+            page.Tab = MezzanineTab.Fronts;
+            Press(page, "Leer los niveles del dibujo");
+            var request = rig.Door.Reads.Single();
+            Assert.Null(request.RackId);
+            var grid = MezzanineGrid.Of(page.Rack, LoadedCatalog.Value);
+            MezzanineLevelSet Set(double first) => new(new MezzanineLevelSource(MezzanineSourceKind.Selective, "S1", 1, "Selectivo «Uno», frente 1"),
+                new[] { new MezzanineSourceLevel(grid.Base + first, MezzanineBeam.Step, 4, MezzanineSurface.None) });
+            rig.Door.Read(new MezzanineDesignRead(request.RequestId, null, false, null, null, null, new[] { Set(10) }));
+            Choose(List(page, "Niveles tomados de"), "Selectivo «Uno», frente 1");
+            Assert.Equal(("S1", 10.0), (page.Rack.Types[0].Source.Id, page.Rack.Types[0].Sections[0].Single().Separation));
+            Assert.False(Box(page, "Separación del nivel 1").IsEnabled); // they are the ones of the Selectivo
+
+            // The Selectivo changed: reading again brings its levels.
+            Press(page, "Leer los niveles del dibujo");
+            rig.Door.Read(new MezzanineDesignRead(rig.Door.Reads.Last().RequestId, null, false, null, null, null, new[] { Set(16) }));
+            Assert.Equal(16.0, page.Rack.Types[0].Sections[0].Single().Separation);
+            Assert.StartsWith("«Módulo 1» tomó los niveles", page.StatusText);
+
+            Choose(List(page, "Niveles tomados de"), "Definidos aquí");
+            Assert.Null(page.Rack.Types[0].Source);
+            Assert.Equal(16.0, page.Rack.Types[0].Sections[0].Single().Separation);
+        }
+
+        [Fact]
+        public void TheCabeceraIsEditedInItsOwnEditor()
+        {
+            var page = new Rig().Page;
+            page.Tab = MezzanineTab.Frames;
+            Press(page, "Editar la cabecera Cabecera 340");
+            var editor = page.Cabecera;
+            Assert.NotNull(editor);
+            Assert.Equal((false, "Para sus postes"), (editor.OffersCopy, editor.StatusText));
+            Assert.DoesNotContain("plantilla", editor.SubLine, StringComparison.OrdinalIgnoreCase);
+            editor.Back();
+            Assert.Null(page.Cabecera);
+        }
+
+        // ------------------------------------------------------------------ the view (WPF in STA, no window shown)
+
+        private static IEnumerable<T> Descendants<T>(DependencyObject root)
+            where T : DependencyObject
+        {
+            for (var at = 0; at < VisualTreeHelper.GetChildrenCount(root); at++)
+            {
+                var child = VisualTreeHelper.GetChild(root, at);
+                if (child is T match) yield return match;
+                foreach (var deeper in Descendants<T>(child)) yield return deeper;
+            }
+        }
+
+        private static void Lay(FrameworkElement view, double width = 1100)
+        {
+            view.Measure(new Size(width, 2000));
+            view.Arrange(new Rect(0, 0, width, 2000));
+            view.UpdateLayout();
+        }
+
+        private static void Click(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        private static MezzaninePageView ShownIn(Rig rig, out RackCadWindowView window)
+        {
+            window = new RackCadWindowView(rig.Window);
+            rig.Open();
+            var page = Assert.IsType<MezzaninePageView>(window.MezzaninePage.Content);
+            page.Show();
+            Lay(window);
+            return page;
+        }
+
+        [Fact]
+        public void TheViewShowsEveryTabAndItsButtonsDoWhatTheySay()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig();
+                var page = ShownIn(rig, out var window);
+                Assert.Equal(Visibility.Visible, window.MezzaninePage.Visibility);
+                Assert.True(page.Painted.Pieces > 100);
+                foreach (MezzanineTab tab in Enum.GetValues(typeof(MezzanineTab)))
+                {
+                    Click(Descendants<Button>(page.MezzanineTabs).Single(button => ((MezzanineButton)button.DataContext).Name == "Pestaña " + rig.Page.Tabs.Buttons[(int)tab].Text));
+                    Assert.Equal(tab, rig.Page.Tab);
+                    page.Show();
+                    Lay(window);
+
+                    // Every box, list and mark of the tab is on the screen with its name.
+                    var names = Descendants<Control>(page).Select(AutomationProperties.GetName).ToHashSet(StringComparer.Ordinal);
+                    Assert.All(Cells(rig.Page).Where(cell => cell.Name.Length > 0), cell => Assert.Contains(cell.Name, names));
+                    Assert.Equal(tab == MezzanineTab.Matrix, page.MezzanineMatrixPanel.Visibility == Visibility.Visible);
+                }
+
+                Assert.False(page.MezzanineUpdateButton.IsEnabled);
+                Assert.Equal(Visibility.Collapsed, page.MezzanineViewsPanel.Visibility);
+                Click(page.MezzanineViewsButton);
+                Assert.Equal(Visibility.Visible, page.MezzanineViewsPanel.Visibility);
+                Click(page.MezzanineInsertButton);
+                Assert.Single(rig.Door.Writes);
+            });
+        }
+
+        [Fact]
+        public void TheMatrixIsPressedWhereItsCellsAre()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig();
+                var page = ShownIn(rig, out var window);
+                rig.Page.Tab = MezzanineTab.Matrix;
+                page.Show();
+                Lay(window);
+                var matrix = page.MezzanineMatrix;
+                for (var row = 0; row < rig.Page.MatrixRows; row++)
+                    for (var cell = 0; cell < rig.Page.MatrixColumns; cell++) Assert.Equal((row, cell), matrix.At(matrix.Middle(row, cell)));
+
+                matrix.Press(3, 2, System.Windows.Input.ModifierKeys.None);
+                matrix.Press(7, 4, System.Windows.Input.ModifierKeys.Shift);
+                Assert.Equal(9, rig.Page.Selection.Count);
+                matrix.Press(4, -1, System.Windows.Input.ModifierKeys.None); // the head of an aisle: all of it
+                Assert.Equal((12, true), (rig.Page.Selection.Count, rig.Page.AreAislesSelected));
+            });
+        }
+
+        // The list whose own choice makes the tab again: its options cannot be replaced inside its commit (WPF throws, and AutoCAD with it).
+        [Fact]
+        public void AListThatMakesItsTabAgainIsReplacedAfterItsGesture()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig();
+                var page = ShownIn(rig, out var window);
+                ComboBox Combo(string name) => Descendants<ComboBox>(page).Single(box => AutomationProperties.GetName(box) == name);
+                var combo = Combo("Qué es la línea B");
+                combo.IsDropDownOpen = true;
+                combo.SelectedIndex = 1;
+                Assert.Equal(MezzanineLineKind.Posts, rig.Page.Rack.Lines[2].Kind);
+                Assert.Contains(combo, Descendants<ComboBox>(page)); // still there until the gesture ends
+                combo.IsDropDownOpen = false;
+                page.Show();
+                Lay(window);
+                Assert.NotSame(combo, Combo("Qué es la línea B"));
+                Assert.Equal(1, Combo("Qué es la línea B").SelectedIndex);
+            });
+        }
+
+        [Fact]
+        public void TheNamesOfThePageDoNotRepeatTheOnesOfTheWindow()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var page = ShownIn(new Rig(), out var window);
+                var inside = new FrameworkElement[] { page }.Concat(Descendants<FrameworkElement>(page)).ToList();
+                var named = inside.OfType<Control>().Select(AutomationProperties.GetName).Where(name => !string.IsNullOrEmpty(name)).ToList();
+                Assert.Equal(named.Distinct(StringComparer.Ordinal), named);
+                var outside = Descendants<FrameworkElement>(window).Except(inside).Select(AutomationProperties.GetName).Where(name => !string.IsNullOrEmpty(name)).ToHashSet(StringComparer.Ordinal);
+                Assert.DoesNotContain(named, outside.Contains);
+            });
+        }
+
+        [Fact]
+        public void TheOfferOfTheListOpensIt()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig();
+                var window = new RackCadWindowView(rig.Window);
+                rig.Window.OpenRack("MEZ-1");
+                Lay(window);
+                Assert.Equal(Visibility.Visible, window.MezzanineOfferPanel.Visibility);
+                Click(Descendants<Button>(window.MezzanineOfferPanel).Single(button => button.Name == "EditMezzanineHereButton"));
+                Assert.Single(rig.Door.Reads);
+                Assert.Equal("MEZ-1", rig.Door.Reads[0].RackId);
+            });
+        }
+    }
+}

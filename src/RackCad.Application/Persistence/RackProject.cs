@@ -6,6 +6,7 @@ using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
 using RackCad.Domain.Systems.Larguero;
+using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Shared;
 
@@ -52,6 +53,9 @@ namespace RackCad.Application.Persistence
         /// catalogue resolves it later, the same way a library load defers the Push Back system).
         /// </summary>
         public CantileverLineAssembly CantileverLineAssembly { get; private set; }
+
+        /// <summary>A modular mezzanine (I-78 Lote 5, ADR-0077); set when <see cref="Kind"/> is Mezzanine.</summary>
+        public MezzanineRack Mezzanine { get; private set; }
 
         /// <summary>
         /// The persistence document this project was loaded from, kept so a re-save can carry forward JSON fields this
@@ -191,6 +195,12 @@ namespace RackCad.Application.Persistence
                 CantileverLineDesign = design,
                 CantileverLineAssembly = line
             };
+        }
+
+        /// <summary>A mezzanine project (I-78 Lote 5, ADR-0077): the mezzanine, the persisted intention; its lines, views and BOM are computed from it.</summary>
+        public static RackProject ForMezzanine(MezzanineRack rack)
+        {
+            return new RackProject { Kind = RackSystemKind.Mezzanine, Mezzanine = rack };
         }
     }
 }

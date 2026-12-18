@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using RackCad.Domain.RackFrames;
+
+namespace RackCad.Domain.Systems.Mezzanine
+{
+    /// <summary>I-78 (Lote 5, ADR-0077): what a line of the mezzanine is: a rack (cabeceras) or a line of single posts.</summary>
+    public enum MezzanineLineKind
+    {
+        Rack = 0,
+        Posts = 1,
+    }
+
+    /// <summary>The larguero of a level or of a face of a floor.</summary>
+    public enum MezzanineBeam
+    {
+        /// <summary>Escalón: it carries what is on the side of its line.</summary>
+        Step = 0,
+
+        /// <summary>Escalón invertido: it carries the floor of the aisle.</summary>
+        Inverted = 1,
+
+        /// <summary>Escalón con ángulo: it carries a floor on each side.</summary>
+        WithAngle = 2,
+
+        /// <summary>Tubo 1.9".</summary>
+        Tube = 3,
+
+        /// <summary>No larguero there.</summary>
+        None = 4,
+    }
+
+    /// <summary>What rests on the largueros of a load level.</summary>
+    public enum MezzanineSurface
+    {
+        Grating = 0,
+        Sheet = 1,
+        Mdf = 2,
+        None = 3,
+    }
+
+    /// <summary>What a floor is covered with.</summary>
+    public enum MezzanineDeck
+    {
+        Chipboard = 0,
+        Sheet = 1,
+        Grating = 2,
+    }
+
+    /// <summary>Whether a front has floor inside the rack at the height of a floor.</summary>
+    public enum MezzanineInside
+    {
+        /// <summary>The rule: it has, unless there are load levels right above that floor.</summary>
+        Automatic = 0,
+        Yes = 1,
+        No = 2,
+    }
+
+    /// <summary>What is between two lines: an aisle, that may have floor, or the separators of two racks back to back.</summary>
+    public enum MezzanineAisleUse
+    {
+        Aisle = 0,
+        Separator = 1,
+    }
+
+    /// <summary>What holds the floor of an aisle.</summary>
+    public enum MezzanineAisleSupport
+    {
+        /// <summary>Cargadores of sheet steel between the two faces, several per front.</summary>
+        Joists = 0,
+
+        /// <summary>One beam from post to post.</summary>
+        Beam = 1,
+    }
+
+    public enum MezzanineAccessKind
+    {
+        Stair = 0,
+        PalletGate = 1,
+    }
+
+    /// <summary>The side of the mezzanine an access is at, as its plan is read: the first line is the one at the top.</summary>
+    public enum MezzanineSide
+    {
+        Left = 0,
+        Right = 1,
+        Top = 2,
+        Bottom = 3,
+    }
+
+    /// <summary>The face of a line: <see cref="Up"/> gives to the aisle before it (the front one of its cabeceras), <see cref="Down"/> to the one after it.</summary>
+    public enum MezzanineFace
+    {
+        Up = 0,
+        Down = 1,
+    }
+
+    /// <summary>One floor: the height its larguero is at, the peralte of that larguero and what covers it (inches).</summary>
+    public sealed record MezzanineFloor(double Height, double BeamPeralte, MezzanineDeck Deck);
+
+    /// <summary>One load level of a front: how far its larguero is above the one below (or above the ground), the larguero and what rests on it.</summary>
+    public sealed record MezzanineLevel(double Separation, MezzanineBeam Beam, double BeamPeralte, MezzanineSurface Surface);
+
+    /// <summary>Where the levels of a type of front came from: a template of the drawing or a front of a Selectivo of the drawing.</summary>
+    public enum MezzanineSourceKind
+    {
+        Template = 0,
+        Selective = 1,
+    }
+
+    /// <summary>The link of a type of front: the template, or the rack and its front (1-based). <see cref="Name"/> is how it is shown.</summary>
+    public sealed record MezzanineLevelSource(MezzanineSourceKind Kind, string Id, int Front, string Name);
+
+    /// <summary>
+    /// A type of front: the load levels of each section (the one under Floor 1, the ones between floors and the one above the last: one more than
+    /// the floors) and whether it has floor inside at each floor. A type with no levels is a passage or a column of the building.
+    /// </summary>
+    public sealed record MezzanineFrontType(string Id, string Name, string Code, int Color, MezzanineLevelSource Source,
+        IReadOnlyList<IReadOnlyList<MezzanineLevel>> Sections, IReadOnlyList<MezzanineInside> Inside);
+
+    /// <summary>
+    /// A cabecera of the mezzanine, or a single post. <see cref="AutoHeight"/>: as high as the floors ask. <see cref="Reinforcement"/> is how high the
+    /// reinforcement of its posts goes, 0 for none; <see cref="WholeReinforcement"/>, the whole post. <see cref="Recipe"/> is a cabecera edited in its
+    /// editor, which then rules everything but the depth and the peralte (and the height, when it is automatic); null for the calculated one. It is a
+    /// value: whoever edits it works on a copy.
+    /// </summary>
+    public sealed record MezzanineFrame(string Id, string Name, string PostId, bool AutoHeight, double Height, double Reinforcement,
+        bool WholeReinforcement, double PanelClear, string PlateId, RackFrameConfiguration Recipe = null);
+
+    /// <summary>
+    /// A line of the mezzanine. <see cref="Id"/> is a number no other line has: the views of a line are found by it. <see cref="Cells"/> has
+    /// one entry per cell: the id of its type of front, <see cref="MezzanineRack.PostCell"/> in a line of posts, or null where the line has nothing. <see cref="FrameId"/> is the cabecera (or the post) of all its posts but <see cref="OtherPosts"/>
+    /// (1-based), which take <see cref="OtherFrameId"/>.
+    /// </summary>
+    public sealed record MezzanineLine(int Id, string Name, MezzanineLineKind Kind, IReadOnlyList<string> Cells, string FrameId, double Depth,
+        bool RailLeft, bool RailRight, IReadOnlyList<int> OtherPosts, string OtherFrameId);
+
+    /// <summary>
+    /// What is before a line (and after the last one): the aisles are one more than the lines, and the first and the last are the edges of the
+    /// mezzanine, whose floors say where the edge gives to another structure with floor. <see cref="Floors"/>: by cell, one answer per floor.
+    /// </summary>
+    public sealed record MezzanineAisle(double Width, MezzanineAisleUse Use, MezzanineAisleSupport Support, int JoistsPerCell, IReadOnlyList<IReadOnlyList<bool>> Floors);
+
+    /// <summary>A larguero of a floor chosen by hand, at one face of one front.</summary>
+    public sealed record MezzanineBeamOverride(int LineId, int Cell, int Floor, MezzanineFace Face, MezzanineBeam Beam);
+
+    /// <summary>The railing: how far the post rises above its cabecera, on the long faces with no floor in front and at the ends of the lines.</summary>
+    public sealed record MezzanineRailing(double Rise, bool LongFaces, bool Ends);
+
+    /// <summary>
+    /// A stair or a pallet gate. <see cref="At"/> is the line it is next to (at the left and the right) or the cell (at the top and the bottom), from 0.
+    /// <see cref="From"/> and <see cref="To"/> are floors, 0 the ground; a gate only has <see cref="To"/>.
+    /// </summary>
+    public sealed record MezzanineAccess(string Id, MezzanineAccessKind Kind, string Name, MezzanineSide Side, int At, int From, int To, double Width);
+
+    /// <summary>The parrilla of the levels that carry one: its front and how many go per level.</summary>
+    public sealed record MezzanineGrating(double Front, int PerLevel);
+
+    /// <summary>
+    /// I-78 (Lote 5, ADR-0077): a modular mezzanine, one immutable value: cells along, lines across. It holds what the user decides, never what is
+    /// calculated from it (<c>MezzanineRules</c> in Application). Inches.
+    /// </summary>
+    public sealed record MezzanineRack
+    {
+        /// <summary>What a line of posts has in a cell with a front.</summary>
+        public const string PostCell = "poste";
+
+        public string Name { get; init; } = string.Empty;
+
+        /// <summary>The length of the larguero of every cell that does not say its own.</summary>
+        public double BeamLength { get; init; }
+
+        /// <summary>The length of the larguero of each cell, one per cell; null where it is <see cref="BeamLength"/>.</summary>
+        public IReadOnlyList<double?> CellLengths { get; init; } = Array.Empty<double?>();
+
+        /// <summary>The depth a new line takes.</summary>
+        public double Depth { get; init; }
+
+        /// <summary>The peralte of every post of the mezzanine: one, so the cells of all the lines stay in step.</summary>
+        public double PostPeralte { get; init; }
+
+        public IReadOnlyList<MezzanineFloor> Floors { get; init; } = Array.Empty<MezzanineFloor>();
+
+        public IReadOnlyList<MezzanineFrontType> Types { get; init; } = Array.Empty<MezzanineFrontType>();
+
+        public IReadOnlyList<MezzanineFrame> Frames { get; init; } = Array.Empty<MezzanineFrame>();
+
+        public IReadOnlyList<MezzanineFrame> Posts { get; init; } = Array.Empty<MezzanineFrame>();
+
+        public IReadOnlyList<MezzanineLine> Lines { get; init; } = Array.Empty<MezzanineLine>();
+
+        public IReadOnlyList<MezzanineAisle> Aisles { get; init; } = Array.Empty<MezzanineAisle>();
+
+        public IReadOnlyList<MezzanineBeamOverride> Overrides { get; init; } = Array.Empty<MezzanineBeamOverride>();
+
+        public MezzanineRailing Railing { get; init; } = new MezzanineRailing(0, false, false);
+
+        public IReadOnlyList<MezzanineAccess> Accesses { get; init; } = Array.Empty<MezzanineAccess>();
+
+        public MezzanineGrating Grating { get; init; } = new MezzanineGrating(0, 0);
+
+        /// <summary>How many separators each cabecera has where two racks go back to back.</summary>
+        public int SeparatorsPerFrame { get; init; }
+
+        /// <summary>Whether a nylon net goes around the mezzanine.</summary>
+        public bool Net { get; init; }
+
+        /// <summary>How many cells it has along: the same in every line, every aisle and <see cref="CellLengths"/>.</summary>
+        public int CellCount => CellLengths.Count;
+
+        public int FloorCount => Floors.Count;
+    }
+}

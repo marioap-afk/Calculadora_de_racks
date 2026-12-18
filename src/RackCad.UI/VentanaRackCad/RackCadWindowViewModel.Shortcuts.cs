@@ -62,6 +62,8 @@ namespace RackCad.UI.VentanaRackCad
                 if (ask.Target == RackCadShortcutTarget.RackProperties) ShowRackPropertiesByShortcut(ask);
                 else if (ask.Target == RackCadShortcutTarget.NewCabecera) StartNewCabeceraByShortcut(ask); // T7 cab: RACKCABECERA and RCB
                 else if (ask.Target == RackCadShortcutTarget.StructuralSection) ShowStructuralSectionByShortcut(ask); // T7 per: RACKSECCION
+                else if (ask.Target == RackCadShortcutTarget.Mezzanine) ShowMezzanineByShortcut(ask); // I-78 L05: RACKMEZZANINE
+                else if (ask.Target == RackCadShortcutTarget.MezzanineRack) OpenMezzanineByShortcut(ask); // I-78 L05: RACKEDITAR on a mezzanine
                 else ShowVariablesByShortcut(ask);
             });
         }
@@ -72,7 +74,11 @@ namespace RackCad.UI.VentanaRackCad
             Contained(() =>
             {
                 if (ask == null) return;
-                if (ask.Target == RackCadShortcutTarget.ProjectProperties)
+                if (ask.Target == RackCadShortcutTarget.MezzanineRack)
+                {
+                    SayMezzanineByShortcut(ask); // I-78 L05
+                }
+                else if (ask.Target == RackCadShortcutTarget.ProjectProperties)
                 {
                     if (VariablesPage is VariablesPageViewModel page) page.SelectedTab = ProjectPropertiesTabIndex;
                 }
@@ -151,6 +157,11 @@ namespace RackCad.UI.VentanaRackCad
             else if (ShowCantileverOffer) EditCantileverHere();
             else if (ShowCamaOffer) EditCamaHere();
             else if (ShowCabeceraOffer) EditCabeceraHere(); // T7 cab: its read runs inside the command too
+            else if (ShowMezzanineOffer) // I-78 L05: a mezzanine has no tab «Propiedades»; it says where it is edited
+            {
+                _propertiesAsked = null;
+                ask.Said = MezzanineDoorRules.NoPropertiesText;
+            }
             else
             {
                 _propertiesAsked = null;

@@ -69,7 +69,8 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
    Cada celda de una línea dice su tipo de frente, o queda vacía: una línea puede empezar en la celda 3 o tener un hueco.
 2. **Tipos de frente.** Un tipo da los niveles de carga de cada tramo (debajo del Piso 1, entre pisos y arriba del último): separación, larguero, peralte
    y superficie. Un tipo sin niveles es un paso o una columna. Los niveles se escriben, o se toman de una plantilla de frente del dibujo o de un frente
-   de un Selectivo dibujado; tomados, son de solo lectura hasta soltarlos, y «Volver a tomar» trae lo que la fuente diga ahora.
+   de un Selectivo dibujado. Tomados, son de solo lectura hasta elegir «Definidos aquí», y siguen a su origen: se ponen al día al abrir el mezzanine o con
+   «Leer el dibujo».
 3. **Pisos.** Cada piso tiene su altura, su cubierta y el peralte de su larguero. El interior de un rack lleva piso cuando arriba de él no hay niveles
    de carga; un tipo puede decir que sí o que no. El pasillo lleva piso celda por celda y piso por piso.
 4. **El larguero de piso de cada cara sale solo** (§3.1) y se puede cambiar en una celda, incluso a «Ninguno».
@@ -78,8 +79,9 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
 6. **Pasillos.** Ancho; piso apoyado en cargadores de lámina (varios por frente) o en una viga IPR en cada poste; o separadores en vez de pasillo.
 7. **Extremos y accesos.** El poste de la orilla sube como barandal en las caras largas y en los extremos, línea por línea; escaleras, puertas de tarima
    y red de nylon.
-8. **Dibujo.** «Insertar vista…» pone una vista: planta general, planta de un piso, corte por una celda, y de cada línea su frontal (cara de arriba y de
-   abajo), su lateral y su planta. Todas las vistas insertadas son del mismo mezzanine. «Actualizar» las vuelve a dibujar en su lugar.
+8. **Dibujo.** «Insertar vista…» pone las vistas marcadas, una junto a otra: planta general, planta de un piso, corte por una celda, y de
+   cada línea su frontal (cara de arriba y de abajo), su lateral y su planta. Todas las vistas insertadas son del mismo mezzanine. «Actualizar» las vuelve
+   a dibujar en su lugar.
 9. **Guardado.** Es un rack más del dibujo: sale en la lista, en el BOM total, se abre con «Editar aquí» o RACKEDITAR, y RACKDUPLICAR lo copia.
 
 ### 3.1 El larguero de piso
@@ -95,9 +97,9 @@ En una línea de puros postes hay un larguero por piso: con ángulo si lleva pis
 
 ## 4. Puntos que toca
 
-Dominio: `Systems/Mezzanine`, `RackSystemKind`. Application: `Systems/Mezzanine` (reglas, acomodo, armado de cada línea como Selectivo, vistas, BOM),
+Dominio: `Systems/Mezzanine`, `RackSystemKind`. Application: `Systems/Mezzanine` (reglas, acomodo, armado de cada línea como Selectivo ya resuelto, vistas, BOM),
 `Persistence` (documento, lugar en el proyecto, envoltura `mezzanine`, nombres), `SystemRegistry`, `VentanaRackCad` (puertas). UI: la página y su tarjeta
-en «Nuevo». Plugin: RACKMEZZANINE y las órdenes de insertar, leer y actualizar, y el manejador de su clase.
+en «Nuevo». Plugin: RACKMEZZANINE y las órdenes internas de leer, insertar y actualizar, y el manejador de su clase.
 
 ## 5. Coordinación
 

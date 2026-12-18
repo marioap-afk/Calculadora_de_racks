@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.Systems.Mezzanine;
+using RackCad.Domain.Systems.Selective;
+
+namespace RackCad.Application.Systems.Mezzanine
+{
+    /// <summary>One larguero of a source: its height from the ground, what it is and what rests on it.</summary>
+    public sealed record MezzanineSourceLevel(double Y, MezzanineBeam Beam, double BeamPeralte, MezzanineSurface Surface);
+
+    /// <summary>A front of a Selectivo, or a front template, that a type of front can take its levels from.</summary>
+    public sealed record MezzanineLevelSet(MezzanineLevelSource Source, IReadOnlyList<MezzanineSourceLevel> Levels);
+
+    /// <summary>
+    /// I-78 (Lote 5, ADR-0077): the levels a type of front takes from the drawing. They are COPIED into the type with the link they came from, so
+    /// the mezzanine always reads whole by itself; taking them again brings what the source says now.
+    /// </summary>
+    public static class MezzanineSources
+    {
+        /// <summary>The fronts of a resolved Selectivo that have levels, one set each.</summary>
+        public static IReadOnlyList<MezzanineLevelSet> OfSelective(string rackId, string name, SelectiveRackSystem system, RackCatalog catalog)
+        {
+            var sets = new List<MezzanineLevelSet>();
+            for (var front = 0; front < (system?.Bays.Count ?? 0); front++)
+            {
+                var levels = LevelsOf(system, front, catalog);
+                if (levels.Count > 0)
+                    sets.Add(new MezzanineLevelSet(new MezzanineLevelSource(MezzanineSourceKind.Selective, rackId, front + 1,
+                        "Selectivo «" + name + "», frente " + (front + 1).ToString(CultureInfo.InvariantCulture)), levels));
+            }
+
+            return sets;
+        }
+
+        /// <summary>A front template of the drawing; null when it has no levels. Its heights are the ones of a Selectivo of one front that uses it.</summary>
+        public static MezzanineLevelSet OfTemplate(DrawingSystemTemplate template, RackCatalog catalog)
+        {
+            if (!SelectiveSystemTemplates.IsUsable(template) || template.Kind != DrawingSystemTemplateKind.Frente) return null;
+            var bay = new SelectiveBayDesign();
+            SelectiveSystemTemplates.Give(template, bay);
+            var design = new SelectivePalletDesign { PostId = catalog?.Defaults?.Post };
+            design.Bays.Add(bay);
+            var system = new SelectiveGeometryResolver().Resolve(design, catalog);
+            var levels = LevelsOf(system, 0, catalog).Select((level, index) => level with
+            {
+                Surface = SelectiveSystemTemplates.SafetyAt(template, index + (template.FloorBeam ? 0 : 1)).Parrilla == true ? MezzanineSurface.Grating : MezzanineSurface.None,
+            }).ToArray();
+            return levels.Length == 0 ? null
+                : new MezzanineLevelSet(new MezzanineLevelSource(MezzanineSourceKind.Template, template.Id.Trim(), 0, "Plantilla de frente «" + template.Name + "»"), levels);
+        }
+
+        /// <summary>
+        /// What a drawing offers: its front templates and then the fronts of its Selectivos, with the value in force of their linked properties. A Selectivo that
+        /// cannot be read, or whose variables are missing, offers nothing: it is said where it is edited, not here.
+        /// </summary>
+        public static IReadOnlyList<MezzanineLevelSet> OfDrawing(IReadOnlyList<RackEmbedDocument> racks, ProjectVariablesDocument variables, DrawingTemplatesRegister templates, RackCatalog catalog)
+        {
+            var sets = new List<MezzanineLevelSet>();
+            foreach (var template in templates?.Systems ?? Array.Empty<DrawingSystemTemplate>())
+                if (OfTemplate(template, catalog) is MezzanineLevelSet set) sets.Add(set);
+
+            foreach (var rack in racks.Where(rack => string.Equals(rack?.Kind, RackEmbedDocument.KindSelective, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(rack.Id))
+                         .GroupBy(rack => rack.Id.Trim(), StringComparer.OrdinalIgnoreCase).Select(views => views.First()).OrderBy(rack => rack.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var authored = new SelectivePalletDesignStore().Deserialize(rack.Design);
+                    var resolution = authored == null ? null : new SelectiveEffectiveDesignResolver().Resolve(authored, variables, SelectiveLinkedContext.Of(catalog));
+                    if (resolution?.IsSuccess == true)
+                        sets.AddRange(OfSelective(rack.Id.Trim(), rack.Name, new SelectiveGeometryResolver().Resolve(resolution.Design, catalog), catalog));
+                }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is System.Text.Json.JsonException)
+                {
+                }
+            }
+
+            return sets;
+        }
+
+        /// <summary>The set a link points to; null when the drawing no longer has it.</summary>
+        public static MezzanineLevelSet Find(IEnumerable<MezzanineLevelSet> sets, MezzanineLevelSource source) => source == null ? null
+            : sets?.FirstOrDefault(set => set.Source.Kind == source.Kind && set.Source.Front == source.Front && string.Equals(set.Source.Id, source.Id, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// The sections of a type of front with the levels of a source. A source that fits under the first floor is repeated in every section but the one above
+        /// the last floor, starting over each floor at <see cref="MezzanineRules.SeparationOverFloor"/>; a taller one is cut by the floors: each level goes to
+        /// the section it is in, and the largueros at the height of a floor are the ones of the floor, which the mezzanine already has.
+        /// </summary>
+        public static IReadOnlyList<IReadOnlyList<MezzanineLevel>> SectionsOf(MezzanineRack rack, MezzanineGrid grid, IReadOnlyList<MezzanineSourceLevel> levels)
+        {
+            var sections = Enumerable.Range(0, rack.FloorCount + 1).Select(_ => new List<MezzanineLevel>()).ToArray();
+            var sorted = levels.OrderBy(level => level.Y).ToList();
+            if (sorted.Count == 0) return sections;
+
+            MezzanineLevel Level(MezzanineSourceLevel level, double separation) => new MezzanineLevel(Math.Max(grid.Pitch, Math.Round(separation, 2)), level.Beam, level.BeamPeralte, level.Surface);
+            var floors = Enumerable.Range(0, rack.FloorCount).Select(floor => MezzanineRules.FloorY(rack, grid, floor)).ToList();
+            if (sorted[sorted.Count - 1].Y < floors[0] - grid.Pitch / 2)
+            {
+                for (var section = 0; section < rack.FloorCount; section++)
+                    for (var i = 0; i < sorted.Count; i++)
+                        sections[section].Add(Level(sorted[i], i > 0 ? sorted[i].Y - sorted[i - 1].Y : section == 0 ? sorted[0].Y - grid.Base : MezzanineRules.SeparationOverFloor));
+                return sections;
+            }
+
+            var below = grid.Base;
+            var at = 0;
+            foreach (var level in sorted)
+            {
+                if (floors.Any(floor => Math.Abs(floor - level.Y) < grid.Pitch / 2)) continue;
+                while (at < floors.Count && level.Y > floors[at]) below = floors[at++];
+                sections[at].Add(Level(level, level.Y - below));
+                below = level.Y;
+            }
+
+            return sections;
+        }
+
+        // The largueros of a front, one per height: the front one, or the back one where the level has only that.
+        private static IReadOnlyList<MezzanineSourceLevel> LevelsOf(SelectiveRackSystem system, int front, RackCatalog catalog)
+        {
+            var decks = new HashSet<int>();
+            foreach (var element in SelectiveSafetyPlacement.EnabledOfType(system, catalog, SelectiveRackDefaults.View, SelectiveSafetyPlacement.ParrillaType))
+                foreach (var cell in SelectiveParrillaPlan.OnCells(SelectiveParrillaPlan.Cells(system, catalog), element.Selection))
+                    if (cell.Frente == front) decks.Add(cell.Level);
+
+            return system.Bays[front].Levels.Select((level, index) => new MezzanineSourceLevel(level.Y, MezzanineCatalog.BeamOf(level.HasFrontBeam ? level.BeamId : level.BackBeamOrFront),
+                level.BeamPeralte, decks.Contains(index) ? MezzanineSurface.Grating : MezzanineSurface.None)).GroupBy(level => Math.Round(level.Y, 2)).Select(group => group.First()).OrderBy(level => level.Y).ToList();
+        }
+    }
+}

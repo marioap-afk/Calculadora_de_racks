@@ -40,6 +40,7 @@ namespace RackCad.UI.VentanaRackCad
             ("cantilever", "Cantilever"),
             ("cabecera", "Cabecera"),
             ("cama", "Cama"),
+            ("mezzanine", "Mezzanine"),
         };
 
         private const string AllKinds = "";

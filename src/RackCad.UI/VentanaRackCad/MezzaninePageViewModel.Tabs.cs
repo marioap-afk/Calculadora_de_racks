@@ -1,0 +1,524 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Systems.Mezzanine;
+using RackCad.Domain.Systems.Mezzanine;
+
+namespace RackCad.UI.VentanaRackCad
+{
+    /// <summary>What each tab of the page has, but for the matrix.</summary>
+    public sealed partial class MezzaninePageViewModel
+    {
+        /// <summary>The shortest larguero the page takes (inches).</summary>
+        internal const double LeastBeam = 10;
+
+        private static readonly (MezzanineAisleUse Value, string Label)[] AisleUses =
+            { (MezzanineAisleUse.Aisle, "Pasillo"), (MezzanineAisleUse.Separator, "Separador (racks espalda con espalda)") };
+
+        private static readonly (MezzanineAisleSupport Value, string Label)[] AisleSupports =
+            { (MezzanineAisleSupport.Joists, "Cargadores de lámina"), (MezzanineAisleSupport.Beam, "Viga IPR en cada poste") };
+
+        private string _typeId;
+        private (MezzanineRack Rack, string Type, IReadOnlyList<MezzanineStackRow> Rows) _stack;
+
+        // ------------------------------------------------------------------ when the parts of a tab are others
+
+        private string ShapeOf(MezzanineTab tab) => tab + ":" + tab switch
+        {
+            MezzanineTab.Mezzanine => LinesShape + FramesShape,
+            MezzanineTab.Fronts => Type.Id + Type.Source + string.Join("|", Type.Sections.Select(section => section.Count)) + string.Concat(_sources.Select(set => "|" + set.Source)) + PeraltesShape,
+            MezzanineTab.Floors => LinesShape + _rack.FloorCount + PeraltesShape,
+            MezzanineTab.Frames => LinesShape + FramesShape,
+            MezzanineTab.Ends => LinesShape + _rack.FloorCount + "," + _rack.CellCount + string.Concat(_rack.Accesses.Select(one => "|" + one.Id + one.Name + IsAtLine(one))),
+            MezzanineTab.Bom => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_rack).ToString(CultureInfo.InvariantCulture), // a list that is only read
+            _ => string.Empty,
+        };
+
+        private string SideShapeOf(MezzanineTab tab) => tab switch
+        {
+            MezzanineTab.Matrix => "M" + SelectionShape,
+            MezzanineTab.Fronts => "F" + TypesShape,
+            _ => string.Empty,
+        };
+
+        private string FramesShape => string.Concat(_rack.Frames.Concat(_rack.Posts).Select(frame => "|" + frame.Id + frame.Name + PostOf(frame) + PlateOf(frame) + (frame.Recipe != null))) + "/" + _rack.Frames.Count;
+
+        // An edited cabecera says its own post and its own plate.
+        private static string PostOf(MezzanineFrame frame) => (frame.Recipe?.LeftPost?.PostCatalogId ?? frame.PostId) ?? string.Empty;
+
+        private static string PlateOf(MezzanineFrame frame) => (frame.Recipe?.LeftBasePlate?.PlateCatalogId ?? frame.PlateId) ?? string.Empty;
+
+        private string TypesShape => string.Concat(_rack.Types.Select(type => "|" + type.Id + type.Name + type.Color));
+
+        private string PeraltesShape => "/" + string.Join("|", Peraltes);
+
+        private IReadOnlyList<MezzanineBlock> BlocksOf(MezzanineTab tab) => Wired(tab switch
+        {
+            MezzanineTab.Mezzanine => MezzanineBlocks(),
+            MezzanineTab.Fronts => LevelBlocks(),
+            MezzanineTab.Floors => FloorBlocks(),
+            MezzanineTab.Frames => FrameBlocks(),
+            MezzanineTab.Ends => EndBlocks(),
+            MezzanineTab.Bom => BomBlocks(),
+            _ => Array.Empty<MezzanineBlock>(),
+        });
+
+        private IReadOnlyList<MezzanineBlock> SideBlocksOf(MezzanineTab tab) => Wired(tab switch
+        {
+            MezzanineTab.Matrix => _isAisles ? AisleBlocks() : FrontBlocks(),
+            MezzanineTab.Fronts => TypeBlocks(),
+            _ => Array.Empty<MezzanineBlock>(),
+        });
+
+        // Whether the mezzanine can be drawn depends also on what a box could not read.
+        private IReadOnlyList<MezzanineBlock> Wired(IReadOnlyList<MezzanineBlock> blocks)
+        {
+            foreach (var box in blocks.SelectMany(block => block.Cells).OfType<MezzanineBox>()) box.WasRead = RaiseDoor;
+            return blocks;
+        }
+
+        // ------------------------------------------------------------------ «Mezzanine»
+
+        private IReadOnlyList<MezzanineBlock> MezzanineBlocks()
+        {
+            var frames = _rack.Frames.Select(frame => (frame.Id, frame.Name)).ToList();
+            var posts = _rack.Posts.Select(frame => (frame.Id, frame.Name)).ToList();
+            MezzanineTableRow Row(MezzanineLine line)
+            {
+                var (id, of) = (line.Id, " de la línea " + line.Name);
+                (int First, int Span, int Count) Run()
+                {
+                    var cells = Enumerable.Range(0, _rack.CellCount).Where(cell => Line(id).Cells[cell] != null).ToList();
+                    return cells.Count == 0 ? (0, 0, 0) : (cells[0], cells[cells.Count - 1] - cells[0] + 1, cells.Count);
+                }
+
+                return new MezzanineTableRow(
+                    MezzanineBox.Words("Nombre" + of, () => Line(id).Name, name => ChangeLine(id, one => one with { Name = name }), most: 12),
+                    MezzanineList.Of("Qué es la línea " + line.Name, new[] { (MezzanineLineKind.Rack, "Rack"), (MezzanineLineKind.Posts, "Línea de postes") }, () => new[] { Line(id).Kind },
+                        kind => Change(rack => MezzanineEditing.WithKind(rack, LineAt(id), kind))),
+                    MezzanineBox.Number("Primera celda" + of, () => Run().First + 1, first => Change(rack => MezzanineEditing.WithSpan(rack, LineAt(id), (int)first - 1, Math.Max(1, Run().Span))),
+                        least: 1, most: _rack.CellCount, isWhole: true),
+                    MezzanineBox.Number("Frentes" + of, () => Run().Count, count => Change(rack => MezzanineEditing.WithSpan(rack, LineAt(id), Run().First, (int)count)), least: 0, most: MezzanineRules.MaxCells, isWhole: true),
+                    line.Kind == MezzanineLineKind.Posts ? new MezzanineText("un poste", isSoft: true)
+                        : MezzanineBox.Number("Fondo" + of, () => Line(id).Depth, depth => ChangeLine(id, one => one with { Depth = depth }), least: LeastBeam),
+                    MezzanineList.Of("Cabecera" + of, line.Kind == MezzanineLineKind.Posts ? posts : frames, () => new[] { Line(id).FrameId }, frame => ChangeLine(id, one => one with { FrameId = frame })),
+                    LineAt(id) == _rack.Lines.Count - 1 ? new MezzanineText("Última", isSoft: true)
+                        : MezzanineBox.Number("Pasillo después" + of, () => _rack.Aisles[LineAt(id) + 1].Width, width => Change(rack => MezzanineEditing.WithAisle(rack, LineAt(id) + 1, one => one with { Width = width }))),
+                    new MezzanineButtons(
+                        new MezzanineButton("Subir la línea " + line.Name, "Subir", () => Change(rack => MezzanineEditing.MoveLineUp(rack, LineAt(id))), () => LineAt(id) > 0),
+                        new MezzanineButton("Repetir la línea " + line.Name, "Repetir", () => Change(rack => MezzanineEditing.RepeatLine(rack, LineAt(id))), () => _rack.Lines.Count < MezzanineRules.MaxLines),
+                        new MezzanineButton("Quitar la línea " + line.Name, "Quitar", () => Change(rack => MezzanineEditing.RemoveLine(rack, LineAt(id))), () => _rack.Lines.Count > 1)));
+            }
+
+            return new MezzanineBlock[]
+            {
+                new MezzanineTitle("Lo esencial"),
+                new MezzanineFields(
+                    MezzanineBox.Number("Celdas a lo largo", () => _rack.CellCount, cells => Change(rack => MezzanineEditing.WithCells(rack, (int)cells)), 1, MezzanineRules.MaxCells, isWhole: true).With("Celdas a lo largo"),
+                    MezzanineBox.Number("Largo del larguero", () => _rack.BeamLength, length => Change(rack => rack with { BeamLength = length }), least: LeastBeam).With("Largo del larguero (in)", 135),
+                    MezzanineBox.Number("Fondo de cabecera", () => _rack.Depth, depth => Change(rack => MezzanineEditing.WithDepth(rack, depth)), least: LeastBeam).With("Fondo de cabecera (in)", 135),
+                    MezzanineList.Of("Cabecera de todos los racks", frames, () => Racks.Select(line => line.FrameId), frame => Change(rack => rack with
+                    {
+                        Lines = rack.Lines.Select(line => line.Kind == MezzanineLineKind.Rack ? line with { FrameId = frame } : line).ToArray(),
+                    }), () => Racks.Any()).With("Cabecera de los racks", 200)),
+                new MezzanineTitle("Líneas"),
+                new MezzanineNote("Cada renglón es una línea de la planta, de arriba hacia abajo. Un rack lleva cabeceras, con los niveles de sus frentes. Una línea de postes lleva postes sueltos con un larguero por piso."),
+                new MezzanineTable(new[] { ("Línea", 64.0), ("Qué es", 126), ("Empieza en la celda", 80), ("Frentes", 66), ("Fondo (in)", 76), ("Cabecera o poste", 176), ("Pasillo al siguiente (in)", 90), ("", 190) },
+                    _rack.Lines.Select(Row)),
+                new MezzanineFields(new MezzanineButtons(
+                    new MezzanineButton("Agregar rack", "Agregar rack", () => Change(rack => MezzanineEditing.AddLine(rack, MezzanineLineKind.Rack)), () => _rack.Lines.Count < MezzanineRules.MaxLines),
+                    new MezzanineButton("Agregar línea de postes", "Agregar línea de postes", () => Change(rack => MezzanineEditing.AddLine(rack, MezzanineLineKind.Posts)), () => _rack.Lines.Count < MezzanineRules.MaxLines))),
+                new MezzanineTitle("Calculado"),
+                new MezzanineTable(new[] { ("", 250.0), ("", 130) }, new (string Name, Func<string> Text)[]
+                {
+                    ("Paso de cada celda", () => _rack.CellLengths.All(length => length == null) ? Inches(_rack.BeamLength + Grid.PostGap) : "varía"),
+                    ("Largo total", () => Inches(Assembly.Length)),
+                    ("Ancho total", () => Inches(Assembly.Width)),
+                    ("Altura de cabecera que piden los pisos", () => Inches(Assembly.Height)),
+                }.Select(one => new MezzanineTableRow(new MezzanineText(one.Name), new MezzanineText(one.Text, isStrong: true, isNumber: true)))),
+            };
+        }
+
+        private IEnumerable<MezzanineLine> Racks => _rack.Lines.Where(line => line.Kind == MezzanineLineKind.Rack);
+
+        private int LineAt(int id) => MezzanineViews.LineOf(_rack, id);
+
+        private MezzanineLine Line(int id) => _rack.Lines[LineAt(id)];
+
+        private void ChangeLine(int id, Func<MezzanineLine, MezzanineLine> change) => Change(rack => MezzanineEditing.WithLine(rack, LineAt(id), change));
+
+        private static string Inches(double value) => MezzanineNumbers.Grouped(value) + " in";
+
+        // ------------------------------------------------------------------ «Frentes y niveles»
+
+        private MezzanineFrontType Type => MezzanineRules.TypeOf(_rack, _typeId);
+
+        /// <summary>The type of front the tab shows.</summary>
+        internal MezzanineFrontType ShownType => Type;
+
+        /// <summary>Its levels and floors, from the ground up.</summary>
+        internal IReadOnlyList<MezzanineStackRow> Stack
+        {
+            get
+            {
+                if (!ReferenceEquals(_stack.Rack, _rack) || _stack.Type != _typeId) _stack = (_rack, _typeId, MezzanineRules.StackOf(_rack, Grid, Type));
+                return _stack.Rows;
+            }
+        }
+
+        private IReadOnlyList<MezzanineBlock> TypeBlocks()
+        {
+            void Show(string id)
+            {
+                _typeId = id;
+                Refresh();
+            }
+
+            void Add(MezzanineFrontType source)
+            {
+                var (rack, id) = MezzanineEditing.AddType(_rack, source);
+                _typeId = id;
+                Change(_ => rack);
+            }
+
+            return new MezzanineBlock[]
+            {
+                new MezzanineTitle("Tipos de frente"),
+                new MezzanineFields(new MezzanineButtons(_rack.Types.Select(type => new MezzanineButton("Tipo de frente " + type.Name, type.Name, () => Show(type.Id), isPressed: () => _typeId == type.Id)
+                {
+                    Color = type.Color,
+                    LeastWidth = 165,
+                    SideText = () => MezzanineRules.TypeOf(_rack, type.Id) is MezzanineFrontType one ? MezzanineRules.UsesOf(_rack, one).ToString(CultureInfo.InvariantCulture) : string.Empty,
+                }).ToArray()) { IsColumn = true }),
+                new MezzanineFields(new MezzanineButtons(
+                    new MezzanineButton("Nuevo tipo de frente", "Nuevo", () => Add(null)),
+                    new MezzanineButton("Duplicar el tipo de frente", "Duplicar", () => Add(Type)),
+                    new MezzanineButton("Quitar el tipo de frente", "Quitar", () => Change(rack => MezzanineEditing.RemoveType(rack, _typeId)), () => _rack.Types.Count > 1 && MezzanineRules.UsesOf(_rack, Type) == 0))),
+                new MezzanineNote("El número dice cuántos frentes lo usan. Al cambiar un tipo, cambian todos."),
+            };
+        }
+
+        private IReadOnlyList<MezzanineBlock> LevelBlocks()
+        {
+            var id = _typeId;
+            bool IsFree() => Type.Source == null;
+            MezzanineStackRow RowOf(bool isFloor, int section, int index) => Stack.First(row => row.IsFloor == isFloor && row.Section == section && row.Index == index);
+
+            var sources = _sources.Select(set => set.Source).ToList();
+            if (Type.Source != null && MezzanineSources.Find(_sources, Type.Source) == null) sources.Add(Type.Source);
+            static string KeyOf(MezzanineLevelSource source) => source == null ? string.Empty : (int)source.Kind + "/" + source.Front.ToString(CultureInfo.InvariantCulture) + "/" + source.Id.ToUpperInvariant();
+
+            var blocks = new List<MezzanineBlock>
+            {
+                new MezzanineFields(
+                    MezzanineBox.Words("Nombre del tipo de frente", () => Type.Name, name => ChangeType(one => one with { Name = name })).With("Nombre", 170),
+                    MezzanineBox.Words("Letra en la matriz", () => Type.Code, code => ChangeType(one => one with { Code = code }), most: 3).With("Letra en la matriz", 110),
+                    MezzanineList.Of("Niveles tomados de", sources.Select(source => (KeyOf(source), source.Name)).Prepend((string.Empty, "Definidos aquí")), () => new[] { KeyOf(Type.Source) }, key =>
+                    {
+                        var set = _sources.FirstOrDefault(one => KeyOf(one.Source) == key);
+                        if (set != null || key.Length == 0) Change(rack => MezzanineEditing.WithSource(rack, Grid, id, set));
+                    }).With("Niveles tomados de", 300),
+                    new MezzanineButtons(new MezzanineButton("Leer los niveles del dibujo", "Leer el dibujo", ReadLevels))),
+                new MezzanineNote(() => Type.Source == null
+                    ? _sourcesSession == null ? "Para tomar los niveles de un Selectivo o de una plantilla de frente del dibujo, pulsa «Leer el dibujo» y elígelos en la lista." : string.Empty
+                    : "Vinculado a " + Type.Source.Name + ". Si allá cambian los niveles, cambian aquí al abrir el mezzanine o con «Leer el dibujo». Para editarlos en esta página elige «Definidos aquí»."
+                        + (_sourcesSession != null && MezzanineSources.Find(_sources, Type.Source) == null ? " Ese origen ya no está en el dibujo: quedan los niveles que tenía." : string.Empty)),
+                new MezzanineTitle("Niveles por tramo", isMain: false),
+                new MezzanineTable(new[] { ("", 190.0), ("", 360) }, Enumerable.Range(0, _rack.FloorCount + 1).Select(section =>
+                {
+                    var name = section == 0 ? "Del suelo al Piso 1" : section == _rack.FloorCount ? "Arriba del Piso " + section : "Entre el Piso " + section + " y el Piso " + (section + 1);
+                    var isLast = section == _rack.FloorCount;
+                    var buttons = new List<MezzanineButton> { new MezzanineButton("Agregar nivel, " + name, "Agregar nivel", () => Change(rack => MezzanineEditing.AddLevel(rack, id, section)), IsFree) };
+                    if (!isLast)
+                    {
+                        buttons.Add(new MezzanineButton("Repartir parejo, " + name, "Repartir parejo", () => Change(rack => MezzanineEditing.SpreadLevels(rack, Grid, id, section)), () => IsFree() && Type.Sections[section].Count > 1));
+                        buttons.Add(new MezzanineButton("Copiar a los demás pisos, " + name, "Copiar a los demás pisos", () => Change(rack => MezzanineEditing.CopySection(rack, id, section)), () => IsFree() && _rack.FloorCount > 1));
+                    }
+
+                    return new MezzanineTableRow(new MezzanineText(name), new MezzanineButtons(buttons.ToArray()));
+                })),
+            };
+
+            var rows = new List<MezzanineTableRow>();
+            var number = 0;
+            foreach (var row in Stack)
+            {
+                var (section, index) = (row.Section, row.Index);
+                if (row.IsFloor)
+                {
+                    var floor = "Piso " + (section + 1);
+                    rows.Add(new MezzanineTableRow(new MezzanineText(string.Empty), new MezzanineText(() =>
+                    {
+                        var now = RowOf(true, section, index);
+                        return (now.Fits ? "Hueco hasta el " + floor + ": " : "No cabe. Quedan debajo del " + floor + ": ") + MezzanineNumbers.Plain(now.Clear) + " in";
+                    }, isSoft: true, isError: () => !RowOf(true, section, index).Fits)));
+                    rows.Add(new MezzanineTableRow(
+                        new MezzanineText(floor, isStrong: true),
+                        new MezzanineText(string.Empty),
+                        FloorHeight(section),
+                        new MezzanineText("Según la cara", isSoft: true),
+                        FloorPeralte(section),
+                        MezzanineList.OfLabels("Piso dentro del rack, " + floor, new (MezzanineInside, Func<string>)[]
+                        {
+                            (MezzanineInside.Automatic, () => "Piso dentro: " + (MezzanineRules.AutomaticInside(Type, section) ? "sí" : "no") + " (auto)"),
+                            (MezzanineInside.Yes, () => "Piso dentro: sí"),
+                            (MezzanineInside.No, () => "Piso dentro: no"),
+                        }, () => new[] { Type.Inside[section] }, inside => ChangeType(one => one with { Inside = one.Inside.Select((old, at) => at == section ? inside : old).ToArray() })))
+                    { StandsOut = true });
+                    continue;
+                }
+
+                var level = "nivel " + (++number).ToString(CultureInfo.InvariantCulture);
+                MezzanineLevel Level() => Type.Sections[section][index];
+                void ChangeLevel(Func<MezzanineLevel, MezzanineLevel> change) => Change(rack => MezzanineEditing.WithLevel(rack, id, section, index, change));
+                rows.Add(new MezzanineTableRow(
+                    new MezzanineText("Nivel " + number),
+                    MezzanineBox.Number("Separación del " + level, () => Level().Separation, separation => ChangeLevel(one => one with { Separation = separation }), least: 1, enabled: IsFree),
+                    new MezzanineText(() => MezzanineNumbers.Plain(RowOf(false, section, index).Y), isNumber: true),
+                    MezzanineList.Of("Larguero del " + level, MezzanineCatalog.Beams.Select(beam => (beam, MezzanineCatalog.LabelOf(beam))), () => new[] { Level().Beam }, beam => ChangeLevel(one => one with { Beam = beam }), IsFree),
+                    MezzanineList.Of("Peralte del " + level, PeralteOptions, () => new[] { Level().BeamPeralte }, peralte => ChangeLevel(one => one with { BeamPeralte = peralte }),
+                        () => IsFree() && Level().Beam != MezzanineBeam.Tube && Level().Beam != MezzanineBeam.None),
+                    MezzanineList.Of("Superficie del " + level, MezzanineCatalog.Surfaces.Select(surface => (surface, MezzanineCatalog.LabelOf(surface))), () => new[] { Level().Surface }, surface => ChangeLevel(one => one with { Surface = surface }), IsFree),
+                    new MezzanineButtons(new MezzanineButton("Quitar el " + level, "Quitar", () => Change(rack => MezzanineEditing.RemoveLevel(rack, id, section, index)), IsFree))));
+            }
+
+            rows.Reverse();
+            blocks.Add(new MezzanineTable(new[] { ("Nivel", 64.0), ("Separación (in)", 92), ("Altura desde el suelo (in)", 100), ("Larguero", 150), ("Peralte (in)", 78), ("Superficie", 170), ("", 70) }, rows));
+            blocks.Add(new MezzanineNote("Se lee de arriba hacia abajo. La separación va de larguero a larguero. La altura del piso es la misma en todo el mezzanine: si la cambias aquí, cambia en todos los frentes."));
+            blocks.Add(new MezzanineTitle("Parrilla", isMain: false));
+            blocks.Add(new MezzanineFields(
+                MezzanineBox.Number("Frente de la parrilla", () => _rack.Grating.Front, front => Change(rack => rack with { Grating = rack.Grating with { Front = front } }), least: 1).With("Frente de cada parrilla (in)", 160),
+                MezzanineBox.Number("Parrillas por nivel", () => _rack.Grating.PerLevel, count => Change(rack => rack with { Grating = rack.Grating with { PerLevel = (int)count } }), 1, 12, isWhole: true).With("Parrillas por nivel")));
+            return blocks;
+        }
+
+        private void ChangeType(Func<MezzanineFrontType, MezzanineFrontType> change)
+        {
+            var id = _typeId;
+            Change(rack => MezzanineEditing.WithType(rack, id, change));
+        }
+
+        // The ones of the catalog and the ones the mezzanine already has (the levels of a Selectivo may bring another).
+        private IEnumerable<double> Peraltes => MezzanineCatalog.Peraltes.Concat(_rack.Floors.Select(floor => floor.BeamPeralte))
+            .Concat(_rack.Types.SelectMany(type => type.Sections).SelectMany(section => section).Select(level => level.BeamPeralte)).Distinct().OrderBy(peralte => peralte);
+
+        private IEnumerable<(double, string)> PeralteOptions => Peraltes.Select(peralte => (peralte, MezzanineNumbers.Plain(peralte)));
+
+        private MezzanineCell FloorHeight(int floor) => MezzanineBox.Number("Altura del Piso " + (floor + 1), () => _rack.Floors[floor].Height,
+            height => Change(rack => MezzanineEditing.WithFloor(rack, floor, one => one with { Height = height })), least: LeastBeam);
+
+        private MezzanineCell FloorPeralte(int floor) => MezzanineList.Of("Peralte del larguero del Piso " + (floor + 1), PeralteOptions, () => new[] { _rack.Floors[floor].BeamPeralte },
+            peralte => Change(rack => MezzanineEditing.WithFloor(rack, floor, one => one with { BeamPeralte = peralte })));
+
+        // ------------------------------------------------------------------ «Pisos y pasillos»
+
+        private IReadOnlyList<MezzanineBlock> FloorBlocks()
+        {
+            MezzanineTableRow Aisle(int at)
+            {
+                var (name, isEdge) = (AisleName(at), MezzanineRules.IsEdge(_rack, at));
+                bool IsAisle() => _rack.Aisles[at].Use == MezzanineAisleUse.Aisle;
+                void ChangeAisle(Func<MezzanineAisle, MezzanineAisle> change) => Change(rack => MezzanineEditing.WithAisle(rack, at, change));
+                var cells = new List<MezzanineCell>
+                {
+                    new MezzanineText(name),
+                    isEdge ? new MezzanineText(string.Empty) : MezzanineBox.Number("Ancho, " + name, () => _rack.Aisles[at].Width, width => ChangeAisle(one => one with { Width = width })),
+                    isEdge ? new MezzanineText("Da a otra estructura:", isSoft: true) : MezzanineList.Of("Uso, " + name, AisleUses, () => new[] { _rack.Aisles[at].Use }, use => ChangeAisle(one => one with { Use = use })),
+                };
+                cells.AddRange(Enumerable.Range(0, _rack.FloorCount).Select(floor => new MezzanineCheck("Piso " + (floor + 1) + ", " + name, string.Empty, () => _rack.Aisles[at].Floors.Select(cell => cell[floor]),
+                    isOn => Change(rack => MezzanineEditing.WithAisleFloor(rack, Enumerable.Range(0, rack.CellCount).Select(cell => (at, cell)).ToList(), floor, isOn)), () => isEdge || IsAisle())));
+                if (!isEdge)
+                {
+                    cells.Add(MezzanineList.Of("Apoyo del piso, " + name, AisleSupports, () => new[] { _rack.Aisles[at].Support }, support => ChangeAisle(one => one with { Support = support }), IsAisle));
+                    cells.Add(MezzanineBox.Number("Cargadores por frente, " + name, () => _rack.Aisles[at].JoistsPerCell, count => ChangeAisle(one => one with { JoistsPerCell = (int)count }), 1, 20, isWhole: true,
+                        enabled: () => IsAisle() && _rack.Aisles[at].Support == MezzanineAisleSupport.Joists));
+                }
+
+                return new MezzanineTableRow(cells.ToArray());
+            }
+
+            return new MezzanineBlock[]
+            {
+                new MezzanineTitle("Pisos"),
+                new MezzanineNote("Un piso va a la misma altura en todas las líneas, para que se camine parejo. Los niveles de carga de cada frente se acomodan debajo."),
+                new MezzanineTable(new[] { ("Piso", 64.0), ("Altura (in)", 90), ("Desde el anterior (in)", 100), ("Cubierta", 190), ("Peralte del larguero (in)", 110), ("", 80) },
+                    Enumerable.Range(0, _rack.FloorCount).Select(floor => new MezzanineTableRow(
+                        new MezzanineText("Piso " + (floor + 1), isStrong: true),
+                        FloorHeight(floor),
+                        new MezzanineText(() => MezzanineNumbers.Plain(_rack.Floors[floor].Height - (floor == 0 ? 0 : _rack.Floors[floor - 1].Height)), isNumber: true),
+                        MezzanineList.Of("Cubierta del Piso " + (floor + 1), MezzanineCatalog.Decks.Select(deck => (deck, MezzanineCatalog.LabelOf(deck))), () => new[] { _rack.Floors[floor].Deck },
+                            deck => Change(rack => MezzanineEditing.WithFloor(rack, floor, one => one with { Deck = deck }))),
+                        FloorPeralte(floor),
+                        new MezzanineButtons(new MezzanineButton("Quitar el Piso " + (floor + 1), "Quitar", () => Change(rack => MezzanineEditing.RemoveFloor(rack, floor)), () => _rack.FloorCount > 1))))),
+                new MezzanineFields(new MezzanineButtons(new MezzanineButton("Agregar piso", "Agregar piso", () => Change(MezzanineEditing.AddFloor), () => _rack.FloorCount < MezzanineRules.MaxFloors))),
+                new MezzanineTitle("Pasillos"),
+                new MezzanineNote("La marca pone o quita el piso en todo el pasillo. Para quitarlo solo en unas celdas, usa la pestaña «Matriz»."),
+                new MezzanineTable(new[] { ("Pasillo", 160.0), ("Ancho (in)", 76), ("Uso", 150) }.Concat(Enumerable.Range(1, _rack.FloorCount).Select(floor => ("Piso " + floor, 50.0)))
+                    .Concat(new[] { ("Apoyo del piso", 170.0), ("Cargadores por frente", 92) }).ToList(), Enumerable.Range(0, _rack.Aisles.Count).Select(Aisle)),
+                new MezzanineFields(MezzanineBox.Number("Separadores por cabecera", () => _rack.SeparatorsPerFrame, count => Change(rack => rack with { SeparatorsPerFrame = (int)count }), 0, 20, isWhole: true,
+                    enabled: () => Enumerable.Range(0, _rack.Aisles.Count).Any(at => !MezzanineRules.IsEdge(_rack, at) && _rack.Aisles[at].Use == MezzanineAisleUse.Separator)).With("Separadores por cabecera", 150)),
+                new MezzanineTitle("Cómo se elige el larguero de cada cara"),
+                new MezzanineTable(new[] { ("Piso en el pasillo", 130.0), ("Piso dentro del rack", 140), ("Larguero", 180) }, new[]
+                {
+                    (true, true, MezzanineBeam.WithAngle), (true, false, MezzanineBeam.Inverted), (false, true, MezzanineBeam.Step), (false, false, MezzanineBeam.None),
+                }.Select(rule => new MezzanineTableRow(new MezzanineText(rule.Item1 ? "Sí" : "No"), new MezzanineText(rule.Item2 ? "Sí" : "No"), new MezzanineText(MezzanineCatalog.LabelOf(rule.Item3), isStrong: true)))),
+                new MezzanineNote("El rack lleva piso dentro cuando arriba de ese piso no tiene niveles de carga. En una línea de postes: piso en los dos lados, con ángulo; en un solo lado, escalón; en ninguno, sin larguero."),
+            };
+        }
+
+        // ------------------------------------------------------------------ «Postes y cabeceras»
+
+        private IReadOnlyList<MezzanineBlock> FrameBlocks()
+        {
+            var posts = MezzanineCatalog.PostsOf(Catalog).Select(post => (post.Id, Name: OneLine(post.Label))).ToList();
+            var plates = MezzanineCatalog.PlatesOf(Catalog).Select(plate => (plate.Id, Name: OneLine(plate.Label))).ToList();
+            static string OneLine(string label) => string.Join(" ", (label ?? string.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)); // the catalog breaks some in two
+            static IEnumerable<(string, string)> With(List<(string Id, string Name)> options, string id) => options.Any(option => option.Id == id) ? options : options.Append((id, id));
+
+            MezzanineTableRow Row(MezzanineFrame frame, bool isPost)
+            {
+                var (id, of) = (frame.Id, " de " + frame.Name);
+                MezzanineFrame Frame() => MezzanineRules.FramesFor(_rack, isPost ? MezzanineLineKind.Posts : MezzanineLineKind.Rack).First(one => one.Id == id);
+                void ChangeFrame(Func<MezzanineFrame, MezzanineFrame> change) => Change(rack => MezzanineEditing.WithFrame(rack, id, change));
+                bool IsCalculated() => Frame().Recipe == null; // an edited cabecera says its own posts, panels and plates
+                var cells = new List<MezzanineCell>
+                {
+                    MezzanineBox.Words("Nombre" + of, () => Frame().Name, name => ChangeFrame(one => one with { Name = name })),
+                    MezzanineList.Of("Poste" + of, With(posts, PostOf(frame)), () => new[] { PostOf(Frame()) }, post => ChangeFrame(one => one with { PostId = post }), IsCalculated),
+                    new MezzanineCheck("Altura automática" + of, "Automática", () => new[] { Frame().AutoHeight }, isOn => ChangeFrame(one => one with { AutoHeight = isOn, Height = isOn ? one.Height : Assembly.Height })),
+                    MezzanineBox.Number("Altura" + of, () => MezzanineRules.HeightOf(Frame(), Assembly.Height), height => ChangeFrame(one => one with { Height = height }), least: LeastBeam, enabled: () => !Frame().AutoHeight),
+                    isPost ? new MezzanineCheck("Refuerzo" + of, "Todo el alto", () => new[] { Frame().WholeReinforcement }, isOn => ChangeFrame(one => one with { WholeReinforcement = isOn, Reinforcement = 0 }))
+                        : MezzanineBox.Number("Refuerzo" + of, () => Frame().Recipe?.LeftPost?.ReinforcementHeight ?? MezzanineRules.ReinforcementOf(Frame(), MezzanineRules.HeightOf(Frame(), Assembly.Height)), height => ChangeFrame(one => one with { Reinforcement = height, WholeReinforcement = false }), enabled: IsCalculated),
+                };
+                if (!isPost) cells.Add(MezzanineBox.Number("Claro de panel" + of, () => IsCalculated() ? Frame().PanelClear : (double?)null, clear => ChangeFrame(one => one with { PanelClear = clear }), least: 12, enabled: IsCalculated));
+                cells.Add(MezzanineList.Of("Placa base" + of, With(plates, PlateOf(frame)), () => new[] { PlateOf(Frame()) }, plate => ChangeFrame(one => one with { PlateId = plate }), IsCalculated));
+                cells.Add(new MezzanineText(() => MezzanineRules.UsesOf(_rack, Frame()).ToString(CultureInfo.InvariantCulture), isNumber: true));
+                var buttons = new List<MezzanineButton>();
+                if (!isPost)
+                {
+                    buttons.Add(new MezzanineButton("Editar la cabecera " + frame.Name, "Editar cabecera…", () => EditCabecera(id)));
+                    if (frame.Recipe != null) buttons.Add(new MezzanineButton("Volver a la cabecera calculada, " + frame.Name, "Volver a la calculada", () => ChangeFrame(one => one with { Recipe = null })));
+                }
+
+                buttons.Add(new MezzanineButton("Duplicar " + frame.Name, "Duplicar", () => Change(rack => MezzanineEditing.DuplicateFrame(rack, id))));
+                buttons.Add(new MezzanineButton("Quitar " + frame.Name, "Quitar", () => Change(rack => MezzanineEditing.RemoveFrame(rack, id)), () => MezzanineEditing.CanRemoveFrame(_rack, id)));
+                cells.Add(new MezzanineButtons(buttons.ToArray()));
+                return new MezzanineTableRow(cells.ToArray());
+            }
+
+            MezzanineTableRow Line(MezzanineLine line)
+            {
+                var (id, of) = (line.Id, " de la línea " + line.Name);
+                var options = MezzanineRules.FramesFor(_rack, line.Kind).Select(frame => (frame.Id, frame.Name)).ToList();
+                return new MezzanineTableRow(
+                    new MezzanineText(line.Name),
+                    MezzanineList.Of("Cabecera" + of, options, () => new[] { this.Line(id).FrameId }, frame => ChangeLine(id, one => one with { FrameId = frame })),
+                    MezzanineBox.Words("Postes distintos" + of, () => string.Join(", ", this.Line(id).OtherPosts), text => ChangeLine(id, one => one with { OtherPosts = MezzanineEditing.PostsOf(text, _rack.CellCount + 1) }), isOptional: true),
+                    MezzanineList.Of("Otra cabecera" + of, options, () => new[] { this.Line(id).OtherFrameId }, frame => ChangeLine(id, one => one with { OtherFrameId = frame }), () => this.Line(id).OtherPosts.Count > 0));
+            }
+
+            return new MezzanineBlock[]
+            {
+                new MezzanineTitle("Cabeceras"),
+                new MezzanineNote("Al cambiar una, cambian todos los postes que la usan. Con «Automática», la altura es la que pide el último piso."),
+                new MezzanineTable(new[] { ("Nombre", 140.0), ("Poste", 180), ("Altura", 96), ("Altura (in)", 70), ("Refuerzo hasta (in)", 80), ("Claro de panel (in)", 80), ("Placa base", 170), ("En uso", 50), ("", _rack.Frames.Any(frame => frame.Recipe != null) ? 400 : 250) },
+                    _rack.Frames.Select(frame => Row(frame, false))),
+                new MezzanineTitle("Postes sueltos"),
+                new MezzanineNote("Para las líneas de postes."),
+                new MezzanineTable(new[] { ("Nombre", 140.0), ("Poste", 180), ("Altura", 96), ("Altura (in)", 70), ("Refuerzo", 160), ("Placa base", 170), ("En uso", 50), ("", 150) }, _rack.Posts.Select(frame => Row(frame, true))),
+                new MezzanineFields(MezzanineBox.Number("Peralte del poste", () => _rack.PostPeralte, peralte => Change(rack => rack with { PostPeralte = peralte }), least: 1, most: 12).With("Peralte de todos los postes (in)", 190)),
+                new MezzanineTitle("Qué cabecera lleva cada línea"),
+                new MezzanineNote("En «Postes distintos» escribe los números de los postes que llevan otra cabecera, por ejemplo 1, 13."),
+                new MezzanineTable(new[] { ("Línea", 64.0), ("Todos los postes", 190), ("Postes distintos", 130), ("Llevan", 190) }, _rack.Lines.Select(Line)),
+            };
+        }
+
+        // ------------------------------------------------------------------ «Extremos y accesos»
+
+        private static bool IsAtLine(MezzanineAccess access) => access.Side == MezzanineSide.Left || access.Side == MezzanineSide.Right;
+
+        private IReadOnlyList<MezzanineBlock> EndBlocks()
+        {
+            MezzanineTableRow Access(MezzanineAccess access)
+            {
+                var (id, of) = (access.Id, " de " + access.Name);
+                MezzanineAccess One() => _rack.Accesses.First(one => one.Id == id);
+                void ChangeAccess(Func<MezzanineAccess, MezzanineAccess> change) => Change(rack => MezzanineEditing.WithAccess(rack, id, change));
+                var floors = Enumerable.Range(0, _rack.FloorCount + 1).Select(floor => (floor, floor == 0 ? "Suelo" : "Piso " + floor)).ToList();
+                return new MezzanineTableRow(
+                    MezzanineBox.Words("Nombre" + of, () => One().Name, name => ChangeAccess(one => one with { Name = name })),
+                    MezzanineList.Of("Qué es " + access.Name, new[] { (MezzanineAccessKind.Stair, "Escalera"), (MezzanineAccessKind.PalletGate, "Puerta de tarima") }, () => new[] { One().Kind }, kind => ChangeAccess(one => one with { Kind = kind })),
+                    MezzanineList.Of("Lado" + of, new[] { (MezzanineSide.Left, "Izquierda"), (MezzanineSide.Right, "Derecha"), (MezzanineSide.Top, "Arriba"), (MezzanineSide.Bottom, "Abajo") }, () => new[] { One().Side },
+                        side => ChangeAccess(one => one with { Side = side })),
+                    MezzanineList.Of("Junto a" + of, IsAtLine(access) ? _rack.Lines.Select((line, at) => (at, "Línea " + line.Name)) : Enumerable.Range(0, _rack.CellCount).Select(cell => (cell, "Celda " + (cell + 1))),
+                        () => new[] { One().At }, at => ChangeAccess(one => one with { At = at })),
+                    MezzanineList.Of("Desde" + of, floors.Take(_rack.FloorCount), () => new[] { One().From }, from => ChangeAccess(one => one with { From = from }), () => One().Kind == MezzanineAccessKind.Stair),
+                    MezzanineList.Of("Hasta" + of, floors.Skip(1), () => new[] { One().To }, to => ChangeAccess(one => one with { To = to })),
+                    MezzanineBox.Number("Ancho" + of, () => One().Width, width => ChangeAccess(one => one with { Width = width }), least: 12),
+                    new MezzanineButtons(new MezzanineButton("Quitar " + access.Name, "Quitar", () => Change(rack => MezzanineEditing.RemoveAccess(rack, id)))));
+            }
+
+            void ChangeRailing(Func<MezzanineRailing, MezzanineRailing> change) => Change(rack => rack with { Railing = change(rack.Railing) });
+            bool HasEnds() => _rack.Railing.Ends;
+            var blocks = new List<MezzanineBlock>
+            {
+                new MezzanineTitle("Barandal"),
+                new MezzanineNote("El poste sigue hacia arriba del último piso. No se dibujan los largueros del barandal."),
+                new MezzanineFields(
+                    MezzanineBox.Number("Altura del barandal", () => _rack.Railing.Rise, rise => ChangeRailing(one => one with { Rise = rise })).With("Sube sobre la cabecera (in)", 170),
+                    new MezzanineCheck("Barandal en las caras largas", "En las caras sin piso al otro lado sube el poste de ese lado", () => new[] { _rack.Railing.LongFaces }, isOn => ChangeRailing(one => one with { LongFaces = isOn })) { Width = 380 },
+                    new MezzanineCheck("Barandal en los extremos", "En los extremos de cada línea sube la cabecera completa", () => new[] { _rack.Railing.Ends }, isOn => ChangeRailing(one => one with { Ends = isOn })) { Width = 380 }),
+                new MezzanineTitle("Extremos con barandal", isMain: false),
+                new MezzanineNote("Quita la marca donde el extremo da a otra estructura."),
+                new MezzanineTable(new[] { ("Línea", 64.0), ("Izquierdo", 76), ("Derecho", 76) }, _rack.Lines.Select(line => new MezzanineTableRow(
+                    new MezzanineText(line.Name),
+                    new MezzanineCheck("Extremo izquierdo de la línea " + line.Name, string.Empty, () => new[] { Line(line.Id).RailLeft }, isOn => ChangeLine(line.Id, one => one with { RailLeft = isOn }), HasEnds),
+                    new MezzanineCheck("Extremo derecho de la línea " + line.Name, string.Empty, () => new[] { Line(line.Id).RailRight }, isOn => ChangeLine(line.Id, one => one with { RailRight = isOn }), HasEnds)))),
+                new MezzanineTitle("Escaleras y puertas de tarima"),
+            };
+            if (_rack.Accesses.Count > 0)
+                blocks.Add(new MezzanineTable(new[] { ("Nombre", 160.0), ("Qué es", 130), ("Lado", 100), ("Junto a", 110), ("Desde", 84), ("Hasta", 84), ("Ancho (in)", 76), ("", 80) }, _rack.Accesses.Select(Access)));
+            blocks.Add(new MezzanineFields(new MezzanineButtons(
+                new MezzanineButton("Agregar escalera", "Agregar escalera", () => Change(rack => MezzanineEditing.AddAccess(rack, MezzanineAccessKind.Stair))),
+                new MezzanineButton("Agregar puerta de tarima", "Agregar puerta de tarima", () => Change(rack => MezzanineEditing.AddAccess(rack, MezzanineAccessKind.PalletGate))))));
+            blocks.Add(new MezzanineTitle("Otros"));
+            blocks.Add(new MezzanineFields(new MezzanineCheck("Red de nylon", "Red de nylon en todo el perímetro", () => new[] { _rack.Net }, isOn => Change(rack => rack with { Net = isOn })) { Width = 300 }));
+            return blocks;
+        }
+
+        // ------------------------------------------------------------------ «BOM»
+
+        private IReadOnlyList<MezzanineBlock> BomBlocks()
+        {
+            if (_errors.Count > 0) return new MezzanineBlock[] { new MezzanineTitle("BOM"), new MezzanineNote("Se cuenta cuando corrijas los errores.") };
+            var rows = new List<MezzanineTableRow>();
+            foreach (var group in MezzanineBom.EntriesOf(Assembly).GroupBy(entry => entry.Group))
+            {
+                rows.Add(new MezzanineTableRow(new MezzanineText(MezzanineBom.LabelOf(group.Key), isStrong: true)) { StandsOut = true });
+                foreach (var component in group.Select(entry => entry.Component))
+                    rows.Add(new MezzanineTableRow(new MezzanineText(component.Description), new MezzanineText(component.Length > 0 ? Inches(component.Length) : string.Empty, isSoft: true),
+                        new MezzanineText(() => MezzanineNumbers.Grouped(component.Quantity), isStrong: true, isNumber: true)));
+            }
+
+            return new MezzanineBlock[]
+            {
+                new MezzanineTitle("BOM"),
+                new MezzanineNote("Cuenta lo que está en la página y cambia con cada ajuste. Con el mezzanine en el dibujo, la página «BOM» de la ventana lo suma con los demás racks y lo lleva a Excel."),
+                new MezzanineTable(new[] { ("Partida", 470.0), ("Medida", 100), ("Cantidad", 90) }, rows),
+            };
+        }
+    }
+
+    internal static class MezzanineCellExtensions
+    {
+        /// <summary>The cell as a field: with its label over it.</summary>
+        internal static MezzanineCell With(this MezzanineCell cell, string label, double width = 0)
+        {
+            cell.Label = label;
+            if (width > 0) cell.Width = width;
+            return cell;
+        }
+    }
+}

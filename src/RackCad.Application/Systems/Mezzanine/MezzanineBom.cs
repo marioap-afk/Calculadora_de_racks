@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using RackCad.Application.Bom;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Systems.Selective;
+using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.Mezzanine;
+
+namespace RackCad.Application.Systems.Mezzanine
+{
+    /// <summary>The groups the page shows the BOM of a mezzanine in.</summary>
+    public enum MezzanineBomGroup
+    {
+        Frames = 0,
+        LoadBeams = 1,
+        FloorBeams = 2,
+        Floor = 3,
+        EndsAndAccesses = 4,
+    }
+
+    /// <summary>One component of the BOM of a mezzanine and the group of the page it is in.</summary>
+    public sealed record MezzanineBomEntry(MezzanineBomGroup Group, BomComponent Component);
+
+    /// <summary>
+    /// I-78 (Lote 5, ADR-0077): the BOM of a mezzanine. What a line is made of (cabeceras, largueros and parrillas) is counted by the BOM of the
+    /// Selectivo, run by run; the mezzanine adds what is not of a rack: the single posts, the separators of two racks back to back, what holds the
+    /// floors and covers them, and the accesses. The pieces the library has no block for are counted by their name.
+    /// </summary>
+    public static class MezzanineBom
+    {
+        public const string SinglePost = "Poste individual";
+        public const string Surface = "Superficie";
+        public const string Floor = "Piso";
+        public const string Access = "Acceso";
+
+        public const string JoistId = "CARGADOR_LAMINA_CAL_14";
+        public const string AisleBeamId = "VIGA_IPR_6X4";
+
+        /// <summary>How many cargadores hold the floor inside a rack, in each front.</summary>
+        public const int JoistsInside = 4;
+
+        private const double SquareInchInMeters = 0.00064516;
+
+        public static string LabelOf(MezzanineBomGroup group) => group switch
+        {
+            MezzanineBomGroup.Frames => "Cabeceras y postes",
+            MezzanineBomGroup.LoadBeams => "Largueros de carga",
+            MezzanineBomGroup.FloorBeams => "Largueros de piso",
+            MezzanineBomGroup.Floor => "Piso",
+            _ => "Extremos y accesos",
+        };
+
+        /// <summary>The BOM of a mezzanine; one with errors throws <see cref="ArgumentException"/>, as it has no views either.</summary>
+        public static BillOfMaterials Build(MezzanineRack rack, RackCatalog catalog)
+        {
+            if (rack == null) throw new ArgumentNullException(nameof(rack));
+            if (MezzanineRules.ErrorsOf(rack, catalog).FirstOrDefault() is string error) throw new ArgumentException("El mezzanine tiene errores: no se cuenta. " + error, nameof(rack));
+            return Build(new MezzanineAssembly(rack, catalog));
+        }
+
+        public static BillOfMaterials Build(MezzanineAssembly assembly) => new BillOfMaterials(Merged(Entries(assembly)
+            .Select(entry => entry with { Group = default })).Select(entry => entry.Component).ToList());
+
+        /// <summary>The components by the groups of the page; a larguero that is of load and of floor too is in both.</summary>
+        public static IReadOnlyList<MezzanineBomEntry> EntriesOf(MezzanineAssembly assembly) => Merged(Entries(assembly)).OrderBy(entry => entry.Group).ToList();
+
+        /// <summary>How many posts rise as railing.</summary>
+        public static int RailingPosts(MezzanineRack rack)
+        {
+            var count = 0;
+            for (var line = 0; line < rack.Lines.Count; line++)
+                for (var post = 0; post <= rack.CellCount; post++)
+                    foreach (var face in MezzanineRules.FacesOf(rack.Lines[line].Kind))
+                        if (MezzanineRules.HasRailing(rack, line, post, face)) count++;
+            return count;
+        }
+
+        private static IEnumerable<MezzanineBomEntry> Entries(MezzanineAssembly assembly)
+        {
+            var rack = assembly.Rack;
+            for (var line = 0; line < rack.Lines.Count; line++)
+            {
+                foreach (var (first, last) in MezzanineRules.RunsOf(rack, line))
+                {
+                    // The load levels with everything else of the rack, and then the floors, of which only the largueros are left to count.
+                    if (rack.Lines[line].Kind == MezzanineLineKind.Rack)
+                    {
+                        foreach (var component in SelectiveBomBuilder.Build(assembly.SystemOf(line, first, last, MezzanineParts.Loads), assembly.Catalog).Components)
+                            yield return new MezzanineBomEntry(component.Category == BomBuilder.Cabecera ? MezzanineBomGroup.Frames : MezzanineBomGroup.LoadBeams, component);
+                        foreach (var surface in Surfaces(assembly, line, first, last)) yield return new MezzanineBomEntry(MezzanineBomGroup.LoadBeams, surface);
+                    }
+                    else
+                        for (var post = first; post <= last + 1; post++)
+                            yield return new MezzanineBomEntry(MezzanineBomGroup.Frames, PostOf(assembly, line, post));
+
+                    foreach (var component in SelectiveBomBuilder.Build(assembly.SystemOf(line, first, last, MezzanineParts.Floors), assembly.Catalog).Components)
+                        if (component.Category == SelectiveBomBuilder.Beam) yield return new MezzanineBomEntry(MezzanineBomGroup.FloorBeams, component);
+                }
+            }
+
+            foreach (var separator in Separators(assembly)) yield return new MezzanineBomEntry(MezzanineBomGroup.Frames, separator);
+            foreach (var piece in FloorPieces(assembly)) yield return new MezzanineBomEntry(MezzanineBomGroup.Floor, piece);
+            foreach (var access in Accesses(assembly)) yield return new MezzanineBomEntry(MezzanineBomGroup.EndsAndAccesses, access);
+        }
+
+        // The post of a line of posts with its plate and its reinforcement: the front half of its cabecera, with no celosía.
+        private static BomComponent PostOf(MezzanineAssembly assembly, int line, int post)
+        {
+            var cabecera = assembly.CabeceraAt(line, post);
+            var rise = MezzanineRules.HasRailing(assembly.Rack, line, post, MezzanineFace.Up) ? assembly.Rack.Railing.Rise : 0.0;
+            var half = new RackFrameConfiguration { Height = cabecera.Height, Depth = cabecera.Depth, LeftPost = cabecera.LeftPost, LeftBasePlate = cabecera.LeftBasePlate, RightPost = null, RightBasePlate = null };
+            return new BomComponent
+            {
+                Category = SinglePost,
+                ProfileId = cabecera.LeftPost.PostCatalogId,
+                Description = SinglePost + " " + MezzanineNumbers.Plain(cabecera.Height) + "\"" + (rise > 0.0 ? " · barandal +" + MezzanineNumbers.Plain(rise) + "\"" : string.Empty),
+                Length = Math.Round(cabecera.Height, 2),
+                Quantity = 1,
+                Pieces = BomBuilder.Build(half, assembly.Catalog, rise, 0.0).Lines,
+            };
+        }
+
+        // The surfaces that are not a parrilla, one per level.
+        private static IEnumerable<BomComponent> Surfaces(MezzanineAssembly assembly, int line, int first, int last)
+        {
+            for (var cell = first; cell <= last; cell++)
+                foreach (var level in MezzanineRules.TypeAt(assembly.Rack, line, cell).Sections.SelectMany(section => section))
+                    if (level.Beam != MezzanineBeam.None && (level.Surface == MezzanineSurface.Sheet || level.Surface == MezzanineSurface.Mdf))
+                        yield return Piece(Surface, level.Surface == MezzanineSurface.Sheet ? "ENTREPANO_LAMINA" : "MDF_15_MM", MezzanineCatalog.LabelOf(level.Surface), assembly.LengthOf(cell), 1);
+        }
+
+        private static IEnumerable<BomComponent> Separators(MezzanineAssembly assembly)
+        {
+            var rack = assembly.Rack;
+            if (rack.SeparatorsPerFrame <= 0) yield break;
+            for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
+            {
+                var posts = MezzanineRules.SeparatedPosts(rack, aisle).Count;
+                if (posts > 0)
+                    yield return Piece(SelectiveBomBuilder.Separador, DynamicRackDefaults.SeparatorCatalogId,
+                        assembly.Catalog.DescribeId(DynamicRackDefaults.SeparatorCatalogId) ?? SelectiveBomBuilder.Separador, rack.Aisles[aisle].Width, posts * rack.SeparatorsPerFrame);
+            }
+        }
+
+        private static IEnumerable<BomComponent> FloorPieces(MezzanineAssembly assembly)
+        {
+            var rack = assembly.Rack;
+            for (var floor = 0; floor < rack.FloorCount; floor++)
+            {
+                var area = 0.0;
+                for (var line = 0; line < rack.Lines.Count; line++)
+                    for (var cell = 0; cell < rack.CellCount; cell++)
+                    {
+                        if (!MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor)) continue;
+                        area += PitchOf(assembly, cell) * rack.Lines[line].Depth;
+                        yield return Joist(rack.Lines[line].Depth, JoistsInside);
+                    }
+
+                for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
+                {
+                    var one = rack.Aisles[aisle];
+                    for (var cell = 0; cell < rack.CellCount; cell++)
+                    {
+                        if (!MezzanineRules.HasFloor(rack, aisle, cell, floor)) continue;
+                        area += PitchOf(assembly, cell) * one.Width;
+                        if (one.Support == MezzanineAisleSupport.Joists && one.JoistsPerCell > 0) yield return Joist(one.Width, one.JoistsPerCell);
+                    }
+
+                    var beams = MezzanineRules.AisleBeamPosts(rack, aisle, floor).Count;
+                    if (beams > 0) yield return Piece(Floor, AisleBeamId, "Viga IPR 6×4 de poste a poste", one.Width, beams);
+                }
+
+                var meters = (int)Math.Round(area * SquareInchInMeters, MidpointRounding.AwayFromZero);
+                if (meters > 0)
+                    yield return Piece(Floor, "CUBIERTA_PISO_" + (floor + 1), "Cubierta del Piso " + (floor + 1) + ", " + MezzanineCatalog.LabelOf(rack.Floors[floor].Deck) + " (m²)", 0.0, meters);
+            }
+        }
+
+        private static IEnumerable<BomComponent> Accesses(MezzanineAssembly assembly)
+        {
+            var rack = assembly.Rack;
+            foreach (var access in rack.Accesses)
+                yield return access.Kind == MezzanineAccessKind.Stair
+                    ? Piece(Access, "ESCALERA", "Escalera de " + MezzanineNumbers.Plain(access.Width) + "\" de ancho, sube " + MezzanineNumbers.Plain(assembly.RiseOf(access)) + "\"", 0.0, 1)
+                    : Piece(Access, "PUERTA_TARIMA", "Puerta de tarima de " + MezzanineNumbers.Plain(access.Width) + "\" de ancho, Piso " + access.To, 0.0, 1);
+            if (!rack.Net) yield break;
+            var net = (int)Math.Round(2.0 * (assembly.Length + assembly.Width) * assembly.Height * SquareInchInMeters, MidpointRounding.AwayFromZero);
+            if (net > 0) yield return Piece(Access, "RED_NYLON", "Red de nylon en el perímetro (m²)", 0.0, net);
+        }
+
+        private static double PitchOf(MezzanineAssembly assembly, int cell) => assembly.PostXs[cell + 1] - assembly.PostXs[cell];
+
+        private static BomComponent Joist(double length, int quantity) => Piece(Floor, JoistId, "Cargador de lámina cal. 14", length, quantity);
+
+        private static BomComponent Piece(string category, string id, string description, double length, int quantity)
+        {
+            length = Math.Round(length, 2);
+            return new BomComponent
+            {
+                Category = category,
+                ProfileId = id,
+                Description = description,
+                Length = length,
+                Quantity = quantity,
+                Pieces = new[] { new BomLine { Category = category, ProfileId = id, Description = description, Length = length, Quantity = 1 } },
+            };
+        }
+
+        // Equal components of different lines are one line of the BOM; the order is the one they came in, by category.
+        private static IReadOnlyList<MezzanineBomEntry> Merged(IEnumerable<MezzanineBomEntry> entries)
+        {
+            var merged = new List<MezzanineBomEntry>();
+            var known = new Dictionary<string, BomComponent>(StringComparer.Ordinal);
+            foreach (var entry in entries)
+            {
+                var signature = Signature(entry);
+                if (known.TryGetValue(signature, out var same)) same.Quantity += entry.Component.Quantity;
+                else
+                {
+                    var source = entry.Component;
+                    var copy = new BomComponent
+                    {
+                        Category = source.Category, ProfileId = source.ProfileId, Description = source.Description, Length = source.Length, Quantity = source.Quantity, Pieces = source.Pieces,
+                    };
+                    known[signature] = copy;
+                    merged.Add(new MezzanineBomEntry(entry.Group, copy));
+                }
+            }
+
+            var order = merged.Select(entry => entry.Component.Category).Distinct().ToList();
+            return merged.OrderBy(entry => order.IndexOf(entry.Component.Category)).ToList();
+        }
+
+        private static string Signature(MezzanineBomEntry entry) => string.Join("|",
+            new[] { ((int)entry.Group).ToString(CultureInfo.InvariantCulture), entry.Component.Category, entry.Component.ProfileId, entry.Component.Description, Text(entry.Component.Length) }
+                .Concat(entry.Component.Pieces.Select(piece => piece.Category + "/" + piece.ProfileId + "/" + Text(piece.Length) + "x" + piece.Quantity.ToString(CultureInfo.InvariantCulture))));
+
+        private static string Text(double value) => Math.Round(value, 4).ToString(CultureInfo.InvariantCulture);
+    }
+}

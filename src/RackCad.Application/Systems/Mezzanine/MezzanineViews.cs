@@ -1,0 +1,653 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using RackCad.Application.Catalogs;
+using RackCad.Application.Drawing;
+using RackCad.Application.Geometry;
+using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.Shared;
+using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.Mezzanine;
+using RackCad.Domain.Systems.Selective;
+
+namespace RackCad.Application.Systems.Mezzanine
+{
+    /// <summary>The kinds of view of a mezzanine, in the order an insertion lays them out.</summary>
+    public enum MezzanineViewKind
+    {
+        /// <summary>The plan: of the ground (number 0) or of a floor (from 1).</summary>
+        Plan = 0,
+
+        /// <summary>The cut across the lines at a cell (from 1).</summary>
+        Section = 1,
+
+        /// <summary>One line seen from the aisle before it; the number is the id of the line.</summary>
+        FrontUp = 2,
+
+        /// <summary>One line seen from the aisle after it.</summary>
+        FrontDown = 3,
+
+        /// <summary>The side of one line, at its fullest front.</summary>
+        Lateral = 4,
+
+        /// <summary>The plan of one line.</summary>
+        LinePlan = 5,
+    }
+
+    /// <summary>Which view of a mezzanine: its kind and its number, the two things its envelope says.</summary>
+    public readonly record struct MezzanineViewKey(MezzanineViewKind Kind, int Number)
+    {
+        /// <summary>Whether the view is of one line, so its number is the id of a line.</summary>
+        public bool IsOfLine => Kind != MezzanineViewKind.Plan && Kind != MezzanineViewKind.Section;
+    }
+
+    /// <summary>What a shape of a view stands for; each one has its layer.</summary>
+    public enum MezzanineShapeKind
+    {
+        /// <summary>The cover of a floor.</summary>
+        Floor = 0,
+
+        /// <summary>The floor of the structure next to the mezzanine, where an edge gives to one.</summary>
+        NextFloor = 1,
+
+        /// <summary>A cargador of sheet steel.</summary>
+        Joist = 2,
+
+        /// <summary>An IPR beam from post to post.</summary>
+        AisleBeam = 3,
+
+        /// <summary>A stair or a pallet gate.</summary>
+        Access = 4,
+
+        /// <summary>A post that rises as railing.</summary>
+        Railing = 5,
+    }
+
+    /// <summary>A piece the library has no block for: the outline of a rectangle between two corners, or the line between two points.</summary>
+    public readonly record struct MezzanineShape(MezzanineShapeKind Kind, double X1, double Y1, double X2, double Y2, bool IsArea);
+
+    /// <summary>
+    /// One view of a mezzanine, ready to draw: what the drawer of the cabeceras places (blocks, texts and dimensions), the shapes of the pieces
+    /// with no block, its box and the end of the name of its block.
+    /// </summary>
+    public sealed record MezzanineView(MezzanineViewKey Key, string Caption, string BlockSuffix, HeaderRunPlan Plan, IReadOnlyList<MezzanineShape> Shapes,
+        double MinX, double MinY, double MaxX, double MaxY);
+
+    /// <summary>A view and how far to the right of the insertion point its origin goes.</summary>
+    public sealed record MezzaninePlacedView(MezzanineView View, double OffsetX);
+
+    /// <summary>
+    /// I-78 (Lote 5, ADR-0077): the views of a mezzanine. The lines are drawn by the builders of the Selectivo, each run on its own, and moved to
+    /// their place; the mezzanine adds what is between them. A plan is read with the cells from left to right and the first line at the top: the
+    /// plan of a Selectivo (depth along X, fronts along Y) turned a quarter to the right.
+    /// </summary>
+    public static class MezzanineViews
+    {
+        /// <summary>The room between two views of an insertion (inches): ten feet.</summary>
+        public const double Gap = 120;
+
+        public const double TextHeight = SelectiveAnnotations.TextHeight;
+
+        public const double TitleHeight = 12;
+
+        private const string PlanView = "PLANTA";
+        private const string GroupPrefix = "MEZ";
+        private const double DeckThickness = 1.5;
+        private const double JoistHeight = 1.5;
+        private const double AisleBeamHeight = 6;
+        private const double AisleBeamWidth = 4;
+        private const double NextFloorWidth = 24;
+        private const double StairStep = 12;
+
+        /// <summary>The views a new mezzanine is offered with: the plans of the ground and of every floor and a cut by its first cell with a front.</summary>
+        public static IReadOnlyList<MezzanineViewKey> DefaultKeys(MezzanineRack rack)
+        {
+            var keys = new List<MezzanineViewKey>();
+            for (var floor = 0; floor <= (rack?.FloorCount ?? 0); floor++) keys.Add(new MezzanineViewKey(MezzanineViewKind.Plan, floor));
+            var cell = rack == null ? -1 : Enumerable.Range(0, rack.CellCount).Where(one => Enumerable.Range(0, rack.Lines.Count).Any(line => MezzanineRules.Has(rack, line, one))).DefaultIfEmpty(-1).First();
+            if (cell >= 0) keys.Add(new MezzanineViewKey(MezzanineViewKind.Section, cell + 1));
+            return keys;
+        }
+
+        /// <summary>The views one line can have.</summary>
+        public static IReadOnlyList<MezzanineViewKind> KindsOf(MezzanineLineKind kind) => kind == MezzanineLineKind.Posts
+            ? new[] { MezzanineViewKind.FrontUp }
+            : new[] { MezzanineViewKind.FrontUp, MezzanineViewKind.FrontDown, MezzanineViewKind.Lateral, MezzanineViewKind.LinePlan };
+
+        /// <summary>The line a view is of, by its id; -1 when the mezzanine has no such line.</summary>
+        public static int LineOf(MezzanineRack rack, int id)
+        {
+            for (var line = 0; line < rack.Lines.Count; line++)
+                if (rack.Lines[line].Id == id) return line;
+            return -1;
+        }
+
+        /// <summary>Whether the mezzanine has that view: the floor, a cell with fronts, or a line with fronts that can be seen that way.</summary>
+        public static bool Has(MezzanineRack rack, MezzanineViewKey key)
+        {
+            if (rack == null) return false;
+            if (key.Kind == MezzanineViewKind.Plan) return key.Number >= 0 && key.Number <= rack.FloorCount;
+            if (key.Kind == MezzanineViewKind.Section)
+                return key.Number >= 1 && key.Number <= rack.CellCount && Enumerable.Range(0, rack.Lines.Count).Any(line => MezzanineRules.Has(rack, line, key.Number - 1));
+            var one = LineOf(rack, key.Number);
+            return one >= 0 && KindsOf(rack.Lines[one].Kind).Contains(key.Kind) && rack.Lines[one].Cells.Any(cell => cell != null);
+        }
+
+        /// <summary>The name of a view in the window: «Planta del Piso 2», «Corte por la celda 3», «Frontal de la línea A, cara de arriba»…</summary>
+        public static string CaptionOf(MezzanineRack rack, MezzanineViewKey key)
+        {
+            var line = key.IsOfLine && rack != null ? LineOf(rack, key.Number) : -1;
+            var name = line < 0 ? key.Number.ToString(CultureInfo.InvariantCulture) : rack.Lines[line].Name;
+            return key.Kind switch
+            {
+                MezzanineViewKind.Plan => key.Number == 0 ? "Planta general" : "Planta del Piso " + key.Number.ToString(CultureInfo.InvariantCulture),
+                MezzanineViewKind.Section => "Corte por la celda " + key.Number.ToString(CultureInfo.InvariantCulture),
+                MezzanineViewKind.FrontUp => "Frontal de la línea " + name + (line >= 0 && rack.Lines[line].Kind == MezzanineLineKind.Posts ? string.Empty : ", cara de arriba"),
+                MezzanineViewKind.FrontDown => "Frontal de la línea " + name + ", cara de abajo",
+                MezzanineViewKind.Lateral => "Lateral de la línea " + name,
+                _ => "Planta de la línea " + name,
+            };
+        }
+
+        private static string SuffixOf(MezzanineViewKey key)
+        {
+            var number = key.Number.ToString(CultureInfo.InvariantCulture);
+            return key.Kind switch
+            {
+                MezzanineViewKind.Plan => key.Number == 0 ? "_PLANTA" : "_PLANTA_PISO_" + number,
+                MezzanineViewKind.Section => "_CORTE_C" + number,
+                MezzanineViewKind.FrontUp => "_FRONTAL_L" + number,
+                MezzanineViewKind.FrontDown => "_FRONTAL_POSTERIOR_L" + number,
+                MezzanineViewKind.Lateral => "_LATERAL_L" + number,
+                _ => "_PLANTA_L" + number,
+            };
+        }
+
+        /// <summary>One view of a mezzanine with no errors, with its title, its names and its dimensions.</summary>
+        public static MezzanineView Build(MezzanineAssembly assembly, MezzanineViewKey key)
+        {
+            if (assembly == null) throw new ArgumentNullException(nameof(assembly));
+            if (!Has(assembly.Rack, key)) throw new ArgumentOutOfRangeException(nameof(key), key, "El mezzanine no tiene esa vista.");
+            return key.Kind switch
+            {
+                MezzanineViewKind.Plan => Plan(assembly, key),
+                MezzanineViewKind.Section => Section(assembly, key),
+                MezzanineViewKind.Lateral => Lateral(assembly, key),
+                MezzanineViewKind.LinePlan => LinePlan(assembly, key),
+                _ => Front(assembly, key),
+            };
+        }
+
+        /// <summary>The views laid out from left to right, the first at the insertion point and all with their origin at the same height.</summary>
+        public static IReadOnlyList<MezzaninePlacedView> Arrange(IEnumerable<MezzanineView> views)
+        {
+            var placed = new List<MezzaninePlacedView>();
+            var right = 0.0;
+            foreach (var view in views ?? Array.Empty<MezzanineView>())
+            {
+                var offset = placed.Count == 0 ? 0 : right + Gap - view.MinX;
+                placed.Add(new MezzaninePlacedView(view, offset));
+                right = offset + view.MaxX;
+            }
+
+            return placed;
+        }
+
+        // ------------------------------------------------------------------ the plans
+
+        private static MezzanineView Plan(MezzanineAssembly assembly, MezzanineViewKey key)
+        {
+            var rack = assembly.Rack;
+            var sheet = new Sheet();
+            var floor = key.Number - 1;
+            var keep = floor < 0 ? MezzanineParts.LoadsOf(0) : MezzanineParts.FloorAt(floor);
+            for (var line = 0; line < rack.Lines.Count; line++) AddLinePlan(sheet, assembly, line, keep, assembly.LineYs[line]);
+            AddPlanSeparators(sheet, assembly);
+            if (floor >= 0) AddPlanFloor(sheet, assembly, floor);
+            if (floor >= 0 && floor == rack.FloorCount - 1) AddPlanRailing(sheet, assembly);
+            foreach (var access in rack.Accesses)
+                if (access.To == key.Number || (access.Kind == MezzanineAccessKind.Stair && access.From == key.Number)) AddAccess(sheet, assembly, access);
+
+            var (length, width) = (assembly.Length, assembly.Width);
+            for (var cell = 0; cell < rack.CellCount; cell++)
+                sheet.Text(SelectiveAnnotations.Num(cell + 1), PlanView, (assembly.PostXs[cell] + assembly.PostXs[cell + 1]) / 2, 12, TextHeight);
+            for (var line = 0; line < rack.Lines.Count; line++)
+                sheet.Text(rack.Lines[line].Name, PlanView, -TextHeight * (rack.Lines[line].Name.Length / 2.0 + 1), -(assembly.LineYs[line] + assembly.DepthOf(line) / 2), TextHeight);
+
+            var (minX, maxX, minY, maxY) = (Math.Min(sheet.MinX, -24), Math.Max(sheet.MaxX, length), Math.Min(sheet.MinY, -width), Math.Max(sheet.MaxY, 18));
+            for (var line = 0; line < rack.Lines.Count; line++)
+            {
+                var top = assembly.LineYs[line];
+                sheet.Measure(PlanView, length, -top, length, -(top + assembly.DepthOf(line)), maxX - length + 24);
+                if (line > 0) sheet.Measure(PlanView, length, -(assembly.LineYs[line - 1] + assembly.DepthOf(line - 1)), length, -top, maxX - length + 24);
+            }
+
+            for (var cell = 0; cell < rack.CellCount; cell++) sheet.Measure(PlanView, assembly.PostXs[cell], -width, assembly.PostXs[cell + 1], -width, minY + width - 24);
+            sheet.Measure(PlanView, 0, -width, length, -width, minY + width - 48);
+            sheet.Measure(PlanView, 0, 0, 0, -width, minX - 24);
+            sheet.Text(NameOf(rack) + ": " + Lower(CaptionOf(rack, key)), PlanView, length / 2, maxY + 18, TitleHeight);
+            return sheet.View(rack, key, minX - 48, minY - 72, maxX + 48, maxY + 36);
+        }
+
+        private static MezzanineView LinePlan(MezzanineAssembly assembly, MezzanineViewKey key)
+        {
+            var rack = assembly.Rack;
+            var sheet = new Sheet();
+            var line = LineOf(rack, key.Number);
+            AddLinePlan(sheet, assembly, line, MezzanineParts.LoadsOf(0), 0);
+            var (first, last) = SpanOf(rack, line);
+            var (left, right, depth) = (assembly.PostXs[first], assembly.PostXs[last + 1] + rack.PostPeralte, assembly.DepthOf(line));
+            for (var cell = first; cell <= last; cell++)
+            {
+                sheet.Text(SelectiveAnnotations.Num(cell + 1), PlanView, (assembly.PostXs[cell] + assembly.PostXs[cell + 1]) / 2, 12, TextHeight);
+                sheet.Measure(PlanView, assembly.PostXs[cell], -depth, assembly.PostXs[cell + 1], -depth, -24);
+            }
+
+            sheet.Measure(PlanView, left, -depth, right, -depth, -48);
+            sheet.Measure(PlanView, left, 0, left, -depth, -24);
+            sheet.Text(NameOf(rack) + ": " + Lower(CaptionOf(rack, key)), PlanView, (left + right) / 2, 36, TitleHeight);
+            return sheet.View(rack, key, left - 48, -depth - 72, right + 24, 54);
+        }
+
+        // One line in the plan, with the largueros asked; a line of posts keeps only its front half.
+        private static void AddLinePlan(Sheet sheet, MezzanineAssembly assembly, int line, Func<MezzanineStackRow, bool> keep, double at)
+        {
+            var posts = assembly.Rack.Lines[line].Kind == MezzanineLineKind.Posts;
+            foreach (var (first, last) in MezzanineRules.RunsOf(assembly.Rack, line))
+            {
+                var plan = new SelectivePlantaBuilder().BuildPlan(assembly.SystemOf(line, first, last, keep), assembly.Catalog);
+                foreach (var group in plan.Headers)
+                    sheet.Group(group.Instances.Where(piece => !posts || IsFrontPost(piece)).Select(piece => Turned(piece, 0, 0)).ToList(),
+                        group.Placements.Select(place => (assembly.PostXs[first] + place.InsertionY, -(at + place.InsertionX))));
+                foreach (var piece in plan.LooseInstances)
+                    if (!posts || IsFrontPost(piece)) sheet.Piece(Turned(piece, at, assembly.PostXs[first]));
+            }
+        }
+
+        private static void AddPlanSeparators(Sheet sheet, MezzanineAssembly assembly)
+        {
+            var (rack, catalog) = (assembly.Rack, assembly.Catalog);
+            var block = catalog.Blocks.FindBlock(DynamicRackDefaults.SeparatorCatalogId, PlanView)?.BlockName;
+            if (rack.SeparatorsPerFrame <= 0 || string.IsNullOrWhiteSpace(block)) return;
+            var mate = CatalogLookup.Local(catalog, DynamicRackDefaults.SeparatorCatalogId, DynamicRackDefaults.SeparatorMatePoint, PlanView);
+            var parameters = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = rack.PostPeralte };
+            for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
+                foreach (var post in MezzanineRules.SeparatedPosts(rack, aisle))
+                {
+                    var hole = SelectivePostGeometry.Resolve(catalog.ConnectionLayout.FindConnectionLayout(
+                        MezzanineRules.FrameAt(rack, aisle - 1, post).PostId, DynamicRackDefaults.SeparatorPostPoint, PlanView), parameters);
+                    var anchor = new Point2D(BackOf(assembly, aisle - 1) - hole.X, assembly.PostXs[post] + hole.Y);
+                    sheet.Piece(Turned(SelectiveSeparadorPlacement.Separador(block, PlanView, anchor, mate, rack.Aisles[aisle].Width), 0, 0));
+                }
+        }
+
+        private static void AddPlanFloor(Sheet sheet, MezzanineAssembly assembly, int floor)
+        {
+            var rack = assembly.Rack;
+            var cells = Enumerable.Range(0, rack.CellCount).ToList();
+            for (var line = 0; line < rack.Lines.Count; line++)
+            {
+                var (top, bottom) = (-assembly.LineYs[line], -BackOf(assembly, line));
+                foreach (var (first, last) in MezzanineRules.RunsOf(cells.Where(cell => MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor))))
+                {
+                    sheet.Area(MezzanineShapeKind.Floor, assembly.PostXs[first], bottom, assembly.PostXs[last + 1], top);
+                    for (var cell = first; cell <= last; cell++) Joists(sheet, assembly, cell, MezzanineBom.JoistsInside, top, bottom);
+                }
+            }
+
+            for (var aisle = 0; aisle <= rack.Lines.Count; aisle++)
+            {
+                var edge = MezzanineRules.IsEdge(rack, aisle);
+                var top = aisle == 0 ? NextFloorWidth : -BackOf(assembly, aisle - 1);
+                var bottom = aisle == 0 ? 0 : aisle == rack.Lines.Count ? -assembly.Width - NextFloorWidth : -assembly.LineYs[aisle];
+                foreach (var (first, last) in MezzanineRules.RunsOf(cells.Where(cell => MezzanineRules.HasFloor(rack, aisle, cell, floor))))
+                {
+                    sheet.Area(edge ? MezzanineShapeKind.NextFloor : MezzanineShapeKind.Floor, assembly.PostXs[first], bottom, assembly.PostXs[last + 1], top);
+                    if (edge || rack.Aisles[aisle].Support != MezzanineAisleSupport.Joists) continue;
+                    for (var cell = first; cell <= last; cell++) Joists(sheet, assembly, cell, rack.Aisles[aisle].JoistsPerCell, top, bottom);
+                }
+
+                foreach (var post in MezzanineRules.AisleBeamPosts(rack, aisle, floor))
+                {
+                    var middle = assembly.PostXs[post] + rack.PostPeralte / 2;
+                    sheet.Area(MezzanineShapeKind.AisleBeam, middle - AisleBeamWidth / 2, bottom, middle + AisleBeamWidth / 2, top);
+                }
+            }
+        }
+
+        private static void Joists(Sheet sheet, MezzanineAssembly assembly, int cell, int count, double top, double bottom)
+        {
+            var pitch = assembly.PostXs[cell + 1] - assembly.PostXs[cell];
+            for (var joist = 0; joist < count; joist++)
+            {
+                var x = assembly.PostXs[cell] + pitch * (joist + 0.5) / count;
+                sheet.Line(MezzanineShapeKind.Joist, x, top, x, bottom);
+            }
+        }
+
+        private static void AddPlanRailing(Sheet sheet, MezzanineAssembly assembly)
+        {
+            var rack = assembly.Rack;
+            for (var line = 0; line < rack.Lines.Count; line++)
+                for (var post = 0; post <= rack.CellCount; post++)
+                    foreach (var face in MezzanineRules.FacesOf(rack.Lines[line].Kind))
+                    {
+                        if (!MezzanineRules.HasRailing(rack, line, post, face)) continue;
+                        var (x, y) = (assembly.PostXs[post], face == MezzanineFace.Up ? -assembly.LineYs[line] : -BackOf(assembly, line) + MezzanineRules.PostDepth);
+                        sheet.Area(MezzanineShapeKind.Railing, x - 1, y - MezzanineRules.PostDepth - 1, x + rack.PostPeralte + 1, y + 1);
+                    }
+        }
+
+        // The box of an access and, in a stair, its steps: beside its line at the left or the right, or over or under its cell.
+        private static void AddAccess(Sheet sheet, MezzanineAssembly assembly, MezzanineAccess access)
+        {
+            var rack = assembly.Rack;
+            var stair = access.Kind == MezzanineAccessKind.Stair;
+            var run = stair ? Math.Max(50, assembly.RiseOf(access) * 1.1) : 14;
+            var across = access.Side == MezzanineSide.Left || access.Side == MezzanineSide.Right;
+            double x1, y1, x2, y2;
+            if (across)
+            {
+                var middle = -(assembly.LineYs[access.At] + assembly.DepthOf(access.At) / 2);
+                (y1, y2) = (middle - access.Width / 2, middle + access.Width / 2);
+                (x1, x2) = access.Side == MezzanineSide.Left ? (-30 - run, -30) : (assembly.Length + 12, assembly.Length + 12 + run);
+            }
+            else
+            {
+                var middle = (assembly.PostXs[access.At] + assembly.PostXs[access.At + 1] + rack.PostPeralte) / 2;
+                (x1, x2) = (middle - access.Width / 2, middle + access.Width / 2);
+                (y1, y2) = access.Side == MezzanineSide.Top ? (24, 24 + run) : (-assembly.Width - 12 - run, -assembly.Width - 12);
+            }
+
+            sheet.Area(MezzanineShapeKind.Access, x1, y1, x2, y2);
+            for (var step = StairStep; stair && step < run; step += StairStep)
+                if (across) sheet.Line(MezzanineShapeKind.Access, x1 + step, y1, x1 + step, y2);
+                else sheet.Line(MezzanineShapeKind.Access, x1, y1 + step, x2, y1 + step);
+            sheet.Text(access.Name, PlanView, (x1 + x2) / 2, (y1 + y2) / 2, TextHeight);
+        }
+
+        // ------------------------------------------------------------------ the cut and the side of a line
+
+        private static MezzanineView Section(MezzanineAssembly assembly, MezzanineViewKey key)
+        {
+            const string view = SelectiveLateralBuilder.LateralView;
+            var rack = assembly.Rack;
+            var sheet = new Sheet();
+            var cell = key.Number - 1;
+            for (var line = 0; line < rack.Lines.Count; line++)
+            {
+                if (MezzanineRules.Has(rack, line, cell)) AddCut(sheet, assembly, line, cell, assembly.LineYs[line]);
+                sheet.Text(rack.Lines[line].Name, view, assembly.LineYs[line] + assembly.DepthOf(line) / 2, -12, TextHeight);
+            }
+
+            for (var floor = 0; floor < rack.FloorCount; floor++) AddCutFloor(sheet, assembly, cell, floor);
+            AddCutSeparators(sheet, assembly, cell);
+
+            for (var line = 0; line < rack.Lines.Count; line++)
+            {
+                sheet.Measure(view, assembly.LineYs[line], 0, BackOf(assembly, line), 0, -30);
+                if (line > 0) sheet.Measure(view, BackOf(assembly, line - 1), 0, assembly.LineYs[line], 0, -30);
+            }
+
+            sheet.Measure(view, 0, 0, assembly.Width, 0, -54);
+            var left = rack.Aisles[0].Floors[cell].Any(one => one) ? -NextFloorWidth : 0;
+            var top = AddFloorHeights(sheet, assembly, view, left);
+            sheet.Text(NameOf(rack) + ": " + Lower(CaptionOf(rack, key)), view, assembly.Width / 2, top + 24, TitleHeight);
+            return sheet.View(rack, key, left - 130, -78, assembly.Width + NextFloorWidth + 12, top + 42);
+        }
+
+        private static MezzanineView Lateral(MezzanineAssembly assembly, MezzanineViewKey key)
+        {
+            const string view = SelectiveLateralBuilder.LateralView;
+            var rack = assembly.Rack;
+            var sheet = new Sheet();
+            var line = LineOf(rack, key.Number);
+            var cell = FullestCell(rack, line);
+            AddCut(sheet, assembly, line, cell, 0);
+            var depth = assembly.DepthOf(line);
+            sheet.Measure(view, 0, 0, depth, 0, -24);
+            var top = AddFloorHeights(sheet, assembly, view, 0);
+            var title = NameOf(rack) + ": " + Lower(CaptionOf(rack, key)) + ", celda " + SelectiveAnnotations.Num(cell + 1);
+            sheet.Text(title, view, depth / 2, top + 24, TitleHeight);
+            var half = title.Length * TitleHeight / 2;
+            return sheet.View(rack, key, Math.Min(-130, depth / 2 - half), -48, Math.Max(depth + 24, depth / 2 + half), top + 42);
+        }
+
+        /// <summary>The front the side of a line is drawn at: the first one with the most load levels.</summary>
+        public static int FullestCell(MezzanineRack rack, int line) => Enumerable.Range(0, rack.CellCount).Where(cell => MezzanineRules.Has(rack, line, cell))
+            .OrderByDescending(cell => MezzanineRules.TypeAt(rack, line, cell)?.Sections.Sum(section => section.Count) ?? 0).ThenBy(cell => cell).First();
+
+        // One front of a line seen from its end: its cabecera at the left of the cell and its largueros.
+        private static void AddCut(Sheet sheet, MezzanineAssembly assembly, int line, int cell, double at)
+        {
+            var posts = assembly.Rack.Lines[line].Kind == MezzanineLineKind.Posts;
+            var cut = new SelectiveLateralBuilder().Cortes(assembly.SystemOf(line, cell, cell, MezzanineParts.All), assembly.Catalog)[0];
+            var cabecera = new LateralHeaderLayoutBuilder().BuildForSystem(cut.Cabecera, LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera), assembly.Catalog).Instances;
+            foreach (var piece in cabecera.Concat(cut.Largueros))
+                if (!posts || IsFrontPost(piece)) sheet.Piece(Moved(piece, at, 0));
+            if (MezzanineRules.FacesOf(assembly.Rack.Lines[line].Kind).Any(face => MezzanineRules.HasRailing(assembly.Rack, line, cell, face))) sheet.Railing = true;
+        }
+
+        private static void AddCutFloor(Sheet sheet, MezzanineAssembly assembly, int cell, int floor)
+        {
+            var rack = assembly.Rack;
+            var top = assembly.SurfaceOver(assembly.FloorY(floor));
+            void Deck(MezzanineShapeKind kind, double x1, double x2) => sheet.Area(kind, x1, top, x2, top + DeckThickness);
+            for (var line = 0; line < rack.Lines.Count; line++)
+            {
+                if (!MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor)) continue;
+                Deck(MezzanineShapeKind.Floor, assembly.LineYs[line], BackOf(assembly, line));
+                sheet.Area(MezzanineShapeKind.Joist, assembly.LineYs[line] + MezzanineRules.PostDepth, top - JoistHeight, BackOf(assembly, line) - MezzanineRules.PostDepth, top);
+            }
+
+            for (var aisle = 0; aisle <= rack.Lines.Count; aisle++)
+            {
+                if (!MezzanineRules.HasFloor(rack, aisle, cell, floor)) continue;
+                if (aisle == 0) Deck(MezzanineShapeKind.NextFloor, -NextFloorWidth, 0);
+                else if (aisle == rack.Lines.Count) Deck(MezzanineShapeKind.NextFloor, assembly.Width, assembly.Width + NextFloorWidth);
+                else
+                {
+                    var (x1, x2) = (BackOf(assembly, aisle - 1), assembly.LineYs[aisle]);
+                    Deck(MezzanineShapeKind.Floor, x1, x2);
+                    if (rack.Aisles[aisle].Support == MezzanineAisleSupport.Beam) sheet.Area(MezzanineShapeKind.AisleBeam, x1, top - AisleBeamHeight, x2, top);
+                    else if (rack.Aisles[aisle].JoistsPerCell > 0) sheet.Area(MezzanineShapeKind.Joist, x1, top - JoistHeight, x2, top);
+                }
+            }
+        }
+
+        private static void AddCutSeparators(Sheet sheet, MezzanineAssembly assembly, int cell)
+        {
+            var (rack, catalog) = (assembly.Rack, assembly.Catalog);
+            var block = catalog.Blocks.FindBlock(DynamicRackDefaults.SeparatorCatalogId, DynamicRackDefaults.SeparatorView)?.BlockName;
+            if (rack.SeparatorsPerFrame <= 0 || string.IsNullOrWhiteSpace(block)) return;
+            var mate = CatalogLookup.Local(catalog, DynamicRackDefaults.SeparatorCatalogId, DynamicRackDefaults.SeparatorMatePoint, DynamicRackDefaults.SeparatorView);
+            for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
+            {
+                if (!MezzanineRules.SeparatedPosts(rack, aisle).Contains(cell)) continue;
+                var (before, after) = (MezzanineRules.FrameAt(rack, aisle - 1, cell), MezzanineRules.FrameAt(rack, aisle, cell));
+                var hole = CatalogLookup.Local(catalog, before.PostId, DynamicRackDefaults.SeparatorPostPoint, SelectiveLateralBuilder.LateralView);
+                var height = Math.Min(MezzanineRules.HeightOf(before, assembly.Height), MezzanineRules.HeightOf(after, assembly.Height));
+                foreach (var y in SeparatorLevelCalculator.Levels(height, hole.Y, assembly.Grid.Pitch, rack.SeparatorsPerFrame))
+                    sheet.Piece(SelectiveSeparadorPlacement.Separador(block, DynamicRackDefaults.SeparatorView, new Point2D(BackOf(assembly, aisle - 1) - hole.X, y), mate, rack.Aisles[aisle].Width));
+            }
+        }
+
+        // ------------------------------------------------------------------ the front of a line
+
+        private static MezzanineView Front(MezzanineAssembly assembly, MezzanineViewKey key)
+        {
+            const string view = SelectiveRackDefaults.View;
+            var rack = assembly.Rack;
+            var sheet = new Sheet();
+            var line = LineOf(rack, key.Number);
+            var back = key.Kind == MezzanineViewKind.FrontDown;
+            foreach (var (first, last) in MezzanineRules.RunsOf(rack, line))
+            {
+                var system = assembly.SystemOf(line, first, last, MezzanineParts.All);
+                system.ViewBackFace = back;
+                (back ? system.PostFrontExtensions : system.PostBackExtensions).Clear(); // only the railing of the face that is seen
+                foreach (var piece in new SelectiveFrontalBuilder().Build(system, assembly.Catalog)) sheet.Piece(Moved(piece, assembly.PostXs[first], 0));
+            }
+
+            var (from, to) = SpanOf(rack, line);
+            var (left, right) = (assembly.PostXs[from], assembly.PostXs[to + 1] + rack.PostPeralte);
+            sheet.Railing = Enumerable.Range(from, to - from + 2).Any(post => MezzanineRules.HasRailing(rack, line, post, back ? MezzanineFace.Down : MezzanineFace.Up));
+            for (var cell = from; cell <= to; cell++)
+            {
+                sheet.Text(SelectiveAnnotations.Num(cell + 1), view, (assembly.PostXs[cell] + assembly.PostXs[cell + 1]) / 2, -12, TextHeight);
+                sheet.Measure(view, assembly.PostXs[cell], 0, assembly.PostXs[cell + 1], 0, -30);
+            }
+
+            sheet.Measure(view, left, 0, right, 0, -54);
+            var top = AddFloorHeights(sheet, assembly, view, left);
+            sheet.Text(NameOf(rack) + ": " + Lower(CaptionOf(rack, key)), view, (left + right) / 2, top + 24, TitleHeight);
+            return sheet.View(rack, key, left - 130, -78, right + 24, top + 42);
+        }
+
+        // The name and the height of each floor at the left of an elevation, and the whole height; it gives back the top of the drawing.
+        private static double AddFloorHeights(Sheet sheet, MezzanineAssembly assembly, string view, double left)
+        {
+            var below = 0.0;
+            for (var floor = 0; floor < assembly.Rack.FloorCount; floor++)
+            {
+                var y = assembly.FloorY(floor);
+                sheet.Measure(view, left, below, left, y, -30);
+                sheet.Text("Piso " + SelectiveAnnotations.Num(floor + 1), view, left - 78, y, TextHeight);
+                below = y;
+            }
+
+            var top = Math.Max(assembly.Height, sheet.Railing ? assembly.Height + assembly.Rack.Railing.Rise : 0);
+            sheet.Measure(view, left, 0, left, assembly.Height, -54);
+            return top;
+        }
+
+        // ------------------------------------------------------------------ the pieces of a view
+
+        private static string NameOf(MezzanineRack rack) => string.IsNullOrWhiteSpace(rack.Name) ? "Mezzanine" : rack.Name.Trim();
+
+        private static string Lower(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text.Substring(1);
+
+        private static double BackOf(MezzanineAssembly assembly, int line) => assembly.LineYs[line] + assembly.DepthOf(line);
+
+        private static (int First, int Last) SpanOf(MezzanineRack rack, int line)
+        {
+            var runs = MezzanineRules.RunsOf(rack, line);
+            return (runs[0].First, runs[runs.Count - 1].Last);
+        }
+
+        // Of a cabecera and its largueros, what a single post has: the front post with its plate, its reinforcement and its railing, and the front larguero.
+        private static bool IsFrontPost(HeaderBlockInstance piece) =>
+            !piece.MirroredX && (piece.Role == HeaderBlockRole.Post || piece.Role == HeaderBlockRole.BasePlate || piece.Role == HeaderBlockRole.Beam);
+
+        private static HeaderBlockInstance Moved(HeaderBlockInstance piece, double dx, double dy) =>
+            Copy(piece, piece.RotationRadians, point => new Point2D(point.X + dx, point.Y + dy));
+
+        // From the plan of a Selectivo (depth along X, fronts along Y) to the one of the mezzanine: a quarter turn to the right.
+        private static HeaderBlockInstance Turned(HeaderBlockInstance piece, double depth, double along) =>
+            Copy(piece, piece.RotationRadians - Math.PI / 2, point => new Point2D(along + point.Y, -(depth + point.X)));
+
+        private static HeaderBlockInstance Copy(HeaderBlockInstance source, double rotation, Func<Point2D, Point2D> place)
+        {
+            var copy = new HeaderBlockInstance
+            {
+                Role = source.Role,
+                PieceId = source.PieceId,
+                BlockName = source.BlockName,
+                View = source.View,
+                Insertion = place(source.Insertion),
+                ConnectionAnchor = place(source.ConnectionAnchor),
+                RotationRadians = rotation,
+                MirroredX = source.MirroredX,
+                MirroredY = source.MirroredY,
+                Text = source.Text,
+                TextHeight = source.TextHeight,
+                DimensionOffset = source.DimensionOffset,
+                DimensionStyleName = source.DimensionStyleName,
+            };
+            foreach (var pair in source.DynamicParameters) copy.DynamicParameters[pair.Key] = pair.Value;
+            return copy;
+        }
+
+        // What a view gathers while it is built.
+        private sealed class Sheet
+        {
+            private readonly List<HeaderBlockInstance> pieces = new List<HeaderBlockInstance>();
+            private readonly List<MezzanineShape> shapes = new List<MezzanineShape>();
+            private readonly List<(IReadOnlyList<HeaderBlockInstance> Pieces, List<HeaderPlacement> Places)> groups = new();
+            private readonly Dictionary<string, int> known = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            public double MinX { get; private set; }
+
+            public double MinY { get; private set; }
+
+            public double MaxX { get; private set; }
+
+            public double MaxY { get; private set; }
+
+            /// <summary>Whether a post was placed above a cabecera: the drawing is taller than its cabeceras.</summary>
+            public bool Railing { get; set; }
+
+            public void Piece(HeaderBlockInstance piece) => pieces.Add(piece);
+
+            public void Text(string text, string view, double x, double y, double height) => pieces.Add(SelectiveAnnotations.Label(text, view, new Point2D(x, y), height));
+
+            public void Measure(string view, double x1, double y1, double x2, double y2, double offset)
+            {
+                if (Math.Abs(x2 - x1) + Math.Abs(y2 - y1) < 1e-6) return;
+                pieces.Add(new HeaderBlockInstance
+                {
+                    Role = HeaderBlockRole.Dimension,
+                    View = view,
+                    Insertion = new Point2D(x1, y1),
+                    ConnectionAnchor = new Point2D(x2, y2),
+                    DimensionOffset = offset,
+                    TextHeight = TextHeight,
+                });
+            }
+
+            public void Area(MezzanineShapeKind kind, double x1, double y1, double x2, double y2) => Add(new MezzanineShape(kind, x1, y1, x2, y2, true));
+
+            public void Line(MezzanineShapeKind kind, double x1, double y1, double x2, double y2) => Add(new MezzanineShape(kind, x1, y1, x2, y2, false));
+
+            private void Add(MezzanineShape shape)
+            {
+                shapes.Add(shape);
+                MinX = Math.Min(MinX, Math.Min(shape.X1, shape.X2));
+                MinY = Math.Min(MinY, Math.Min(shape.Y1, shape.Y2));
+                MaxX = Math.Max(MaxX, Math.Max(shape.X1, shape.X2));
+                MaxY = Math.Max(MaxY, Math.Max(shape.Y1, shape.Y2));
+            }
+
+            // The cabeceras of different lines that are equal are one block placed in all of them.
+            public void Group(IReadOnlyList<HeaderBlockInstance> group, IEnumerable<(double X, double Y)> places)
+            {
+                if (group.Count == 0) return;
+                var signature = string.Join("|", group.Select(SignatureOf));
+                if (!known.TryGetValue(signature, out var index))
+                {
+                    known[signature] = index = groups.Count;
+                    groups.Add((group, new List<HeaderPlacement>()));
+                }
+
+                groups[index].Places.AddRange(places.Select(place => new HeaderPlacement(place.X, false, place.Y)));
+            }
+
+            public MezzanineView View(MezzanineRack rack, MezzanineViewKey key, double minX, double minY, double maxX, double maxY)
+            {
+                var plan = HeaderInstanceGrouper.Group(pieces, GroupPrefix);
+                var headers = groups.Select((group, index) => new HeaderGroup(GroupPrefix + "_CABECERA_" + index.ToString(CultureInfo.InvariantCulture), group.Pieces, group.Places));
+                return new MezzanineView(key, CaptionOf(rack, key), SuffixOf(key), new HeaderRunPlan(headers.Concat(plan.Headers).ToList(), plan.LooseInstances), shapes, minX, minY, maxX, maxY);
+            }
+
+            private static string SignatureOf(HeaderBlockInstance piece) => string.Join(";", new[]
+            {
+                ((int)piece.Role).ToString(CultureInfo.InvariantCulture), piece.BlockName, piece.PieceId, piece.MirroredX ? "1" : "0", piece.MirroredY ? "1" : "0",
+                Number(piece.RotationRadians), Number(piece.Insertion.X), Number(piece.Insertion.Y), Number(piece.ConnectionAnchor.X), Number(piece.ConnectionAnchor.Y),
+            }.Concat(piece.DynamicParameters.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + "=" + Number(pair.Value))));
+
+            private static string Number(double value) => Math.Round(value, 6).ToString(CultureInfo.InvariantCulture);
+        }
+    }
+}

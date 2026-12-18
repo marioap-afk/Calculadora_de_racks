@@ -18,8 +18,9 @@ Los Lotes 2 a 4 de I-78 modelaron otra cosa (una plataforma de columnas y vigas 
 
 1. **El mezzanine es UN rack del dibujo**, con su clase (`RackSystemKind.Mezzanine`, 8), su envoltura (`mezzanine`), su lugar en `RackProjectDocument` y su
    página. Guarda lo que el usuario decide (celdas, líneas, tipos de frente, pisos, pasillos, cabeceras, orillas, cambios a mano), nunca lo que se calcula.
-2. **Cada línea se arma como un `SelectivePalletDesign`** por cada tramo seguido de celdas ocupadas, y de ahí en adelante manda el motor del Selectivo:
-   resolvedor, frontal, lateral, planta y BOM. El mezzanine no vuelve a escribir ninguna de esas reglas.
+2. **Cada línea se arma como un `SelectiveRackSystem` ya resuelto** por cada tramo seguido de celdas ocupadas, y de ahí en adelante manda el motor del
+   Selectivo: frontal, lateral, planta y BOM. El mezzanine no vuelve a escribir ninguna de esas reglas. No pasa por `SelectivePalletDesign` ni por su
+   resolvedor, porque ese calcula alturas a partir de tarimas y el mezzanine ya dice a qué altura va cada larguero.
 3. **Una línea de puros postes se arma igual y se queda con su cara de adelante**: los postes, las placas y los largueros de esa cara.
 4. **El larguero de piso es una regla del mezzanine**, en un solo lugar (contrato §3.1), que leen el dibujo, el BOM y la página. Un cambio a mano se guarda
    por línea, celda, piso y cara.
@@ -30,9 +31,10 @@ Los Lotes 2 a 4 de I-78 modelaron otra cosa (una plataforma de columnas y vigas 
 7. **Las piezas sin bloque se dibujan con líneas** en una capa propia y se cuentan con su nombre. Cuando la biblioteca tenga el bloque, cambia el dibujo,
    no lo guardado.
 8. **Los niveles tomados de una plantilla o de un Selectivo son una copia con su origen**, como las plantillas de dibujo (ADR-0061): el mezzanine se dibuja
-   y se cuenta solo, también en otro dibujo.
-9. **Una orden de insertar pone una vista** y, si el mezzanine ya está en el dibujo, vuelve a dibujar las otras en la misma operación: todas las vistas
-   guardan siempre el mismo diseño.
+   y se cuenta solo, también en otro dibujo. La página los compara con su origen cada vez que lee el dibujo, los pone al día y lo dice; el dibujo no cambia
+   hasta «Actualizar».
+9. **Una orden de insertar pone las vistas elegidas, una junto a otra,** con un solo punto y en una sola operación. Si el mezzanine ya está en el dibujo,
+   vuelve a dibujar las otras en esa misma operación: todas las vistas guardan siempre el mismo diseño, y un solo «Deshacer» regresa todo.
 
 ## Alternativas consideradas
 

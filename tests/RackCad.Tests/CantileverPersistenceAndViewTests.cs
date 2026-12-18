@@ -88,7 +88,7 @@ namespace RackCad.Tests
         public void CantileverIsTheSeventhKindAndTheSixBeforeItKeepTheirNumbers()
         {
             Assert.Equal(6, (int)RackSystemKind.Cantilever);
-            Assert.Equal(7, Enum.GetValues(typeof(RackSystemKind)).Length);
+            Assert.Equal(8, Enum.GetValues(typeof(RackSystemKind)).Length); // I-78 L05: the mezzanine comes after it
         }
 
         [Fact]
