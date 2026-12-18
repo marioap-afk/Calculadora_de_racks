@@ -370,8 +370,8 @@ namespace RackCad.Plugin
 
                 var fondoView = SelectiveDepthLayout.FondoSystemView(system, shown.Variant);
                 fondoView.Name = name;
-                var payload = WrapSelectivePayload(
-                    updateDesignJson, id, name, RackViewCodec.Encode(RackSystemKind.SelectiveRack, shown).View, fondo, fb.Embed);
+                var view = RackViewCodec.Encode(RackSystemKind.SelectiveRack, shown).View;
+                var payload = WrapSelectivePayload(updateDesignJson, id, name, view, fondo, fb.Embed);
                 var r = new SelectiveFrontalDrawService().RedrawInPlace(document, fb.BlockId, fondoView, payload, regen: false, products: catalog);
                 if (r != null && r.Success)
                 {
