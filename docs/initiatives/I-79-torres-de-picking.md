@@ -163,6 +163,10 @@ para cada uno, en `Systems/Shared`, con los valores por defecto de la norma (§2
 rama de I-78 solo tiene su reclamo (larguero de un solo lado en el Selectivo); no hay ideas suyas que duplicar todavía. El barandal y su poste por
 poste de I-75 son el punto de partida.
 
+**Actualización (2026-12-18, Lote 3).** La rama de mezzanines (`feature/i78-l02-mezzanine`) ya publicó esas piezas en
+`Systems/Shared/Access/`, con su ADR-0072: barandal, escalera, escala marina, piso y puerta de tarima. El L08 las tomará de esa rama con un
+`merge --no-ff` de `b154fa494` (o de la punta que la sesión de mezzanines indique entonces), sin copiarlas.
+
 ## 8. Lote 1 — Qué hace
 
 1. **«Nuevo › Torre de picking»** en la ventana RackCad abre una página nueva; también la abre la orden **RACKTORRE**.

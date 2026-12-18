@@ -99,4 +99,28 @@ iniciativa está en [I-79](I-79-torres-de-picking.md) §1–§7; este documento 
 
 ## 5. Resultado
 
-Pendiente.
+**READY FOR OWNER VALIDATION.** La Owner Validation y la integración en main son del Owner.
+
+- **Candidato:** `6cdbe0c3559845d46f04e879753291971359ff4b`, el código tras la revisión independiente.
+- **DLL Debug:** `D:\i79-l03-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, con SHA-256
+  `2946E8D860F4A4F9D8935B980EEA23EEDCBC22FF6804B1E22EC8340F447155F3`. Está en un worktree separado, detached en el Candidato, y ya trae los
+  Lotes 1 y 2. No trae la rama de mezzanines.
+- **Guía:** [I-79-L03-ov-guide.md](../automation/evidence/I-79-L03-ov-guide.md), siete casos y un dibujo nuevo.
+- **Bloques provisionales:** [I-79-bloques-provisionales.md](../automation/evidence/I-79-bloques-provisionales.md).
+- **Decisiones:** D-17 a D-22 ([decisiones](../automation/decisions/I-79.md) §7) y D-23, el espejo del bloque derecho (§7.1).
+
+| Prueba | Resultado |
+|---|---|
+| Core de la torre (`PickTower`) | 140 correctas: 117 de los Lotes 1 y 2, ajustadas a la estructura, y 23 nuevas |
+| Página de la torre (`RackCadPickTowerPageTests`), en local | 26 correctas |
+| Core completa (`Category!=Legacy`) sobre el Candidato, en local | 22955 correctas, 0 fallos, 403 omitidas |
+| CI del Candidato (ejecución 50261225493) | Correcta en los 4 trabajos |
+| Sensibilidad | 7 de 7 antes de la revisión, y 7 de 7 en los arreglos de la revisión |
+| Revisión independiente | Sin bloqueantes: 1 mayor, 5 menores y detalles, todos corregidos o aceptados con motivo (§7.1) |
+
+**Sin prueba de humo en AutoCAD.** La torre se inserta desde la ventana, y no hay un kit para insertarla sin la pantalla. La pantalla se comparte
+con otras dos sesiones. La Owner Validation es la primera vez que la estructura se ve en AutoCAD.
+
+**Arreglo de paso en las guías de los Lotes 1 y 2.** En AutoCAD, un `U` justo después de un `ZOOM` solo regresa la vista. Las guías pedían un
+`U` después de un `ZOOM`, y la del Lote 2 contaba los `U` de dos inserciones con un `ZOOM` en medio. Las dos guías ya lo dicen: se corrigieron
+en sus ramas (`b3bd9ea18` y `405e3208c`) y llegaron aquí con `merge --no-ff`.
