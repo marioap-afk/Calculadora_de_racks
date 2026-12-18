@@ -816,7 +816,11 @@ namespace RackCad.Application.VentanaRackCad
         /// The larguero of those cells. As the list of the classic cell editor does, a peralte the new larguero does not allow becomes its
         /// first allowed one.
         /// </summary>
-        public SelectiveDraftEdit SetBeam(IEnumerable<SelectiveMatrixPosition> cells, string beamId)
+        public SelectiveDraftEdit SetBeam(IEnumerable<SelectiveMatrixPosition> cells, string beamId) => WriteBeam(cells, beamId, givesTheFront: false);
+
+        // I-78: «givesTheFront» is the list of the cells, where a cell with «Ninguno» in front gets it (SetFrontBeam). The list of the whole rack
+        // changes the larguero and leaves each level on the sides it has.
+        private SelectiveDraftEdit WriteBeam(IEnumerable<SelectiveMatrixPosition> cells, string beamId, bool givesTheFront)
         {
             var beam = Catalog.BeamProfiles?.FirstOrDefault(b => !string.IsNullOrWhiteSpace(b?.Id)
                 && string.Equals(b.Id.Trim(), beamId?.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -841,9 +845,19 @@ namespace RackCad.Application.VentanaRackCad
 
                     // I-75: the back larguero shares the peralte, so the one the front larguero leaves must suit it too.
                     var peralte = !linkedPeraltes.Contains(cell) && allowed.Count > 0 && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)) ? allowed[0] : cell.BeamPeralte;
-                    return string.Equals(cell.BackBeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : BackBeamRefusal(cell.BackBeamId, id, peralte);
+                    var back = givesTheFront && cell.BeamSides == SelectiveBeamSides.Back ? SelectiveBackBeam.OrFront(cell.BackBeamId, cell.BeamId) : cell.BackBeamId;
+                    return string.Equals(back?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : BackBeamRefusal(back, id, peralte);
                 },
-                cell => PutBeam(cell, id, linkedBacks.Contains(cell), linkedPeraltes.Contains(cell)));
+                cell =>
+                {
+                    if (givesTheFront && cell.BeamSides == SelectiveBeamSides.Back)
+                    {
+                        cell.BackBeamId = SelectiveBackBeam.OrFront(cell.BackBeamId, cell.BeamId); // the back one stays the one its list showed
+                        cell.BeamSides = SelectiveBeamSides.Both;
+                    }
+
+                    PutBeam(cell, id, linkedBacks.Contains(cell), linkedPeraltes.Contains(cell));
+                });
         }
 
         /// <summary>Why the list «Larguero» did not change: a variable governs the peralte of a cell, and <paramref name="beamId"/> does not admit it.</summary>
@@ -921,7 +935,8 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>
         /// I-75: the BACK larguero of those cells (the one on the back posts); blank = the same as the front one. It shares the
         /// level's troquel, length and peralte, so the catalog must allow the peralte of every cell for it. Choosing the front
-        /// larguero itself stores nothing: the cell keeps saying «igual que el delantero».
+        /// larguero itself stores nothing: the cell keeps saying «igual que el delantero». I-78: a cell that had «Ninguno» behind gets it back;
+        /// one with «Ninguno» in front has no front larguero to follow, so the one chosen is the larguero of the level.
         /// </summary>
         public SelectiveDraftEdit SetBackBeam(IEnumerable<SelectiveMatrixPosition> cells, string beamId)
         {
@@ -929,23 +944,50 @@ namespace RackCad.Application.VentanaRackCad
             var chosen = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
             var governed = GovernedBackBeams(chosen);
             if (governed > 0) return SelectiveDraftEdit.Refuse(BackBeamLinkedText(governed));
+            var governedSides = GovernedSides(chosen, cell => cell.BeamSides == SelectiveBeamSides.Front); // I-78
+            if (governedSides > 0) return SelectiveDraftEdit.Refuse(BeamSidesLinkedText(governedSides));
             cells = chosen;
-            if (string.IsNullOrWhiteSpace(beamId)) return WriteCells(cells, null, cell => cell.BackBeamId = null);
+            if (string.IsNullOrWhiteSpace(beamId))
+            {
+                return WriteCells(cells, null, cell =>
+                {
+                    cell.BackBeamId = null;
+                    if (cell.BeamSides == SelectiveBeamSides.Front) cell.BeamSides = SelectiveBeamSides.Both;
+                });
+            }
 
             var beam = Catalog.BeamProfiles?.FirstOrDefault(b => !string.IsNullOrWhiteSpace(b?.Id)
                 && string.Equals(b.Id.Trim(), beamId.Trim(), StringComparison.OrdinalIgnoreCase));
             if (beam == null) return SelectiveDraftEdit.Refuse("El larguero «" + beamId.Trim() + "» no está en el catálogo.");
 
             var id = beam.Id.Trim();
+            var allowed = BeamPeraltes(id);
+            var linkedBeams = LinkedCells(chosen, SelectiveChoiceProperties.Beam);
+            var linkedPeraltes = LinkedCells(chosen, SelectiveElementMeasures.BeamPeralte);
+            bool IsAlone(SelectiveEditorCell cell) => cell.BeamSides == SelectiveBeamSides.Back && !linkedBeams.Contains(cell); // I-78
             return WriteCells(
                 cells,
-                cell => BackBeamRefusal(id, cell.BeamId, cell.BeamPeralte),
-                cell => cell.BackBeamId = string.Equals(cell.BeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : id);
+                cell => !IsAlone(cell) ? BackBeamRefusal(id, cell.BeamId, cell.BeamPeralte)
+                    : linkedPeraltes.Contains(cell) && !allowed.Any(p => Shown(p) == Shown(cell.BeamPeralte)) ? LinkedPeralteText(id, cell.BeamPeralte)
+                    : null,
+                cell =>
+                {
+                    if (IsAlone(cell))
+                    {
+                        cell.BackBeamId = null;
+                        PutBeam(cell, id, peralteLinked: linkedPeraltes.Contains(cell));
+                        return;
+                    }
+
+                    cell.BackBeamId = string.Equals(cell.BeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : id;
+                    if (cell.BeamSides == SelectiveBeamSides.Front) cell.BeamSides = SelectiveBeamSides.Both;
+                });
         }
 
         /// <summary>
         /// I-78: the sides of those cells that carry a larguero: both (what every cell had), only the front or only the back. A level with one
         /// side holds no pallet, parrilla or tope; its height and its largueros stay as they are, so choosing both again gives back what it had.
+        /// The window offers it only with a variable of «Lados del larguero»; by hand it is «Ninguno» in the list of each side (NoBeam.cs).
         /// </summary>
         public SelectiveDraftEdit SetBeamSides(IEnumerable<SelectiveMatrixPosition> cells, SelectiveBeamSides sides)
         {

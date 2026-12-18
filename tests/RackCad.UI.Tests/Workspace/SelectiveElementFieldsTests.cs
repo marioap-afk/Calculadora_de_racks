@@ -59,9 +59,8 @@ namespace RackCad.UI.Tests
                 // I-74 Lote 07: the field of the variable of the larguero is new, under its list since the Lote 23; the others are as always.
                 // I-74 Lote 08: «Fondos» is linkable with variables too (ADR-0060). I-74 Lote 12: the field of the variable of the back larguero.
                 // I-74 Lote 13: the field of the variable of the peralte, under its list too.
-                // I-78: the field of the variable of the sides of the larguero, under its list too.
                 Assert.Equal(All(plain).Where(field => !new[] { ToleranceKey, ClearanceKey, PeralteKey, FondosKey }.Contains(field.Key)).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly),
-                    All(vm).Where(field => !new[] { "rBeamLink", "cBeamLink", "cBackBeamLink", "cBeamSidesLink", "rPeralteLink", "cPeralteLink" }.Contains(field.Key)).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly));
+                    All(vm).Where(field => !new[] { "rBeamLink", "cBeamLink", "cBackBeamLink", "rPeralteLink", "cPeralteLink" }.Contains(field.Key)).Select(field => field.Key + "|" + field.Label + "|" + field.Unit + "|" + field.Text + "|" + field.Hint + "|" + field.IsReadOnly));
                 Assert.Empty(All(plain).OfType<SelectiveElementFieldItem>());
 
                 // «Larguero a piso» (I-74 Lote 06) has its field beside its box, not in a list; the tope and the parrilla of a box (Lote 09) too,
@@ -69,7 +68,7 @@ namespace RackCad.UI.Tests
                 // split front: SelectiveSegmentLinksTests.
                 // The railing of the posts (Lote 11) is in the table of the posts, beside the peralte of each one.
                 var lists = ListVariables.Under(vm.Essentials.Concat(vm.CellFields))
-                    .Where(field => field.Key is "rBeamLink" or "cBeamLink" or "cBackBeamLink" or "cBeamSidesLink" or "rPeralteLink" or "cPeralteLink");
+                    .Where(field => field.Key is "rBeamLink" or "cBeamLink" or "cBackBeamLink" or "rPeralteLink" or "cPeralteLink");
                 var measures = All(vm).Append(vm.FloorBeamLink).Append(vm.TopeLink).Append(vm.ParrillaLink)
                     .Concat(vm.PostRows.SelectMany(row => new[] { row.FrontRailing, row.BackRailing })).OfType<SelectiveElementFieldItem>()
                     .Select(field => SelectivePlace.BaseOf(field.Elements[0])).Concat(lists.Select(field => SelectivePlace.BaseOf(field.Property))).Distinct();
@@ -78,6 +77,8 @@ namespace RackCad.UI.Tests
                 var expected = vm.Draft.ElementMeasures.Where(measure => (design.DepthCount > 1 || measure != SelectiveElementMeasures.Separator)
                     && measure != SelectiveElementMeasures.TopeCell && measure != SelectiveElementMeasures.ParrillaCell
                     && measure != SelectiveElementMeasures.SegmentLength && measure != SelectiveElementMeasures.SegmentLoaded
+                    // The sides of the larguero (I-78) are there only with a variable of their list: SelectiveBeamSidesLinksTests.
+                    && measure != SelectiveChoiceProperties.BeamSides
                     // The side and the levels of a family of a post (Lote 18) are in «Extremos y seguridad»: SelectiveSafetyFieldLinksTests.
                     && !measure.Value.StartsWith("selective.safetyPost", StringComparison.Ordinal));
                 Assert.Empty(vm.SegmentLinkFields);

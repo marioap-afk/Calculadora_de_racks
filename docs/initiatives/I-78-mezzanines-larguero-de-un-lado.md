@@ -61,9 +61,9 @@ Dos partes, por orden del Owner (2026-12-17):
 
 ## 3. Cómo funciona
 
-[ADR-0071](../adr/0071-larguero-de-un-solo-lado-por-celda.md). En la ventana RackCad, grupo «Larguero» de la celda: lista «Lados del larguero»
-con «Los dos lados», «Solo adelante», «Solo atrás» y «Variable…». Seleccionar una fila de la matriz (un nivel) y elegir aplica a todo el nivel.
-La matriz marca la celda con « · solo ad.» o « · solo at.».
+[ADR-0071](../adr/0071-larguero-de-un-solo-lado-por-celda.md). En la ventana RackCad, grupo «Larguero» de la celda: las listas «Larguero» y
+«Larguero trasero» tienen «Ninguno» (decisión 18). Seleccionar una fila de la matriz (un nivel) y elegir aplica a todo el nivel. La matriz marca
+la celda con « · solo ad.» o « · solo at.». La lista «Lados del larguero» solo aparece cuando el dibujo tiene una variable de ese tipo.
 
 - La altura del nivel no cambia; el larguero de adelante sigue gobernando la pila.
 - Frontal: la cara de adelante (un nivel «solo atrás» no tiene larguero ahí). Lateral y planta: cada lado donde está.
@@ -75,9 +75,9 @@ La matriz marca la celda con « · solo ad.» o « · solo at.».
 
 - Domain: `SelectiveBeamSides`, `SelectiveCell.BeamSides`, `SelectiveLevel.BeamSides` (`HasFrontBeam`, `HasBackBeam`, `CarriesLoad`).
 - Application: resolver; frontal, lateral y planta; planes de parrilla y tope; documento; estado del editor; borrador de la ventana
-  (`SetBeamSides`); variables (`VariableType.ChoiceBeamSides`, `SelectiveBeamSidesOptions`, propiedad `selective.cell.beamSides`); plantillas
+  (`SetFrontBeam`, `RemoveFrontBeam`, `RemoveBackBeam`, `SetBeamSides`); variables (`VariableType.ChoiceBeamSides`, `SelectiveBeamSidesOptions`, propiedad `selective.cell.beamSides`); plantillas
   (`SelectiveSystemTemplates`: comparar y dar los lados, rehusar hacer una plantilla con un nivel de un solo lado); `SelectiveBeamSidesRules`.
-- UI: lista «Lados del larguero» y su variable en `SelectiveEditorViewModel`; marca en la matriz.
+- UI: «Ninguno» en las dos listas del larguero y la lista de la variable en `SelectiveEditorViewModel`; marca en la matriz.
 - No toca: `TemplatesPageView.xaml`, `SystemTemplatesViewModel*.cs`, el Plugin, el editor clásico.
 
 ## 5. Coordinación
@@ -89,7 +89,7 @@ L24, para no chocar al integrar.
 
 - Core: `SelectiveBeamSidesTests` (modelo, tres vistas, tarimas, BOM, parrilla y tope, documento, espejo, editor, plantillas, variable);
   ajustes en `LinkedChoiceTests` y `LinkedPropertyContractCases` (una lista más).
-- UI (en CI): `RackCadSelectiveFidelityTests` (la lista en el grupo del larguero, un nivel entero, la marca de la matriz) y
+- UI (en CI): `RackCadSelectiveFidelityTests` («Ninguno» en cada lista, un nivel entero, la marca de la matriz) y
   `SelectiveBeamSidesLinksTests` (la variable).
 - Suite Core Full local; UI Full en CI.
 

@@ -14,18 +14,20 @@ ya permitía que el de atrás fuera distinto del de adelante, pero no que faltar
 
 ## Decisión
 
-1. **Cada celda dice de qué lados lleva larguero:** los dos (lo de siempre), solo adelante o solo atrás. Se elige por celda; un nivel entero es
-   una fila de la matriz y se elige de una vez.
+1. **Cada celda dice de qué lados lleva larguero:** los dos (lo de siempre), solo adelante o solo atrás. Se elige por celda con la opción
+   «Ninguno» de las listas «Larguero» y «Larguero trasero» (corrección del Owner, 2026-12-18); un nivel entero es una fila de la matriz y se elige
+   de una vez. «Ninguno» en las dos listas se rehúsa: un nivel lleva larguero en al menos un lado. Lo que dice la lista del otro lado no cambia.
 2. **La altura del nivel no cambia.** El larguero de adelante sigue gobernando el troquel, el largo, el peralte y la pila de niveles, aunque el
    nivel solo lleve el de atrás (el de atrás comparte troquel, largo, peralte y ménsula, I-75).
 3. **Cada vista y el BOM cuentan solo el lado que hay.** La frontal es la cara de adelante: un nivel «solo atrás» no enseña larguero ahí; la
    lateral y la planta enseñan cada lado donde está. El BOM cuenta el perfil y sus dos ménsulas solo donde hay larguero.
 4. **Un nivel con un solo larguero no carga tarima.** No se dibuja tarima, no cuenta posiciones de tarima, no lleva parrilla ni tope. Las
-   casillas de parrilla y tope que ya tenía no se borran: al volver a «Los dos lados» regresa todo.
-5. **Lo guardado:** un número opcional en la celda (`BeamSides`: 1 = solo adelante, 2 = solo atrás). «Los dos lados» no se escribe, así que un
+   casillas de parrilla y tope que ya tenía no se borran: al ponerle otra vez los dos largueros regresa todo.
+5. **Lo guardado:** un número opcional en la celda (`BeamSides`: 1 = solo adelante, 2 = solo atrás). Con los dos no se escribe, así que un
    dibujo de antes conserva exactamente sus bytes; un número que esta versión no conozca se lee como los dos lados.
-6. **Variable:** la lista «Lados del larguero» tiene su propio tipo de variable y la opción «Variable…» (ADR-0068). Una variable no cambia una
-   celda que da una plantilla.
+6. **Variable:** los lados tienen su propio tipo de variable, «Lados del larguero». Su lista, con la opción «Variable…» (ADR-0068), aparece
+   debajo de «Larguero trasero» solo cuando el dibujo tiene una variable de ese tipo, o cuando una ya gobierna la celda. Una variable no cambia
+   una celda que da una plantilla.
 7. **Plantillas:** todavía no guardan los lados. Una plantilla da sus niveles con los dos lados; no se hace una plantilla con un nivel de un
    solo lado (se rehúsa con un mensaje), y una celda de un solo lado no «sigue» su plantilla de nivel.
 
@@ -35,6 +37,8 @@ ya permitía que el de atrás fuera distinto del de adelante, pero no que faltar
 - **Un nivel de un solo lado sigue cargando tarima** — un piso de mezzanine no es un nivel de tarimas, y una tarima sobre un solo larguero no
   es segura; contarla inflaría las posiciones del BOM calculado.
 - **La frontal enseña el larguero de atrás cuando falta el de adelante** — dibujaría en la cara de adelante una pieza que no está ahí.
+- **Una lista aparte, «Lados del larguero», siempre a la vista** — así salió la primera versión. El Owner preguntó por qué no poner «Ninguno» en
+  las listas que ya existen: es más simple y dice lo mismo. Solo queda para la variable.
 - **Guardar los dos lados como dos booleanos** — permitía «ningún lado», que no es un nivel.
 
 ## Consecuencias

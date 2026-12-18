@@ -176,8 +176,8 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>I-78: why no template is made with a level whose larguero goes on one side only.</summary>
-        public const string OneSideTemplateText = "Las plantillas todavía no guardan los lados del larguero, y ahí hay un nivel con larguero de un solo lado. "
-            + "Ponlo en «Los dos lados» antes de hacer la plantilla. No se aplicó nada.";
+        public const string OneSideTemplateText = "Las plantillas todavía no guardan un nivel con larguero de un solo lado, y ahí hay uno. "
+            + "Ponle larguero adelante y atrás antes de hacer la plantilla. No se aplicó nada.";
 
         /// <summary>«Hacer plantilla con este nivel…»: as <see cref="MakeFrenteTemplate"/>, with what those cells have.</summary>
         public SelectiveDraftEdit MakeNivelTemplate(IEnumerable<SelectiveMatrixPosition> cells, string id, string name, out DrawingSystemTemplate template)

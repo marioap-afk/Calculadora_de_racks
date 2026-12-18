@@ -499,6 +499,123 @@ namespace RackCad.Tests
             Assert.Equal(SelectiveBeamSides.Both, draft.Cell(0, 1, 1).BeamSides); // nothing was applied
         }
 
+        // ------------------------------------------------------------------ «Ninguno» in the list of each side
+
+        private static (string Front, string Back, SelectiveBeamSides Sides) Of(SelectiveDraftEditor editor, int front, int level)
+            => editor.Cell(0, front, level) is { } cell ? (cell.BeamId, cell.BackBeamId, cell.BeamSides) : default;
+
+        [Fact]
+        public void None_BehindAndInFront_LeavesTheOtherSideAsItWas()
+        {
+            var editor = SelectiveDraftEditor.CreateNew(Catalog);
+            var cell = new[] { new SelectiveMatrixPosition(0, 1) };
+            Assert.False(editor.SetBackBeam(cell, Back).Refused);
+
+            // Behind: only the front one; its own back one goes away, so it does not limit the peralte, and «Igual que el delantero» gives both.
+            Assert.False(editor.RemoveBackBeam(cell).Refused);
+            Assert.Equal((Front, (string)null, SelectiveBeamSides.Front), Of(editor, 0, 1));
+            Assert.False(editor.SetBackBeam(cell, null).Refused);
+            Assert.Equal((Front, (string)null, SelectiveBeamSides.Both), Of(editor, 0, 1));
+            Assert.False(editor.RemoveBackBeam(cell).Refused);
+            Assert.False(editor.SetBackBeam(cell, Back).Refused);
+            Assert.Equal((Front, Back, SelectiveBeamSides.Both), Of(editor, 0, 1));
+
+            // In front: only the back one, which is now the larguero of the level; the drawing has the same piece behind.
+            Assert.False(editor.RemoveFrontBeam(cell).Refused);
+            Assert.Equal((Back, (string)null, SelectiveBeamSides.Back), Of(editor, 0, 1));
+            editor.Recompose();
+            var level = editor.ResolveCopy().Bays[0].Levels.First();
+            Assert.Equal((false, true, Back), (level.HasFrontBeam, level.HasBackBeam, level.BackBeamOrFront));
+
+            // A front one again: the back one stays the one its list showed.
+            Assert.False(editor.SetFrontBeam(cell, Front).Refused);
+            Assert.Equal((Front, Back, SelectiveBeamSides.Both), Of(editor, 0, 1));
+            Assert.Equal((Front, (string)null, SelectiveBeamSides.Both), Of(editor, 1, 1)); // the other cells, untouched
+        }
+
+        [Fact]
+        public void None_TheSameLargueroBehindIsKeptWhenTheFrontOneComesBackWithAnother()
+        {
+            var editor = SelectiveDraftEditor.CreateNew(Catalog);
+            var cell = new[] { new SelectiveMatrixPosition(0, 1) };
+            Assert.False(editor.RemoveFrontBeam(cell).Refused);
+            Assert.Equal((Front, (string)null, SelectiveBeamSides.Back), Of(editor, 0, 1));
+            Assert.False(editor.SetFrontBeam(cell, Back).Refused);
+            Assert.Equal((Back, Front, SelectiveBeamSides.Both), Of(editor, 0, 1));
+            Assert.False(editor.RemoveFrontBeam(cell).Refused);
+            Assert.False(editor.SetFrontBeam(cell, Front).Refused); // the one that is behind: «Igual que el delantero»
+            Assert.Equal((Front, (string)null, SelectiveBeamSides.Both), Of(editor, 0, 1));
+        }
+
+        [Fact]
+        public void None_OnBothSides_IsRefused_AndNothingIsApplied()
+        {
+            var editor = SelectiveDraftEditor.CreateNew(Catalog);
+            var first = new SelectiveMatrixPosition(0, 1);
+            var second = new SelectiveMatrixPosition(1, 1);
+            Assert.False(editor.RemoveBackBeam(new[] { first }).Refused);
+            Assert.Equal(SelectiveDraftEditor.NoBeamAtAllText, editor.RemoveFrontBeam(new[] { second, first }).Error);
+            Assert.Equal(SelectiveBeamSides.Front, editor.Cell(0, 0, 1).BeamSides);
+            Assert.Equal(SelectiveBeamSides.Both, editor.Cell(0, 1, 1).BeamSides);
+
+            Assert.False(editor.RemoveFrontBeam(new[] { second }).Refused);
+            Assert.Equal(SelectiveDraftEditor.NoBeamAtAllText, editor.RemoveBackBeam(new[] { second }).Error);
+            Assert.Equal(SelectiveBeamSides.Back, editor.Cell(0, 1, 1).BeamSides);
+        }
+
+        [Fact]
+        public void None_InFront_TheLargueroBehindIsChosenAloneWithItsPeralte()
+        {
+            // With both, a tube does not go behind a larguero of 4 in; alone it is the larguero of the level and takes its own peralte.
+            const string tube = "LARGUERO_TUBO_1_9_3_REMACHES";
+            var editor = SelectiveDraftEditor.CreateNew(Catalog);
+            var cell = new[] { new SelectiveMatrixPosition(0, 1) };
+            Assert.True(editor.SetBackBeam(cell, tube).Refused);
+            Assert.False(editor.RemoveFrontBeam(cell).Refused);
+            var edit = editor.SetBackBeam(cell, tube);
+            Assert.False(edit.Refused, edit.Error);
+            Assert.Equal((tube, (string)null, SelectiveBeamSides.Back), Of(editor, 0, 1));
+            Assert.Equal(1.9, editor.Cell(0, 0, 1).BeamPeralte, 3);
+
+            // A front one that does not hold with the one behind is refused, as with both.
+            Assert.True(editor.SetFrontBeam(cell, Front).Refused);
+            Assert.Equal((tube, (string)null, SelectiveBeamSides.Back), Of(editor, 0, 1));
+        }
+
+        [Fact]
+        public void None_IsNotWrittenOnN1OnTheFloor_NorWhereAVariableGoverns()
+        {
+            var editor = SelectiveDraftEditor.CreateNew(Catalog);
+            var floor = new SelectiveMatrixPosition(0, 0);
+            var n2 = new SelectiveMatrixPosition(0, 1);
+            Assert.Equal(SelectiveDraftEditor.NoLargueroText, editor.RemoveFrontBeam(new[] { floor }).Error);
+            Assert.Equal(SelectiveDraftEditor.NoLargueroText, editor.RemoveBackBeam(new[] { floor }).Error);
+            Assert.False(editor.RemoveBackBeam(new[] { floor, n2 }).Refused);
+            Assert.Equal((SelectiveBeamSides.Both, SelectiveBeamSides.Front), (editor.Cell(0, 0, 0).BeamSides, editor.Cell(0, 0, 1).BeamSides));
+
+            var linked = SelectiveDraftEditor.CreateNew(LinkedPropertyContractCases.Catalog);
+            Assert.True(linked.Recompose(), linked.LastError);
+            var token = SelectivePlace.Cell(0, 0, 1).Of(SelectiveChoiceProperties.BeamSides);
+            Assert.Null(linked.SetLinkedSource(new[] { token }, LinkedPropertyEditState.Reference(ChoiceCodes.Of("Front"), VariableId.Parse(H)), ChoiceCodes.Of("Front")).Error);
+            var governed = SelectiveDraftEditor.BeamSidesLinkedText(1);
+            Assert.Equal(governed, linked.RemoveFrontBeam(new[] { n2 }).Error);
+            Assert.Equal(governed, linked.SetBackBeam(new[] { n2 }, null).Error); // it would give the back one back
+            Assert.Null(linked.RemoveBackBeam(new[] { n2 }).Error); // it already has none there
+            Assert.Null(linked.SetFrontBeam(new[] { n2 }, Back).Error); // the larguero is not the side
+            Assert.Equal(SelectiveBeamSides.Front, linked.Cell(0, 0, 1).BeamSides);
+        }
+
+        [Fact]
+        public void None_TheListOfTheWholeRackChangesTheLargueroAndKeepsTheSides()
+        {
+            var editor = SelectiveDraftEditor.CreateNew(Catalog);
+            var cell = new[] { new SelectiveMatrixPosition(0, 1) };
+            Assert.False(editor.RemoveFrontBeam(cell).Refused);
+            Assert.False(editor.SetBeam(new[] { new SelectiveMatrixPosition(0, 1), new SelectiveMatrixPosition(1, 1) }, Back).Refused);
+            Assert.Equal((Back, (string)null, SelectiveBeamSides.Back), Of(editor, 0, 1));
+            Assert.Equal((Back, (string)null, SelectiveBeamSides.Both), Of(editor, 1, 1));
+        }
+
         // ------------------------------------------------------------------ the independent review
 
         private static SelectiveDraftEditor EditorWithTopeAndParrilla(RackCatalog catalog)

@@ -11,8 +11,9 @@ using static RackCad.UI.Tests.SelectiveWindowFixtures;
 namespace RackCad.UI.Tests
 {
     /// <summary>
-    /// I-78: under the list «Lados del larguero» of the cells, the field of its variable (ADR-0068: «Variable…» in the list). While the variable
-    /// governs it, the list shows «Variable…» and what it gives, and a cell on the floor has no such field. Generic sample racks, no data of a client.
+    /// I-78: by hand a side goes away with «Ninguno» in its list; «Lados del larguero» is there only when the drawing has a variable of it, with its
+    /// field under it (ADR-0068: «Variable…» in the list). While the variable governs it, the list shows «Variable…» and what it gives, and a cell
+    /// on the floor has no such list. Generic sample racks, no data of a client.
     /// </summary>
     public sealed class SelectiveBeamSidesLinksTests
     {
@@ -51,8 +52,30 @@ namespace RackCad.UI.Tests
             Assert.Equal((false, ListVariable.Value, "Front"), (list.IsReadOnly, list.SelectedValue, list.ValueInForce));
             Assert.True(editor.Draft.SnapshotForWrite()!.LinkedPropertyFinalStates[SelectivePlace.Cell(0, 1, 1).Of(SelectiveChoiceProperties.BeamSides)].IsReference);
 
-            // In the group of the larguero, under its list.
+            // In the group of the larguero, under its list; the list behind says what the variable gives, and does not write over it.
             Assert.Same(link, Choice(editor.BeamFields, "cBeamSides").Variable);
+            var back = Choice(editor.BeamFields, "cBackBeam");
+            Assert.Equal(SelectiveEditorViewModel.NoBeamValue, back.SelectedValue);
+            back.SelectedValue = "=";
+            Assert.Equal(SelectiveDraftEditor.BeamSidesLinkedText(1), back.Error);
+            Assert.Equal((SelectiveEditorViewModel.NoBeamValue, SelectiveBeamSides.Front), (back.SelectedValue, editor.Draft.Design!.Bays[1].Levels[1].BeamSides));
+        }
+
+        [Fact]
+        public void WithNoVariableOfItTheListOfTheSidesIsNotThere()
+        {
+            var editor = Linkable(Structure(), Variables(Length(VarA, "A", 3.0)));
+            editor.ClickCell(1, 1, control: false, shift: false);
+            Assert.DoesNotContain(editor.CellFields.OfType<SelectiveChoiceItem>(), field => field.Key == "cBeamSides");
+            Assert.NotNull(Choice(editor.CellFields, "cBackBeam").Variable);
+
+            // A side with «Ninguno» has no larguero for a variable to choose; the other one keeps its field.
+            Choice(editor.CellFields, "cBackBeam").SelectedValue = SelectiveEditorViewModel.NoBeamValue;
+            Assert.Equal(SelectiveBeamSides.Front, editor.Draft.Design!.Bays[1].Levels[1].BeamSides);
+            Assert.Null(Choice(editor.CellFields, "cBackBeam").Variable);
+            Assert.NotNull(Choice(editor.CellFields, "cBeam").Variable);
+            Choice(editor.CellFields, "cBackBeam").SelectedValue = "=";
+            Assert.NotNull(Choice(editor.CellFields, "cBackBeam").Variable);
         }
 
         [Fact]
@@ -60,8 +83,8 @@ namespace RackCad.UI.Tests
         {
             var editor = Linkable(Structure(), Register());
             editor.ClickCell(1, 0, control: false, shift: false); // F2 · N1, on the floor
-            Assert.Null(Choice(editor.CellFields, "cBeamSides").Variable);
-            Assert.False(Choice(editor.CellFields, "cBeamSides").IsEnabled);
+            Assert.DoesNotContain(editor.CellFields.OfType<SelectiveChoiceItem>(), field => field.Key == "cBeamSides");
+            Assert.False(Choice(editor.CellFields, "cBackBeam").IsEnabled);
         }
     }
 }
