@@ -428,7 +428,19 @@ namespace RackCad.UI.VentanaRackCad
         public void RemoveLevel(int index)
         {
             if (!CanEdit || !IsFrente || LevelsAreGoverned || Selected.Levels.Count <= 1 || index < 0 || index >= Selected.Levels.Count) return;
+
+            // The levels above go down one: what was written and not confirmed in their cells, and in «Todos», would stay in another level. It goes,
+            // and the page says it (review of the Lote 24, 2).
+            _links?.DropWhere(key => ShiftsWith(key, index));
             ChangeOrSay(_ => Editor.RemoveLevel(index));
+        }
+
+        // A cell of «Todos» («*»), or of a level at or above the one that leaves («front2»); not «levels», «floorBeam» nor «floorBeamRise».
+        private static bool ShiftsWith(string key, int index)
+        {
+            if (key.EndsWith("*", StringComparison.Ordinal)) return true;
+            var digits = key.Length - key.Reverse().TakeWhile(char.IsDigit).Count();
+            return digits < key.Length && int.TryParse(key.Substring(digits), NumberStyles.Integer, CultureInfo.InvariantCulture, out var level) && level >= index;
         }
 
         // The one write of a draft: a copy with the change; a template that is again as in the drawing has no draft. Why, when it was not done: what

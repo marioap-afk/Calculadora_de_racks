@@ -31,7 +31,7 @@
 1. **Una sola tabla.** Se quita la sección «Variables y fórmulas».
 2. **Números.** Frente, Alto, Tarimas, Largo y Claro aceptan en su casilla un número, o «=» y una variable o una fórmula, como en un rack. Un texto que la
    casilla no acepta se queda escrito, con su motivo debajo, y detiene «Guardar» hasta que se corrige o se deshace con Esc, como en cualquier campo con
-   variable.
+   variable. Sin las variables del dibujo (§8), la caja de siempre lo rechaza y conserva su valor, como antes.
 3. **Listas.** Larguero, Trasero, Peralte, Parrilla y Tope traen «Variable…» al final (ADR-0068). El campo de la variable aparece en la línea de debajo.
 4. **La línea de debajo de cada renglón** dice, por columna, lo que gobierna la casilla: su fórmula, «En vigor: …» y «Desvincular»; el campo de una lista
    que sigue o pide una variable; los avisos; y por qué no se tomó un valor.
@@ -40,7 +40,8 @@
      lo dice la de «Todos».
    - Si difieren, la casilla de «Todos» dice «varía», y cada nivel enseña lo suyo.
    - Una casilla de un nivel cambia solo ese nivel.
-   - Parrilla y Tope de «Todos» son de los niveles con larguero: el N1 de un frente sin larguero a piso no tiene.
+   - Parrilla y Tope de «Todos» enseñan lo que tienen los niveles con larguero, y escriben en todos los niveles, también en el N1 de un frente sin
+     larguero a piso, como escribía la sección. Si después se pone el larguero a piso, el N1 ya lo tiene.
    - Peralte de «Todos» ofrece los peraltes que admiten los largueros de todos los niveles.
 6. **Arriba de la tabla,** en una plantilla de frente: «Niveles» y «Elevación del larguero a piso» aceptan «=», y «Larguero a piso» tiene su botón
    «Variable…» (ADR-0068 §6).

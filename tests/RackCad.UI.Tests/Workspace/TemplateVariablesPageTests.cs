@@ -260,6 +260,25 @@ namespace RackCad.UI.Tests
             Assert.Equal("template.level.palletFront@2", Links(drawing));
         }
 
+        // Review of the Lote 24, 2: what was written and not confirmed in the row of a level that leaves, or of one above it, does not stay in the level
+        // that comes down to its place.
+        [Fact]
+        public void ALevelThatLeavesTakesWhatWasWrittenInTheRowsThatMove_AndSaysIt()
+        {
+            var drawing = OpenFrente();
+            Field(drawing, "front", level: 1).Type("=ALTO");
+            Field(drawing, "front", level: 2).Type("=ALTO - 1");
+            Assert.False(drawing.Systems.CanUpdate);
+
+            drawing.Systems.RemoveLevel(1);
+
+            Assert.Equal(new[] { "N2", "N1" }, drawing.Systems.LevelRows.Select(row => row.Label));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("42", false), (row.Frente, row.FrenteCell.Linked!.IsPending)));
+            Assert.Contains("«Frente de tarima de N2»", drawing.Page.Message);
+            Assert.Contains("«Frente de tarima de N3»", drawing.Page.Message);
+            Assert.True(drawing.Systems.CanUpdate, drawing.Systems.UpdateBlockedText);
+        }
+
         [Fact]
         public void AListOfALevelThatDiffersMakesTodosSayItVaries_AndTodosMakesThemTheSameAgain()
         {
@@ -689,6 +708,24 @@ namespace RackCad.UI.Tests
             Golden(three, "tope", null, "=SI");
             Row(three, 0).Count = "4";
             Saved(three);
+
+            // 4. A frente without larguero a piso: the parrilla of all its levels, also N1, which rests on the floor; a larguero and a tope by hand.
+            var floor = Frente();
+            floor.FloorBeam = false;
+            var four = new Drawing(Register(), floor);
+            four.Page.OpenSystem(FrenteId);
+            Golden(four, "parrilla", null, "=SI");
+            Row(four, 1).Beam.SelectedValue = Beam(2).ToUpperInvariant();
+            Row(four, 2).Tope.SelectedValue = "SIN";
+            Saved(four);
+
+            // 5. Without the variables of the drawing: the boxes and the lists of always.
+            var five = new Drawing(ProjectVariablesReadResult.Unreadable("El registro de variables está dañado."), Frente());
+            five.Page.OpenSystem(FrenteId);
+            Row(five, 0).Alto = "47";
+            Row(five, 2).Count = "1";
+            Row(five, 1).Parrilla.SelectedValue = "CON";
+            Saved(five);
             return lines;
         }
 

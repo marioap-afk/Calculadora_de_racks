@@ -172,7 +172,7 @@ namespace RackCad.UI.VentanaRackCad
             var beams = (catalog.BeamProfiles ?? Enumerable.Empty<BeamProfileCatalogEntry>()).Where(b => !string.IsNullOrWhiteSpace(b?.Id)).Select(b => b.Id.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var every = Enumerable.Range(0, template.Levels.Count).ToList();
-            var withBeam = every.Where(index => !OnTheFloor(template, index)).ToList(); // the ones that can carry a parrilla and a tope
+            var withBeam = every.Where(index => !OnTheFloor(template, index)).ToList(); // the ones that show a parrilla and a tope
             var hasAll = every.Count > 1;
 
             // What «Todos» gives to every level of a column: the same value, and the same variable or none.
@@ -186,7 +186,9 @@ namespace RackCad.UI.VentanaRackCad
             same["parrilla"] = Same(SystemTemplateLinkedProperties.Parrilla, withBeam, index => SafetyKey(SelectiveSystemTemplates.SafetyAt(template, index).Parrilla));
             same["tope"] = Same(SystemTemplateLinkedProperties.Tope, withBeam, index => SafetyKey(SelectiveSystemTemplates.SafetyAt(template, index).Tope));
 
-            SystemLevelRow Row(IReadOnlyList<int> levels, IReadOnlyList<int> safety, bool all)
+            // The parrilla and the tope a row shows are of its levels with a larguero; the ones it writes, of «Todos», are of all its levels, also N1 of
+            // a frente with no larguero a piso, as «Todos los niveles» of the section there was wrote them (review of the Lote 24, 1).
+            SystemLevelRow Row(IReadOnlyList<int> levels, IReadOnlyList<int> safety, IReadOnlyList<int> written, bool all)
             {
                 bool Varies(string key) => all && !same[key];
                 bool Muted(string key) => !all && same[key];
@@ -202,13 +204,17 @@ namespace RackCad.UI.VentanaRackCad
                     PeralteCell(levels, all, catalog, Varies("peralte"), Muted("peralte")),
                     NumberCell(Length, levels, all, Varies("length"), Muted("length")),
                     NumberCell(Clear, levels, all, Varies("clear"), Muted("clear")),
-                    SafetyCell("parrilla", "Parrilla", true, SystemTemplateLinkedProperties.Parrilla, levels, safety, all, Varies("parrilla"), SafetyMuted("parrilla")),
-                    SafetyCell("tope", "Tope", false, SystemTemplateLinkedProperties.Tope, levels, safety, all, Varies("tope"), SafetyMuted("tope")));
+                    SafetyCell("parrilla", "Parrilla", true, SystemTemplateLinkedProperties.Parrilla, levels, safety, written, all, Varies("parrilla"), SafetyMuted("parrilla")),
+                    SafetyCell("tope", "Tope", false, SystemTemplateLinkedProperties.Tope, levels, safety, written, all, Varies("tope"), SafetyMuted("tope")));
             }
 
-            var rows = every.Select(index => Row(new[] { index }, withBeam.Contains(index) ? new[] { index } : Array.Empty<int>(), all: false)).ToList();
+            var rows = every.Select(index =>
+            {
+                var safety = withBeam.Contains(index) ? new[] { index } : Array.Empty<int>();
+                return Row(new[] { index }, safety, safety, all: false);
+            }).ToList();
             rows.Reverse(); // the top level first, as the matrix of the rack
-            return (hasAll ? Row(every, withBeam, all: true) : null, rows);
+            return (hasAll ? Row(every, withBeam, every, all: true) : null, rows);
         }
 
         // The levels of a column are the same: one value, and either no variable or the same one in all of them.
@@ -316,7 +322,7 @@ namespace RackCad.UI.VentanaRackCad
             var common = Common(levels.Select(index => BeamKey(template.Levels[index])));
             var options = beams.Select(b => new SelectiveChoiceOption(b.ToUpperInvariant(), b)).ToList();
             var id = common == null ? null : template.Levels[levels[0]].BeamId.Trim();
-            if (id != null && !beams.Any(b => string.Equals(b, id, StringComparison.OrdinalIgnoreCase)))
+            if (!string.IsNullOrWhiteSpace(id) && !beams.Any(b => string.Equals(b, id, StringComparison.OrdinalIgnoreCase)))
                 options.Insert(0, new SelectiveChoiceOption(common, id + " (no está en el catálogo)"));
             var list = new SelectiveChoiceItem(KeyOf("beam", levels, all), "Larguero de " + Of(levels, all), options, common, string.Empty,
                 key => SetBeams(levels, beams.FirstOrDefault(b => string.Equals(b, key, StringComparison.OrdinalIgnoreCase)) ?? key), !CanEdit);
@@ -348,9 +354,10 @@ namespace RackCad.UI.VentanaRackCad
             return ListCell("Peralte", list, SystemTemplateLinkedProperties.BeamPeralte, levels, all, varies, muted, unit: "in");
         }
 
-        // «Cada rack», «Con», «Sin»; a level with no larguero shows «Sin larguero» and is not chosen. «Todos» is of the levels that have one.
-        private TemplateCellItem SafetyCell(string key, string column, bool parrilla, PropertyId measure, IReadOnlyList<int> levels, IReadOnlyList<int> safety, bool all,
-            bool varies, bool muted)
+        // «Cada rack», «Con», «Sin»; a level with no larguero shows «Sin larguero» and is not chosen. «Todos» shows what its levels with a larguero
+        // have, and writes in all of them (<paramref name="written"/>).
+        private TemplateCellItem SafetyCell(string key, string column, bool parrilla, PropertyId measure, IReadOnlyList<int> levels, IReadOnlyList<int> safety,
+            IReadOnlyList<int> written, bool all, bool varies, bool muted)
         {
             var template = Selected;
             var label = column + " de " + Of(levels, all);
@@ -368,8 +375,8 @@ namespace RackCad.UI.VentanaRackCad
                 new SelectiveChoiceOption(SafetyWithout, "Sin"),
             };
             var says = safety.Select(index => SelectiveSystemTemplates.SafetyAt(template, index)).Select(at => SafetyKey(parrilla ? at.Parrilla : at.Tope));
-            var list = new SelectiveChoiceItem(KeyOf(key, levels, all), label, options, Common(says), string.Empty, value => SetSafeties(safety, parrilla, value), !CanEdit);
-            return ListCell(column, list, measure, safety, all, varies, muted);
+            var list = new SelectiveChoiceItem(KeyOf(key, levels, all), label, options, Common(says), string.Empty, value => SetSafeties(written, parrilla, value), !CanEdit);
+            return ListCell(column, list, measure, written, all, varies, muted);
         }
 
         private static string SafetyKey(bool? value) => value == true ? SafetyWith : value == false ? SafetyWithout : SafetyOfRack;

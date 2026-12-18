@@ -26,7 +26,7 @@ freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
 ov_assignment_ref: docs/initiatives/I-74-L24-variables-en-la-tabla-de-plantillas.md §7
-decision_refs: [docs/automation/decisions/I-74-L24.md, docs/automation/decisions/I-74-L15.md]
+decision_refs: [docs/automation/decisions/I-74-L24.md, docs/automation/decisions/I-74-L15.md, docs/adr/0070-variables-en-la-tabla-de-las-plantillas.md]
 evidence_ref: docs/initiatives/I-74-L24-variables-en-la-tabla-de-plantillas.md §8
 automation_state_path:
 requires_ci: true
@@ -43,7 +43,7 @@ automation:
 # I-74-L24 — Las variables de una plantilla, dentro de su tabla (ID22) — Lote 24
 
 Proceso corto (CD-L03-05): **este es el único documento del lote**, con pruebas automáticas, una sola revisión al final y la validación del
-Owner. Decisiones: [decisiones](../automation/decisions/I-74-L24.md).
+Owner. Decisiones: [decisiones](../automation/decisions/I-74-L24.md). Forma: [ADR-0070](../adr/0070-variables-en-la-tabla-de-las-plantillas.md).
 
 ## 1. Objetivo
 
@@ -70,8 +70,8 @@ la misma plantilla, una con variables y otra sin ellas».
 
 ## 4. Puntos que toca
 
-Solo `RackCad.UI`: la página «Plantillas de dibujo» (`TemplatesPageView`, `SystemTemplatesViewModel`) y, si hace falta, el control del campo vinculable.
-Ni `Application`, ni el Plugin, ni lo guardado.
+Solo `RackCad.UI`: la página «Plantillas de dibujo» (`TemplatesPageView`, `SystemTemplatesViewModel` y su parte nueva `.Table.cs`, `TemplateCellItem`) y
+dos ajustes de pantalla del control del campo vinculable (`IsBoxOnly`, `IsMuted`). Ni `Application`, ni el Plugin, ni lo guardado.
 
 ## 5. Coordinación
 
