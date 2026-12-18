@@ -397,6 +397,31 @@ namespace RackCad.Tests
             Assert.Empty(changed.RedrawnRackIds);
         }
 
+        /// <summary>
+        /// I-77-L03 (ADR-0069): la partida personalizada se lee en cada vista y se guarda con su descripción; dos vistas con la misma tienen un
+        /// BOM, y con otra descripción no.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(Kinds))]
+        public void ViewsWithACustomItemAreReadAndCompared(string kind)
+        {
+            BomItemDocument Custom(string description)
+            {
+                var item = Item(kind, "=2");
+                (item.PieceId, item.Description) = (null, description);
+                return item;
+            }
+
+            var (one, other) = (Json(kind, Custom("Tope especial")), Json(kind, Custom("Tope especial B")));
+            Assert.Contains("\"Description\": \"Tope especial\"", one);
+            Assert.DoesNotContain("IsCustom", one);
+            var catalogued = Json(kind, Item(kind, "=2"));
+            Assert.DoesNotContain("Description", catalogued.Substring(catalogued.IndexOf("\"BomItems\"", StringComparison.Ordinal))); // una del catálogo, como antes
+            var resolved = BomAuthoredAuthority.Resolve(RackA, Views(kind, one, one));
+            Assert.True(resolved.IsSuccess, resolved.Error);
+            Assert.Equal(BomAuthorityOutcome.DivergentSiblings, BomAuthoredAuthority.Resolve(RackA, Views(kind, one, other)).Outcome);
+        }
+
         /// <summary>Dos vistas con partidas distintas no tienen un BOM: no se elige una.</summary>
         [Theory]
         [MemberData(nameof(Kinds))]

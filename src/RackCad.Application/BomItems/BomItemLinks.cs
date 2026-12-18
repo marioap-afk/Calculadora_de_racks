@@ -40,7 +40,7 @@ namespace RackCad.Application.BomItems
                         uses.Add((entry.RackId, entry.Authored != null ? entry.Authored.Name : entry.RackName, new List<string>()));
                     }
 
-                    var name = BomPieces.Find(pieces, item.PieceId)?.Label ?? (string.IsNullOrWhiteSpace(item.PieceId) ? "sin pieza" : item.PieceId.Trim());
+                    var name = RackBomItems.PieceOf(item, pieces)?.Label ?? RackBomItems.NameOf(item);
                     if (!uses[at].Pieces.Contains(name, StringComparer.Ordinal)) uses[at].Pieces.Add(name);
                 }
             }

@@ -244,6 +244,89 @@ namespace RackCad.UI.Tests
             Assert.Equal(Spacer.Id, Assert.Single(Of<ComboBox>(view)).SelectedValue);
         });
 
+        // ------------------------------------------------------------------ the custom piece (I-77-L03, ADR-0069)
+
+        /// <summary>
+        /// The list of pieces starts with the custom one: chosen, its description is asked for and the box takes the focus; written, the item
+        /// has the description and no piece; opened again, it says the same and changes nothing.
+        /// </summary>
+        [Fact]
+        public void ACustomPieceIsWrittenWithItsDescription()
+        {
+            var editor = Editor();
+            var tab = editor.ItemsTab;
+            Assert.Same(BomPieces.CustomOption, tab.Pieces[0]);
+            Assert.Equal("Personalizada · escribe la descripción…", tab.Pieces[0].Shown);
+            tab.AddItem();
+            var row = tab.Items.Last();
+            Assert.False(row.IsCustom);
+            row.PieceId = BomPieces.CustomId;
+            Assert.Equal((true, true, false), (row.IsCustom, row.TakeFocusAsked(), row.TakeFocusAsked()));
+            Assert.Equal("Escribe la descripción de la pieza.", row.PieceError);
+
+            row.Description = "  Tope  especial ";
+            row.Formula = "=Rack.Frentes";
+            tab.CommitItems();
+            Assert.Equal((string.Empty, "2"), (row.PieceError, row.Quantity));
+            Assert.True(editor.CanUpdate, editor.UpdateBlockedText);
+            var item = Assert.Single(editor.ItemsWrite()!.Items);
+            Assert.Equal(((string?)null, "Tope especial", true), (item.PieceId, item.Description, item.IsCustom));
+
+            var opened = Editor(item);
+            var again = Assert.Single(opened.ItemsTab.Items);
+            Assert.Equal((BomPieces.CustomId, "Tope especial", false), (again.PieceId, again.Description, opened.IsDirty));
+            Assert.False(again.TakeFocusAsked()); // opening it asks for nothing
+
+            // Another piece makes it one of the catalogue; the description stays in its box, and coming back keeps it.
+            again.PieceId = Spacer.Id;
+            var catalogued = Assert.Single(opened.ItemsWrite()!.Items);
+            Assert.Equal((Spacer.Id, (string?)null), (catalogued.PieceId, catalogued.Description));
+            again.PieceId = BomPieces.CustomId;
+            Assert.False(again.TakeFocusAsked()); // it has its description already
+            Assert.False(opened.IsDirty);
+        }
+
+        /// <summary>A copy of the draft takes a custom piece that is still without its description as it is.</summary>
+        [Fact]
+        public void ACopyKeepsACustomPieceWithoutItsDescription()
+        {
+            var rig = new DraftRig();
+            var editor = rig.New();
+            editor.ItemsTab.AddItem();
+            editor.ItemsTab.Items[0].PieceId = BomPieces.CustomId;
+            editor.ItemsTab.Items[0].Formula = "=2";
+            editor.ItemsTab.CommitItems();
+            var copy = rig.Duplicate(rig.Window.Drafts.Last(), Holguras());
+            var row = Assert.Single(copy.ItemsTab.Items);
+            Assert.Equal((BomPieces.CustomId, string.Empty, "Escribe la descripción de la pieza."), (row.PieceId, row.Description, row.PieceError));
+            Assert.True(copy.ItemsTab.HasProblems);
+        }
+
+        /// <summary>The box of the description is shown only under a custom piece.</summary>
+        [Fact]
+        public void TheViewShowsTheDescriptionOnlyUnderACustomPiece() => StaTestRunner.Run(() =>
+        {
+            var editor = Editor();
+            Add(editor, "=1");
+            Add(editor, "=Rack.Frentes", BomPieces.CustomId);
+            editor.ItemsTab.Items[1].Description = "Tope especial";
+            editor.ItemsTab.CommitItems();
+            var view = new RackBomItemsTabView { DataContext = editor.ItemsTab };
+            view.Measure(new Size(700, 1200));
+            view.Arrange(new Rect(0, 0, 700, 1200));
+            view.UpdateLayout();
+            Assert.Equal(new object[] { Spacer.Id, BomPieces.CustomId }, Of<ComboBox>(view).Select(list => list.SelectedValue));
+            Visibility Shown(int number)
+                => ((FrameworkElement)Of<TextBox>(view).Single(box => System.Windows.Automation.AutomationProperties.GetName(box) == "Descripción de la partida " + number).Parent).Visibility;
+            Assert.Equal((Visibility.Collapsed, Visibility.Visible), (Shown(1), Shown(2)));
+            Assert.Contains(Of<TextBox>(view), box => box.Text == "Tope especial");
+            Assert.False(editor.ItemsTab.HasProblems);
+
+            editor.ItemsTab.Items[0].PieceId = BomPieces.CustomId;
+            view.UpdateLayout();
+            Assert.Equal(Visibility.Visible, Shown(1));
+        });
+
         private static IEnumerable<T> Of<T>(DependencyObject root) where T : DependencyObject
         {
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)

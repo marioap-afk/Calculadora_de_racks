@@ -62,7 +62,7 @@ namespace RackCad.Application.BomItems
             var components = drawn.Components.ToList();
             foreach (var item in items)
             {
-                var piece = BomPieces.Find(pieces, item.PieceId);
+                var piece = PieceOf(item, pieces);
                 var count = context.Count(item.Quantity);
                 var error = PieceProblem(item, piece) ?? count.Error;
                 if (error != null) problems.Add("la partida «" + (piece?.Label ?? NameOf(item)) + "»: " + char.ToLowerInvariant(error[0]) + error.Substring(1));
@@ -73,14 +73,27 @@ namespace RackCad.Application.BomItems
             return problem == null ? new BillOfMaterials(components) : null;
         }
 
-        /// <summary>Why the piece or the length of an item cannot be counted, or null.</summary>
-        public static string PieceProblem(BomItemDocument item, BomPiece piece)
-            => string.IsNullOrWhiteSpace(item.PieceId) ? "Falta elegir la pieza."
-                : piece == null ? "La pieza «" + item.PieceId.Trim() + "» no está en el catálogo."
-                : item.Length is double length && !(length > 0.0 && length < 1e6) ? "Su longitud debe ser un número mayor que cero, o vacía."
-                : null;
+        /// <summary>The piece an item counts: the one of the catalogue, or that of its description (ADR-0069); null when it has none.</summary>
+        public static BomPiece PieceOf(BomItemDocument item, IReadOnlyList<BomPiece> pieces)
+            => item == null ? null : item.IsCustom ? BomPieces.CustomOf(item.Description) : BomPieces.Find(pieces, item.PieceId);
 
-        private static string NameOf(BomItemDocument item) => string.IsNullOrWhiteSpace(item.PieceId) ? "sin pieza" : item.PieceId.Trim();
+        /// <summary>
+        /// Why the piece or the length of an item cannot be counted, or null. Of a custom item only its description is asked for (ADR-0069 §2);
+        /// <paramref name="piece"/> is not read.
+        /// </summary>
+        public static string PieceProblem(BomItemDocument item, BomPiece piece)
+            => item.IsCustom ? (BomItemDocument.Clean(item.Description).Length == 0 ? "Falta escribir la descripción de la pieza personalizada." : LengthProblem(item))
+                : string.IsNullOrWhiteSpace(item.PieceId) ? "Falta elegir la pieza."
+                : piece == null ? "La pieza «" + item.PieceId.Trim() + "» no está en el catálogo."
+                : LengthProblem(item);
+
+        private static string LengthProblem(BomItemDocument item)
+            => item.Length is double length && !(length > 0.0 && length < 1e6) ? "Su longitud debe ser un número mayor que cero, o vacía." : null;
+
+        /// <summary>How a message names an item: its description, when it is custom, or the id of its piece.</summary>
+        public static string NameOf(BomItemDocument item)
+            => item.IsCustom ? (BomItemDocument.Clean(item.Description) is { Length: > 0 } clean ? clean : "personalizada sin descripción")
+                : string.IsNullOrWhiteSpace(item.PieceId) ? "sin pieza" : item.PieceId.Trim();
 
         private static BomComponent ComponentOf(BomPiece piece, double length, int quantity) => new BomComponent
         {

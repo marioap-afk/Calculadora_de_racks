@@ -87,7 +87,8 @@ namespace RackCad.Application.Systems.Shared
             }
         }
 
-        // A calculated item of the BOM (I-77-L02, ADR-0063); its formula is judged when it is counted, not here.
+        // A calculated item of the BOM (I-77-L02, ADR-0063); its formula is judged when it is counted, not here. A custom one has its description
+        // (I-77-L03, ADR-0069).
         private static void BomItem(JsonElement node, string path)
         {
             foreach (var member in Members(node, path))
@@ -95,7 +96,7 @@ namespace RackCad.Application.Systems.Shared
                 var p = path + "." + member.Name;
                 switch (member.Name.ToUpperInvariant())
                 {
-                    case "ID": case "PIECEID": case "FORMULA": String(member.Value, p); break;
+                    case "ID": case "PIECEID": case "FORMULA": case "DESCRIPTION": String(member.Value, p); break;
                     case "LENGTH": Nullable(member.Value, p, Number); break;
                     case "QUANTITY":
                         if (member.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null)) throw Invalid(p, "formula required");

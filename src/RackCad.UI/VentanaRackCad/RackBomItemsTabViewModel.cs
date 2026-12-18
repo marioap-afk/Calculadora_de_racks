@@ -15,10 +15,15 @@ namespace RackCad.UI.VentanaRackCad
     /// <summary>One measure of the rack a formula may use: how it is written, what it counts and what it is worth in the draft.</summary>
     public sealed record BomItemMeasure(string Written, string Meaning, string Value);
 
-    /// <summary>One calculated item of the BOM in the tab: its piece, its length, its formula, the quantity it gives now and what is wrong.</summary>
+    /// <summary>
+    /// One calculated item of the BOM in the tab: its piece, or the description of a custom one (ADR-0069), its length, its formula, the quantity
+    /// it gives now and what is wrong.
+    /// </summary>
     public sealed class BomItemRowItem : ObservableObject
     {
         private string _pieceId;
+        private string _description;
+        private bool _focusAsked;
         private string _length;
         private string _formula;
         private string _quantity = string.Empty;
@@ -33,6 +38,7 @@ namespace RackCad.UI.VentanaRackCad
             Id = row.Id;
             Kept = row.Kept;
             _pieceId = row.PieceId;
+            _description = row.Description ?? string.Empty;
             _length = row.Length;
             _formula = row.Formula;
         }
@@ -49,8 +55,28 @@ namespace RackCad.UI.VentanaRackCad
             get => _pieceId;
             set
             {
-                if (value != null && SetProperty(ref _pieceId, value)) Chosen?.Invoke(); // null: the list lost its option for a moment, nobody chose it
+                if (value == null || !SetProperty(ref _pieceId, value)) return; // null: the list lost its option for a moment, nobody chose it
+                _focusAsked = IsCustom && string.IsNullOrWhiteSpace(_description); // its description is what it needs now: the box takes the focus
+                OnPropertyChanged(nameof(IsCustom));
+                Chosen?.Invoke();
             }
+        }
+
+        /// <summary>The piece is a custom one (ADR-0069): its description is written under the list.</summary>
+        public bool IsCustom => BomPieces.IsCustomId(_pieceId);
+
+        /// <summary>The description of a custom piece; kept while another piece is chosen, so going back to it does not lose it.</summary>
+        public string Description { get => _description; set => SetProperty(ref _description, value ?? string.Empty); }
+
+        /// <summary>
+        /// Whether the box of the description was asked for, by choosing the custom piece while it had none; it is asked once, and the view gives
+        /// the focus only when the choice was made in the open list.
+        /// </summary>
+        internal bool TakeFocusAsked()
+        {
+            var asked = _focusAsked;
+            _focusAsked = false;
+            return asked;
         }
 
         public string Length { get => _length; set => SetProperty(ref _length, value ?? string.Empty); }
@@ -69,6 +95,8 @@ namespace RackCad.UI.VentanaRackCad
 
         public string PieceAutomationName => "Pieza de la partida " + Number;
 
+        public string DescriptionAutomationName => "Descripción de la partida " + Number;
+
         public string LengthAutomationName => "Longitud de la partida " + Number;
 
         public string FormulaAutomationName => "Fórmula de la cantidad de la partida " + Number;
@@ -77,7 +105,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private string Number => _position.ToString(CultureInfo.InvariantCulture);
 
-        internal BomItemDraftRow ToDraft() => new BomItemDraftRow(Id, _pieceId, _length, _formula, Kept);
+        internal BomItemDraftRow ToDraft() => new BomItemDraftRow(Id, _pieceId, _length, _formula, Kept, _description);
 
         internal void Show(BomItemDraftReading reading, int position)
         {
@@ -87,6 +115,7 @@ namespace RackCad.UI.VentanaRackCad
             FormulaError = reading.FormulaError ?? string.Empty;
             Notice = reading.Notice ?? string.Empty;
             if (!SetProperty(ref _position, position, nameof(PieceAutomationName))) return;
+            OnPropertyChanged(nameof(DescriptionAutomationName));
             OnPropertyChanged(nameof(LengthAutomationName));
             OnPropertyChanged(nameof(FormulaAutomationName));
             OnPropertyChanged(nameof(RemoveAutomationName));
@@ -122,7 +151,7 @@ namespace RackCad.UI.VentanaRackCad
             _isNewRack = isNewRack;
             _measure = measure;
             _catalogue = catalogue ?? Array.Empty<BomPiece>();
-            Pieces = _catalogue;
+            Pieces = Offered(_catalogue);
         }
 
         /// <summary>What the formulas of the items read now; null when the variables were not read.</summary>
@@ -143,7 +172,10 @@ namespace RackCad.UI.VentanaRackCad
 
         public ObservableCollection<BomItemRowItem> Items { get; } = new();
 
-        /// <summary>The pieces of the catalogue, and those of the items that it does not have, so no list goes blank.</summary>
+        /// <summary>
+        /// The option of a custom piece (ADR-0069), first, the pieces of the catalogue, and those of the items that it does not have, so no list
+        /// goes blank.
+        /// </summary>
         public IReadOnlyList<BomPiece> Pieces { get; private set; }
 
         public IReadOnlyList<BomItemMeasure> Measures { get; private set; } = Array.Empty<BomItemMeasure>();
@@ -161,8 +193,8 @@ namespace RackCad.UI.VentanaRackCad
         public string TabHeader => HasProblems ? "Partidas del BOM (con problemas)" : "Partidas del BOM";
 
         public string ItemsNote =>
-            "Piezas que el rack no dibuja y que su BOM cuenta: elige la pieza y escribe cuántas con una fórmula. La cantidad se calcula cada vez que se pide el BOM, "
-            + "siempre hacia arriba. Van al borrador del rack y se escriben con él.";
+            "Piezas que el rack no dibuja y que su BOM cuenta: elige la pieza y escribe cuántas con una fórmula. Una que no está en el catálogo es «Personalizada»: "
+            + "escribe su descripción. La cantidad se calcula cada vez que se pide el BOM, siempre hacia arriba. Van al borrador del rack y se escriben con él.";
 
         public string ItemsHelp
         {
@@ -305,11 +337,13 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OfferPieces(IEnumerable<string> ids)
         {
-            var unknown = ids.Select(id => id?.Trim()).Where(id => !string.IsNullOrEmpty(id) && BomPieces.Find(_catalogue, id) == null)
+            var unknown = ids.Select(id => id?.Trim()).Where(id => !string.IsNullOrEmpty(id) && !BomPieces.IsCustomId(id) && BomPieces.Find(_catalogue, id) == null)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Select(id => new BomPiece(id, "no está en el catálogo", id)).ToList();
-            Pieces = unknown.Count == 0 ? _catalogue : _catalogue.Concat(unknown).ToList();
+            Pieces = Offered(unknown.Count == 0 ? _catalogue : _catalogue.Concat(unknown).ToList());
             OnPropertyChanged(nameof(Pieces));
         }
+
+        private static IReadOnlyList<BomPiece> Offered(IReadOnlyList<BomPiece> pieces) => new[] { BomPieces.CustomOption }.Concat(pieces).ToList();
 
         private void Show(IReadOnlyList<BomItemDraftRow> rows)
         {

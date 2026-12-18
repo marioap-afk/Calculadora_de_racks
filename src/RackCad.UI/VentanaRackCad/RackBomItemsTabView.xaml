@@ -39,7 +39,14 @@
                             <TextBlock Text="Pieza" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                             <ComboBox ItemsSource="{Binding DataContext.Pieces, ElementName=Root}" DisplayMemberPath="Shown" SelectedValuePath="Id"
                                       SelectedValue="{Binding PieceId, Mode=TwoWay}" IsEnabled="{Binding DataContext.CanEditItems, ElementName=Root}"
-                                      AutomationProperties.Name="{Binding PieceAutomationName}" />
+                                      AutomationProperties.Name="{Binding PieceAutomationName}" DropDownClosed="OnPieceListClosed" />
+                            <StackPanel Margin="0,4,0,0" Visibility="{Binding IsCustom, Converter={StaticResource FlagToVisibility}}">
+                                <TextBlock Text="Descripción" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                           ToolTip="La pieza como sale en el BOM, por ejemplo «Protector especial de esquina». Va en la categoría «Personalizada»." />
+                                <TextBox Padding="4,3" MaxLength="250" Text="{Binding Description, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding DataContext.CanEditItems, ElementName=Root}" AutomationProperties.Name="{Binding DescriptionAutomationName}"
+                                         LostFocus="OnBoxLostFocus" KeyDown="OnBoxKeyDown" />
+                            </StackPanel>
                             <TextBlock Text="{Binding PieceError}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusErrorBrush}" />
                             <Grid Margin="0,4,0,0">
                                 <Grid.ColumnDefinitions>

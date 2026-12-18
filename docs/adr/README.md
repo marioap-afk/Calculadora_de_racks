@@ -104,6 +104,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0066](0066-variables-en-las-plantillas-de-dibujo.md) | Variables en las plantillas de dibujo: los vínculos en el registro del dibujo y solo números en cada rack | aceptado |
 | [0067](0067-condiciones-en-las-formulas.md) | Condiciones en las fórmulas: comparaciones, SI, Y, O y NO, y dos clases de resultado, número y condición | aceptado |
 | [0068](0068-variable-dentro-de-la-lista.md) | La variable de una lista o de un sí/no se pide dentro de la lista: la opción «Variable…» y un botón junto a cada casilla | aceptado |
+| [0069](0069-partida-personalizada-del-bom.md) | Una partida del BOM puede ser una pieza personalizada: una descripción libre en vez de una pieza del catálogo | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -359,3 +360,7 @@ reemplaza a ninguno. Registro en
 variable de una lista se pide con su opción «Variable…» y la de un sí/no con un botón junto a su casilla. Modifica ADR-0059 §6 (una lista
 vinculada ya se cambia a mano, y eso quita su variable); no reemplaza a ninguno. Registro en
 [`docs/automation/decisions/I-74-L23.md`](../automation/decisions/I-74-L23.md).
+
+**ADR-0069 nació `aceptado` el 2026-12-17** con el Lote 3 de I-77, por la misma delegación, a pedido del Owner («debería dejarme ingresar
+elementos que no existen»): una partida del BOM puede ser una descripción libre, de categoría «Personalizada». Modifica ADR-0063 §2 y su
+respuesta P-2; no reemplaza a ninguno. Registro en [`docs/automation/decisions/I-77-L03.md`](../automation/decisions/I-77-L03.md).

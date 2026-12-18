@@ -25,6 +25,28 @@ namespace RackCad.Application.BomItems
     {
         public const string Truss = "Celosía";
 
+        /// <summary>The category of the BOM of every custom item (ADR-0069 §3).</summary>
+        public const string Custom = "Personalizada";
+
+        /// <summary>
+        /// The option of the list of pieces of the tab that makes an item custom (ADR-0069 §1). It is never stored: a custom item has no piece
+        /// id, it has its description.
+        /// </summary>
+        public const string CustomId = "::personalizada";
+
+        /// <summary>That option, as the list offers it: first, because the list has every piece of the catalogue.</summary>
+        public static readonly BomPiece CustomOption = new BomPiece(CustomId, "escribe la descripción…", Custom);
+
+        /// <summary>Whether that is the option of a custom item.</summary>
+        public static bool IsCustomId(string id) => string.Equals(id?.Trim(), CustomId, StringComparison.Ordinal);
+
+        /// <summary>
+        /// The piece of the BOM of a custom item (ADR-0069 §3): its profile is the description in capitals, so the same piece written with other
+        /// capitals or spaces is one line, and two descriptions are never joined. Null for an empty description.
+        /// </summary>
+        public static BomPiece CustomOf(string description)
+            => BomItemDocument.Clean(description) is { Length: > 0 } clean ? new BomPiece(clean.ToUpperInvariant(), clean, Custom) : null;
+
         /// <summary>Every piece, in the order of the categories and then by name; an id that two lists have is the first one's.</summary>
         public static IReadOnlyList<BomPiece> Of(RackCatalog catalog)
         {

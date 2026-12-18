@@ -11,9 +11,13 @@ namespace RackCad.Application.BomItems
 {
     /// <summary>
     /// A row of the tab «Partidas del BOM» (I-77, ADR-0063): what is written in it. <see cref="Kept"/> is the item it comes from; null in a new
-    /// one. A row that still says what its item says leaves that item as it is, also when this build cannot read its formula.
+    /// one. A row that still says what its item says leaves that item as it is, also when this build cannot read its formula. A custom item
+    /// (ADR-0069) has <see cref="BomPieces.CustomId"/> as its piece and its <see cref="Description"/>, which no other row reads.
     /// </summary>
-    public sealed record BomItemDraftRow(string Id, string PieceId, string Length, string Formula, BomItemDocument Kept = null);
+    public sealed record BomItemDraftRow(string Id, string PieceId, string Length, string Formula, BomItemDocument Kept = null, string Description = null)
+    {
+        public bool IsCustom => BomPieces.IsCustomId(PieceId);
+    }
 
     /// <summary>
     /// What a row gives: the item to store, or what is wrong in each of its fields. <see cref="Notice"/> is said and stops nothing: the formula
@@ -41,9 +45,11 @@ namespace RackCad.Application.BomItems
             => (items ?? Array.Empty<BomItemDocument>()).Where(item => item != null).Select(item => RowOf(item, context)).ToList();
 
         private static BomItemDraftRow RowOf(BomItemDocument item, BomItemContext context)
-            => new BomItemDraftRow(string.IsNullOrWhiteSpace(item.Id) ? Guid.NewGuid().ToString("D") : item.Id, item.PieceId?.Trim() ?? string.Empty,
+            => new BomItemDraftRow(string.IsNullOrWhiteSpace(item.Id) ? Guid.NewGuid().ToString("D") : item.Id,
+                item.IsCustom ? BomPieces.CustomId : item.PieceId?.Trim() ?? string.Empty,
                 item.Length is double length ? length.ToString("0.######", CultureInfo.InvariantCulture) : string.Empty,
-                item.Quantity == null ? item.Formula ?? string.Empty : context?.Write(item.Quantity) ?? string.Empty, item);
+                item.Quantity == null ? item.Formula ?? string.Empty : context?.Write(item.Quantity) ?? string.Empty, item,
+                item.IsCustom ? item.Description : null);
 
         /// <summary>
         /// The row of an item with the variables of now, which may have another name. <paramref name="typed"/> is how it was written: what a row
@@ -68,17 +74,21 @@ namespace RackCad.Application.BomItems
 
         private static BomItemDraftReading Read(BomItemDraftRow row, BomItemContext context, IReadOnlyList<BomPiece> pieces, bool isNewRack)
         {
-            var piece = BomPieces.Find(pieces, row.PieceId);
             var unchanged = row.Kept is { Quantity: not null } && Says(RowOf(row.Kept, context), row);
             if (unchanged && !isNewRack)
             {
                 var kept = row.Kept;
                 var now = context?.Count(kept.Quantity);
-                var problem = RackBomItems.PieceProblem(kept, piece) ?? now?.Error;
-                return new BomItemDraftReading(kept.Copy(), problem == null ? now?.Quantity : null, null, null, null, problem ?? ByHand(context, kept.PieceId));
+                var problem = RackBomItems.PieceProblem(kept, RackBomItems.PieceOf(kept, pieces)) ?? now?.Error;
+                return new BomItemDraftReading(kept.Copy(), problem == null ? now?.Quantity : null, null, null, null, problem ?? ByHand(context, kept));
             }
 
-            var pieceError = string.IsNullOrWhiteSpace(row.PieceId) ? "Elige la pieza."
+            var piece = BomPieces.Find(pieces, row.PieceId);
+            var description = BomItemDocument.Clean(row.Description);
+            var pieceError = row.IsCustom
+                ? description.Length == 0 ? "Escribe la descripción de la pieza."
+                : description.Length > BomItemDocument.MostDescription ? "La descripción admite hasta " + BomItemDocument.MostDescription + " caracteres." : null
+                : string.IsNullOrWhiteSpace(row.PieceId) ? "Elige la pieza."
                 : piece == null ? "La pieza «" + row.PieceId.Trim() + "» no está en el catálogo: elige otra." : null;
             var lengthError = LengthOf(row.Length, out var length) ? null
                 : IsThousands(row.Length) ? "Escribe la longitud sin coma de millares, en pulgadas."
@@ -92,25 +102,34 @@ namespace RackCad.Application.BomItems
 
             var item = row.Kept?.Copy() ?? new BomItemDocument(); // what a later version wrote in the item stays
             item.Id = row.Id;
-            item.PieceId = piece.Id;
+            item.PieceId = row.IsCustom ? null : piece.Id;
+            item.Description = row.IsCustom ? description : null;
             item.Length = length;
             item.Quantity = count.Stored;
             item.Formula = null;
-            return new BomItemDraftReading(item, count.Quantity, null, null, null, count.Error ?? ByHand(context, piece.Id));
+            return new BomItemDraftReading(item, count.Quantity, null, null, null, count.Error ?? ByHand(context, item));
         }
 
-        // The same piece counted twice, by hand and here, is right when it is meant: it is said, so it is not an accident.
-        private static string ByHand(BomItemContext context, string pieceId)
-            => context?.CountedByHand(pieceId) is int quantity && quantity > 0
+        // The same piece counted twice, by hand and here, is right when it is meant: it is said, so it is not an accident. A custom piece is not
+        // one of the catalogue, so the rack never counts it by hand.
+        private static string ByHand(BomItemContext context, BomItemDocument item)
+            => !item.IsCustom && context?.CountedByHand(item.PieceId) is int quantity && quantity > 0
                 ? "La seguridad del rack ya cuenta " + quantity.ToString(CultureInfo.InvariantCulture) + " de esta pieza, escritas a mano: se suman."
                 : null;
 
         /// <summary>A row with something wrong, as it is written, for a copy of the draft: its formula stays text, so it counts nothing.</summary>
-        public static BomItemDocument Unfinished(BomItemDraftRow row)
-            => new BomItemDocument { Id = row.Id, PieceId = row.PieceId, Length = LengthOf(row.Length, out var length) ? length : null, Formula = row.Formula ?? string.Empty };
+        public static BomItemDocument Unfinished(BomItemDraftRow row) => new BomItemDocument
+        {
+            Id = row.Id,
+            PieceId = row.IsCustom ? null : row.PieceId,
+            Description = row.IsCustom ? row.Description ?? string.Empty : null,
+            Length = LengthOf(row.Length, out var length) ? length : null,
+            Formula = row.Formula ?? string.Empty,
+        };
 
         private static bool Says(BomItemDraftRow stored, BomItemDraftRow row)
-            => string.Equals(stored.PieceId, row.PieceId?.Trim(), StringComparison.OrdinalIgnoreCase) && Same(stored.Length, row.Length) && Same(stored.Formula, row.Formula);
+            => string.Equals(stored.PieceId, row.PieceId?.Trim(), StringComparison.OrdinalIgnoreCase) && Same(stored.Length, row.Length) && Same(stored.Formula, row.Formula)
+               && (!row.IsCustom || string.Equals(BomItemDocument.Clean(stored.Description), BomItemDocument.Clean(row.Description), StringComparison.Ordinal));
 
         private static bool Same(string left, string right) => string.Equals((left ?? string.Empty).Trim(), (right ?? string.Empty).Trim(), StringComparison.Ordinal);
 
@@ -153,14 +172,14 @@ namespace RackCad.Application.BomItems
             if (!accreditation.IsUsable) return "Las partidas del BOM no se pueden comprobar: " + accreditation.Error;
             foreach (var item in written)
             {
-                if (pieces is { Count: > 0 } && RackBomItems.PieceProblem(item, BomPieces.Find(pieces, item.PieceId)) is { } problem)
+                if ((pieces is { Count: > 0 } || item.IsCustom) && RackBomItems.PieceProblem(item, RackBomItems.PieceOf(item, pieces)) is { } problem)
                     return "Una partida del BOM no se puede contar: " + char.ToLowerInvariant(problem[0]) + problem.Substring(1);
-                if (item.Quantity == null) return "La fórmula de la partida «" + item.PieceId + "» no está escrita.";
+                if (item.Quantity == null) return "La fórmula de la partida «" + RackBomItems.NameOf(item) + "» no está escrita.";
                 var expression = PersistedBoundExpressionJson.ReadBomItem(item.Quantity);
-                if (expression == null) return "La fórmula de la partida «" + item.PieceId + "» no se puede leer.";
+                if (expression == null) return "La fórmula de la partida «" + RackBomItems.NameOf(item) + "» no se puede leer.";
                 foreach (var symbol in Expressions.BoundExpressionDependencies.DirectDependencies(expression))
                     if (symbol.Namespace != Expressions.SymbolNamespace.Rack && !(VariableId.TryParse(symbol.Key, out var id) && accreditation.Registry.TryGetTarget(id, out _)))
-                        return "La fórmula de la partida «" + item.PieceId + "» usa una variable que ya no está en el dibujo.";
+                        return "La fórmula de la partida «" + RackBomItems.NameOf(item) + "» usa una variable que ya no está en el dibujo.";
             }
 
             return null;
@@ -184,7 +203,7 @@ namespace RackCad.Application.BomItems
                 copy.Quantity = null;
                 if (string.IsNullOrWhiteSpace(copy.Formula))
                 {
-                    error = "la fórmula de la partida «" + item.PieceId + "» del BOM usa una variable que no se puede nombrar: corrígela en «Partidas del BOM».";
+                    error = "la fórmula de la partida «" + RackBomItems.NameOf(item) + "» del BOM usa una variable que no se puede nombrar: corrígela en «Partidas del BOM».";
                     return null;
                 }
 
@@ -212,7 +231,7 @@ namespace RackCad.Application.BomItems
                 copy.Id = Guid.NewGuid().ToString("D");
                 typed.Add(copy);
                 copy.Quantity = null; // identities of another drawing mean nothing here
-                var wrongPiece = pieces != null && RackBomItems.PieceProblem(item, BomPieces.Find(pieces, item.PieceId)) != null;
+                var wrongPiece = (pieces != null || item.IsCustom) && RackBomItems.PieceProblem(item, RackBomItems.PieceOf(item, pieces)) != null;
                 if (context?.Type(item.Formula) is { Stored: { } stored })
                 {
                     copy.Quantity = stored;
@@ -220,7 +239,7 @@ namespace RackCad.Application.BomItems
                     if (!wrongPiece) continue;
                 }
 
-                wrong.Add(string.IsNullOrWhiteSpace(item.PieceId) ? "sin pieza" : item.PieceId);
+                wrong.Add(RackBomItems.NameOf(item));
             }
 
             if (wrong.Count > 0)

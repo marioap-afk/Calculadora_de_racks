@@ -17,8 +17,15 @@ namespace RackCad.Application.BomItems
         /// <summary>The identity of the item in its rack: two items may count the same piece.</summary>
         public string Id { get; set; }
 
-        /// <summary>The id of the piece in the catalogue (<see cref="BomPieces"/>).</summary>
+        /// <summary>The id of the piece in the catalogue (<see cref="BomPieces"/>); none in a custom item (<see cref="Description"/>).</summary>
         public string PieceId { get; set; }
+
+        /// <summary>
+        /// The piece of a custom item, as it is written (I-77-L03, ADR-0069): one that is not in the catalogue. Only a custom item has it, and then
+        /// it has no <see cref="PieceId"/>; an item of the catalogue is stored as it always was.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string Description { get; set; }
 
         /// <summary>The length of one piece, in inches, for what is sold by its length; null when it has none.</summary>
         public double? Length { get; set; }
@@ -39,11 +46,26 @@ namespace RackCad.Application.BomItems
         {
             Id = Id,
             PieceId = PieceId,
+            Description = Description,
             Length = Length,
             Quantity = Quantity,
             Formula = Formula,
             ExtensionData = SelectivePalletDesignDocument.CopyExtensionData(ExtensionData),
         };
+
+        /// <summary>
+        /// A custom item: its piece is a description and not one of the catalogue (ADR-0069). With a piece of the catalogue too, that one counts,
+        /// as a version before ADR-0069 counts it.
+        /// </summary>
+        [JsonIgnore]
+        public bool IsCustom => Description != null && string.IsNullOrWhiteSpace(PieceId);
+
+        /// <summary>The most a description has (ADR-0069 §2): a text pasted by mistake does not fill the BOM.</summary>
+        public const int MostDescription = 250;
+
+        /// <summary>The description as it goes to the BOM: every run of spaces, tabs and line breaks is one space, and none at its ends.</summary>
+        public static string Clean(string description)
+            => string.Join(" ", (description ?? string.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
 
         /// <summary>Another list with other items; null when there are none.</summary>
         internal static List<BomItemDocument> Copy(IEnumerable<BomItemDocument> items)
