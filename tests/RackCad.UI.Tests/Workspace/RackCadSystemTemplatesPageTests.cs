@@ -3,8 +3,12 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.Selective;
 using RackCad.UI.VentanaRackCad;
 using Xunit;
@@ -96,27 +100,30 @@ namespace RackCad.UI.Tests
         [Fact]
         public void Systems_TheMezzaninesThatTakeTheirLevelsFromAFrenteAreNamed()
         {
-            var rig = new Rig(("SEL-1", "Selectivo A", WithFrente(Structure(), 0)));
-            var rack = RackCad.Application.Systems.Mezzanine.MezzanineExample.Create(UiSupport.LoadCatalogSafe());
+            var rack = MezzanineExample.Create(UiSupport.LoadCatalogSafe());
             var linked = rack with
             {
                 Types = rack.Types.Select((type, at) => at > 0 ? type : type with
                 {
-                    Source = new RackCad.Domain.Systems.Mezzanine.MezzanineLevelSource(RackCad.Domain.Systems.Mezzanine.MezzanineSourceKind.Template, FrenteId, 0, "Plantilla «Tres niveles»"),
+                    Source = new MezzanineLevelSource(MezzanineSourceKind.Template, FrenteId, 0, "Plantilla «Tres niveles»"),
                 }).ToList(),
             };
-            rig.Door.Racks.Add(new TemplateRackSource("MEZ-1", "Norte", RackCad.Application.Systems.Mezzanine.MezzanineDesign.JsonOf(linked), RackEmbedDocument.KindMezzanine));
-            rig.Door.Register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithSystems(new[] { ThreeLevels() }));
-            var page = rig.Show();
-            page.OpenSystem(FrenteId);
+            TemplatesPageViewModel Opened(Rig rig)
+            {
+                rig.Door.Racks.Add(new TemplateRackSource("MEZ-1", "Norte", MezzanineDesign.JsonOf(linked), RackEmbedDocument.KindMezzanine));
+                rig.Door.Register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithSystems(new[] { ThreeLevels() }));
+                var shown = rig.Show();
+                shown.OpenSystem(FrenteId);
+                return shown;
+            }
+
+            var page = Opened(new Rig(("SEL-1", "Selectivo A", WithFrente(Structure(), 0))));
             Assert.Empty(page.Systems.UnusedText); // the Selectivo uses it
             page.Systems.AskDelete();
             Assert.Contains("1 rack", page.Systems.DeleteText);
             Assert.Contains("El mezzanine «Norte» toma de ella los niveles de un frente: sin ella se quedan los que ya tiene.", page.Systems.DeleteText);
 
-            rig.Door.Racks.RemoveAt(0); // only the mezzanine is left
-            page = rig.Show();
-            page.OpenSystem(FrenteId);
+            page = Opened(new Rig()); // only the mezzanine takes it
             Assert.Equal("El mezzanine «Norte» toma de ella los niveles de un frente: los pone al día cuando lo abres en su página.", page.Systems.UnusedText);
             page.Systems.AskDelete();
             Assert.False(page.Systems.DeleteIsInUse);

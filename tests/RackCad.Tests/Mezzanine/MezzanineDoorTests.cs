@@ -228,7 +228,7 @@ namespace RackCad.Tests
                 new MezzanineViewKey(MezzanineViewKind.Lateral, 3), new MezzanineViewKey(MezzanineViewKind.LinePlan, 3),
             };
             var entry = Assert.Single(RackListBuilder.Build(keys.Select(key => View(rack, key)).ToList()));
-            Assert.Equal("corte del mezzanine, frontal de línea ×2, lateral de línea, planta de línea, planta del mezzanine ×2", entry.Views);
+            Assert.Equal("corte del mezzanine, frontal de línea ×2, lateral de línea, planta de línea, planta del mezzanine ×2", entry.ViewsLabel);
 
             // One word repeated is not another view, and what is not of a mezzanine stays as it was.
             Assert.Null(MezzanineViewWords.KindOf("planta", 0));
@@ -247,7 +247,7 @@ namespace RackCad.Tests
             Assert.Empty(MezzanineSources.TemplatesOf(null));
 
             var template = new DrawingSystemTemplate { Id = "f1", Name = "Tres niveles", Kind = DrawingSystemTemplateKind.Frente };
-            template.Levels.Add(new SelectiveCell { PalletCount = 1 });
+            template.Levels.Add(new SelectiveCell { Pallet = new Tarima { Frente = 40, Alto = 50 }, PalletCount = 2, BeamId = TestCatalogIds.Profiles.Beams.SelectiveThreeRivet, BeamPeralte = 4.0 });
             var register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithSystems(new[] { template }));
             TemplateRackSource Rack(string id, string name, MezzanineRack of) => new TemplateRackSource(id, name, AsText(of), RackEmbedDocument.KindMezzanine);
             var read = DrawingTemplatesRules.Read(register, new[] { Rack("R2", "Sur", linked), Rack("R1", "Norte", linked), Rack("R3", "Otro", rack) }, ProjectVariablesReadResult.Absent(), null);
@@ -314,7 +314,7 @@ namespace RackCad.Tests
             InOrder(WorkspaceHostSource.BodyOf(writer, @"internal static string\[\] Write\("), "!string.Equals(embed.Name?.Trim(), plan.Name, StringComparison.Ordinal)", "Rename(", "MezzanineBlockNames.Reserve(");
             InOrder(WorkspaceHostSource.BodyOf(writer, @"private static void Rename\("), "if (blockTable.Has(name)) return;", ".Name = name;");
             foreach (var kind in Enum.GetNames(typeof(MezzanineShapeKind)).Where(kind => kind != nameof(MezzanineShapeKind.Railing)))
-                Assert.Contains("MezzanineShapeKind." + kind, WorkspaceHostSource.BodyOf(writer, @"LayerOf\("));
+                Assert.Contains("MezzanineShapeKind." + kind + " => (\"RACKCAD_MEZZANINE_", writer); // each kind on its own layer; «_» is the railing
         }
 
         // What does not serve a mezzanine says so, and never «draw its planta first».
