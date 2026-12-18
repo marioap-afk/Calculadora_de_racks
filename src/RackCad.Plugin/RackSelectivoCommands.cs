@@ -354,9 +354,11 @@ namespace RackCad.Plugin
             foreach (var fb in frontalBlocks)
             {
                 var decoded = RackCommandSupport.DecodeView(fb.Embed);
-                var fondo = decoded.HasAddress && decoded.Address.Variant.Kind == RackViewVariantKind.Fondo
-                    ? decoded.Address.Variant.Index
-                    : 0;
+                // I-78: the fondo and the side of it this frontal shows; what it draws and what it keeps written both follow them.
+                var shown = decoded.HasAddress && decoded.Address.Variant.Kind == RackViewVariantKind.Fondo
+                    ? decoded.Address
+                    : RackViewAddress.Fondo(0);
+                var fondo = shown.Variant.Index;
                 var availability = RackViewAvailability.Evaluate(
                     decoded,
                     new SelectiveViewAvailabilityFacts(fondoCount, System.Array.Empty<int>()));
@@ -366,21 +368,23 @@ namespace RackCad.Plugin
                     continue;
                 }
 
-                var fondoView = SelectiveDepthLayout.FondoSystemView(system, fondo);
+                var fondoView = SelectiveDepthLayout.FondoSystemView(system, shown.Variant);
                 fondoView.Name = name;
-                var payload = WrapSelectivePayload(updateDesignJson, id, name, RackEmbedDocument.ViewFrontal, fondo, fb.Embed);
+                var view = RackViewCodec.Encode(RackSystemKind.SelectiveRack, shown).View;
+                var payload = WrapSelectivePayload(updateDesignJson, id, name, view, fondo, fb.Embed);
                 var r = new SelectiveFrontalDrawService().RedrawInPlace(document, fb.BlockId, fondoView, payload, regen: false, products: catalog);
                 if (r != null && r.Success)
                 {
                     RackBlockRenamer.SyncName(
                         document,
                         fb.BlockId,
-                        RackViewBaseName.LinkedSelectiveFrontal(baseName, fondo, fondoCount));
+                        RackViewBaseName.LinkedSelectiveFrontal(baseName, fondo, fondoCount, shown.Variant.FondoSide));
                     updatedFrontal++;
                 }
                 else
                 {
-                    NotRedrawn("la vista frontal del fondo " + (fondo + 1).ToString(CultureInfo.InvariantCulture), r);
+                    NotRedrawn("la vista frontal del fondo " + (fondo + 1).ToString(CultureInfo.InvariantCulture)
+                        + (shown.Variant.FondoSide == RackFondoSide.Right ? ", lado derecho" : string.Empty), r);
                 }
             }
 

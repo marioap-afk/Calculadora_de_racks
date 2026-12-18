@@ -95,7 +95,10 @@ namespace RackCad.Application.Systems.Selective
         public static bool SameSafety(DrawingSystemTemplateSafety first, DrawingSystemTemplateSafety second)
             => first?.Parrilla == second?.Parrilla && first?.Tope == second?.Tope;
 
-        /// <summary>A copy of what a level carries, without the link of the cell it came from.</summary>
+        /// <summary>
+        /// A copy of what a level carries, without the link of the cell it came from. I-78: a template does not keep the sides of the larguero
+        /// yet; its levels have it on both sides (a template is not made with a level that has one side, <see cref="HasOneSide"/>).
+        /// </summary>
         public static SelectiveCell CopyLevel(SelectiveCell level)
             => level == null
                 ? null
@@ -126,7 +129,13 @@ namespace RackCad.Application.Systems.Selective
                && string.Equals(BackOf(first), BackOf(second), StringComparison.OrdinalIgnoreCase)
                && first.BeamPeralte == second.BeamPeralte
                && first.BeamLengthOverride == second.BeamLengthOverride
-               && first.ClearOverride == second.ClearOverride;
+               && first.ClearOverride == second.ClearOverride
+               && first.BeamSides == second.BeamSides; // I-78: a level with the larguero on one side is not what a template gives
+
+        /// <summary>I-78: some level of <paramref name="bay"/> (or that <paramref name="level"/>) has the larguero on one side only, which a template does not keep yet.</summary>
+        public static bool HasOneSide(SelectiveBayDesign bay, int? level = null)
+            => bay?.Levels != null && bay.Levels.Where((cell, index) => (level == null || index == level) && (index > 0 || bay.FloorBeam))
+                   .Any(cell => cell != null && cell.BeamSides != SelectiveBeamSides.Both); // N1 on the floor has no larguero: its sides do not count
 
         /// <summary>Two versions of a template give the same (its name is not of the version), the parrilla and the tope included.</summary>
         public static bool SameVersion(DrawingSystemTemplate first, DrawingSystemTemplate second)
@@ -188,6 +197,7 @@ namespace RackCad.Application.Systems.Selective
             cell.BeamPeralte = level.BeamPeralte;
             cell.BeamLengthOverride = level.BeamLengthOverride;
             cell.ClearOverride = level.ClearOverride;
+            cell.BeamSides = level.BeamSides; // I-78: both sides, as every level of a template
             cell.NivelTemplateId = nivel.Id.Trim();
         }
 

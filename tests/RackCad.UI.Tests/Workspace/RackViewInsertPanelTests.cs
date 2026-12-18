@@ -212,9 +212,9 @@ namespace RackCad.UI.Tests
 
             // The groups of the prototype, in their order, with their help.
             Assert.Equal(new[] { "Frontal", "Lateral (corte por poste)", "Planta" }, panel.Groups.Select(g => g.Title).ToArray());
-            Assert.Equal(new[] { "Una por fondo; este rack tiene uno.", "Un corte por poste; puedes marcar varios.", "Todo el rack." },
+            Assert.Equal(new[] { "Dos por fondo: el lado izquierdo (adelante) y el derecho (atrás).", "Un corte por poste; puedes marcar varios.", "Todo el rack." },
                 panel.Groups.Select(g => g.Help).ToArray());
-            Assert.Equal(new[] { "Fondo 1" }, panel.Groups[0].Options.Select(o => o.Chip).ToArray());
+            Assert.Equal(new[] { "Fondo 1 · izquierdo", "Fondo 1 · derecho" }, panel.Groups[0].Options.Select(o => o.Chip).ToArray());
             Assert.Equal(new[] { "Poste 1", "Poste 2", "Poste 3" }, panel.Groups[1].Options.Select(o => o.Chip).ToArray());
             Assert.True(panel.Groups[1].HasCuts);
             Assert.False(panel.Groups[0].HasCuts);
@@ -255,7 +255,7 @@ namespace RackCad.UI.Tests
             var panel = editor.InsertPanel!;
 
             Assert.Equal("Insertar el Selectivo nuevo en el dibujo", panel.Title);
-            Assert.Equal(new[] { "Frontal · fondo 1", "Lateral · poste 1", "Planta" }, Labels(panel)); // DG-02
+            Assert.Equal(new[] { "Frontal · fondo 1 · lado izquierdo", "Lateral · poste 1", "Planta" }, Labels(panel)); // DG-02
             Assert.Equal("Insertar con 3 vistas", panel.InsertLabel);
             Assert.Equal(string.Empty, panel.ExistingText); // not in the drawing yet
             Assert.False(panel.HasExistingText);
@@ -291,7 +291,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { false, true, true }, panel.Order.Select(o => o.CanMoveUp).ToArray());
             Assert.Equal(new[] { true, true, false }, panel.Order.Select(o => o.CanMoveDown).ToArray());
             Assert.Equal("Subir Planta", panel.Order[1].MoveUpName);
-            Assert.Equal("Quitar Frontal · fondo 1 del orden", panel.Order[2].RemoveName);
+            Assert.Equal("Quitar Frontal · fondo 1 · lado izquierdo del orden", panel.Order[2].RemoveName);
 
             // The row item moves with its view (its container, and the focus in it, survive the gesture).
             var planta = panel.Order[1];
@@ -309,10 +309,10 @@ namespace RackCad.UI.Tests
             Assert.True(laterals.CanMarkAll);
             Assert.True(panel.MarkAllCuts());
             Assert.False(laterals.CanMarkAll);
-            Assert.Equal(new[] { "Planta", "Lateral · poste 2", "Frontal · fondo 1", "Lateral · poste 1", "Lateral · poste 3" }, Labels(panel));
+            Assert.Equal(new[] { "Planta", "Lateral · poste 2", "Frontal · fondo 1 · lado izquierdo", "Lateral · poste 1", "Lateral · poste 3" }, Labels(panel));
             Assert.True(panel.UnmarkAllCuts());
             Assert.False(laterals.CanMarkNone);
-            Assert.Equal(new[] { "Planta", "Frontal · fondo 1" }, Labels(panel));
+            Assert.Equal(new[] { "Planta", "Frontal · fondo 1 · lado izquierdo" }, Labels(panel));
 
             // The box unmarked takes its view out of the order.
             panel.Groups[0].Options[0].IsChecked = false;
@@ -692,7 +692,7 @@ namespace RackCad.UI.Tests
 
                 // A box clicked through UI Automation marks its view, with its number.
                 var boxes = Descendants<CheckBox>(panelView).ToList();
-                Assert.Equal(new[] { "Frontal · fondo 1", "Lateral · poste 1", "Lateral · poste 2", "Lateral · poste 3", "Planta" }, boxes.Select(Name).ToArray());
+                Assert.Equal(new[] { "Frontal · fondo 1 · lado izquierdo", "Frontal · fondo 1 · lado derecho", "Lateral · poste 1", "Lateral · poste 2", "Lateral · poste 3", "Planta" }, boxes.Select(Name).ToArray());
                 var planta = boxes.Single(b => Name(b) == "Planta");
                 ((IToggleProvider)new CheckBoxAutomationPeer(planta).GetPattern(PatternInterface.Toggle)).Toggle();
                 var post2 = boxes.Single(b => Name(b) == "Lateral · poste 2");

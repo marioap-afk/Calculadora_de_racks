@@ -118,6 +118,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The base plate of a loose cabecera: the list «Placa base», with the ones of a formed cabecera and of a structural one (I-74 Lote 20).</summary>
         ChoiceBasePlate = 33,
+
+        /// <summary>The sides of a cell of a Selectivo that carry a larguero (<see cref="SelectiveBeamSidesOptions"/>): the list «Lados del larguero» (I-78).</summary>
+        ChoiceBeamSides = 34,
     }
 
     /// <summary>Which <see cref="VariableType"/> values this build can actually resolve.</summary>
@@ -137,6 +140,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.Text,
             VariableType.ChoiceProfile, VariableType.ChoiceArmSide, VariableType.ChoiceArmBody, VariableType.ChoiceArmEnd, VariableType.ChoiceBraceKind,
             VariableType.ChoiceBedType, VariableType.ChoiceCabeceraTemplate, VariableType.ChoiceBasePlate,
+            VariableType.ChoiceBeamSides,
         };
 
         /// <summary>The types of a list, in the order the window offers them (I-74 Lote 07, ADR-0059).</summary>
@@ -148,6 +152,7 @@ namespace RackCad.Application.ProjectVariables
             VariableType.ChoiceTopeWhere, VariableType.ChoiceTopeAgainst, VariableType.ChoiceHeaderType, VariableType.ChoiceDimensionStyle,
             VariableType.ChoiceProfile, VariableType.ChoiceArmSide, VariableType.ChoiceArmBody, VariableType.ChoiceArmEnd, VariableType.ChoiceBraceKind,
             VariableType.ChoiceBedType, VariableType.ChoiceCabeceraTemplate, VariableType.ChoiceBasePlate,
+            VariableType.ChoiceBeamSides,
         };
 
         /// <summary>True when <paramref name="type"/> is the type of a list (ADR-0059).</summary>
@@ -217,6 +222,7 @@ namespace RackCad.Application.ProjectVariables
                 VariableType.ChoiceBedType => "Tipo de cama",
                 VariableType.ChoiceCabeceraTemplate => "Plantilla de cabecera suelta",
                 VariableType.ChoiceBasePlate => "Placa base",
+                VariableType.ChoiceBeamSides => "Lados del larguero",
                 _ => null,
             };
 

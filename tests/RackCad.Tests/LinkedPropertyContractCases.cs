@@ -187,12 +187,12 @@ namespace RackCad.Tests
         };
 
         /// <summary>
-        /// Las elecciones de un elemento: el larguero de la celda (I-74 Lote 07), su larguero trasero (Lote 12) y el lado de las botas y del
-        /// protector lateral de un poste (Lote 18), en orden Ordinal.
+        /// Las elecciones de un elemento: el larguero de la celda (I-74 Lote 07), su larguero trasero (Lote 12), los lados de su larguero (I-78)
+        /// y el lado de las botas y del protector lateral de un poste (Lote 18), en orden Ordinal.
         /// </summary>
         internal static readonly IReadOnlyList<string> ChoiceElementRows = new[]
         {
-            "selective.cell.backBeam", "selective.cell.beam", "selective.safetyPost.botaLado", "selective.safetyPost.lateralLado",
+            "selective.cell.backBeam", "selective.cell.beam", "selective.cell.beamSides", "selective.safetyPost.botaLado", "selective.safetyPost.lateralLado",
         };
 
         /// <summary>

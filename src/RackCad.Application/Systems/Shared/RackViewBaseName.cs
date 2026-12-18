@@ -19,14 +19,14 @@ namespace RackCad.Application.Systems.Shared
     {
         private const string CantileverPrefix = "RACKCAD_CANTILEVER_";
 
-        public static string SelectiveFrontal(SelectiveRackSystem system, string rackName)
-            => Standard(string.IsNullOrWhiteSpace(rackName)
+        public static string SelectiveFrontal(SelectiveRackSystem system, string rackName, RackFondoSide side = RackFondoSide.Left)
+            => Standard((string.IsNullOrWhiteSpace(rackName)
                 ? string.Format(
                     CultureInfo.InvariantCulture,
                     "Selectivo frontal - {0} frentes - H{1:0.##}",
                     system?.Bays?.Count ?? 0,
                     system?.Height ?? 0.0)
-                : rackName.Trim());
+                : rackName.Trim()) + SideSuffix(side));
 
         public static string SelectivePlanta(SelectiveRackSystem system, string rackName)
             => Standard(string.IsNullOrWhiteSpace(rackName)
@@ -191,12 +191,31 @@ namespace RackCad.Application.Systems.Shared
             return Standard(baseName.Trim() + suffix);
         }
 
-        public static string LinkedSelectiveFrontal(string baseName, int fondo, int fondoCount)
+        public static string LinkedSelectiveFrontal(string baseName, int fondo, int fondoCount, RackFondoSide side = RackFondoSide.Left)
             => string.IsNullOrWhiteSpace(baseName)
                 ? null
-                : Standard(fondoCount > 1
+                : Standard((fondoCount > 1
                     ? baseName.Trim() + " - frente F" + (fondo + 1).ToString(CultureInfo.InvariantCulture)
-                    : baseName.Trim());
+                    : baseName.Trim()) + SideSuffix(side));
+
+        // I-78: the frontal of the left side keeps the name every frontal had; the one of the right side says it.
+        private static string SideSuffix(RackFondoSide side) => side == RackFondoSide.Right ? " - lado derecho" : string.Empty;
+
+        /// <summary>The name of the rack a frontal of a Selectivo draws over it («Colocar nombre de rack»): the one of the right side says its side (I-78).</summary>
+        public static string DrawnSelectiveFrontal(string rackName, RackFondoSide side) => rackName.Trim() + SideSuffix(side);
+
+        /// <summary>
+        /// What a text drawn in a view of a rack says once the rack is called <paramref name="to"/> instead of <paramref name="from"/>: the name
+        /// alone, or the name with its side. Null when the text is not the name of that rack, and then it stays as it is.
+        /// </summary>
+        public static string RenamedDrawnName(string text, string from, string to)
+        {
+            if (string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to)) return null;
+            if (string.Equals(text.Trim(), from.Trim(), System.StringComparison.Ordinal)) return to;
+            return string.Equals(text.Trim(), DrawnSelectiveFrontal(from, RackFondoSide.Right), System.StringComparison.Ordinal)
+                ? DrawnSelectiveFrontal(to, RackFondoSide.Right)
+                : null;
+        }
 
         public static string CantileverGenerated(CantileverViewKind kind, int station, string requestedName)
         {

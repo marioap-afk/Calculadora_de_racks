@@ -551,6 +551,62 @@ namespace RackCad.UI.Tests
             Assert.False(Choice(vm.BeamFields, "cBackBeam").IsEnabled);
         }
 
+        [Fact]
+        public void EachListOfTheLargueroHasNingunoAndAWholeLevelTakesItAtOnce()
+        {
+            // I-78: «Ninguno» in «Larguero» or in «Larguero trasero» leaves the larguero on one side; a level with one side holds no pallet.
+            const string angle = "LARGUERO_ESCALON_CON_ANGULO_3_REMACHES";
+            const string none = SelectiveEditorViewModel.NoBeamValue;
+            var vm = SelectiveEditor();
+            SelectiveCellItem Cell(int front, int level) => vm.Rows.SelectMany(r => r.Cells).Single(c => c.FrontIndex == front && c.LevelIndex == level);
+            SelectiveChoiceItem FrontList() => Choice(vm.BeamFields, "cBeam");
+            SelectiveChoiceItem BackList() => Choice(vm.BeamFields, "cBackBeam");
+            vm.ClickCell(0, 1, control: false, shift: false);
+            Assert.Equal((none, "Ninguno"), (FrontList().Options[0].Value, FrontList().Options[0].Label));
+            Assert.Equal(new[] { "Igual que el delantero", "Ninguno" }, BackList().Options.Take(2).Select(o => o.Label).ToArray());
+            Assert.Equal((BeamId, "="), (FrontList().SelectedValue, BackList().SelectedValue));
+            Assert.DoesNotContain(vm.CellFields.OfType<SelectiveChoiceItem>(), f => f.Key == "cBeamSides"); // no list of its own
+
+            vm.SelectLevel(1);
+            BackList().SelectedValue = none;
+            Assert.Equal((BeamId, none, string.Empty), (FrontList().SelectedValue, BackList().SelectedValue, BackList().Error));
+            Assert.Equal("Sin larguero en el lado derecho (atrás): el nivel no lleva tarima, parrilla ni tope.", BackList().Hint);
+            Assert.All(vm.Draft.Design.Bays, bay => Assert.Equal(SelectiveBeamSides.Front, bay.Levels[1].BeamSides));
+            Assert.Equal(SelectiveBeamSides.Both, vm.Draft.Design.Bays[0].Levels[2].BeamSides); // only that level (F2 has two levels)
+            Assert.EndsWith(" · solo izq.", Cell(0, 1).Detail);
+            Assert.Contains("larguero solo en el lado izquierdo", Cell(0, 1).AccessibleText);
+            Assert.DoesNotContain("solo", Cell(0, 2).Detail);
+
+            // The other side too is refused, and the list goes back to its larguero.
+            FrontList().SelectedValue = none;
+            Assert.Equal(RackCad.Application.VentanaRackCad.SelectiveDraftEditor.NoBeamAtAllText, FrontList().Error);
+            Assert.All(vm.Draft.Design.Bays, bay => Assert.Equal(SelectiveBeamSides.Front, bay.Levels[1].BeamSides));
+
+            vm.SelectLevel(1);
+            BackList().SelectedValue = "=";
+            Assert.DoesNotContain(vm.Draft.Design.Bays.SelectMany(b => b.Levels), c => c.BeamSides != SelectiveBeamSides.Both);
+
+            // None in front: the list behind names the larguero of the level, with no «delantero» to follow.
+            vm.SelectLevel(1);
+            FrontList().SelectedValue = none;
+            Assert.Equal((none, BeamId), (FrontList().SelectedValue, BackList().SelectedValue));
+            Assert.Equal("Sin larguero en el lado izquierdo (adelante): el nivel no lleva tarima, parrilla ni tope.", FrontList().Hint);
+            Assert.DoesNotContain(BackList().Options, o => o.Value == "=");
+            Assert.EndsWith(" · solo der.", Cell(0, 1).Detail);
+            FrontList().SelectedValue = angle;
+            Assert.Equal((angle, BeamId), (FrontList().SelectedValue, BackList().SelectedValue));
+            Assert.All(vm.Draft.Design.Bays, bay => Assert.Equal((angle, BeamId, SelectiveBeamSides.Both), (bay.Levels[1].BeamId, bay.Levels[1].BackBeamId, bay.Levels[1].BeamSides)));
+
+            // The floor and N2 at once (revisión independiente, hallazgo 2): only N2 has a larguero, so only N2 takes it, and the lists show it.
+            vm.ClickCell(1, 0, control: false, shift: false);
+            Assert.False(FrontList().IsEnabled);
+            Assert.False(BackList().IsEnabled);
+            vm.ClickCell(1, 1, control: true, shift: false);
+            FrontList().SelectedValue = none;
+            Assert.Equal((none, BeamId), (FrontList().SelectedValue, BackList().SelectedValue));
+            Assert.Equal((SelectiveBeamSides.Both, SelectiveBeamSides.Back), (vm.Draft.Design.Bays[1].Levels[0].BeamSides, vm.Draft.Design.Bays[1].Levels[1].BeamSides));
+        }
+
         // ------------------------------------------------------------------ the automatic values beside the manual ones
 
         [Fact]

@@ -593,6 +593,8 @@ namespace RackCad.Application.Views.Placement
                 case RackViewVariantKind.PushBackCut:
                     return (address.Variant.PushBackEnd == RackPushBackEnd.EntradaSalida ? 0 : 2)
                         + (address.Variant.PushBackSide == RackPushBackSide.A ? 0 : 1);
+                case RackViewVariantKind.Fondo:
+                    return address.Variant.Index * 2 + (address.Variant.FondoSide == RackFondoSide.Left ? 0 : 1);
                 default:
                     return address.Variant.Index;
             }

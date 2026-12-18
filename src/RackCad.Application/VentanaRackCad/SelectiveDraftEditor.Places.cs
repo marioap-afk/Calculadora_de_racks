@@ -72,6 +72,14 @@ namespace RackCad.Application.VentanaRackCad
                     var cell = draft._state.CellAt(Address(at));
                     cell.BackBeamId = ChoiceCodes.TextOf(value)?.Trim() ?? cell.BackBeamId;
                 }),
+            // I-78: the sides of a cell that carry a larguero; a number that is not an option leaves the ones it has.
+            [SelectiveChoiceProperties.BeamSides] = new PlaceField(
+                (draft, at) => draft._state.CellAt(Address(at)) is { } cell ? SelectiveBeamSidesOptions.Code(cell.BeamSides) : null,
+                (draft, at, value) =>
+                {
+                    var cell = draft._state.CellAt(Address(at));
+                    cell.BeamSides = SelectiveBeamSidesOptions.Of(value) ?? cell.BeamSides;
+                }),
             // I-74 Lote 09 (ADR-0062): the tope and the parrilla of a box of the grid of the safety, in the selection that governs.
             [SelectiveElementMeasures.TopeCell] = OfSafety(SelectiveElementMeasures.TopeCell),
             [SelectiveElementMeasures.ParrillaCell] = OfSafety(SelectiveElementMeasures.ParrillaCell),

@@ -32,6 +32,16 @@ namespace RackCad.Application.Systems.Shared
     }
 
     /// <summary>
+    /// The side of a fondo its frontal looks at (I-78, ADR-0071), from left to right as the lateral and the plan draw it: the left one
+    /// is the front face of its cabeceras, the one every frontal drew before; the right one is their back face.
+    /// </summary>
+    public enum RackFondoSide
+    {
+        Left,
+        Right
+    }
+
+    /// <summary>
     /// Discriminated variant of one semantic rack view. Only the named factories create values, so a fondo cannot be
     /// confused with a post or station even though all three use zero-based integers.
     /// </summary>
@@ -42,13 +52,15 @@ namespace RackCad.Application.Systems.Shared
             int index,
             RackFlowEnd flowEnd,
             RackPushBackEnd pushBackEnd,
-            RackPushBackSide pushBackSide)
+            RackPushBackSide pushBackSide,
+            RackFondoSide fondoSide = RackFondoSide.Left)
         {
             Kind = kind;
             Index = index;
             FlowEnd = flowEnd;
             PushBackEnd = pushBackEnd;
             PushBackSide = pushBackSide;
+            FondoSide = fondoSide;
         }
 
         public RackViewVariantKind Kind { get; }
@@ -57,8 +69,12 @@ namespace RackCad.Application.Systems.Shared
         public RackPushBackEnd PushBackEnd { get; }
         public RackPushBackSide PushBackSide { get; }
 
+        /// <summary>The side of a <see cref="RackViewVariantKind.Fondo"/>; left in every other variant.</summary>
+        public RackFondoSide FondoSide { get; }
+
         public static RackViewVariant Whole() => new RackViewVariant(RackViewVariantKind.Whole, -1, default, default, default);
-        public static RackViewVariant Fondo(int index) => Indexed(RackViewVariantKind.Fondo, index);
+        public static RackViewVariant Fondo(int index, RackFondoSide side = RackFondoSide.Left) =>
+            Indexed(RackViewVariantKind.Fondo, index, side);
         public static RackViewVariant Post(int index) => Indexed(RackViewVariantKind.Post, index);
         public static RackViewVariant Station(int index) => Indexed(RackViewVariantKind.Station, index);
         public static RackViewVariant ForFlowEnd(RackFlowEnd end) =>
@@ -66,22 +82,22 @@ namespace RackCad.Application.Systems.Shared
         public static RackViewVariant PushBackCut(RackPushBackEnd end, RackPushBackSide side) =>
             new RackViewVariant(RackViewVariantKind.PushBackCut, -1, default, end, side);
 
-        private static RackViewVariant Indexed(RackViewVariantKind kind, int index)
+        private static RackViewVariant Indexed(RackViewVariantKind kind, int index, RackFondoSide side = RackFondoSide.Left)
         {
             if (index < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(index));
             }
 
-            return new RackViewVariant(kind, index, default, default, default);
+            return new RackViewVariant(kind, index, default, default, default, side);
         }
 
         public bool Equals(RackViewVariant other) =>
             Kind == other.Kind && Index == other.Index && FlowEnd == other.FlowEnd
-            && PushBackEnd == other.PushBackEnd && PushBackSide == other.PushBackSide;
+            && PushBackEnd == other.PushBackEnd && PushBackSide == other.PushBackSide && FondoSide == other.FondoSide;
 
         public override bool Equals(object obj) => obj is RackViewVariant other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(Kind, Index, FlowEnd, PushBackEnd, PushBackSide);
+        public override int GetHashCode() => HashCode.Combine(Kind, Index, FlowEnd, PushBackEnd, PushBackSide, FondoSide);
 
         public override string ToString()
         {
@@ -90,7 +106,8 @@ namespace RackCad.Application.Systems.Shared
                 case RackViewVariantKind.Whole:
                     return "Whole";
                 case RackViewVariantKind.Fondo:
-                    return "Fondo(" + Index.ToString(CultureInfo.InvariantCulture) + ")";
+                    return "Fondo(" + Index.ToString(CultureInfo.InvariantCulture)
+                        + (FondoSide == RackFondoSide.Right ? "," + FondoSide : string.Empty) + ")";
                 case RackViewVariantKind.Post:
                     return "Post(" + Index.ToString(CultureInfo.InvariantCulture) + ")";
                 case RackViewVariantKind.FlowEnd:
@@ -129,7 +146,8 @@ namespace RackCad.Application.Systems.Shared
         public RackViewVariant Variant { get; }
 
         public static RackViewAddress Whole(DimensionViewKind kind) => new RackViewAddress(kind, RackViewVariant.Whole());
-        public static RackViewAddress Fondo(int index) => new RackViewAddress(DimensionViewKind.Frontal, RackViewVariant.Fondo(index));
+        public static RackViewAddress Fondo(int index, RackFondoSide side = RackFondoSide.Left) =>
+            new RackViewAddress(DimensionViewKind.Frontal, RackViewVariant.Fondo(index, side));
         public static RackViewAddress Post(int index) => new RackViewAddress(DimensionViewKind.Lateral, RackViewVariant.Post(index));
         public static RackViewAddress FlowEnd(RackFlowEnd end) =>
             new RackViewAddress(DimensionViewKind.Frontal, RackViewVariant.ForFlowEnd(end));

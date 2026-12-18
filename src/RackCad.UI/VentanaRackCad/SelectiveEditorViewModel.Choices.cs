@@ -86,6 +86,14 @@ namespace RackCad.UI.VentanaRackCad
             return ReferenceEquals(field, placeholder) ? null : field;
         }
 
+        // I-78: the field of the variable of the sides of the larguero of those cells; null when there is nothing to link.
+        private DynamicFieldItem BeamSidesLink(string key, IReadOnlyList<SelectiveMatrixPosition> cells, IEnumerable<int> fondos)
+        {
+            var placeholder = new DynamicFieldItem(key, ChoiceLinkLabel, string.Empty, string.Empty, string.Empty, _ => null, !CanEdit);
+            var field = Linkable(placeholder, SelectiveChoiceProperties.BeamSides, CellPlaces(cells, fondos), false);
+            return ReferenceEquals(field, placeholder) ? null : field;
+        }
+
         // I-74 Lote 13: the field of the variable of the peralte of the larguero of those cells; null when there is nothing to link.
         private DynamicFieldItem PeralteLink(string key, IReadOnlyList<SelectiveMatrixPosition> cells, IEnumerable<int> fondos, bool whole)
         {

@@ -806,6 +806,14 @@ namespace RackCad.Domain.Systems.Selective
         /// </summary>
         public string BackBeamId { get; set; }
 
+        /// <summary>
+        /// I-78: which sides carry a larguero at this level: both (what every design written before this field showed), only the front one or
+        /// only the back one — a mezzanine floor needs the larguero only on the side that gives to the floor over the aisle. The front larguero
+        /// (<see cref="BeamId"/>) still governs the level (its troquel, length, peralte and the stack above) whichever side carries one; a
+        /// level with one side holds no pallet, parrilla nor tope.
+        /// </summary>
+        public SelectiveBeamSides BeamSides { get; set; }
+
         /// <summary>Beam peralte (block parameter) at this level.</summary>
         public double BeamPeralte { get; set; }
 

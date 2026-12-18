@@ -231,11 +231,11 @@ namespace RackCad.Plugin
                 }
                 else
                 {
-                    var fondo = decoded.Address.Variant.Kind == RackViewVariantKind.Fondo ? decoded.Address.Variant.Index : 0;
-                    var view = SelectiveDepthLayout.FondoSystemView(system, fondo);
+                    var shown = decoded.Address.Variant.Kind == RackViewVariantKind.Fondo ? decoded.Address.Variant : RackViewVariant.Fondo(0);
+                    var view = SelectiveDepthLayout.FondoSystemView(system, shown); // its fondo, from its side (I-78)
                     view.Name = rackName;
                     redraw = new SelectiveFrontalDrawService().PrepareRedraw(document.Database, id, view, payload, products);
-                    targetName = RackViewBaseName.LinkedSelectiveFrontal(baseName, fondo, SelectiveDepthLayout.Count(system));
+                    targetName = RackViewBaseName.LinkedSelectiveFrontal(baseName, shown.Index, SelectiveDepthLayout.Count(system), shown.FondoSide);
                 }
 
                 IReadOnlyCollection<ObjectId> stale = Array.Empty<ObjectId>();
@@ -262,7 +262,7 @@ namespace RackCad.Plugin
                     return new SelectivePlantaBuilder().BuildPlan(resolved, catalog);
                 if (address.Kind == DimensionViewKind.Frontal)
                     return new SelectiveFrontalBuilder().BuildPlan(
-                        SelectiveDepthLayout.FondoSystemView(resolved, address.Variant.Index), catalog);
+                        SelectiveDepthLayout.FondoSystemView(resolved, address.Variant), catalog);
                 var cut = new SelectiveLateralBuilder().Cortes(resolved, catalog)
                     .First(item => item.PostIndex == address.Variant.Index);
                 var parameters = LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera);
@@ -275,8 +275,8 @@ namespace RackCad.Plugin
                 if (address.Kind == DimensionViewKind.Planta) return RackViewBaseName.SelectivePlanta(resolved, rackName);
                 if (address.Kind == DimensionViewKind.Lateral) return RackViewBaseName.LinkedLateral(baseName, address.Variant.Index)
                     ?? "Selectivo lateral " + (address.Variant.Index + 1);
-                return RackViewBaseName.LinkedSelectiveFrontal(baseName, address.Variant.Index, SelectiveDepthLayout.Count(resolved))
-                    ?? RackViewBaseName.SelectiveFrontal(resolved, rackName);
+                return RackViewBaseName.LinkedSelectiveFrontal(baseName, address.Variant.Index, SelectiveDepthLayout.Count(resolved), address.Variant.FondoSide)
+                    ?? RackViewBaseName.SelectiveFrontal(resolved, rackName, address.Variant.FondoSide);
             }
 
             private static RackSiblingMutationResult EraseDefinition(Transaction transaction, ObjectId definitionId)

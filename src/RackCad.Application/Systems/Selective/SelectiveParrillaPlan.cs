@@ -97,6 +97,11 @@ namespace RackCad.Application.Systems.Selective
                     for (var lvl = 0; lvl < bay.Levels.Count; lvl++)
                     {
                         var level = bay.Levels[lvl];
+                        if (!level.CarriesLoad)
+                        {
+                            continue; // I-78: a parrilla rests on two largueros; a level with one side has no load row (nor a cell to warn of)
+                        }
+
                         if (!byKey.TryGetValue((i, lvl), out var cell))
                         {
                             cell = new Cell(i, lvl);

@@ -74,7 +74,17 @@ namespace RackCad.Application.Systems.Shared
     /// </summary>
     public static class RackViewCodec
     {
-        /// <summary>Recognizes only the three persisted view tokens. It does not trim or apply a kind fallback.</summary>
+        /// <summary>
+        /// The persisted view of the frontal of the RIGHT side of a fondo of a Selectivo (I-78, ADR-0071); its section is the fondo, as in
+        /// «frontal», which stays the left side with the bytes it always had. A RackCad from before this token reads it as the frontal of
+        /// the same fondo (an unknown view of a Selectivo is a frontal), so it never loses or erases the view.
+        /// </summary>
+        public const string SelectiveRightFrontal = "frontal-derecha";
+
+        /// <summary>
+        /// Recognizes only the three persisted view tokens every kind shares. It does not trim or apply a kind fallback:
+        /// <see cref="SelectiveRightFrontal"/>, of the Selectivo alone, is read by <see cref="Decode"/>.
+        /// </summary>
         public static bool TryDecodeViewKind(string view, out DimensionViewKind kind)
         {
             if (Token(view, "frontal", out _))
@@ -214,6 +224,15 @@ namespace RackCad.Application.Systems.Shared
                     exact ? RackViewSyntaxDisposition.Canonical : RackViewSyntaxDisposition.Canonicalizable);
             }
 
+            if (Token(syntax.View, SelectiveRightFrontal, out exact))
+            {
+                return Valid(syntax, kind,
+                    Address(DimensionViewKind.Frontal, RackViewVariant.Fondo(Math.Max(0, syntax.Section), RackFondoSide.Right)),
+                    syntax.Section < 0 ? RackViewSyntaxDisposition.Coerced
+                        : exact ? RackViewSyntaxDisposition.Canonical : RackViewSyntaxDisposition.Canonicalizable,
+                    syntax.Section < 0 ? "SelectiveNegativeFondoToZero" : null);
+            }
+
             var fondo = Math.Max(0, syntax.Section);
             var code = syntax.Section < 0
                 ? "SelectiveDefaultFrontalAndFondoZero"
@@ -348,7 +367,8 @@ namespace RackCad.Application.Systems.Shared
         private static RackViewSyntax EncodeSelective(string kind, RackViewAddress address)
         {
             if (address.Kind == DimensionViewKind.Frontal && address.Variant.Kind == RackViewVariantKind.Fondo)
-                return new RackViewSyntax(kind, "frontal", address.Variant.Index);
+                return new RackViewSyntax(
+                    kind, address.Variant.FondoSide == RackFondoSide.Right ? SelectiveRightFrontal : "frontal", address.Variant.Index);
             if (address.Kind == DimensionViewKind.Lateral && address.Variant.Kind == RackViewVariantKind.Post)
                 return new RackViewSyntax(kind, "lateral", address.Variant.Index);
             return EncodeWhole(kind, address, DimensionViewKind.Planta, allowPlanta: true);
@@ -401,7 +421,7 @@ namespace RackCad.Application.Systems.Shared
             switch (variant.Kind)
             {
                 case RackViewVariantKind.Whole: return RackViewAddress.Whole(kind);
-                case RackViewVariantKind.Fondo: return RackViewAddress.Fondo(variant.Index);
+                case RackViewVariantKind.Fondo: return RackViewAddress.Fondo(variant.Index, variant.FondoSide);
                 case RackViewVariantKind.Post: return RackViewAddress.Post(variant.Index);
                 case RackViewVariantKind.FlowEnd: return RackViewAddress.FlowEnd(variant.FlowEnd);
                 case RackViewVariantKind.PushBackCut:

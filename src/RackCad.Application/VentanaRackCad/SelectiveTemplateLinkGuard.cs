@@ -30,7 +30,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             SelectiveElementMeasures.PalletFront, SelectiveElementMeasures.PalletHeight, SelectiveElementMeasures.PalletCount,
             SelectiveElementMeasures.BeamLength, SelectiveElementMeasures.BeamPeralte, SelectiveElementMeasures.Clear,
-            SelectiveChoiceProperties.Beam, SelectiveChoiceProperties.BackBeam,
+            SelectiveChoiceProperties.Beam, SelectiveChoiceProperties.BackBeam, SelectiveChoiceProperties.BeamSides, // I-78
         };
 
         /// <summary>Whether a frente template gives <paramref name="measure"/> (with no place) of its front.</summary>

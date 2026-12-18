@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application;
+using RackCad.Application.Systems.Shared;
 using RackCad.Plugin.Drawing;
 using RackCad.Plugin.Systems.Shared;
 
@@ -23,7 +24,7 @@ namespace RackCad.Plugin
         /// Duplicate a rack's block DEFINITION for an INDEPENDENT copy: a fresh named BlockTableRecord holding clones of
         /// the source's entities (nested ARRAY defs are shared, not duplicated) and the restamped payload (new GUID +
         /// name). When <paramref name="labelFrom"/>/<paramref name="labelTo"/> are given, the drawn rack-name annotation
-        /// (a DBText equal to the source's name) is renamed so the copy isn't visually labeled as the original.
+        /// (a DBText with the source's name, alone or with the side of its frontal) is renamed so the copy isn't visually labeled as the original.
         /// Returns the new definition id.
         /// </summary>
         public static ObjectId CloneDefinition(Database database, Transaction transaction, ObjectId sourceDefId, string copyName, string payload, string labelFrom = null, string labelTo = null)
@@ -55,10 +56,10 @@ namespace RackCad.Plugin
                 foreach (ObjectId id in clone)
                 {
                     if (transaction.GetObject(id, OpenMode.ForRead) is DBText text &&
-                        string.Equals(text.TextString?.Trim(), labelFrom.Trim(), StringComparison.Ordinal))
+                        RackViewBaseName.RenamedDrawnName(text.TextString, labelFrom, labelTo) is { } renamed)
                     {
                         text.UpgradeOpen();
-                        text.TextString = labelTo;
+                        text.TextString = renamed;
                     }
                 }
             }

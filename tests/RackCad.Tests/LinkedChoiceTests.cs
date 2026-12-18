@@ -114,7 +114,8 @@ namespace RackCad.Tests
         {
             // I-74 Lote 16: the roller of a bed and the side of a safety piece; Lote 17: the beds of a Push Back; Lote 18: where the tope goes and against what, the type of cabecera and the dimension style;
             // Lote 20: the profile, the sides, the arrangement, the end plate and the brace of a Cantiléver, and the type of a loose cama.
-            Assert.Equal(23, VariableTypes.Choices.Count);
+            // I-78: the sides of the larguero of a cell of a Selectivo.
+            Assert.Equal(24, VariableTypes.Choices.Count);
             Assert.All(VariableTypes.Choices, type => Assert.True(VariableTypes.IsSupported(type) && VariableTypes.IsChoice(type)));
             Assert.False(VariableTypes.IsChoice(VariableType.Length));
             Assert.False(VariableTypes.IsChoice(VariableType.Boolean));
@@ -343,6 +344,7 @@ namespace RackCad.Tests
             // I-74 Lote 12: the back larguero holds only with the front one of its cell; its cases are in LinkedBackBeamTests.
             Assert.Equal(LinkedPropertyContractCases.ChoiceTokens.Concat(LinkedPropertyContractCases.ChoiceElementRows)
                 .Where(token => token != "selective.cell.backBeam" && token != "selective.headerType" && token != "selective.dimensionStyle" // LinkedHeaderTypeTests, LinkedDimensionStyleTests
+                    && token != "selective.cell.beamSides" // I-78: a fixed list, not of the catalogue; its cases are in SelectiveBeamSidesTests
                     && !LinkedPropertyContractCases.SafetyChoiceRows.Contains(token)) // LinkedSafetyFieldTests
                 .OrderBy(token => token, StringComparer.Ordinal), tokens);
         }

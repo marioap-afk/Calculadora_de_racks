@@ -206,9 +206,11 @@ namespace RackCad.Plugin
                             var isPlanta = decoded.HasAddress && decoded.Address.Kind == DimensionViewKind.Planta;
 
                             // A legacy frontal block with Section = -1 draws fondo 0 (same reading as the editor).
-                            var fondo = decoded.HasAddress && decoded.Address.Variant.Kind == RackViewVariantKind.Fondo
-                                ? decoded.Address.Variant.Index
-                                : 0;
+                            // I-78: with the side of the fondo it shows, as the editor reads it.
+                            var shown = decoded.HasAddress && decoded.Address.Variant.Kind == RackViewVariantKind.Fondo
+                                ? decoded.Address
+                                : RackViewAddress.Fondo(0);
+                            var fondo = shown.Variant.Index;
                             SelectiveCorte corte = null;
 
                             if (isLateral)
@@ -248,7 +250,8 @@ namespace RackCad.Plugin
                                     name,
                                     isLateral
                                         ? RackEmbedDocument.ViewLateral
-                                        : isPlanta ? RackEmbedDocument.ViewPlanta : RackEmbedDocument.ViewFrontal,
+                                        : isPlanta ? RackEmbedDocument.ViewPlanta
+                                        : RackViewCodec.Encode(RackCad.Domain.Systems.Shared.RackSystemKind.SelectiveRack, shown).View,
                                     isPlanta ? -1 : isLateral ? embed.Section : fondo,
                                     designJson));
 
@@ -270,7 +273,7 @@ namespace RackCad.Plugin
                             else
                             {
                                 var frontal = new SelectiveFrontalDrawService();
-                                var fondoView = SelectiveDepthLayout.FondoSystemView(system, fondo);
+                                var fondoView = SelectiveDepthLayout.FondoSystemView(system, shown.Variant);
                                 fondoView.Name = name;
                                 prepared.Add(new PreparedDestination(
                                     frontal.PrepareRedraw(database, view.BlockId, fondoView, payload, catalog),
@@ -278,7 +281,7 @@ namespace RackCad.Plugin
 
                                 // I-74 Lote 08 (smoke of 19cba596): the name of a frontal carries «frente F{n}» only when the rack has more
                                 // than one fondo, so a count of fondos changes it. The same name, by the same rule, as «Actualizar».
-                                renaming.Add((view.BlockId, RackViewBaseName.LinkedSelectiveFrontal(name, fondo, fondoCount)));
+                                renaming.Add((view.BlockId, RackViewBaseName.LinkedSelectiveFrontal(name, fondo, fondoCount, shown.Variant.FondoSide)));
                             }
                         }
 

@@ -26,7 +26,7 @@ namespace RackCad.Tests
             => new SelectiveDoorWrite(3, default, rackId, "Selectivo A", new SelectivePalletDesign(), system, null, views, newRack);
 
         [Fact]
-        public void ViewOptions_ListAFrontalPerFondo_ThenTheCuts_ThenThePlan_AsTheClassicInsertarVarias()
+        public void ViewOptions_ListTheTwoFrontalsOfEachFondo_ThenTheCuts_ThenThePlan()
         {
             var catalog = Catalog;
             var system = Selective(DimensionDetail.Standard, twoFondos: true, catalog);
@@ -34,7 +34,12 @@ namespace RackCad.Tests
 
             var fondos = SelectiveDepthLayout.Count(system);
             var cuts = new SelectiveLateralBuilder().Cortes(system, catalog);
-            var expected = Enumerable.Range(0, fondos).Select(i => ("Frontal · fondo " + (i + 1), RackViewAddress.Fondo(i)))
+            // I-78: a frontal per side of each fondo; the classic «Insertar varias…» keeps the left one alone.
+            var expected = Enumerable.Range(0, fondos).SelectMany(i => new[]
+                {
+                    ("Frontal · fondo " + (i + 1) + " · lado izquierdo", RackViewAddress.Fondo(i)),
+                    ("Frontal · fondo " + (i + 1) + " · lado derecho", RackViewAddress.Fondo(i, RackFondoSide.Right)),
+                })
                 .Concat(cuts.Select(cut => ("Lateral · poste " + (cut.PostIndex + 1), RackViewAddress.Post(cut.PostIndex))))
                 .Append(("Planta", RackViewAddress.Whole(DimensionViewKind.Planta)))
                 .ToList();
@@ -45,10 +50,10 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void ViewOptions_WithoutASystem_OfferOneFrontalAndThePlan()
+        public void ViewOptions_WithoutASystem_OfferTheFrontalsOfOneFondoAndThePlan()
         {
             var options = SelectiveDoorInsertion.ViewOptions(null, null);
-            Assert.Equal(new[] { "Frontal · fondo 1", "Planta" }, options.Select(option => option.Label).ToArray());
+            Assert.Equal(new[] { "Frontal · fondo 1 · lado izquierdo", "Frontal · fondo 1 · lado derecho", "Planta" }, options.Select(option => option.Label).ToArray());
         }
 
         [Fact]

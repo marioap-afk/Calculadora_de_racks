@@ -91,7 +91,10 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public SelectiveSafetyMark Tope(int front, int matrixLevel) => _topePlaced ? Mark(_topeOff, front, matrixLevel) : SelectiveSafetyMark.None;
 
-        /// <summary>P at a cell of the matrix over the fondos of the scope.</summary>
+        /// <summary>
+        /// P at a cell of the matrix over the fondos of the scope. As the T: a level with the larguero on one side (I-78) carries neither, so
+        /// it shows no mark; its box is kept and <see cref="StateOf"/> still compares it.
+        /// </summary>
         public SelectiveSafetyMark Parrilla(int front, int matrixLevel) => Mark(_parrillaOff, front, matrixLevel);
 
         /// <summary>T and P at that cell of that fondo, as a key: what «Modificada en el borrador» compares.</summary>
@@ -112,6 +115,7 @@ namespace RackCad.Application.VentanaRackCad
             foreach (var fondo in _scope)
             {
                 if (Grid(fondo, front, matrixLevel) is not int grid) continue;
+                if (!_bays[fondo][front].Levels[grid].CarriesLoad) continue; // I-78: a level with the larguero on one side carries neither
                 if (off.Contains((front, grid))) offSeen = true;
                 else on = true;
             }

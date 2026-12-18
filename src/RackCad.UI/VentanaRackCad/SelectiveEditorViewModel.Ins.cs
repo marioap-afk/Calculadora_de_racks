@@ -131,7 +131,7 @@ namespace RackCad.UI.VentanaRackCad
             RaiseInsertPanel();
         }
 
-        /// <summary>The views «Insertar vista…» offers now: one frontal per fondo, one lateral per post with a cut, the plan.</summary>
+        /// <summary>The views «Insertar vista…» offers now: the two frontals of each fondo (I-78), one lateral per post with a cut, the plan.</summary>
         public IReadOnlyList<RackViewInsertOption> InsertOptions() => SelectiveViewChoice.Options(_editor.System, _editor.Catalog);
 
         // «Insertar vista…» (the button): the panel opens, with nothing marked for a rack of the drawing and with the first view of each group
@@ -227,7 +227,7 @@ namespace RackCad.UI.VentanaRackCad
             InsertViewBlockedText,
             _existingViewKinds?.Invoke(),
             new RackViewInsertGroupTexts(
-                _editor.FondoCount > 1 ? "Una por fondo." : "Una por fondo; este rack tiene uno.",
+                "Dos por fondo: el lado izquierdo (adelante) y el derecho (atrás).",
                 "Un corte por poste; puedes marcar varios.",
                 "Todo el rack."));
 

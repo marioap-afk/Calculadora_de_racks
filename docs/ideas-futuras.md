@@ -2612,6 +2612,73 @@ Lo que dejó la tabla de las plantillas con variables ([decisiones](automation/d
 - **«Añadir nivel» copia los números, no las variables.** Si la columna sigue a una variable, «Todos» dice «varía» hasta que se escribe en él.
 - **Lector de pantalla.** El campo de «Variable…» de una lista de «Todos» se llama como su columna, sin «todos los niveles».
 
+## I-78 — después del cierre (2026-12-18)
+
+Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78.md) §4). Nada de esto se hace sin orden del Owner.
+- **Las plantillas de frente y de nivel no guardan los lados.** Hoy se rehúsa hacer una plantilla de un nivel con un solo lado. El Lote 24 de I-74, que se
+  esperaba, ya está en `main`.
+- **`RACKMIRROR` (I-52)** debe llamar a `SelectiveBeamSidesRules.Mirror` cuando se integre, y cambiar la frontal izquierda por la derecha.
+- **Detalles de la frontal derecha** ([decisiones](automation/decisions/I-78.md) §7): el tope de una sola cara sale en las dos frontales; con postes
+  distintos adelante y atrás, la derecha usa el troquel (estructural) o el perfil (formado) general.
+- **La matriz no se separa por lado:** el Owner lo decidió («Con las frontales basta»). No volver a proponerlo.
+
+## I-78 — hacia un módulo de mezzanine (2026-12-18, propuesta sin código)
+
+> **Aclarado por el Owner el 2026-12-18:** el mezzanine es **modulado**, hecho con cabeceras y largueros de rack, con HSS o IPR solo en ciertas zonas. Los
+> Lotes 2, 3 y 4, que hicieron una plataforma suelta, se rechazaron.
+
+
+- **Fuente:** el análisis de la parte A de I-78 ([contrato](initiatives/I-78-mezzanines-larguero-de-un-lado.md)), hecho con planos y propuestas de
+  varios proyectos de entrepiso sobre racks. El informe completo, con nombres y precios, está fuera del repositorio. Nada de esto se hace sin
+  orden del Owner.
+
+### Cómo se hacen (lo que se repite en los proyectos)
+
+- **Dos familias.** (1) *Entrepiso sobre racks* (módulo de picking): las cabeceras son las columnas, los pisos van a alturas fijas y los
+  pasillos entre filas se vuelven andadores. Es lo más común. (2) *Mezzanine estructural*: columnas propias de tubo y vigas principales y
+  secundarias con su cubierta. Se usa en zonas abiertas (pasillo central, oficinas, llegada de elevadores).
+- **Dos formas de cargar el piso del pasillo.**
+  - *Larguero de piso en las caras del rack:* cada cara de cada fila lleva un larguero por piso (escalón invertido si solo hay piso en el
+    pasillo, con ángulo si también lo hay dentro del rack). El panel cruza el pasillo. Rinde en pasillos angostos, de un metro o menos.
+  - *Cargador de pasillo:* un travesaño que cruza el pasillo en cada línea de postes, a veces con un desnivel de 4" para que el piso quede al ras
+    del larguero, y el piso corre a lo largo del pasillo. Es común en pasillos de 1.5 a 1.8 m.
+- **El piso.** Lámina corrugada con tablero de resina (liso, para carritos), parrilla con tablero o rejilla abierta donde no hay ruedas. La
+  elección cambia los rociadores, según el código local y la aseguradora.
+- **Orillas y accesos.** Barandal (postes, pasamanos y zoclo), puertas de tarima de doble barrera, escaleras con descanso, elevadores,
+  largueros de orilla de un solo lado, protectores de poste, separadores de fila, placas niveladoras, anclas y base sísmica donde aplique.
+- **La cotización** va por piezas: cabeceras por fondo y alto, largueros por largo y peralte, parrillas y paneles de piso por medida,
+  cargadores por ancho de pasillo y tornillería. Aparte se cotizan el flete, la instalación, la renta de montacargas y la prueba con carga del
+  cliente.
+
+### Lo que RackCad ya tiene
+
+- Selectivo de varios niveles, con plantillas de frente y de nivel (I-76), variables (I-74), BOM calculado (I-77) y BOM en Excel (I-68).
+- El larguero de piso distinto por lado y los postes de barandal (I-75), y el larguero de un solo lado por celda (I-78,
+  [ADR-0071](adr/0071-larguero-de-un-solo-lado-por-celda.md)).
+
+### Lo que falta, en el orden propuesto
+
+1. **Filas que conocen sus pasillos.** Hoy cada rack es independiente. Hace falta un conjunto de filas que sepa qué cara ve a qué pasillo, su
+   ancho y si lleva piso, y que escoja por regla el larguero de piso de cada cara y piso: invertido, con ángulo, normal o de un solo lado.
+   Reemplaza el mapeo a mano en una hoja de cálculo.
+2. **El piso del pasillo como pieza.** Paneles entre dos caras (tablero, lámina, parrilla), con BOM por pieza y por metro cuadrado, por piso.
+3. **Planta por piso.** Una vista de planta cortada a la altura de cada piso, con los largueros de piso, el piso lleno, los huecos y el
+   barandal. Ya se simuló a mano una vez.
+4. **Orillas y accesos.** Barandal (postes, pasamanos, zoclo) generado del contorno del piso, puertas de tarima, escaleras con descanso y
+   huecos de elevador.
+5. **El cargador de pasillo** como segunda forma de cargar el piso, con su desnivel y su BOM.
+6. **BOM por piso y por fila**, para armar los paquetes de instalación.
+7. **El mezzanine estructural** (columnas, vigas principales y secundarias, cubierta) como sistema propio. Es el más grande y va al final.
+
+Fuera de esta propuesta: el cálculo estructural y las cargas (diferidos por el Owner) y el cotizador con precios (backlog).
+
+### Ideas genéricas para cotizar e instalar
+
+- Barandal con ménsula atornillada al poste en lugar de subir el poste: evita largos especiales de cabecera.
+- Revisar la altura del barandal contra la norma que aplique: las más comunes piden cerca de 42" (1.07 m), con travesaño intermedio y zoclo.
+- Revisar con el cliente las repisas por piso: en un módulo de picking, los largueros de repisa son la mayoría de las piezas.
+- Instalar de abajo hacia arriba, piso por piso, con paquetes por fila marcados desde el BOM.
+
 ## I-74 Lote 02 — residual X-L02-1: el clásico escribe la holgura horizontal sin la guarda
 
 - **Fuente:** [Proposal V3 de I-74-L02](initiatives/I-74-L02-proposal-v3.md) §§4.3 y 7 (X-L02-1, aceptado por el Coordinador
