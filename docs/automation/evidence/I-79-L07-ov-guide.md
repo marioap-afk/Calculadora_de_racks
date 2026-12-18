@@ -1,10 +1,12 @@
 # I-79 Lote 7: guía de la Owner Validation
 
-- **Candidato:** `@@CANDIDATO@@` (rama `feature/i79-l07-la-torre-por-frente`).
+- **Candidato:** `8fd1c1601192bdf4b8d834effe019236dacf9afd` (rama `feature/i79-l07-la-torre-por-frente`).
 - **Qué se prueba:** la torre de picking **frente por frente**, armada con las cabeceras, separadores, largueros y camas de RackCad; sus túneles; el
   **«Avanzado»**, con el fondo de cada cabecera y de cada separador; y guardarla, reabrirla y actualizarla. Son once casos.
 - **Quién:** el Owner, en AutoCAD 2025, en una sola sesión, con un solo DLL y en un dibujo nuevo (salvo OV-11, en una copia de un dibujo tuyo).
 - **Orden:** haz los casos en este orden.
+- **Recorrido antes:** insertar, reabrir, cambiar y actualizar se probó con este mismo DLL en AutoCAD sin ventana, con la biblioteca de bloques de
+  verdad, y los casos 3 a 7 se recorrieron con el modelo de la página. Nadie ha usado todavía la página nueva dentro de AutoCAD.
 - **Si algo falla:** anota el caso y el texto exacto, y sigue con el siguiente.
 - **Este Lote reemplaza a los Lotes 1 a 6.** Sus guías ya no hacen falta: la página, el dibujo y el BOM son otros. Una torre insertada con un DLL
   de los Lotes 4 a 6 no se abre con este, y lo dice.
@@ -15,7 +17,7 @@
 
 1. Cierra del todo cualquier AutoCAD que tenga cargado otro DLL de RackCad. Abre AutoCAD con un dibujo nuevo en pulgadas (`INSUNITS` = 1).
 2. `NETLOAD` › `D:\i79-l07-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`. Si pregunta, «Load Once». Su SHA-256 es
-   `@@SHA@@`. Si no coincide, el DLL no es el de este Candidato.
+   `5D1F3D7C8CB56DBA139D8D717862DA942632194C497CC2B0E9A11253DE626854`. Si no coincide, el DLL no es el de este Candidato.
 3. Escribe `RACKCAD`. En la ventana, «Nuevo» › tarjeta «Torre de picking».
 
 ## 2. Casos
