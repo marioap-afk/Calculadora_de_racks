@@ -40,6 +40,13 @@ namespace RackCad.Application.Persistence
 
         public double? Height { get; set; }
 
+        /// <summary>
+        /// Lote 8: the height follows the levels. Written only when it does: a tower saved before it has its height as written by hand, so opening
+        /// it never changes it.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? IsHeightCalculated { get; set; }
+
         public int? HeadersA { get; set; }
 
         public int? HeadersB { get; set; }
@@ -55,6 +62,9 @@ namespace RackCad.Application.Persistence
         public double? TunnelClear { get; set; }
 
         public double? TunnelBeam { get; set; }
+
+        /// <summary>Lote 8: the beam of the tunnels across; a tower saved before it had one beam for every tunnel.</summary>
+        public double? CrossTunnelBeam { get; set; }
 
         public double? UpperHeaderDepth { get; set; }
 
@@ -92,6 +102,7 @@ namespace RackCad.Application.Persistence
                 Name = rack.Name,
                 Construction = rack.Construction,
                 Height = rack.Height,
+                IsHeightCalculated = rack.IsHeightCalculated ? true : null,
                 HeadersA = rack.HeadersA,
                 HeadersB = rack.HeadersB,
                 HeaderDepth = rack.HeaderDepth,
@@ -100,6 +111,7 @@ namespace RackCad.Application.Persistence
                 TunnelWidth = rack.TunnelWidth,
                 TunnelClear = rack.TunnelClear,
                 TunnelBeam = rack.TunnelBeam,
+                CrossTunnelBeam = rack.CrossTunnelBeam,
                 UpperHeaderDepth = rack.UpperHeaderDepth,
                 ModuleDepths = (rack.ModuleDepths ?? Array.Empty<PickTowerModuleDepth>())
                     .Select(depth => new PickTowerModuleDepthDocument { Index = depth.Index, Depth = depth.Depth }).ToList(),
@@ -125,6 +137,7 @@ namespace RackCad.Application.Persistence
                 Name = Name ?? string.Empty,
                 Construction = Known(Construction, nameof(Construction)),
                 Height = Height ?? throw Missing(nameof(Height)),
+                IsHeightCalculated = IsHeightCalculated ?? false,
                 HeadersA = HeadersA ?? throw Missing(nameof(HeadersA)),
                 HeadersB = HeadersB ?? throw Missing(nameof(HeadersB)),
                 HeaderDepth = HeaderDepth ?? throw Missing(nameof(HeaderDepth)),
@@ -133,6 +146,7 @@ namespace RackCad.Application.Persistence
                 TunnelWidth = TunnelWidth ?? throw Missing(nameof(TunnelWidth)),
                 TunnelClear = TunnelClear ?? throw Missing(nameof(TunnelClear)),
                 TunnelBeam = TunnelBeam ?? throw Missing(nameof(TunnelBeam)),
+                CrossTunnelBeam = CrossTunnelBeam ?? TunnelBeam.Value,
                 UpperHeaderDepth = UpperHeaderDepth ?? throw Missing(nameof(UpperHeaderDepth)),
                 ModuleDepths = Each(ModuleDepths ?? throw Missing(nameof(ModuleDepths)), nameof(ModuleDepths), (depth, where) => new PickTowerModuleDepth(
                     depth.Index ?? throw Missing(where + nameof(depth.Index)), depth.Depth ?? throw Missing(where + nameof(depth.Depth)))),

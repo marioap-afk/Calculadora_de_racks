@@ -144,13 +144,18 @@ namespace RackCad.Tests
         [Fact]
         public void TheTunnelsTheLevelsAndTheFrontsAreChecked()
         {
-            Assert.Equal(new[] { "Túnel: su alto libre más la viga llegan a 107.6\"; arriba deben quedar al menos 36\" de cabecera (la altura es 140\")." },
-                Errors(Example() with { Height = 140, Levels = new[] { 100.0, 120, 130 } }));
-            Assert.Equal(new[] { "Nivel 2: su elevación (90\") debe ser mayor que la del nivel 1 (100\")." }, Errors(Example() with { Levels = new[] { 100.0, 90, 260 } }));
-            Assert.Equal(2, PickTowerRules.Check(Example() with { Levels = new[] { 100.0, 90, 260 } }).Single(issue => issue.IsError).Level);
-            Assert.Equal(new[] { "Nivel 3: su elevación (324\") llega arriba de las cabeceras (324\")." }, Errors(Example() with { Levels = new[] { 100.0, 180, 324 } }));
+            Assert.Equal(new[]
+                {
+                    "Túnel: lo de arriba empieza a 107.6\" y deben quedar al menos 36\" de cabecera (la altura es 140\").",
+                    "Túneles transversales: lo de arriba empieza a 104.6\" y deben quedar al menos 36\" de cabecera (la altura es 140\").",
+                },
+                Errors(Example() with { Height = 140, Levels = new[] { 109.0, 120, 130 } }));
+            Assert.Equal(new[] { "Nivel 2: su elevación (90\") debe ser mayor que la del nivel 1 (109\")." }, Errors(Example() with { Levels = new[] { 109.0, 90, 269 } }));
+            Assert.Equal(2, PickTowerRules.Check(Example() with { Levels = new[] { 109.0, 90, 269 } }).Single(issue => issue.IsError).Level);
+            Assert.Equal(new[] { "Nivel 3: su elevación (324\") llega arriba de las cabeceras (324\"). Súbelas, o borra su altura para que se calcule." },
+                Errors(Example() with { Levels = new[] { 109.0, 189, 324 } }));
             Assert.Equal(new[] { "Frentes 1 a 6, 8 a 20 y 22 a 34, nivel 2, sobre el nivel 1 quedan 45\" en la parte más justa y la tarima mide 48\" de alto." },
-                Warnings(Example() with { Levels = new[] { 100.0, 145, 260 } }));
+                Warnings(Example() with { Levels = new[] { 109.0, 154, 269 } }));
 
             PickTowerRack Tunnels(params PickTowerCrossTunnel[] tunnels) => Example() with { CrossTunnels = tunnels };
             Assert.Equal(new[] { "Túnel transversal 1: va de un frente a otro, entre 1 y 34." }, Errors(Tunnels(new PickTowerCrossTunnel(PickTowerSide.A, 30, 35))));
@@ -168,6 +173,72 @@ namespace RackCad.Tests
                 Warnings(PickTowerEditing.WithUse(Example(), Enumerable.Range(1, 34), PickTowerFrontUse.Aisle)));
         }
 
+        // ------------------------------------------------------------------ what stands on a tunnel, and how high the headers are
+
+        [Fact]
+        public void WhatIsOverATunnelStandsOnItsBeamAndComesDownToTheBeamsItHolds()
+        {
+            // Each kind of tunnel has its beam: 86.6" free and 21" or 18" over them.
+            var layout = PickTowerLayout.Of(Example());
+            Assert.Equal((107.6, 86.6, (int?)null), (Math.Round(layout.Central.Base, 6), Math.Round(layout.Central.Clear, 6), layout.Central.LoweredBy));
+            Assert.Equal((104.6, 86.6, (int?)null), (Math.Round(layout.Across.Base, 6), Math.Round(layout.Across.Clear, 6), layout.Across.LoweredBy));
+
+            // With the first level at 100" its beams would be left under those posts: the posts come down to the lowest one, and the beam of the tunnel
+            // with them. The central tunnel is crossed higher along the beds, so it keeps its own.
+            var low = Example() with { Levels = new[] { 100.0, 180, 260 } };
+            var across = PickTowerLayout.Of(low).Across;
+            Assert.Equal(1, across.LoweredBy);
+            Assert.InRange(across.Base, 94, 99);
+            Assert.Equal(across.Base - 18, across.Clear, 9);
+            Assert.Equal(104.6 - across.Base, across.Drop, 9);
+            var said = Assert.Single(PickTowerRules.Check(low), issue => issue.Text.StartsWith("Túneles transversales", StringComparison.Ordinal));
+            Assert.Equal((false, 1), (said.IsError, said.Level));
+
+            // The elevation it asks for is enough.
+            var asked = Math.Ceiling(100 + Math.Max(across.Drop, PickTowerLayout.Of(low).Central.Drop));
+            var raised = PickTowerLayout.Of(low with { Levels = new[] { asked, 189, 269 } });
+            Assert.Equal((null, null), (raised.Across.LoweredBy, raised.Central.LoweredBy));
+
+            // A beam so high that a level would leave nothing free under it is an error.
+            Assert.Contains(Errors(Example() with { Levels = new[] { 90.0, 189, 269 }, CrossTunnelBeam = 90 }), text => text.Contains("no queda alto libre", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void TheHeightFollowsTheLevelsUntilItIsWrittenByHand()
+        {
+            var rack = Example();
+            Assert.True(rack.IsHeightCalculated);
+            Assert.Equal((324.0, true), (rack.Height, ReferenceEquals(rack, PickTowerHeights.Settled(rack)))); // the one of the reference drawing
+
+            // One more level, one fewer, and the top one moved.
+            Assert.Equal(new[] { 408.0, 228.0, 348.0 }, new[]
+            {
+                PickTowerHeights.Settled(PickTowerEditing.WithLevelAdded(rack)).Height, PickTowerHeights.Settled(PickTowerEditing.WithLevelRemoved(rack, 3)).Height,
+                PickTowerHeights.Settled(PickTowerEditing.WithLevel(rack, 3, 290)).Height,
+            });
+            foreach (var tower in new[] { PickTowerEditing.WithLevelAdded(rack), PickTowerEditing.WithLevelRemoved(rack, 3), PickTowerEditing.WithLevel(rack, 3, 290) })
+                Assert.Empty(Errors(PickTowerHeights.Settled(tower)));
+
+            // By hand it stays whatever the levels do; emptied, it is calculated again.
+            var byHand = PickTowerHeights.With(rack, 400);
+            Assert.Equal((400.0, false), (byHand.Height, byHand.IsHeightCalculated));
+            Assert.Equal(400, PickTowerHeights.Settled(PickTowerEditing.WithLevelRemoved(byHand, 3)).Height);
+            Assert.Equal(228, PickTowerHeights.With(PickTowerEditing.WithLevelRemoved(byHand, 3), null).Height);
+
+            // The bed counts where it ends: a Push Back of nine rises half of what the one that crosses does.
+            var crossing = One(rack, new[] { 290.0 }, PickTowerCell.Empty, PickTowerCell.Crossing(18, false));
+            var push = One(rack, new[] { 290.0 }, PickTowerCell.Empty, new PickTowerCell(PickTowerTestKit.PushBack(9), PickTowerBed.Empty, null));
+            var none = One(rack, new[] { 290.0 }, PickTowerCell.Empty, PickTowerCell.Empty);
+            Assert.Equal(new[] { 348.0, 336.0, 324.0 }, new[] { crossing, push, none }.Select(tower => PickTowerHeights.Settled(tower).Height));
+
+            // And a tower of only the floor, or half written, has a height its headers can be made with.
+            foreach (var bare in new[] { rack with { Levels = Array.Empty<double>() }, rack with { PalletDepth = 0 }, rack with { PalletHeight = double.NaN }, rack with { Levels = new[] { double.NaN } },
+                         rack with { Fronts = Array.Empty<PickTowerFront>() }, rack with { Levels = new[] { 1e12 } } })
+                Assert.InRange(PickTowerHeights.Settled(bare).Height, 144, PickTowerRules.MaxLength + 12);
+            Assert.Equal(72, PickTowerHeights.Settled(rack with { Levels = Array.Empty<double>(), HasTunnel = false, CrossTunnels = Array.Empty<PickTowerCrossTunnel>() }).Height);
+            Assert.Null(PickTowerHeights.Settled(null));
+        }
+
         // One front with these cells, from the floor up, in the example without tunnels across.
         private static PickTowerRack One(PickTowerRack rack, double[] levels, params PickTowerCell[] cells) => rack with
         {
@@ -179,8 +250,8 @@ namespace RackCad.Tests
         {
             // 692" of bed rise 25.23": from 310 its high end is over the posts. At 298 it still is under them.
             Assert.Equal(new[] { "Frentes 1 a 6, 8 a 20 y 22 a 34, nivel 3, su cama sube hasta 335.23\" en la parte alta y las cabeceras llegan a 324\": baja el nivel o sube la altura." },
-                Errors(Example() with { Levels = new[] { 100.0, 180, 310 } }));
-            Assert.Empty(PickTowerRules.Check(Example() with { Levels = new[] { 100.0, 180, 298 } }));
+                Errors(Example() with { Levels = new[] { 109.0, 189, 310 } }));
+            Assert.Empty(PickTowerRules.Check(Example() with { Levels = new[] { 109.0, 189, 298 } }));
             // A Push Back of nine rises half of that.
             Assert.Empty(Errors(One(Example(), new[] { 310.0 }, PickTowerCell.Empty, new PickTowerCell(PickTowerTestKit.PushBack(9), PickTowerBed.Empty, null))));
 
@@ -289,14 +360,14 @@ namespace RackCad.Tests
         public void ALevelAddedIsLikeTheTopOneAndALevelTakenAwayTakesItsCells()
         {
             var more = PickTowerEditing.WithLevelAdded(Example());
-            Assert.Equal(new[] { 100.0, 180, 260, 340 }, more.Levels); // as far from the last one as that one from the one below
+            Assert.Equal(new[] { 109.0, 189, 269, 349 }, more.Levels); // as far from the last one as that one from the one below
             Assert.All(more.Fronts, front => Assert.Equal((5, front.At(3)), (front.Cells.Count, front.At(4))));
 
             var less = PickTowerEditing.WithLevelRemoved(Example(), 2);
-            Assert.Equal(new[] { 100.0, 260 }, less.Levels);
+            Assert.Equal(new[] { 109.0, 269 }, less.Levels);
             Assert.All(less.Fronts.Zip(Example().Fronts), pair => Assert.Equal(new[] { pair.Second.At(0), pair.Second.At(1), pair.Second.At(3) }, pair.First.Cells));
             Assert.Same(less, PickTowerEditing.WithLevelRemoved(less, 0)); // the floor stays
-            Assert.Equal(new[] { 100.0, 175, 260 }, PickTowerEditing.WithLevel(Example(), 2, 175).Levels);
+            Assert.Equal(new[] { 109.0, 175, 269 }, PickTowerEditing.WithLevel(Example(), 2, 175).Levels);
 
             // The first level of a tower that only has the floor goes over the tunnel, and is empty: the pallets of the floor do not go up.
             var floor = Example() with { Levels = Array.Empty<double>(), Fronts = Example().Fronts.Select(front => front with { Cells = front.Cells.Take(1).ToArray() }).ToArray() };

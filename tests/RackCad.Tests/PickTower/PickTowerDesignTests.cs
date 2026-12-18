@@ -39,7 +39,8 @@ namespace RackCad.Tests
         {
             Name = "Torre Norte",
             Construction = FrameConstruction.Formed,
-            Height = 300,
+            Height = 252,
+            IsHeightCalculated = true,
             HeadersA = 2,
             HeadersB = 3,
             HeaderDepth = 42,
@@ -48,6 +49,7 @@ namespace RackCad.Tests
             TunnelWidth = 260,
             TunnelClear = 90,
             TunnelBeam = 12,
+            CrossTunnelBeam = 10,
             UpperHeaderDepth = 44,
             ModuleDepths = new[] { new PickTowerModuleDepth(0, 48), new PickTowerModuleDepth(4, 50) },
             PalletFront = 41,
@@ -129,6 +131,21 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void ATowerSavedBeforeItsHeightWasCalculatedOpensAsItWas()
+        {
+            // Lote 8: what a tower of Lote 7 does not say is what it did: its height by hand, and one beam for every tunnel.
+            Assert.Equal(Full().Height, PickTowerHeights.Calculated(Full()));
+            var wrapper = Wrapper(PickTowerDesign.JsonOf(Full()));
+            var tower = wrapper["PickTower"]!.AsObject();
+            tower.Remove("IsHeightCalculated");
+            tower.Remove("CrossTunnelBeam");
+            var read = PickTowerDesign.Read(wrapper.ToJsonString()).PickTower;
+            Assert.Equal((252.0, false, 12.0, 12.0), (read.Height, read.IsHeightCalculated, read.TunnelBeam, read.CrossTunnelBeam));
+            Assert.Same(read, PickTowerHeights.Settled(read));
+            Assert.DoesNotContain("IsHeightCalculated", PickTowerDesign.JsonOf(read)); // and by hand it is not written
+        }
+
+        [Fact]
         public void EveryFieldOfTheTowerHasItsPlaceInTheDocument()
         {
             // A field added to the tower and forgotten in the document would be dropped on save: this is the alarm. When it fails, add the field to
@@ -159,8 +176,8 @@ namespace RackCad.Tests
 
             static string[] Keys(JsonNode node) => node.AsObject().Select(member => member.Key).ToArray();
             var tower = wrapper["PickTower"]!;
-            Assert.Equal(new[] { "SchemaVersion", "Name", "Construction", "Height", "HeadersA", "HeadersB", "HeaderDepth", "SeparatorDepth", "HasTunnel", "TunnelWidth",
-                "TunnelClear", "TunnelBeam", "UpperHeaderDepth", "ModuleDepths", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth", "Levels", "Fronts",
+            Assert.Equal(new[] { "SchemaVersion", "Name", "Construction", "Height", "IsHeightCalculated", "HeadersA", "HeadersB", "HeaderDepth", "SeparatorDepth", "HasTunnel",
+                "TunnelWidth", "TunnelClear", "TunnelBeam", "CrossTunnelBeam", "UpperHeaderDepth", "ModuleDepths", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth", "Levels", "Fronts",
                 "CrossTunnels", "DrawPallets" }, Keys(tower));
             Assert.Equal("2.0", (string)tower["SchemaVersion"]!);
             Assert.Equal("Formed", (string)tower["Construction"]!);

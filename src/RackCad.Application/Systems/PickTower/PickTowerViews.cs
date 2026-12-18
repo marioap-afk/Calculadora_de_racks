@@ -223,7 +223,7 @@ namespace RackCad.Application.Systems.PickTower
             {
                 loose.Add(Measure(view, over[0].Start, 0, over[over.Count - 1].End, 0, -42));
                 var middle = (over[0].Start + over[over.Count - 1].End) / 2;
-                loose.Add(Measure(view, middle, 0, middle, rack.TunnelClear, 0));
+                loose.Add(Measure(view, middle, 0, middle, layout.Central.Clear, 0));
             }
 
             loose.Add(Measure(view, 0, 0, 0, rack.Height, -120));

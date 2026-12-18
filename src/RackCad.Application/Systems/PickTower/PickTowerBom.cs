@@ -57,7 +57,7 @@ namespace RackCad.Application.Systems.PickTower
                 var count = state.Count();
                 var headers = plans.Layout.Modules.Where(module => module.IsHeader).Select(module =>
                 {
-                    var frame = plans.Frame(plans.HeightOver(PickTowerLayout.IsRaised(module.Zone, state.Key.A, state.Key.B)));
+                    var frame = plans.Frame(rack.Height - plans.Layout.BaseOf(module.Zone, state.Key.A, state.Key.B));
                     return DynamicFrontGeometry.HeaderConfigurationAtPost(frame, frame.Modules[module.Index], plans.Catalog, 0);
                 }).ToList();
                 foreach (var component in BomBuilder.SystemComponents(headers, plans.Catalog)) yield return Times(component, count);

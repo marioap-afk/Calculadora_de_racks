@@ -75,30 +75,25 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>Where each line of posts is along the tower, line 0 first.</summary>
         public IReadOnlyList<double> Lines => _lines ??= DynamicFrontGeometry.Compute(Whole(Rack.Height), _catalog).PostPositions;
 
-        internal double HeightOver(bool raised) => raised ? Rack.Height - Rack.TunnelTop : Rack.Height;
-
-        private bool HasRaised => Rack.HasTunnel || Rack.CrossTunnels?.Count > 0;
-
         /// <summary>The lateral of a line of posts: its headers, separators and loose posts, each where it stands.</summary>
         internal HeaderRunPlan Cut(bool raisedA, bool raisedB)
         {
             if (_cuts.TryGetValue((raisedA, raisedB), out var known)) return known;
             var groups = new List<HeaderGroup>();
             var loose = new List<HeaderBlockInstance>();
-            foreach (var raised in HasRaised ? new[] { false, true } : new[] { false })
+            foreach (var lift in Layout.Modules.Select(module => Layout.BaseOf(module.Zone, raisedA, raisedB)).Append(0).Distinct())
             {
-                var lift = raised ? Rack.TunnelTop : 0;
-                var plan = new DynamicSystemLateralBuilder().Build(Frame(HeightOver(raised)), _catalog, 0);
+                var plan = new DynamicSystemLateralBuilder().Build(Frame(Rack.Height - lift), _catalog, 0);
                 foreach (var group in plan.Headers)
                 {
                     if (!group.Instances.Any(IsFramePiece) || group.Instances.Any(IsContent)) continue;
-                    var kept = group.Placements.Where(p => HeaderAt(p) is PickTowerModule module && PickTowerLayout.IsRaised(module.Zone, raisedA, raisedB) == raised)
+                    var kept = group.Placements.Where(p => HeaderAt(p) is PickTowerModule module && Layout.BaseOf(module.Zone, raisedA, raisedB) == lift)
                         .Select(p => new HeaderPlacement(p.InsertionX, p.Mirrored, p.InsertionY + lift)).ToList();
-                    if (kept.Count > 0) groups.Add(new HeaderGroup(raised ? group.Name + " VIGA" : group.Name, group.Instances, kept));
+                    if (kept.Count > 0) groups.Add(new HeaderGroup(lift > 0 ? group.Name + " VIGA" : group.Name, group.Instances, kept));
                 }
 
                 foreach (var instance in plan.LooseInstances)
-                    if (IsFramePiece(instance) && IsRaised(instance, raisedA, raisedB) == raised) loose.Add(Moved(instance, 0, lift));
+                    if (IsFramePiece(instance) && BaseOf(instance, raisedA, raisedB) == lift) loose.Add(Moved(instance, 0, lift));
             }
 
             return _cuts[(raisedA, raisedB)] = new HeaderRunPlan(groups, loose);
@@ -109,18 +104,18 @@ namespace RackCad.Application.Systems.PickTower
             module.IsHeader && Math.Abs((placement.Mirrored ? module.End : module.Start) - placement.InsertionX) < Near);
 
         // A separator belongs to the module its middle is in; a loose post, to the two it is between: it goes down if one of them does.
-        private bool IsRaised(HeaderBlockInstance instance, bool raisedA, bool raisedB)
+        private double BaseOf(HeaderBlockInstance instance, bool raisedA, bool raisedB)
         {
             if (instance.Role == HeaderBlockRole.Separator)
             {
                 var middle = instance.Insertion.X + (instance.MirroredX ? -0.5 : 0.5) * Parameter(instance, SelectiveRackDefaults.LengthParam);
                 var module = Layout.Modules.LastOrDefault(m => m.Start <= middle) ?? Layout.Modules[0];
-                return PickTowerLayout.IsRaised(module.Zone, raisedA, raisedB);
+                return Layout.BaseOf(module.Zone, raisedA, raisedB);
             }
 
             var next = Layout.Modules.OrderBy(m => Math.Abs(m.Start - instance.Insertion.X)).First();
             var before = next.Index > 0 ? Layout.Modules[next.Index - 1] : next;
-            return PickTowerLayout.IsRaised(next.Zone, raisedA, raisedB) && PickTowerLayout.IsRaised(before.Zone, raisedA, raisedB);
+            return Math.Min(Layout.BaseOf(next.Zone, raisedA, raisedB), Layout.BaseOf(before.Zone, raisedA, raisedB));
         }
 
         // ------------------------------------------------------------------ the beds
@@ -438,12 +433,15 @@ namespace RackCad.Application.Systems.PickTower
         {
             var pieces = new List<HeaderBlockInstance>();
             var end = side == PickTowerSide.A ? DynamicRackEnd.Exit : DynamicRackEnd.Entrance;
-            foreach (var raised in HasRaised ? new[] { false, true } : new[] { false })
-                foreach (var instance in new DynamicSystemFrontalBuilder().Build(Whole(HeightOver(raised)), _catalog, end).Where(IsFramePiece))
+            // Where each line of posts starts on this side: the floor, or the beam of a tunnel across.
+            var bases = Enumerable.Range(0, Lines.Count).Where(line => PickTowerLayout.LineExists(Rack, line))
+                .ToDictionary(line => line, line => PickTowerLayout.IsLineRaised(Rack, line, side) ? Layout.Across.Base : 0);
+            foreach (var lift in bases.Values.Distinct())
+                foreach (var instance in new DynamicSystemFrontalBuilder().Build(Whole(Rack.Height - lift), _catalog, end).Where(IsFramePiece))
                 {
                     var line = LineAt(instance.ConnectionAnchor.X);
-                    if (PickTowerLayout.LineExists(Rack, line) && PickTowerLayout.IsLineRaised(Rack, line, side) == raised)
-                        pieces.Add(Moved(instance, 0, raised ? Rack.TunnelTop : 0));
+                    if (bases.TryGetValue(line, out var starts) && starts == lift)
+                        pieces.Add(Moved(instance, 0, lift));
                 }
 
             var block = _catalog.Blocks.FindBlock(SelectiveRackDefaults.PalletPieceId, PushBackTarimaPlacement.FrontalView)?.BlockName;
@@ -511,7 +509,7 @@ namespace RackCad.Application.Systems.PickTower
             {
                 var line = LineAt(instance.ConnectionAnchor.Y);
                 return PickTowerLayout.LineExists(Rack, line) && (!under
-                    || !IsRaised(instance, PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.B)));
+                    || BaseOf(instance, PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.B)) == 0);
             }
         }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.PickTower;
 
@@ -32,6 +33,63 @@ namespace RackCad.Application.Systems.PickTower
     public readonly record struct PickTowerReach(int Modules, double Length, double Needed, double Room, bool Fits);
 
     /// <summary>
+    /// Where what is over a tunnel starts and the free height that is left under its beam. <see cref="LoweredBy"/> is the level whose beams
+    /// brought it down, by <see cref="Drop"/> inches; null when the free height is the one written.
+    /// </summary>
+    public readonly record struct PickTowerStand(double Base, double Clear, int? LoweredBy, double Drop);
+
+    /// <summary>
+    /// What a bed (or the pallets of the floor) takes along the tower and the elevation at each end of it. A Push Back is lowest at its face;
+    /// a Dinámico is highest at the face it is loaded at. They rise the slope of every bed of RackCad.
+    /// </summary>
+    internal readonly record struct PickTowerStretch(double From, double To, double AtFrom, double AtTo)
+    {
+        private const double Least = 1e-6;
+
+        public double Top => Math.Max(AtFrom, AtTo);
+
+        public static PickTowerStretch Of(PickTowerLayout layout, int level, PickTowerSide side, PickTowerBedKind kind, double length)
+        {
+            var from = side == PickTowerSide.A ? 0 : layout.TotalDepth - length;
+            if (kind == PickTowerBedKind.Floor) return new PickTowerStretch(from, from + length, 0, 0);
+            var low = layout.ElevationOf(level);
+            var high = low + DynamicHeaderHeightCalculator.CalculateSlope(length);
+            var highAtFrom = (side == PickTowerSide.A) == (kind == PickTowerBedKind.Dynamic);
+            return new PickTowerStretch(from, from + length, highAtFrom ? high : low, highAtFrom ? low : high);
+        }
+
+        /// <summary>The loads of a cell that fit in it.</summary>
+        public static IEnumerable<PickTowerStretch> At(PickTowerRack rack, PickTowerLayout layout, int front, int level)
+        {
+            var through = PickTowerLayout.EffectiveThrough(rack, front, level);
+            if (through != null)
+            {
+                if (layout.ReachOf(front, level, through).Fits)
+                    yield return Of(layout, level, through.LoadedAtB ? PickTowerSide.B : PickTowerSide.A, PickTowerBedKind.Dynamic, layout.TotalDepth);
+                yield break;
+            }
+
+            foreach (var side in new[] { PickTowerSide.A, PickTowerSide.B })
+            {
+                var bed = PickTowerLayout.EffectiveBed(rack, front, level, side);
+                if (bed.IsEmpty || (bed.Kind == PickTowerBedKind.Floor && level > 0)) continue;
+                var reach = layout.ReachOf(front, level, side, bed);
+                if (reach.Fits) yield return Of(layout, level, side, bed.Kind, reach.Length);
+            }
+        }
+
+        /// <summary>The least height between this one and one below it, where both are; null when no post has both.</summary>
+        public double? RoomOver(PickTowerStretch below)
+        {
+            var from = Math.Max(From, below.From);
+            var to = Math.Min(To, below.To);
+            return to - from < Least ? null : Math.Min(ElevationAt(from) - below.ElevationAt(from), ElevationAt(to) - below.ElevationAt(to));
+        }
+
+        public double ElevationAt(double x) => AtFrom + (AtTo - AtFrom) * (x - From) / (To - From);
+    }
+
+    /// <summary>
     /// I-79 (Lote 7, ADR-0076): the row of headers and separators of a tower, computed once for the window, the rules, the views and the BOM.
     /// The calculated depths come from the fields of the tower; the ones written in «Avanzado» replace them one by one.
     /// </summary>
@@ -43,7 +101,17 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>A pallet may hang this much past the last post of its bed (inches).</summary>
         public const double ReachTolerance = 2;
 
+        /// <summary>How much lower than its bed the connector of the end beam goes (inches).</summary>
+        private const double UnderEnd = 1;
+
+        /// <summary>How much lower than its bed an intermediate beam hangs: the engines of Dinámico and Push Back place it there.</summary>
+        private const double UnderMiddle = 5.7;
+
+        /// <summary>What stands on a tunnel comes down only when a beam would be left this much under its base: a connector is taller.</summary>
+        private const double BeamTolerance = 1;
+
         private readonly PickTowerRack _rack;
+        private (PickTowerStand Central, PickTowerStand Across)? _stands;
 
         private PickTowerLayout(PickTowerRack rack, IReadOnlyList<PickTowerModule> modules)
         {
@@ -109,6 +177,60 @@ namespace RackCad.Application.Systems.PickTower
             }
 
             return new PickTowerLayout(rack, modules);
+        }
+
+        // ------------------------------------------------------------------ what stands on a tunnel
+
+        /// <summary>Where what is over the central tunnel starts.</summary>
+        public PickTowerStand Central => (_stands ??= Stands()).Central;
+
+        /// <summary>Where what is over a tunnel across starts.</summary>
+        public PickTowerStand Across => (_stands ??= Stands()).Across;
+
+        /// <summary>The elevation a module starts at: 0 on the floor, or that of the tunnel it is over.</summary>
+        public double BaseOf(PickTowerZone zone, bool raisedA, bool raisedB) =>
+            !IsRaised(zone, raisedA, raisedB) ? 0 : zone == PickTowerZone.Tunnel ? Central.Base : Across.Base;
+
+        // The posts over a tunnel hold the beams of the beds that pass there. They stand on the tunnel beam, right over its free height; a level
+        // lower than that brings them down to its lowest beam, and the tunnel beam with them.
+        private (PickTowerStand, PickTowerStand) Stands()
+        {
+            var central = (Elevation: double.PositiveInfinity, Level: 0);
+            var across = central;
+            for (var front = 1; front <= (_rack.Fronts?.Count ?? 0); front++)
+            {
+                var raisedA = _rack.TunnelAt(PickTowerSide.A, front) != null;
+                var raisedB = _rack.TunnelAt(PickTowerSide.B, front) != null;
+                for (var level = 1; level < _rack.LevelCount; level++)
+                    if (!IsUnderTunnel(level))
+                        foreach (var load in PickTowerStretch.At(_rack, this, front, level))
+                            foreach (var (post, zone) in Posts())
+                            {
+                                if (!IsRaised(zone, raisedA, raisedB) || post < load.From - ReachTolerance || post > load.To + ReachTolerance) continue;
+                                var isEnd = Math.Min(Math.Abs(post - load.From), Math.Abs(post - load.To)) <= ReachTolerance;
+                                var beam = load.ElevationAt(post) - (isEnd ? UnderEnd : UnderMiddle);
+                                if (zone == PickTowerZone.Tunnel && beam < central.Elevation) central = (beam, level);
+                                else if (zone != PickTowerZone.Tunnel && beam < across.Elevation) across = (beam, level);
+                            }
+            }
+
+            return (Stand(_rack.TunnelTop, _rack.TunnelBeam, central), Stand(_rack.CrossTunnelTop, _rack.CrossTunnelBeam, across));
+
+            static PickTowerStand Stand(double top, double beam, (double Elevation, int Level) lowest) => lowest.Elevation < top - BeamTolerance
+                ? new PickTowerStand(lowest.Elevation, lowest.Elevation - beam, lowest.Level, top - lowest.Elevation)
+                : new PickTowerStand(top, top - beam, null, 0);
+        }
+
+        // Every post of a line, at the ends of the modules, with the zone of its header; between two separators it is a loose one.
+        private IEnumerable<(double Position, PickTowerZone Zone)> Posts()
+        {
+            for (var i = 0; i <= Modules.Count; i++)
+            {
+                var before = i > 0 ? Modules[i - 1] : null;
+                var after = i < Modules.Count ? Modules[i] : null;
+                var module = after == null || before?.IsHeader == true ? before : after;
+                if (module != null) yield return (after?.Start ?? TotalDepth, module.Zone);
+            }
         }
 
         /// <summary>Whether a module stands on a tunnel beam where side A, side B or both are over a tunnel across.</summary>

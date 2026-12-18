@@ -103,6 +103,12 @@ namespace RackCad.Domain.Systems.PickTower
         /// <summary>The height of the headers that stand on the floor.</summary>
         public double Height { get; init; }
 
+        /// <summary>
+        /// The height is the one the levels ask for, and follows them (<c>PickTowerHeights</c>); false: it was written by hand, or the tower comes
+        /// from before it was calculated.
+        /// </summary>
+        public bool IsHeightCalculated { get; init; }
+
         /// <summary>How many headers stand on the floor on each side.</summary>
         public int HeadersA { get; init; }
 
@@ -123,8 +129,11 @@ namespace RackCad.Domain.Systems.PickTower
         /// <summary>The free height of the tunnels, the central one and those across.</summary>
         public double TunnelClear { get; init; }
 
-        /// <summary>The height of the tunnel beam: its place is kept; the beam itself is not drawn yet.</summary>
+        /// <summary>The height of the beam of the central tunnel: its place is kept; the beam itself is not drawn yet.</summary>
         public double TunnelBeam { get; init; }
+
+        /// <summary>The height of the beam of the tunnels across, as that of <see cref="TunnelBeam"/>.</summary>
+        public double CrossTunnelBeam { get; init; }
 
         /// <summary>The depth of the headers over the central tunnel.</summary>
         public double UpperHeaderDepth { get; init; }
@@ -152,8 +161,11 @@ namespace RackCad.Domain.Systems.PickTower
         /// <summary>Whether the views draw the pallets (a visual reference; never in the BOM).</summary>
         public bool DrawPallets { get; init; } = true;
 
-        /// <summary>What the headers on a tunnel stand on, from the floor.</summary>
+        /// <summary>The top of the beam of the central tunnel, from the floor, with its free height whole.</summary>
         public double TunnelTop => TunnelClear + TunnelBeam;
+
+        /// <summary>The top of the beam of the tunnels across, from the floor, with their free height whole.</summary>
+        public double CrossTunnelTop => TunnelClear + CrossTunnelBeam;
 
         /// <summary>The floor and the levels over it.</summary>
         public int LevelCount => 1 + (Levels?.Count ?? 0);

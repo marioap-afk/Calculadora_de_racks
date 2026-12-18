@@ -114,10 +114,39 @@ namespace RackCad.Tests
             Assert.Equal((3, 5), (across.Headers.Where(group => !group.Name.EndsWith("VIGA", StringComparison.Ordinal)).Sum(group => group.Placements.Count),
                 across.Headers.Where(group => group.Name.EndsWith("VIGA", StringComparison.Ordinal)).Sum(group => group.Placements.Count)));
 
+            // Each on the beam of its own tunnel.
+            Assert.Equal(new[] { 104.6, 104.6, 104.6, 107.6, 107.6 }, across.Headers.Where(group => group.Name.EndsWith("VIGA", StringComparison.Ordinal))
+                .SelectMany(group => group.Placements).Select(placement => Math.Round(placement.InsertionY, 6)).OrderBy(y => y).ToArray());
+
             // Nothing stands under the free height between the two sides.
             var layout = plans.Layout;
             Assert.DoesNotContain(Pieces(plans, Cut(1)).Where(PickTowerPlans.IsFramePiece), piece =>
                 piece.Insertion.X > layout.Modules[5].Start + 1 && piece.Insertion.X < layout.Modules[10].End - 1 && piece.Insertion.Y < rack.TunnelClear);
+        }
+
+        [Theory]
+        [InlineData(109)]
+        [InlineData(100)]
+        [InlineData(88)]
+        public void NoPostOverATunnelStandsHigherThanTheBeamsItHolds(double first)
+        {
+            // What the Owner saw: the posts over a tunnel across floated over the beams of the first level.
+            var rack = Example() with { Levels = new[] { first, 189, 269 } };
+            var plans = Plans(rack);
+            var held = 0;
+            for (var front = 1; front <= rack.Fronts.Count; front++)
+                for (var level = 1; level < rack.LevelCount; level++)
+                    foreach (var key in plans.BedsAt(front, level))
+                        foreach (var beam in plans.BedOf(key).Lateral.Where(piece => piece.Role == HeaderBlockRole.Beam))
+                        {
+                            var module = plans.Layout.Modules.OrderBy(m => Math.Min(Math.Abs(m.Start - beam.Insertion.X), Math.Abs(m.End - beam.Insertion.X))).First(m => m.IsHeader);
+                            var stands = plans.Layout.BaseOf(module.Zone, rack.TunnelAt(PickTowerSide.A, front) != null, rack.TunnelAt(PickTowerSide.B, front) != null);
+                            if (stands == 0) continue;
+                            held++;
+                            Assert.True(beam.Insertion.Y > stands - 1.01, $"frente {front}, nivel {level}: {beam.Insertion.Y:0.##} con el poste en {stands:0.##}");
+                        }
+
+            Assert.True(held > 100);
         }
 
         [Fact]
@@ -144,7 +173,7 @@ namespace RackCad.Tests
             }
 
             var keys = plans.BedsAt(1, 1).ToList();
-            Assert.Equal(new[] { (PickTowerBedKind.PushBack, PickTowerSide.A, 8, 100.0, 9), (PickTowerBedKind.PushBack, PickTowerSide.B, 8, 100.0, 9) },
+            Assert.Equal(new[] { (PickTowerBedKind.PushBack, PickTowerSide.A, 8, 109.0, 9), (PickTowerBedKind.PushBack, PickTowerSide.B, 8, 109.0, 9) },
                 keys.Select(key => (key.Kind, key.LoadedAt, key.Modules, key.Elevation, key.Pallets)).ToArray());
             Assert.InRange(Span(plans, keys[0]).From, -4, 4);
             Assert.InRange(Span(plans, keys[0]).To, 338, 350);
@@ -268,7 +297,7 @@ namespace RackCad.Tests
             Assert.Equal(1918, PickTowerPositions.TotalOf(Example()));
 
             var rows = PickTowerPositions.Rows(Example());
-            Assert.Equal(new[] { "Nivel 3", "260\"", "A hacia B", "Cama corrida", "32", "18", "576" }, rows[6]);
+            Assert.Equal(new[] { "Nivel 3", "269\"", "A hacia B", "Cama corrida", "32", "18", "576" }, rows[6]);
             Assert.Equal(new[] { "190", "1,152", "576", "1,918" }, rows.Skip(7).Select(row => row[6]).ToArray());
             Assert.All(rows, row => Assert.Equal(PickTowerPositions.Heads.Count, row.Count));
 
@@ -291,7 +320,7 @@ namespace RackCad.Tests
             // 35 lines of 8 headers: on the floor the six of the sides, but the three of side B in the 8 lines inside a tunnel across.
             var headers = bom.Components.Where(component => component.Category == BomBuilder.Cabecera).OrderByDescending(component => component.Quantity).ToList();
             Assert.Equal(new[] { 186, 70, 24 }, headers.Select(header => header.Quantity).ToArray());
-            Assert.Equal(new[] { 324.0, 216.4, 216.4 }, headers.Select(header => Math.Round(header.Pieces.Where(piece => piece.Category == BomBuilder.Post).Max(piece => piece.Length), 1)).ToArray());
+            Assert.Equal(new[] { 324.0, 216.4, 219.4 }, headers.Select(header => Math.Round(header.Pieces.Where(piece => piece.Category == BomBuilder.Post).Max(piece => piece.Length), 1)).ToArray());
 
             var posts = bom.Components.Single(component => component.Category == SystemBomBuilder.DerivedPost);
             Assert.Equal((35, 216.4), (posts.Quantity, Math.Round(posts.Length, 1))); // the one between the two separators over the tunnel
