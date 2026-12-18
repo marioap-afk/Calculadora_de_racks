@@ -77,4 +77,30 @@ Lote 4 ([ADR-0073](../adr/0073-la-torre-de-picking-como-rack-guardado.md)); este
 
 ## 5. Resultado
 
-Pendiente.
+**READY FOR OWNER VALIDATION.** La Owner Validation y la integración en main son del Owner.
+
+- **Candidato:** `2aa6cdd13a74ce2db1d34f4fffcacb74b272cede`, el código tras la revisión independiente y la prueba de sensibilidad.
+- **DLL Debug:** `D:\i79-l06-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, con SHA-256
+  `36A26E7242AE53E782412A1A291EF6C571A68E16CC051A3B66A1BE3BF15B0866`. Está en un worktree separado, detached en el Candidato, y ya trae los
+  Lotes 1 a 5. No trae la rama de mezzanines.
+- **Guía:** [I-79-L06-ov-guide.md](../automation/evidence/I-79-L06-ov-guide.md), cinco casos: cuatro en un dibujo nuevo y uno en una copia de
+  un dibujo del Owner. Trae una pregunta para el Owner: si una cama real lleva uno o dos rieles (D-49).
+- **Decisiones:** D-45 a D-51 ([decisiones](../automation/decisions/I-79.md) §10) y D-52 (lo que encontró la revisión), aceptadas por
+  delegación con la orden nocturna del Owner.
+
+| Prueba | Resultado |
+|---|---|
+| Core de la torre (`PickTower`) | 193 correctas: las 176 del Lote 5, ajustadas, y 17 de `PickTowerBedsTests` y de la fuente del manejador |
+| Core completa (`Category!=Legacy`) sobre el Candidato, en local | 23009 correctas, 0 fallos, 403 omitidas |
+| CI del Candidato (ejecución 50293675085) | Correcta en los 4 trabajos |
+| Sensibilidad | 11 de 11 errores puestos a propósito detectados: el claro de 4", el margen del freno, la célula como Dinámico, la clase sin posiciones, una sola categoría, la cantidad sin carriles, el corte sin revisar, el carril derecho perdido, el BOM sin camas, el manejador sin catálogo y el texto de las posiciones |
+| Revisión independiente | Sin daño a dibujos: 1 mayor (los frenos N−1 no son exactos fuera del rango usual) y 2 menores (el total del dibujo juntaba una célula con un Push Back y nombraba con los niveles de una torre las camas de otra; la duda del riel); corregidos o explicados (D-52) |
+
+La primera CI del código (50291054430) falló en la guarda de carpetas: el archivo de pruebas nuevo usaba otro namespace. Se corrigió con la
+revisión.
+
+**Fuera de este lote** (D-51): dibujar las camas en la lateral, con sus bloques y su pendiente, y el carton flow. El rodillo por capacidad
+queda pendiente (D-49).
+
+**Sin prueba de humo en AutoCAD.** El BOM de la torre se ve en la página «BOM» de la ventana; la pantalla se comparte con otras dos sesiones.
+La Owner Validation es la primera vez que las camas de la torre se ven en AutoCAD.
