@@ -829,7 +829,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { "RACKCAD", "RACKMENU", "RACKSELECTIVO", "RACKCABECERA", "QUICKCABECERA", "RACKSISTEMADINAMICO", "QUICKCAMA", "RACKCANTILEVER",
                     "RACKPUSHBACK", "RACKSECCION", "RACKTORRE", "RACKMEZZANINE" }, // I-79: RACKTORRE, after RACKSECCION; I-78 L02: RACKMEZZANINE, after RACKTORRE
                 help.Groups[0].Rows.Select(r => r.Command).ToArray());
-            Assert.Equal("21 órdenes", help.CountText);
+            Assert.Equal("22 órdenes", help.CountText);
 
             var rows = RackCadHelpViewModel.AllRows.ToDictionary(r => r.Command);
             Assert.Equal("Ventana RackCad (no bloquea AutoCAD): secciones y lista de racks del dibujo.", rows["RACKCAD"].Summary);
@@ -884,7 +884,7 @@ namespace RackCad.UI.Tests
 
             help.SearchText = "rva";
             Assert.Equal(new[] { "RACKVARIABLES" }, help.Groups.SelectMany(g => g.Rows).Select(r => r.Command).ToArray());
-            Assert.Equal("Mostrando 1 de 21", help.CountText);
+            Assert.Equal("Mostrando 1 de 22", help.CountText);
 
             // «catalogo» finds «catálogo», and capitals do not count.
             help.SearchText = "catalogo aisc";
@@ -892,7 +892,7 @@ namespace RackCad.UI.Tests
 
             help.SearchText = "zzz";
             Assert.True(help.NoMatch);
-            Assert.Equal("Mostrando 0 de 21", help.CountText);
+            Assert.Equal("Mostrando 0 de 22", help.CountText);
         }
 
         [Fact]
