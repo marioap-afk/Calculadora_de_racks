@@ -827,7 +827,7 @@ namespace RackCad.UI.Tests
 
             Assert.Equal(new[] { "Diseñar", "Editar y copiar", "Almacén (layout)", "Reportes", "Ayuda" }, help.Groups.Select(g => g.Name).ToArray());
             Assert.Equal(new[] { "RACKCAD", "RACKMENU", "RACKSELECTIVO", "RACKCABECERA", "QUICKCABECERA", "RACKSISTEMADINAMICO", "QUICKCAMA", "RACKCANTILEVER",
-                    "RACKPUSHBACK", "RACKSECCION", "RACKMEZZANINE" }, // I-78 L02: RACKMEZZANINE, after RACKSECCION
+                    "RACKPUSHBACK", "RACKSECCION", "RACKTORRE", "RACKMEZZANINE" }, // I-79: RACKTORRE, after RACKSECCION; I-78 L02: RACKMEZZANINE, after RACKTORRE
                 help.Groups[0].Rows.Select(r => r.Command).ToArray());
             Assert.Equal("21 órdenes", help.CountText);
 

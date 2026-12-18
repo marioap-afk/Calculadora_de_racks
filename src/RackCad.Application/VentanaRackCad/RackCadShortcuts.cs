@@ -22,6 +22,9 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>T7 per: RACKSECCION, the page «Perfil estructural» (it reads nothing of the drawing: the page reads the catalog).</summary>
         StructuralSection,
 
+        /// <summary>I-79: RACKTORRE, the page «Torre de picking» (it reads nothing of the drawing).</summary>
+        PickTower,
+
         /// <summary>I-78 L02: RACKMEZZANINE, the page «Mezzanine» (it reads nothing of the drawing).</summary>
         Mezzanine,
     }
@@ -118,6 +121,7 @@ namespace RackCad.Application.VentanaRackCad
                 : ask.Target == RackCadShortcutTarget.ProjectProperties ? "«Variables» › «Propiedades del proyecto» en la ventana RackCad"
                 : ask.Target == RackCadShortcutTarget.NewCabecera ? "«Nuevo» › «Cabecera en esta ventana» en la ventana RackCad" // T7 cab
                 : ask.Target == RackCadShortcutTarget.StructuralSection ? "«Nuevo» › «Perfil estructural» en la ventana RackCad" // T7 per
+                : ask.Target == RackCadShortcutTarget.PickTower ? "«Nuevo» › «Torre de picking» en la ventana RackCad" // I-79
                 : ask.Target == RackCadShortcutTarget.Mezzanine ? "«Nuevo» › «Mezzanine» en la ventana RackCad" // I-78 L02
                 : "«Propiedades» del rack en la ventana RackCad";
             if (ask == null || !ask.Taken) return "RackCad: " + NotOpenedText;

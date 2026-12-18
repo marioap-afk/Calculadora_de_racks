@@ -42,6 +42,9 @@ namespace RackCad.UI.Tests
             ("RACKMENU", ""), ("RACKPUSHBACK", "RPB"), ("RACKSECCION", ""), ("RACKVARIABLES", "RVA"),
         };
 
+        /// <summary>I-79 (Lote 1): RACKTORRE abre «Nuevo» › «Torre de picking»; sin atajo (alias vacio), como RACKSECCION.</summary>
+        private static readonly (string Command, string Alias) I79Help = ("RACKTORRE", "");
+
         /// <summary>I-78 (Lote 2): RACKMEZZANINE abre «Nuevo» › «Mezzanine»; sin atajo (alias vacio), como RACKSECCION.</summary>
         private static readonly (string Command, string Alias) I78Help = ("RACKMEZZANINE", "");
 
@@ -146,7 +149,7 @@ namespace RackCad.UI.Tests
         private static string Pair((string Command, string Alias) entry) => entry.Command + "/" + entry.Alias;
 
         // Cuarta tanda: RACKVARIABLES/RVA lo añadieron ut (T4UtHelp) y va (VA-10); al integrar queda una sola vez, en T4UtHelp.
-        private static IEnumerable<string> Baseline() => OpeningHelp.Append(G7Help).Append(G15Help).Concat(T4UtHelp).Append(I78Help).Select(Pair);
+        private static IEnumerable<string> Baseline() => OpeningHelp.Append(G7Help).Append(G15Help).Concat(T4UtHelp).Append(I79Help).Append(I78Help).Select(Pair);
 
         /// <summary>Vacia si la ayuda tiene exactamente los pares de apertura mas `RACKPROPIEDADES/RPR`, cada uno una vez.</summary>
         private static IReadOnlyList<string> HelpViolations(IEnumerable<(string Command, string Alias)> entries)

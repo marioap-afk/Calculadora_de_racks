@@ -17,7 +17,7 @@ namespace RackCad.Application.Systems.Shared
     public sealed partial class SystemRegistry
     {
         /// <summary>
-        /// The registry for the six system kinds that exist today, in <see cref="RackSystemKind"/> declaration order,
+        /// The registry for the eight system kinds that exist today, in <see cref="RackSystemKind"/> declaration order,
         /// with the labels verbatim and the persistence operations the store delegates to.
         /// </summary>
         public static SystemRegistry Default { get; } = new SystemRegistry(new[]
@@ -36,6 +36,8 @@ namespace RackCad.Application.Systems.Shared
                 WritePushBack, BuildPushBack, IsUsablePushBack),
             new SystemDescriptor(RackSystemKind.Cantilever, "Cantilever", "la línea Cantilever",
                 WriteCantilever, BuildCantilever, IsUsableCantilever),
+            new SystemDescriptor(RackSystemKind.PickTower, "Torre de picking", "la torre de picking",
+                WritePickTower, BuildPickTower, IsUsablePickTower),
         });
 
         // --- Selective (standalone cabecera) ---
@@ -246,6 +248,36 @@ namespace RackCad.Application.Systems.Shared
 
         private static bool IsUsableCantilever(RackProject project)
             => RackDesignValidation.IsUsableCantilever(project.CantileverLineDesign);
+
+        // --- Picking tower (I-79 Lote 4, ADR-0073) ---
+
+        /// <summary>
+        /// Writes the cross-section of the tower, and THROWS when there is none, as Cantilever does: a project of this kind with no section is a
+        /// programming error, and the store's fallback would turn it into a file that says it is a cabecera.
+        /// </summary>
+        private static bool WritePickTower(RackProject project, RackProjectDocument document)
+        {
+            if (project.PickTowerSection == null)
+            {
+                throw new InvalidOperationException(
+                    "El proyecto declara tipo 'la torre de picking' pero no trae su corte; " +
+                    "guardarlo lo convertiría en una cabecera vacía.");
+            }
+
+            document.PickTower = PickTowerDocument.FromDomain(project.PickTowerSection, project.SourceDocument?.PickTower);
+            return true;
+        }
+
+        /// <summary>The tower project from its document: the cross-section only; its views and structure are computed by whoever draws it.</summary>
+        private static RackProject BuildPickTower(RackProjectDocument document, BracingPanelMemberBuilder builder)
+        {
+            RequirePayload(document.PickTower, "la torre de picking");
+            SchemaGuard.CheckReadable(document.PickTower.SchemaVersion, PickTowerDocument.CurrentSchemaVersion, "La torre de picking");
+            return RackProject.ForPickTower(document.PickTower.ToDomain());
+        }
+
+        private static bool IsUsablePickTower(RackProject project)
+            => RackDesignValidation.IsUsablePickTower(project.PickTowerSection);
 
         private static void RequirePayload<T>(T payload, string typeName)
             where T : class

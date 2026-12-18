@@ -40,7 +40,8 @@ namespace RackCad.Tests
             Assert.Equal(4, (int)RackSystemKind.Larguero);
             Assert.Equal(5, (int)RackSystemKind.PushBack);
             Assert.Equal(6, (int)RackSystemKind.Cantilever);   // I-37D, at the end
-            Assert.Equal(7, Enum.GetValues(typeof(RackSystemKind)).Length);
+            Assert.Equal(7, (int)RackSystemKind.PickTower);    // I-79 Lote 4, after it
+            Assert.Equal(8, Enum.GetValues(typeof(RackSystemKind)).Length);
         }
 
         [Fact]

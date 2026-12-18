@@ -380,11 +380,13 @@ namespace RackCad.Tests
         [Fact]
         public void TheWordsAndTheOrderOfTheSystemsAreThoseOfTheSideColumn()
         {
-            Assert.Equal(new[] { "Selectivo", "Push Back", "Dinámico", "Cantilever", "Cabecera", "Cama" }, RackBomReadingRules.KindOrder.Select(k => k.Label));
+            // I-79 Lote 4: the picking tower, last.
+            Assert.Equal(new[] { "Selectivo", "Push Back", "Dinámico", "Cantilever", "Cabecera", "Cama", "Torre de picking" }, RackBomReadingRules.KindOrder.Select(k => k.Label));
             Assert.Equal("Dinámico", RackBomReadingRules.KindLabelOf(" DYNAMIC "));
             Assert.Equal("Sin tipo", RackBomReadingRules.KindLabelOf(null));
             Assert.Equal(1, RackBomReadingRules.KindRank("pushback"));
-            Assert.Equal(6, RackBomReadingRules.KindRank("otro"));
+            Assert.Equal(6, RackBomReadingRules.KindRank("picktower"));
+            Assert.Equal(7, RackBomReadingRules.KindRank("otro"));
         }
 
         // ------------------------------------------------------------------ BM-08: where each partida of the total comes from

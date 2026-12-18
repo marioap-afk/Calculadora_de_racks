@@ -180,6 +180,7 @@ namespace RackCad.Plugin.VentanaRackCad
             AbandonUpdateAll(requestId); // T6 at: «Actualizar todo» (RackCadRackDoorPort.UpdateAll.cs)
             AbandonTemplates(requestId); // I-76: the page «Plantillas» (RackCadRackDoorPort.Templates.cs)
             AbandonStructuralSection(requestId); // T7 per: the page «Perfil estructural» (RackCadRackDoorPort.StructuralSection.cs)
+            AbandonPickTower(requestId); // I-79: the page «Torre de picking» (RackCadRackDoorPort.PickTower.cs)
             AbandonMezzanine(requestId); // I-78 L02: the page «Mezzanine» (RackCadRackDoorPort.Mezzanine.cs)
         }
 

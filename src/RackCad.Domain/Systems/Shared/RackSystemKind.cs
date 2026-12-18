@@ -27,6 +27,13 @@ namespace RackCad.Domain.Systems.Shared
         /// or duplicable, and per-station persistence would let a line's stations drift apart in the drawing
         /// while the design said they were one rack.
         /// </summary>
-        Cantilever
+        Cantilever,
+
+        /// <summary>
+        /// A picking TOWER (I-79 Lote 4, ADR-0073): two blocks of lanes and a picking tunnel between them, saved as
+        /// its cross-section. Added at the END so the seven values above keep their numbers; the NAME is frozen (the
+        /// design file writes it by name).
+        /// </summary>
+        PickTower
     }
 }
