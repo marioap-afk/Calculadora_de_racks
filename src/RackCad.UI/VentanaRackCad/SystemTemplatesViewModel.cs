@@ -68,138 +68,134 @@ namespace RackCad.UI.VentanaRackCad
     }
 
     /// <summary>
-    /// One level of a frente or level template in the page: what it carries, each value written in the draft of the template when it is
-    /// valid (a value that is not is said in the row, and the draft keeps the last one).
+    /// One row of the table of a frente or level template (I-74 Lote 24, ADR-0070): a level, or «Todos», which writes in every level at once. Its cells
+    /// are the boxes and the lists of always; a box takes a number or «=» and a variable or a formula, and a list has «Variable…» as its last option,
+    /// when the variables of the drawing were read. Each value goes to the draft of the template when it is valid; one that is not is said under
+    /// the row, and the draft keeps the last one.
     /// </summary>
     public sealed class SystemLevelRow : ObservableObject
     {
-        private readonly SystemTemplatesViewModel _owner;
-        private string _error = string.Empty;
-        private IReadOnlyList<PropertyId> _governed = Array.Empty<PropertyId>();
+        private readonly IReadOnlyList<SelectiveCell> _levels;
+        private IReadOnlyList<SelectiveCell> _shown;
+        private string _governedText;
+        private bool _canRemove;
 
-        internal SystemLevelRow(SystemTemplatesViewModel owner, int index, SelectiveCell level, bool canRemove, bool canEdit,
-            SelectiveChoiceItem beam, SelectiveChoiceItem back, SelectiveChoiceItem peralte, SelectiveChoiceItem parrilla, SelectiveChoiceItem tope)
+        internal SystemLevelRow(int index, IReadOnlyList<SelectiveCell> levels, bool canRemove, string governedText,
+            TemplateCellItem frente, TemplateCellItem alto, TemplateCellItem count, TemplateCellItem beam, TemplateCellItem back, TemplateCellItem peralte,
+            TemplateCellItem length, TemplateCellItem clear, TemplateCellItem parrilla, TemplateCellItem tope)
         {
-            _owner = owner;
             Index = index;
-            Level = level;
-            CanRemove = canRemove;
-            CanEdit = canEdit;
-            Beam = beam;
-            Back = back;
-            Peralte = peralte;
-            Parrilla = parrilla;
-            Tope = tope;
+            _levels = levels;
+            _shown = levels;
+            _canRemove = canRemove;
+            _governedText = governedText ?? string.Empty;
+            FrenteCell = frente;
+            AltoCell = alto;
+            CountCell = count;
+            BeamCell = beam;
+            BackCell = back;
+            PeralteCell = peralte;
+            LengthCell = length;
+            ClearCell = clear;
+            ParrillaCell = parrilla;
+            TopeCell = tope;
+            Cells = new[] { frente, alto, count, beam, back, peralte, length, clear, parrilla, tope };
         }
 
-        /// <summary>The fields of this level that a variable or a formula gives (I-74 Lote 21): they are read only here.</summary>
-        internal IReadOnlyList<PropertyId> Governed { get => _governed; init => _governed = value ?? Array.Empty<PropertyId>(); }
-
-        public bool CanEditFrente => ByHand(SystemTemplateLinkedProperties.PalletFront);
-
-        public bool CanEditAlto => ByHand(SystemTemplateLinkedProperties.PalletHeight);
-
-        public bool CanEditCount => ByHand(SystemTemplateLinkedProperties.PalletCount);
-
-        public bool CanEditLength => ByHand(SystemTemplateLinkedProperties.BeamLength);
-
-        public bool CanEditClear => ByHand(SystemTemplateLinkedProperties.Clear);
-
-        /// <summary>«Con variable: ancho de tarima y tope.»; empty when nothing of the level is governed.</summary>
-        public string GovernedText => _governed.Count == 0 ? string.Empty
-            : "Con variable: " + UpdateAllText.List(_governed.Select(SystemTemplatesViewModel.NameOf).ToList()) + ". Se cambia en «Variables y fórmulas».";
-
-        private bool ByHand(PropertyId measure) => CanEdit && !_governed.Contains(measure);
-
+        /// <summary>The level, from zero; -1 in «Todos».</summary>
         public int Index { get; }
 
-        internal SelectiveCell Level { get; private set; }
+        /// <summary>«Todos»: what is written in it goes to every level.</summary>
+        public bool IsAll => Index < 0;
 
-        public string Label => "N" + (Index + 1).ToString(CultureInfo.InvariantCulture);
+        public string Label => IsAll ? "Todos" : "N" + (Index + 1).ToString(CultureInfo.InvariantCulture);
 
-        public bool CanRemove { get; private set; }
+        public bool CanRemove { get => _canRemove; private set => SetProperty(ref _canRemove, value); }
 
-        public bool CanEdit { get; private set; }
-
-        // In place: a list that commits its value is refreshed while it is still changing its selection, so it must not be taken away.
-        internal void Refresh(SystemLevelRow next)
-        {
-            Level = next.Level;
-            CanRemove = next.CanRemove;
-            CanEdit = next.CanEdit;
-            _governed = next._governed;
-            Beam.Refresh(next.Beam);
-            Back.Refresh(next.Back);
-            Peralte.Refresh(next.Peralte);
-            Parrilla.Refresh(next.Parrilla);
-            Tope.Refresh(next.Tope);
-            Error = string.Empty;
-            foreach (var name in new[]
-                     {
-                         nameof(Frente), nameof(Alto), nameof(Count), nameof(Length), nameof(Clear), nameof(CanRemove), nameof(CanEdit), nameof(CanEditFrente),
-                         nameof(CanEditAlto), nameof(CanEditCount), nameof(CanEditLength), nameof(CanEditClear), nameof(GovernedText),
-                     })
-                OnPropertyChanged(name);
-        }
-
-        public SelectiveChoiceItem Beam { get; }
-
-        public SelectiveChoiceItem Back { get; }
-
-        public SelectiveChoiceItem Peralte { get; }
-
-        /// <summary>Whether the larguero of the level carries a parrilla: «Cada rack», «Con» or «Sin» (I-76).</summary>
-        public SelectiveChoiceItem Parrilla { get; }
-
-        /// <summary>Whether the larguero of the level carries a tope: «Cada rack», «Con» or «Sin» (I-76).</summary>
-        public SelectiveChoiceItem Tope { get; }
-
-        public string Frente { get => Num(Level.Pallet?.Frente ?? 0); set => Write(value, positive: true, v => _owner.SetLevel(Index, l => l.Pallet.Frente = v.Value), "Frente de tarima inválido."); }
-
-        public string Alto { get => Num(Level.Pallet?.Alto ?? 0); set => Write(value, positive: true, v => _owner.SetLevel(Index, l => l.Pallet.Alto = v.Value), "Alto de tarima inválido."); }
-
-        public string Count
-        {
-            get => Level.PalletCount.ToString(CultureInfo.InvariantCulture);
-            set
-            {
-                if (int.TryParse(value?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) && count >= 1) Commit(() => _owner.SetLevel(Index, l => l.PalletCount = count));
-                else Error = "Tarimas por nivel inválido (mínimo 1).";
-            }
-        }
-
-        public string Length { get => Level.BeamLengthOverride.HasValue ? Num(Level.BeamLengthOverride.Value) : string.Empty; set => Write(value, positive: true, v => _owner.SetLevel(Index, l => l.BeamLengthOverride = v), "Largo de larguero inválido (vacío = auto).", blank: true); }
-
-        public string Clear { get => Level.ClearOverride.HasValue ? Num(Level.ClearOverride.Value) : string.Empty; set => Write(value, positive: true, v => _owner.SetLevel(Index, l => l.ClearOverride = v), "Claro inválido (vacío = auto).", blank: true); }
-
-        public string Error { get => _error; private set => SetProperty(ref _error, value ?? string.Empty); }
+        /// <summary>«Quitar» is of a level: «Todos» has none.</summary>
+        public bool ShowsRemove => !IsAll;
 
         public string RemoveName => "Quitar el nivel " + Label;
 
-        private void Write(string text, bool positive, Func<double?, string> write, string invalid, bool blank = false)
+        /// <summary>
+        /// What of the level a variable gives, when the variables of the drawing could not be read and it is not changed here; empty otherwise (with the
+        /// variables, each cell says its own one under the row).
+        /// </summary>
+        public string GovernedText { get => _governedText; private set => SetProperty(ref _governedText, value ?? string.Empty); }
+
+        public TemplateCellItem FrenteCell { get; }
+
+        public TemplateCellItem AltoCell { get; }
+
+        public TemplateCellItem CountCell { get; }
+
+        public TemplateCellItem BeamCell { get; }
+
+        public TemplateCellItem BackCell { get; }
+
+        public TemplateCellItem PeralteCell { get; }
+
+        public TemplateCellItem LengthCell { get; }
+
+        public TemplateCellItem ClearCell { get; }
+
+        public TemplateCellItem ParrillaCell { get; }
+
+        public TemplateCellItem TopeCell { get; }
+
+        /// <summary>The cells in the order of the columns: the line under the row says them in it.</summary>
+        public IReadOnlyList<TemplateCellItem> Cells { get; }
+
+        public SelectiveChoiceItem Beam => BeamCell.List;
+
+        public SelectiveChoiceItem Back => BackCell.List;
+
+        public SelectiveChoiceItem Peralte => PeralteCell.List;
+
+        /// <summary>Whether the larguero of the level carries a parrilla: «Cada rack», «Con» or «Sin» (I-76).</summary>
+        public SelectiveChoiceItem Parrilla => ParrillaCell.List;
+
+        /// <summary>Whether the larguero of the level carries a tope: «Cada rack», «Con» or «Sin» (I-76).</summary>
+        public SelectiveChoiceItem Tope => TopeCell.List;
+
+        // What the template has in the levels of the row, as the box writes it; in «Todos», empty when they differ. Written, it goes as Enter does it.
+
+        public string Frente { get => Value(l => Num(l.Pallet?.Frente ?? 0)); set => Write(FrenteCell, value); }
+
+        public string Alto { get => Value(l => Num(l.Pallet?.Alto ?? 0)); set => Write(AltoCell, value); }
+
+        public string Count { get => Value(l => l.PalletCount.ToString(CultureInfo.InvariantCulture)); set => Write(CountCell, value); }
+
+        public string Length { get => Value(l => l.BeamLengthOverride.HasValue ? Num(l.BeamLengthOverride.Value) : string.Empty); set => Write(LengthCell, value); }
+
+        public string Clear { get => Value(l => l.ClearOverride.HasValue ? Num(l.ClearOverride.Value) : string.Empty); set => Write(ClearCell, value); }
+
+        /// <summary>Why the last number written in the row was not taken; empty when it was.</summary>
+        public string Error => Cells.Where(cell => cell.IsNumber).Select(cell => cell.Error).FirstOrDefault(error => error.Length > 0) ?? string.Empty;
+
+        // In place: a list that commits its value is refreshed while it is still changing its selection, and a box being written is not taken away.
+        internal void Refresh(SystemLevelRow next)
         {
-            if (blank && string.IsNullOrWhiteSpace(text))
-            {
-                Commit(() => write(null));
-                return;
-            }
-
-            if (!double.TryParse(text?.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || double.IsInfinity(value) || (positive && !(value > 0.0)))
-            {
-                Error = invalid;
-                return;
-            }
-
-            Commit(() => write(value));
+            _shown = next._levels;
+            CanRemove = next.CanRemove;
+            GovernedText = next.GovernedText;
+            for (var i = 0; i < Cells.Count; i++) Cells[i].Refresh(next.Cells[i]);
+            foreach (var name in new[] { nameof(Frente), nameof(Alto), nameof(Count), nameof(Length), nameof(Clear) }) OnPropertyChanged(name);
         }
 
-        private void Commit(Func<string> write)
+        private string Value(Func<SelectiveCell, string> of)
         {
-            if (!CanEdit) return;
-            Error = write() ?? string.Empty;
+            var values = _shown.Select(of).Distinct(StringComparer.Ordinal).ToList();
+            return values.Count == 1 ? values[0] : string.Empty;
         }
 
-        private static string Num(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+        private static void Write(TemplateCellItem cell, string text)
+        {
+            cell.Field.Text = text ?? string.Empty;
+            cell.Field.Commit();
+        }
+
+        internal static string Num(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -230,8 +226,6 @@ namespace RackCad.UI.VentanaRackCad
         private IReadOnlyList<TemplateRackProblem> _problems;
         private string _problemsOf;
         private string _problemsReplacement; // the other template of a delete that could not be written; null for an update
-        private IReadOnlyList<SystemLevelRow> _levelRows = Array.Empty<SystemLevelRow>();
-        private string _rowsOf;
 
         internal SystemTemplatesViewModel(TemplatesPageViewModel page, Func<RackCatalog> catalog, Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> conflictsOf)
         {
@@ -331,8 +325,6 @@ namespace RackCad.UI.VentanaRackCad
                 ? "Da a cada frente que la usa sus niveles: la tarima, las tarimas por nivel y los largueros de cada uno, si llevan parrilla y tope, y el larguero a piso con su elevación. La pieza de parrilla y de tope es la que eligió cada rack. El fondo, el poste, las cabeceras, las holguras, la altura manual y el medio frente siguen siendo de cada rack."
                 : "Da a cada celda que la usa la tarima, las tarimas por nivel, los largueros y si llevan parrilla y tope (con la pieza que eligió cada rack). Una celda de un frente con plantilla de frente la da su frente.";
 
-        public IReadOnlyList<SystemLevelRow> LevelRows => _levelRows;
-
         public bool FloorBeam
         {
             get => Selected?.FloorBeam == true;
@@ -341,27 +333,6 @@ namespace RackCad.UI.VentanaRackCad
                 if (CanEditFloorBeam && Selected.FloorBeam != value) ChangeOrSay(t => t.FloorBeam = value);
             }
         }
-
-        public string FloorBeamRise
-        {
-            get => Selected == null ? string.Empty : DrawingSystemTemplateFacts.Num(Selected.FloorBeamRise);
-            set
-            {
-                if (!CanEditFloorBeamRise) return;
-                if (!double.TryParse(value?.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var rise) || !(rise >= 0.0) || double.IsInfinity(rise))
-                {
-                    FloorBeamRiseError = "Elevación inválida (número ≥ 0).";
-                    OnPropertyChanged(nameof(FloorBeamRiseError));
-                    return;
-                }
-
-                FloorBeamRiseError = string.Empty;
-                OnPropertyChanged(nameof(FloorBeamRiseError));
-                if (!rise.Equals(Selected.FloorBeamRise)) ChangeOrSay(t => t.FloorBeamRise = rise);
-            }
-        }
-
-        public string FloorBeamRiseError { get; private set; } = string.Empty;
 
         public string ChangesText
         {
@@ -457,26 +428,19 @@ namespace RackCad.UI.VentanaRackCad
         public void RemoveLevel(int index)
         {
             if (!CanEdit || !IsFrente || LevelsAreGoverned || Selected.Levels.Count <= 1 || index < 0 || index >= Selected.Levels.Count) return;
+
+            // The levels above go down one: what was written and not confirmed in their cells, and in «Todos», would stay in another level. It goes,
+            // and the page says it (review of the Lote 24, 2).
+            _links?.DropWhere(key => ShiftsWith(key, index));
             ChangeOrSay(_ => Editor.RemoveLevel(index));
         }
 
-        // The parrilla or the tope of one level, from its row (I-76).
-        private string SetSafety(int index, bool parrilla, string key)
+        // A cell of «Todos» («*»), or of a level at or above the one that leaves («front2»); not «levels», «floorBeam» nor «floorBeamRise».
+        private static bool ShiftsWith(string key, int index)
         {
-            if (!CanEdit || Selected == null || index < 0 || index >= Selected.Levels.Count) return "Espera a que termine la petición a AutoCAD.";
-            var value = key == SafetyWith ? true : key == SafetyWithout ? false : (bool?)null;
-            return Change(t =>
-            {
-                var now = SelectiveSystemTemplates.SafetyAt(t, index);
-                SelectiveSystemTemplates.SetSafety(t, index, parrilla ? value : now.Parrilla, parrilla ? now.Tope : value);
-            });
-        }
-
-        // A value of one level, from its row: null when it went to the draft.
-        internal string SetLevel(int index, Action<SelectiveCell> write)
-        {
-            if (!CanEdit || Selected == null || index < 0 || index >= Selected.Levels.Count) return "Espera a que termine la petición a AutoCAD.";
-            return Change(t => write(t.Levels[index]));
+            if (key.EndsWith("*", StringComparison.Ordinal)) return true;
+            var digits = key.Length - key.Reverse().TakeWhile(char.IsDigit).Count();
+            return digits < key.Length && int.TryParse(key.Substring(digits), NumberStyles.Integer, CultureInfo.InvariantCulture, out var level) && level >= index;
         }
 
         // The one write of a draft: a copy with the change; a template that is again as in the drawing has no draft. Why, when it was not done: what
@@ -502,113 +466,6 @@ namespace RackCad.UI.VentanaRackCad
             if (Entry(template.Id) is { } drawn && SelectiveSystemTemplates.SameVersion(drawn.Template, template)
                 && string.Equals(drawn.Template.Name, template.Name, StringComparison.Ordinal) && drawn.Links.SameAs(links)) _drafts.Remove(template.Id);
             else _drafts[template.Id] = (template, links);
-        }
-
-        // ------------------------------------------------------------------ the rows of the levels
-
-        private IReadOnlyList<SystemLevelRow> BuildRows()
-        {
-            var template = Selected;
-            if (template == null) return Array.Empty<SystemLevelRow>();
-            var catalog = _catalog();
-            var beams = (catalog.BeamProfiles ?? Enumerable.Empty<BeamProfileCatalogEntry>()).Where(b => !string.IsNullOrWhiteSpace(b?.Id)).Select(b => b.Id.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var rows = new List<SystemLevelRow>();
-            for (var i = 0; i < template.Levels.Count; i++)
-            {
-                var index = i;
-                var level = template.Levels[i];
-                var beamOptions = beams.Select(b => new SelectiveChoiceOption(b.ToUpperInvariant(), b)).ToList();
-                if (!beams.Any(b => string.Equals(b, level.BeamId?.Trim(), StringComparison.OrdinalIgnoreCase)) && !string.IsNullOrWhiteSpace(level.BeamId))
-                    beamOptions.Insert(0, new SelectiveChoiceOption(level.BeamId.Trim().ToUpperInvariant(), level.BeamId.Trim() + " (no está en el catálogo)"));
-                var beam = new SelectiveChoiceItem("beam" + index, "Larguero de " + Label(index), beamOptions, level.BeamId?.Trim().ToUpperInvariant(), string.Empty,
-                    key => SetBeam(index, beams.FirstOrDefault(b => string.Equals(b, key, StringComparison.OrdinalIgnoreCase)) ?? key), !CanEdit);
-
-                var backOptions = new[] { new SelectiveChoiceOption(SameAsFront, "Igual que el delantero") }.Concat(beamOptions.Where(o => o.Value != level.BeamId?.Trim().ToUpperInvariant())).ToList();
-                var back = new SelectiveChoiceItem("back" + index, "Larguero trasero de " + Label(index), backOptions,
-                    string.IsNullOrWhiteSpace(level.BackBeamId) ? SameAsFront : level.BackBeamId.Trim().ToUpperInvariant(), string.Empty,
-                    key => SetBack(index, key == SameAsFront ? null : beams.FirstOrDefault(b => string.Equals(b, key, StringComparison.OrdinalIgnoreCase)) ?? key), !CanEdit);
-
-                var allowed = Peraltes(catalog, level.BeamId);
-                var peralteOptions = allowed.Select(p => new SelectiveChoiceOption(DrawingSystemTemplateFacts.Num(p), DrawingSystemTemplateFacts.Num(p) + " in")).ToList();
-                if (!allowed.Any(p => DrawingSystemTemplateFacts.Num(p) == DrawingSystemTemplateFacts.Num(level.BeamPeralte)))
-                    peralteOptions.Insert(0, new SelectiveChoiceOption(DrawingSystemTemplateFacts.Num(level.BeamPeralte), DrawingSystemTemplateFacts.Num(level.BeamPeralte) + " in"));
-                var peralte = new SelectiveChoiceItem("peralte" + index, "Peralte de " + Label(index), peralteOptions, DrawingSystemTemplateFacts.Num(level.BeamPeralte), string.Empty,
-                    key => SetPeralte(index, double.Parse(key, CultureInfo.InvariantCulture)), !CanEdit);
-
-                // A level of a frente without «larguero a piso» rests on the floor at N1: no larguero, so no parrilla nor tope there.
-                var safety = SelectiveSystemTemplates.SafetyAt(template, index);
-                var noBeam = template.Kind == DrawingSystemTemplateKind.Frente && !template.FloorBeam && index == 0;
-                var parrilla = SafetyChoice("parrilla" + index, "Parrilla de " + Label(index), safety.Parrilla, noBeam, key => SetSafety(index, true, key));
-                var tope = SafetyChoice("tope" + index, "Tope de " + Label(index), safety.Tope, noBeam, key => SetSafety(index, false, key));
-
-                rows.Add(new SystemLevelRow(this, index, level,
-                    CanEdit && template.Kind == DrawingSystemTemplateKind.Frente && template.Levels.Count > 1 && !LevelsAreGoverned, CanEdit, beam, back, peralte, parrilla, tope)
-                {
-                    Governed = Govern(index, (beam, SystemTemplateLinkedProperties.Beam), (back, SystemTemplateLinkedProperties.BackBeam),
-                        (peralte, SystemTemplateLinkedProperties.BeamPeralte), (parrilla, SystemTemplateLinkedProperties.Parrilla), (tope, SystemTemplateLinkedProperties.Tope)),
-                });
-            }
-
-            rows.Reverse(); // the top level first, as the matrix of the rack
-            return rows;
-        }
-
-        private static string Label(int index) => "N" + (index + 1).ToString(CultureInfo.InvariantCulture);
-
-        private const string SafetyOfRack = "RACK";
-
-        private const string SafetyWith = "CON";
-
-        private const string SafetyWithout = "SIN";
-
-        // «Cada rack», «Con», «Sin»; a level with no larguero shows «Sin larguero» and is not chosen.
-        private SelectiveChoiceItem SafetyChoice(string key, string label, bool? value, bool noBeam, Func<string, string> commit)
-        {
-            if (noBeam)
-                return new SelectiveChoiceItem(key, label, new[] { new SelectiveChoiceOption(SafetyOfRack, "Sin larguero") }, SafetyOfRack, string.Empty, commit, isReadOnly: true);
-            var options = new[]
-            {
-                new SelectiveChoiceOption(SafetyOfRack, "Cada rack"),
-                new SelectiveChoiceOption(SafetyWith, "Con"),
-                new SelectiveChoiceOption(SafetyWithout, "Sin"),
-            };
-            return new SelectiveChoiceItem(key, label, options, value == true ? SafetyWith : value == false ? SafetyWithout : SafetyOfRack, string.Empty, commit, !CanEdit);
-        }
-
-        private static IReadOnlyList<double> Peraltes(RackCatalog catalog, string beamId)
-            => PeralteList.Parse(catalog.BeamProfiles?.FirstOrDefault(b => string.Equals(b?.Id?.Trim(), beamId?.Trim(), StringComparison.OrdinalIgnoreCase))?.Peraltes);
-
-        // As the cell of a rack (SelectiveDraftEditor.SetBeam): a peralte the new larguero does not allow becomes its first allowed one, and
-        // a back larguero equal to the new front one goes back to «igual que el delantero».
-        private string SetBeam(int index, string beamId)
-        {
-            var catalog = _catalog();
-            var level = Selected?.Levels.ElementAtOrDefault(index);
-            if (level == null) return null;
-            var allowed = Peraltes(catalog, beamId);
-            var peralte = allowed.Count > 0 && !allowed.Any(p => p.Equals(level.BeamPeralte)) ? allowed[0] : level.BeamPeralte;
-            var back = string.Equals(level.BackBeamId?.Trim(), beamId, StringComparison.OrdinalIgnoreCase) ? null : level.BackBeamId;
-
-            // What a variable gives to the back larguero or to the peralte is judged by the draft, with the value it gives (I-74 Lote 21).
-            var governed = IsGoverned(SystemTemplateLinkedProperties.BackBeam, index) || IsGoverned(SystemTemplateLinkedProperties.BeamPeralte, index);
-            var refusal = governed ? null : SelectiveBackBeam.Refusal(catalog, back, beamId, peralte);
-            return refusal ?? SetLevel(index, _ => Editor.PutBeam(index, beamId));
-        }
-
-        private string SetBack(int index, string backId)
-        {
-            var level = Selected?.Levels.ElementAtOrDefault(index);
-            if (level == null) return null;
-            var refusal = SelectiveBackBeam.Refusal(_catalog(), backId, level.BeamId, level.BeamPeralte);
-            return refusal ?? SetLevel(index, l => l.BackBeamId = backId);
-        }
-
-        private string SetPeralte(int index, double peralte)
-        {
-            var level = Selected?.Levels.ElementAtOrDefault(index);
-            if (level == null) return null;
-            var refusal = SelectiveBackBeam.Refusal(_catalog(), level.BackBeamId, level.BeamId, peralte);
-            return refusal ?? SetLevel(index, l => l.BeamPeralte = peralte);
         }
 
         // ------------------------------------------------------------------ the questions
@@ -990,29 +847,17 @@ namespace RackCad.UI.VentanaRackCad
 
         internal void RaiseAll()
         {
-            PlaceLinkFields();
-            var next = BuildRows();
-            if (next.Count > 0 && next.Count == _levelRows.Count && SelectiveSystemTemplates.SameId(_rowsOf, _selectedId))
-            {
-                for (var i = 0; i < next.Count; i++) _levelRows[i].Refresh(next[i]);
-            }
-            else
-            {
-                _levelRows = next;
-                _rowsOf = _selectedId;
-                OnPropertyChanged(nameof(LevelRows));
-            }
+            PlaceTable();
 
             foreach (var name in new[]
                      {
                          nameof(FrenteRows), nameof(NivelRows), nameof(FrenteEmptyText), nameof(NivelEmptyText), nameof(IsDetail), nameof(SelectedId), nameof(IsFrente),
-                         nameof(Name), nameof(State), nameof(SelectedIsPending), nameof(Caption), nameof(WhatText), nameof(FloorBeam), nameof(FloorBeamRise),
-                         nameof(FloorBeamRiseError), nameof(ChangesText), nameof(Uses), nameof(UnusedText), nameof(UpdateLabel), nameof(CanUpdate), nameof(UpdateBlockedText),
+                         nameof(Name), nameof(State), nameof(SelectedIsPending), nameof(Caption), nameof(WhatText), nameof(FloorBeam), nameof(ChangesText), nameof(Uses), nameof(UnusedText), nameof(UpdateLabel), nameof(CanUpdate), nameof(UpdateBlockedText),
                          nameof(CanDiscard), nameof(CanAddLevel), nameof(CanEditTemplate), nameof(IsDirty), nameof(Question), nameof(IsAsking), nameof(IsAskingName),
                          nameof(IsAskingRename), nameof(IsAskingDelete), nameof(IsAskingUpdate), nameof(QuestionTitle), nameof(QuestionName), nameof(QuestionError),
                          nameof(Replacement), nameof(UpdateRows), nameof(ConfirmLabel), nameof(CanConfirm), nameof(DeleteText), nameof(DeleteIsInUse), nameof(DeleteKeepText),
                          nameof(CanReplace), nameof(DeleteReplaces), nameof(DeleteKeepsCopies), nameof(ShowsUpdateRows), nameof(CanEditFloorBeam),
-                         nameof(CanEditFloorBeamRise), nameof(LinksNotice), nameof(FrenteGovernedText),
+                         nameof(LinksNotice), nameof(FrenteGovernedText),
                      })
                 OnPropertyChanged(name);
         }

@@ -1,7 +1,13 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -19,7 +25,7 @@ namespace RackCad.UI.Tests
 {
     /// <summary>
     /// I-74 Lote 21 (ADR-0066): the variables of the templates in the page «Plantillas de dibujo», over a drawing in memory that answers with the rules
-    /// of the commands. The page alone, with no window.
+    /// of the commands. The page alone, with no window. Since the Lote 24 (ADR-0070) they are written in the table of the template.
     /// </summary>
     public sealed class TemplateVariablesPageTests
     {
@@ -75,6 +81,12 @@ namespace RackCad.UI.Tests
 
             public TemplatesDoorWrite? LastWrite { get; private set; }
 
+            /// <summary>The register the last save wrote, as the drawing keeps it.</summary>
+            public string LastJson { get; private set; } = string.Empty;
+
+            /// <summary>The racks the last save wrote: their id and their design.</summary>
+            public IReadOnlyList<string> LastRacks { get; private set; } = Array.Empty<string>();
+
             public void Read() => Page.Load(DrawingTemplatesRules.Read(Register, Racks, Variables, Catalog));
 
             /// <summary>The page «Variables» over the same drawing, read now.</summary>
@@ -94,13 +106,45 @@ namespace RackCad.UI.Tests
                 Page.BeginWriting();
                 var plan = DrawingTemplatesRules.PlanWrite(Register, Racks, Variables, Catalog, LastWrite);
                 if (plan.CanWrite) Register = DrawingTemplatesRegister.Parse(plan.RegisterJson);
+                LastJson = plan.RegisterJson;
+                LastRacks = plan.Racks.Select(r => r.RackId + " " + (r.Selective == null ? "-" : new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(r.Selective.Design, r.RackId, r.Name)))).ToList();
                 Page.EndWriting(new TemplatesDoorWritten(1, plan.CanWrite, plan.CanWrite ? plan.DoneText : plan.Reason));
                 Read();
             }
         }
 
-        private static SelectiveLinkedFieldItem Field(Drawing drawing, string key)
-            => Assert.Single(drawing.Systems.FrenteLinkFields.Concat(drawing.Systems.LevelLinkFields).OfType<SelectiveElementFieldItem>(), field => field.Key == key).Linked;
+        // The field of a variable in the table (I-74 Lote 24, ADR-0070): «Niveles», «Larguero a piso» and its elevation above it; a column of «Todos»,
+        // of a level, or of the one row of a template of one level. A box takes «=»; a list has the field of «Variable…» under it.
+        private static SelectiveLinkedFieldItem Field(Drawing drawing, string key, int? level = null)
+        {
+            var systems = drawing.Systems;
+            switch (key)
+            {
+                case "levels": return Assert.IsType<SelectiveElementFieldItem>(systems.LevelsField).Linked;
+                case "floorBeamRise": return Assert.IsType<SelectiveElementFieldItem>(systems.FloorBeamRiseField).Linked;
+                case "floorBeam": return Assert.IsType<SelectiveLinkedFieldItem>(systems.FloorBeamVariable);
+            }
+
+            var cell = Cell(level.HasValue ? Row(drawing, level.Value) : systems.AllLevelsRow ?? Assert.Single(systems.LevelRows), key);
+            return cell.List != null ? Assert.IsType<SelectiveLinkedFieldItem>(cell.List.Variable) : Assert.IsType<SelectiveLinkedFieldItem>(cell.Linked);
+        }
+
+        private static readonly string[] Keys = { "front", "height", "count", "beam", "backBeam", "peralte", "length", "clear", "parrilla", "tope" };
+
+        private static TemplateCellItem Cell(SystemLevelRow row, string key) => key switch
+        {
+            "front" => row.FrenteCell,
+            "height" => row.AltoCell,
+            "count" => row.CountCell,
+            "beam" => row.BeamCell,
+            "backBeam" => row.BackCell,
+            "peralte" => row.PeralteCell,
+            "length" => row.LengthCell,
+            "clear" => row.ClearCell,
+            "parrilla" => row.ParrillaCell,
+            "tope" => row.TopeCell,
+            _ => throw new ArgumentException(key),
+        };
 
         private static Drawing OpenFrente(int levels = 3, ProjectVariablesReadResult? variables = null)
         {
@@ -117,40 +161,59 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ the frente and level templates
 
         [Fact]
-        public void TheSectionHasEveryFieldOfTheTemplate_AndALevelTemplateHasTheOnesOfItsLevel()
+        public void TheTableHasEveryFieldOfTheTemplate_AndALevelTemplateHasNeitherTodosNorTheFieldsOfAFrente()
         {
             var drawing = OpenFrente();
-            Assert.True(drawing.Systems.OffersLinks);
-            Assert.Equal(new[] { "levels", "floorBeam", "floorBeamRise" }, drawing.Systems.FrenteLinkFields.Cast<SelectiveElementFieldItem>().Select(f => f.Key));
-            Assert.Equal(new[] { "front", "height", "count", "beam", "backBeam", "peralte", "length", "clear", "parrilla", "tope" },
-                drawing.Systems.LevelLinkFields.Cast<SelectiveElementFieldItem>().Select(f => f.Key));
-            Assert.Equal(SystemTemplateLinkedProperties.OfFrente.Count + SystemTemplateLinkedProperties.OfLevels.Count,
-                drawing.Systems.FrenteLinkFields.Count + drawing.Systems.LevelLinkFields.Count); // no field of the template is without its variable
-            Assert.Equal(new[] { "Todos los niveles", "N3", "N2", "N1" }, drawing.Systems.LinkLevel.Options.Select(o => o.Label));
+            var all = drawing.Systems.AllLevelsRow!;
+            Assert.Equal(("Todos", false), (all.Label, all.ShowsRemove));
+            Assert.Equal(new[] { "N3", "N2", "N1" }, drawing.Systems.LevelRows.Select(r => r.Label));
+            Assert.Equal(new[] { "Frente", "Alto", "Tarimas", "Larguero", "Trasero", "Peralte", "Largo", "Claro", "Parrilla", "Tope" }, all.Cells.Select(c => c.Column));
+
+            // No field of the template is without its variable: the boxes take «=», and the lists end in «Variable…».
+            foreach (var key in new[] { "levels", "floorBeam", "floorBeamRise" }) Assert.NotNull(Field(drawing, key));
+            foreach (var key in Keys)
+            {
+                Assert.NotNull(Field(drawing, key));
+                for (var level = 0; level < 3; level++) Assert.NotNull(Field(drawing, key, level));
+            }
+
+            Assert.All(drawing.Systems.LevelRows.Append(all).SelectMany(r => r.Cells).Where(c => c.List != null),
+                c => Assert.Equal((ListVariable.Value, SelectiveLinkedFieldItem.OpenText), (c.List!.Options[^1].Value, c.List.Options[^1].Label)));
             Assert.Equal(("3", "50", "42"), (Field(drawing, "levels").Text, Field(drawing, "height").Text, Field(drawing, "front").Text));
+
+            // The levels have what «Todos» gives them: gray, and «Todos» says no «varía».
+            Assert.All(drawing.Systems.LevelRows.SelectMany(r => r.Cells), c => Assert.True(c.IsMuted, c.Column));
+            Assert.All(all.Cells, c => Assert.Equal((false, false), (c.Varies, c.IsMuted)));
             Assert.False(drawing.Page.IsDirty);
 
             var nivel = Frente(1);
             (nivel.Id, nivel.Name, nivel.Kind, nivel.FloorBeam) = ("n-1", "Nivel", DrawingSystemTemplateKind.Nivel, false);
-            var level = new Drawing(Register(), nivel);
-            level.Page.OpenSystem("n-1");
-            Assert.Empty(level.Systems.FrenteLinkFields);
-            Assert.Equal(10, level.Systems.LevelLinkFields.Count);
-            Assert.False(level.Systems.HasLinkLevels);
+            var level1 = new Drawing(Register(), nivel);
+            level1.Page.OpenSystem("n-1");
+            Assert.False(level1.Systems.HasAllLevelsRow);
+            Assert.Null(level1.Systems.LevelsField);
+            Assert.Null(level1.Systems.FloorBeamRiseField);
+            Assert.Null(level1.Systems.FloorBeamVariable);
+            var row = Assert.Single(level1.Systems.LevelRows);
+            Assert.All(Keys, key => Assert.NotNull(Field(level1, key)));
+            Assert.All(row.Cells, c => Assert.False(c.IsMuted || c.Varies, c.Column));
+            Assert.False(row.CanRemove);
         }
 
         [Fact]
-        public void AVariableForEveryLevel_IsSavedWithTheTemplate_AndTheTableIsReadOnlyThere()
+        public void AVariableInTodosGoesToEveryLevel_AndIsSavedAsTheSectionOfBeforeSavedIt()
         {
             var drawing = OpenFrente();
-            var fields = drawing.Systems.LevelLinkFields;
+            var all = drawing.Systems.AllLevelsRow!;
+            var box = Field(drawing, "height");
 
-            Enter(Field(drawing, "height"), "=ALTO + 5");
+            Enter(box, "=ALTO + 5");
 
-            Assert.Same(fields, drawing.Systems.LevelLinkFields); // the box that is being written is never replaced
+            Assert.Same(all, drawing.Systems.AllLevelsRow); // the row that is being written is not made again, nor its box
+            Assert.Same(box, Field(drawing, "height"));
             Assert.Equal(new[] { "55", "55", "55" }, drawing.Systems.LevelRows.Select(row => row.Alto));
-            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal((false, true), (row.CanEditAlto, row.CanEditFrente)));
-            Assert.Equal("Con variable: alto de tarima. Se cambia en «Variables y fórmulas».", Row(drawing, 0).GovernedText);
+            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("=ALTO + 5", true), (row.AltoCell.Linked!.Text, row.AltoCell.IsMuted)));
+            Assert.Equal(string.Empty, Row(drawing, 0).GovernedText); // with the variables of the drawing, the cells say it
             Assert.True(drawing.Page.IsDirty);
             Assert.Contains("=ALTO + 5", drawing.Systems.ChangesText);
 
@@ -168,50 +231,97 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void OneLevelHasItsOwnVariable_AndTheOthersStayByHand()
+        public void ALevelHasItsOwnVariable_TodosSaysItVaries_AndALevelThatGoesTakesItsVariable()
         {
             var drawing = OpenFrente();
-            drawing.Systems.LinkLevel.SelectedValue = "1";
-            Enter(Field(drawing, "height"), "=ALTO + 9");
+            Enter(Field(drawing, "height", level: 1), "=ALTO + 9");
 
             Assert.Equal(("50", "59", "50"), (Row(drawing, 0).Alto, Row(drawing, 1).Alto, Row(drawing, 2).Alto));
-            Assert.Equal((true, false), (Row(drawing, 0).CanEditAlto, Row(drawing, 1).CanEditAlto));
-            Row(drawing, 0).Alto = "48";
-            Assert.Equal("48", Row(drawing, 0).Alto);
-
-            drawing.Systems.LinkLevel.SelectedValue = "TODOS";
+            Assert.All(drawing.Systems.LevelRows, row => Assert.False(row.AltoCell.IsMuted));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.True(row.FrenteCell.IsMuted)); // the other columns are as they were
+            var height = drawing.Systems.AllLevelsRow!.AltoCell;
+            Assert.Equal((true, string.Empty), (height.Varies, height.Field.Text));
             Assert.StartsWith("Varía", Field(drawing, "height").SourceText);
 
+            // A number by hand in a level; one in «Todos» goes to all of them.
+            Row(drawing, 0).Alto = "48";
+            Assert.Equal(("48", "59"), (Row(drawing, 0).Alto, Row(drawing, 1).Alto));
+            drawing.Systems.AllLevelsRow.Alto = "52";
+            Assert.Equal(new[] { "52", "52", "52" }, drawing.Systems.LevelRows.Select(row => row.Alto));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.True(row.AltoCell.IsMuted));
+            Assert.False(drawing.Systems.AllLevelsRow.AltoCell.Varies);
+
             // The level goes, and its variable with it; the ones above keep theirs.
-            drawing.Systems.LinkLevel.SelectedValue = "2";
-            Enter(Field(drawing, "front"), "=ALTO - 8");
+            Enter(Field(drawing, "front", level: 2), "=ALTO - 8");
             drawing.Systems.RemoveLevel(1);
-            Assert.Equal(new[] { "template.level.palletFront@2" }, drawing.Page.Systems.LevelRows.Where(row => row.GovernedText.Length > 0)
-                .Select(row => "template.level.palletFront@" + (row.Index + 1)));
             Assert.Equal(2, drawing.Systems.LevelRows.Count);
+            Assert.Equal(("42", "=ALTO - 8"), (Row(drawing, 0).FrenteCell.Linked!.Text, Row(drawing, 1).FrenteCell.Linked!.Text));
+            drawing.Systems.AskUpdate();
+            Assert.Equal("template.level.palletFront@2", Links(drawing));
+        }
+
+        // Review of the Lote 24, 2: what was written and not confirmed in the row of a level that leaves, or of one above it, does not stay in the level
+        // that comes down to its place.
+        [Fact]
+        public void ALevelThatLeavesTakesWhatWasWrittenInTheRowsThatMove_AndSaysIt()
+        {
+            var drawing = OpenFrente();
+            Field(drawing, "front", level: 1).Type("=ALTO");
+            Field(drawing, "front", level: 2).Type("=ALTO - 1");
+            Assert.False(drawing.Systems.CanUpdate);
+
+            drawing.Systems.RemoveLevel(1);
+
+            Assert.Equal(new[] { "N2", "N1" }, drawing.Systems.LevelRows.Select(row => row.Label));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("42", false), (row.Frente, row.FrenteCell.Linked!.IsPending)));
+            Assert.Contains("«Frente de tarima de N2»", drawing.Page.Message);
+            Assert.Contains("«Frente de tarima de N3»", drawing.Page.Message);
+            Assert.True(drawing.Systems.CanUpdate, drawing.Systems.UpdateBlockedText);
+        }
+
+        [Fact]
+        public void AListOfALevelThatDiffersMakesTodosSayItVaries_AndTodosMakesThemTheSameAgain()
+        {
+            var drawing = OpenFrente();
+            var all = drawing.Systems.AllLevelsRow!;
+            Row(drawing, 2).Beam.SelectedValue = Beam(1).ToUpperInvariant();
+
+            Assert.Equal((true, (string?)null), (all.BeamCell.Varies, all.Beam.SelectedValue));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.False(row.BeamCell.IsMuted));
+
+            all.Beam.SelectedValue = Beam(2).ToUpperInvariant();
+            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal((Beam(2).ToUpperInvariant(), true), (row.Beam.SelectedValue, row.BeamCell.IsMuted)));
+            Assert.False(all.BeamCell.Varies);
         }
 
         [Fact]
         public void TheListsAndTheYesNosFollowTheirVariables()
         {
             var drawing = OpenFrente();
+            var all = drawing.Systems.AllLevelsRow!;
+            all.Beam.SelectedValue = ListVariable.Value; // «Variable…» shows its field, and writes nothing
+            Assert.True(all.Beam.Variable!.IsOpen);
+            Assert.False(drawing.Page.IsDirty);
+
             Enter(Field(drawing, "beam"), "=LARGUERO");
             Enter(Field(drawing, "parrilla"), "=SI");
             Enter(Field(drawing, "floorBeam"), "=SI");
 
             Assert.All(drawing.Systems.LevelRows, row =>
             {
-                Assert.Equal((Beam(1).ToUpperInvariant(), false), (row.Beam.SelectedValue, row.Beam.IsEnabled));
-                Assert.Equal(("CON", false), (row.Parrilla.SelectedValue, row.Parrilla.IsEnabled));
+                Assert.Equal((Beam(1).ToUpperInvariant(), true), (row.Beam.ValueInForce, row.BeamCell.IsMuted));
+                Assert.Equal((SafetyWith, true), (row.Parrilla.ValueInForce, row.ParrillaCell.IsMuted));
                 Assert.True(row.Tope.IsEnabled);
             });
             Assert.False(drawing.Systems.CanEditFloorBeam);
-            Assert.True(drawing.Systems.CanEditFloorBeamRise);
-            Assert.Contains("larguero a piso", drawing.Systems.FrenteGovernedText);
+            Assert.True(Field(drawing, "floorBeam").IsLinked);
+            Assert.Empty(drawing.Systems.FrenteGovernedText); // with the variables of the drawing, the field under the box says it
 
             Field(drawing, "parrilla").Unlink();
-            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("CON", true), (row.Parrilla.SelectedValue, row.Parrilla.IsEnabled)));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal((SafetyWith, true), (row.Parrilla.SelectedValue, row.Parrilla.IsEnabled)));
         }
+
+        private const string SafetyWith = "CON";
 
         // I-74 Lote 22 (ADR-0067): the conditions are read by the fields of a template as by those of a rack.
         [Fact]
@@ -224,7 +334,7 @@ namespace RackCad.UI.Tests
             Enter(Field(drawing, "height"), "=SI(Y(ALTO > 55, NIVELES >= 3), ALTO + 5, 48)");
 
             Assert.Equal((true, 3), (drawing.Systems.FloorBeam, drawing.Systems.LevelRows.Count));
-            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("SIN", "48"), (row.Parrilla.SelectedValue, row.Alto)));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("SIN", "48"), (row.Parrilla.ValueInForce, row.Alto)));
             drawing.Systems.AskUpdate();
             Assert.Equal("Al día", drawing.Systems.State);
 
@@ -241,7 +351,7 @@ namespace RackCad.UI.Tests
             drawing.Read(); // the draft takes what the variables give now
             Assert.Equal((false, 2), (drawing.Systems.FloorBeam, drawing.Systems.LevelRows.Count));
             Assert.All(drawing.Systems.LevelRows, row => Assert.Equal("65", row.Alto));
-            Assert.Equal(("CON", "65"), (Row(drawing, 1).Parrilla.SelectedValue, Row(drawing, 1).Alto));
+            Assert.Equal((SafetyWith, "65"), (Row(drawing, 1).Parrilla.ValueInForce, Row(drawing, 1).Alto));
             Assert.Equal("=ALTO > 55", Field(drawing, "parrilla").Text);
         }
 
@@ -252,7 +362,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("«ALTO > 55» da Sí o No, y aquí va un número: usa =SI(ALTO > 55, 1, 0).", Refused("height", "=ALTO > 55"));
             Assert.NotEmpty(Refused("parrilla", "=ALTO + 5"));
             Assert.NotEmpty(Refused("beam", "=ALTO > 55"));
-            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("50", "RACK"), (row.Alto, row.Parrilla.SelectedValue)));
+            Assert.All(drawing.Systems.LevelRows, row => Assert.Equal(("50", "RACK"), (row.Alto, row.Parrilla.ValueInForce)));
             Assert.False(drawing.Systems.CanUpdate);
 
             string Refused(string key, string text)
@@ -271,12 +381,20 @@ namespace RackCad.UI.Tests
             Enter(Field(drawing, "levels"), "=NIVELES");
 
             Assert.Equal(2, drawing.Systems.LevelRows.Count);
-            Assert.Equal(new[] { "Todos los niveles", "N2", "N1" }, drawing.Systems.LinkLevel.Options.Select(o => o.Label));
+            Assert.True(drawing.Systems.HasAllLevelsRow);
             Assert.False(drawing.Systems.CanAddLevel);
             Assert.All(drawing.Systems.LevelRows, row => Assert.False(row.CanRemove));
-            Assert.Contains("niveles", drawing.Systems.FrenteGovernedText);
             drawing.Systems.AddLevel();
             Assert.Equal(2, drawing.Systems.LevelRows.Count);
+
+            // A number in «Niveles»: levels on top, as «Añadir nivel»; or the top ones go.
+            Field(drawing, "levels").Unlink();
+            Enter(Field(drawing, "levels"), "3");
+            Assert.Equal(new[] { "N3", "N2", "N1" }, drawing.Systems.LevelRows.Select(row => row.Label));
+            Assert.True(drawing.Systems.CanAddLevel);
+            Enter(Field(drawing, "levels"), "1");
+            Assert.Equal(new[] { "N1" }, drawing.Systems.LevelRows.Select(row => row.Label));
+            Assert.False(drawing.Systems.HasAllLevelsRow); // one level: no «Todos»
         }
 
         [Fact]
@@ -373,14 +491,242 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void WithoutTheVariablesOfTheDrawingThePageIsTheOneOfAlways()
+        public void WithoutTheVariablesOfTheDrawingTheTableIsTheOneOfAlways()
         {
             var drawing = OpenFrente(variables: ProjectVariablesReadResult.Unreadable("El registro de variables está dañado."));
-            Assert.False(drawing.Systems.OffersLinks);
+            var all = drawing.Systems.AllLevelsRow!;
+            Assert.Null(drawing.Systems.FloorBeamVariable);
+            Assert.IsNotType<SelectiveElementFieldItem>(drawing.Systems.LevelsField);
+            Assert.All(drawing.Systems.LevelRows.Append(all).SelectMany(row => row.Cells), cell =>
+            {
+                Assert.Null(cell.Linked);
+                Assert.DoesNotContain(cell.List?.Options ?? Array.Empty<SelectiveChoiceOption>(), option => option.Value == ListVariable.Value);
+            });
+
             Row(drawing, 0).Alto = "48";
-            Assert.Equal("48", Row(drawing, 0).Alto);
+            Assert.Equal(("48", true), (Row(drawing, 0).Alto, all.AltoCell.Varies));
+            all.Count = "3";
+            Assert.Equal(new[] { "3", "3", "3" }, drawing.Systems.LevelRows.Select(row => row.Count));
+            Write(drawing.Systems.LevelsField!, "4");
+            Assert.Equal(4, drawing.Systems.LevelRows.Count);
             drawing.Systems.AskUpdate();
             Assert.Equal("Al día", drawing.Systems.State);
+        }
+
+        [Fact]
+        public void WithoutTheVariablesOfTheDrawing_WhatAVariableGivesIsOnlyRead()
+        {
+            var drawing = OpenFrente();
+            Enter(Field(drawing, "height", level: 0), "=ALTO + 5");
+            Enter(Field(drawing, "parrilla"), "=SI");
+            drawing.Systems.AskUpdate();
+            drawing.Variables = ProjectVariablesReadResult.Unreadable("El registro de variables está dañado.");
+            drawing.Read();
+
+            var all = drawing.Systems.AllLevelsRow!;
+            Assert.StartsWith("Con variable: alto de tarima", Row(drawing, 0).GovernedText);
+            Assert.EndsWith("Aquí no se cambia: no se pudieron leer las variables del dibujo.", Row(drawing, 0).GovernedText);
+            Assert.Equal((true, false), (Row(drawing, 0).AltoCell.Plain!.IsReadOnly, Row(drawing, 1).AltoCell.Plain!.IsReadOnly));
+            Assert.True(all.AltoCell.Plain!.IsReadOnly); // «Todos» would write over the level a variable gives
+            Assert.False(all.FrenteCell.Plain!.IsReadOnly);
+            Assert.Equal((false, false), (all.Parrilla.IsEnabled, Row(drawing, 1).Parrilla.IsEnabled));
+        }
+
+        // ------------------------------------------------------------------ the view, with real WPF and no window
+
+        private sealed class BindingErrors : TraceListener
+        {
+            public List<string> Messages { get; } = new();
+
+            public override void Write(string? message)
+            {
+            }
+
+            public override void WriteLine(string? message)
+            {
+                if (message != null) Messages.Add(message);
+            }
+        }
+
+        private static void WithBindingErrors(Action body)
+        {
+            var errors = new BindingErrors();
+            PresentationTraceSources.Refresh();
+            var source = PresentationTraceSources.DataBindingSource;
+            var level = source.Switch.Level;
+            source.Listeners.Add(errors);
+            source.Switch.Level = SourceLevels.Error;
+            try
+            {
+                body();
+            }
+            finally
+            {
+                source.Listeners.Remove(errors);
+                source.Switch.Level = level;
+            }
+
+            Assert.Empty(errors.Messages);
+        }
+
+        private static void Lay(FrameworkElement view)
+        {
+            view.Measure(new Size(1400, 2000));
+            view.Arrange(new Rect(0, 0, 1400, 2000));
+            view.UpdateLayout();
+        }
+
+        // Shown on the page: it and every element above it are visible (IsVisible needs a window).
+        private static bool Shown(DependencyObject element)
+        {
+            for (var current = element; current != null; current = VisualTreeHelper.GetParent(current))
+                if (current is UIElement ui && ui.Visibility != Visibility.Visible) return false;
+            return true;
+        }
+
+        private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is T match) yield return match;
+                foreach (var nested in Descendants<T>(child)) yield return nested;
+            }
+        }
+
+        private static IReadOnlyList<string> ShownTexts(DependencyObject root)
+            => Descendants<TextBlock>(root).Where(Shown).Select(t => t.Text).Where(t => !string.IsNullOrEmpty(t)).ToList();
+
+        [Fact]
+        public void TheTableIsDrawnWithNoBindingError_AndSaysUnderARowWhatGovernsItsCells()
+        {
+            StaTestRunner.Run(() => WithBindingErrors(() =>
+            {
+                var drawing = OpenFrente();
+                var view = new TemplatesPageView(drawing.Page);
+                Lay(view);
+
+                Assert.True(Shown(view.SystemAllLevelsRow));
+                Assert.Contains("Todos", ShownTexts(view.SystemAllLevelsRow));
+                Assert.Equal(3, view.SystemLevelList.Items.Count);
+                Assert.True(Shown(view.SystemLevelsField) && Shown(view.SystemFloorRiseField));
+                Assert.Null(view.FindName("SystemLinksCard"));
+                Assert.Equal(5, Descendants<ComboBox>(view.SystemAllLevelsRow).Count(Shown));
+                Assert.Equal(5, Descendants<SelectiveLinkedFieldControl>(view.SystemAllLevelsRow).Count(Shown)); // Frente, Alto, Tarimas, Largo, Claro
+                Assert.DoesNotContain("varía", ShownTexts(view.SystemAllLevelsRow));
+
+                // «=» in a box of a level: the line under its row says the formula and its value; «Todos» says «varía».
+                Enter(Field(drawing, "height", level: 1), "=ALTO + 9");
+                Lay(view);
+                var levels = ShownTexts(view.SystemLevelList);
+                Assert.Contains("=ALTO + 9", levels);
+                Assert.Contains(levels, text => text.StartsWith("En vigor: 59", StringComparison.Ordinal));
+                Assert.Contains("varía", ShownTexts(view.SystemAllLevelsRow));
+                Assert.Contains(Descendants<Button>(view.SystemLevelList).Where(Shown), button => Equals(button.Content, "Desvincular"));
+
+                // The same in «Todos»: the levels are gray and leave it to the line of «Todos».
+                Enter(Field(drawing, "height"), "=ALTO + 5");
+                Lay(view);
+                Assert.Contains("=ALTO + 5", ShownTexts(view.SystemAllLevelsRow));
+                Assert.DoesNotContain("=ALTO + 5", ShownTexts(view.SystemLevelList));
+                Assert.DoesNotContain("varía", ShownTexts(view.SystemAllLevelsRow));
+
+                // «Variable…» of a list shows its field under the row.
+                drawing.Systems.AllLevelsRow!.Beam.SelectedValue = ListVariable.Value;
+                Lay(view);
+                Assert.Equal(6, Descendants<SelectiveLinkedFieldControl>(view.SystemAllLevelsRow).Count(Shown));
+            }));
+        }
+
+        // ------------------------------------------------------------------ the register: the one the section of before wrote, byte by byte
+
+        // On main (bc4b0e80) the same scenarios were made in «Variables y fórmulas», with its level, and the register and the racks a save wrote are
+        // in the file of Golden: the table of the Lote 24 writes the same bytes.
+        private static void Golden(Drawing drawing, string key, int? level, string text) => Enter(Field(drawing, key, level), text);
+
+        private static string GoldenPath([CallerFilePath] string here = "")
+            => Path.Combine(Path.GetDirectoryName(here)!, "Golden", "I-74-L24-registro-de-main-bc4b0e80.txt");
+
+        [Fact]
+        public void TheTableWritesTheRegisterAndTheRacksTheSectionOfBeforeWrote_ByteByByte()
+        {
+            var before = File.ReadAllLines(GoldenPath());
+            var now = GoldenScenarios();
+            Assert.Equal(before.Length, now.Count);
+            for (var i = 0; i < before.Length; i++) Assert.Equal(before[i], now[i]);
+        }
+
+        private static TemplateRackSource RackOf(string id, string name, DrawingSystemTemplate template)
+        {
+            var draft = new SelectiveDraftEditor(Catalog);
+            Assert.True(draft.LoadFrom(Structure(), null, "A"), draft.LastError);
+            var edit = draft.UseFrenteTemplate(new[] { 0 }, template);
+            Assert.False(edit.Refused, edit.Error);
+            Assert.True(draft.Recompose(), draft.LastError);
+            return new TemplateRackSource(id, name, new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(draft.Design, id, name)));
+        }
+
+        private static IReadOnlyList<string> GoldenScenarios()
+        {
+            var lines = new List<string>();
+            void Saved(Drawing drawing)
+            {
+                drawing.Systems.AskUpdate();
+                if (drawing.Systems.IsAskingUpdate) drawing.Systems.Confirm(); // a rack uses it
+                Assert.True(!drawing.Page.IsDirty && drawing.Page.Message.Contains("guardada"), drawing.Page.Message + " | " + drawing.Systems.UpdateBlockedText);
+                lines.Add(drawing.LastJson);
+                lines.AddRange(drawing.LastRacks);
+            }
+
+            // 1. A frente with a rack: «Todos» (the section of before with «Todos los niveles») and one level.
+            var one = new Drawing(Register(), Frente(), RackOf("SEL-1", "Selectivo A", Frente()));
+            one.Page.OpenSystem(FrenteId);
+            Golden(one, "height", null, "=ALTO + 5");
+            Golden(one, "parrilla", null, "=SI");
+            Golden(one, "beam", null, "=LARGUERO");
+            Golden(one, "floorBeam", null, "=SI");
+            Golden(one, "floorBeamRise", null, "=ALTO / 10");
+            Golden(one, "front", 1, "=ALTO - 8");
+            Row(one, 2).Count = "3";
+            Saved(one);
+
+            // 2. The levels follow NIVELES; a tope of one level; a box by hand; a length for all.
+            var two = new Drawing(Register(niveles: 4.0), Frente());
+            two.Page.OpenSystem(FrenteId);
+            Golden(two, "levels", null, "=NIVELES");
+            Golden(two, "tope", 1, "=SI");
+            Row(two, 0).Alto = "48";
+            Golden(two, "length", null, "=ALTO * 2");
+            Saved(two);
+
+            // 3. A level template.
+            var nivel = Frente(1);
+            (nivel.Id, nivel.Name, nivel.Kind, nivel.FloorBeam) = ("n-1", "Nivel", DrawingSystemTemplateKind.Nivel, false);
+            var three = new Drawing(Register(), nivel);
+            three.Page.OpenSystem("n-1");
+            Golden(three, "height", null, "=ALTO + 1");
+            Golden(three, "tope", null, "=SI");
+            Row(three, 0).Count = "4";
+            Saved(three);
+
+            // 4. A frente without larguero a piso: the parrilla of all its levels, also N1, which rests on the floor; a larguero and a tope by hand.
+            var floor = Frente();
+            floor.FloorBeam = false;
+            var four = new Drawing(Register(), floor);
+            four.Page.OpenSystem(FrenteId);
+            Golden(four, "parrilla", null, "=SI");
+            Row(four, 1).Beam.SelectedValue = Beam(2).ToUpperInvariant();
+            Row(four, 2).Tope.SelectedValue = "SIN";
+            Saved(four);
+
+            // 5. Without the variables of the drawing: the boxes and the lists of always.
+            var five = new Drawing(ProjectVariablesReadResult.Unreadable("El registro de variables está dañado."), Frente());
+            five.Page.OpenSystem(FrenteId);
+            Row(five, 0).Alto = "47";
+            Row(five, 2).Count = "1";
+            Row(five, 1).Parrilla.SelectedValue = "CON";
+            Saved(five);
+            return lines;
         }
 
         // ------------------------------------------------------------------ the cabecera templates

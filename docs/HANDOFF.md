@@ -12,6 +12,17 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-74, Lote 24 — las variables de una plantilla, dentro de su tabla — INTEGRADO** el **2026-12-18**, por orden del Owner («Sí, intégralo»). En la
+página «Plantillas de dibujo», una plantilla de frente o de nivel tiene un solo formulario ([ADR-0070](adr/0070-variables-en-la-tabla-de-las-plantillas.md)):
+- los números de la tabla aceptan «=» y las listas traen «Variable…»; lo que da cada variable se lee debajo de su renglón;
+- el primer renglón, «Todos», escribe en todos los niveles, y dice «varía» cuando difieren;
+- arriba, «Niveles» y la elevación aceptan «=», y «Larguero a piso» tiene su botón «Variable…»;
+- ya no existe la sección «Variables y fórmulas».
+
+Solo cambia la ventana: el registro de plantillas, los vínculos y los racks se guardan igual, byte por byte, y una prueba lo compara con `bc4b0e80`.
+[Contrato](initiatives/I-74-L24-variables-en-la-tabla-de-plantillas.md), [decisiones](automation/decisions/I-74-L24.md) y
+[evidencia](automation/evidence/I-74-L24-evidence.md).
+
 **I-74, Lotes 02 a 23, e I-77, Lotes 1 a 3 — variables en todo RackCad y BOM calculado — INTEGRADOS** el **2026-12-17**, en un solo merge
 `--no-ff` de `feature/i77-l03-partida-personalizada`, que contiene entera la pila de lotes y dos arreglos: `fix/push-back-dos-de-fondo` y
 `fix/plantilla-cabecera-claro-corto`. Por orden del Owner («integras en main»). En la ventana RackCad:
@@ -30,7 +41,7 @@ es el único adaptador de la API de AutoCAD.
 - **Arreglos.** Push Back y Dinámico de 2 de fondo llevan cabecera, separador y poste de cierre, y no dos cabeceras. Las plantillas de cabecera de
   claro corto ya no crecen sin celosía.
 - **Pendiente que pidió el Owner.** En las plantillas de frente y de nivel, las variables deben ir en la tabla y no en la sección aparte «Variables y
-  fórmulas». El Owner lo abrirá como iniciativa nueva ([ideas-futuras](ideas-futuras.md), «I-74 e I-77 — después del cierre»).
+  fórmulas». Hecho en el Lote 24, arriba.
 
 Los contratos, las decisiones y las guías de validación de cada lote están en `docs/initiatives/`, `docs/automation/decisions/` y
 `docs/automation/evidence/`. La integración, en la [evidencia](automation/evidence/I-74-I-77-integracion-evidence.md).
@@ -1672,6 +1683,10 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-74, Lote 24 (2026-12-18) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Listo, funciona bien». Vale para el Candidato `b0ac955da` y su DLL
+(SHA-256 `956B9815…ABC3D`). No detalló los seis casos de la [guía](automation/evidence/I-74-L24-ov-guide.md) ni señaló ningún fallo. La sesión los hizo
+antes en su AutoCAD, 6 de 6 ([decisiones](automation/decisions/I-74-L24.md) §7).
+
 **I-74, Lotes 02 a 23, I-77, Lotes 1 a 3, y los dos arreglos (2026-12-17) — sin Owner Validation caso por caso; integrados por orden del
 Owner.** El Owner probó el DLL combinado `acdd4225`, solo local, cuyo producto es idéntico al del Candidato `76312967`. Solo difieren los
 documentos de I-77-L03.
@@ -2303,11 +2318,10 @@ veredicto.
 
 ## 4. Siguiente acción
 
-### Sin trabajo activo de I-74 (Lotes 02 a 23) ni de I-77 (integrados el 2026-12-17)
+### Sin trabajo activo de I-74 (Lotes 02 a 24) ni de I-77 (integrados el 2026-12-17 y el 2026-12-18)
 
-La pila entera está en `main`. Lo siguiente espera al Owner:
-- la iniciativa nueva para poner las variables de las plantillas de frente y de nivel dentro de su tabla, que abrirá él;
-- borrar las ramas y los worktrees de los lotes. El tag de integración va después de esa limpieza (WORKFLOW §11.6).
+Todo está en `main`. Lo que el Lote 24 dejó fuera está en [ideas-futuras](ideas-futuras.md), «I-74 Lote 24 — después del cierre». Las ramas de I-78
+(mezzanines) y de I-79 (torres de picking) salieron de un `main` anterior a este lote: antes de integrarse toman el `main` de ese momento.
 
 ### Sin trabajo activo de I-75 ni de I-76 (integradas el 2026-12-14)
 

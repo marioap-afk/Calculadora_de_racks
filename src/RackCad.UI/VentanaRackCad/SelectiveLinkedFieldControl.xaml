@@ -48,40 +48,43 @@
                                                AutomationProperties.HelpText="{Binding Hint}"
                                                ToolTip="{Binding EditorToolTip}" />
             </DockPanel>
-            <StackPanel Visibility="{Binding ShowsSource, Converter={StaticResource FlagToVisibility}}">
-                <TextBlock Text="{Binding SourceLine}" Style="{StaticResource OptionalText}"
+            <!-- I-74 Lote 24 (ADR-0070): in a cell of the table of a template (IsBoxOnly) only the box is drawn; the line under the row says the rest. -->
+            <StackPanel x:Name="Below">
+                <StackPanel Visibility="{Binding ShowsSource, Converter={StaticResource FlagToVisibility}}">
+                    <TextBlock Text="{Binding SourceLine}" Style="{StaticResource OptionalText}"
+                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                    <TextBlock Text="{Binding EffectiveText, StringFormat='En vigor: {0}'}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource ShellTextSecondaryBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EffectiveText}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+                <TextBlock Text="{Binding WaitingText}" Style="{StaticResource OptionalText}" FontStyle="Italic"
                            Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-                <TextBlock Text="{Binding EffectiveText, StringFormat='En vigor: {0}'}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource ShellTextSecondaryBrush}">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding EffectiveText}" Value="">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                <Button Content="Cancelar" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="8,2"
+                        Style="{DynamicResource SecondaryButtonStyle}"
+                        Visibility="{Binding ShowsCancel, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}"
+                        AutomationProperties.Name="{Binding CancelName}"
+                        ToolTip="Quita este campo sin cambiar nada."
+                        Click="OnCancelClick" />
+                <Button Content="Desvincular" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="8,2"
+                        Style="{DynamicResource SecondaryButtonStyle}"
+                        Visibility="{Binding ShowsUnlink, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}"
+                        AutomationProperties.Name="{Binding UnlinkName}"
+                        ToolTip="{Binding UnlinkToolTip}"
+                        Click="OnUnlinkClick" />
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
+                           Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
+                           Foreground="{DynamicResource ShellStatusErrorBrush}" />
             </StackPanel>
-            <TextBlock Text="{Binding WaitingText}" Style="{StaticResource OptionalText}" FontStyle="Italic"
-                       Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-            <Button Content="Cancelar" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="8,2"
-                    Style="{DynamicResource SecondaryButtonStyle}"
-                    Visibility="{Binding ShowsCancel, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}"
-                    AutomationProperties.Name="{Binding CancelName}"
-                    ToolTip="Quita este campo sin cambiar nada."
-                    Click="OnCancelClick" />
-            <Button Content="Desvincular" HorizontalAlignment="Left" Margin="0,2,0,0" Padding="8,2"
-                    Style="{DynamicResource SecondaryButtonStyle}"
-                    Visibility="{Binding ShowsUnlink, Converter={StaticResource FlagToVisibility}, FallbackValue=Collapsed}"
-                    AutomationProperties.Name="{Binding UnlinkName}"
-                    ToolTip="{Binding UnlinkToolTip}"
-                    Click="OnUnlinkClick" />
-            <TextBlock Text="{Binding Hint}" Style="{StaticResource OptionalText}" FontStyle="Italic"
-                       Foreground="{DynamicResource ShellTextSecondaryBrush}" />
-            <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
-                       Foreground="{DynamicResource ShellStatusErrorBrush}" />
         </StackPanel>
     </Grid>
 </UserControl>
