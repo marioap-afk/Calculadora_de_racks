@@ -143,6 +143,21 @@ namespace RackCad.Tests
             Assert.Contains(Frontal(system, Right0), i => i.Text == "Fila 1 - lado derecho");
         }
 
+        // RACKDUPLICAR copies the drawing of each view and renames the text it draws, without drawing it again: the one of the right side too.
+        [Fact]
+        public void TheCopyOfARack_TakesItsNameOverBothSides_AndNoOtherText()
+        {
+            var system = Rack(SelectiveBeamSides.Front);
+            system.DrawRackName = true;
+            system.Name = "Fila 1";
+            string Drawn(RackViewAddress address) => Frontal(system, address).Single(i => i.Text?.StartsWith("Fila 1", System.StringComparison.Ordinal) == true).Text;
+
+            Assert.Equal("Fila 2", RackViewBaseName.RenamedDrawnName(Drawn(Left0), "Fila 1", "Fila 2"));
+            Assert.Equal("Fila 2 - lado derecho", RackViewBaseName.RenamedDrawnName(Drawn(Right0), "Fila 1", "Fila 2"));
+            Assert.Null(RackViewBaseName.RenamedDrawnName("Fila 10", "Fila 1", "Fila 2"));
+            Assert.Null(RackViewBaseName.RenamedDrawnName("1", "Fila 1", "Fila 2"));
+        }
+
         [Fact]
         public void TheRightSide_IsSeenOneCabeceraBehindTheLeftOne()
         {

@@ -4,6 +4,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
 using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
 
@@ -428,7 +429,7 @@ namespace RackCad.Application.Systems.Selective
             if (system.DrawRackName && !string.IsNullOrWhiteSpace(system.Name))
             {
                 // I-78: the two sides of a fondo look alike, so the one of the right says so next to the name.
-                var name = system.ViewBackFace ? system.Name.Trim() + " - lado derecho" : system.Name.Trim();
+                var name = RackViewBaseName.DrawnSelectiveFrontal(system.Name, system.ViewBackFace ? RackFondoSide.Right : RackFondoSide.Left);
                 instances.Add(SelectiveAnnotations.Label(name, view, new Point2D(postX[0], system.Height + h), h * 1.5));
             }
         }
