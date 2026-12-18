@@ -63,6 +63,7 @@ namespace RackCad.UI.VentanaRackCad
                 else if (ask.Target == RackCadShortcutTarget.NewCabecera) StartNewCabeceraByShortcut(ask); // T7 cab: RACKCABECERA and RCB
                 else if (ask.Target == RackCadShortcutTarget.StructuralSection) ShowStructuralSectionByShortcut(ask); // T7 per: RACKSECCION
                 else if (ask.Target == RackCadShortcutTarget.PickTower) ShowPickTowerByShortcut(ask); // I-79: RACKTORRE
+                else if (ask.Target == RackCadShortcutTarget.PickTowerRack) OpenPickTowerByShortcut(ask); // I-79 Lote 5: RACKEDITAR on a tower
                 else ShowVariablesByShortcut(ask);
             });
         }
@@ -73,7 +74,11 @@ namespace RackCad.UI.VentanaRackCad
             Contained(() =>
             {
                 if (ask == null) return;
-                if (ask.Target == RackCadShortcutTarget.ProjectProperties)
+                if (ask.Target == RackCadShortcutTarget.PickTowerRack)
+                {
+                    SayPickTowerByShortcut(ask); // I-79 Lote 5
+                }
+                else if (ask.Target == RackCadShortcutTarget.ProjectProperties)
                 {
                     if (VariablesPage is VariablesPageViewModel page) page.SelectedTab = ProjectPropertiesTabIndex;
                 }

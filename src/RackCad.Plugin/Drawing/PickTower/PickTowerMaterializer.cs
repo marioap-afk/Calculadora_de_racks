@@ -38,11 +38,60 @@ namespace RackCad.Plugin.Drawing.PickTower
             if (string.IsNullOrWhiteSpace(blockName)) throw new ArgumentException("Falta el nombre del bloque.", nameof(blockName));
 
             var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForWrite);
-            var annotationLayerId = LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2); // yellow
-
             var definition = new BlockTableRecord { Name = blockName, Origin = Point3d.Origin };
             var definitionId = blockTable.Add(definition);
             transaction.AddNewlyCreatedDBObject(definition, true);
+            DrawInto(database, transaction, blockTable, definition, schematic);
+            return definitionId;
+        }
+
+        /// <summary>
+        /// Lote 5 (decision D-38): redefines the block of a view IN PLACE with a new schematic: its entities are erased and the view is drawn
+        /// again inside the caller's transaction, so every reference keeps its place and changes on the regen. The blocks of the pieces it
+        /// referenced stay in the drawing (never redefined, D-18). Each reference recomputes its graphics and extents: a view that grew is
+        /// selectable over its new part (the defect the header drawer and Cantilever document).
+        /// </summary>
+        internal static void RedefineBlock(Database database, Transaction transaction, ObjectId blockId, PickTowerSchematic schematic)
+        {
+            if (schematic == null) throw new ArgumentNullException(nameof(schematic));
+
+            var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForWrite);
+            var definition = (BlockTableRecord)transaction.GetObject(blockId, OpenMode.ForWrite);
+            foreach (ObjectId entityId in definition)
+            {
+                var entity = (Entity)transaction.GetObject(entityId, OpenMode.ForWrite);
+                entity.Erase();
+            }
+
+            DrawInto(database, transaction, blockTable, definition, schematic);
+
+            foreach (ObjectId referenceId in definition.GetBlockReferenceIds(directOnly: true, forceValidity: true))
+            {
+                var reference = (BlockReference)transaction.GetObject(referenceId, OpenMode.ForWrite);
+                reference.RecordGraphicsModified(true);
+            }
+        }
+
+        /// <summary>
+        /// Lote 5 (D-38): a view the new section lacks (the plan of a level gone): every reference of its block and the block itself are erased,
+        /// so the drawing keeps no view of the tower with the old design (the views of a rack are found by the data of their blocks).
+        /// </summary>
+        internal static void EraseView(Transaction transaction, ObjectId blockId)
+        {
+            var definition = (BlockTableRecord)transaction.GetObject(blockId, OpenMode.ForWrite);
+            foreach (ObjectId referenceId in definition.GetBlockReferenceIds(directOnly: true, forceValidity: true))
+            {
+                var reference = (BlockReference)transaction.GetObject(referenceId, OpenMode.ForWrite);
+                reference.Erase();
+            }
+
+            definition.Erase();
+        }
+
+        // The curves, the texts and the pieces of a view, inside its definition (a new one, or one whose entities were just erased).
+        private static void DrawInto(Database database, Transaction transaction, BlockTable blockTable, BlockTableRecord definition, PickTowerSchematic schematic)
+        {
+            var annotationLayerId = LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2); // yellow
 
             foreach (var curve in schematic.Curves) AppendCurve(definition, transaction, curve, annotationLayerId);
 
@@ -85,8 +134,6 @@ namespace RackCad.Plugin.Drawing.PickTower
                 definition.AppendEntity(reference);
                 transaction.AddNewlyCreatedDBObject(reference, true);
             }
-
-            return definitionId;
         }
 
         /// <summary>
@@ -113,7 +160,11 @@ namespace RackCad.Plugin.Drawing.PickTower
 
         /// <summary>The names of the blocks of the pieces of every view of the sheet, once each.</summary>
         internal static IReadOnlyList<string> PieceBlockNames(PickTowerSheet sheet) =>
-            sheet.ViewsOrEmpty.SelectMany(view => view.Schematic.PiecesOrEmpty).Select(piece => piece.BlockName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            PieceBlockNames(sheet.ViewsOrEmpty.Select(view => view.Schematic));
+
+        /// <summary>Lote 5: the same, for the views «Actualizar» redraws.</summary>
+        internal static IReadOnlyList<string> PieceBlockNames(IEnumerable<PickTowerSchematic> views) =>
+            views.Where(view => view != null).SelectMany(view => view.PiecesOrEmpty).Select(piece => piece.BlockName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         // One polyline of a curve: the structure on layer 0 «por bloque», so the reference decides how it looks; the annotation on its layer.
         private static void AppendCurve(BlockTableRecord definition, Transaction transaction, PickTowerCurve curve, ObjectId annotationLayerId)

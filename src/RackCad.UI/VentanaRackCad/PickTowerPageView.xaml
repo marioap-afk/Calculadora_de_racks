@@ -45,6 +45,18 @@
             <TextBlock x:Name="TowerPageTitle" Text="Torre de picking" Style="{StaticResource UtPageTitle}" />
             <TextBlock x:Name="TowerIntroText" Style="{StaticResource UtText}" Text="{x:Static local:PickTowerPageViewModel.IntroText}" />
 
+            <!-- Lote 5 (D-37): a tower of the drawing opened in the page: what the page edits, and how to let it go. -->
+            <Border x:Name="TowerEditingPanel" Style="{StaticResource UtBanner}" Margin="0,4,0,8" AutomationProperties.Name="Torre del dibujo abierta"
+                    Visibility="{Binding IsEditingTower, Converter={StaticResource UtFlagToVisibility}}">
+                <DockPanel>
+                    <Button x:Name="TowerStopEditingButton" DockPanel.Dock="Right" Content="Dejar de editarla" Padding="10,3" Margin="8,0,0,0"
+                            VerticalAlignment="Center" Style="{StaticResource SecondaryButtonStyle}"
+                            ToolTip="La página suelta la torre y se queda con el corte, como una torre nueva. El dibujo no cambia."
+                            AutomationProperties.Name="Dejar de editar la torre del dibujo" Click="OnStopEditingClick" />
+                    <TextBlock x:Name="TowerEditingText" Text="{Binding EditingText}" Style="{StaticResource UtPlain}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
             <!-- The tower: its name, its fronts, the height of the load, the two blocks and the tunnel. -->
             <TextBlock Text="La torre" Style="{StaticResource SectionTitle}" />
             <WrapPanel x:Name="TowerFields">
@@ -245,11 +257,22 @@
             <TextBlock x:Name="TowerNoPreviewText" Style="{StaticResource UtText}" Text="Sin vista previa mientras el corte tenga errores."
                        Visibility="{Binding HasErrors, Converter={StaticResource UtFlagToVisibility}}" />
 
+            <!-- Lote 5 (D-38): «Actualizar en el dibujo» of the tower opened (RACKTORREAPLICAR); its reason when it is off. -->
+            <WrapPanel x:Name="TowerUpdateRow" Margin="0,8,0,0" Visibility="{Binding IsEditingTower, Converter={StaticResource UtFlagToVisibility}}">
+                <Button x:Name="TowerUpdateButton" Content="Actualizar en el dibujo" Padding="14,5" Margin="0,0,10,4" VerticalAlignment="Center"
+                        Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanUpdate}" ToolTipService.ShowOnDisabled="True"
+                        ToolTip="Vuelve a dibujar en su lugar cada vista que la torre tiene en el dibujo, con este corte; un «U» lo deshace."
+                        AutomationProperties.Name="Actualizar la torre en el dibujo" Click="OnUpdateClick" />
+                <TextBlock x:Name="TowerUpdateReasonText" Text="{Binding UpdateReason}" TextWrapping="Wrap" MaxWidth="520" VerticalAlignment="Center"
+                           Margin="0,0,0,4" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                           Visibility="{Binding HasUpdateReason, Converter={StaticResource UtFlagToVisibility}}" />
+            </WrapPanel>
+
             <!-- «Insertar en el dibujo…»: the door of the window (RACKTORREINSERTAR); its reason when it is off. -->
             <WrapPanel Margin="0,8,0,4">
                 <Button x:Name="TowerInsertButton" Content="Insertar en el dibujo…" Padding="14,5" Margin="0,0,10,4" VerticalAlignment="Center"
                         Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanInsert}" ToolTipService.ShowOnDisabled="True"
-                        ToolTip="Pide el punto de inserción en AutoCAD y dibuja las vistas elegidas, cada una como un esquema suelto; un «U» las deshace."
+                        ToolTip="Pide el punto de inserción en AutoCAD y dibuja las vistas elegidas como una torre nueva del dibujo; un «U» la deshace."
                         AutomationProperties.Name="Insertar la torre en el dibujo" Click="OnInsertClick" />
                 <TextBlock x:Name="TowerInsertReasonText" Text="{Binding InsertReason}" TextWrapping="Wrap" MaxWidth="520" VerticalAlignment="Center"
                            Margin="0,0,0,4" Foreground="{DynamicResource ShellTextSecondaryBrush}"

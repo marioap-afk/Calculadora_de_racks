@@ -575,6 +575,7 @@
                             </DockPanel>
                         </Border>
                         <local:RackCadCamaOfferPanel x:Name="CamaOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowCamaOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- T5 cm: «Editar aquí» of a cama -->
+                        <local:RackCadPickTowerOfferPanel x:Name="PickTowerOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowPickTowerOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- I-79 Lote 5: «Editar aquí» of a picking tower -->
                         <!-- T5 ct (1 of 3): a Cantilever line can be edited here, with its door and the same rules (dolor 19). -->
                         <Border x:Name="CantileverOfferPanel" DockPanel.Dock="Top" Style="{StaticResource Banner}" Margin="10,8,10,0"
                                 Visibility="{Binding ShowCantileverOffer, Converter={StaticResource FlagToVisibility}}">

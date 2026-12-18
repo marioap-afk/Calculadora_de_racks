@@ -52,6 +52,7 @@ namespace RackCad.Plugin
                 case "RACKCANTILEVERABRIR": new RackCadCantileverDoorCommands().ReadCantilever(); break;
                 case "RACKCAMAABRIR": new RackCadCamaDoorCommands().ReadCama(); break;
                 case "RACKCABECERAABRIR": new RackCadCabeceraDoorCommands().ReadCabecera(); break; // T7 cab
+                case "RACKTORREABRIR": new RackTorreCommands().ReadPickTower(); break; // I-79 Lote 5: RACKEDITAR on a tower
             }
         }
 

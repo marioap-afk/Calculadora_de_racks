@@ -701,9 +701,9 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            if (request.Started && request.IsPickTower) // I-79: AutoCAD asks the point of the page «Torre de picking»
+            if (request.Started && request.IsPickTower) // I-79: AutoCAD asks the point of the page «Torre de picking» (Lote 5: or writes the tower)
             {
-                Say(PickTowerDoorRules.TakenText, failed: true);
+                Say(PickTower.WaitingText, failed: true);
                 return;
             }
 
@@ -733,7 +733,7 @@ namespace RackCad.UI.VentanaRackCad
             else if (request.IsTemplates) StopWaitingTemplates(request); // I-76
             else if (request.IsPushBack) StopPushBackWrite(request, StoppedWrite); // T5 pb
             else if (request.IsSection) StructuralSectionStopped(StructuralSectionDoorRules.StoppedText); // T7 per: the page «Perfil estructural» says it
-            else if (request.IsPickTower) PickTowerStopped(PickTowerDoorRules.StoppedText); // I-79: the page «Torre de picking» says it
+            else if (request.IsPickTower) PickTowerStopped(drawingClosed: false); // I-79: the page «Torre de picking» says it
             else if (request.IsWrite && !request.IsSelective && _dynamicDrafts.TryGetValue((request.Session, request.RackId), out var entry))
             {
                 entry.Editor.EndWriting();
@@ -1054,13 +1054,14 @@ namespace RackCad.UI.VentanaRackCad
                 if (orphan.IsBom) BomStopped(); // T4 bom
                 else if (orphan.IsWarehouse) WarehouseStopped(orphan); // T5 al
                 else if (orphan.IsSection) StructuralSectionStopped(StructuralSectionDoorRules.DrawingClosedText); // T7 per
-                else if (orphan.IsPickTower) PickTowerStopped(PickTowerDoorRules.DrawingClosedText); // I-79
+                else if (orphan.IsPickTower) PickTowerStopped(drawingClosed: true); // I-79
                 else if (!orphan.IsWrite) Say("Se cerró el dibujo del rack que se estaba leyendo: no se abrió nada.", failed: true);
             }
 
             ForgetDimensionStylesOfDeadSessions(session => IsAlive(port, session));
             PruneCabeceraDrafts(port); // T4 cb
             PruneCamaDrafts(port); // T5 cm
+            PrunePickTowerOpened(session => IsAlive(port, session)); // I-79 Lote 5: the tower opened in the page
             PruneCantileverDrafts(port); // T5 ct
             PrunePushBackDrafts(port); // T5 pb
             PruneVariables(port); // T4 va
@@ -1225,6 +1226,7 @@ namespace RackCad.UI.VentanaRackCad
             RaiseCabecera(); // T4 cb
             RaiseCama(); // T5 cm
             RaiseCantilever(); // T5 ct
+            RaisePickTowerOffer(); // I-79 Lote 5
             OnPropertyChanged(nameof(HasRackEditor));
             OnPropertyChanged(nameof(ShowPanel));
             OnPropertyChanged(nameof(PanelToggleText));

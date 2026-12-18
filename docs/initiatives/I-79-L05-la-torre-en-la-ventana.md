@@ -55,8 +55,11 @@ Lote 4 ([ADR-0073](../adr/0073-la-torre-de-picking-como-rack-guardado.md)); este
    corte de la página. Una planta de un nivel que ya no existe se borra. El nombre de la página pasa a la torre y a sus títulos. Las
    propiedades personalizadas de la torre se conservan. Un «U» lo deshace (D-38).
 3. **Antes de abrir o actualizar**, todas las vistas de la torre deben guardar el mismo corte; si no, no se abre ni se escribe (D-39).
-4. **«Insertar en el dibujo…»** con una torre abierta inserta una torre NUEVA, independiente (D-40).
-5. **«Dejar de editarla»** suelta la torre: la página se queda con el corte, como una torre nueva.
+4. **«Insertar en el dibujo…»** con una torre abierta inserta una torre NUEVA, independiente; si la página conserva el nombre de la torre
+   abierta, la nueva recibe el siguiente «Torre N» (D-40).
+5. **«Dejar de editarla»** suelta la torre: la página se queda con el corte, como una torre nueva. «Volver al ejemplo» también la suelta.
+6. **Cambios sin escribir.** Con cambios sin escribir (de la torre abierta, o un corte nuevo sin insertar), la página no abre otra torre
+   encima: lo dice (D-37).
 
 ## 2. Fuera
 

@@ -49,6 +49,21 @@ namespace RackCad.Application.Systems.PickTower
         }
 
         /// <summary>
+        /// Lote 5: the view of a tower that the words of an envelope say, the inverse of <see cref="Of"/>: its kind and its level (the level
+        /// only for a plan; 0 otherwise); <c>null</c> when the words are not of a tower or say a section this version does not know.
+        /// </summary>
+        public static (PickTowerViewKind View, int Level)? KindOf(string view, int section)
+        {
+            if (string.Equals(view, Section, StringComparison.OrdinalIgnoreCase)) return (PickTowerViewKind.Lateral, 0);
+            if (string.Equals(view, Face, StringComparison.OrdinalIgnoreCase))
+                return section == 0 ? (PickTowerViewKind.LeftFace, 0) : section == 1 ? (PickTowerViewKind.RightFace, 0) : null;
+            if (string.Equals(view, LevelPlan, StringComparison.OrdinalIgnoreCase)) return section >= 1 ? (PickTowerViewKind.Plan, section) : null;
+            if (string.Equals(view, Positions, StringComparison.OrdinalIgnoreCase)) return (PickTowerViewKind.Table, 0);
+            if (string.Equals(view, Structure, StringComparison.OrdinalIgnoreCase)) return (PickTowerViewKind.Pieces, 0);
+            return null;
+        }
+
+        /// <summary>
         /// How the window names a view of a tower by the words of its envelope (the tab «Propiedades» lists the views of a rack), with the
         /// captions of the page; <c>null</c> when the words are not of a tower.
         /// </summary>

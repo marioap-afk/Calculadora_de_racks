@@ -37,6 +37,16 @@ namespace RackCad.Application.VentanaRackCad
         RackCadClassicResult RequestPickTowerInsert(PickTowerInsertRequest request);
 
         event Action<PickTowerInserted> PickTowerInserted;
+
+        /// <summary>Lote 5 (D-37): «Editar aquí» of a tower, RACKTORREABRIR; its answer comes with <see cref="PickTowerRead"/>.</summary>
+        RackCadClassicResult RequestPickTowerDesign(RackDoorRequest request);
+
+        /// <summary>Lote 5 (D-38): «Actualizar en el dibujo», RACKTORREAPLICAR; its answer comes with <see cref="PickTowerUpdated"/>.</summary>
+        RackCadClassicResult RequestPickTowerUpdate(PickTowerUpdateRequest request);
+
+        event Action<PickTowerDesignRead> PickTowerRead;
+
+        event Action<PickTowerUpdated> PickTowerUpdated;
     }
 
     /// <summary>I-79 (Lote 1): the pure rules and the texts of the door of the page «Torre de picking»; the command and the page only call them.</summary>
@@ -108,15 +118,6 @@ namespace RackCad.Application.VentanaRackCad
                 if (view?.Schematic == null || !ReferenceEquals(view.Schematic.Section, request.Section)) return MismatchText;
             return PickTowerRules.IsValid(request.Section) ? null : ErrorsText;
         }
-
-        /// <summary>
-        /// Lote 4 (decision D-29): what RACKEDITAR says on a tower (without accents, as the lines of the Plugin): this version does not reopen it
-        /// yet, and how to change it.
-        /// </summary>
-        public static string NoEditText(string name) =>
-            "la torre de picking" + (string.IsNullOrWhiteSpace(name) ? string.Empty : " '" + name.Trim() + "'")
-            + " todavia no se reabre para editarla en esta version. Para cambiarla, describe el corte en la pagina 'Torre de picking' (RACKTORRE), "
-            + "inserta la nueva y borra la anterior.";
 
         /// <summary>
         /// Lote 4 (review): «Llevar al almacén» and RACKLAYOUT replicate a rack by its planta, its footprint; a tower has none, and its

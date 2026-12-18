@@ -469,13 +469,5 @@ namespace RackCad.Tests
             Assert.Equal("la torre de picking todavía no se acomoda en el almacén (RACKLAYOUT): no tiene una planta de rack, solo la de cada nivel.",
                 PickTowerDoorRules.NoWarehouseText);
         }
-
-        [Fact]
-        public void RackeditarSaysTheTowerDoesNotReopenYetAndHowToChangeIt()
-        {
-            Assert.Equal("la torre de picking 'Torre 1' todavia no se reabre para editarla en esta version. Para cambiarla, describe el corte en la "
-                         + "pagina 'Torre de picking' (RACKTORRE), inserta la nueva y borra la anterior.", PickTowerDoorRules.NoEditText(" Torre 1 "));
-            Assert.StartsWith("la torre de picking todavia no", PickTowerDoorRules.NoEditText(null), StringComparison.Ordinal);
-        }
     }
 }

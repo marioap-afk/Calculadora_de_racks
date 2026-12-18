@@ -1,3 +1,4 @@
+using System.Linq;
 using Autodesk.AutoCAD.Runtime;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.VentanaRackCad;
@@ -13,7 +14,8 @@ namespace RackCad.Plugin
     /// the views of its sheet (Lote 2): the units advisory, the point asked FIRST (a cancelled point creates nothing), every definition and
     /// reference in ONE transaction, so one «U» undoes them all, and one regen. The command computes no geometry: the views are the ones the
     /// page previewed (Lote 4: laid out again with the name of the rack, decision D-27). Without a request, or for a request of another drawing,
-    /// it inserts nothing. Since Lote 4 (ADR-0073) the views are one tower, a rack of the drawing, with its name.
+    /// it inserts nothing. Since Lote 4 (ADR-0073) the views are one tower, a rack of the drawing, with its name. Lote 5: <b>RACKTORREABRIR</b>
+    /// reads a tower of the drawing for the page and <b>RACKTORREAPLICAR</b> redraws it in place.
     /// </summary>
     public sealed class RackTorreCommands
     {
@@ -101,6 +103,104 @@ namespace RackCad.Plugin
             catch (System.Exception ex)
             {
                 RackLog.Exception("RackTorreCommands.RackTorreInsertar (línea de órdenes)", ex);
+            }
+        }
+
+        /// <summary>
+        /// Lote 5 (D-37, D-39): «Editar aquí» of a tower, and RACKEDITAR on one (inside its command). It only reads: the views of the tower,
+        /// found by the data of their blocks, must be one tower with one section; the answer opens it in the page or says why not.
+        /// </summary>
+        [CommandMethod("RACKTORREABRIR", CommandFlags.NoUndoMarker | CommandFlags.NoHistory)]
+        public void ReadPickTower()
+        {
+            var door = RackCadRackDoorPort.Current;
+            var document = AcApplication.DocumentManager.MdiActiveDocument;
+            if (document == null) return;
+
+            var pending = RackCadRackDoorPort.TakePendingPickTowerRead();
+            if (pending == null)
+            {
+                document.Editor.WriteMessage("\n" + PickTowerEditRules.NoReadText);
+                return;
+            }
+
+            try
+            {
+                if (pending.Document != RackCadRackDoorPort.KeyOf(document))
+                {
+                    door?.AnswerPickTowerRead(PickTowerDesignRead.Refused(pending.RequestId, pending.RackId, null, PickTowerEditRules.OtherDrawingText));
+                    return;
+                }
+
+                var views = RackCommandSupport.FindRackBlocks(document, pending.RackId);
+                door?.AnswerPickTowerRead(PickTowerEditRules.AnswerForOpen(pending.RequestId, pending.RackId, views.Select(view => view.Embed).ToList()));
+            }
+            catch (System.Exception ex)
+            {
+                RackLog.Exception("RackTorreCommands.ReadPickTower", ex);
+                door?.AnswerPickTowerRead(PickTowerDesignRead.Refused(pending.RequestId, pending.RackId, null, ex.Message));
+            }
+        }
+
+        /// <summary>
+        /// Lote 5 (D-38, D-39): «Actualizar en el dibujo». The checks of the read again, on the drawing as it is NOW; then every view redrawn
+        /// in its block, in one transaction (<see cref="PickTowerUpdateService"/>). A refusal writes nothing.
+        /// </summary>
+        [CommandMethod("RACKTORREAPLICAR")]
+        public void UpdatePickTower()
+        {
+            var door = RackCadRackDoorPort.Current;
+            var document = AcApplication.DocumentManager.MdiActiveDocument;
+            if (document == null) return;
+
+            var pending = RackCadRackDoorPort.TakePendingPickTowerUpdate();
+            if (pending == null)
+            {
+                document.Editor.WriteMessage("\n" + PickTowerEditRules.NoUpdateText);
+                return;
+            }
+
+            // From here what runs is the update of the window, never a foreign change of the drawing.
+            door?.Started(pending.RequestId);
+            var request = pending.Request;
+            PickTowerUpdated answer;
+            try
+            {
+                if (pending.Document != RackCadRackDoorPort.KeyOf(document))
+                {
+                    answer = new PickTowerUpdated(request.RequestId, request.RackId, false, PickTowerEditRules.OtherDrawingText);
+                }
+                else
+                {
+                    var views = RackCommandSupport.FindRackBlocks(document, request.RackId);
+                    var plan = PickTowerEditRules.PlanUpdate(request, views.Select(view => view.Embed).ToList());
+                    if (!plan.CanWrite)
+                    {
+                        answer = new PickTowerUpdated(request.RequestId, request.RackId, false, plan.Reason);
+                    }
+                    else
+                    {
+                        RackUnitsGuard.WarnIfNotInches(document); // I-05, as on insertion
+                        var warning = PickTowerUpdateService.Apply(document, request.RackId, plan, views);
+                        answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, plan, true, warning);
+                    }
+                }
+            }
+            catch (System.Exception ex)
+            {
+                // Before the commit: nothing of the tower changed.
+                RackCommandSupport.Report(ex);
+                answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, null, false, ex.Message);
+            }
+
+            door?.AnswerPickTowerUpdate(answer);
+            try
+            {
+                document.Editor.WriteMessage("\nRackCad: " + answer.Message);
+            }
+            catch (System.Exception ex)
+            {
+                RackLog.Exception("RackTorreCommands.UpdatePickTower (línea de órdenes)", ex);
             }
         }
 

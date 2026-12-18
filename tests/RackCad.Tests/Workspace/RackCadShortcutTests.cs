@@ -22,8 +22,9 @@ public class RackCadShortcutTests
     {
         // T7 cab: the cabecera of its own has the tab «Propiedades» now, so the read of its «Editar aquí» is one of them (the rule of the list:
         // the reads of «Editar aquí» of the editors with that tab); its writes are not.
+        // I-79 Lote 5 (D-37, D-43): RACKEDITAR on a picking tower opens it in the window, and the read of the tower runs inside that command.
         Assert.Equal(new[] { "RACKVARIABLESLEER", "RACKSELECTIVOABRIR", "RACKDINAMICOABRIR", "RACKPUSHBACKABRIR", "RACKCANTILEVERABRIR", "RACKCAMAABRIR",
-                "RACKCABECERAABRIR" },
+                "RACKCABECERAABRIR", "RACKTORREABRIR" },
             RackCadShortcutRules.InlineReads);
         Assert.Equal("RACKSELECTIVOABRIR", RackCadShortcutRules.InlineReadOf("RACKSELECTIVOABRIR "));
         Assert.Equal("RACKVARIABLESLEER", RackCadShortcutRules.InlineReadOf(" rackvariablesleer "));
