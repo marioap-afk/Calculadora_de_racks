@@ -25,12 +25,13 @@ namespace RackCad.UI.VentanaRackCad
         private const string WidthKey = "width";
         private const string LevelKey = "level:";
 
-        private readonly List<(PickTowerField Field, PropertyId Property)> _linkable = new List<(PickTowerField, PropertyId)>();
+        private readonly List<(PickTowerField Field, PropertyId Property, Action<double> ByHand)> _linkable = new List<(PickTowerField, PropertyId, Action<double>)>();
         private PickTowerDraftEditor _editor;
         private DraftLinkFields _links;
         private ProjectVariablesReadResult _variables;
         private SessionId? _variablesOf;
         private bool _offersReopen;
+        private bool _hasBrokenLink;
         private IReadOnlyList<DrawingCabeceraTemplate> _drawingTemplates = Array.Empty<DrawingCabeceraTemplate>();
         private IReadOnlyList<SelectiveChoiceItem> _headerChoices = Array.Empty<SelectiveChoiceItem>();
 
@@ -71,9 +72,10 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the fields
 
-        private PickTowerField Linkable(PickTowerField field, PropertyId property)
+        // <paramref name="byHand"/>: what a number typed does when it is not what a variable does.
+        private PickTowerField Linkable(PickTowerField field, PropertyId property, Action<double> byHand = null)
         {
-            _linkable.Add((field, property));
+            _linkable.Add((field, property, byHand));
             return field;
         }
 
@@ -81,6 +83,7 @@ namespace RackCad.UI.VentanaRackCad
         private void ForgetLinks()
         {
             _links = new DraftLinkFields(this);
+            _hasBrokenLink = false;
             if (_variables != null) _links.SetOptions(LinkedPropertyOptions.ForPickTower(_variables, out _));
             OnPropertyChanged(nameof(DrawPalletsLink));
             OnPropertyChanged(nameof(HasTunnelLink));
@@ -88,11 +91,11 @@ namespace RackCad.UI.VentanaRackCad
 
         private void LinkFields()
         {
-            foreach (var (field, property) in _linkable)
+            foreach (var (field, property, byHand) in _linkable)
             {
                 var isHeight = ReferenceEquals(field, Height);
-                Link(field, property.Value, property, byHand: ReferenceEquals(field, FrontCount) ? count => PutFrontCount((int)Math.Round(count)) : null,
-                    offered: !isHeight || field.IsEnabled || _editor.IsLinked(property), hint: isHeight && !field.IsEnabled ? field.Note : null);
+                Link(field, property.Value, property, byHand: byHand, offered: !isHeight || field.IsEnabled || _editor.IsLinked(property),
+                    hint: isHeight && !field.IsEnabled ? field.Note : null);
             }
 
             _links.PlaceBeside(PickTowerLinkedProperties.DrawPallets,
@@ -199,18 +202,33 @@ namespace RackCad.UI.VentanaRackCad
             if ((!IsEditingTower || _dirty) && _editor.LinkedElements.Count > 0)
             {
                 var values = PickTowerEffectiveDesign.Resolve(Draft, registry);
-                if (!values.IsSuccess)
-                    SetStatus("Una variable de esta torre ya no da su valor: " + values.Error + " Cambia el valor en su campo, o elige otra variable.", failed: true);
-                else if (TakeValues(values)) return;
+                if (TakeValues(values)) return;
+                SayBroken(values);
             }
 
             Recompute();
+        }
+
+        // A field whose variable is not in this drawing, or gives nothing: it is said until every one is right (review of Lote 8).
+        private void SayBroken(EffectiveDesignResult<PickTowerRack> values)
+        {
+            var had = _hasBrokenLink;
+            _hasBrokenLink = !values.IsSuccess;
+            if (!_hasBrokenLink)
+            {
+                if (had && _statusIsOfAChange) SetStatus(string.Empty, failed: false);
+                return;
+            }
+
+            SetStatus("Una variable de esta torre ya no da su valor: " + values.Error + " Escribe el valor en su campo, o elige otra variable.", failed: true);
+            _statusIsOfAChange = true;
         }
 
         // The tower takes the values its variables give now, as an edit over what was opened: «Descartar» goes back to that.
         private bool TakeValues(EffectiveDesignResult<PickTowerRack> values)
         {
             if (!values.IsSuccess || !values.Changed) return false;
+            _hasBrokenLink = false;
             _editor = new PickTowerDraftEditor(values.Design, values.Variables) { VariableName = _editor.VariableName };
             Changed();
             SetStatus(RackDoorRules.ValuesTaken(values), failed: false);

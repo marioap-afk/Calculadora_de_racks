@@ -179,12 +179,13 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>Lote 8 (D-72): the answer of «Insertar vista…»: the views added to the tower, and the ones it had, written with the same tower.</summary>
-        public static PickTowerInserted Added(long requestId, IReadOnlyList<string> blockNames, string report, bool unitsWarned, string rackName, string missing = null)
+        public static PickTowerInserted Added(long requestId, IReadOnlyList<string> blockNames, string report, bool unitsWarned, string rackName, string missing = null, int erased = 0)
         {
             var names = NamesOf(blockNames);
             var tower = string.IsNullOrWhiteSpace(rackName) ? "la torre" : "la torre «" + rackName.Trim() + "»";
             var message = "AutoCAD agregó " + (names.Count == 1 ? "una vista" : names.Count + " vistas") + " a " + tower + ": " + Quoted(names)
-                          + ". Las que ya tenía quedaron como esta página. Un «U» lo deshace."
+                          + ". Las que ya tenía quedaron como esta página" + (erased > 0 ? (erased == 1 ? ", y se borró " : ", y se borraron ") + PickTowerEditRules.ErasedText(erased) : string.Empty)
+                          + ". Un «U» lo deshace."
                           + (string.IsNullOrWhiteSpace(missing) ? string.Empty : " " + missing.Trim());
             return new PickTowerInserted(requestId, true, false, message, names, report, unitsWarned, string.IsNullOrWhiteSpace(rackName) ? null : rackName.Trim());
         }

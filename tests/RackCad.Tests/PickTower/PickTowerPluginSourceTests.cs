@@ -60,7 +60,7 @@ namespace RackCad.Tests
             // Its answer: drawn but failed after the commit, failed before it, cancelled at the point, or drawn.
             var answer = WorkspaceHostSource.BodyOf(command, @"private static PickTowerInserted AnswerOf\(");
             InOrder(answer, "if (!outcome.Success && outcome.Placed)", "return PickTowerDoorRules.DrawnButFailed(", "if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned, outcome.LibraryBlocks);",
-                "if (!outcome.Placed) return PickTowerDoorRules.Cancelled(", "? PickTowerDoorRules.Added(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing)",
+                "if (!outcome.Placed) return PickTowerDoorRules.Cancelled(", "? PickTowerDoorRules.Added(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing, outcome.Erased)",
                 ": PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing)) with { RackId = outcome.RackId };");
 
             // The command computes and materialises nothing of its own.
@@ -99,7 +99,7 @@ namespace RackCad.Tests
                 "RackBlockData.Write(transaction, block.DefinitionId, PickTowerDesign.PayloadOf(designJson, rackId, rackName, views[i].Key, blocks?[0].Embed));",
                 "PickTowerMaterializer.InsertReference(document.Database, transaction, block.DefinitionId, point.Value + new Vector3d(placed[i].OffsetX, 0.0, 0.0));",
                 "blockNames.Add(block.BlockName);", "transaction.Commit();", "committed = true;", "SystemBlockWriter.PurgeAfterCommit(document.Database, stale);",
-                "SystemBlockWriter.ApplyRegen(document, regen: true);", "return PickTowerInsertOutcome.Inserted(blockNames, rackId, rackName, PickTowerMaterializer.MissingText(catalog, outcomes));",
+                "SystemBlockWriter.ApplyRegen(document, regen: true);", "return PickTowerInsertOutcome.Inserted(blockNames, rackId, rackName, PickTowerMaterializer.MissingText(catalog, outcomes), plan?.Erased ?? 0);",
                 "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message, rackId, rackName) : PickTowerInsertOutcome.Failure(ex.Message, imported);");
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"RackBlockData\.Write\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"Guid\.NewGuid\("));

@@ -244,6 +244,52 @@ namespace RackCad.Tests
             Assert.Null(draft.Change(old => PickTowerEditing.WithUpperHeaderDepth(old, 50))); // its headers change inside the same width
         }
 
+        // Review of Lote 8: ALTO moves level 2 and every linked value is put again; what «Avanzado» changed by hand stayed only in the page before.
+        [Fact]
+        public void AVariableNeverTakesAwayADepthOfAvanzado()
+        {
+            static double? Own(PickTowerRack rack, int index) => rack.ModuleDepths.SingleOrDefault(depth => depth.Index == index)?.Depth;
+            var layout = PickTowerLayout.Of(Tower());
+            var over = layout.Modules.First(module => module.Zone == PickTowerZone.Tunnel).Index;
+            var draft = Draft();
+            Assert.Null(draft.Change(rack => PickTowerEditing.WithModuleDepth(rack, 0, 50, both: false)));
+            Assert.Null(draft.Change(rack => PickTowerEditing.WithModuleDepth(rack, 1, 44, both: false)));
+            Assert.Null(draft.Change(rack => PickTowerEditing.WithModuleDepth(rack, over, 52, both: false)));
+            var width = PickTowerEditing.TunnelWidthOf(draft.Rack);
+
+            // Taking the variable leaves them, and so does the variable when it moves: the headers with no depth of their own follow it.
+            foreach (var (property, value) in new[]
+                     {
+                         (PickTowerLinkedProperties.HeaderDepth, 44.0), (PickTowerLinkedProperties.SeparatorDepth, 42.0), (PickTowerLinkedProperties.UpperHeaderDepth, 50.0),
+                     })
+            {
+                var linked = Link(Draft(draft.Rack), X, value, property);
+                foreach (var at in new[] { value, value + 1 })
+                {
+                    var rack = Resolve(linked.Rack, Lengths(at)).Design;
+                    Assert.Equal((50.0, 44.0, 52.0), (Own(rack, 0), Own(rack, 1), Own(rack, over)));
+                    Assert.Equal(at, Draft(rack).ValueOf(property));
+                }
+            }
+
+            Assert.Equal(44, PickTowerLayout.Of(Link(Draft(draft.Rack), X, 44, PickTowerLinkedProperties.HeaderDepth).Rack).Modules[2].Depth);
+
+            // Another variable: a level that moves does not touch them either.
+            var two = Link(Link(Draft(draft.Rack), X, 189, Elevation(2)), N, 44, PickTowerLinkedProperties.HeaderDepth).Rack;
+            var moved = Resolve(two, G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "V", 195), G9ContractTestSupport.Literal(N, "W", 44)));
+            Assert.True(moved.IsSuccess, moved.Error);
+            Assert.Equal((195.0, 50.0, 44.0, 52.0), (moved.Design.Levels[1], Own(moved.Design, 0), Own(moved.Design, 1), Own(moved.Design, over)));
+
+            // The width of the tunnel is the sum of what stands over it: the same width leaves them, another one takes them away, and only them.
+            var same = Link(Draft(draft.Rack), X, width, PickTowerLinkedProperties.TunnelWidth).Rack;
+            Assert.Equal(52, Own(same, over));
+            var wider = Resolve(same, Lengths(width + 10)).Design;
+            Assert.Equal((50.0, null, width + 10), (Own(wider, 0), Own(wider, over), PickTowerEditing.TunnelWidthOf(wider)));
+
+            // The number typed in the page is of all of them, as always.
+            Assert.Equal((null, 44.0), (Own(PickTowerEditing.WithHeaderDepth(draft.Rack, 44), 0), Own(PickTowerEditing.WithHeaderDepth(draft.Rack, 44), 1)));
+        }
+
         [Fact]
         public void TheLinksGoWithTheirElement()
         {
@@ -266,6 +312,16 @@ namespace RackCad.Tests
                 draft.Rack.ValueLinks.Keys.OrderBy(id => id, StringComparer.Ordinal));
             Assert.Equal((290.0, 8.0), (draft.ValueOf(Elevation(2)), draft.ValueOf(Through(1, 2))));
             Assert.Equal(draft.LinkedElements.Count, draft.Rack.ValueLinks.Count);
+
+            // Above all the links of the level that leaves: its own variable does not stay on the one that takes its place.
+            var register = G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "V", 115), G9ContractTestSupport.Literal(N, "W", 290));
+            var names = Link(Link(Draft(), X, 115, Elevation(1)), N, 290, Elevation(3));
+            Assert.Null(names.RemoveLevel(1, rack => PickTowerEditing.WithLevelRemoved(rack, 1)));
+            Assert.Equal(new[] { Elevation(2).Value }, names.Rack.ValueLinks.Keys);
+            Assert.Equal((false, true), (Resolve(names.Rack, register).Changed, Resolve(names.Rack, register).IsSuccess));
+            var top = Link(Draft(), X, 290, Elevation(3));
+            Assert.Null(top.RemoveLevel(3, rack => PickTowerEditing.WithLevelRemoved(rack, 3)));
+            Assert.Empty(top.Rack.ValueLinks);
 
             // The last front leaves with its own; a cell that no longer carries a bed, too.
             Assert.Null(draft.Change(rack => PickTowerEditing.WithFrontCount(rack, last - 1)));
@@ -409,6 +465,12 @@ namespace RackCad.Tests
             Assert.Equal(RackSiblingDesignsOutcome.Unverifiable, Compare(Sibling("1", Json(rack)), Sibling("2", "{}")));
             Assert.Equal(RackSiblingDesignsOutcome.Unverifiable, Compare(Sibling("1", Json(rack)), Sibling("2", Json(rack), RackB)));
             Assert.Equal(RackSiblingDesignsOutcome.Unverifiable, Compare(Sibling("1", Json(rack)), Sibling("2", Json(rack), kind: RackEmbedDocument.KindCama)));
+
+            // RACKEDITAR does not open a tower whose views differ: what is said is what works (review of Lote 8).
+            Assert.Equal("Las vistas de esta torre no guardan los mismos datos: borra las que sobren.",
+                RackSiblingDesigns.Compare(RackA, new[] { Sibling("1", Json(rack)), Sibling("2", Json(Linked(51))) }).Reason);
+            Assert.Equal("No se pudo comprobar que las vistas de esta torre guarden los mismos datos: borra la que no se pueda leer.",
+                RackSiblingDesigns.Compare(RackA, new[] { Sibling("1", Json(rack)), Sibling("2", "{}") }).Reason);
         }
     }
 }

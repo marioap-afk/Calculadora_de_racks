@@ -408,6 +408,12 @@ namespace RackCad.UI.VentanaRackCad
         internal void OpenedDrawingClosed()
         {
             if (!IsEditingTower) return;
+            if (_operation != PickTowerOperation.Read) // one of «Actualizar todo» ends with the drawing; a read may be of another one (review of Lote 8)
+            {
+                _request = null;
+                _taken = false;
+            }
+
             CloseQuestions();
             LetGo();
             SetStatus("Se cerró el dibujo de la torre que estaba abierta: la página sigue con ella, como una torre nueva.", failed: false);

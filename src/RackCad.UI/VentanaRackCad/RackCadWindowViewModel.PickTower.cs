@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
@@ -163,9 +164,17 @@ namespace RackCad.UI.VentanaRackCad
         private void TowerVariablesRead(SessionId session, VariablesDoorRead read)
         {
             _towerVariablesRequest = 0;
-            if (read.Read) return; // EditorsTakeVariables gives them
+            var reason = read.Reason;
+            if (read.Read)
+            {
+                // EditorsTakeVariables gives them, unless the drawing has ones this version cannot use: asking again would never end (review of Lote 8).
+                LinkedPropertyOptions.ForPickTower(read.Registry, out var unreadable);
+                if (unreadable == null) return;
+                reason = unreadable;
+            }
+
             _towerWithoutVariables = session;
-            PickTower.Say("No se leyeron las variables del dibujo: " + (string.IsNullOrWhiteSpace(read.Reason) ? "sin detalle." : read.Reason.Trim()), failed: true);
+            PickTower.Say("No se leyeron las variables del dibujo: " + (string.IsNullOrWhiteSpace(reason) ? "sin detalle." : reason.Trim()), failed: true);
         }
 
         private void TowerVariablesStopped(SessionId session)
@@ -202,9 +211,14 @@ namespace RackCad.UI.VentanaRackCad
             return true;
         }
 
-        // D-08: the tower of the drawing that is opened, with changes not written.
+        /// <summary>A tower of the page that is not in the drawing, in the notice of the close.</summary>
+        internal const string NewTowerName = "una torre de picking nueva";
+
+        // D-08: the tower of the drawing that is opened, with changes not written; a new one with changes is of the drawing in front (review of Lote 8),
+        // as the drafts of the other editors.
         private IEnumerable<string> UnwrittenPickTowerNames(SessionId session)
-            => PickTower?.OpenedSession == session && (PickTower.IsDirty || PickTower.IsWriting) ? new[] { TowerName } : Enumerable.Empty<string>();
+            => PickTower == null || !(PickTower.IsDirty || PickTower.IsWriting) || !TowerIsOf(session) ? Enumerable.Empty<string>()
+                : new[] { PickTower.IsEditingTower ? TowerName : PickTower.NameText.Trim() is { Length: > 0 } name ? name : NewTowerName };
 
         private void MarkTowerChanged() => PickTower.DrawingChange.MarkChanged(() => Contained(() =>
         {

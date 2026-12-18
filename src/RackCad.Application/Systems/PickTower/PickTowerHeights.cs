@@ -46,7 +46,7 @@ namespace RackCad.Application.Systems.PickTower
             var needed = Math.Max(PickTowerRules.MinHeaderHeight, Positive(rack.PalletHeight) + finish);
             needed = Math.Max(needed, TopLoadLevel(rack, layout) + DynamicRackDefaults.DefaultBeamDepth + finish);
             if (rack.HasTunnel) needed = Math.Max(needed, layout.Central.Base + PickTowerRules.MinHeaderHeight);
-            if (rack.CrossTunnels?.Count > 0) needed = Math.Max(needed, layout.Across.Base + PickTowerRules.MinHeaderHeight);
+            if (layout.HasLinesAcross) needed = Math.Max(needed, layout.Across.Base + PickTowerRules.MinHeaderHeight);
             return DynamicHeaderHeightCalculator.RoundUpToCommercialFoot(Math.Round(Math.Min(needed, PickTowerRules.MaxLength), 6));
         }
 

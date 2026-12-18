@@ -78,7 +78,7 @@ namespace RackCad.Application.Systems.PickTower
             var layout = PickTowerLayout.Of(rack);
             var bases = new List<double> { 0 };
             if (rack.HasTunnel) bases.Add(layout.Central.Base);
-            if (rack.CrossTunnels?.Count > 0) bases.Add(layout.Across.Base);
+            if (layout.HasLinesAcross) bases.Add(layout.Across.Base);
             return bases.Select(from => rack.Height - from).Where(height => height > 0).Distinct();
         }
     }

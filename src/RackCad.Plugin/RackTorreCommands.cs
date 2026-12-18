@@ -255,7 +255,7 @@ namespace RackCad.Plugin
             if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned, outcome.LibraryBlocks);
             if (!outcome.Placed) return PickTowerDoorRules.Cancelled(request.RequestId, report, unitsWarned);
             return (request.IsOfATowerOfTheDrawing
-                ? PickTowerDoorRules.Added(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing)
+                ? PickTowerDoorRules.Added(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing, outcome.Erased)
                 : PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing)) with { RackId = outcome.RackId };
         }
     }

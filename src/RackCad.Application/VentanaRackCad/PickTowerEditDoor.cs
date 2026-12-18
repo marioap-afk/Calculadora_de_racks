@@ -113,6 +113,10 @@ namespace RackCad.Application.VentanaRackCad
         public const string UpdateTakenText = "AutoCAD está volviendo a dibujar la torre: espera su respuesta.";
 
         /// <summary>The views of a tower do not keep the same design (D-39, M-02 of the other editors).</summary>
+        /// <summary>The views an «Actualizar» or an «Insertar vista…» erased.</summary>
+        internal static string ErasedText(int count) =>
+            count == 1 ? "una vista de un nivel o un frente que ya no tiene" : count + " vistas de niveles o frentes que ya no tiene";
+
         public static string DivergentText(string name) =>
             "Las vistas de " + TowerOf(name) + " no guardan los mismos datos: no se abre ni se escribe. Borra las vistas que sobren.";
 
@@ -198,9 +202,7 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             var views = plan.Redrawn == 1 ? "su vista" : "sus " + plan.Redrawn + " vistas";
-            var erased = plan.Erased == 0 ? string.Empty
-                : plan.Erased == 1 ? ", y borró una vista de un nivel o un frente que ya no tiene"
-                : ", y borró " + plan.Erased + " vistas de niveles o frentes que ya no tiene";
+            var erased = plan.Erased == 0 ? string.Empty : ", y borró " + ErasedText(plan.Erased);
             var without = new List<string>();
             if (plan.MissingPlans > 0) without.Add(plan.MissingPlans == 1 ? "la planta de 1 nivel" : "la planta de " + plan.MissingPlans + " niveles");
             if (plan.MissingCuts > 0) without.Add(plan.MissingCuts == 1 ? "1 corte distinto" : plan.MissingCuts + " cortes distintos");

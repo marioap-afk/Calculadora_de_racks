@@ -50,6 +50,12 @@ namespace RackCad.Application.VentanaRackCad
         public const string UnverifiableText =
             "No se pudo comprobar que las vistas de este rack tengan el mismo diseño: ábrelo con RACKEDITAR desde la vista que quieras conservar.";
 
+        /// <summary>I-79 Lote 8: a tower does not open while its views differ (<see cref="PickTowerEditRules.DivergentText"/>), so RACKEDITAR is no way out.</summary>
+        public const string DivergentTowerText = "Las vistas de esta torre no guardan los mismos datos: borra las que sobren.";
+
+        /// <summary>I-79 Lote 8: the same for a view of a tower that is not read.</summary>
+        public const string UnverifiableTowerText = "No se pudo comprobar que las vistas de esta torre guarden los mismos datos: borra la que no se pueda leer.";
+
         // The caller hands every view it found by the identity of the rack, the same set it reads from and writes to.
         private const string CompletenessEvidence = "RackSiblingDesigns: every view the caller found by the identity of the rack";
 
@@ -76,20 +82,24 @@ namespace RackCad.Application.VentanaRackCad
                 (outcome, diagnostic) = (RackAuthoredComparisonOutcome.Unreadable, ex.Message);
             }
 
+            var isTower = Is(KindOf(views), RackEmbedDocument.KindPickTower);
             switch (outcome)
             {
                 case RackAuthoredComparisonOutcome.Single:
                     return new RackSiblingDesignsVerdict(RackSiblingDesignsOutcome.Same, null, diagnostic);
                 case RackAuthoredComparisonOutcome.Divergent:
-                    return new RackSiblingDesignsVerdict(RackSiblingDesignsOutcome.Divergent, DivergentText, diagnostic);
+                    return new RackSiblingDesignsVerdict(RackSiblingDesignsOutcome.Divergent, isTower ? DivergentTowerText : DivergentText, diagnostic);
                 default:
-                    return new RackSiblingDesignsVerdict(RackSiblingDesignsOutcome.Unverifiable, UnverifiableText, diagnostic);
+                    return new RackSiblingDesignsVerdict(RackSiblingDesignsOutcome.Unverifiable, isTower ? UnverifiableTowerText : UnverifiableText, diagnostic);
             }
         }
 
+        private static string KindOf(IReadOnlyList<RackSiblingView> views)
+            => views.Select(view => view?.Envelope?.Kind).FirstOrDefault(k => !string.IsNullOrWhiteSpace(k));
+
         private static (RackAuthoredComparisonOutcome, string) Run(string rackId, IReadOnlyList<RackSiblingView> views)
         {
-            var kind = views.Select(view => view?.Envelope?.Kind).FirstOrDefault(k => !string.IsNullOrWhiteSpace(k));
+            var kind = KindOf(views);
 
             if (Is(kind, RackEmbedDocument.KindSelective))
             {

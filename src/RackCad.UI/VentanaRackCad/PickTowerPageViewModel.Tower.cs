@@ -65,7 +65,7 @@ namespace RackCad.UI.VentanaRackCad
             _catalogLoader = catalogLoader ?? UiSupport.LoadCatalogSafe;
 
             FrontCount = Linkable(PickTowerField.Count("Frentes", PickTowerRules.MaxFronts, field => Read(field, () => Edit(() => PutFrontCount(field.Whole))),
-                "Cuántos frentes tiene la torre a lo largo."), PickTowerLinkedProperties.Fronts);
+                "Cuántos frentes tiene la torre a lo largo."), PickTowerLinkedProperties.Fronts, count => PutFrontCount((int)Math.Round(count)));
             FrontWidth = Length("Largo de larguero", PickTowerLinkedProperties.FrontWidth, (rack, v) => rack with { FrontWidth = v },
                 "El de todos los frentes; un frente puede llevar el suyo.");
             PalletFront = Length("Frente de tarima", PickTowerLinkedProperties.PalletFront, (rack, v) => rack with { PalletFront = v });
@@ -76,9 +76,9 @@ namespace RackCad.UI.VentanaRackCad
             HeadersA = Whole("Cabeceras del lado A", PickTowerLinkedProperties.HeadersA, (rack, n) => PickTowerEditing.WithStructure(rack, old => old with { HeadersA = n }));
             HeadersB = Whole("Cabeceras del lado B", PickTowerLinkedProperties.HeadersB, (rack, n) => PickTowerEditing.WithStructure(rack, old => old with { HeadersB = n }));
             HeaderDepth = Length("Fondo de cabecera", PickTowerLinkedProperties.HeaderDepth, PickTowerEditing.WithHeaderDepth,
-                "El de todas las que bajan al piso. En «Avanzado» cada una puede llevar el suyo.");
+                "El de todas las que bajan al piso. En «Avanzado» cada una puede llevar el suyo.", takesOwnAway: true);
             SeparatorDepth = Length("Separador", PickTowerLinkedProperties.SeparatorDepth, PickTowerEditing.WithSeparatorDepth,
-                "El de todos, menos los de arriba del túnel. En «Avanzado» cada uno puede llevar el suyo.");
+                "El de todos, menos los de arriba del túnel. En «Avanzado» cada uno puede llevar el suyo.", takesOwnAway: true);
             Height = Linkable(PickTowerField.Length("Altura de las cabeceras", field =>
             {
                 if (field.HasProblem) Changed();
@@ -86,7 +86,7 @@ namespace RackCad.UI.VentanaRackCad
             }, "Vacía, la calculan los niveles; escrita, se queda fija.", isOptional: true), PickTowerLinkedProperties.Height);
 
             TunnelWidth = Length("Ancho del túnel", PickTowerLinkedProperties.TunnelWidth, PickTowerEditing.WithTunnelWidth,
-                "De la última cabecera del lado A a la primera del lado B.");
+                "De la última cabecera del lado A a la primera del lado B.", takesOwnAway: true);
             TunnelClear = Length("Alto libre del túnel", PickTowerLinkedProperties.TunnelClear, (rack, v) => rack with { TunnelClear = v },
                 "El del túnel central y el de los transversales.");
             TunnelBeam = Length("Viga del túnel central", PickTowerLinkedProperties.TunnelBeam, (rack, v) => rack with { TunnelBeam = v },
@@ -94,7 +94,7 @@ namespace RackCad.UI.VentanaRackCad
             CrossTunnelBeam = Length("Viga transversal", PickTowerLinkedProperties.CrossTunnelBeam, (rack, v) => rack with { CrossTunnelBeam = v },
                 "El alto de la viga de los túneles transversales: los postes de esos frentes se apoyan en ella. Todavía no se dibuja.");
             UpperHeaderDepth = Length("Fondo de cabecera arriba", PickTowerLinkedProperties.UpperHeaderDepth, PickTowerEditing.WithUpperHeaderDepth,
-                "El de las dos cabeceras que van sobre el túnel.");
+                "El de las dos cabeceras que van sobre el túnel.", takesOwnAway: true);
 
             Pallets = PickTowerField.Count("Tarimas de fondo", PickTowerRules.MaxPallets, field =>
             {
@@ -112,8 +112,10 @@ namespace RackCad.UI.VentanaRackCad
             LoadExample();
         }
 
-        private PickTowerField Length(string name, PropertyId property, Func<PickTowerRack, double, PickTowerRack> change, string tip = null) =>
-            Linkable(PickTowerField.Length(name, field => Read(field, () => Edit(rack => change(rack, field.Value.Value))), tip), property);
+        // <paramref name="takesOwnAway"/>: the number typed is of all of them, so what «Avanzado» changed goes; a variable leaves it.
+        private PickTowerField Length(string name, PropertyId property, Func<PickTowerRack, double, PickTowerRack> change, string tip = null, bool takesOwnAway = false) =>
+            Linkable(PickTowerField.Length(name, field => Read(field, () => Edit(rack => change(rack, field.Value.Value))), tip), property,
+                takesOwnAway ? value => _editor.Put(rack => change(rack, value)) : null);
 
         private PickTowerField Whole(string name, PropertyId property, Func<PickTowerRack, int, PickTowerRack> change) =>
             Linkable(PickTowerField.Count(name, PickTowerRules.MaxHeaders, field => Read(field, () => Edit(rack => change(rack, field.Whole)))), property);
@@ -893,6 +895,7 @@ namespace RackCad.UI.VentanaRackCad
             _edits++;
             _dirty = true;
             if (_statusIsOfAChange) SetStatus(string.Empty, failed: false); // what was refused before this change
+            if (_hasBrokenLink) SayBroken(PickTowerEffectiveDesign.Resolve(Draft, _variables));
             Recompute();
         }
 

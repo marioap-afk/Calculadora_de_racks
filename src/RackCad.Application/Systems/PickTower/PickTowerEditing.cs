@@ -272,6 +272,20 @@ namespace RackCad.Application.Systems.PickTower
             WithStructure(rack, old => old with { SeparatorDepth = depth }, module => module.Zone != PickTowerZone.Tunnel && !module.IsHeader);
 
         /// <summary>
+        /// The same depths when a variable gives them (review of Lote 8): what «Avanzado» changed by hand stays, because the variable may move
+        /// from another page, where nobody sees it go. A number typed in the page still takes it away. Only the width of the tunnel does with a
+        /// variable too, when it is another: it is the sum of what stands over it.
+        /// </summary>
+        internal static PickTowerRack WithLinkedHeaderDepth(PickTowerRack rack, double depth) => WithStructure(rack, old => old with { HeaderDepth = depth });
+
+        internal static PickTowerRack WithLinkedSeparatorDepth(PickTowerRack rack, double depth) => WithStructure(rack, old => old with { SeparatorDepth = depth });
+
+        internal static PickTowerRack WithLinkedUpperHeaderDepth(PickTowerRack rack, double depth) => WithStructure(rack, old => old with { UpperHeaderDepth = depth });
+
+        internal static PickTowerRack WithLinkedTunnelWidth(PickTowerRack rack, double width) =>
+            Math.Abs(TunnelWidthOf(rack) - width) < 1e-6 ? rack : WithTunnelWidth(rack, width);
+
+        /// <summary>
         /// «Avanzado»: the depth of one header or separator, and of the one in front of it on the other side when <paramref name="both"/>; null
         /// takes what was written away and the calculated depth comes back.
         /// </summary>

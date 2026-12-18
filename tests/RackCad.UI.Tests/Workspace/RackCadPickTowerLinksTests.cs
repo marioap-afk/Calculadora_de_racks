@@ -149,16 +149,18 @@ namespace RackCad.UI.Tests
             public Rig()
             {
                 Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
-                var summary = new WorkspaceBrowserSummaryPortDouble
+                Summary = new WorkspaceBrowserSummaryPortDouble
                 {
                     ListResponder = (_, _) => BrowserRackList.Ready(new[] { new BrowserRackListEntry("TOR-1", "Torre 3", "picktower", new[] { "corte" }) }),
                 };
-                var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), summary, new WorkspacePilotEditPortDouble());
+                var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), Summary, new WorkspacePilotEditPortDouble());
                 Window = new RackCadWindowViewModel(panel, null, null, Door, () => Catalog.Value);
                 Window.Refresh();
             }
 
             public WorkspacePortDouble Host { get; }
+
+            public WorkspaceBrowserSummaryPortDouble Summary { get; }
 
             public TowerDoor Door { get; } = new();
 
@@ -341,6 +343,74 @@ namespace RackCad.UI.Tests
             Assert.Equal((2, 2), (rig.Door.VariablesReads.Count, rig.Door.TemplatesReads.Count));
         }
 
+        // Review of Lote 8: what is typed is of all the headers; a variable that moves leaves the ones changed in «Avanzado».
+        [Fact]
+        public void AVariableThatMovesLeavesWhatAvanzadoChangedByHand()
+        {
+            var rig = new Rig();
+            var page = rig.New();
+            page.ChangeBothSides = false;
+            page.Modules[0].Depth.Text = "50";
+            Put(page.HeaderDepth, "42");
+            Assert.Equal((42.0, false), (page.Layout.Modules[0].Depth, page.HasOwnDepths));
+
+            Put(page.HeaderDepth, "=FONDO");
+            page.Modules[2].Depth.Text = "50";
+            Put(page.Levels[1].Elevation, "=ALTO");
+            Assert.Equal((44.0, 50.0), (page.Layout.Modules[0].Depth, page.Layout.Modules[2].Depth));
+            page.TakeVariables(Register(alto: 195), Session);
+            Assert.Equal((195.0, 44.0, 50.0), (page.Rack!.Levels[1], page.Layout.Modules[0].Depth, page.Layout.Modules[2].Depth));
+            page.TakeVariables(Register(fondo: 46, alto: 195), Session);
+            Assert.Equal((46.0, 50.0), (page.Layout.Modules[0].Depth, page.Layout.Modules[2].Depth));
+        }
+
+        // Review of Lote 8: a register this version cannot use was read again after every command of AutoCAD, without an end.
+        [Fact]
+        public void ARegisterThatCannotBeUsedIsAskedOnceAndThePageSaysWhy()
+        {
+            var rig = new Rig();
+            rig.Window.OpenPickTowerPage();
+            rig.Door.AnswerVariables(Variables(Variable(1, "FONDO", VariableType.Length, 44), Variable(1, "OTRA", VariableType.Length, 50)));
+            Assert.StartsWith("No se leyeron las variables del dibujo: ", rig.Page.StatusText, StringComparison.Ordinal);
+            Assert.True(rig.Page.StatusFailed);
+            Assert.False(rig.Page.HeaderDepth.HasLink);
+            rig.Window.Refresh();
+            rig.Door.AnswerTemplates();
+            for (var i = 0; i < 12; i++) rig.Window.Refresh();
+            Assert.Equal((1, 1), (rig.Door.VariablesReads.Count, rig.Door.TemplatesReads.Count));
+
+            rig.Window.ShowPage(RackCadWindowPage.Bom);
+            rig.Window.OpenPickTowerPage();
+            rig.Door.AnswerVariables(Register());
+            Assert.True(rig.Page.HeaderDepth.HasLink);
+        }
+
+        // Review of Lote 8: the notice of a variable the other drawing lacks goes when its field is right, and not before.
+        [Fact]
+        public void TheNoticeOfABrokenVariableGoesWhenItsFieldsAreRight()
+        {
+            var rig = new Rig();
+            var page = rig.New();
+            Put(page.HeaderDepth, "=FONDO");
+            Put(page.SeparatorDepth, "=FONDO");
+            rig.Window.Refresh();
+            rig.Door.AnswerTemplates();
+            rig.Present(8);
+            rig.Door.RefuseTemplates();
+            rig.Window.Refresh();
+            rig.Door.AnswerVariables(ProjectVariablesReadResult.Absent());
+            const string Broken = "Una variable de esta torre ya no da su valor: ";
+            Assert.StartsWith(Broken, page.StatusText, StringComparison.Ordinal);
+            Assert.True(page.StatusFailed);
+
+            page.HeaderDepth.Text = "44";
+            Assert.StartsWith(Broken, page.StatusText, StringComparison.Ordinal);
+            page.FrontWidth.Text = "97";
+            Assert.StartsWith(Broken, page.StatusText, StringComparison.Ordinal);
+            page.SeparatorDepth.Text = "40";
+            Assert.Equal((string.Empty, 0, 44.0, 40.0), (page.StatusText, page.Rack!.ValueLinks.Count, page.Rack.HeaderDepth, page.Rack.SeparatorDepth));
+        }
+
         // ------------------------------------------------------------------ a tower of the drawing
 
         [Fact]
@@ -454,6 +524,24 @@ namespace RackCad.UI.Tests
         }
 
         // ------------------------------------------------------------------ «Actualizar todo»
+
+        // Review of Lote 8: the page stayed «Escribiendo» for ever.
+        [Fact]
+        public void ADrawingClosedDuringActualizarTodoLetsThePageGo()
+        {
+            var rig = new Rig();
+            var page = rig.Open(Tower3, Register());
+            page.FrontCount.Text = "42";
+            rig.Window.RequestUpdateAll();
+            Assert.Equal("Escribiendo", page.StateText);
+
+            rig.Summary.Dead.Add(Session);
+            rig.Present(8);
+            Assert.Contains(rig.Door.UpdateAlls.Single().RequestId, rig.Door.Abandoned);
+            rig.Door.RefuseTemplates(); // the ones of the other drawing, where it is a new tower now
+            Assert.Equal((false, false, false), (rig.Window.IsWaitingForAutoCad, page.IsWaiting, page.IsEditingTower));
+            Assert.Equal(("42", true, "Nueva · modificada"), (page.FrontCount.Text, page.CanInsert, page.StateText));
+        }
 
         [Fact]
         public void ActualizarTodoWritesTheTowerOpened()

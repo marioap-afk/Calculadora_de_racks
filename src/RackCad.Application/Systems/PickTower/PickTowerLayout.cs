@@ -187,11 +187,17 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>Where what is over a tunnel across starts.</summary>
         public PickTowerStand Across => (_stands ??= Stands()).Across;
 
+        /// <summary>
+        /// Whether some line of posts stands over a tunnel across. One of a single front has none: its two lines go down to the floor.
+        /// </summary>
+        public bool HasLinesAcross => Enumerable.Range(0, (_rack.Fronts?.Count ?? 0) + 1)
+            .Any(line => IsLineRaised(_rack, line, PickTowerSide.A) || IsLineRaised(_rack, line, PickTowerSide.B));
+
         /// <summary>The elevation a module starts at: 0 on the floor, or that of the tunnel it is over.</summary>
         public double BaseOf(PickTowerZone zone, bool raisedA, bool raisedB) =>
             !IsRaised(zone, raisedA, raisedB) ? 0 : zone == PickTowerZone.Tunnel ? Central.Base : Across.Base;
 
-        // The posts over a tunnel hold the beams of the beds that pass there. They stand on the tunnel beam, right over its free height; a level
+        // The posts over a tunnel hold the beams of the beds of the fronts beside them. They stand on the tunnel beam, right over its free height; a level
         // lower than that brings them down to its lowest beam, and the tunnel beam with them.
         private (PickTowerStand, PickTowerStand) Stands()
         {
@@ -199,8 +205,8 @@ namespace RackCad.Application.Systems.PickTower
             var across = central;
             for (var front = 1; front <= (_rack.Fronts?.Count ?? 0); front++)
             {
-                var raisedA = _rack.TunnelAt(PickTowerSide.A, front) != null;
-                var raisedB = _rack.TunnelAt(PickTowerSide.B, front) != null;
+                var raisedA = IsLineRaised(_rack, front - 1, PickTowerSide.A) || IsLineRaised(_rack, front, PickTowerSide.A);
+                var raisedB = IsLineRaised(_rack, front - 1, PickTowerSide.B) || IsLineRaised(_rack, front, PickTowerSide.B);
                 for (var level = 1; level < _rack.LevelCount; level++)
                     if (!IsUnderTunnel(level))
                         foreach (var load in PickTowerStretch.At(_rack, this, front, level))

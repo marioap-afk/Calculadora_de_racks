@@ -354,6 +354,10 @@ namespace RackCad.Tests
             Assert.Equal("AutoCAD agregó una vista a la torre «Torre 3»: «A». Las que ya tenía quedaron como esta página. Un «U» lo deshace. Faltan bloques.", one.Message);
             Assert.Equal((7L, true, false, true, "Torre 3"), (one.RequestId, one.Inserted, one.Failed, one.UnitsWarned, one.RackName));
             Assert.StartsWith("AutoCAD agregó 2 vistas a la torre: «A», «B».", PickTowerDoorRules.Added(7, new[] { "A", "B" }, null, false, null).Message, StringComparison.Ordinal);
+            // A tower with a level less: the plan of that level leaves, and it is said (review of Lote 8).
+            Assert.Equal("AutoCAD agregó una vista a la torre «Torre 3»: «A». Las que ya tenía quedaron como esta página, y se borró una vista de un nivel o un frente que ya no tiene."
+                + " Un «U» lo deshace.", PickTowerDoorRules.Added(7, new[] { "A" }, null, false, "Torre 3", erased: 1).Message);
+            Assert.Contains(", y se borraron 2 vistas de niveles o frentes que ya no tiene. Un", PickTowerDoorRules.Added(7, new[] { "A" }, null, false, "Torre 3", erased: 2).Message);
             Assert.Equal("La torre ya tiene en el dibujo las vistas que elegiste. Para repetir una, quita «Solo las que faltan en el dibujo».", PickTowerDoorRules.NothingMissingText);
         }
     }

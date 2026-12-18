@@ -203,6 +203,33 @@ namespace RackCad.Tests
             Assert.Contains(Errors(Example() with { Levels = new[] { 90.0, 189, 269 }, CrossTunnelBeam = 90 }), text => text.Contains("no queda alto libre", StringComparison.Ordinal));
         }
 
+        // Review of Lote 8: the two lines of a front go down to the floor when the tunnel is only that front, so nothing is over it.
+        [Fact]
+        public void ATunnelAcrossOfASingleFrontHasNoPostsOverIt()
+        {
+            static PickTowerRack With(int from, int to, double clear = 86.6) => Example() with
+            {
+                Levels = new[] { 90.0, 189, 269 }, HasTunnel = false, TunnelClear = clear, CrossTunnels = new[] { new PickTowerCrossTunnel(PickTowerSide.B, from, to) },
+            };
+            static string[] Said(PickTowerRack rack) =>
+                PickTowerRules.Check(rack).Select(issue => issue.Text).Where(text => text.StartsWith("Túneles transversales", StringComparison.Ordinal)).ToArray();
+
+            var one = PickTowerLayout.Of(With(9, 9));
+            Assert.Equal((false, (int?)null), (one.HasLinesAcross, one.Across.LoweredBy));
+            Assert.Empty(Said(With(9, 9)));
+            static double Bare(PickTowerRack rack) => PickTowerHeights.Settled(rack with { Levels = Array.Empty<double>() }).Height;
+            Assert.Equal((72.0, 144.0), (Bare(With(9, 9)), Bare(With(9, 10)))); // only what stands over a tunnel needs its header there
+
+            var two = PickTowerLayout.Of(With(9, 10));
+            Assert.Equal((true, (int?)1), (two.HasLinesAcross, two.Across.LoweredBy));
+            Assert.Single(Said(With(9, 10)));
+
+            // The same beside a front left blank: the line between them carries the end of the tower.
+            var blank = Example().Fronts.ToArray();
+            blank[9] = blank[9] with { Use = PickTowerFrontUse.Blank };
+            Assert.False(PickTowerLayout.Of(With(9, 10) with { Fronts = blank }).HasLinesAcross);
+        }
+
         [Fact]
         public void TheHeightFollowsTheLevelsUntilItIsWrittenByHand()
         {

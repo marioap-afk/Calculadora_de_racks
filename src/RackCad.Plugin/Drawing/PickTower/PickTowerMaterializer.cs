@@ -121,7 +121,7 @@ namespace RackCad.Plugin.Drawing.PickTower
     internal sealed class PickTowerInsertOutcome
     {
         private PickTowerInsertOutcome(bool success, bool placed, IReadOnlyList<string> blockNames, string errorMessage, int libraryBlocks = 0,
-            string rackName = null, string missing = null, string rackId = null)
+            string rackName = null, string missing = null, string rackId = null, int erased = 0)
         {
             RackName = rackName;
             RackId = rackId;
@@ -131,6 +131,7 @@ namespace RackCad.Plugin.Drawing.PickTower
             BlockNames = blockNames ?? Array.Empty<string>();
             ErrorMessage = errorMessage;
             Missing = missing;
+            Erased = erased;
         }
 
         /// <summary>False only when something failed; a cancelled point is a SUCCESS that placed nothing.</summary>
@@ -151,11 +152,14 @@ namespace RackCad.Plugin.Drawing.PickTower
         /// <summary>Lote 7: what the drawing lacks because the library has no block for it; null when nothing is missing.</summary>
         public string Missing { get; }
 
+        /// <summary>Lote 8: the views the tower had in the drawing and «Insertar vista…» erased, of a level or a front it no longer has.</summary>
+        public int Erased { get; }
+
         /// <summary>Lote 8: the identity of the tower of those views; null when nothing reached the drawing.</summary>
         public string RackId { get; }
 
-        internal static PickTowerInsertOutcome Inserted(IReadOnlyList<string> blockNames, string rackId, string rackName, string missing) =>
-            new PickTowerInsertOutcome(true, true, blockNames, null, 0, rackName, missing, rackId);
+        internal static PickTowerInsertOutcome Inserted(IReadOnlyList<string> blockNames, string rackId, string rackName, string missing, int erased) =>
+            new PickTowerInsertOutcome(true, true, blockNames, null, 0, rackName, missing, rackId, erased);
 
         internal static PickTowerInsertOutcome Cancelled() => new PickTowerInsertOutcome(true, false, null, null);
 
@@ -233,7 +237,7 @@ namespace RackCad.Plugin.Drawing.PickTower
                     SystemBlockWriter.ApplyRegen(document, regen: true);
                 }
 
-                return PickTowerInsertOutcome.Inserted(blockNames, rackId, rackName, PickTowerMaterializer.MissingText(catalog, outcomes));
+                return PickTowerInsertOutcome.Inserted(blockNames, rackId, rackName, PickTowerMaterializer.MissingText(catalog, outcomes), plan?.Erased ?? 0);
             }
             catch (System.Exception ex)
             {

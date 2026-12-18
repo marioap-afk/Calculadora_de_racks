@@ -169,7 +169,7 @@ namespace RackCad.Application.Systems.PickTower
         {
             var tunnels = rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>();
             if (rack.HasTunnel) CheckStand(rack, layout.Central, "Túnel", "las cabeceras de arriba del túnel", issues);
-            if (tunnels.Count > 0) CheckStand(rack, layout.Across, "Túneles transversales", "los postes de arriba de los túneles transversales", issues);
+            if (layout.HasLinesAcross) CheckStand(rack, layout.Across, "Túneles transversales", "los postes de arriba de los túneles transversales", issues);
             var fronts = rack.Fronts?.Count ?? 0;
             for (var i = 0; i < tunnels.Count; i++)
             {

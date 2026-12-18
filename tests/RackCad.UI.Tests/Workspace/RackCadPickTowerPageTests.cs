@@ -1462,6 +1462,16 @@ namespace RackCad.UI.Tests
             Assert.Equal(("Torre 3", "3 racks · 1 con cambios sin escribir"), (rig.Window.UnwrittenWorkOf(Session), rig.Window.HeaderText));
             Assert.Null(rig.Window.UnwrittenWorkOf(new SessionId(8)));
 
+            // A new one with changes is of the drawing in front, as the drafts of the other editors (review of Lote 8).
+            var fresh = new Rig();
+            fresh.Open();
+            Assert.Null(fresh.Window.UnwrittenWorkOf(Session));
+            fresh.Page.NameText = "Torre de prueba";
+            Assert.Equal("Torre de prueba", fresh.Window.UnwrittenWorkOf(Session));
+            Assert.Null(fresh.Window.UnwrittenWorkOf(new SessionId(8)));
+            fresh.Page.NameText = string.Empty;
+            Assert.Equal("una torre de picking nueva", fresh.Window.UnwrittenWorkOf(Session));
+
             // A command that is not of the window changed the drawing: over changes «Actualizar» asks, and «Volver a leer» drops them.
             rig.Window.MarkDrawingChanged(Session);
             Assert.True(rig.Page.DrawingChange.IsChanged);
