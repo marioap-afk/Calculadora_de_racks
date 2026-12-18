@@ -170,6 +170,8 @@ namespace RackCad.Application.VentanaRackCad
 
         private static string LabelOf(string view, int section)
         {
+            var tower = RackCad.Application.Systems.PickTower.PickTowerViewWords.LabelOf(view, section); // I-79 Lote 4: its own words
+            if (tower != null) return tower;
             if (string.Equals(view, RackEmbedDocument.ViewLateral, StringComparison.OrdinalIgnoreCase))
                 return "Vista lateral · corte en el poste " + (section + 1).ToString(CultureInfo.InvariantCulture);
             if (string.Equals(view, RackEmbedDocument.ViewPlanta, StringComparison.OrdinalIgnoreCase)) return "Vista en planta";

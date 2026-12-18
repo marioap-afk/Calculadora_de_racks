@@ -247,13 +247,21 @@ namespace RackCad.Application.Systems.PickTower
 
         // One row per block, in the order of the kinds; each name worked out once (review of Lote 3: a tower of many pieces counted slowly).
         private static IReadOnlyList<PickTowerPieceCount> CountsOf(int lines, IReadOnlyList<PickTowerPiece> pieces) =>
-            pieces
+            RowsOf(pieces)
+                .Select(row => new PickTowerPieceCount(row.Piece.Kind, NameOf(row.Piece.Kind), SizeOf(row.Piece), row.Count, lines))
+                .ToList();
+
+        /// <summary>
+        /// The pieces of one line, one row per block with how many there are, in the order of the list of pieces: by kind, then width, then
+        /// height. The list of pieces and the BOM of the tower (Lote 4) both count by it.
+        /// </summary>
+        public static IReadOnlyList<(PickTowerPiece Piece, int Count)> RowsOf(IReadOnlyList<PickTowerPiece> pieces) =>
+            (pieces ?? throw new ArgumentNullException(nameof(pieces)))
                 .GroupBy(piece => piece.BlockName, StringComparer.Ordinal)
                 .Select(group => (Piece: group.First(), Count: group.Count()))
                 .OrderBy(row => row.Piece.Kind)
                 .ThenBy(row => row.Piece.Width)
                 .ThenBy(row => row.Piece.Height)
-                .Select(row => new PickTowerPieceCount(row.Piece.Kind, NameOf(row.Piece.Kind), SizeOf(row.Piece), row.Count, lines))
                 .ToList();
 
         /// <summary>The name of a piece in the list of pieces.</summary>

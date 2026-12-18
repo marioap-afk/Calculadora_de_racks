@@ -84,6 +84,10 @@ son las del códec de vistas de los racks (frontal, lateral, planta por posició
     rechaza. Es el mismo costo que tuvo Cantiléver.
   - El nombre `PickTower`, la marca `picktower` y los nombres de vista quedan congelados.
   - Mientras no exista el Lote 5, una torre guardada se corrige insertando otra.
+- **Después de la revisión independiente** (decisiones D-31 a D-35 del registro de I-79):
+  - el nombre con que abre la página vale como «sin nombre», como el de una plantilla de cabecera;
+  - la copia cambia solo el nombre sobre el JSON tal como está, así que los campos desconocidos sobreviven a cualquier profundidad;
+  - la envoltura de cada vista recibe el sobre anterior como parámetro, como la de los demás tipos.
 
 ## Referencias
 

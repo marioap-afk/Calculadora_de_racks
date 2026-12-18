@@ -516,14 +516,15 @@ namespace RackCad.UI.Tests
             Assert.Equal(PickTowerDoorRules.TakenText, rig.Window.ActionMessage);
             Assert.Empty(rig.Door.Abandoned);
 
+            // I-79 Lote 4: the answer names the rack the tower is now.
             rig.Door.Answered(PickTowerDoorRules.Inserted(request.RequestId, new[] { "RACKCAD_TORRE_Torre_1" },
-                PickTowerDoorRules.ReportOf(request.Sheet, new[] { "RACKCAD_TORRE_Torre_1" }, true, null), unitsWarned: true));
+                PickTowerDoorRules.ReportOf(request.Sheet, new[] { "RACKCAD_TORRE_Torre_1" }, true, null, "Torre 1"), unitsWarned: true, rackName: "Torre 1"));
 
             Assert.False(rig.Window.IsWaitingForAutoCad);
             Assert.False(rig.Page.IsWaiting);
-            Assert.StartsWith("AutoCAD insertó la torre como el bloque «RACKCAD_TORRE_Torre_1».", rig.Page.StatusText);
+            Assert.StartsWith("AutoCAD insertó la torre «Torre 1» como el bloque «RACKCAD_TORRE_Torre_1». " + PickTowerDoorRules.SavedText, rig.Page.StatusText);
             Assert.False(rig.Page.StatusFailed);
-            Assert.Equal("RackCad: torre insertada como bloque 'RACKCAD_TORRE_Torre_1' (esquema, sin datos de rack). 900 posiciones.", rig.Page.ReportText);
+            Assert.Equal("RackCad: torre 'Torre 1' insertada como bloque 'RACKCAD_TORRE_Torre_1'. 900 posiciones.", rig.Page.ReportText);
             Assert.True(rig.Page.HasUnitsNotice);
             Assert.Equal(PickTowerDoorRules.UnitsText, rig.Page.UnitsText);
             Assert.True(rig.Page.CanInsert);

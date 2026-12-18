@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using RackCad.Application.Bom;
 using RackCad.Application.Persistence;
 using RackCad.Domain.Systems.PickTower;
@@ -41,8 +43,23 @@ namespace RackCad.Application.Systems.PickTower
                 PickTowerViewKind.Plan => (LevelPlan, schematic.Level),
                 PickTowerViewKind.Table => (Positions, -1),
                 PickTowerViewKind.Pieces => (Structure, -1),
-                _ => (Section, -1),
+                PickTowerViewKind.Lateral => (Section, -1),
+                _ => throw new ArgumentOutOfRangeException(nameof(schematic), schematic.View, "Una vista de la torre sin palabra para su envoltura."),
             };
+        }
+
+        /// <summary>
+        /// How the window names a view of a tower by the words of its envelope (the tab «Propiedades» lists the views of a rack), with the
+        /// captions of the page; <c>null</c> when the words are not of a tower.
+        /// </summary>
+        public static string LabelOf(string view, int section)
+        {
+            if (string.Equals(view, Section, StringComparison.OrdinalIgnoreCase)) return PickTowerSchematicBuilder.LateralCaption;
+            if (string.Equals(view, Face, StringComparison.OrdinalIgnoreCase)) return section == 1 ? PickTowerFaceBuilder.RightCaption : PickTowerFaceBuilder.LeftCaption;
+            if (string.Equals(view, LevelPlan, StringComparison.OrdinalIgnoreCase)) return PickTowerPlanBuilder.CaptionOf(section);
+            if (string.Equals(view, Positions, StringComparison.OrdinalIgnoreCase)) return PickTowerTableBuilder.Caption;
+            if (string.Equals(view, Structure, StringComparison.OrdinalIgnoreCase)) return PickTowerPiecesTableBuilder.Caption;
+            return null;
         }
     }
 
@@ -84,14 +101,16 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>
         /// The envelope of one view of a tower, as the JSON written in its block: the kind <c>picktower</c>, the identity and the name of the
-        /// rack, the view and its section (<see cref="PickTowerViewWords"/>) and the design of the section.
+        /// rack, the view and its section (<see cref="PickTowerViewWords"/>) and the design of the section. Like the payload builders of the
+        /// other kinds (D-21, T-GRD-02), it takes the envelope the view had as a PARAMETER and passes it as it is to the composer: a new tower
+        /// gives none (<c>null</c>), and the update of Lote 5 will give the real one, so the custom properties of the rack survive.
         /// </summary>
-        public static string PayloadOf(string designJson, string rackId, string name, PickTowerSchematic schematic)
+        public static string PayloadOf(string designJson, string rackId, string name, PickTowerSchematic schematic, RackEmbedDocument source = null)
         {
             if (string.IsNullOrWhiteSpace(designJson)) throw new ArgumentException("Falta el diseño de la torre.", nameof(designJson));
             if (string.IsNullOrWhiteSpace(rackId)) throw new ArgumentException("Falta la identidad de la torre.", nameof(rackId));
             var (view, section) = PickTowerViewWords.Of(schematic);
-            var embed = RackEmbedComposer.Compose(null, RackEmbedDocument.KindPickTower, rackId, name, view, section, designJson);
+            var embed = RackEmbedComposer.Compose(source, RackEmbedDocument.KindPickTower, rackId, name, view, section, designJson);
             return new RackEmbedStore().Serialize(embed);
         }
 
@@ -101,9 +120,18 @@ namespace RackCad.Application.Systems.PickTower
         /// </summary>
         public static string Renamed(string designJson, string name)
         {
-            var project = Read(designJson);
-            return JsonOf(project.PickTowerSection with { Name = name }, project);
+            Read(designJson); // never a copy of what is not a tower this version reads
+
+            // The name and nothing else (review of Lote 4): the fields a later version added to a level or a lane survive too, under the version
+            // that wrote them. The names are matched as the store reads them, ignoring case.
+            var wrapper = JsonNode.Parse(designJson, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!.AsObject();
+            var tower = wrapper[KeyOf(wrapper, nameof(RackProjectDocument.PickTower))]!.AsObject();
+            tower[KeyOf(tower, nameof(PickTowerDocument.Name))] = name;
+            return wrapper.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
         }
+
+        private static string KeyOf(JsonObject node, string name) =>
+            node.Select(member => member.Key).FirstOrDefault(key => string.Equals(key, name, StringComparison.OrdinalIgnoreCase)) ?? name;
     }
 
     /// <summary>
@@ -123,12 +151,7 @@ namespace RackCad.Application.Systems.PickTower
             if (!PickTowerRules.IsValid(section)) throw new ArgumentException("El corte tiene errores: no se cuenta.", nameof(section));
 
             var structure = PickTowerStructure.Of(section);
-            var pieces = structure.Pieces
-                .GroupBy(piece => piece.BlockName, StringComparer.Ordinal)
-                .Select(group => (Piece: group.First(), Count: group.Count()))
-                .OrderBy(row => row.Piece.Kind)
-                .ThenBy(row => row.Piece.Width)
-                .ThenBy(row => row.Piece.Height)
+            var pieces = PickTowerStructure.RowsOf(structure.Pieces)
                 .Select(row => new BomLine
                 {
                     Category = PickTowerStructure.NameOf(row.Piece.Kind),

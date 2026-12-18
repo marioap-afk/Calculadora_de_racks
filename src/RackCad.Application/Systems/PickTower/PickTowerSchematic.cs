@@ -304,9 +304,15 @@ namespace RackCad.Application.Systems.PickTower
     /// </summary>
     public static class PickTowerExample
     {
+        /// <summary>
+        /// The name the page starts with. It only stands for the automatic name (I-79 Lote 4, review): a tower inserted with it is named
+        /// «Torre N», the next free one, as a cabecera named like a template (<see cref="Persistence.RackLogicalNameAllocator.IsUnassigned"/>).
+        /// </summary>
+        public const string Name = "Torre 1";
+
         public static PickTowerSection Create() =>
             new PickTowerSection(
-                "Torre 1",
+                Name,
                 20,
                 60,
                 196,
