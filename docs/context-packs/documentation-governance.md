@@ -42,4 +42,4 @@ excludes:
   post-merge viven en el tag anotado de integración.
 - Git y resultados verificables prevalecen; el Pull Request puede tener una copia opcional.
 - No se requiere GitHub CLI para commit, push y estado versionado.
-- Workflow V2 materializado no es efectivo hasta que exista `WORKFLOW_V2_EFFECTIVE_SHA`.
+- Workflow V2 está efectivo desde el 2026-09-17 (WORKFLOW §11.2); los reclamos V1 conservan V1.

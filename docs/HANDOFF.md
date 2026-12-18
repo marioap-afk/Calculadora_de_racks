@@ -1,6 +1,6 @@
 # Project Handoff
 
-> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-09-30**.
+> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-18**.
 > La arquitectura se consulta en [ARCHITECTURE.md](ARCHITECTURE.md), el proceso en
 > [WORKFLOW.md](WORKFLOW.md), el plan en [ROADMAP.md](ROADMAP.md), los procedimientos en
 > [guias/](guias/) y la historia anterior en
@@ -21,7 +21,8 @@ página «Plantillas de dibujo», una plantilla de frente o de nivel tiene un so
 
 Solo cambia la ventana: el registro de plantillas, los vínculos y los racks se guardan igual, byte por byte, y una prueba lo compara con `bc4b0e80`.
 [Contrato](initiatives/I-74-L24-variables-en-la-tabla-de-plantillas.md), [decisiones](automation/decisions/I-74-L24.md) y
-[evidencia](automation/evidence/I-74-L24-evidence.md).
+[evidencia](automation/evidence/I-74-L24-evidence.md). La ronda correctiva 1, del mismo día y solo de documentos, corrigió los registros del lote y el
+aviso, en nueve documentos de reglas, de que Workflow V2 todavía no regía (evidencia §7 y §8).
 
 **I-74, Lotes 02 a 23, e I-77, Lotes 1 a 3 — variables en todo RackCad y BOM calculado — INTEGRADOS** el **2026-12-17**, en un solo merge
 `--no-ff` de `feature/i77-l03-partida-personalizada`, que contiene entera la pila de lotes y dos arreglos: `fix/push-back-dos-de-fondo` y
@@ -281,14 +282,12 @@ serializado, CI post-merge con cobertura, verificacion diferida de cobertura del
 receipt anotado `integration/I-59`. I-55 G14 permanece bloqueado hasta que ese tag valido apunte al merge
 verificado y alcanzable desde `origin/main`.
 
-**I-56 — Initiative Workflow V2 — EFFECTIVE; RONDA CORRECTIVA V1 ABIERTA** el **2026-09-17**
-(`docs/initiative-workflow-v2`, todavía gobernada por **Workflow V1**). Workflow V2 está efectivo desde
-el merge normativo `8a021fb67c16dfccd6afc18448ea7e6a71a32364`; las verificaciones V1 §4.5.6 y
-§4.5.7 pasaron. La limpieza y el tag final quedaron bloqueados porque el cierre original omitió
-`docs/automation/evidence/I-56-evidence.md`. El Candidato correctivo
-`06aa6f4d4f6928a606d28b416b1645580733d3bd` está **PASS**; este commit prepara su cierre documental.
-La integración correctiva y su verificación post-merge siguen pendientes, y la pausa obligatoria de
-reclamos permanece **ACTIVE**.
+**I-56 — Initiative Workflow V2 — EFFECTIVE; INTEGRADA Y CERRADA** el **2026-09-17**
+(`docs/initiative-workflow-v2`, gobernada por **Workflow V1**). Workflow V2 está efectivo desde el merge
+normativo `8a021fb67c16dfccd6afc18448ea7e6a71a32364`. Una ronda correctiva añadió
+`docs/automation/evidence/I-56-evidence.md`, que el cierre original había omitido: Candidato
+`06aa6f4d4f6928a606d28b416b1645580733d3bd` **PASS**, merge `ac64b0f5b9b71fca1aae1c075c2caf63b2993097`. El
+registro final es el tag `integration/I-56`.
 
 **Entregado.** Evidence Audit; Proposal V4 exacta con consenso Coordinator + Architect; aprobación del
 Owner y sus 17 selecciones; ADR-0045 aceptado; dry-run histórico PASS; `INITIATIVE_LIFECYCLE.md`,
@@ -306,17 +305,15 @@ marcador normativo único; y registro durable del START de la pausa de activaci�
 | Owner Validation | **NOT APPLICABLE**: solo documentación y proceso; ningún cambio de producto, dibujo o DLL de AutoCAD |
 | Cobertura del Candidato | diferida obligatoriamente a [WORKFLOW.md](WORKFLOW.md) §4.5 paso 7; no se inventa una compuerta pre-merge |
 | Marcador normativo | commit `afd1077cba90ace890ac253bbe34a234b6691540`; trailer exacto `Workflow-V2-Normative: I-56`; una ocurrencia en I-56 y cero en `main` |
-| Pausa de activación | **ACTIVE** desde el push aceptado el `2026-09-17T17:47:01Z` |
+| Pausa de activación | **TERMINADA**: de `2026-09-17T17:47:01Z` a `2026-09-17T22:30:00Z` |
 | Protección de tags | ruleset **23505961**, `refs/tags/integration/*`, `update + deletion`, **active** |
 | Merge normativo / `WORKFLOW_V2_EFFECTIVE_SHA` | `8a021fb67c16dfccd6afc18448ea7e6a71a32364`, **UNCHANGED** |
 | Verificación original post-merge | V1 §4.5.6 corrida **35270828410 PASS**; V1 §4.5.7 despacho **35271447976 PASS** |
 | Candidato correctivo | `06aa6f4d4f6928a606d28b416b1645580733d3bd`; evidencia local completa, CI **35276150157** 4/4 y conformidad Architect + Coordinator **PASS** |
 | Evidencia canónica | materializada en `docs/automation/evidence/I-56-evidence.md` |
 
-**Todavía pendiente.** SHA y CI exacto propios de este cierre documental; fetch inmediatamente anterior
-al merge correctivo; captura PRE; merge manual `--no-ff`; CI posterior al merge correctivo; captura POST;
-limpieza segura; creación de `integration/I-56`; y registro durable del END de la pausa. El merge
-correctivo futuro no redefine el `WORKFLOW_V2_EFFECTIVE_SHA` histórico.
+**Sin pendientes.** El merge correctivo, su CI, la limpieza, el tag `integration/I-56` y el fin de la pausa
+quedaron registrados en ese tag. El merge correctivo no redefine el `WORKFLOW_V2_EFFECTIVE_SHA`.
 
 **I-57 — Shared View Foundation — F7 COMPLETE; F8 OPEN; CIERRE DOCUMENTAL PREPARADO PARA
 INTEGRACION** el **2026-09-21**. Candidate final
@@ -2498,24 +2495,19 @@ Compatibilidad documental: I-57 es grandfathered V1, pero las secciones HANDOFF 
 no existen. Este cierre usa las secciones vivas 1 resultado/estado, 2 evidencia/Owner, 3 limites/riesgos,
 4 integracion/consumers/cleanup y 5 verificacion/recuperacion, sin recrear numeracion historica artificial.
 
-### I-56 necesita cerrar e integrar su ronda correctiva V1; Workflow V2 ya está efectivo
+### I-56 está cerrada; Workflow V2 está efectivo
 
-El siguiente paso es verificar el CI exacto de este cierre documental y después ejecutar el fetch
-inmediatamente anterior al merge correctivo, capturar PRE y publicar el merge manual `--no-ff`. Después
-son obligatorios el CI de `main` sobre el merge correctivo, POST, la limpieza segura, el tag anotado y
-protegido `integration/I-56` y el END durable de la pausa.
+La ronda correctiva se integró el 2026-09-17 y la pausa de reclamos terminó ese día. No queda ningún
+paso; el registro es el tag `integration/I-56`.
 
 ```text
 CORR_CANDIDATE_SHA           = 06aa6f4d4f6928a606d28b416b1645580733d3bd
-CORR_CLOSURE_SHA             = este mismo commit documental
-CORRECTIVE MERGE             = PENDING
+CORR_CLOSURE_SHA             = ab3c48d45ae2f097f953674c70e14ed158699bf7
+CORRECTIVE MERGE             = ac64b0f5b9b71fca1aae1c075c2caf63b2993097
 WORKFLOW_V2_EFFECTIVE_SHA    = 8a021fb67c16dfccd6afc18448ea7e6a71a32364
-ACTIVATION PAUSE             = ACTIVE
+ACTIVATION PAUSE             = ENDED 2026-09-17T22:30:00Z
 WORKFLOW V2                  = EFFECTIVE
 ```
-
-Si `main` avanza antes del merge correctivo, se aplica la ruta V1 correspondiente sin redefinir el SHA
-efectivo histórico y sin reutilizar evidencia entre SHAs.
 
 ### I-53D E3 quedó INTEGRADA y, con ella, la línea I-53 queda COMPLETA. Las demás iniciativas abiertas siguen en sus ramas.
 
@@ -4378,7 +4370,7 @@ suites, builds y CI; merge `--no-ff`, CI posterior al merge con cobertura y limp
 - recuperacion: preservar cualquier `MERGE_SHA` fallido, no limpiar, corregir en I-57 y repetir una ronda completa
   si cambia producto.
 
-**Baseline correctiva de I-56 — 2026-09-17** (pendiente de cierre, merge y verificación post-merge):
+**Baseline correctiva de I-56 — 2026-09-17** (integrada y cerrada; tag `integration/I-56`):
 
 - Workflow V2 **EFFECTIVE** desde `8a021fb67c16dfccd6afc18448ea7e6a71a32364`; V1 §4.5.6 y §4.5.7
   originales **PASS**; ese SHA histórico no cambia con la corrección;
@@ -4387,12 +4379,11 @@ suites, builds y CI; merge `--no-ff`, CI posterior al merge con cobertura y limp
 - Core Full **7240/7240**, UI Full **1568 PASS / 17 omitidas / 1585 total**, UI Debug sin errores ni
   advertencias y Plugin Debug sin errores, solo los dos `MSB3277` conocidos;
 - Owner Validation **NOT APPLICABLE**, determinado por el diff real exclusivamente documental;
-- archivo canónico materializado; cierre documental correctivo: este commit, separado del Candidato y
-  sin sustituirlo;
-- pausa de activación **ACTIVE** desde `2026-09-17T17:47:01Z`; ruleset **23505961** activo; ningún tag
-  `integration/I-56`;
-- compuertas pendientes: CI propio del cierre; PRE; merge correctivo; CI post-merge; POST; limpieza;
-  tag de integración y END durable de la pausa.
+- archivo canónico materializado; cierre documental correctivo: `ab3c48d45ae2f097f953674c70e14ed158699bf7`,
+  separado del Candidato y sin sustituirlo;
+- merge correctivo `ac64b0f5b9b71fca1aae1c075c2caf63b2993097`: CI de `main` **35280701994** y cobertura del
+  Candidato **35281169385**, según el tag;
+- pausa de activación **TERMINADA** el `2026-09-17T22:30:00Z`; ruleset **23505961**.
 
 **Baseline integrada de I-53D E3 — 2026-09-13** (la vigente):
 

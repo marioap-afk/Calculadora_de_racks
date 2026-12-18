@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-74-L24
 title: Ampliación del sistema paramétrico — Lote 24, las variables de una plantilla dentro de su tabla
 type: feature
-status: claimed
+status: integrated
 workflow: V2
 conceptual_initiative: I-74
 delivery_unit: I-74-L24 (Lote 24; las variables de una plantilla de frente o de nivel se escriben en su tabla, y desaparece la sección aparte «Variables y fórmulas»)
@@ -27,7 +27,7 @@ freeze_delta_ref:
 amendment_refs: []
 ov_assignment_ref: docs/initiatives/I-74-L24-variables-en-la-tabla-de-plantillas.md §7
 decision_refs: [docs/automation/decisions/I-74-L24.md, docs/automation/decisions/I-74-L15.md, docs/adr/0070-variables-en-la-tabla-de-las-plantillas.md]
-evidence_ref: docs/initiatives/I-74-L24-variables-en-la-tabla-de-plantillas.md §8
+evidence_ref: docs/automation/evidence/I-74-L24-evidence.md
 automation_state_path:
 requires_ci: true
 requires_plugin_build: true

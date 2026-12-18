@@ -1,10 +1,13 @@
 # Initiative Lifecycle
 
-> **Materialized for I-56; not effective until WORKFLOW_V2_EFFECTIVE_SHA exists.**
+> **Efectivo desde el 2026-09-17** ([WORKFLOW §11.2](WORKFLOW.md), tag `integration/I-56`). El gate
+> normativo de I-56 ya se integro. Las frases de este texto que lo dan por futuro («materialized by later
+> I-56 normative gate», «gate posterior», «autoridad futura», «hasta entonces») son anteriores a la
+> activacion y no se han revisado una por una.
 >
 > Este documento materializa [Proposal V4](initiatives/I-56-proposal-v4.md) P-01..P-05, P-08..P-10,
 > P-12, P-16, P-19 y P-22 conforme a [ADR-0045](adr/0045-workflow-v2-ciclo-evidencia-e-integracion.md).
-> I-56 sigue bajo Workflow V1. La existencia de este archivo no activa Workflow V2.
+> No gobierna I-56 ni los reclamos V1.
 
 ## 1. Autoridad y limites
 
@@ -337,6 +340,6 @@ La evaluacion conserva la traza de las hipotesis auditadas:
 - Plantillas subordinadas: [PROMPT_TEMPLATES.md](initiatives/PROMPT_TEMPLATES.md).
 
 ```text
-WORKFLOW V2 = NOT EFFECTIVE
-WORKFLOW_V2_EFFECTIVE_SHA = DOES NOT EXIST
+WORKFLOW V2 = EFFECTIVE
+WORKFLOW_V2_EFFECTIVE_SHA = ver tag integration/I-56
 ```
