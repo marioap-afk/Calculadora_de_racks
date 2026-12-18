@@ -509,7 +509,7 @@ namespace RackCad.UI.Tests
         {
             var vm = SelectiveEditor();
             Assert.Equal(new[] { "cFront", "cHeight", "cCount" }, vm.PalletFields.Select(f => ((DynamicFieldItem)f).Key).ToArray());
-            Assert.Equal(new[] { "cBeam", "cBackBeam", "cPeralte" }, vm.BeamFields.Select(f => ((SelectiveChoiceItem)f).Key).ToArray()); // I-75
+            Assert.Equal(new[] { "cBeam", "cBackBeam", "cBeamSides", "cPeralte" }, vm.BeamFields.Select(f => ((SelectiveChoiceItem)f).Key).ToArray()); // I-75, I-78
             Assert.Equal(new[] { "cLength", "cClear" }, vm.ManualFields.Select(f => ((DynamicFieldItem)f).Key).ToArray());
             Assert.Same(vm.CellFields[3], vm.BeamFields[0]); // the same items
             Assert.Equal(("Peralte 4 in", "Automático"), (vm.BeamSummary, vm.ManualSummary));
@@ -549,6 +549,37 @@ namespace RackCad.UI.Tests
             Assert.DoesNotContain(vm.Draft.Design.Bays.SelectMany(b => b.Levels), c => c.BackBeamId != null);
             vm.ClickCell(1, 0, control: false, shift: false); // the floor: no larguero, so no back one either
             Assert.False(Choice(vm.BeamFields, "cBackBeam").IsEnabled);
+        }
+
+        [Fact]
+        public void TheSidesOfTheLargueroAreInTheGroupOfTheLargueroAndAWholeLevelTakesThemAtOnce()
+        {
+            // I-78: «Lados del larguero». A whole level is one row of the matrix; a level with one side holds no pallet.
+            var vm = SelectiveEditor();
+            SelectiveCellItem Cell(int front, int level) => vm.Rows.SelectMany(r => r.Cells).Single(c => c.FrontIndex == front && c.LevelIndex == level);
+            vm.ClickCell(0, 1, control: false, shift: false);
+            var sides = Choice(vm.BeamFields, "cBeamSides");
+            Assert.Equal("Lados del larguero", sides.Label);
+            Assert.True(sides.IsEnabled);
+            Assert.Equal("Both", sides.SelectedValue);
+            Assert.Equal(new[] { "Los dos lados", "Solo adelante", "Solo atrás" }, sides.Options.Where(o => o.Value != ListVariable.Value).Select(o => o.Label).ToArray());
+            Assert.Equal(SelectiveEditorViewModel.BeamSidesHint, sides.Hint);
+
+            vm.SelectLevel(1);
+            Choice(vm.BeamFields, "cBeamSides").SelectedValue = "Front";
+
+            Assert.True(string.IsNullOrEmpty(Choice(vm.BeamFields, "cBeamSides").Error), Choice(vm.BeamFields, "cBeamSides").Error);
+            Assert.All(vm.Draft.Design.Bays, bay => Assert.Equal(SelectiveBeamSides.Front, bay.Levels[1].BeamSides));
+            Assert.All(vm.Draft.Design.Bays, bay => Assert.Equal(SelectiveBeamSides.Both, bay.Levels[2].BeamSides)); // only that level
+            Assert.EndsWith(" · solo ad.", Cell(0, 1).Detail);
+            Assert.Contains("larguero solo adelante", Cell(0, 1).AccessibleText);
+            Assert.DoesNotContain("solo", Cell(0, 2).Detail);
+
+            vm.ClickCell(0, 1, control: false, shift: false);
+            Choice(vm.BeamFields, "cBeamSides").SelectedValue = "Both";
+            Assert.DoesNotContain(vm.Draft.Design.Bays.SelectMany(b => b.Levels), c => c.BeamSides != SelectiveBeamSides.Both);
+            vm.ClickCell(1, 0, control: false, shift: false); // the floor: no larguero, so no sides either
+            Assert.False(Choice(vm.BeamFields, "cBeamSides").IsEnabled);
         }
 
         // ------------------------------------------------------------------ the automatic values beside the manual ones

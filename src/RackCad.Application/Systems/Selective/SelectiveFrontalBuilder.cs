@@ -44,6 +44,9 @@ namespace RackCad.Application.Systems.Selective
         /// I-75: the frontal seen from the BACK face — the same geometry, with each level's larguero replaced by its back
         /// larguero (<see cref="SelectiveLevel.BackBeamOrFront"/>). Never drawn: the BOM counts the back largueros from it,
         /// so a level whose back larguero differs from the front one is counted as one of each instead of two fronts.
+        /// I-78: each face carries only the largueros of its posts (<see cref="SelectiveLevel.HasFrontBeam"/>,
+        /// <see cref="SelectiveLevel.HasBackBeam"/>), so the frontal shows the front face as it is, and a level with the larguero
+        /// only at the back shows none there.
         /// </summary>
         public IReadOnlyList<HeaderBlockInstance> BuildBackFace(SelectiveRackSystem system, RackCatalog catalog)
             => Build(system, catalog, backFace: true);
@@ -483,7 +486,7 @@ namespace RackCad.Application.Systems.Selective
 
                 foreach (var level in bay.Levels)
                 {
-                    if (level.PalletCount > 0 && level.PalletFrente > 0.0)
+                    if (level.CarriesLoad && level.PalletCount > 0 && level.PalletFrente > 0.0) // I-78: one larguero holds no pallet
                     {
                         yield return new PalletRow(0.0, bay.BeamLength, level, level.PalletCount);
                     }
@@ -510,7 +513,7 @@ namespace RackCad.Application.Systems.Selective
                 foreach (var level in bay.Levels)
                 {
                     var fit = PalletFit(tramo.Length, level.PalletFrente);
-                    if (level.PalletCount > 0 && fit > 0)
+                    if (level.CarriesLoad && level.PalletCount > 0 && fit > 0) // I-78: one larguero holds no pallet
                     {
                         yield return new PalletRow(tramo.StartOffset, tramo.Length, level, fit);
                     }
@@ -531,6 +534,12 @@ namespace RackCad.Application.Systems.Selective
         {
             foreach (var level in levels)
             {
+                // I-78: a face draws only the largueros its posts carry: a level with the larguero on one side has none on the other.
+                if (backFace ? !level.HasBackBeam : !level.HasFrontBeam)
+                {
+                    continue;
+                }
+
                 var at = new Point2D(beamX, level.Y);
                 var beamId = backFace ? level.BackBeamOrFront : level.BeamId;
                 var beam = new HeaderBlockInstance

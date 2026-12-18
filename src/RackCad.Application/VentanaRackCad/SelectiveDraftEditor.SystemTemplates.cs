@@ -159,6 +159,9 @@ namespace RackCad.Application.VentanaRackCad
             if (places.Select(p => FrenteTemplateAt(p.Fondo, p.Front)).FirstOrDefault(t => t != null) is DrawingSystemTemplate used)
                 return SelectiveDraftEdit.Refuse("Ese frente ya usa la plantilla «" + used.Name + "».");
 
+            // I-78: a template does not keep the sides of the larguero yet; made with a level of one side, using it would put both back.
+            if (places.Any(p => SelectiveSystemTemplates.HasOneSide(_state.DesignBayAt(p.Fondo, p.Front)?.Levels))) return SelectiveDraftEdit.Refuse(OneSideTemplateText);
+
             var made = FrenteFrom(places[0].Fondo, places[0].Front, id, name);
             var others = places.Skip(1).Select(p => FrenteFrom(p.Fondo, p.Front, id, name)).ToList();
             if (others.Any(o => !SelectiveSystemTemplates.SameVersion(made, o)))
@@ -172,6 +175,10 @@ namespace RackCad.Application.VentanaRackCad
             return edit;
         }
 
+        /// <summary>I-78: why no template is made with a level whose larguero goes on one side only.</summary>
+        public const string OneSideTemplateText = "Las plantillas todavía no guardan los lados del larguero, y ahí hay un nivel con larguero de un solo lado. "
+            + "Ponlo en «Los dos lados» antes de hacer la plantilla. No se aplicó nada.";
+
         /// <summary>«Hacer plantilla con este nivel…»: as <see cref="MakeFrenteTemplate"/>, with what those cells have.</summary>
         public SelectiveDraftEdit MakeNivelTemplate(IEnumerable<SelectiveMatrixPosition> cells, string id, string name, out DrawingSystemTemplate template)
         {
@@ -183,6 +190,9 @@ namespace RackCad.Application.VentanaRackCad
             if (places.Count == 0) return SelectiveDraftEdit.Refuse("Elige una celda que exista en los fondos de la vista.");
             if (places.Select(p => SystemTemplateGiving(p.Fondo, p.Front, p.Level)).FirstOrDefault(t => t != null) is DrawingSystemTemplate used)
                 return SelectiveDraftEdit.Refuse("Esa celda ya la da la plantilla «" + used.Name + "».");
+
+            if (places.Any(p => SelectiveSystemTemplates.HasOneSide(new[] { _state.DesignBayAt(p.Fondo, p.Front)?.Levels[p.Level] }))) // I-78, as the frente
+                return SelectiveDraftEdit.Refuse(OneSideTemplateText);
 
             var made = NivelFrom(places[0].Fondo, places[0].Front, places[0].Level, id, name);
             var others = places.Skip(1).Select(p => NivelFrom(p.Fondo, p.Front, p.Level, id, name)).ToList();

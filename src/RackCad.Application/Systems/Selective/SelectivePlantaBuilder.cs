@@ -435,10 +435,20 @@ namespace RackCad.Application.Systems.Selective
                     }
 
                     // I-75: the back line is the level's back larguero (the front one unless the cell names its own).
-                    var backId = level.BackBeamOrFront;
+                    // I-78: each line is the first level that carries a larguero on that side; a side no level carries has no line. A bay
+                    // whose levels all have both sides draws what it always drew (its first level on each line).
+                    var front = FirstWith(bay, l => l.HasFrontBeam);
+                    var back = FirstWith(bay, l => l.HasBackBeam);
+                    var frontId = front?.BeamId ?? level.BeamId;
+                    var frontBlock = string.Equals(frontId, level.BeamId, StringComparison.OrdinalIgnoreCase)
+                        ? block
+                        : catalog?.Blocks.FindBlock(frontId, PlantaView)?.BlockName ?? block;
+                    var backId = (back ?? level).BackBeamOrFront;
                     var backBlock = string.Equals(backId, level.BeamId, StringComparison.OrdinalIgnoreCase)
                         ? block
                         : catalog?.Blocks.FindBlock(backId, PlantaView)?.BlockName ?? block;
+                    var frontPeralte = (front ?? level).BeamPeralte;
+                    var backPeralte = (back ?? level).BeamPeralte;
 
                     // This fondo: front post at X=offset, back post at X=offset+ITS fondo (depth); LONGITUD runs along Y.
                     var offset = offsets[k];
@@ -449,8 +459,8 @@ namespace RackCad.Application.Systems.Selective
                     if (tramos == null)
                     {
                         // Full bay: one front + one back larguero spanning the bay.
-                        AddLarguero(instances, level.BeamId, block, new Point2D(offset + troquel.X, mateY), bay.BeamLength, level.BeamPeralte, mirrored: false);
-                        AddLarguero(instances, backId, backBlock, new Point2D(offset + depthK - troquel.X, mateY), bay.BeamLength, level.BeamPeralte, mirrored: true);
+                        if (front != null) AddLarguero(instances, frontId, frontBlock, new Point2D(offset + troquel.X, mateY), bay.BeamLength, frontPeralte, mirrored: false);
+                        if (back != null) AddLarguero(instances, backId, backBlock, new Point2D(offset + depthK - troquel.X, mateY), bay.BeamLength, backPeralte, mirrored: true);
                         continue;
                     }
 
@@ -459,11 +469,22 @@ namespace RackCad.Application.Systems.Selective
                     {
                         if (!tramo.Loaded) continue;
                         var tramoY = mateY + tramo.StartOffset;
-                        AddLarguero(instances, level.BeamId, block, new Point2D(offset + troquel.X, tramoY), tramo.Length, level.BeamPeralte, mirrored: false);
-                        AddLarguero(instances, backId, backBlock, new Point2D(offset + depthK - troquel.X, tramoY), tramo.Length, level.BeamPeralte, mirrored: true);
+                        if (front != null) AddLarguero(instances, frontId, frontBlock, new Point2D(offset + troquel.X, tramoY), tramo.Length, frontPeralte, mirrored: false);
+                        if (back != null) AddLarguero(instances, backId, backBlock, new Point2D(offset + depthK - troquel.X, tramoY), tramo.Length, backPeralte, mirrored: true);
                     }
                 }
             }
+        }
+
+        // I-78: the first level of the bay (bottom up) that matches, or null.
+        private static SelectiveLevel FirstWith(SelectiveBay bay, Func<SelectiveLevel, bool> match)
+        {
+            foreach (var level in bay.Levels)
+            {
+                if (match(level)) return level;
+            }
+
+            return null;
         }
 
         /// <summary>

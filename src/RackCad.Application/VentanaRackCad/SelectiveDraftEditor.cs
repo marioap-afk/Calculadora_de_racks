@@ -943,6 +943,36 @@ namespace RackCad.Application.VentanaRackCad
                 cell => cell.BackBeamId = string.Equals(cell.BeamId?.Trim(), id, StringComparison.OrdinalIgnoreCase) ? null : id);
         }
 
+        /// <summary>
+        /// I-78: the sides of those cells that carry a larguero: both (what every cell had), only the front or only the back. A level with one
+        /// side holds no pallet, parrilla or tope; its height and its largueros stay as they are, so choosing both again gives back what it had.
+        /// </summary>
+        public SelectiveDraftEdit SetBeamSides(IEnumerable<SelectiveMatrixPosition> cells, SelectiveBeamSides sides)
+        {
+            if (!Enum.IsDefined(typeof(SelectiveBeamSides), sides)) return SelectiveDraftEdit.Refuse("Selecciona de qué lados va el larguero.");
+            // As the larguero (ADR-0059): the list does not write a cell whose sides a variable governs.
+            var chosen = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            var governed = GovernedBeamSides(chosen);
+            if (governed > 0) return SelectiveDraftEdit.Refuse(BeamSidesLinkedText(governed));
+            return WriteCells(chosen, null, cell => cell.BeamSides = sides);
+        }
+
+        /// <summary>I-78: how many cells of those positions, in the fondos of the scope, have the sides of their larguero governed by a variable.</summary>
+        public int GovernedBeamSides(IEnumerable<SelectiveMatrixPosition> cells)
+        {
+            var positions = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
+            if (positions.Count == 0 || !LinkedContext.Properties.TryGetRow(SelectiveChoiceProperties.BeamSides, out _)) return 0;
+            AimAtScope();
+            var plan = SelectiveTargetResolver.Resolve(SelectiveTopology.From(_state), _state.TargetFondos, SelectiveApplyScope.Selected,
+                new SelectiveCellAddress(0, 0, 0), positions);
+            return plan.Targets.Count(at => IsLinked(SelectivePlace.Cell(at.FondoIndex, at.FrontIndex, at.LevelIndex).Of(SelectiveChoiceProperties.BeamSides)));
+        }
+
+        /// <summary>I-78: why the list «Lados del larguero» did not change: a variable governs the sides of <paramref name="count"/> cells.</summary>
+        public static string BeamSidesLinkedText(int count)
+            => "Una variable de la lista «Lados del larguero» gobierna " + (count == 1 ? "esa celda" : "esas celdas")
+               + ": cámbiala en su campo, o desvincúlala antes. No se aplicó nada.";
+
         // Why a back larguero cannot go with that front larguero and peralte, or null if it can (or there is no back larguero of its own).
         // It shares the peralte; and the posts are spaced by the front larguero's ménsula, so a back one that starts its profile at
         // another X would not reach them.

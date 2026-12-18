@@ -442,6 +442,9 @@ namespace RackCad.Application.Systems.Selective
                 // structural rack), else the front one (SelectiveBackBeam). It never moves the level: the stack above is resolved from
                 // the front larguero.
                 BackBeamId = SelectiveBackBeam.Effective(catalog, cell.BackBeamId, beamId, cell.BeamPeralte),
+                // I-78: the sides that carry a larguero. Like the back larguero, it never moves the level: the stack is resolved from the
+                // front larguero whichever side carries one.
+                BeamSides = cell.BeamSides,
                 BeamPeralte = cell.BeamPeralte,
                 PalletFrente = cell.Pallet?.Frente ?? 0.0,
                 PalletAlto = cell.Pallet?.Alto ?? 0.0,

@@ -299,9 +299,10 @@ namespace RackCad.Application.Systems.Selective
                 var backBlock = string.Equals(backId, level.BeamId, StringComparison.OrdinalIgnoreCase)
                     ? block
                     : catalog?.Blocks.FindBlock(backId, LateralView)?.BlockName ?? block;
-                if (fronts.Add((y, level.BeamId, peralte)))
+                // I-78: each face gets a section only where the level carries a larguero on that side.
+                if (level.HasFrontBeam && fronts.Add((y, level.BeamId, peralte)))
                     result.Add(MakeLarguero(level, level.BeamId, block, x: offset, mirrored: false));          // front post of this fondo
-                if (backs.Add((y, backId, peralte)))
+                if (level.HasBackBeam && backs.Add((y, backId, peralte)))
                     result.Add(MakeLarguero(level, backId, backBlock, x: offset + depth, mirrored: true));    // back post of this fondo
             }
         }
@@ -545,7 +546,8 @@ namespace RackCad.Application.Systems.Selective
                 var seenY = new HashSet<double>();
                 foreach (var level in CollectLevels(fondoBays[k], postIndex, presence, k))
                 {
-                    if (level.PalletAlto <= 0.0 || !seenY.Add(Math.Round(level.Y, 4)))
+                    // I-78: a level with the larguero on one side holds no pallet (and does not hide the one of a neighbour at its height).
+                    if (!level.CarriesLoad || level.PalletAlto <= 0.0 || !seenY.Add(Math.Round(level.Y, 4)))
                     {
                         continue;
                     }
@@ -668,7 +670,7 @@ namespace RackCad.Application.Systems.Selective
         /// decisions §35).</summary>
         private static IReadOnlyList<SelectiveLevel> CollectLevels(IList<SelectiveBay> bays, int postIndex, SelectiveCabeceraPresence presence, int fondo)
         {
-            var byKey = new Dictionary<(double Y, string BeamId, string BackBeamId, double Peralte), SelectiveLevel>();
+            var byKey = new Dictionary<(double Y, string BeamId, string BackBeamId, double Peralte, SelectiveBeamSides Sides), SelectiveLevel>();
             void Collect(int bayIndex)
             {
                 if (bayIndex < 0 || bayIndex >= bays.Count || !presence.FrontArrives(fondo, bayIndex, postIndex))
@@ -678,7 +680,8 @@ namespace RackCad.Application.Systems.Selective
 
                 foreach (var level in bays[bayIndex].Levels)
                 {
-                    var key = (Math.Round(level.Y, 4), level.BeamId, level.BackBeamOrFront, Math.Round(level.BeamPeralte, 4));
+                    // I-78: and by its sides, so a neighbour with the larguero on the other side still gives its section.
+                    var key = (Math.Round(level.Y, 4), level.BeamId, level.BackBeamOrFront, Math.Round(level.BeamPeralte, 4), level.BeamSides);
                     if (!byKey.ContainsKey(key))
                     {
                         byKey[key] = level;
