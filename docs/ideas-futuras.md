@@ -2572,6 +2572,35 @@ resolvió los choques así, y la rama que entre después tiene que repetirlo:
   `SelectiveEditorOpen.Resolve(saved, variables, context)` y a `Observe(open, context)` con `SelectiveLinkedContext.Of(catalog)`.
 - Nadie probó a mano una celda con las tres cosas a la vez: larguero de variable de lista, plantilla y trasero distinto.
 
+## I-74 e I-77 — después del cierre (2026-12-17)
+
+Lo que la pila de I-74 (Lotes 02 a 23) e I-77 (Lotes 1 a 3) deja pendiente al integrarse. Nada de esto se hace sin orden del Owner.
+
+### Pedido del Owner: las variables de una plantilla, dentro de su tabla
+
+- **Qué dijo.** «No encuentro sentido a que haya básicamente dos formularios de la misma plantilla, una con variables y otra sin ellas».
+- **Qué pasa hoy.** Una plantilla de frente o de nivel tiene la tabla de niveles y, aparte, la sección «Variables y fórmulas»
+  (`SystemTemplatesViewModel.Links.cs`, [ADR-0066](adr/0066-variables-en-las-plantillas-de-dibujo.md)). Es la única que acepta variables, y
+  repite los campos de la tabla. La plantilla de cabecera no tiene el problema: «Modificar cabecera…» ya acepta variables en sus campos.
+- **Por qué quedó así.** Es una decisión de pantalla del Lote 21, no un límite de lo guardado. La tabla venía de I-76 con cajas simples. El campo con
+  variable no cabía en sus celdas. Además, «todos los niveles a la vez» no tenía lugar en la tabla.
+- **El boceto que el Owner vio.** Se quita la sección. En la tabla:
+  - los números aceptan «=»;
+  - las listas (larguero, trasero, peralte, parrilla y tope) traen «Variable…» al final;
+  - el «En vigor» de cada nivel va debajo de su renglón.
+
+  Un primer renglón, «Todos», escribe en todos los niveles. Arriba de la tabla, «Niveles» y la elevación aceptan «=», y «Larguero a piso» tiene su
+  botón «Variable…». Solo cambia la ventana: el registro de plantillas y los racks quedan igual.
+- **Estimación dada al Owner:** de 5 a 7 horas hasta el DLL. El Owner prefirió integrar antes y abrir el arreglo como iniciativa propia.
+
+### Límites registrados en los lotes
+
+Cada lote anotó los suyos en el §4 de sus decisiones (`docs/automation/decisions/I-74-L*.md`, `I-77*.md`). Entre ellos:
+- un rack con una medida vinculada por su cuenta y dada por una plantilla que sigue la misma variable no toma el cambio hasta desvincular
+  (I-74-L21, D3);
+- un RackCad anterior no abre un rack de varias vistas de Dinámico, Push Back o Cantiléver con una partida personalizada
+  ([ADR-0069](adr/0069-partida-personalizada-del-bom.md)).
+
 ## I-74 Lote 02 — residual X-L02-1: el clásico escribe la holgura horizontal sin la guarda
 
 - **Fuente:** [Proposal V3 de I-74-L02](initiatives/I-74-L02-proposal-v3.md) §§4.3 y 7 (X-L02-1, aceptado por el Coordinador
