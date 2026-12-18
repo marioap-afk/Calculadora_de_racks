@@ -55,7 +55,7 @@ namespace RackCad.Tests
 
             // Its answer: drawn but failed after the commit, failed before it, cancelled at the point, or drawn.
             var answer = WorkspaceHostSource.BodyOf(command, @"private static PickTowerInserted AnswerOf\(");
-            InOrder(answer, "if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(", "if (!outcome.Success) return PickTowerDoorRules.Failed(",
+            InOrder(answer, "if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(", "if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned, outcome.LibraryBlocks);",
                 "if (!outcome.Placed) return PickTowerDoorRules.Cancelled(", "return PickTowerDoorRules.Inserted(");
 
             // The command computes and materialises nothing of its own.
@@ -69,10 +69,11 @@ namespace RackCad.Tests
             var insert = WorkspaceHostSource.BodyOf(code, @"internal static PickTowerInsertOutcome Insert\(");
 
             // Lote 2: every view of the sheet, its definition and its reference at its offset, inside the ONE transaction.
-            InOrder(insert, "GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(sheet))", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();", "var committed = false;",
+            InOrder(insert, "GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(sheet))", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();", "var committed = false;", "var imported = 0;",
                 "document.LockDocument()",
-                // Lote 3: the blocks of the pieces the library has come in first, OUTSIDE the transaction, as every import of RackCad.
-                "BlockLibraryImporter.EnsureBlocks(document.Database, PickTowerMaterializer.PieceBlockNames(sheet));",
+                // Lote 3: the blocks of the pieces the library has come in first, OUTSIDE the transaction, as every import of RackCad; how many,
+                // so a failure after them does not say the drawing did not change (review of Lote 3).
+                "imported = BlockLibraryImporter.EnsureBlocks(document.Database, PickTowerMaterializer.PieceBlockNames(sheet));",
                 "StartTransaction()", "var views = sheet.ViewsOrEmpty;",
                 // Review of Lote 2: the names of every view reserved together, inside the transaction, sharing one number.
                 "var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, sheet);", "for (var i = 0; i < views.Count; i++)",
@@ -80,7 +81,7 @@ namespace RackCad.Tests
                 "PickTowerMaterializer.InsertReference(document.Database, transaction, definitionId, point.Value + new Vector3d(views[i].OffsetX, 0.0, 0.0));",
                 "blockNames.Add(names[i]);", "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);",
                 "return PickTowerInsertOutcome.Inserted(blockNames);",
-                "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message);");
+                "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message, imported);");
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"StartTransaction\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"GetPoint\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"\.Commit\("));
@@ -93,7 +94,9 @@ namespace RackCad.Tests
                 "label.AdjustAlignment(database);",
                 // Lote 3: each piece, a reference to its block at its corner, on layer 0 «por bloque».
                 "foreach (var piece in schematic.PiecesOrEmpty)", "EnsurePieceDefinition(transaction, blockTable, piece);",
-                "new BlockReference(new Point3d(piece.Corner.X, piece.Corner.Y, 0.0), pieceId)", "Layer = \"0\",", "ColorIndex = 0,", "Linetype = \"ByBlock\",",
+                // Review of Lote 3 (D-23): a mirrored piece at the lower right corner of its box, with an X scale of -1.
+                "new BlockReference(new Point3d(piece.Mirrored ? piece.Corner.X + piece.Width : piece.Corner.X, piece.Corner.Y, 0.0), pieceId)",
+                "ScaleFactors = piece.Mirrored ? new Scale3d(-1.0, 1.0, 1.0) : new Scale3d(1.0),", "Layer = \"0\",", "ColorIndex = 0,", "Linetype = \"ByBlock\",",
                 "definition.AppendEntity(reference);");
             var append = WorkspaceHostSource.BodyOf(code, @"private static void AppendCurve\(");
             InOrder(append, "if (IsAnnotation(curve.Role) && !annotationLayerId.IsNull)", "polyline.LayerId = annotationLayerId;", "polyline.ColorIndex = 256;",

@@ -67,12 +67,14 @@ namespace RackCad.Plugin.Drawing.PickTower
             }
 
             // Lote 3 (decision D-18): each piece of the structure, a reference to the block of its name at its corner: the block of the drawing
-            // or of the library when there is one, else the provisional one, created once. On layer 0 «por bloque», as the structure.
+            // or of the library when there is one, else the provisional one, created once. On layer 0 «por bloque», as the structure. A mirrored
+            // piece (the right block, D-23) goes at the lower RIGHT corner of its box with an X scale of -1, as the lateral of the headers does.
             foreach (var piece in schematic.PiecesOrEmpty)
             {
                 var pieceId = EnsurePieceDefinition(transaction, blockTable, piece);
-                var reference = new BlockReference(new Point3d(piece.Corner.X, piece.Corner.Y, 0.0), pieceId)
+                var reference = new BlockReference(new Point3d(piece.Mirrored ? piece.Corner.X + piece.Width : piece.Corner.X, piece.Corner.Y, 0.0), pieceId)
                 {
+                    ScaleFactors = piece.Mirrored ? new Scale3d(-1.0, 1.0, 1.0) : new Scale3d(1.0),
                     Layer = "0",
                     ColorIndex = 0,
                     Linetype = "ByBlock",
@@ -156,8 +158,9 @@ namespace RackCad.Plugin.Drawing.PickTower
     /// <summary>I-79 (Lote 1): what an insertion did: placed or not, its blocks (one per view), its failure, whether the failure came after the commit.</summary>
     internal sealed class PickTowerInsertOutcome
     {
-        private PickTowerInsertOutcome(bool success, bool placed, IReadOnlyList<string> blockNames, string errorMessage)
+        private PickTowerInsertOutcome(bool success, bool placed, IReadOnlyList<string> blockNames, string errorMessage, int libraryBlocks = 0)
         {
+            LibraryBlocks = libraryBlocks;
             Success = success;
             Placed = placed;
             BlockNames = blockNames ?? Array.Empty<string>();
@@ -173,11 +176,14 @@ namespace RackCad.Plugin.Drawing.PickTower
 
         public string ErrorMessage { get; }
 
+        /// <summary>Lote 3: the blocks of pieces the library copied into the drawing before a failure that left no view.</summary>
+        public int LibraryBlocks { get; }
+
         internal static PickTowerInsertOutcome Inserted(IReadOnlyList<string> blockNames) => new PickTowerInsertOutcome(true, true, blockNames, null);
 
         internal static PickTowerInsertOutcome Cancelled() => new PickTowerInsertOutcome(true, false, null, null);
 
-        internal static PickTowerInsertOutcome Failure(string message) => new PickTowerInsertOutcome(false, false, null, message);
+        internal static PickTowerInsertOutcome Failure(string message, int libraryBlocks = 0) => new PickTowerInsertOutcome(false, false, null, message, libraryBlocks);
 
         /// <summary>The block WAS committed and what failed came after (the regen): placed, but not a success.</summary>
         internal static PickTowerInsertOutcome FailedAfterCommit(IReadOnlyList<string> blockNames, string message) => new PickTowerInsertOutcome(false, true, blockNames, message);
@@ -197,6 +203,7 @@ namespace RackCad.Plugin.Drawing.PickTower
 
             var blockNames = new List<string>();
             var committed = false;
+            var imported = 0;
             try
             {
                 using (document.LockDocument())
@@ -204,7 +211,7 @@ namespace RackCad.Plugin.Drawing.PickTower
                     // Lote 3: the blocks of the pieces that the drawing lacks and the library has come in first, outside the transaction, as
                     // every import of RackCad; the ones neither has are created provisional inside it. Best effort: a library missing or
                     // locked leaves them to the provisional ones.
-                    BlockLibraryImporter.EnsureBlocks(document.Database, PickTowerMaterializer.PieceBlockNames(sheet));
+                    imported = BlockLibraryImporter.EnsureBlocks(document.Database, PickTowerMaterializer.PieceBlockNames(sheet));
 
                     using (var transaction = document.Database.TransactionManager.StartTransaction())
                     {
@@ -228,8 +235,9 @@ namespace RackCad.Plugin.Drawing.PickTower
             }
             catch (System.Exception ex)
             {
-                // Before the commit nothing reached the drawing; after it (the regen failed) the tower IS in the drawing.
-                return committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message);
+                // Before the commit no view reached the drawing, only the blocks the library had copied (review of Lote 3: the answer says so);
+                // after it (the regen failed) the tower IS in the drawing.
+                return committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message, imported);
             }
         }
     }

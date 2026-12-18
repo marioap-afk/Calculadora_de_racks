@@ -126,10 +126,19 @@ namespace RackCad.Application.VentanaRackCad
         public static PickTowerInserted Cancelled(long requestId, string report, bool unitsWarned) =>
             new PickTowerInserted(requestId, false, false, CancelledText, null, report, unitsWarned);
 
-        /// <summary>The answer when the drawing failed BEFORE the commit, or before anything was created: «El dibujo no cambió» is true.</summary>
-        public static PickTowerInserted Failed(long requestId, string error, string report, bool unitsWarned) =>
+        /// <summary>
+        /// The answer when the drawing failed BEFORE the commit, or before anything was created: «El dibujo no cambió» is true, unless the
+        /// library had already copied blocks of pieces into the drawing (Lote 3, <paramref name="libraryBlocks"/>): then the answer says they
+        /// are there, unused, and that a «U» takes them out.
+        /// </summary>
+        public static PickTowerInserted Failed(long requestId, string error, string report, bool unitsWarned, int libraryBlocks = 0) =>
             new PickTowerInserted(requestId, false, true,
-                "No se pudo dibujar la torre: " + (string.IsNullOrWhiteSpace(error) ? "sin detalle." : error.Trim()) + " El dibujo no cambió.",
+                "No se pudo dibujar la torre: " + (string.IsNullOrWhiteSpace(error) ? "sin detalle." : error.Trim())
+                + (libraryBlocks > 0
+                    ? " No se insertó ninguna vista; solo quedaron en el dibujo " + (libraryBlocks == 1
+                        ? "1 bloque de pieza copiado de la biblioteca, sin usar."
+                        : libraryBlocks + " bloques de piezas copiados de la biblioteca, sin usar.") + " Un «U» los quita."
+                    : " El dibujo no cambió."),
                 null, report, unitsWarned);
 
         /// <summary>The views WERE committed and what failed came after them (the regen): the answer says they are in the drawing.</summary>

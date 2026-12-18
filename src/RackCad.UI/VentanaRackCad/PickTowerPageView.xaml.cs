@@ -99,7 +99,12 @@ namespace RackCad.UI.VentanaRackCad
             var curves = new List<PickTowerCurve>(schematic.Curves);
             foreach (var piece in schematic.PiecesOrEmpty)
                 foreach (var curve in PickTowerProvisionalBlocks.CurvesOf(piece.Kind, piece.Width, piece.Height))
-                    curves.Add(curve with { Points = curve.Points.Select(p => new PickTowerPoint(p.X + piece.Corner.X, p.Y + piece.Corner.Y)).ToList() });
+                    curves.Add(curve with
+                    {
+                        // A mirrored piece (the right block, D-23) is drawn mirrored inside its box, as AutoCAD inserts it.
+                        Points = curve.Points.Select(p => new PickTowerPoint(piece.Mirrored ? piece.Corner.X + piece.Width - p.X : piece.Corner.X + p.X,
+                            p.Y + piece.Corner.Y)).ToList(),
+                    });
             _previewPieces = schematic.PiecesOrEmpty.Count;
 
             foreach (var curve in curves)

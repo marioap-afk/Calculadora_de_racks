@@ -532,6 +532,11 @@ namespace RackCad.Tests
             Assert.True(failed.Failed);
             Assert.Equal("No se pudo dibujar la torre: sin capa. El dibujo no cambió.", failed.Message);
 
+            // Review of Lote 3: the library had already copied blocks of pieces; the answer does not say the drawing did not change.
+            Assert.Equal("No se pudo dibujar la torre: sin capa. No se insertó ninguna vista; solo quedaron en el dibujo 2 bloques de piezas copiados de "
+                         + "la biblioteca, sin usar. Un «U» los quita.", PickTowerDoorRules.Failed(3, "sin capa.", null, false, 2).Message);
+            Assert.Contains("1 bloque de pieza copiado de la biblioteca, sin usar.", PickTowerDoorRules.Failed(3, "x", null, false, 1).Message, StringComparison.Ordinal);
+
             var late = PickTowerDoorRules.DrawnButFailed(3, new[] { "B" }, "regen.", null, false);
             Assert.True(late.Inserted);
             Assert.True(late.Failed);

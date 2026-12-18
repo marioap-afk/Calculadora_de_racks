@@ -145,6 +145,149 @@ namespace RackCad.Tests
             }
         }
 
+        // ================================================================ review of Lote 3
+
+        private static IEnumerable<PickTowerSection> Awkward()
+        {
+            var example = PickTowerExample.Create();
+            yield return example;
+            // A level on the floor and one 1" above it, a level on the top of the beam (101") and one 1" above it.
+            yield return Tower(Level(0, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)),
+                Level(101, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)),
+                Level(171, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)));
+            yield return Tower(Level(1, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)),
+                Level(102, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)));
+            // One block only, each side, with levels above the beam.
+            yield return LeftOnly();
+            yield return RightOnly();
+            // Narrow blocks, a narrow tunnel, deep and shallow headers.
+            yield return Tower(Level(105, Lane(PickTowerLaneType.Dynamic, 1), Lane(PickTowerLaneType.Dynamic, 1))) with { LeftBlockDepth = 2, RightBlockDepth = 70, TunnelWidth = 70 };
+            yield return Tower(Level(105, Lane(PickTowerLaneType.Dynamic, 1), PickTowerLane.Empty)) with { RightBlockDepth = 0, TunnelWidth = 3 };
+            yield return Tower(Level(6, Lane(PickTowerLaneType.Dynamic, 1), Lane(PickTowerLaneType.Dynamic, 1)),
+                Level(105, Lane(PickTowerLaneType.Dynamic, 1), Lane(PickTowerLaneType.Dynamic, 1))) with { HeaderDepth = 30, BeamHeaderDepth = 20, LeftBlockDepth = 1000 };
+        }
+
+        // Lanes on one side only, under and above the beam.
+        private static PickTowerSection LeftOnly() =>
+            Tower(Level(6, Lane(PickTowerLaneType.Dynamic, 4), PickTowerLane.Empty), Level(105, Lane(PickTowerLaneType.Dynamic, 4), PickTowerLane.Empty)) with { RightBlockDepth = 0 };
+
+        private static PickTowerSection RightOnly() =>
+            Tower(Level(6, PickTowerLane.Empty, Lane(PickTowerLaneType.Dynamic, 4)), Level(105, PickTowerLane.Empty, Lane(PickTowerLaneType.Dynamic, 4))) with { LeftBlockDepth = 0 };
+
+        private static bool Overlap(PickTowerPiece a, PickTowerPiece b) =>
+            a.Corner.X < b.Corner.X + b.Width - 1e-6 && b.Corner.X < a.Corner.X + a.Width - 1e-6
+            && a.Corner.Y < b.Corner.Y + b.Height - 1e-6 && b.Corner.Y < a.Corner.Y + a.Height - 1e-6;
+
+        [Fact]
+        public void NoTwoPiecesOverlapAndNoneLeavesTheTowerOrGoesUnderTheFloor()
+        {
+            foreach (var section in Awkward())
+            {
+                Assert.True(PickTowerRules.IsValid(section), string.Join(" | ", Issues(section, errors: true)));
+                var structure = PickTowerStructure.Of(section);
+                var pieces = structure.Pieces;
+                Assert.All(pieces, p =>
+                {
+                    Assert.True(p.Corner.X >= -Tolerance && p.Corner.X + p.Width <= section.TotalDepth + Tolerance, p.BlockName);
+                    Assert.True(p.Corner.Y >= -Tolerance && p.Corner.Y + p.Height <= structure.Height + Tolerance, p.BlockName);
+                });
+                for (var i = 0; i < pieces.Count; i++)
+                    for (var j = i + 1; j < pieces.Count; j++)
+                        Assert.False(Overlap(pieces[i], pieces[j]), pieces[i] + " / " + pieces[j]);
+            }
+        }
+
+        [Fact]
+        public void ALevelWithNoRoomUnderItTakesNoSeparator()
+        {
+            // Levels at 0, 101 (the top of the beam) and 171: the one on the floor rests on it and takes none in the blocks; the one on the beam
+            // takes the separators of the blocks but none over the tunnel.
+            var section = Tower(Level(0, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)),
+                Level(101, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)),
+                Level(171, Lane(PickTowerLaneType.Dynamic, 4), Lane(PickTowerLaneType.Dynamic, 4)));
+            var structure = PickTowerStructure.Of(section);
+            var separators = Of(structure, PickTowerPieceKind.Separator);
+
+            Assert.Equal(new double[] { 99, 169 }, separators.Where(s => Math.Abs(s.Width - 46) < Tolerance).Select(s => s.Corner.Y).Distinct().OrderBy(y => y).ToArray());
+            Assert.Equal(new double[] { 169 }, separators.Where(s => Math.Abs(s.Width - 41.5) < Tolerance).Select(s => s.Corner.Y).Distinct().ToArray());
+            Assert.Equal(4, Assert.Single(structure.Counts, c => c.Size == "41.5\"").PerLine); // four gaps over the tunnel, one level
+        }
+
+        [Fact]
+        public void WithOneBlockTheBeamAndItsHeadersStopAtThePostInsideTheTunnel()
+        {
+            var section = LeftOnly();
+            var structure = PickTowerStructure.Of(section);
+
+            // The post of the side with no block stands inside the tunnel, at 484..488; the beam and the headers over it end there.
+            Assert.Equal((196.0, 288.0), PickTowerStructure.TunnelSpanOf(section));
+            var beam = Assert.Single(Of(structure, PickTowerPieceKind.TunnelBeam));
+            Assert.Equal((196.0, 288.0), (beam.Corner.X, beam.Width));
+            Assert.Equal(PickTowerStructure.TunnelFramesOf(288, 42), PickTowerStructure.BeamFramesOf(section));
+            Assert.Equal(484, Of(structure, PickTowerPieceKind.Separator).Max(s => s.Corner.X + s.Width), 9);
+
+            var mirror = RightOnly();
+            Assert.Equal((4.0, 288.0), PickTowerStructure.TunnelSpanOf(mirror));
+        }
+
+        [Fact]
+        public void TheWarningOverTheTunnelSaysExactlyWhenTheDrawingHasNoHeaderThere()
+        {
+            foreach (var width in new[] { 60, 65.9, 65.9999995, 66, 66.0000005, 69.9, 70, 292 })
+                foreach (var right in new[] { 196.0, 0 })
+                {
+                    var section = Tower(Level(105, Lane(PickTowerLaneType.Dynamic, 1), Lane(PickTowerLaneType.Dynamic, 1))) with { TunnelWidth = width, RightBlockDepth = right };
+                    var warned = Issues(section, errors: false).Any(t => t.StartsWith("Sobre el túnel: en ", StringComparison.Ordinal));
+                    Assert.True(warned == (PickTowerStructure.BeamFramesOf(section).Headers == 0), width + " " + right);
+                }
+
+            // The width the warning gives is the stretch between the posts: 66" less the post of the side with no block.
+            Assert.Contains("Sobre el túnel: en 62\" no cabe una cabecera de 42\" con un separador de 12\" a cada lado; se dibuja sin cabeceras sobre la viga.",
+                Issues(Tower(Level(105, Lane(PickTowerLaneType.Dynamic, 1), PickTowerLane.Empty)) with { TunnelWidth = 66, RightBlockDepth = 0 }, errors: false));
+        }
+
+        [Fact]
+        public void ThePiecesOfTheRightBlockAreMirroredAndTheRestAreNot()
+        {
+            var section = PickTowerExample.Create();
+            var structure = PickTowerStructure.Of(section);
+            var middle = section.LeftBlockDepth + section.TunnelWidth / 2;
+
+            foreach (var piece in structure.Pieces)
+            {
+                var inRightBlock = piece.Corner.X >= section.LeftBlockDepth + section.TunnelWidth - Tolerance;
+                Assert.True(piece.Mirrored == inRightBlock, piece.ToString());
+            }
+
+            // A mirrored piece has the same block as its twin on the left: one drawing serves both sides.
+            Assert.Equal(2, structure.Pieces.Count(p => p.Kind == PickTowerPieceKind.EdgePost && p.BlockName == "TORRE_POSTE_DE_ORILLA_DE_TUNEL_4_X_305_LATERAL"));
+            Assert.Equal(new[] { false, true }, structure.Pieces.Where(p => p.Kind == PickTowerPieceKind.EdgePost).Select(p => p.Mirrored).ToArray());
+            Assert.All(structure.Pieces.Where(p => p.Kind == PickTowerPieceKind.BeamHeader || p.Kind == PickTowerPieceKind.TunnelBeam), p => Assert.False(p.Mirrored));
+            Assert.True(middle > 0);
+        }
+
+        [Fact]
+        public void TheCountsCapTheHeadersTellSizesToTheHundredthAndPostsOfTwoWidthsApart()
+        {
+            Assert.Equal(PickTowerStructure.MaxHeaders, PickTowerStructure.FramesOf(1_000_000, 1).Headers);
+            Assert.Equal(PickTowerStructure.MaxHeaders, PickTowerStructure.TunnelFramesOf(1_000_000, 1).Headers);
+
+            Assert.Equal("TORRE_SEPARADOR_DE_CABECERA_41.67_LATERAL", PickTowerProvisionalBlocks.NameOf(PickTowerPieceKind.Separator, 125 / 3.0, 2));
+            Assert.Equal("TORRE_VIGA_DE_TUNEL_14_X_291.33_LATERAL", PickTowerProvisionalBlocks.NameOf(PickTowerPieceKind.TunnelBeam, 291.333, 14));
+
+            // A left block of 2": its post is 2" wide, the right one 4": two rows, each with its width.
+            var narrow = Tower(Level(105, Lane(PickTowerLaneType.Dynamic, 1), PickTowerLane.Empty)) with { LeftBlockDepth = 2 };
+            var posts = PickTowerStructure.Of(narrow).Counts.Where(c => c.Kind == PickTowerPieceKind.EdgePost).Select(c => (c.Size, c.PerLine)).ToArray();
+            Assert.Equal(new[] { ("2\" × 165\"", 1), ("4\" × 165\"", 1) }, posts); // as tall as the load of the level at 105"
+
+            // A piece smaller than a hundredth is not drawn: its block would be named «0». A level on the top of the beam with a load of 0.004"
+            // leaves headers over the beam 0.004" tall.
+            var flat = Tower(Level(101, Lane(PickTowerLaneType.Dynamic, 1), Lane(PickTowerLaneType.Dynamic, 1))) with { LoadHeight = 0.004 };
+            Assert.True(PickTowerStructure.BeamFramesOf(flat).Headers > 0);
+            Assert.All(PickTowerStructure.Of(flat).Pieces, p => Assert.DoesNotContain("_0_", p.BlockName, StringComparison.Ordinal));
+            Assert.DoesNotContain(PickTowerStructure.Of(flat).Pieces, p => p.Kind == PickTowerPieceKind.BeamHeader);
+        }
+
         // ================================================================ the names and the provisional blocks
 
         [Fact]
@@ -215,7 +358,7 @@ namespace RackCad.Tests
             Assert.Equal(new[]
             {
                 new[] { "Cabecera para pickeo", "50\" × 305\"", "4", "21", "84" },
-                new[] { "Poste de orilla del túnel", "305\"", "2", "21", "42" },
+                new[] { "Poste de orilla del túnel", "4\" × 305\"", "2", "21", "42" },
                 new[] { "Viga del túnel", "14\" × 292\"", "1", "21", "21" },
                 new[] { "Cabecera sobre viga", "42\" × 204\"", "3", "21", "63" },
                 new[] { "Separador de cabecera", "41.5\"", "12", "21", "252" },

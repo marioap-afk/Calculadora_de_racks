@@ -122,13 +122,15 @@ namespace RackCad.Application.Systems.PickTower
                 issues.Add(Warning(null, NoHeaderText("izquierdo", section.LeftBlockDepth, section.HeaderDepth)));
             if (headerOk && rightOk && section.RightBlockDepth > 0 && PickTowerStructure.FramesOf(section.RightBlockDepth, section.HeaderDepth).Headers == 0)
                 issues.Add(Warning(null, NoHeaderText("derecho", section.RightBlockDepth, section.HeaderDepth)));
-            if (beamHeaderOk && beamOk && IsFinite(section.TunnelWidth) && section.TunnelWidth > 0 && IsFinite(section.TunnelClearHeight)
+            if (beamHeaderOk && beamOk && leftOk && rightOk && IsFinite(section.TunnelWidth) && section.TunnelWidth > 0 && IsFinite(section.TunnelClearHeight)
                 && section.LevelsOrEmpty.Any(level => level != null && IsFinite(level.Elevation) && !IsUnderTunnelBeam(section, level)))
             {
+                // Review of Lote 3: the room is the stretch between the posts, and whether a header fits is the rule the drawing uses.
+                var room = PickTowerStructure.TunnelSpanOf(section).Length;
                 if (!(section.TunnelBeamDepth > 0))
                     issues.Add(Warning(null, "Sobre el túnel: sin viga (peralte 0) no hay dónde apoyar cabeceras; los niveles de arriba se dibujan sin ellas."));
-                else if (section.BeamHeaderDepth + 2 * PickTowerStructure.MinimumSeparator > section.TunnelWidth + Tolerance)
-                    issues.Add(Warning(null, "Sobre el túnel: en " + PickTowerNumbers.Inches(section.TunnelWidth) + " no cabe una cabecera de "
+                else if (PickTowerStructure.TunnelFramesOf(room, section.BeamHeaderDepth).Headers == 0)
+                    issues.Add(Warning(null, "Sobre el túnel: en " + PickTowerNumbers.Inches(room) + " no cabe una cabecera de "
                                              + PickTowerNumbers.Inches(section.BeamHeaderDepth) + " con un separador de "
                                              + PickTowerNumbers.Inches(PickTowerStructure.MinimumSeparator) + " a cada lado; se dibuja sin cabeceras sobre la viga."));
             }
