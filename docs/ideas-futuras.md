@@ -2578,6 +2578,8 @@ Lo que la pila de I-74 (Lotes 02 a 23) e I-77 (Lotes 1 a 3) deja pendiente al in
 
 ### Pedido del Owner: las variables de una plantilla, dentro de su tabla
 
+**HECHO en el Lote 24** (2026-12-18, [ADR-0070](adr/0070-variables-en-la-tabla-de-las-plantillas.md)). Lo de abajo es el pedido como se anotó.
+
 - **Qué dijo.** «No encuentro sentido a que haya básicamente dos formularios de la misma plantilla, una con variables y otra sin ellas».
 - **Qué pasa hoy.** Una plantilla de frente o de nivel tiene la tabla de niveles y, aparte, la sección «Variables y fórmulas»
   (`SystemTemplatesViewModel.Links.cs`, [ADR-0066](adr/0066-variables-en-las-plantillas-de-dibujo.md)). Es la única que acepta variables, y
@@ -2600,6 +2602,15 @@ Cada lote anotó los suyos en el §4 de sus decisiones (`docs/automation/decisio
   (I-74-L21, D3);
 - un RackCad anterior no abre un rack de varias vistas de Dinámico, Push Back o Cantiléver con una partida personalizada
   ([ADR-0069](adr/0069-partida-personalizada-del-bom.md)).
+
+## I-74 Lote 24 — después del cierre (2026-12-18)
+
+Lo que dejó la tabla de las plantillas con variables ([decisiones](automation/decisions/I-74-L24.md) §4, §6 y §7). Nada de esto se hace sin orden del Owner.
+- **La tabla se corta en una ventana angosta.** Parrilla y Tope quedan fuera por la derecha y la página no se desplaza a lo ancho. Ya pasaba antes del
+  lote (926 px de columnas; ahora 958). Bastaría con que la tabla se desplace.
+- **Largo y Claro de «Todos» no vuelven a «auto»** cuando los niveles difieren: se vacía cada nivel.
+- **«Añadir nivel» copia los números, no las variables.** Si la columna sigue a una variable, «Todos» dice «varía» hasta que se escribe en él.
+- **Lector de pantalla.** El campo de «Variable…» de una lista de «Todos» se llama como su columna, sin «todos los niveles».
 
 ## I-74 Lote 02 — residual X-L02-1: el clásico escribe la holgura horizontal sin la guarda
 
