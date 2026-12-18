@@ -87,5 +87,6 @@ En la guía única de lo pendiente, con el DLL que lo reúne todo. No la ejecuta
 - Revisión independiente: cinco hallazgos, todos corregidos ([decisiones](../automation/decisions/I-74-L23.md) §5). CI encontró antes dos pruebas que la sesión no
   había corrido; corregidas.
 - Pruebas de los vínculos de la ventana, sin abrir ventanas, sobre la copia combinada de todo lo pendiente: 522 de 522.
-- Prueba de la sesión en AutoCAD: pendiente, a la espera de la computadora libre.
+- Prueba de la sesión en AutoCAD (2026-12-17), con el DLL de la copia combinada `6d84b37b6`: PASS en los seis editores, también con el clic sobre la lista
+  abierta; nada que corregir ([decisiones](../automation/decisions/I-74-L23.md) §6).
 - Owner Validation e integración sin autorizar.
