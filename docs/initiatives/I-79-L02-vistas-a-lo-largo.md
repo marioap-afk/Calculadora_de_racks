@@ -93,4 +93,24 @@ Proceso corto (CD-L03-05), por la orden nocturna del Owner ([decisiones](../auto
 
 ## 5. Resultado
 
-Pendiente.
+**READY FOR OWNER VALIDATION** (2026-12-18).
+
+- **Candidato:** `19f48a0833d7447b40a8db3837f13783eda49011`.
+- **DLL Debug:** `D:\i79-l02-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, compilado en una copia aparte del
+  repositorio en ese commit. SHA-256 `65AD399C17347DAD388690FF7E01C6B242CB6096510593E4F1930DAB477A15F0`. Incluye el Lote 1.
+- **Guía:** [I-79-L02-ov-guide.md](../automation/evidence/I-79-L02-ov-guide.md), seis casos.
+- **Pruebas:**
+
+  | Comprobación sobre el Candidato | Resultado |
+  |---|---|
+  | Núcleo completo (sin Legacy), en local | 22932 correctas, 0 fallos, 403 omitidas |
+  | Pruebas de la torre, en local | 117 correctas |
+  | Página de la torre, en local | 25 correctas |
+  | CI del Candidato (incluye la ventana completa) | ejecución 50253383632, correcta en los 4 trabajos |
+
+- **Revisión independiente:** sin bloqueantes ni defectos mayores; todo lo que encontró se corrigió ([decisiones](../automation/decisions/I-79.md)
+  §6.2). Seis comprobaciones de sensibilidad del Lote 2 y seis de la revisión.
+- **Sin prueba de humo en AutoCAD:** la torre se inserta desde la ventana y esta sesión no manejó la pantalla. La Owner Validation es la primera
+  vez que las vistas nuevas se dibujan en AutoCAD.
+
+La Owner Validation y la integración en `main` son del Owner.
