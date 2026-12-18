@@ -133,11 +133,18 @@ namespace RackCad.Application.Systems.Dynamic
             return distance % 2 == 0;
         }
 
+        /// <summary>
+        /// Whether the module at <paramref name="position"/> (1-indexed) of a base range of <paramref name="palletsDeep"/> is
+        /// a cabecera. Two pallets deep is cabecera-separador, the separator closed at the rear by a post
+        /// (<see cref="DynamicDepthGeometry.ClosingPostSide"/>), not two cabeceras back to back: the Owner asked it for the
+        /// Push Back (2026-12-09) and then for the Dinamico, «el dinámico debe de seguir la misma receta que el pushback en
+        /// el 2 de fondo» (2026-12-14). Both systems follow this one recipe at every depth.
+        /// </summary>
         public static bool IsBaseHeaderPosition(int position, int palletsDeep)
         {
             if (palletsDeep == 2)
             {
-                return true;
+                return position == 1;
             }
 
             if (palletsDeep % 2 == 1)
@@ -150,6 +157,21 @@ namespace RackCad.Application.Systems.Dynamic
                 ? position % 2 == 1
                 : (position - doublingStart) % 2 == 0;
         }
+    }
+
+    /// <summary>
+    /// Which side of a boundary post a CLOSING post faces (<see cref="DynamicDepthGeometry.ClosingPostSide"/>).
+    /// </summary>
+    public enum DynamicClosingPostSide
+    {
+        /// <summary>Not a closing post: the boundary post keeps its historic placement, on the boundary facing +X.</summary>
+        None = 0,
+
+        /// <summary>It closes the START of a separator (its structure lies at +X): it faces +X from the boundary.</summary>
+        Start = 1,
+
+        /// <summary>It closes the END of a separator (its structure lies at -X): it is mirrored, facing -X from the boundary.</summary>
+        End = 2
     }
 
     /// <summary>
@@ -433,7 +455,82 @@ namespace RackCad.Application.Systems.Dynamic
                 result.Add(last.EndX);
             }
 
+            // A separator that ends (or starts) at the gap of a Push Back composite is closed there by a post too: the gap is
+            // no structure, so that edge is the end of its side exactly like the end of a range. Without it, a side two deep
+            // (cabecera-separador-poste, Owner 2026-12-09) left its separator hanging at the gap. A separator next to a
+            // central separator is not asked here: two separators already derive their shared post.
+            foreach (var module in system.Modules.Where(module => module != null
+                                                                  && module.Kind == DynamicRackModuleKind.Separator
+                                                                  && module.Index + 1 >= range.StartPosition
+                                                                  && module.Index + 1 <= range.EndPosition))
+            {
+                var previous = module.Index > 0 && module.Index - 1 < system.Modules.Count ? system.Modules[module.Index - 1] : null;
+                var next = module.Index + 1 < system.Modules.Count ? system.Modules[module.Index + 1] : null;
+                if (previous?.Kind == DynamicRackModuleKind.Gap && !result.Any(existing => Math.Abs(existing - module.StartX) <= 1e-6))
+                {
+                    result.Add(module.StartX);
+                }
+
+                if (next?.Kind == DynamicRackModuleKind.Gap && !result.Any(existing => Math.Abs(existing - module.EndX) <= 1e-6))
+                {
+                    result.Add(module.EndX);
+                }
+            }
+
             return result;
+        }
+
+        /// <summary>
+        /// Whether the boundary post at <paramref name="boundaryX"/> CLOSES its structure, and from which side. Owner,
+        /// 2026-12-09, testing the Push Back two deep: «el poste está apuntando hacia afuera, cuando debería de apuntar hacia
+        /// adentro, el extremo del poste debe de cumplir con la longitud del sistema, además de ir reforzado». A closing post is
+        /// built like the rear post of a reinforced cabecera: its outer face on the boundary, turned toward the separator it
+        /// closes, the reinforcement one profile further in (<see cref="DynamicDerivedPostGeometry.ResolveClosing"/>).
+        ///
+        /// <para>
+        /// It is asked in the Dinamico and the Push Back alike (the Dinamico follows the same recipe since 2026-12-14, «el
+        /// dinámico debe de seguir la misma receta que el pushback en el 2 de fondo»), and only at the REAR of a side, where
+        /// nothing continues past the separator: the end of a one-sided structure, or either edge of the gap of a Push Back
+        /// composite (a gap of no length is no edge). The entrance is not a rear: the start of the structure, and in a
+        /// composite (the one that declares its interior span, <see cref="DynamicRackSystem.InteriorFaceStartX"/>) its end
+        /// too, which is the entrance of side B. Every other boundary post — the entrance, the end of a shorter front where a
+        /// cabecera or a separator goes on — keeps its historic placement (<see cref="DynamicClosingPostSide.None"/>).
+        /// </para>
+        /// </summary>
+        public static DynamicClosingPostSide ClosingPostSide(DynamicRackSystem system, double boundaryX)
+        {
+            if (system?.Modules == null)
+            {
+                return DynamicClosingPostSide.None;
+            }
+
+            var composite = system.InteriorFaceStartX.HasValue && system.InteriorFaceEndX.HasValue;
+            var modules = system.Modules;
+            for (var index = 0; index < modules.Count; index++)
+            {
+                var module = modules[index];
+                if (module == null || module.Kind != DynamicRackModuleKind.Separator || module.Length <= 0.0)
+                {
+                    continue;
+                }
+
+                var previous = index > 0 ? modules[index - 1] : null;
+                var next = index + 1 < modules.Count ? modules[index + 1] : null;
+                if (Math.Abs(module.EndX - boundaryX) <= 1e-6 && (IsGap(next) || (next == null && !composite)))
+                {
+                    return DynamicClosingPostSide.End;
+                }
+
+                if (Math.Abs(module.StartX - boundaryX) <= 1e-6 && IsGap(previous))
+                {
+                    return DynamicClosingPostSide.Start;
+                }
+            }
+
+            return DynamicClosingPostSide.None;
+
+            static bool IsGap(DynamicRackModule neighbour)
+                => neighbour?.Kind == DynamicRackModuleKind.Gap && neighbour.Length > 1e-6;
         }
 
         public static void ResolveCoordinates(DynamicRackSystem system)
@@ -464,6 +561,22 @@ namespace RackCad.Application.Systems.Dynamic
                 || system.BasePalletsDeep != layout.BaseRange.PalletsDeep)
             {
                 return false;
+            }
+
+            // A rack two deep saved with the old recipe (two cabeceras back to back) has the same count and base as
+            // cabecera-separador, so only its kinds tell it apart. The user never chooses a module's kind, so a kind that
+            // disagrees with the recipe is that old rule, and the editor rebuilds it. Only that depth is asked: every
+            // other depth kept its recipe.
+            if (layout.BaseRange.PalletsDeep == 2)
+            {
+                for (var position = layout.BaseRange.StartPosition; position <= layout.BaseRange.EndPosition; position++)
+                {
+                    var module = system.Modules[position - 1];
+                    if (module == null || module.IsHeader != layout.IsHeaderPosition(position))
+                    {
+                        return false;
+                    }
+                }
             }
 
             return true;

@@ -47,14 +47,15 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void BuildDefault_Two_ProducesTwoBackToBackHeaders_NoSeparator()
+        public void BuildDefault_Two_IsCabeceraThenSeparador()
         {
-            // N=2 is the supported minimum: both ends must still be headers (the class contract), so the run
-            // degenerates to HeaderStart + HeaderEnd with no separator in between.
+            // N=2 is the supported minimum. It used to be two cabeceras back to back; the Owner asked the Dinamico to follow
+            // the Push Back recipe (2026-12-14, «el dinámico debe de seguir la misma receta que el pushback en el 2 de
+            // fondo»): cabecera, then a separator closed at the rear by a post. The depth does not change.
             Assert.Equal(new[]
             {
                 (DynamicRackModuleKind.HeaderStart, 0.0, 54.0),
-                (DynamicRackModuleKind.HeaderEnd, 54.0, 108.0)
+                (DynamicRackModuleKind.Separator, 54.0, 108.0)
             }, Build(2).Modules.Select(Triple).ToArray());
         }
 

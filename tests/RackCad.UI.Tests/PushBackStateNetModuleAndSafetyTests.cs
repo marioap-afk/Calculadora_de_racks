@@ -149,14 +149,17 @@ namespace RackCad.UI.Tests
                 });
             }
 
+            // BOM: separador formado en los troqueles (Owner, 2026-12-14). Las mismas 459 piezas; de los 76 separadores de 48 in,
+            // los 38 que tocan un poste que no es cabecera pasan a 45 in y forman su propia linea (12 lineas a 13).
+            // Anterior: n=12 piezas=459 sha256=98ee5b4e...
             Assert.Equal(
             new[]
             {
                 "antes ventana=[] salida=0 sha256=4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-                "antes BOM n=12 piezas=459 sha256=98ee5b4e53d9b91920edc19fed4a59603d383d82c20df9c45332ce517e097274",
+                "antes BOM n=13 piezas=459 sha256=23bf34f10ced6812a4fd021cfdd3eb93b54588d2a688221f4197e067f97c644b",
                 "recibidas=0",
                 "despues ventana=[PROTECTOR_BOTA_H_3_16_18/None/<null>] salida=1 sha256=ef822724fdb93a4f27b8d077c933f750a748673d328ea95f2e563d41f583bba1",
-                "despues BOM n=12 piezas=459 sha256=98ee5b4e53d9b91920edc19fed4a59603d383d82c20df9c45332ce517e097274",
+                "despues BOM n=13 piezas=459 sha256=23bf34f10ced6812a4fd021cfdd3eb93b54588d2a688221f4197e067f97c644b",
                 "delta de la salida n=29 sha256=841d2d83ea1011a8d6d00af4028fc8f2ca60acbdcee4e72f614afb77261ef190 contenedores=[$.PushBack.DefensePieceId x1; $.PushBack.Structure.SafetySelections[0] x28] descartes=0",
             },
             log);

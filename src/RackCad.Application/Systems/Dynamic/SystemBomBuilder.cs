@@ -108,6 +108,7 @@ namespace RackCad.Application.Systems.Dynamic
                     var levelCount = structural?.Levels(height, system.SeparatorCountOverride, system.SeparatorSpacingOverride).Count
                         ?? DynamicSeparatorGeometry.Levels(system, catalog, height).Count;
                     var id = structural == null ? DynamicRackDefaults.SeparatorCatalogId : StructuralCabeceraIds.Separator;
+                    if (structural == null) DynamicSeparatorGeometry.FormedAt(system, module, catalog, postIndex, 0.0, out _, out length);
                     var key = (id, Round(length));
                     quantities[key] = quantities.TryGetValue(key, out var current) ? current + levelCount : levelCount;
                 }
@@ -257,7 +258,11 @@ namespace RackCad.Application.Systems.Dynamic
 
                 foreach (var offset in DynamicDepthGeometry.BoundaryPostOffsets(system, range))
                 {
-                    var boundaryKey = (HeightOf(offset), Reinforcement: 0.0);
+                    // The post that closes a Push Back or Dinamico structure is reinforced as a derived post is; any other boundary
+                    // post stays one profile.
+                    var closes = DynamicDepthGeometry.ClosingPostSide(system, offset) != DynamicClosingPostSide.None;
+                    var height = HeightOf(offset);
+                    var boundaryKey = (height, Reinforcement: closes ? ReinforcementOf(height) : 0.0);
                     grouped[boundaryKey] = grouped.TryGetValue(boundaryKey, out var current)
                         ? current + 1
                         : 1;

@@ -244,8 +244,16 @@ namespace RackCad.Tests
             // plano) y se AÑADE `PROTECTOR_BOTA|144|False`. Ningun otro pin se mueve: planta, los dos frontales, el
             // corte por linea y el BOM cuentan y colocan exactamente lo mismo.
             // Anterior (S1E): lateral 52386252...
-            ["lateral"] = "C52D1D24364D1B61F749B14ACA72EED5F37CD6FE5D417BF3C69C4045E253C4A5",
-            ["lateral-corte0"] = "523862527623A874B333E201A8CADF0774610E39CD496E352BF8A9B594760B69",
+            // Separador formado en los troqueles (Owner, 2026-12-14: «el separador que va en un poste derivado ... no tienen la
+            // longitud correcta para terminar en los troqueles»). En este escenario el unico separador que no esta entre dos
+            // cabeceras es el de la ENTRADA del frente 0 (X=0), que empieza en el poste de frontera de su rango: tomaba la
+            // columna exterior de ese poste (ancla 0.875) con LONGITUD 48, y su otro extremo pasaba 1.75 in del troquel de la
+            // cabecera siguiente. Ahora toma la columna del lado del separador (ancla 2.125) con LONGITUD 45 y termina en ese
+            // troquel. Se mueven exactamente esos separadores: 3 en el lateral y en el corte 0 (uno por nivel), 2 en la planta
+            // (las lineas cuyo rango empieza ahi) y en el BOM 6 de los 21 separadores de 48 pasan a 45. Frontales intactos.
+            // Anteriores: lateral C52D1D24..., lateral-corte0 52386252..., planta 02EE98BA..., bom 057C6D2D...
+            ["lateral"] = "5353DF07991B124594804793A716BECF7EBC8C6423B9C137CBFA69E54D2BFEC2",
+            ["lateral-corte0"] = "D03E9C956554FF0EC97FB8F8984FCBDC4FF03FD9E1E97012EB500140261CC8FC",
             ["frontal-entrada"] = "C652265C592E4834A976C6E03ABC1282FA353E861DBF8A5AEC4F7C3E3CCE3974",
             // OWNER CLARIFICATION 2026-07-25: the LARGUERO_ESCALON_TOPE_DE_3 block mates by its ORIGIN, so the stop's
             // insertion must land on the POST's TROQUEL_TOPE in world coordinates — resolved from the POST instance of
@@ -266,7 +274,7 @@ namespace RackCad.Tests
             // suyo. Los dos topes siguen apareciendo y en la misma columna. Solo se mueve el pin de PLANTA: la X de
             // profundidad no cambia, asi que el lateral, los dos frontales y el BOM quedan INTACTOS.
             // Anterior: planta 4797ED85...
-            ["planta"] = "02EE98BAC846356957D892BB23E0A8B4AE31C849A6FA1370DDF22A849CB90D69",
+            ["planta"] = "0B78E53A3FAA4DC3E9CBCC0322E4E6B9FF904B9245CADD49CA7F2B3DB32232B9",
             // BOM pin updated by the length-coherence fix (rear tope LONGITUD = beamLength + LengthAllowance; end beams
             // per cell). The FIVE view pins are UNCHANGED (with no per-level override the cell length equals the front
             // length). Previous BOM hash: 139C18EFDD0BCF1DBC9CABB867E3C40499B2BD264E1BED4F4CBC7DCEE74C57AC.
@@ -292,7 +300,7 @@ namespace RackCad.Tests
             // posicion y orientacion del tope son dos autoridades separadas, por decision del dueño. Los dos
             // frontales quedan INTACTOS: su espejo es el de la retícula transversal y no es esta pregunta.
             // Anterior (ronda 5, retirada): lateral y lateral-corte0 DC546899..., planta E2A173A8...
-            ["bom"] = "057C6D2D30548D4F8FE65F1DA38678D0588792C2A65B43CD23CE4F8B7ECC59A3"
+            ["bom"] = "68A50176C99EBC39264575996E81384B545C8A8EF42B49DB70B198C30E0BD958"
         };
 
 

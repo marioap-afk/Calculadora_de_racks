@@ -208,7 +208,10 @@ namespace RackCad.Application.Systems.Dynamic
             {
                 if (Math.Abs(module.EndX - x) <= BoundaryTolerance)
                 {
-                    return HandAtBoundary(module);
+                    // The post that closes the end of a Push Back structure is turned inward like the rear post of a
+                    // cabecera (DynamicDepthGeometry.ClosingPostSide), so the larguero there takes the hand of a cabecera.
+                    return HandAtBoundary(module)
+                           || DynamicDepthGeometry.ClosingPostSide(system, module.EndX) == DynamicClosingPostSide.End;
                 }
             }
 
