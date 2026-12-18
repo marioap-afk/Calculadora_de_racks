@@ -7,6 +7,7 @@ using RackCad.Application.Expressions;
 using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
 using RackCad.Application.StructuralSections;
+using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -14,6 +15,7 @@ using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
+using RackCad.Domain.Systems.PickTower;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Selective;
 
@@ -34,6 +36,8 @@ namespace RackCad.Application.ProjectVariables
         public static LinkedRackDesign Of(FlowBedConfiguration design) => design == null ? null : new CamaLinkedRackDesign(design);
 
         public static LinkedRackDesign Of(RackFrameConfiguration design) => design == null ? null : new CabeceraLinkedRackDesign(design);
+
+        public static LinkedRackDesign Of(PickTowerRack design) => design == null ? null : new PickTowerLinkedRackDesign(design);
 
         /// <summary>
         /// A frente or level template of the drawing with the links that go beside it (I-74 Lote 21, ADR-0066): it is of no rack, and the resolver of
@@ -60,13 +64,15 @@ namespace RackCad.Application.ProjectVariables
         }
 
         /// <summary>The design of a project that was read, when it is of one of these systems; null for any other.</summary>
-        internal static LinkedRackDesign Of(RackProject project) => Of(project?.DynamicDesign) ?? Of(project?.PushBackDesign) ?? Of(project?.CantileverLineDesign);
+        internal static LinkedRackDesign Of(RackProject project) => Of(project?.DynamicDesign) ?? Of(project?.PushBackDesign) ?? Of(project?.CantileverLineDesign)
+            ?? Of(project?.PickTower);
 
         internal const string DynamicName = "Dinámico";
         internal const string PushBackName = "Push Back";
         internal const string CantileverName = "Cantilever";
         internal const string CamaName = "Cama";
         internal const string CabeceraName = "Cabecera";
+        internal const string PickTowerName = "Torre de picking";
 
         /// <summary>How the system of the rack is called, for what is said of it.</summary>
         internal abstract string SystemName { get; }
@@ -85,6 +91,9 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The design of a loose cabecera; null when it is of another system.</summary>
         public virtual RackFrameConfiguration Cabecera => null;
+
+        /// <summary>The design of a picking tower; null when it is of another system.</summary>
+        public virtual PickTowerRack PickTower => null;
 
         /// <summary>A frente or level template of the drawing; null for a rack.</summary>
         internal virtual DrawingSystemTemplate SystemTemplate => null;
@@ -258,6 +267,47 @@ namespace RackCad.Application.ProjectVariables
                 var draft = new CantileverDraftEditor(sections.Catalog);
                 draft.Load(Cantilever, null, names);
                 return draft;
+            }
+        }
+
+        /// <summary>The design of a picking tower (I-79 Lote 8, ADR-0078), which nobody changes in place: its links are put in a copy.</summary>
+        private sealed class PickTowerLinkedRackDesign : LinkedRackDesign
+        {
+            internal PickTowerLinkedRackDesign(PickTowerRack design) => PickTower = design;
+
+            public override PickTowerRack PickTower { get; }
+
+            internal override string SystemName => PickTowerName;
+
+            internal override bool NeedsProducts => false;
+
+            internal override IDictionary<string, string> Links => PickTower.ValueLinks;
+
+            internal override bool TryGet(PropertyId property, out DraftLinkedProperty row)
+            {
+                row = PickTowerLinkedProperties.TryGet(property, out var found) ? found : null;
+                return row != null;
+            }
+
+            internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog) => ((PickTowerLinkedProperty)row).IsIn(PickTower);
+
+            internal override string MissingText(DraftLinkedProperty row) => ((PickTowerLinkedProperty)row).MissingIn(PickTower);
+
+            internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog) => ((PickTowerLinkedProperty)row).Read(PickTower);
+
+            internal override string StructuralRefusal => null; // a tower has no peralte of the post to give
+
+            internal override LinkedRackDesign Copy() => Of(PickTower with { ValueLinks = new Dictionary<string, string>(Links, StringComparer.Ordinal) });
+
+            internal override bool SameAs(LinkedRackDesign other)
+                => other?.PickTower != null && string.Equals(PickTowerDesign.JsonOf(PickTower), PickTowerDesign.JsonOf(other.PickTower), StringComparison.Ordinal);
+
+            internal override string StructureNotice(LinkedRackDesign after) => PickTowerStructureCounts.Notice(PickTower, after?.PickTower);
+
+            internal override LinkedDraftEditor Edit(RackCatalog catalog, IReadOnlyDictionary<PropertyId, string> names, out string refused)
+            {
+                refused = null;
+                return new PickTowerDraftEditor(PickTower, names);
             }
         }
 

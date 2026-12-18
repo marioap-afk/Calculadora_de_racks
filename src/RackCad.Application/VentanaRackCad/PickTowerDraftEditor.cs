@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.PickTower;
+using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.PickTower;
+
+namespace RackCad.Application.VentanaRackCad
+{
+    /// <summary>
+    /// I-79 (Lote 8, ADR-0078): the draft of the tower of the page «Torre de picking», with its fields governed by variables
+    /// (<see cref="LinkedDraftEditor"/>). A tower is never changed in place: every change gives another one (<see cref="PickTowerEditing"/>), its
+    /// height follows its levels (<see cref="PickTowerHeights"/>) and its links go with it. A tower with something wrong is a valid draft, the
+    /// page says what (<see cref="PickTowerRules"/>); what is refused is a change that would leave a linked field with another number.
+    /// </summary>
+    public sealed class PickTowerDraftEditor : LinkedDraftEditor
+    {
+        /// <param name="rack">The tower as it was read: it is not touched until something changes.</param>
+        /// <param name="variables">What the variable of each linked field is called.</param>
+        public PickTowerDraftEditor(PickTowerRack rack, IReadOnlyDictionary<PropertyId, string> variables = null)
+        {
+            Rack = rack ?? throw new ArgumentNullException(nameof(rack));
+            LoadLinks(rack.ValueLinks, variables);
+        }
+
+        // A copy to try a change on.
+        private PickTowerDraftEditor(PickTowerDraftEditor other)
+        {
+            Rack = other.Rack;
+            RestoreLinks(other.SnapshotLinks());
+        }
+
+        /// <summary>The tower of the draft, with its links.</summary>
+        public PickTowerRack Rack { get; private set; }
+
+        /// <summary>Makes a change of the tower; null, or why it was not made and the draft stays as it was.</summary>
+        public string Change(Func<PickTowerRack, PickTowerRack> change)
+        {
+            if (change == null) throw new ArgumentNullException(nameof(change));
+            return Run(() => Rack = change(Rack));
+        }
+
+        /// <summary>The same for a change made through a linkable field.</summary>
+        public string Run(Action change)
+        {
+            if (change == null) throw new ArgumentNullException(nameof(change));
+            var (before, links) = (Rack, SnapshotLinks());
+            change();
+            if (ComposeLinks(out var error)) return null;
+            Rack = before;
+            RestoreLinks(links);
+            return error;
+        }
+
+        /// <summary>
+        /// What some cells carry. A bed takes the pallets that fit in it, but one whose pallets a variable gives keeps them: the link is of the
+        /// pallets and not of the bed.
+        /// </summary>
+        public string ChangeLoad(IReadOnlyCollection<PickTowerCellKey> cells, PickTowerLoad load)
+            => Run(() =>
+            {
+                Rack = PickTowerEditing.WithLoad(Rack, cells, load);
+                PutAgain(row => row.ElementKind is SelectivePlaceKind.TowerCell or SelectivePlaceKind.TowerBed);
+            });
+
+        /// <summary>
+        /// The tower without a level (1-based): its links leave with it, and those of the levels over it go down with them. <paramref name="remove"/>
+        /// is how it is taken away.
+        /// </summary>
+        public string RemoveLevel(int level, Func<PickTowerRack, PickTowerRack> remove)
+            => Run(() =>
+            {
+                Rack = remove(Rack);
+                MoveLinks(element => Without(level, element));
+            });
+
+        // A level counts its place from 0, and a cell from the floor.
+        private static PropertyId? Without(int level, PropertyId element)
+        {
+            if (!PickTowerLinkedProperties.TryGet(element, out var row) || row.Place is not { } at) return element;
+            var measure = SelectivePlace.BaseOf(element);
+            switch (row.ElementKind)
+            {
+                case SelectivePlaceKind.TowerLevel:
+                    return at.A == level - 1 ? null : at.A < level - 1 ? element : (at with { A = at.A - 1 }).Of(measure);
+                case SelectivePlaceKind.TowerCell:
+                case SelectivePlaceKind.TowerBed:
+                    return at.B == level ? null : at.B < level ? element : (at with { B = at.B - 1 }).Of(measure);
+                default:
+                    return element;
+            }
+        }
+
+        // ------------------------------------------------------------------ the cabecera template (I-76)
+
+        /// <summary>Every header of the tower takes that template, or the calculated ones again with null; why not, and nothing changes.</summary>
+        public string ChooseTemplate(DrawingCabeceraTemplate template, RackCatalog catalog)
+            => PickTowerCabeceraTemplate.Refusal(template, Rack, catalog) ?? Change(rack => PickTowerCabeceraTemplate.With(rack, template));
+
+        /// <summary>The tower stops using the template <paramref name="id"/> and takes <paramref name="other"/>, or its new version; nothing when it does not use it.</summary>
+        public string ReplaceTemplate(string id, DrawingCabeceraTemplate other, RackCatalog catalog)
+            => DrawingCabeceraTemplates.SameId(Rack.CabeceraTemplate?.Id, id) ? ChooseTemplate(other, catalog) : null;
+
+        /// <summary>«Dejar como está» of the page «Plantillas»: a tower has no headers of its own to keep them in, so it is refused with what to do.</summary>
+        public const string NoOwnHeadersText =
+            "una torre de picking no guarda cabeceras propias: actualízala, elige otra plantilla o, en su página, «Calculadas» en «Plantilla de cabecera».";
+
+        /// <summary>The name the drawing gave the tower: no field is governed by it.</summary>
+        public void Rename(string name) => Rack = Rack with { Name = name ?? string.Empty };
+
+        internal void Put(Func<PickTowerRack, PickTowerRack> change) => Rack = change(Rack);
+
+        // ------------------------------------------------------------------ what the links ask
+
+        private protected override RackCatalog LinkCatalog => null; // no field of a tower is a product
+
+        private protected override bool TryGetLinked(PropertyId element, out DraftLinkedProperty row)
+        {
+            row = PickTowerLinkedProperties.TryGet(element, out var found) ? found : null;
+            return row != null;
+        }
+
+        private protected override bool Has(DraftLinkedProperty row) => ((PickTowerLinkedProperty)row).IsIn(Rack);
+
+        private protected override LinkedDraftEditor LinkProbe(IReadOnlyDictionary<PropertyId, string> names) => new PickTowerDraftEditor(this);
+
+        private protected override string StructuralLinkRefusal() => null;
+
+        internal override bool ComposeLinks(out string error)
+        {
+            Rack = PickTowerHeights.Settled(Rack);
+            error = LinkRefusal();
+            if (error != null) return false;
+
+            // Another set of links and never this one: the towers of before share it.
+            var composed = LinkedRackDesign.Of(Rack with { ValueLinks = new Dictionary<string, string>(StringComparer.Ordinal) });
+            WriteLinks(composed);
+            KeepLinksOf(composed);
+            Rack = composed.HasLinks ? composed.PickTower : Rack with { ValueLinks = PickTowerRack.NoLinks };
+            return true;
+        }
+
+        internal override LinkedRackDesign ComposedDesign => LinkedRackDesign.Of(Rack);
+
+        internal override string ComposedBlock => PickTowerRules.Check(Rack).FirstOrDefault(issue => issue.IsError)?.Text;
+    }
+}

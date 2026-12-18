@@ -1,0 +1,414 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.PickTower;
+using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
+using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.PickTower;
+using Xunit;
+using static RackCad.Tests.PostPeralteCommitFixture;
+
+namespace RackCad.Tests
+{
+    /// <summary>
+    /// I-79 (Lote 8, ADR-0078): the fields of a picking tower governed by variables, as in the other systems: what each variable gives, what the
+    /// tower does not take, where the links go when a level leaves, and the tower inside the drawing.
+    /// </summary>
+    public class PickTowerLinkedPropertyTests
+    {
+        private const string N = Y;
+        private const string RackA = G9ContractTestSupport.RackA;
+        private const string RackB = G9ContractTestSupport.RackB;
+
+        /// <summary>The example, with the second front crossed by one bed and the third with a width of its own.</summary>
+        private static PickTowerRack Tower()
+        {
+            var rack = PickTowerExample.Create();
+            rack = PickTowerEditing.WithLoad(rack, new[] { new PickTowerCellKey(1, 3, PickTowerSide.A) }, PickTowerLoad.Through);
+            return PickTowerHeights.Settled(rack);
+        }
+
+        private static PickTowerDraftEditor Draft(PickTowerRack rack = null) => new PickTowerDraftEditor(rack ?? Tower());
+
+        private static LinkedPropertyEditState To(string variable)
+        {
+            Assert.True(VariableId.TryParse(variable, out var id));
+            return LinkedPropertyEditState.Reference(1.0, id);
+        }
+
+        /// <summary>What the window does: it asks whether the field takes the link and, when it does, puts it; null, or why not.</summary>
+        private static string TryLink(PickTowerDraftEditor draft, string variable, double value, PropertyId property)
+            => draft.RefusalOf(new[] { property }, To(variable), value) ?? draft.Run(() => draft.SetSource(new[] { property }, To(variable), value, "V"));
+
+        private static PickTowerDraftEditor Link(PickTowerDraftEditor draft, string variable, double value, PropertyId property)
+        {
+            Assert.Null(TryLink(draft, variable, value, property));
+            Assert.True(draft.IsLinked(property));
+            return draft;
+        }
+
+        private static string Write(PickTowerDraftEditor draft, double value, PropertyId property)
+            => draft.RefusalOf(new[] { property }, LinkedPropertyEditState.Literal(value), value)
+               ?? draft.Run(() => draft.SetSource(new[] { property }, LinkedPropertyEditState.Literal(value), value));
+
+        private static ProjectVariablesDocument Lengths(double x) => G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "V", x));
+
+        private static ProjectVariablesDocument Numbers(double x) => G9ContractTestSupport.Registry(LinkedNumberTests.NumberJson(X, "V", x));
+
+        private static ProjectVariablesDocument YesNo(bool x) => G9ContractTestSupport.Registry(LinkedYesNoTests.YesNoJson(X, "V", x));
+
+        private static ProjectVariablesDocument Choice(VariableType type, string text) => G9ContractTestSupport.Registry(LinkedChoiceTests.ChoiceJson(X, "V", type, text));
+
+        private static EffectiveDesignResult<PickTowerRack> Resolve(PickTowerRack rack, ProjectVariablesDocument register)
+            => PickTowerEffectiveDesign.Resolve(rack, ProjectVariablesReadResult.Readable(register));
+
+        private static string Json(PickTowerRack rack) => PickTowerDesign.JsonOf(rack);
+
+        private static PickTowerRack RoundTrip(PickTowerRack rack) => PickTowerDesign.Read(Json(rack)).PickTower;
+
+        private static PropertyId Elevation(int level) => SelectivePlace.TowerLevel(level).Of(PickTowerLinkedProperties.Elevation);
+
+        private static PropertyId Width(int front) => SelectivePlace.DynamicFront(front - 1).Of(PickTowerLinkedProperties.OwnWidth);
+
+        private static PropertyId Pallets(int front, int level, PickTowerSide side = PickTowerSide.A)
+            => SelectivePlace.TowerCell(front, level, (int)side).Of(PickTowerLinkedProperties.Pallets);
+
+        private static PropertyId Through(int front, int level) => SelectivePlace.TowerBed(front, level).Of(PickTowerLinkedProperties.ThroughPallets);
+
+        // ------------------------------------------------------------------ the fields
+
+        [Fact]
+        public void TheCatalogueHasTheFieldsOfThePage()
+        {
+            var rows = PickTowerLinkedProperties.Catalogue;
+            Assert.Equal(new[]
+            {
+                "picktower.fronts", "picktower.frontWidth", "picktower.palletFront", "picktower.palletDepth", "picktower.palletHeight", "picktower.drawPallets",
+                "picktower.headerType", "picktower.headersA", "picktower.headersB", "picktower.headerDepth", "picktower.separatorDepth", "picktower.height",
+                "picktower.hasTunnel", "picktower.tunnelWidth", "picktower.tunnelClear", "picktower.tunnelBeam", "picktower.crossTunnelBeam", "picktower.upperHeaderDepth",
+                "picktower.level.elevation", "picktower.front.width", "picktower.cell.pallets", "picktower.through.pallets",
+            }, rows.Select(row => row.PropertyId.Value)); // FROZEN: they are the tokens the links are stored under
+            Assert.All(rows, row => Assert.Equal(row.Text.Title, SelectiveLinkedPropertyLabels.Title(row.PropertyId)));
+            Assert.Equal(rows.Count, rows.Select(row => row.Text.Order).Distinct().Count());
+            Assert.True(rows.Min(row => row.Text.Order) > SystemTemplateLinkedProperties.Catalogue.Max(row => row.Text.Order));
+
+            // The tokens of a place, and how the texts name it.
+            Assert.Equal(("picktower.level.elevation@2", "Elevación del nivel 2"), Named(Elevation(2)));
+            Assert.Equal(("picktower.front.width@3", "Largo de larguero de F3"), Named(Width(3)));
+            Assert.Equal(("picktower.cell.pallets@1.1.2", "Tarimas de fondo de F1 · piso del lado B"), Named(Pallets(1, 0, PickTowerSide.B)));
+            Assert.Equal(("picktower.through.pallets@1.4", "Tarimas de la cama corrida de F1 · N3"), Named(Through(1, 3)));
+            static (string, string) Named(PropertyId property)
+            {
+                Assert.True(PickTowerLinkedProperties.TryGet(property, out var row));
+                Assert.Equal(property, row.PropertyId);
+                return (property.Value, row.Text.Title);
+            }
+
+            // Only the canonical form: a tower has two sides, and a field of the tower has no place.
+            Assert.False(PickTowerLinkedProperties.TryGet(PropertyId.Parse("picktower.cell.pallets@1.1.3"), out _));
+            Assert.False(PickTowerLinkedProperties.TryGet(PropertyId.Parse("picktower.cell.pallets@1.1"), out _));
+            Assert.False(PickTowerLinkedProperties.TryGet(PropertyId.Parse("picktower.height@1"), out _));
+            Assert.False(PickTowerLinkedProperties.TryGet(PickTowerLinkedProperties.Elevation, out _));
+        }
+
+        public static IEnumerable<object[]> Fields()
+        {
+            var cases = new (PropertyId Property, ProjectVariablesDocument Register, Func<PickTowerRack, object> Read, object Given)[]
+            {
+                (PickTowerLinkedProperties.Fronts, Numbers(40), rack => rack.Fronts.Count, 40),
+                (PickTowerLinkedProperties.FrontWidth, Lengths(51.5), rack => rack.FrontWidth, 51.5),
+                (PickTowerLinkedProperties.PalletFront, Lengths(41), rack => rack.PalletFront, 41.0),
+                (PickTowerLinkedProperties.PalletDepth, Lengths(37), rack => rack.PalletDepth, 37.0),
+                (PickTowerLinkedProperties.PalletHeight, Lengths(45), rack => rack.PalletHeight, 45.0),
+                (PickTowerLinkedProperties.DrawPallets, YesNo(false), rack => rack.DrawPallets, false),
+                (PickTowerLinkedProperties.HeaderType, Choice(VariableType.ChoiceHeaderType, "Formed"), rack => rack.Construction, FrameConstruction.Formed),
+                (PickTowerLinkedProperties.HeadersA, Numbers(4), rack => rack.HeadersA, 4),
+                (PickTowerLinkedProperties.HeadersB, Numbers(5), rack => rack.HeadersB, 5),
+                (PickTowerLinkedProperties.HeaderDepth, Lengths(42), rack => rack.HeaderDepth, 42.0),
+                (PickTowerLinkedProperties.SeparatorDepth, Lengths(42), rack => rack.SeparatorDepth, 42.0),
+                (PickTowerLinkedProperties.Height, Lengths(400), rack => (rack.Height, rack.IsHeightCalculated), (400.0, false)),
+                (PickTowerLinkedProperties.HasTunnel, YesNo(false), rack => rack.HasTunnel, false),
+                (PickTowerLinkedProperties.TunnelWidth, Lengths(300), rack => (rack.TunnelWidth, Math.Round(PickTowerLayout.Of(rack).TunnelWidth, 6)), (300.0, 300.0)),
+                (PickTowerLinkedProperties.TunnelClear, Lengths(85), rack => rack.TunnelClear, 85.0),
+                (PickTowerLinkedProperties.TunnelBeam, Lengths(0), rack => rack.TunnelBeam, 0.0),
+                (PickTowerLinkedProperties.CrossTunnelBeam, Lengths(16), rack => rack.CrossTunnelBeam, 16.0),
+                (PickTowerLinkedProperties.UpperHeaderDepth, Lengths(44), rack => rack.UpperHeaderDepth, 44.0),
+                (Elevation(3), Lengths(300), rack => rack.Levels[2], 300.0),
+                (Width(2), Lengths(96), rack => rack.Fronts[1].Width, 96.0),
+                (Pallets(1, 1), Numbers(4), rack => rack.Fronts[0].At(1).A.Pallets, 4),
+                (Through(1, 3), Numbers(7), rack => rack.Fronts[0].At(3).Through.Pallets, 7),
+            };
+            Assert.Equal(PickTowerLinkedProperties.All, cases.Select(item => SelectivePlace.BaseOf(item.Property)));
+            return cases.Select(item => new object[] { item.Property.Value, item.Register, item.Read, item.Given });
+        }
+
+        [Fact]
+        public void EveryFieldTakesWhatItsVariableGivesAndKeepsItInTheDrawing()
+        {
+            foreach (var item in Fields())
+            {
+                var (property, register, read, given) = (PropertyId.Parse((string)item[0]), (ProjectVariablesDocument)item[1], (Func<PickTowerRack, object>)item[2], item[3]);
+
+                // The link is stored beside the number of before, and on reading the drawing the field takes what the variable gives now. Without the
+                // tunnel the tower is less deep, so there its beds carry fewer pallets.
+                PickTowerDraftEditor Start()
+                {
+                    var start = Draft();
+                    if (property == PickTowerLinkedProperties.HasTunnel)
+                        foreach (var (level, pallets) in new[] { (1, 2), (2, 2), (3, 10) })
+                            Assert.Null(start.Change(rack => PickTowerEditing.WithPallets(rack,
+                                from front in Enumerable.Range(1, rack.Fronts.Count) from side in new[] { PickTowerSide.A, PickTowerSide.B } select new PickTowerCellKey(front, level, side), pallets)));
+                    return start;
+                }
+
+                var draft = Start();
+                var before = read(draft.Rack);
+                var now = draft.ValueOf(property).GetValueOrDefault();
+                Link(draft, X, property == PickTowerLinkedProperties.Height ? draft.Rack.Height : now == 0.0 && property != PickTowerLinkedProperties.TunnelBeam ? 48.0 : now, property);
+                var stored = RoundTrip(draft.Rack);
+                Assert.Equal(new[] { property.Value }, stored.ValueLinks.Keys);
+
+                var result = Resolve(stored, register);
+                Assert.True(result.IsSuccess, property.Value + ": " + result.Error);
+                Assert.Equal(new[] { property }, result.Moved);
+                Assert.Equal(given, read(result.Design));
+                Assert.Equal(stored.ValueLinks, result.Design.ValueLinks);
+                Assert.NotEqual(given, before);
+                Assert.NotEqual(given, read(stored)); // what was read is not touched
+                Assert.Equal("V", result.Variables[property]);
+
+                // And on the draft, the same.
+                var other = Start();
+                Link(other, X, result.Design is { } design && PickTowerLinkedProperties.TryGet(property, out var row) ? row.Read(design) : 0.0, property);
+                Assert.Equal(given, read(other.Rack));
+            }
+        }
+
+        [Fact]
+        public void TheHeightFollowsWhatAVariableChangesAndOneOfItsOwnIsWritten()
+        {
+            // A level moved by a variable moves the calculated height.
+            var draft = Draft();
+            Assert.True(draft.Rack.IsHeightCalculated);
+            var before = draft.Rack.Height;
+            Link(draft, X, 320, Elevation(3));
+            Assert.True(draft.Rack.Height > before);
+            Assert.Equal(PickTowerHeights.Calculated(draft.Rack), draft.Rack.Height);
+
+            // A variable in the height is a height by hand; empty again, and the levels give it.
+            Link(draft, N, 400, PickTowerLinkedProperties.Height);
+            Assert.Equal((400.0, false), (draft.Rack.Height, draft.Rack.IsHeightCalculated));
+            Assert.Null(draft.Change(PickTowerEditing.WithLevelAdded));
+            Assert.Equal(400.0, draft.Rack.Height);
+            Assert.Null(Write(draft, PickTowerLinkedProperties.Empty, PickTowerLinkedProperties.Height));
+            Assert.False(draft.IsLinked(PickTowerLinkedProperties.Height));
+            Assert.Equal((PickTowerHeights.Calculated(draft.Rack), true), (draft.Rack.Height, draft.Rack.IsHeightCalculated));
+        }
+
+        [Fact]
+        public void WhatTheTowerDoesNotTakeIsRefusedWithItsReasonAndTheDraftStays()
+        {
+            // What the window says when it is written in the field.
+            Assert.Contains("como máximo 200", TryLink(Draft(), X, 201, PickTowerLinkedProperties.Fronts));
+            Assert.Contains("como máximo 12", TryLink(Draft(), X, 13, PickTowerLinkedProperties.HeadersA));
+            Assert.Contains("como máximo 60", TryLink(Draft(), X, 61, Pallets(1, 1)));
+            Assert.Contains("entero", Write(Draft(), 1.5, PickTowerLinkedProperties.HeadersB));
+            Assert.Contains("mayor que cero", Write(Draft(), 0, PickTowerLinkedProperties.HeaderDepth));
+            Assert.Contains("«Tipo de cabecera»", TryLink(Draft(), X, ChoiceCodes.Of("OTRO"), PickTowerLinkedProperties.HeaderType));
+
+            // And on reading the drawing: nothing is opened or written.
+            string Given(PropertyId property, double now, ProjectVariablesDocument register)
+            {
+                var result = Resolve(Link(Draft(), X, now, property).Rack, register);
+                Assert.False(result.IsSuccess);
+                return result.Error;
+            }
+
+            Assert.Contains("mayor que cero", Given(PickTowerLinkedProperties.HeaderDepth, 40, Lengths(0)));
+            Assert.Contains("como máximo 200", Given(PickTowerLinkedProperties.Fronts, 40, Numbers(500)));
+            // What the page marks in red is not written by a variable either: here, a level below the one under it.
+            Assert.Contains("nivel", Given(Elevation(2), 190, Lengths(20)), StringComparison.OrdinalIgnoreCase);
+
+            // A field of a variable is not changed round it: the width of the tunnel, with a depth of «Avanzado» over it.
+            var draft = Link(Draft(), X, 300, PickTowerLinkedProperties.TunnelWidth);
+            var rack = draft.Rack;
+            var over = PickTowerLayout.Of(rack).Modules.First(module => module.Zone == PickTowerZone.Tunnel).Index;
+            var refused = draft.Change(old => PickTowerEditing.WithModuleDepth(old, over, 60, both: false));
+            Assert.Contains("Ancho del túnel: lo gobierna la variable de proyecto «V»", refused);
+            Assert.Same(rack, draft.Rack);
+            Assert.True(draft.IsLinked(PickTowerLinkedProperties.TunnelWidth));
+            Assert.Null(draft.Change(old => PickTowerEditing.WithUpperHeaderDepth(old, 50))); // its headers change inside the same width
+        }
+
+        [Fact]
+        public void TheLinksGoWithTheirElement()
+        {
+            var draft = Draft();
+            Link(draft, X, 115, Elevation(1));
+            Link(draft, X, 195, Elevation(2));
+            Link(draft, X, 290, Elevation(3));
+            Link(draft, N, 5, Pallets(1, 2, PickTowerSide.B));
+            Link(draft, N, 8, Through(1, 3));
+            Link(draft, N, 2, Pallets(1, 0));
+            Link(draft, X, 96, Width(2));
+            var last = draft.Rack.Fronts.Count;
+            Link(draft, X, 97, Width(last));
+
+            // The level of the middle leaves: its links with it, and those over it go down one.
+            Assert.Null(draft.RemoveLevel(2, rack => PickTowerEditing.WithLevelRemoved(rack, 2)));
+            Assert.Equal(new[] { 115.0, 290.0 }, draft.Rack.Levels);
+            Assert.Equal(
+                new[] { Elevation(1), Elevation(2), Through(1, 2), Pallets(1, 0), Width(2), Width(last) }.Select(id => id.Value).OrderBy(id => id, StringComparer.Ordinal),
+                draft.Rack.ValueLinks.Keys.OrderBy(id => id, StringComparer.Ordinal));
+            Assert.Equal((290.0, 8.0), (draft.ValueOf(Elevation(2)), draft.ValueOf(Through(1, 2))));
+            Assert.Equal(draft.LinkedElements.Count, draft.Rack.ValueLinks.Count);
+
+            // The last front leaves with its own; a cell that no longer carries a bed, too.
+            Assert.Null(draft.Change(rack => PickTowerEditing.WithFrontCount(rack, last - 1)));
+            Assert.Null(draft.ValueOf(Width(last)));
+            Assert.DoesNotContain(Width(last).Value, draft.Rack.ValueLinks.Keys);
+            Assert.Null(draft.ChangeLoad(new[] { new PickTowerCellKey(1, 0, PickTowerSide.A) }, PickTowerLoad.Nothing));
+            Assert.DoesNotContain(Pallets(1, 0).Value, draft.Rack.ValueLinks.Keys);
+            Assert.Equal(draft.Rack.ValueLinks, RoundTrip(draft.Rack).ValueLinks);
+        }
+
+        [Fact]
+        public void ABedWhosePalletsAVariableGivesKeepsThemWhenItsTypeChanges()
+        {
+            var key = new PickTowerCellKey(1, 1, PickTowerSide.A);
+            var draft = Link(Draft(), X, 2, Pallets(1, 1));
+            var load = PickTowerEditing.LoadOf(draft.Rack, key) == PickTowerLoad.PushBack ? PickTowerLoad.Dynamic : PickTowerLoad.PushBack;
+            Assert.Null(draft.ChangeLoad(new[] { key }, load));
+            Assert.Equal((load, 2, true), (PickTowerEditing.LoadOf(draft.Rack, key), PickTowerEditing.PalletsOf(draft.Rack, key), draft.IsLinked(Pallets(1, 1))));
+
+            // Without a variable it takes the ones that fit.
+            var free = Draft(Draft().Rack with { });
+            Assert.Null(Write(free, 2, Pallets(1, 1)));
+            Assert.Null(free.ChangeLoad(new[] { key }, load));
+            Assert.Equal(PickTowerEditing.Fitting(free.Rack, PickTowerLayout.Of(free.Rack), key, load), PickTowerEditing.PalletsOf(free.Rack, key));
+        }
+
+        [Fact]
+        public void ATowerWithNoLinksIsWrittenAsBeforeAndOneWithThemIsForTheVersionsThatKnowThem()
+        {
+            var plain = Json(Tower());
+            Assert.DoesNotContain("PropertyValues", plain);
+            Assert.DoesNotContain("CabeceraTemplate", plain);
+            Assert.Same(PickTowerRack.NoLinks, RoundTrip(Tower()).ValueLinks);
+            Assert.Throws<NotSupportedException>(() => PickTowerRack.NoLinks.Add("picktower.height", "{}"));
+
+            var linked = Link(Draft(), X, 50, PickTowerLinkedProperties.FrontWidth).Rack;
+            Assert.Contains("PropertyValues", Json(linked));
+            Assert.Equal(LinkedSystemSchema.Major, SchemaVersionPolicy.MajorOf(PickTowerDesign.Read(Json(linked)).SourceDocument.SchemaVersion));
+            Assert.NotEqual(LinkedSystemSchema.Major, SchemaVersionPolicy.MajorOf(PickTowerDesign.Read(plain).SourceDocument.SchemaVersion));
+
+            // A link this version cannot read is never dropped.
+            var strange = linked with { ValueLinks = new Dictionary<string, string>(linked.ValueLinks) { ["picktower.otraCosa"] = linked.ValueLinks["picktower.frontWidth"] } };
+            var draft = Draft(strange);
+            Assert.Null(draft.Change(rack => rack with { PalletFront = 41 }));
+            Assert.Contains("picktower.otraCosa", draft.Rack.ValueLinks.Keys);
+            Assert.False(Resolve(strange, Lengths(50)).IsSuccess);
+        }
+
+        // ------------------------------------------------------------------ inside the drawing
+
+        private static ProjectVariableScanEntry View(string json, string rack = RackA, string name = "Torre A", string view = "cara", int section = 0)
+            => ProjectVariableScanProjection.Project(rack.Substring(0, 4) + "-" + view + section,
+                new RackEmbedDocument { Kind = RackEmbedDocument.KindPickTower, Id = rack, Name = name, View = view, Section = section, Design = json }, 1);
+
+        private static ProjectVariablesBatchResult Plan(ProjectVariablesDocument register, IReadOnlyList<ProjectVariableScanEntry> entries, IReadOnlyList<string> repairs,
+            params ProjectVariableDraftRow[] rows)
+            => ProjectVariablesBatch.Plan(ProjectVariablesReadResult.Readable(register), entries,
+                new ProjectVariablesBatchRequest(rows, repairs ?? Array.Empty<string>()), SelectiveLinkedContext.Of(PickTowerTestKit.Catalog));
+
+        private static string Errors(ProjectVariablesBatchResult result) => string.Join(" | ", result.Errors.Select(error => error.Text));
+
+        private static PickTowerRack Linked(double value = 50) => Link(Draft(), X, value, PickTowerLinkedProperties.FrontWidth).Rack;
+
+        [Fact]
+        public void ChangingAValueRedrawsOnlyTheTowersThatReadIt()
+        {
+            var plain = View(Json(Tower()), RackB, "Torre B");
+            Assert.True(plain.HoldsItsLinks);
+            Assert.Null(plain.LinkedDesign);
+
+            // Two views of the tower are one rack.
+            var entries = new List<ProjectVariableScanEntry> { View(Json(Linked())), View(Json(Linked()), section: 1), plain };
+            var result = Plan(Lengths(50), entries, null, new ProjectVariableDraftRow(X, false, "V", "60"));
+            Assert.True(result.IsSuccess, Errors(result));
+            Assert.Equal(new[] { RackA }, result.RedrawnRackIds);
+            var rack = Assert.Single(result.Plan.LinkedMutations);
+            Assert.Equal(("Torre A", 2), (rack.Name, rack.Destinations.Count));
+            Assert.Equal((50.0, 60.0), (rack.Before.PickTower.FrontWidth, rack.Output.PickTower.FrontWidth));
+            Assert.Equal(rack.Before.PickTower.ValueLinks, rack.Output.PickTower.ValueLinks);
+
+            RegistryCommitPreparation Commit(PickTowerRack now, double value = 50)
+                => RegistryCommit.Prepare(result.Plan, ProjectVariablesReadResult.Readable(Lengths(value)), new[] { View(Json(now)), View(Json(now), section: 1), plain }, PickTowerTestKit.Catalog);
+            Assert.True(Commit(Linked()).IsReady, Commit(Linked()).Error);
+            Assert.True(Commit(Linked() with { PalletFront = 41 }).IsBlocked);
+            Assert.True(Commit(Linked(), 51).IsBlocked);
+
+            // A value the tower does not take is not written, and it says which tower.
+            Assert.Contains("Torre A", Errors(Plan(Lengths(50), entries, null, new ProjectVariableDraftRow(X, false, "V", "0"))));
+        }
+
+        [Fact]
+        public void AnotherStructureIsSaidBeforeItIsWritten()
+        {
+            var rack = Link(Draft(), X, Tower().Fronts.Count, PickTowerLinkedProperties.Fronts).Rack;
+            var read = ProjectVariablesReadResult.Readable(Numbers(rack.Fronts.Count));
+            var plan = VariablesDoorRules.PlanWrite(read, new[] { View(Json(rack)) }, null,
+                new VariablesDoorWrite(1, new SessionId(7), VariablesDoorRules.RegistryFingerprint(read),
+                    new ProjectVariablesBatchRequest(new[] { new ProjectVariableDraftRow(X, false, "V", (rack.Fronts.Count + 2).ToString(), Type: VariableType.Number) }, Array.Empty<string>()),
+                    null, null),
+                SelectiveLinkedContext.Of(PickTowerTestKit.Catalog));
+            Assert.True(plan.CanWrite, plan.Reason);
+            Assert.Contains("pasa de " + rack.Fronts.Count + " frentes a " + (rack.Fronts.Count + 2), Assert.Single(plan.Notices).Text);
+        }
+
+        [Fact]
+        public void UnlinkingAllAndRepairingKeepTheNumberOfTheTower()
+        {
+            var entries = new[] { View(Json(Linked())) };
+            Assert.Contains("Torre A", Errors(Plan(Lengths(50), entries, null, new ProjectVariableDraftRow(X, false, "V", null, ProjectVariableDraftRemoval.Delete))));
+            var result = Plan(Lengths(50), entries, null, new ProjectVariableDraftRow(X, false, "V", null, ProjectVariableDraftRemoval.UnlinkAllAndDelete));
+            Assert.True(result.IsSuccess, Errors(result));
+            var rack = Assert.Single(result.Plan.LinkedMutations).Output.PickTower;
+            Assert.Equal((50.0, 0), (rack.FrontWidth, rack.ValueLinks.Count));
+
+            var register = G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(N, "W", 3.0)); // «V» is not in the drawing
+            var broken = Assert.Single(ProjectVariablesWorkspace.Build(ProjectVariablesReadResult.Readable(register), entries, SelectiveLinkedContext.Of(PickTowerTestKit.Catalog)).BrokenBindings);
+            Assert.Equal(("Torre A", "picktower.frontWidth", 50.0), (broken.RackName, broken.PropertyId, broken.StoredLiteral));
+            var repaired = Plan(register, entries, new[] { RackA });
+            Assert.True(repaired.IsSuccess, Errors(repaired));
+            Assert.Empty(Assert.Single(repaired.Plan.LinkedMutations).Output.PickTower.ValueLinks);
+        }
+
+        [Fact]
+        public void TheDoorKnowsTheLinksAndTheViewsThatDiffer()
+        {
+            var rack = Linked();
+            Assert.Null(RackDoorRules.PickTowerWriteRefusal(rack, ProjectVariablesReadResult.Readable(Lengths(50))));
+            Assert.Null(RackDoorRules.PickTowerWriteRefusal(Tower(), null));
+            Assert.Contains("largo de larguero", RackDoorRules.PickTowerWriteRefusal(rack, ProjectVariablesReadResult.Readable(Lengths(51))), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("no existe en este dibujo", RackDoorRules.PickTowerWriteRefusal(rack, ProjectVariablesReadResult.Absent()));
+
+            var missing = PickTowerEffectiveDesign.ResolveDocument(rack, null);
+            Assert.Equal((false, "picktower.frontWidth", X), (missing.IsSuccess, missing.FailedProperty, missing.FailedVariable));
+            Assert.Equal(51.0, PickTowerEffectiveDesign.ResolveDocument(rack, Lengths(51)).Design.FrontWidth);
+
+            static RackSiblingView Sibling(string id, string design, string rackId = RackA, string kind = RackEmbedDocument.KindPickTower) =>
+                new RackSiblingView(id, new RackEmbedDocument { Kind = kind, Id = rackId, Name = "Torre A", View = "cara", Section = 0, Design = design });
+            RackSiblingDesignsOutcome Compare(params RackSiblingView[] views) => RackSiblingDesigns.Compare(RackA, views).Outcome;
+            Assert.Equal(RackSiblingDesignsOutcome.Same, Compare(Sibling("1", Json(rack)), Sibling("2", Json(rack), RackA.ToUpperInvariant())));
+            Assert.Equal(RackSiblingDesignsOutcome.Divergent, Compare(Sibling("1", Json(rack)), Sibling("2", Json(Linked(51)))));
+            Assert.Equal(RackSiblingDesignsOutcome.Unverifiable, Compare(Sibling("1", Json(rack)), Sibling("2", "{}")));
+            Assert.Equal(RackSiblingDesignsOutcome.Unverifiable, Compare(Sibling("1", Json(rack)), Sibling("2", Json(rack), RackB)));
+            Assert.Equal(RackSiblingDesignsOutcome.Unverifiable, Compare(Sibling("1", Json(rack)), Sibling("2", Json(rack), kind: RackEmbedDocument.KindCama)));
+        }
+    }
+}

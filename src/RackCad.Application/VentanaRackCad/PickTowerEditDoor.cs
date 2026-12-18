@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Workspace;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
 
 namespace RackCad.Application.VentanaRackCad
@@ -16,6 +18,12 @@ namespace RackCad.Application.VentanaRackCad
     {
         public static PickTowerDesignRead Refused(long requestId, string rackId, string name, string reason) =>
             new PickTowerDesignRead(requestId, rackId, false, name, null, reason);
+
+        /// <summary>Lote 8 (I-74): the variables of the drawing, for the fields of the tower; null when the read did not bring them.</summary>
+        public ProjectVariablesReadResult Variables { get; init; }
+
+        /// <summary>Lote 8 (I-76): the cabecera templates of the drawing, for the list of the page; null when the read did not bring them.</summary>
+        public IReadOnlyList<DrawingCabeceraTemplate> Templates { get; init; }
     }
 
     /// <summary>I-79 (Lote 5, D-38): «Actualizar en el dibujo» of the page: the tower of the drawing to redraw and the one of the page (immutable).</summary>
@@ -49,6 +57,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>The cuts of the drawing that are now like another one there: the update erases no view the tower still has.</summary>
         public int RepeatedCuts { get; init; }
+
+        /// <summary>Lote 8 (I-76): the template the tower had in the drawing; the register keeps it if it lacks it, as with the one it has now.</summary>
+        public DrawingCabeceraTemplate TemplateBefore { get; init; }
 
         public static PickTowerUpdatePlan Refused(string reason) => new PickTowerUpdatePlan(false, reason, null, null, Array.Empty<PickTowerViewUpdate>());
 
@@ -138,13 +149,17 @@ namespace RackCad.Application.VentanaRackCad
         /// of the drawing stays the view it is (the cut of that front, the plan of that level) with the new tower, and one the new tower lacks
         /// is erased, as long as another one stays. The design keeps the unknown fields of the first level of the one it replaces.
         /// </summary>
-        public static PickTowerUpdatePlan PlanUpdate(PickTowerUpdateRequest request, IReadOnlyList<RackEmbedDocument> views)
+        public static PickTowerUpdatePlan PlanUpdate(PickTowerUpdateRequest request, IReadOnlyList<RackEmbedDocument> views) =>
+            PlanUpdate(request?.RackId, request?.Rack, views);
+
+        /// <summary>The same for a change of the variables of the drawing that moves the tower (I-74), which is no request of the page.</summary>
+        public static PickTowerUpdatePlan PlanUpdate(string rackId, PickTowerRack written, IReadOnlyList<RackEmbedDocument> views)
         {
-            if (request?.Rack == null || !PickTowerRules.IsValid(request.Rack)) return PickTowerUpdatePlan.Refused(NothingToWriteText);
-            var reason = Check(request.RackId, views, out var current, out var project);
+            if (written == null || !PickTowerRules.IsValid(written)) return PickTowerUpdatePlan.Refused(NothingToWriteText);
+            var reason = Check(rackId, views, out var current, out var project);
             if (reason != null) return PickTowerUpdatePlan.Refused(reason);
 
-            var rack = request.Rack with { Name = NameForUpdate(request.Rack.Name, current) };
+            var rack = written with { Name = NameForUpdate(written.Name, current) };
             var keys = views.Select(view => PickTowerViewWords.KeyOf(view.View, view.Section)!.Value).ToList();
             var updates = keys.Select((key, i) => new PickTowerViewUpdate(i, PickTowerViews.Has(rack, key) ? key : null)).ToList();
             if (updates.All(update => update.Erases)) return PickTowerUpdatePlan.Refused(NoSurvivorText);
@@ -159,6 +174,7 @@ namespace RackCad.Application.VentanaRackCad
                 MissingPlans = plans.Count == 0 ? 0 : Enumerable.Range(1, rack.LevelCount).Count(level => !plans.Contains(level)),
                 MissingCuts = cuts.Count == 0 ? 0 : groups.Count(fronts => !fronts.Any(cuts.Contains)),
                 RepeatedCuts = groups.Sum(fronts => Math.Max(0, fronts.Count(cuts.Contains) - 1)),
+                TemplateBefore = project.PickTower.CabeceraTemplate,
             };
         }
 

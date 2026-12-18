@@ -18,6 +18,7 @@ namespace RackCad.Application.ProjectVariables
                 .Concat<LinkedPropertyRow>(DynamicLinkedProperties.Catalogue).Concat(PushBackLinkedProperties.Catalogue)
                 .Concat(CantileverLinkedProperties.Catalogue).Concat(CamaLinkedProperties.Catalogue).Concat(CabeceraLinkedProperties.Catalogue)
                 .Concat(SystemTemplateLinkedProperties.Catalogue)
+                .Concat(PickTowerLinkedProperties.Catalogue)
                 .Where(row => row.Text != null).ToDictionary(row => row.PropertyId, row => row.Text);
 
         /// <summary>The order given to a property that is not in the table: after every known one.</summary>

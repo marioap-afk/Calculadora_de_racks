@@ -301,6 +301,7 @@ namespace RackCad.Plugin
                             : rack.Output.Cama != null ? PrepareCama(document, rack, prepared)
                             : rack.Output.Cabecera != null ? PrepareCabecera(document, rack, catalog, prepared)
                             : rack.Output.Dynamic != null ? PrepareDynamic(document, rack, catalog, prepared, erasing)
+                            : rack.Output.PickTower != null ? PreparePickTower(document, rack, catalog, prepared, erasing)
                             : PreparePushBack(document, rack, catalog, prepared, erasing, renaming);
                         if (refusal != null)
                         {

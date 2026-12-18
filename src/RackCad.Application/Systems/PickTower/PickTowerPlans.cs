@@ -9,6 +9,7 @@ using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.FlowBed;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
@@ -63,14 +64,21 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The headers of one line of posts, of the given height, as the Dinámico resolves them.</summary>
         internal DynamicRackSystem Frame(double height) => _frames.TryGetValue(height, out var known)
             ? known
-            : _frames[height] = Resolve(Design(height, false, DynamicRackDefaults.DefaultFirstLevelHeight, Rack.PalletDepth,
-                new[] { Front(1, Layout.Modules.Count, Rack.FrontWidth, true) }));
+            : _frames[height] = Resolve(WithHeaders(Design(height, false, DynamicRackDefaults.DefaultFirstLevelHeight, Rack.PalletDepth,
+                new[] { Front(1, Layout.Modules.Count, Rack.FrontWidth, true) }), height));
 
         /// <summary>Every line of posts of the tower, with the height given to all of its headers.</summary>
         private DynamicRackSystem Whole(double height) => _wholes.TryGetValue(height, out var known)
             ? known
-            : _wholes[height] = Resolve(Design(height, false, DynamicRackDefaults.DefaultFirstLevelHeight, Rack.PalletDepth,
-                Rack.Fronts.Select(front => Front(1, Layout.Modules.Count, Rack.WidthOf(front), true)).ToArray()));
+            : _wholes[height] = Resolve(WithHeaders(Design(height, false, DynamicRackDefaults.DefaultFirstLevelHeight, Rack.PalletDepth,
+                Rack.Fronts.Select(front => Front(1, Layout.Modules.Count, Rack.WidthOf(front), true)).ToArray()), height));
+
+        // The headers are the ones of the template of the tower, when it has one, at the height they have there.
+        private DynamicRackDesign WithHeaders(DynamicRackDesign design, double height)
+        {
+            design.CabeceraTemplate = PickTowerCabeceraTemplate.At(Rack, height);
+            return design;
+        }
 
         /// <summary>Where each line of posts is along the tower, line 0 first.</summary>
         public IReadOnlyList<double> Lines => _lines ??= DynamicFrontGeometry.Compute(Whole(Rack.Height), _catalog).PostPositions;
@@ -297,6 +305,7 @@ namespace RackCad.Application.Systems.PickTower
                 LoadLevels = 1,
                 FirstLevelHeight = elevation,
                 HeaderConstruction = Rack.Construction,
+                HeaderPostCatalogId = RackCabeceraTemplateChoice.PostOf(PickTowerCabeceraTemplate.Of(Rack), null),
                 PostPeralte = structural ? StructuralPostWidth : 0,
                 ManualHeaderHeightOverride = height,
                 DerivedPostReinforced = false,

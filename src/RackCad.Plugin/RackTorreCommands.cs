@@ -65,11 +65,16 @@ namespace RackCad.Plugin
                 {
                     answer = PickTowerDoorRules.Refused(request.RequestId, refusal);
                 }
+                else if (RackDoorRules.PickTowerWriteRefusal(request.Rack, RackSelectivoCommands.ReadProjectVariables(document), newRack: true) is { } stale)
+                {
+                    answer = PickTowerDoorRules.Refused(request.RequestId, stale) with { StaleDraft = true }; // Lote 8 (I-74): with «Volver a abrir»
+                }
                 else
                 {
                     // I-05: warn once if the drawing is not in inches. The tower is in inches and nothing converts it.
                     unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
                     outcome = PickTowerInsertService.Insert(document, request);
+                    if (outcome.Placed) DrawingTemplatesData.AdoptTemplates(document, request.Rack.CabeceraTemplate); // Lote 8 (I-76)
                     answer = null; // worded below, out of this try: what the insertion did is already decided
                 }
             }
@@ -133,7 +138,10 @@ namespace RackCad.Plugin
                 }
 
                 var views = RackCommandSupport.FindRackBlocks(document, pending.RackId);
-                door?.AnswerPickTowerRead(PickTowerEditRules.AnswerForOpen(pending.RequestId, pending.RackId, views.Select(view => view.Embed).ToList()));
+                var answer = PickTowerEditRules.AnswerForOpen(pending.RequestId, pending.RackId, views.Select(view => view.Embed).ToList());
+                if (answer.Opens) // Lote 8: the templates (I-76) and the variables (I-74) of the drawing
+                    answer = answer with { Templates = DrawingTemplatesData.Offered(document), Variables = RackSelectivoCommands.ReadProjectVariables(document) };
+                door?.AnswerPickTowerRead(answer);
             }
             catch (System.Exception ex)
             {
@@ -178,11 +186,16 @@ namespace RackCad.Plugin
                     {
                         answer = new PickTowerUpdated(request.RequestId, request.RackId, false, plan.Reason);
                     }
+                    else if (RackDoorRules.PickTowerWriteRefusal(plan.Rack, RackSelectivoCommands.ReadProjectVariables(document)) is { } stale)
+                    {
+                        answer = new PickTowerUpdated(request.RequestId, request.RackId, false, stale); // Lote 8 (I-74): its variables give now other values
+                    }
                     else
                     {
                         RackUnitsGuard.WarnIfNotInches(document); // I-05, as on insertion
                         var warning = PickTowerUpdateService.Apply(document, request.RackId, plan, views);
                         answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, plan, true, warning);
+                        DrawingTemplatesData.AdoptTemplates(document, plan.Rack.CabeceraTemplate, plan.TemplateBefore); // Lote 8 (I-76)
                     }
                 }
             }

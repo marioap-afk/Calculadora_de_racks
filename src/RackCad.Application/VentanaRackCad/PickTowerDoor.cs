@@ -21,7 +21,11 @@ namespace RackCad.Application.VentanaRackCad
     /// name the tower was saved with: the one of the page or the automatic «Torre N».
     /// </summary>
     public sealed record PickTowerInserted(long RequestId, bool Inserted, bool Failed, string Message, IReadOnlyList<string> BlockNames = null,
-        string Report = null, bool UnitsWarned = false, string RackName = null);
+        string Report = null, bool UnitsWarned = false, string RackName = null)
+    {
+        /// <summary>Lote 8 (I-74): nothing was inserted because the variables of the tower give now other values; «Volver a abrir» takes them.</summary>
+        public bool StaleDraft { get; init; }
+    }
 
     /// <summary>
     /// I-79 (Lote 1): the door of the page «Torre de picking», with the rules of the other doors of the window (the door of «Perfil

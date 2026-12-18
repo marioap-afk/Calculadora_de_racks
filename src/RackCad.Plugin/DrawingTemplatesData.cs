@@ -172,7 +172,7 @@ namespace RackCad.Plugin
                     if (envelope.DirectReferenceCount == 0) continue;
                     if (embed == null || string.IsNullOrEmpty(embed.Id)) continue;
                     var rack = new TemplateRackSource(embed.Id, embed.Name, embed.Design, embed.Kind);
-                    if (rack.RackKind == null) continue; // I-76: a Selectivo, a Dinámico or a Push Back
+                    if (rack.RackKind == null) continue; // I-76: a Selectivo, a Dinámico, a Push Back or a picking tower
                     if (seen.Add(embed.Id)) racks.Add(rack);
                 }
 

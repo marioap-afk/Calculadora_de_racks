@@ -235,6 +235,10 @@ namespace RackCad.Application.ProjectVariables
         public static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForCabecera(Persistence.ProjectVariablesReadResult read, out string error)
             => ForRows(CabeceraLinkedProperties.Catalogue, read, out error);
 
+        /// <summary>The same for a picking tower (I-79 Lote 8).</summary>
+        public static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForPickTower(Persistence.ProjectVariablesReadResult read, out string error)
+            => ForRows(PickTowerLinkedProperties.Catalogue, read, out error);
+
         /// <summary>The same for a frente or level template of the drawing (I-74 Lote 21).</summary>
         public static IReadOnlyDictionary<PropertyId, LinkedPropertyOptionsResult> ForSystemTemplate(Persistence.ProjectVariablesReadResult read, out string error)
             => ForRows(SystemTemplateLinkedProperties.Catalogue, read, out error);

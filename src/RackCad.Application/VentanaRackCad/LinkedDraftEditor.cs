@@ -278,6 +278,18 @@ namespace RackCad.Application.VentanaRackCad
             foreach (var pair in _unreadLinks) design.Links[pair.Key] = pair.Value;
         }
 
+        // The elements of the rack have other places now (a level of a tower that left from the middle): each link goes with its element, and null
+        // is the one that left.
+        private protected void MoveLinks(Func<PropertyId, PropertyId?> place)
+        {
+            var links = _links.ToList();
+            _links.Clear();
+            foreach (var (element, link) in links)
+            {
+                if (place(element) is { } now) _links[now] = link;
+            }
+        }
+
         // The draft keeps the links the composed design has: those of an element that left went with it.
         private protected void KeepLinksOf(LinkedRackDesign design)
         {

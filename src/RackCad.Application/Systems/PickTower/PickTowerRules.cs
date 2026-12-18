@@ -94,6 +94,8 @@ namespace RackCad.Application.Systems.PickTower
         private static void CheckMeasures(PickTowerRack rack, List<PickTowerIssue> issues)
         {
             if (!Enum.IsDefined(typeof(FrameConstruction), rack.Construction)) issues.Add(Error("Cabeceras: el tipo no existe."));
+            else if (PickTowerCabeceraTemplate.Of(rack) is { } template && template.Cabecera.Construction != rack.Construction)
+                issues.Add(Error("Cabeceras: la plantilla «" + template.Name + "» es de otro tipo. Elige otra, o «Calculadas»."));
             Positive(rack.Height, "Altura", issues);
             if (rack.Height > 0 && rack.Height < MinHeaderHeight - Tolerance) issues.Add(Error("Altura: como mínimo " + PickTowerNumbers.Inches(MinHeaderHeight) + "."));
             Headers(rack.HeadersA, "A", issues);
@@ -157,7 +159,9 @@ namespace RackCad.Application.Systems.PickTower
                                      + PickTowerNumbers.Inches(levels[i - 1]) + ").", i + 1));
                 else if (levels[i] >= rack.Height - Tolerance)
                     issues.Add(Error(name + ": su elevación (" + PickTowerNumbers.Inches(levels[i]) + ") llega arriba de las cabeceras ("
-                                     + PickTowerNumbers.Inches(rack.Height) + "). Súbelas, o borra su altura para que se calcule.", i + 1));
+                                     + PickTowerNumbers.Inches(rack.Height) + "). "
+                                     + (PickTowerHeights.FixedBy(rack) is { } template ? "Elige una plantilla más alta que «" + template.Name + "», o «Calculadas»."
+                                         : "Súbelas, o borra su altura para que se calcule."), i + 1));
             }
         }
 

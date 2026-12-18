@@ -8,6 +8,7 @@ using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -70,8 +71,36 @@ namespace RackCad.Tests
             DrawPallets = false,
         };
 
+        /// <summary><see cref="Full"/> with what a tower has only sometimes (Lote 8): a cabecera template of the drawing and a field of a variable.</summary>
+        internal static PickTowerRack Everything()
+        {
+            var rack = Full() with { CabeceraTemplate = Template(FrameConstruction.Formed, eachPostHeight: true) };
+            var draft = new PickTowerDraftEditor(rack);
+            Assert.True(VariableId.TryParse(G8ContractTestSupport.IdA, out var variable));
+            Assert.Null(draft.Run(() => draft.SetSource(new[] { PickTowerLinkedProperties.FrontWidth }, LinkedPropertyEditState.Reference(1.0, variable), 50, "V")));
+            return draft.Rack;
+        }
+
+        /// <summary>A cabecera template of the drawing, 240" tall.</summary>
+        internal static DrawingCabeceraTemplate Template(FrameConstruction construction, bool eachPostHeight, double height = 240, string id = "T-1", string name = "Cabecera A")
+            => new DrawingCabeceraTemplate
+            {
+                Id = id,
+                Name = name,
+                EachPostHeight = eachPostHeight,
+                Cabecera = construction == FrameConstruction.Formed ? SelectiveTemplateFixtures.Recipe(height) : SelectiveTemplateFixtures.Structural(height),
+            };
+
         internal static void AssertSame(PickTowerRack expected, PickTowerRack actual)
         {
+            Assert.Equal(expected.ValueLinks, actual.ValueLinks);
+            Assert.Equal(expected.CabeceraTemplate == null, actual.CabeceraTemplate == null);
+            if (expected.CabeceraTemplate != null)
+            {
+                Assert.Equal((expected.CabeceraTemplate.Id, expected.CabeceraTemplate.Name), (actual.CabeceraTemplate.Id, actual.CabeceraTemplate.Name));
+                Assert.True(DrawingCabeceraTemplates.SameVersion(expected.CabeceraTemplate, actual.CabeceraTemplate));
+            }
+
             // The lists first, by value; then the rest of the record, every property of it.
             Assert.Equal(expected.ModuleDepths, actual.ModuleDepths);
             Assert.Equal(expected.Levels, actual.Levels);
@@ -80,6 +109,7 @@ namespace RackCad.Tests
             Assert.Equal(expected, actual with
             {
                 ModuleDepths = expected.ModuleDepths, Levels = expected.Levels, Fronts = expected.Fronts, CrossTunnels = expected.CrossTunnels,
+                ValueLinks = expected.ValueLinks, CabeceraTemplate = expected.CabeceraTemplate,
             });
         }
     }
@@ -116,7 +146,7 @@ namespace RackCad.Tests
         [Fact]
         public void TheTowerGoesThereAndBackWithEveryField()
         {
-            foreach (var rack in new[] { Full(), PickTowerExample.Create() })
+            foreach (var rack in new[] { Full(), PickTowerExample.Create(), PickTowerTestKit.Everything() })
             {
                 Assert.DoesNotContain(PickTowerRules.Check(rack), issue => issue.IsError);
                 var json = PickTowerDesign.JsonOf(rack);
@@ -153,7 +183,8 @@ namespace RackCad.Tests
             static string[] Settable(Type type) => type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(property => property.SetMethod != null).Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
-            Assert.Equal(Settable(typeof(PickTowerRack)).Concat(new[] { "ExtensionData", "SchemaVersion" }).OrderBy(n => n, StringComparer.Ordinal),
+            // The links have on disk the name they have in every system.
+            Assert.Equal(Settable(typeof(PickTowerRack)).Select(name => name == "ValueLinks" ? "PropertyValues" : name).Concat(new[] { "ExtensionData", "SchemaVersion" }).OrderBy(n => n, StringComparer.Ordinal),
                 Settable(typeof(PickTowerDocument)));
             Assert.Equal(Settable(typeof(PickTowerModuleDepth)), Settable(typeof(PickTowerModuleDepthDocument)));
             Assert.Equal(Settable(typeof(PickTowerCrossTunnel)), Settable(typeof(PickTowerCrossTunnelDocument)));
@@ -162,10 +193,10 @@ namespace RackCad.Tests
             Assert.Equal(Settable(typeof(PickTowerBed)), Settable(typeof(PickTowerBedDocument)));
             Assert.Equal(Settable(typeof(PickTowerThroughBed)), Settable(typeof(PickTowerThroughDocument)));
 
-            // Full() has every field of its own: none is the default, so the round trip above proves each one.
+            // It has every field of its own: none is the default, so the round trip above proves each one.
             var blank = new PickTowerRack();
             foreach (var property in typeof(PickTowerRack).GetProperties().Where(property => property.SetMethod != null))
-                Assert.NotEqual(property.GetValue(blank), property.GetValue(Full()));
+                Assert.NotEqual(property.GetValue(blank), property.GetValue(PickTowerTestKit.Everything()));
         }
 
         [Fact]
@@ -179,6 +210,7 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "SchemaVersion", "Name", "Construction", "Height", "IsHeightCalculated", "HeadersA", "HeadersB", "HeaderDepth", "SeparatorDepth", "HasTunnel",
                 "TunnelWidth", "TunnelClear", "TunnelBeam", "CrossTunnelBeam", "UpperHeaderDepth", "ModuleDepths", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth", "Levels", "Fronts",
                 "CrossTunnels", "DrawPallets" }, Keys(tower));
+            Assert.Equal(new[] { "CabeceraTemplate", "PropertyValues" }, Keys(Wrapper(PickTowerDesign.JsonOf(PickTowerTestKit.Everything()))["PickTower"]!).Except(Keys(tower)));
             Assert.Equal("2.0", (string)tower["SchemaVersion"]!);
             Assert.Equal("Formed", (string)tower["Construction"]!);
             Assert.Equal(new[] { "Index", "Depth" }, Keys(tower["ModuleDepths"]![0]!));

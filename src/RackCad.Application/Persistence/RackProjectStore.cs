@@ -86,7 +86,7 @@ namespace RackCad.Application.Persistence
             document.SchemaVersion = LinkedSystemSchema.ResolveWrapperWriteVersion(
                 project.SourceDocument?.SchemaVersion, CarriesStructuralCabeceras(document),
                 document.DynamicSystem?.CarriesLinks() == true || document.PushBack?.CarriesLinks() == true || document.Cantilever?.CarriesLinks() == true
-                || (document.Header ?? document.StructuralHeader)?.CarriesLinks() == true);
+                || document.PickTower?.CarriesLinks() == true || (document.Header ?? document.StructuralHeader)?.CarriesLinks() == true);
             return document;
         }
 

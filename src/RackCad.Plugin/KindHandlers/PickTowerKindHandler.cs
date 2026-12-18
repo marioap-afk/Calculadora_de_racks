@@ -28,12 +28,18 @@ namespace RackCad.Plugin.KindHandlers
             RackCadWindowShortcuts.Open(document, new RackCadShortcutAsk(RackCadShortcutTarget.PickTowerRack, embed?.Id, null));
         }
 
-        /// <summary>The BOM of the structure and the beds of the tower; a design that cannot be read, or a tower the rules refuse, is an unreadable payload.</summary>
+        /// <summary>
+        /// The BOM of the structure and the beds of the tower, with what its variables give now (I-74, Lote 8): a link that gives nothing stops it with
+        /// the field and the reason, as in every system. A design that cannot be read, or a tower the rules refuse, is an unreadable payload.
+        /// </summary>
         public BomBuildResult BuildBom(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
         {
             try
             {
-                return BomBuildResult.Success(PickTowerBom.Build(PickTowerDesign.Read(embed?.Design).PickTower, catalog));
+                var resolution = PickTowerEffectiveDesign.ResolveDocument(PickTowerDesign.Read(embed?.Design).PickTower, projectVariables);
+                return resolution.IsSuccess
+                    ? BomBuildResult.Success(PickTowerBom.Build(resolution.Design, catalog))
+                    : BomBuildResult.BrokenProjectVariableReference(embed?.Id, embed?.Name, resolution.FailedProperty, resolution.FailedVariable, resolution.Error);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {

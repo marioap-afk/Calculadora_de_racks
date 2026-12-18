@@ -143,7 +143,10 @@ namespace RackCad.Tests
             InOrder(read, "RackCadRackDoorPort.TakePendingPickTowerRead()", "if (pending == null)", "PickTowerEditRules.NoReadText",
                 "pending.Document != RackCadRackDoorPort.KeyOf(document)", "PickTowerEditRules.OtherDrawingText",
                 "RackCommandSupport.FindRackBlocks(document, pending.RackId);",
-                "door?.AnswerPickTowerRead(PickTowerEditRules.AnswerForOpen(pending.RequestId, pending.RackId, views.Select(view => view.Embed).ToList()));",
+                "var answer = PickTowerEditRules.AnswerForOpen(pending.RequestId, pending.RackId, views.Select(view => view.Embed).ToList());",
+                // Lote 8: with the templates and the variables of the drawing.
+                "if (answer.Opens)", "Templates = DrawingTemplatesData.Offered(document), Variables = RackSelectivoCommands.ReadProjectVariables(document)",
+                "door?.AnswerPickTowerRead(answer);",
                 "catch (System.Exception ex)", "door?.AnswerPickTowerRead(PickTowerDesignRead.Refused(pending.RequestId, pending.RackId, null, ex.Message));");
             Assert.DoesNotMatch(new Regex(@"Started\(|WarnIfNotInches|PickTowerUpdateService|RackBlockData\.Write"), read);
         }
@@ -160,8 +163,11 @@ namespace RackCad.Tests
                 "RackCommandSupport.FindRackBlocks(document, request.RackId);",
                 "var plan = PickTowerEditRules.PlanUpdate(request, views.Select(view => view.Embed).ToList());",
                 "if (!plan.CanWrite)", "new PickTowerUpdated(request.RequestId, request.RackId, false, plan.Reason);",
+                // Lote 8 (I-74): only with what its variables give now, and (I-76) its template, and the one it had, stay in the drawing.
+                "RackDoorRules.PickTowerWriteRefusal(plan.Rack, RackSelectivoCommands.ReadProjectVariables(document)) is { } stale", "false, stale);",
                 "RackUnitsGuard.WarnIfNotInches(document);", "var warning = PickTowerUpdateService.Apply(document, request.RackId, plan, views);",
                 "answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, plan, true, warning);",
+                "DrawingTemplatesData.AdoptTemplates(document, plan.Rack.CabeceraTemplate, plan.TemplateBefore);",
                 // Review of Lote 5: the failure is said once (the answer); the log keeps the exception; a locked layer in Spanish.
                 "catch (System.Exception ex)", "RackLog.Exception(\"RackTorreCommands.UpdatePickTower\", ex);",
                 "autocad.ErrorStatus == ErrorStatus.OnLockedLayer", "PickTowerEditRules.LockedLayerText",
@@ -175,14 +181,16 @@ namespace RackCad.Tests
             InOrder(apply, "document.LockDocument()",
                 "PickTowerMaterializer.EnsureBlocks(document.Database, views.Values);", "using (RackUpdateAllScope.ReusePieces())", "StartTransaction()", "foreach (var update in plan.Views)", "var (blockId, embed) = blocks[update.Index];", "if (update.Erases)",
                 "stale.UnionWith(PickTowerMaterializer.EraseView(transaction, blockId));", "continue;",
-                "PickTowerMaterializer.RedefineBlock(document.Database, transaction, blockId, views[update.Key.Value], out var old)", "stale.UnionWith(old);",
-                // The envelope composed over the one the view had: its custom properties and unknown fields stay.
-                "RackBlockData.Write(transaction, blockId, PickTowerDesign.PayloadOf(plan.DesignJson, rackId, plan.Name, update.Key.Value, embed));",
+                "WriteView(document.Database, transaction, rackId, plan, update, blockId, embed, views, out var old)", "stale.UnionWith(old);",
                 "transaction.Commit();",
                 // The nested blocks nobody uses any more go after the commit, so the drawing does not grow with each update.
                 "SystemBlockWriter.PurgeAfterCommit(document.Database, stale);", "var missing = PickTowerMaterializer.MissingText(catalog, outcomes);",
                 "SystemBlockWriter.ApplyRegen(document, regen: true);", "return missing;", "catch (System.Exception ex)",
                 "return \"AutoCAD no regeneró el dibujo (\" + ex.Message + \"): usa REGEN para verla.\"");
+            InOrder(WorkspaceHostSource.BodyOf(service, @"internal static LateralHeaderDrawOutcome WriteView\("),
+                "PickTowerMaterializer.RedefineBlock(database, transaction, blockId, views[update.Key.Value], out stale);",
+                // The envelope composed over the one the view had: its custom properties and unknown fields stay.
+                "RackBlockData.Write(transaction, blockId, PickTowerDesign.PayloadOf(plan.DesignJson, rackId, plan.Name, update.Key.Value, embed));");
             Assert.Equal(1, WorkspaceHostSource.Count(apply, @"StartTransaction\("));
             Assert.Equal(1, WorkspaceHostSource.Count(apply, @"\.Commit\("));
             Assert.DoesNotMatch(new Regex(@"GetPoint|Guid\.NewGuid|CreateBlock|InsertReference|RackNewRackName"), service);
@@ -224,7 +232,32 @@ namespace RackCad.Tests
             var handler = WorkspaceHostSource.Code("src/RackCad.Plugin/KindHandlers/PickTowerKindHandler.cs");
             var bom = WorkspaceHostSource.BodyOf(handler,
                 @"public BomBuildResult BuildBom\(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables\)");
-            Assert.Contains("BomBuildResult.Success(PickTowerBom.Build(PickTowerDesign.Read(embed?.Design).PickTower, catalog));", bom);
+            // Lote 8 (I-74): the tower it counts is the one its variables give, and a link that gives nothing is never quoted with the number of before.
+            InOrder(bom, "PickTowerEffectiveDesign.ResolveDocument(PickTowerDesign.Read(embed?.Design).PickTower, projectVariables);", "resolution.IsSuccess",
+                "BomBuildResult.Success(PickTowerBom.Build(resolution.Design, catalog))", "BomBuildResult.BrokenProjectVariableReference(embed?.Id, embed?.Name");
+        }
+
+        [Fact]
+        public void AChangeOfVariablesAndActualizarTodoRedrawATowerInsideTheirOneTransaction()
+        {
+            // A change of the variables of the drawing: the pieces come in before the transaction of the plan, and each view is redrawn inside it.
+            var executor = WorkspaceHostSource.Code("src/RackCad.Plugin/ProjectVariableMutationExecutor.cs");
+            InOrder(executor, "rack.Output.PickTower != null ? PreparePickTower(document, rack, catalog, prepared, erasing)", ": PreparePushBack(");
+            var prepare = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/ProjectVariableMutationExecutor.PickTower.cs"), @"private static string PreparePickTower\(");
+            InOrder(prepare, "MutationDestinationBinding.Bind(rack.RackId, rack.Destinations, present);", "if (!binding.IsBound) return binding.Error;",
+                "PickTowerEditRules.PlanUpdate(rack.RackId, rack.Output.PickTower with { Name = rack.Name },", "if (!plan.CanWrite) return plan.Reason;",
+                "PickTowerUpdateService.Build(plan, catalog);", "PickTowerMaterializer.EnsureBlocks(document.Database, built.Values);",
+                "if (update.Erases)", "erasing.Add(blockId);", "prepared.Add(new PreparedDestination(", "PickTowerUpdateService.WriteView(database, transaction, rack.RackId, plan, update, blockId, embed, built");
+            Assert.DoesNotMatch(new Regex(@"StartTransaction|\.Commit\(|Regen"), prepare);
+
+            // «Actualizar todo»: checked before anything is written, and planned again over the views as they are when its turn comes.
+            var all = WorkspaceHostSource.Code("src/RackCad.Plugin/VentanaRackCad/RackCadUpdateAllCommands.cs");
+            var check = WorkspaceHostSource.BodyOf(all, @"public UpdateAllCheck Preflight\(UpdateAllItem item\)");
+            InOrder(check, "case UpdateAllSystem.PickTower:", "PickTowerEditRules.PlanUpdate(item.PickTower, EmbedsOf(blocks));", "PickTowerRefusal(plan) is { } stale");
+            var apply = WorkspaceHostSource.BodyOf(all, @"private UpdateAllApplied ApplyOne\(");
+            InOrder(apply, "case UpdateAllSystem.PickTower:", "RackCommandSupport.FindRackBlocks(_document, item.RackId);", "PickTowerEditRules.PlanUpdate(item.PickTower, EmbedsOf(now));",
+                "PickTowerRefusal(plan) is { } stale", "PickTowerUpdateService.Apply(_document, item.RackId, plan, now);", "DrawingTemplatesData.AdoptTemplates(_document, plan.Rack.CabeceraTemplate, plan.TemplateBefore);",
+                "return RackWritten(item.RackId, now.Count, plan.Redrawn, plan.Erased, null,");
         }
 
         [Fact]

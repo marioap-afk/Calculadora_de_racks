@@ -77,6 +77,17 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>I-74 Lote 21 (ADR-0066): a level of a frente or level template of the drawing, from below. It is of no rack.</summary>
         TemplateLevel,
+
+        // I-79 Lote 8 (ADR-0078): a picking tower has its fronts as a Dinámico; its levels are of the whole tower, and a cell has its two sides.
+
+        /// <summary>A level of a picking tower over the floor, from below.</summary>
+        TowerLevel,
+
+        /// <summary>What a side of a cell of a picking tower carries: a front, a level (0 is the floor) and a side (0 is A and 1 is B).</summary>
+        TowerCell,
+
+        /// <summary>The bed that crosses a picking tower: a front and a level.</summary>
+        TowerBed,
     }
 
     /// <summary>
@@ -142,6 +153,15 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The level <paramref name="level"/> of a frente or level template of the drawing (I-74 Lote 21).</summary>
         public static SelectivePlace TemplateLevel(int level) => new SelectivePlace(SelectivePlaceKind.TemplateLevel, level);
 
+        /// <summary>The level <paramref name="level"/> of a picking tower, 1 for the first one over the floor (I-79 Lote 8).</summary>
+        public static SelectivePlace TowerLevel(int level) => new SelectivePlace(SelectivePlaceKind.TowerLevel, level - 1);
+
+        /// <summary>A side of a cell of a picking tower: its front, 1 for the first one; its level, 0 for the floor; and its side, 0 for A (I-79 Lote 8).</summary>
+        public static SelectivePlace TowerCell(int front, int level, int side) => new SelectivePlace(SelectivePlaceKind.TowerCell, front - 1, level, side);
+
+        /// <summary>The bed that crosses a picking tower in a front and a level, numbered as <see cref="TowerCell"/> (I-79 Lote 8).</summary>
+        public static SelectivePlace TowerBed(int front, int level) => new SelectivePlace(SelectivePlaceKind.TowerBed, front - 1, level);
+
         /// <summary>True for the places that start with a side.</summary>
         internal static bool IsSided(SelectivePlaceKind kind)
             => kind is SelectivePlaceKind.Side or SelectivePlaceKind.SideFront or SelectivePlaceKind.SideCell or SelectivePlaceKind.SidePost;
@@ -177,7 +197,7 @@ namespace RackCad.Application.ProjectVariables
             }
 
             if (IsSided(kind) && read[0] > 1) return false; // a rack has two sides
-            if (kind == SelectivePlaceKind.ArmCell && read[2] > 1) return false; // and so has a column
+            if (kind is SelectivePlaceKind.ArmCell or SelectivePlaceKind.TowerCell && read[2] > 1) return false; // and so has a column, and a tower
 
             place = new SelectivePlace(kind, read[0], read[1], read[2]);
             return true;
@@ -201,8 +221,14 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.SidePost => "P" + N(B) + OfSide,
             SelectivePlaceKind.ArmCell => "E" + N(A) + " · N" + N(B) + (C == 0 ? " +Y" : " −Y"),
             SelectivePlaceKind.TemplateLevel => "N" + N(A),
+            SelectivePlaceKind.TowerLevel => "el nivel " + N(A),
+            SelectivePlaceKind.TowerCell => "F" + N(A) + " · " + TowerRow + (C == 0 ? " del lado A" : " del lado B"),
+            SelectivePlaceKind.TowerBed => "F" + N(A) + " · " + TowerRow,
             _ => "el fondo " + N(A),
         };
+
+        // The floor of a tower is its level 0.
+        private string TowerRow => B == 0 ? "piso" : "N" + B.ToString(CultureInfo.InvariantCulture);
 
         // Side A says nothing: it is the one a rack of one way has.
         private string OfSide => A == 0 ? string.Empty : " del lado B";
@@ -211,7 +237,7 @@ namespace RackCad.Application.ProjectVariables
         internal string After => Kind switch
         {
             SelectivePlaceKind.Separator => " entre " + Name,
-            SelectivePlaceKind.Fondo => " d" + Name,
+            SelectivePlaceKind.Fondo or SelectivePlaceKind.TowerLevel => " d" + Name,
             SelectivePlaceKind.Side => OfSide,
             _ => " de " + Name,
         };
@@ -230,7 +256,8 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>«24 celdas», «2 fondos»: how many elements of a kind a text counts instead of naming them.</summary>
         internal static string CountText(SelectivePlaceKind kind, int count) => N(count - 1) + " " + (kind switch
         {
-            SelectivePlaceKind.Cell or SelectivePlaceKind.DynamicCell or SelectivePlaceKind.SideCell => count == 1 ? "celda" : "celdas",
+            SelectivePlaceKind.Cell or SelectivePlaceKind.DynamicCell or SelectivePlaceKind.SideCell or SelectivePlaceKind.TowerCell or SelectivePlaceKind.TowerBed
+                => count == 1 ? "celda" : "celdas",
             SelectivePlaceKind.Front or SelectivePlaceKind.DynamicFront or SelectivePlaceKind.SideFront => count == 1 ? "frente" : "frentes",
             SelectivePlaceKind.Side => count == 1 ? "lado" : "lados",
             SelectivePlaceKind.Separator => count == 1 ? "separación" : "separaciones",
@@ -239,7 +266,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.Segment => count == 1 ? "tramo" : "tramos",
             SelectivePlaceKind.PostLevel => count == 1 ? "nivel de un poste" : "niveles de los postes",
             SelectivePlaceKind.ArmCell => count == 1 ? "brazo" : "brazos",
-            SelectivePlaceKind.TemplateLevel => count == 1 ? "nivel" : "niveles",
+            SelectivePlaceKind.TemplateLevel or SelectivePlaceKind.TowerLevel => count == 1 ? "nivel" : "niveles",
             _ => count == 1 ? "fondo" : "fondos",
         });
 
@@ -248,9 +275,10 @@ namespace RackCad.Application.ProjectVariables
         private static int CountOf(SelectivePlaceKind kind)
             => kind switch
             {
-                SelectivePlaceKind.Cell or SelectivePlaceKind.Segment or SelectivePlaceKind.SideCell or SelectivePlaceKind.ArmCell => 3,
+                SelectivePlaceKind.Cell or SelectivePlaceKind.Segment or SelectivePlaceKind.SideCell or SelectivePlaceKind.ArmCell
+                    or SelectivePlaceKind.TowerCell => 3,
                 SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell or SelectivePlaceKind.DynamicCell or SelectivePlaceKind.PostLevel
-                    or SelectivePlaceKind.SideFront or SelectivePlaceKind.SidePost => 2,
+                    or SelectivePlaceKind.SideFront or SelectivePlaceKind.SidePost or SelectivePlaceKind.TowerBed => 2,
                 _ => 1,
             };
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using RackCad.Domain.RackFrames;
 
 namespace RackCad.Domain.Systems.PickTower
@@ -95,6 +96,9 @@ namespace RackCad.Domain.Systems.PickTower
     {
         public const double DefaultFrontWidth = 48;
 
+        /// <summary>The links of a tower that has none; it cannot be written.</summary>
+        public static readonly IDictionary<string, string> NoLinks = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>());
+
         public string Name { get; init; } = string.Empty;
 
         /// <summary>The type of header of the whole tower: formed or structural. A rack has one (I-72).</summary>
@@ -108,6 +112,12 @@ namespace RackCad.Domain.Systems.PickTower
         /// from before it was calculated.
         /// </summary>
         public bool IsHeightCalculated { get; init; }
+
+        /// <summary>
+        /// The cabecera template of the drawing every header of the tower takes (I-76), each with its own depth; null for the calculated ones. It
+        /// is a copy of the tower and nobody changes it in place.
+        /// </summary>
+        public DrawingCabeceraTemplate CabeceraTemplate { get; init; }
 
         /// <summary>How many headers stand on the floor on each side.</summary>
         public int HeadersA { get; init; }
@@ -160,6 +170,12 @@ namespace RackCad.Domain.Systems.PickTower
 
         /// <summary>Whether the views draw the pallets (a visual reference; never in the BOM).</summary>
         public bool DrawPallets { get; init; } = true;
+
+        /// <summary>
+        /// The fields governed by a project variable, by the token of their property, as <c>DynamicRackDesign.ValueLinks</c> of a Dinámico. The
+        /// copies of a tower share it: whoever changes the links puts another one in its place and never writes in this one.
+        /// </summary>
+        public IDictionary<string, string> ValueLinks { get; init; } = NoLinks;
 
         /// <summary>The top of the beam of the central tunnel, from the floor, with its free height whole.</summary>
         public double TunnelTop => TunnelClear + TunnelBeam;

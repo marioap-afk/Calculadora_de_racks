@@ -8,6 +8,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
@@ -19,7 +20,8 @@ namespace RackCad.Application.VentanaRackCad
 {
     /// <summary>
     /// One rack of the drawing that can use a template: its id, the name of its envelope, its inner design as it is stored and its kind
-    /// (<see cref="RackEmbedDocument.KindSelective"/>, <see cref="RackEmbedDocument.KindDynamic"/> or <see cref="RackEmbedDocument.KindPushBack"/>).
+    /// (<see cref="RackEmbedDocument.KindSelective"/>, <see cref="RackEmbedDocument.KindDynamic"/>, <see cref="RackEmbedDocument.KindPushBack"/> or
+    /// <see cref="RackEmbedDocument.KindPickTower"/>).
     /// </summary>
     public sealed record TemplateRackSource(string RackId, string Name, string DesignJson, string Kind = RackEmbedDocument.KindSelective)
     {
@@ -29,6 +31,7 @@ namespace RackCad.Application.VentanaRackCad
             RackEmbedDocument.KindSelective => TemplateRackKind.Selective,
             RackEmbedDocument.KindDynamic => TemplateRackKind.Dynamic,
             RackEmbedDocument.KindPushBack => TemplateRackKind.PushBack,
+            RackEmbedDocument.KindPickTower => TemplateRackKind.PickTower,
             _ => null,
         };
     }
@@ -173,7 +176,7 @@ namespace RackCad.Application.VentanaRackCad
             {
                 TemplateRackKind.Selective => rack.DesignJson.Contains("\"" + nameof(SelectivePalletDesignDocument.CabeceraTemplates) + "\"", StringComparison.OrdinalIgnoreCase)
                                               || rack.DesignJson.Contains("\"" + nameof(SelectivePalletDesignDocument.CabeceraType) + "\"", StringComparison.OrdinalIgnoreCase),
-                TemplateRackKind.Dynamic or TemplateRackKind.PushBack
+                TemplateRackKind.Dynamic or TemplateRackKind.PushBack or TemplateRackKind.PickTower // the same name in the three documents
                     => rack.DesignJson.Contains("\"" + nameof(DynamicRackSystemDocument.CabeceraTemplate) + "\"", StringComparison.OrdinalIgnoreCase),
                 _ => false,
             };
@@ -189,6 +192,17 @@ namespace RackCad.Application.VentanaRackCad
 
             var project = ProjectOf(rack, out _);
             if (project == null) return null;
+            if (rack.RackKind == TemplateRackKind.PickTower)
+            {
+                if (project.PickTower.CabeceraTemplate is not { } own) return Array.Empty<TemplateRackUse>();
+                var tower = catalog == null ? project.PickTower : PickTowerEffectiveDesign.Resolve(project.PickTower, variables).Design;
+                return tower == null ? null : new[]
+                {
+                    new TemplateRackUse(rack.RackId, name, 1, DrawingCabeceraTemplates.CopyOf(own),
+                        new[] { new TemplatePostUse(0, 0, catalog == null ? 0.0 : PickTowerHeights.TopLoadLevel(tower)) }, TemplateRackKind.PickTower),
+                };
+            }
+
             var template = project.DynamicDesign?.CabeceraTemplate ?? project.PushBackDesign?.Structure?.CabeceraTemplate;
             if (template == null) return Array.Empty<TemplateRackUse>();
             if (catalog != null)
@@ -221,7 +235,12 @@ namespace RackCad.Application.VentanaRackCad
                 return null;
             }
 
-            var fits = rack.RackKind == TemplateRackKind.Dynamic ? project?.DynamicDesign != null : project?.PushBackDesign?.Structure != null;
+            var fits = rack.RackKind switch
+            {
+                TemplateRackKind.Dynamic => project?.DynamicDesign != null,
+                TemplateRackKind.PickTower => project?.PickTower != null,
+                _ => project?.PushBackDesign?.Structure != null,
+            };
             reason = fits ? null : "No se pudieron leer sus datos.";
             return fits ? project : null;
         }
@@ -450,6 +469,7 @@ namespace RackCad.Application.VentanaRackCad
                 {
                     TemplateRackKind.Dynamic => EditDynamic(use, source, variables, catalog, write, change(use), out item),
                     TemplateRackKind.PushBack => EditPushBack(use, source, variables, catalog, write, change(use), out item),
+                    TemplateRackKind.PickTower => EditPickTower(use, source, variables, catalog, write, change(use), out item),
                     _ => EditOne(use, source, variables, catalog, write, change(use), out item),
                 };
                 if (reason == null) items.Add(item);
@@ -528,6 +548,25 @@ namespace RackCad.Application.VentanaRackCad
             if (snapshot == null) return "No hay un diseño válido que escribir.";
             item = new UpdateAllItem(UpdateAllSystem.PushBack, source.RackId, use.RackName, PushBack: new PushBackDoorWrite(write.RequestId, write.Session, source.RackId,
                 snapshot.Name, snapshot.Design, snapshot.System));
+            return null;
+        }
+
+        // A picking tower, as the window opens it (PickTowerDraftEditor), takes the change and is handed as its «Actualizar» hands it.
+        private static string EditPickTower(TemplateRackUse use, TemplateRackSource source, ProjectVariablesReadResult variables, RackCatalog catalog, TemplatesDoorWrite write,
+            TemplateChange change, out UpdateAllItem item)
+        {
+            item = null;
+            var project = ProjectOf(source, out var reason);
+            if (project == null) return reason;
+            if (change.Releases) return PickTowerDraftEditor.NoOwnHeadersText;
+            var effective = PickTowerEffectiveDesign.Resolve(project.PickTower, variables);
+            if (!effective.IsSuccess) return effective.Error;
+            var draft = new PickTowerDraftEditor(effective.Design, effective.Variables);
+            if (draft.ReplaceTemplate(change.Id, change.Template, catalog) is { } refusal) return refusal;
+            if (draft.ComposedBlock is { } blocked) return blocked;
+            draft.Rename(source.Name);
+            item = new UpdateAllItem(UpdateAllSystem.PickTower, source.RackId, use.RackName,
+                PickTower: new PickTowerUpdateRequest(write.RequestId, write.Session, source.RackId, draft.Rack));
             return null;
         }
 

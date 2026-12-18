@@ -358,13 +358,16 @@ namespace RackCad.Application.VentanaRackCad
         {
             item = null;
             if (source.RackKind == TemplateRackKind.Selective) return FollowInSelective(source, cabeceras.Select(change => change.Template).ToList(), systems, variables, catalog, write, out item);
-            var (use, template) = cabeceras[0]; // a Dinámico or a Push Back uses one
+            var (use, template) = cabeceras[0]; // a Dinámico, a Push Back or a picking tower uses one
             if (use.TooLow(template).Count > 0 && use.TooLow(use.Version).Count == 0)
                 return "la cabecera de la plantilla " + UpdateAllText.Quoted(template.Name) + " quedaría en " + DrawingTemplatesText.Height(template) + " y ya no llegaría a su último nivel de carga.";
             var update = TemplateChange.Update(template);
-            return source.RackKind == TemplateRackKind.Dynamic
-                ? EditDynamic(use, source, variables, catalog, write, update, out item)
-                : EditPushBack(use, source, variables, catalog, write, update, out item);
+            return source.RackKind switch
+            {
+                TemplateRackKind.Dynamic => EditDynamic(use, source, variables, catalog, write, update, out item),
+                TemplateRackKind.PickTower => EditPickTower(use, source, variables, catalog, write, update, out item),
+                _ => EditPushBack(use, source, variables, catalog, write, update, out item),
+            };
         }
 
         private static string FollowInSelective(TemplateRackSource source, IReadOnlyList<DrawingCabeceraTemplate> cabeceras, IReadOnlyList<DrawingSystemTemplate> systems,

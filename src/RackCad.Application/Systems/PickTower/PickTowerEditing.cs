@@ -45,6 +45,9 @@ namespace RackCad.Application.Systems.PickTower
             return rack with { Fronts = fronts };
         }
 
+        /// <summary>The same with no front to bring back: what a variable does.</summary>
+        internal static PickTowerRack WithFrontsTo(PickTowerRack rack, int count) => WithFrontCount(rack, count);
+
         public static PickTowerRack WithUse(PickTowerRack rack, IEnumerable<int> fronts, PickTowerFrontUse use) =>
             OnFronts(rack, fronts, front => front with { Use = use });
 
@@ -237,7 +240,17 @@ namespace RackCad.Application.Systems.PickTower
                 TunnelWidth = Or(rack.TunnelWidth, example.TunnelWidth),
                 TunnelClear = Or(rack.TunnelClear, example.TunnelClear),
                 UpperHeaderDepth = Or(rack.UpperHeaderDepth, example.UpperHeaderDepth),
+                TunnelBeam = rack.TunnelClear > 0 ? rack.TunnelBeam : example.TunnelBeam,
+                CrossTunnelBeam = rack.TunnelClear > 0 ? rack.CrossTunnelBeam : example.CrossTunnelBeam,
             };
+        }
+
+        /// <summary>The width of the central tunnel as it is: the one written, unless «Avanzado» changed a depth over it.</summary>
+        public static double TunnelWidthOf(PickTowerRack rack)
+        {
+            if (!rack.HasTunnel) return rack.TunnelWidth;
+            var width = PickTowerLayout.Of(rack).TunnelWidth;
+            return Math.Abs(width - rack.TunnelWidth) < 1e-6 ? rack.TunnelWidth : width;
         }
 
         /// <summary>The width of the central tunnel: it takes the depths written over it away.</summary>
@@ -247,8 +260,8 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The depth of the headers over the tunnel: its width stays as it is now.</summary>
         public static PickTowerRack WithUpperHeaderDepth(PickTowerRack rack, double depth)
         {
-            var width = PickTowerLayout.Of(rack).TunnelWidth;
-            return WithStructure(rack, old => old with { UpperHeaderDepth = depth, TunnelWidth = rack.HasTunnel ? width : old.TunnelWidth },
+            var width = TunnelWidthOf(rack);
+            return WithStructure(rack, old => old with { UpperHeaderDepth = depth, TunnelWidth = width },
                 module => module.Zone == PickTowerZone.Tunnel);
         }
 

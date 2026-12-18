@@ -22,6 +22,7 @@ namespace RackCad.Application.VentanaRackCad
         Cantilever,
         Cabecera,
         Cama,
+        PickTower,
     }
 
     /// <summary>
@@ -38,14 +39,15 @@ namespace RackCad.Application.VentanaRackCad
         CantileverDoorWrite Cantilever = null,
         CamaDoorWrite Cama = null,
         CabeceraDoorWrite Cabecera = null,
-        VariablesDoorWrite Variables = null)
+        VariablesDoorWrite Variables = null,
+        PickTowerUpdateRequest PickTower = null)
     {
         /// <summary>The write of the item matches its system (and is the only one); the door refuses an item that does not.</summary>
         public bool IsWellFormed
         {
             get
             {
-                var set = new object[] { Dynamic, Selective, PushBack, Cantilever, Cama, Cabecera, Variables }.Count(w => w != null);
+                var set = new object[] { Dynamic, Selective, PushBack, Cantilever, Cama, Cabecera, Variables, PickTower }.Count(w => w != null);
                 if (set != 1) return false;
                 return System switch
                 {
@@ -56,6 +58,7 @@ namespace RackCad.Application.VentanaRackCad
                     UpdateAllSystem.Cama => Cama != null && !Cama.NewRack,
                     UpdateAllSystem.Cabecera => Cabecera != null,
                     UpdateAllSystem.Variables => Variables != null,
+                    UpdateAllSystem.PickTower => PickTower?.Rack != null,
                     _ => false,
                 };
             }

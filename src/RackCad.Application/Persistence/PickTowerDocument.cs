@@ -87,6 +87,19 @@ namespace RackCad.Application.Persistence
 
         public bool? DrawPallets { get; set; }
 
+        /// <summary>Lote 8 (I-76): the cabecera template of the drawing its headers take; written only when there is one.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DrawingCabeceraTemplateDocument CabeceraTemplate { get; set; }
+
+        /// <summary>
+        /// Lote 8 (I-74, ADR-0064): the fields governed by a variable, under the name every system has. Written only when there is one, and then
+        /// the wrapper is of the line of the links, which an earlier build refuses.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, SelectivePropertyValueDocument> PropertyValues { get; set; }
+
+        internal bool CarriesLinks() => PropertyValues is { Count: > 0 };
+
         /// <summary>JSON fields this build does not know about, preserved verbatim across a load/save (I-11, D3).</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement> ExtensionData { get; set; }
@@ -124,6 +137,8 @@ namespace RackCad.Application.Persistence
                 CrossTunnels = (rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>())
                     .Select(tunnel => new PickTowerCrossTunnelDocument { Side = tunnel.Side, From = tunnel.From, To = tunnel.To }).ToList(),
                 DrawPallets = rack.DrawPallets,
+                CabeceraTemplate = DrawingCabeceraTemplateDocument.From(rack.CabeceraTemplate),
+                PropertyValues = ValueLinksJson.ToDocument(rack.ValueLinks),
             };
         }
 
@@ -160,7 +175,17 @@ namespace RackCad.Application.Persistence
                     Known(tunnel.Side, where + nameof(tunnel.Side)), tunnel.From ?? throw Missing(where + nameof(tunnel.From)),
                     tunnel.To ?? throw Missing(where + nameof(tunnel.To)))),
                 DrawPallets = DrawPallets ?? true,
+                CabeceraTemplate = CabeceraTemplate?.ToDomain(admitsStructural: true),
+                ValueLinks = LinksOf(PropertyValues),
             };
+        }
+
+        private static IDictionary<string, string> LinksOf(Dictionary<string, SelectivePropertyValueDocument> values)
+        {
+            if (values == null || values.Count == 0) return PickTowerRack.NoLinks;
+            var links = new Dictionary<string, string>(StringComparer.Ordinal);
+            ValueLinksJson.Put(links, values);
+            return links;
         }
 
         /// <summary>

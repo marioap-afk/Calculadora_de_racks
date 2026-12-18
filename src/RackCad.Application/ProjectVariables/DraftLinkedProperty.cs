@@ -58,6 +58,7 @@ namespace RackCad.Application.ProjectVariables
                 : CantileverLinkedProperties.TryGet(property, out var cantilever) ? cantilever
                 : CamaLinkedProperties.TryGet(property, out var cama) ? cama
                 : CabeceraLinkedProperties.TryGet(property, out var cabecera) ? cabecera
+                : PickTowerLinkedProperties.TryGet(property, out var tower) ? tower
                 : SystemTemplateLinkedProperties.TryGet(property, out var template) ? template : null;
             return row != null;
         }
@@ -70,6 +71,7 @@ namespace RackCad.Application.ProjectVariables
                 : CantileverLinkedProperties.TryGetRow(property, out var cantilever) ? cantilever
                 : CamaLinkedProperties.TryGet(property, out var cama) ? cama
                 : CabeceraLinkedProperties.TryGet(property, out var cabecera) ? cabecera
+                : PickTowerLinkedProperties.TryGetRow(property, out var tower) ? tower
                 : SystemTemplateLinkedProperties.TryGetRow(property, out var template) ? template : null;
             return row != null;
         }

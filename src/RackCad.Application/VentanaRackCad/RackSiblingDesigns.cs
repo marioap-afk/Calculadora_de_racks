@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.Shared;
 
 namespace RackCad.Application.VentanaRackCad
@@ -103,7 +104,24 @@ namespace RackCad.Application.VentanaRackCad
             if (Is(kind, RackEmbedDocument.KindCantilever)) return From(RackAuthoredComparatorPorts.Cantilever().Compare(input));
             if (Is(kind, RackEmbedDocument.KindCabecera)) return From(RackAuthoredComparatorPorts.Cabecera().Compare(input));
             if (Is(kind, RackEmbedDocument.KindCama)) return From(RackAuthoredComparatorPorts.Cama<RackAuthoredInput, object>().Compare(input));
+            if (Is(kind, RackEmbedDocument.KindPickTower)) return Towers(rackId, views);
             return (RackAuthoredComparisonOutcome.Unreadable, "No authored comparator is demonstrated for kind '" + (kind ?? "<none>") + "'.");
+        }
+
+        // The views of a picking tower are written together, with the same design word by word (PickTowerDesign), so that is what is compared.
+        private static (RackAuthoredComparisonOutcome, string) Towers(string rackId, IReadOnlyList<RackSiblingView> views)
+        {
+            foreach (var view in views)
+            {
+                if (view?.Envelope == null || !Is(view.Envelope.Kind, RackEmbedDocument.KindPickTower) || !Is(view.Envelope.Id, rackId))
+                    return (RackAuthoredComparisonOutcome.Unreadable, "A view is not of this tower.");
+                PickTowerDesign.Read(view.Envelope.Design); // it throws, and says why, when the view does not hold a tower
+            }
+
+            return views.All(view => string.Equals(view.Envelope.Design, views[0].Envelope.Design, StringComparison.Ordinal)
+                    && string.Equals(view.Envelope.Name, views[0].Envelope.Name, StringComparison.Ordinal))
+                ? (RackAuthoredComparisonOutcome.Single, null)
+                : (RackAuthoredComparisonOutcome.Divergent, "The views of the tower carry different designs.");
         }
 
         // The original evidence of each view, as the projection of views builds it (the envelope as the drawing holds it, and its design).

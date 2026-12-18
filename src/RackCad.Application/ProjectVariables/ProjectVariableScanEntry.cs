@@ -172,7 +172,8 @@ namespace RackCad.Application.ProjectVariables
                || string.Equals(kind, RackEmbedDocument.KindPushBack, System.StringComparison.OrdinalIgnoreCase)
                || string.Equals(kind, RackEmbedDocument.KindCantilever, System.StringComparison.OrdinalIgnoreCase) // Lote 20
                || string.Equals(kind, RackEmbedDocument.KindCama, System.StringComparison.OrdinalIgnoreCase)
-               || string.Equals(kind, RackEmbedDocument.KindCabecera, System.StringComparison.OrdinalIgnoreCase);
+               || string.Equals(kind, RackEmbedDocument.KindCabecera, System.StringComparison.OrdinalIgnoreCase)
+               || string.Equals(kind, RackEmbedDocument.KindPickTower, System.StringComparison.OrdinalIgnoreCase); // I-79 Lote 8
 
         /// <summary>How that system is called, for what is said of the rack.</summary>
         internal string SystemName
@@ -180,6 +181,7 @@ namespace RackCad.Application.ProjectVariables
                 : string.Equals(Kind, RackEmbedDocument.KindCantilever, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.CantileverName
                 : string.Equals(Kind, RackEmbedDocument.KindCama, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.CamaName
                 : string.Equals(Kind, RackEmbedDocument.KindCabecera, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.CabeceraName
+                : string.Equals(Kind, RackEmbedDocument.KindPickTower, System.StringComparison.OrdinalIgnoreCase) ? LinkedRackDesign.PickTowerName
                 : LinkedRackDesign.DynamicName;
 
         /// <summary>True when this entry is a selective view, readable or not.</summary>

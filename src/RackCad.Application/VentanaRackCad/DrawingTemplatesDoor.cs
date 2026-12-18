@@ -17,13 +17,14 @@ namespace RackCad.Application.VentanaRackCad
 
     /// <summary>
     /// I-76: the system of a rack that can use a cabecera template: a Selectivo chooses one by post; a Dinámico and a Push Back, one for all
-    /// their cabeceras (Owner, 2026-12-13).
+    /// their cabeceras (Owner, 2026-12-13), and so does a picking tower (I-79 Lote 8).
     /// </summary>
     public enum TemplateRackKind
     {
         Selective = 0,
         Dynamic,
         PushBack,
+        PickTower,
     }
 
     /// <summary>One post that uses a template, with the top load level it must reach (0 = none).</summary>
