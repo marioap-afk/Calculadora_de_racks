@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using RackCad.Application.Systems.PickTower;
@@ -86,6 +87,14 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private Brush Brush(string key, Brush fallback) => TryFindResource(key) as Brush ?? fallback;
+
+        // The table scrolls only sideways: the wheel over it scrolls the page, as anywhere else.
+        private void OnLevelsWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (e.Handled) return;
+            e.Handled = true;
+            TowerPageScroll.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
+        }
 
         private void OnHomeClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.GoHome);
 

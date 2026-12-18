@@ -41,7 +41,11 @@ namespace RackCad.Plugin.Drawing.PickTower
                 polyline.Closed = curve.IsClosed;
                 if (curve.Role == PickTowerSchematicRole.Arrow || curve.Role == PickTowerSchematicRole.Dimension)
                 {
+                    // The annotation layer decides how they look, whatever the current color or linetype of the drawing.
                     polyline.LayerId = annotationLayerId;
+                    polyline.ColorIndex = 256;
+                    polyline.Linetype = "ByLayer";
+                    polyline.LineWeight = LineWeight.ByLayer;
                 }
                 else
                 {
@@ -64,6 +68,8 @@ namespace RackCad.Plugin.Drawing.PickTower
                     Height = text.Height > 0 ? text.Height : PickTowerSchematicBuilder.TextHeight,
                     TextString = text.Text ?? string.Empty,
                     LayerId = annotationLayerId,
+                    ColorIndex = 256,
+                    Linetype = "ByLayer",
                     HorizontalMode = text.Align == PickTowerTextAlign.Left ? TextHorizontalMode.TextLeft
                         : text.Align == PickTowerTextAlign.Right ? TextHorizontalMode.TextRight
                         : TextHorizontalMode.TextCenter,

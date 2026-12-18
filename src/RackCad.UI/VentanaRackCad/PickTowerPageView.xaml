@@ -30,7 +30,9 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="TowerPageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+    <!-- Horizontal scrolling off, as in every page of the window: the page gets the width of the window, so its texts wrap. Only the table of
+         levels, which cannot shrink, scrolls sideways on its own. -->
+    <ScrollViewer x:Name="TowerPageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="14,10">
             <!-- The crumb: «Nuevo › Torre de picking». -->
             <WrapPanel Margin="0,0,0,2">
@@ -91,6 +93,9 @@
             <TextBlock Text="Niveles (del piso hacia arriba)" Style="{StaticResource SectionTitle}" />
             <TextBlock Style="{StaticResource UtText}"
                        Text="La izquierda se carga por la cara izquierda y corre hacia la derecha; la derecha, al revés. Bajo la viga del túnel un carril cabe en su bloque; arriba puede cruzar la torre." />
+            <ScrollViewer x:Name="TowerLevelsScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                          PreviewMouseWheel="OnLevelsWheel" Focusable="False" AutomationProperties.Name="Tabla de niveles">
+            <StackPanel>
             <Grid x:Name="TowerLevelsHead" Grid.IsSharedSizeScope="False">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="34" />
@@ -141,12 +146,14 @@
                                 <Button Grid.Column="7" Content="Quitar" Padding="8,2" Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center"
                                         AutomationProperties.Name="{Binding NumberText, StringFormat='Quitar el nivel {0}'}" Click="OnRemoveLevelClick" />
                             </Grid>
-                            <TextBlock Text="{Binding ErrorText}" Style="{StaticResource UtError}" Margin="34,2,0,0"
+                            <TextBlock Text="{Binding ErrorText}" Style="{StaticResource UtError}" Margin="34,2,0,0" MaxWidth="640" HorizontalAlignment="Left"
                                        Visibility="{Binding HasError, Converter={StaticResource UtFlagToVisibility}}" />
                         </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </StackPanel>
+            </ScrollViewer>
             <WrapPanel Margin="0,4,0,0">
                 <Button x:Name="TowerAddLevelButton" Content="Agregar nivel" Padding="10,3" Margin="0,0,8,4" Style="{StaticResource SecondaryButtonStyle}"
                         AutomationProperties.Name="Agregar un nivel a la torre" Click="OnAddLevelClick" />

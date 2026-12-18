@@ -47,6 +47,8 @@ namespace RackCad.UI.VentanaRackCad
         private string _leftPositionsText;
         private PickTowerLaneTypeOption _rightType;
         private string _rightPositionsText;
+        private string _leftSavedPositions;
+        private string _rightSavedPositions;
         private string _errorText = string.Empty;
 
         internal PickTowerLevelRow(PickTowerLevel level, Action changed)
@@ -95,9 +97,14 @@ namespace RackCad.UI.VentanaRackCad
                 if (value == null || Equals(_leftType, value)) return;
                 _leftType = value;
                 OnPropertyChanged();
-                // An empty side carries no positions; a side that gets a lane starts with one, so the count moves at once.
-                if (value.Type == PickTowerLaneType.None) SetText(ref _leftPositionsText, "0", nameof(LeftPositionsText));
-                else if (_leftPositionsText.Trim() == "0") SetText(ref _leftPositionsText, "1", nameof(LeftPositionsText));
+                // An empty side carries no positions, and keeps what it had; a side that gets a lane again gets those positions back, or one,
+                // so the count moves at once.
+                if (value.Type == PickTowerLaneType.None)
+                {
+                    if (_leftPositionsText.Trim() != "0") _leftSavedPositions = _leftPositionsText;
+                    SetText(ref _leftPositionsText, "0", nameof(LeftPositionsText));
+                }
+                else if (_leftPositionsText.Trim() == "0") SetText(ref _leftPositionsText, _leftSavedPositions ?? "1", nameof(LeftPositionsText));
                 _changed?.Invoke();
             }
         }
@@ -116,8 +123,12 @@ namespace RackCad.UI.VentanaRackCad
                 if (value == null || Equals(_rightType, value)) return;
                 _rightType = value;
                 OnPropertyChanged();
-                if (value.Type == PickTowerLaneType.None) SetText(ref _rightPositionsText, "0", nameof(RightPositionsText));
-                else if (_rightPositionsText.Trim() == "0") SetText(ref _rightPositionsText, "1", nameof(RightPositionsText));
+                if (value.Type == PickTowerLaneType.None)
+                {
+                    if (_rightPositionsText.Trim() != "0") _rightSavedPositions = _rightPositionsText;
+                    SetText(ref _rightPositionsText, "0", nameof(RightPositionsText));
+                }
+                else if (_rightPositionsText.Trim() == "0") SetText(ref _rightPositionsText, _rightSavedPositions ?? "1", nameof(RightPositionsText));
                 _changed?.Invoke();
             }
         }

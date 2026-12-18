@@ -1,0 +1,114 @@
+#nullable enable
+using System;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace RackCad.Tests
+{
+    /// <summary>
+    /// I-79 (Lote 1, review of the lot, finding 2): the Plugin side of «Torre de picking», by its source, as <c>StructuralSectionDoorTests</c>
+    /// guards «Perfil estructural»: RACKTORRE opens the page; RACKTORREINSERTAR takes the request, says it started, refuses another drawing or
+    /// a wrong request, and draws the schematic with the point FIRST, ONE transaction and the regen after the commit, so one «U» undoes it;
+    /// its report is a step of its own; the door keeps the request before handing it over and forgets it when abandoned.
+    /// </summary>
+    public class PickTowerPluginSourceTests
+    {
+        private const string Commands = "src/RackCad.Plugin/RackTorreCommands.cs";
+        private const string Materializer = "src/RackCad.Plugin/Drawing/PickTower/PickTowerMaterializer.cs";
+        private const string DoorPartial = "src/RackCad.Plugin/VentanaRackCad/RackCadRackDoorPort.PickTower.cs";
+
+        [Fact]
+        public void RackTorreOpensThePageOfTheWindow()
+        {
+            var command = WorkspaceHostSource.Code(Commands);
+
+            Assert.Contains("[CommandMethod(\"RACKTORRE\", RackCadWindowShortcuts.WindowFlags)]", command);
+            var open = WorkspaceHostSource.BodyOf(command, @"public void RackTorre\(\)");
+            InOrder(open, "MdiActiveDocument", "RackCadWindowShortcuts.Open(document, new RackCadShortcutAsk(RackCadShortcutTarget.PickTower, null, null));",
+                "catch (System.Exception ex)", "RackCommandSupport.Report(ex);");
+        }
+
+        [Fact]
+        public void TheDoorCommandDrawsTheSchematicOfThePageInOneUndoStepAndWordsItsReportApart()
+        {
+            var command = WorkspaceHostSource.Code(Commands);
+
+            // No flags: the command keeps its undo marker, so ONE «U» undoes the whole insertion.
+            Assert.Contains("[CommandMethod(\"RACKTORREINSERTAR\")]", command);
+            var body = WorkspaceHostSource.BodyOf(command, @"public void RackTorreInsertar\(\)");
+            InOrder(body, "RackCadRackDoorPort.TakePendingPickTowerInsert()", "if (pending == null)", "PickTowerDoorRules.NoRequestText",
+                "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)", "PickTowerDoorRules.OtherDrawingText",
+                "PickTowerDoorRules.RefusalOf(request)", "unitsWarned = RackUnitsGuard.WarnIfNotInches(document);",
+                "outcome = PickTowerInsertService.Insert(document, request.Schematic);",
+                "catch (System.Exception ex)", "RackCommandSupport.Report(ex);", "answer = PickTowerDoorRules.Failed(request.RequestId, ex.Message, null, false);",
+                "if (outcome != null)", "report = ReportOf(request, outcome);", "answer = AnswerOf(request, outcome, report, unitsWarned);",
+                "door?.AnswerPickTowerInsert(answer);", "document.Editor.WriteMessage(\"\\n\" + report);");
+            Assert.Equal(1, WorkspaceHostSource.Count(command, @"PickTowerInsertService\.Insert\("));
+            Assert.Equal(1, WorkspaceHostSource.Count(command, @"RackUnitsGuard\.WarnIfNotInches\("));
+
+            // The report is worded out of the try of the insertion: a failure there does not turn a drawn tower into «El dibujo no cambió».
+            var tryBlock = body.Substring(body.IndexOf("try", StringComparison.Ordinal), body.IndexOf("catch (System.Exception ex)", StringComparison.Ordinal) - body.IndexOf("try", StringComparison.Ordinal));
+            Assert.DoesNotContain("ReportOf", tryBlock);
+            var report = WorkspaceHostSource.BodyOf(command, @"private static string ReportOf\(");
+            InOrder(report, "try", "return PickTowerDoorRules.ReportOf(request.Schematic, outcome.BlockName, outcome.Placed,", "catch (System.Exception ex)",
+                "RackCommandSupport.Report(ex);", "return null;");
+
+            // Its answer: drawn but failed after the commit, failed before it, cancelled at the point, or drawn.
+            var answer = WorkspaceHostSource.BodyOf(command, @"private static PickTowerInserted AnswerOf\(");
+            InOrder(answer, "if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(", "if (!outcome.Success) return PickTowerDoorRules.Failed(",
+                "if (!outcome.Placed) return PickTowerDoorRules.Cancelled(", "return PickTowerDoorRules.Inserted(");
+
+            // The command computes and materialises nothing of its own.
+            Assert.DoesNotMatch(new Regex(@"StartTransaction|LockDocument|GetPoint|CreateBlockDefinition|InsertReference|ApplyRegen|SendStringToExecute|PickTowerSchematicBuilder"), command);
+        }
+
+        [Fact]
+        public void TheInsertionAsksThePointFirstAndDrawsInOneTransactionThenRegens()
+        {
+            var code = WorkspaceHostSource.Code(Materializer);
+            var insert = WorkspaceHostSource.BodyOf(code, @"internal static PickTowerInsertOutcome Insert\(");
+
+            InOrder(insert, "GetPoint(", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();", "var committed = false;",
+                "document.LockDocument()", "StartTransaction()", "PickTowerMaterializer.CreateBlockDefinition(", "PickTowerMaterializer.InsertReference(",
+                "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);", "return PickTowerInsertOutcome.Inserted(blockName);",
+                "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockName, ex.Message) : PickTowerInsertOutcome.Failure(ex.Message);");
+            Assert.Equal(1, WorkspaceHostSource.Count(insert, @"StartTransaction\("));
+            Assert.Equal(1, WorkspaceHostSource.Count(insert, @"GetPoint\("));
+
+            // The structure takes the layer and the look of the block; the annotations, the ones of their layer, whatever is current.
+            var create = WorkspaceHostSource.BodyOf(code, @"internal static ObjectId CreateBlockDefinition\(");
+            InOrder(create, "polyline.LayerId = annotationLayerId;", "polyline.ColorIndex = 256;", "polyline.Linetype = \"ByLayer\";",
+                "polyline.Layer = \"0\";", "polyline.ColorIndex = 0;", "polyline.Linetype = \"ByBlock\";", "LayerId = annotationLayerId,", "ColorIndex = 256,",
+                "label.AdjustAlignment(database);");
+        }
+
+        [Fact]
+        public void TheDoorKeepsTheRequestBeforeHandingItOverAndForgetsItWhenAbandoned()
+        {
+            var door = WorkspaceHostSource.Code(DoorPartial);
+            var request = WorkspaceHostSource.BodyOf(door, @"public RackCadClassicResult RequestPickTowerInsert\(PickTowerInsertRequest request\)");
+            InOrder(request, "PickTowerDoorRules.RefusalOf(request)", "RackCadClassicStatus.Failed", "Send(PickTowerDoorRules.InsertCommand + \" \",",
+                "_pendingPickTowerInsert = new PendingPickTowerInsert(request, KeyOf(document))", "_pendingPickTowerInsert = null");
+            var take = WorkspaceHostSource.BodyOf(door, @"internal static PendingPickTowerInsert TakePendingPickTowerInsert\(\)");
+            InOrder(take, "var pending = _pendingPickTowerInsert;", "_pendingPickTowerInsert = null;", "return pending;");
+            var forget = WorkspaceHostSource.BodyOf(door, @"private static void AbandonPickTower\(long requestId\)");
+            InOrder(forget, "_pendingPickTowerInsert.RequestId == requestId", "_pendingPickTowerInsert = null;");
+            Assert.DoesNotMatch(new Regex(@"LockDocument|StartTransaction|SendStringToExecute|\[CommandMethod"), door);
+
+            // «Dejar de esperar» before AutoCAD takes it: a late RACKTORREINSERTAR finds nothing and inserts nothing.
+            var abandon = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/VentanaRackCad/RackCadRackDoorPort.cs"), @"public void Abandon\(long requestId\)");
+            Assert.Contains("AbandonPickTower(requestId);", abandon);
+        }
+
+        private static void InOrder(string body, params string[] steps)
+        {
+            var at = -1;
+            foreach (var step in steps)
+            {
+                var next = body.IndexOf(step, at + 1, StringComparison.Ordinal);
+                Assert.True(next > at, "out of order or missing: " + step);
+                at = next;
+            }
+        }
+    }
+}

@@ -68,6 +68,13 @@ namespace RackCad.Tests
                 { "sin niveles", Tower(), "Agrega al menos un nivel." },
                 { "demasiados niveles", Tower(Enumerable.Range(0, PickTowerRules.MaxLevels + 1).Select(i => Level(6 + 70 * i, PickTowerLane.Empty, PickTowerLane.Empty)).ToArray()),
                     "Como máximo 20 niveles." },
+                // Review of I-79 L01 (nit 6): an absurd length stops in the rules, before the count and the drawing.
+                { "carga desmedida", good with { LoadHeight = 20001 }, "Alto de la carga: como máximo 20000\"." },
+                { "bloque desmedido", good with { LeftBlockDepth = 1e308 }, "Fondo del bloque izquierdo: como máximo 20000\"." },
+                { "bloque derecho desmedido", good with { RightBlockDepth = 20001 }, "Fondo del bloque derecho: como máximo 20000\"." },
+                { "túnel desmedido", good with { TunnelWidth = 20001 }, "Ancho del túnel: como máximo 20000\"." },
+                { "túnel desmedido de alto", good with { TunnelClearHeight = 20001 }, "Alto libre del túnel: como máximo 20000\"." },
+                { "viga desmedida", good with { TunnelBeamDepth = 20001 }, "Peralte de la viga del túnel: como máximo 20000\"." },
             };
         }
 
@@ -112,6 +119,10 @@ namespace RackCad.Tests
                 "Nivel 1, derecha: 5 posiciones miden 245\" y el bloque derecho tiene 196\"; este nivel queda bajo la viga del túnel (100\" es menos que 101\") y no puede entrar al túnel." },
             { "arriba, los dos carriles no caben", new[] { Level(105, Lane(PickTowerLaneType.PushBack, 7), Lane(PickTowerLaneType.PushBack, 7)) },
                 "Nivel 1: los dos carriles juntos miden 686\" y la torre tiene 684\" de fondo." },
+            { "elevación desmedida", new[] { Level(20001, Lane(PickTowerLaneType.Dynamic, 1), PickTowerLane.Empty) },
+                "Nivel 1: la elevación no puede pasar de 20000\"." },
+            { "fondo por posición desmedido", new[] { Level(6, Lane(PickTowerLaneType.Dynamic, 1), PickTowerLane.Empty, depth: 1e300) },
+                "Nivel 1: el fondo por posición no puede pasar de 20000\"." },
         };
 
         [Theory]
@@ -242,6 +253,9 @@ namespace RackCad.Tests
         [InlineData("48\"", 48)]
         [InlineData("48 in", 48)]
         [InlineData("-2", -2)]
+        [InlineData("-5/16", -0.3125)]
+        [InlineData("-0 5/16", -0.3125)]
+        [InlineData("- 36 5/16", -36.3125)]
         public void ALengthIsReadInInches(string text, double expected)
         {
             Assert.True(PickTowerNumbers.TryParseLength(text, out var value));
@@ -256,6 +270,10 @@ namespace RackCad.Tests
         [InlineData("1,234.5")]
         [InlineData("3 /")]
         [InlineData("\"")]
+        [InlineData("3 -5/16")]
+        [InlineData("--5/16")]
+        [InlineData("-36 -5/16")]
+        [InlineData("-")]
         public void WhatIsNotALengthIsRefused(string text)
         {
             Assert.False(PickTowerNumbers.TryParseLength(text, out _));
@@ -268,6 +286,9 @@ namespace RackCad.Tests
             Assert.Equal(20, fronts);
             Assert.False(PickTowerNumbers.TryParseCount("2.5", out _));
             Assert.False(PickTowerNumbers.TryParseCount("", out _));
+            // A sign is read, so the rules say what is wrong with it («pon al menos 1 frente»), not «no es un número».
+            Assert.True(PickTowerNumbers.TryParseCount("-3", out var negative));
+            Assert.Equal(-3, negative);
         }
 
         [Fact]
@@ -324,6 +345,71 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void TheArrowsPointWhereTheLoadRunsAndPushBackPointsBothWays()
+        {
+            var schematic = PickTowerSchematicBuilder.Build(PickTowerExample.Create());
+            var arrows = schematic.Curves.Where(c => c.Role == PickTowerSchematicRole.Arrow).ToList();
+            // A head is three points whose middle one is its tip; it points right when its wings are left of the tip.
+            var heads = arrows.Where(a => a.Points.Count == 3).ToList();
+            static int Way(PickTowerCurve head) => head.Points[0].X < head.Points[1].X ? 1 : -1;
+            List<PickTowerCurve> At(double y) => heads.Where(h => Math.Abs(h.Points[1].Y - y) < 1e-9).ToList();
+
+            // Level 1 (6", load 60: arrows at 36"): the left Dinámico runs right, its tip inside the left block; the right one runs left.
+            var level1 = At(36);
+            Assert.Equal(2, level1.Count);
+            var leftTip = level1.Single(h => h.Points[1].X < 342);
+            var rightTip = level1.Single(h => h.Points[1].X > 342);
+            Assert.Equal(1, Way(leftTip));
+            Assert.Equal(-1, Way(rightTip));
+            Assert.InRange(leftTip.Points[1].X, 150, 196);
+            Assert.InRange(rightTip.Points[1].X, 488, 534);
+
+            // Level 2 (Push Back, arrows at 135"): two heads per lane, one each way, both at the ends of the same shaft.
+            var level2 = At(135);
+            Assert.Equal(4, level2.Count);
+            Assert.Equal(2, level2.Count(h => Way(h) == 1));
+            Assert.Equal(2, level2.Count(h => Way(h) == -1));
+            var leftShaft = arrows.Single(a => a.Points.Count == 2 && Math.Abs(a.Points[0].Y - 135) < 1e-9 && a.Points[0].X < 342);
+            Assert.True(leftShaft.Points[1].X > leftShaft.Points[0].X); // the left shaft runs from the loading face into the lane
+            Assert.Contains(level2, h => h.Points[1] == leftShaft.Points[1] && Way(h) == 1);
+            Assert.Contains(level2, h => h.Points[1] == leftShaft.Points[0] && Way(h) == -1);
+        }
+
+        [Fact]
+        public void EveryTextIsInItsPlace()
+        {
+            var schematic = PickTowerSchematicBuilder.Build(PickTowerExample.Create());
+            PickTowerText Of(string text) => schematic.Texts.Single(t => t.Text == text);
+
+            // The number of a level, left of the tower, at the middle of its load; its count, right of the tower.
+            Assert.Equal((new PickTowerPoint(-12, 36), PickTowerTextAlign.Right), (Of("N1").Position, Of("N1").Align));
+            Assert.Equal((new PickTowerPoint(-12, 275), PickTowerTextAlign.Right), (Of("N4").Position, Of("N4").Align));
+            var legend = Of("N1 · 6\" · Dinámico 4 + Dinámico 4 = 8 × 20 = 160");
+            Assert.Equal((new PickTowerPoint(684 + 24, 36), PickTowerTextAlign.Left), (legend.Position, legend.Align));
+            // The tunnel, in its middle; the depths below the floor; the title above the posts (305").
+            Assert.Equal(new PickTowerPoint(342, 87 / 2.0 + 6), Of("Túnel de picking").Position);
+            Assert.Equal(new[] { new PickTowerPoint(98, -20), new PickTowerPoint(586, -20) },
+                schematic.Texts.Where(t => t.Text == "196\"").Select(t => t.Position).ToArray());
+            Assert.Equal(new PickTowerPoint(342, -20), Of("292\"").Position);
+            Assert.Equal(new PickTowerPoint(342, -44), Of("Fondo total 684\"").Position);
+            var title = Of(schematic.Title);
+            Assert.Equal((new PickTowerPoint(342, 305 + 18), PickTowerTextAlign.Center, PickTowerSchematicBuilder.TitleHeight), (title.Position, title.Align, title.Height));
+            Assert.All(schematic.Texts.Where(t => t != title), t => Assert.Equal(PickTowerSchematicBuilder.TextHeight, t.Height));
+        }
+
+        [Fact]
+        public void ABlockShallowerThanAPostKeepsItsPostsInsideTheTower()
+        {
+            var narrow = Tower(Level(105, Lane(PickTowerLaneType.Dynamic, 1), PickTowerLane.Empty)) with { LeftBlockDepth = 2 };
+            var schematic = PickTowerSchematicBuilder.Build(narrow);
+            var posts = schematic.Curves.Where(c => c.Role == PickTowerSchematicRole.Post).ToList();
+
+            Assert.All(posts.SelectMany(p => p.Points), p => Assert.InRange(p.X, 0, narrow.TotalDepth));
+            var leftPost = Assert.Single(posts, p => p.Points.Min(q => q.X) == 0);
+            Assert.Equal(2, leftPost.Points.Max(q => q.X));
+        }
+
+        [Fact]
         public void TheTextsSayTheTunnelEachLevelTheDepthsAndTheTitle()
         {
             var schematic = PickTowerSchematicBuilder.Build(PickTowerExample.Create());
@@ -336,7 +422,7 @@ namespace RackCad.Tests
             Assert.Contains("196\"", texts);
             Assert.Contains("292\"", texts);
             Assert.Contains("Fondo total 684\"", texts);
-            Assert.Equal("Torre 1 — corte esquemático · 900 posiciones (45 por frente × 20 frentes)", schematic.Title);
+            Assert.Equal("Torre 1: corte esquemático · 900 posiciones (45 por frente × 20 frentes)", schematic.Title);
             Assert.Contains(schematic.Title, texts);
             Assert.Equal(2 + 4 * 2 + 4 + 1, texts.Count);
         }
@@ -384,7 +470,7 @@ namespace RackCad.Tests
         {
             var schematic = PickTowerSchematicBuilder.Build(Tower(Level(6, Lane(PickTowerLaneType.Dynamic, 1), PickTowerLane.Empty)) with { Name = "  " });
 
-            Assert.StartsWith("Torre de picking — corte esquemático", schematic.Title, StringComparison.Ordinal);
+            Assert.StartsWith("Torre de picking: corte esquemático", schematic.Title, StringComparison.Ordinal);
         }
 
         // ================================================================ the door

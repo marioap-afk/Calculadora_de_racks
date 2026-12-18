@@ -36,6 +36,12 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The most fronts a tower takes (a bound for the count, far above the towers of the projects).</summary>
         public const int MaxFronts = 10000;
 
+        /// <summary>
+        /// The longest length of a tower, in inches (about 500 m): far above any tower, it keeps an absurd number (a typo of many digits) out
+        /// of the count and of the drawing, whose coordinates must stay finite.
+        /// </summary>
+        public const double MaxLength = 20000;
+
         /// <summary>The most levels a tower takes.</summary>
         public const int MaxLevels = 20;
 
@@ -84,7 +90,7 @@ namespace RackCad.Application.Systems.PickTower
             if (section.Fronts < 1) issues.Add(Error(null, "Frentes: pon al menos 1 frente."));
             else if (section.Fronts > MaxFronts) issues.Add(Error(null, "Frentes: como máximo " + Count(MaxFronts) + "."));
 
-            if (!(section.LoadHeight > 0) || !IsFinite(section.LoadHeight)) issues.Add(Error(null, "Alto de la carga: debe ser mayor que 0."));
+            Positive(section.LoadHeight, "Alto de la carga", issues);
 
             var leftOk = NonNegative(section.LeftBlockDepth, "Fondo del bloque izquierdo", issues);
             var rightOk = NonNegative(section.RightBlockDepth, "Fondo del bloque derecho", issues);
@@ -110,16 +116,18 @@ namespace RackCad.Application.Systems.PickTower
                 return;
             }
 
-            var elevationOk = IsFinite(level.Elevation) && level.Elevation >= 0;
-            if (!elevationOk) issues.Add(Error(number, "Nivel " + number + ": la elevación no puede ser negativa."));
+            var elevationOk = IsFinite(level.Elevation) && level.Elevation >= 0 && level.Elevation <= MaxLength;
+            if (!(IsFinite(level.Elevation) && level.Elevation >= 0)) issues.Add(Error(number, "Nivel " + number + ": la elevación no puede ser negativa."));
+            else if (!elevationOk) issues.Add(Error(number, "Nivel " + number + ": la elevación no puede pasar de " + PickTowerNumbers.Inches(MaxLength) + "."));
 
             var previous = index > 0 ? levels[index - 1] : null;
             if (elevationOk && previous != null && IsFinite(previous.Elevation) && level.Elevation <= previous.Elevation + Tolerance)
                 issues.Add(Error(number, "Nivel " + number + ": la elevación (" + PickTowerNumbers.Inches(level.Elevation) + ") debe ser mayor que la del nivel "
                                          + index + " (" + PickTowerNumbers.Inches(previous.Elevation) + ")."));
 
-            var depthOk = level.PositionDepth > 0 && IsFinite(level.PositionDepth);
-            if (!depthOk) issues.Add(Error(number, "Nivel " + number + ": el fondo por posición debe ser mayor que 0."));
+            var depthOk = level.PositionDepth > 0 && IsFinite(level.PositionDepth) && level.PositionDepth <= MaxLength;
+            if (!(level.PositionDepth > 0 && IsFinite(level.PositionDepth))) issues.Add(Error(number, "Nivel " + number + ": el fondo por posición debe ser mayor que 0."));
+            else if (!depthOk) issues.Add(Error(number, "Nivel " + number + ": el fondo por posición no puede pasar de " + PickTowerNumbers.Inches(MaxLength) + "."));
 
             var leftOk = CheckLane(number, "izquierda", level.Left, issues);
             var rightOk = CheckLane(number, "derecha", level.Right, issues);
@@ -195,15 +203,17 @@ namespace RackCad.Application.Systems.PickTower
 
         private static bool Positive(double value, string what, List<PickTowerIssue> issues)
         {
-            if (value > 0 && IsFinite(value)) return true;
-            issues.Add(Error(null, what + ": debe ser mayor que 0."));
+            if (!(value > 0 && IsFinite(value))) issues.Add(Error(null, what + ": debe ser mayor que 0."));
+            else if (value > MaxLength) issues.Add(Error(null, what + ": como máximo " + PickTowerNumbers.Inches(MaxLength) + "."));
+            else return true;
             return false;
         }
 
         private static bool NonNegative(double value, string what, List<PickTowerIssue> issues)
         {
-            if (value >= 0 && IsFinite(value)) return true;
-            issues.Add(Error(null, what + ": no puede ser negativo."));
+            if (!(value >= 0 && IsFinite(value))) issues.Add(Error(null, what + ": no puede ser negativo."));
+            else if (value > MaxLength) issues.Add(Error(null, what + ": como máximo " + PickTowerNumbers.Inches(MaxLength) + "."));
+            else return true;
             return false;
         }
 

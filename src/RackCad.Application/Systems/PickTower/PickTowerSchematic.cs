@@ -82,8 +82,11 @@ namespace RackCad.Application.Systems.PickTower
             return minX > maxX ? (0, 0, 0, 0) : (minX, minY, maxX, maxY);
         }
 
-        /// <summary>The width a text takes, estimated as AutoCAD's standard style draws it (about 0.6 of its height per character).</summary>
-        public static double EstimatedWidth(PickTowerText text) => (text?.Text?.Length ?? 0) * (text?.Height ?? 0) * 0.6;
+        /// <summary>
+        /// The width a text takes, estimated on the generous side (0.8 of its height per character): AutoCAD's fonts and the font of the preview
+        /// both stay inside it, so the frame of the preview holds every text.
+        /// </summary>
+        public static double EstimatedWidth(PickTowerText text) => (text?.Text?.Length ?? 0) * (text?.Height ?? 0) * 0.8;
     }
 
     /// <summary>
@@ -128,13 +131,21 @@ namespace RackCad.Application.Systems.PickTower
             // The floor, a little wider than the tower.
             curves.Add(Line(PickTowerSchematicRole.Floor, -24, 0, depth + 24, 0));
 
-            // The posts: at the outer faces and at the edges of the tunnel (once when a block has no depth), inside the blocks.
-            var posts = new List<double>();
-            if (left > 0) { posts.Add(0); posts.Add(left - PostWidth); }
-            else posts.Add(0);
-            if (section.RightBlockDepth > 0) { posts.Add(left + tunnel); posts.Add(depth - PostWidth); }
-            else posts.Add(depth - PostWidth);
-            foreach (var x in Distinct(posts)) curves.Add(Box(PickTowerSchematicRole.Post, x, 0, x + PostWidth, postHeight));
+            // The posts: at the outer faces and at the edges of the tunnel (once when a block has no depth), inside the blocks; a block shallower
+            // than a post gets posts as wide as the block, so nothing is drawn outside the tower.
+            var posts = new List<(double X, double Width)>();
+            if (left > 0) { var w = Math.Min(PostWidth, left); posts.Add((0, w)); posts.Add((left - w, w)); }
+            else posts.Add((0, Math.Min(PostWidth, tunnel)));
+            var right = section.RightBlockDepth;
+            if (right > 0) { var w = Math.Min(PostWidth, right); posts.Add((left + tunnel, w)); posts.Add((depth - w, w)); }
+            else { var w = Math.Min(PostWidth, tunnel); posts.Add((depth - w, w)); }
+            var drawn = new List<double>();
+            foreach (var (x, width) in posts)
+            {
+                if (drawn.Exists(d => Math.Abs(d - x) < 1e-9)) continue;
+                drawn.Add(x);
+                curves.Add(Box(PickTowerSchematicRole.Post, x, 0, x + width, postHeight));
+            }
 
             // The beam over the tunnel and the tunnel itself.
             if (section.TunnelBeamDepth > 0)
@@ -159,7 +170,7 @@ namespace RackCad.Application.Systems.PickTower
             AddDimensions(curves, texts, section);
 
             var name = string.IsNullOrWhiteSpace(section.Name) ? DefaultName : section.Name.Trim();
-            var title = name + " — corte esquemático · " + PickTowerNumbers.Count(count.Total) + " posiciones (" + PickTowerNumbers.Count(count.PerFront)
+            var title = name + ": corte esquemático · " + PickTowerNumbers.Count(count.Total) + " posiciones (" + PickTowerNumbers.Count(count.PerFront)
                         + " por frente × " + PickTowerNumbers.Count(section.Fronts) + " " + (section.Fronts == 1 ? "frente" : "frentes") + ")";
             texts.Add(new PickTowerText(new PickTowerPoint(depth / 2, postHeight + 18), TitleHeight, title, PickTowerTextAlign.Center));
 

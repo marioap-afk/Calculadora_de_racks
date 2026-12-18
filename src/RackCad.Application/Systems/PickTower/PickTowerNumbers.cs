@@ -38,23 +38,35 @@ namespace RackCad.Application.Systems.PickTower
             var slash = s.IndexOf('/');
             if (slash < 0) return TryParseDecimal(s, out value);
 
-            // «36 5/16» or «5/16»: a whole part (optional), a space, and a fraction of two whole numbers.
+            // «36 5/16» or «5/16», with one sign in front of all of it: «-5/16» and «-0 5/16» are the same length.
+            var sign = 1;
+            if (s.StartsWith("-", StringComparison.Ordinal))
+            {
+                sign = -1;
+                s = s.Substring(1).TrimStart();
+                slash = s.IndexOf('/');
+                if (slash < 0) return false;
+            }
+
+            // A whole part (optional, with no sign), a space, and a fraction of two whole numbers.
             var space = s.LastIndexOf(' ', slash);
             var whole = 0.0;
-            if (space >= 0 && !TryParseDecimal(s.Substring(0, space), out whole)) return false;
+            if (space >= 0 && (!TryParseDecimal(s.Substring(0, space), out whole) || whole < 0 || s.Substring(0, space).Contains("-"))) return false;
             var fraction = s.Substring(space + 1);
             var parts = fraction.Split('/');
             if (parts.Length != 2) return false;
             if (!int.TryParse(parts[0].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var numerator)) return false;
             if (!int.TryParse(parts[1].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var denominator) || denominator == 0) return false;
-            var sign = whole < 0 || s.StartsWith("-", StringComparison.Ordinal) ? -1 : 1;
-            value = whole + sign * (double)numerator / denominator;
+            value = sign * (whole + (double)numerator / denominator);
             return !double.IsNaN(value) && !double.IsInfinity(value);
         }
 
-        /// <summary>Reads a whole count; false for anything else (an empty text, a decimal or a sign included).</summary>
+        /// <summary>
+        /// Reads a whole count, with its sign; false for anything else (an empty text or a decimal included). A negative count is read, so the
+        /// rules say what is wrong with it («pon al menos 1 frente») instead of «no es un número».
+        /// </summary>
         public static bool TryParseCount(string text, out int value) =>
-            int.TryParse((text ?? string.Empty).Trim(), NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out value);
+            int.TryParse((text ?? string.Empty).Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
 
         /// <summary>The name of a type of lane, as the page and the drawing say it.</summary>
         public static string LaneTypeText(PickTowerLaneType type)

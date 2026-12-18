@@ -50,6 +50,8 @@ namespace RackCad.Plugin
             var request = pending.Request;
             PickTowerInserted answer;
             string report = null;
+            var unitsWarned = false;
+            PickTowerInsertOutcome outcome = null;
             try
             {
                 if (pending.Document != RackCadRackDoorPort.KeyOf(document))
@@ -63,18 +65,29 @@ namespace RackCad.Plugin
                 else
                 {
                     // I-05: warn once if the drawing is not in inches. The schematic is in inches and nothing converts it.
-                    var unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
-                    var outcome = PickTowerInsertService.Insert(document, request.Schematic);
-                    report = PickTowerDoorRules.ReportOf(request.Schematic, outcome.BlockName, outcome.Placed, outcome.Success ? null : outcome.ErrorMessage);
-                    answer = AnswerOf(request, outcome, report, unitsWarned);
+                    unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
+                    outcome = PickTowerInsertService.Insert(document, request.Schematic);
+                    answer = null; // worded below, out of this try: what the insertion did is already decided
                 }
             }
             catch (System.Exception ex)
             {
-                // What escapes here came BEFORE anything was created: the units advisory or the point.
+                // What escapes here came BEFORE anything was created: the units advisory or the point. The insertion itself contains every
+                // failure from the lock on, and says when the tower was already committed.
                 RackCommandSupport.Report(ex);
                 answer = PickTowerDoorRules.Failed(request.RequestId, ex.Message, null, false);
+                outcome = null;
             }
+
+            // The report is a step of its own, like the one of «Perfil estructural»: a failure wording it does not turn a drawn tower into
+            // «El dibujo no cambió» nor lose the units advisory.
+            if (outcome != null)
+            {
+                report = ReportOf(request, outcome);
+                answer = AnswerOf(request, outcome, report, unitsWarned);
+            }
+
+            answer ??= PickTowerDoorRules.Failed(request.RequestId, "la inserción no dio respuesta.", null, unitsWarned);
 
             door?.AnswerPickTowerInsert(answer);
 
@@ -87,6 +100,19 @@ namespace RackCad.Plugin
             catch (System.Exception ex)
             {
                 RackLog.Exception("RackTorreCommands.RackTorreInsertar (línea de órdenes)", ex);
+            }
+        }
+
+        private static string ReportOf(PickTowerInsertRequest request, PickTowerInsertOutcome outcome)
+        {
+            try
+            {
+                return PickTowerDoorRules.ReportOf(request.Schematic, outcome.BlockName, outcome.Placed, outcome.Success ? null : outcome.ErrorMessage);
+            }
+            catch (System.Exception ex)
+            {
+                RackCommandSupport.Report(ex);
+                return null;
             }
         }
 

@@ -32,7 +32,12 @@ namespace RackCad.UI.Tests
 
             public List<long> Abandoned { get; } = new();
 
+            public List<RackDoorRequest> DesignReads { get; } = new();
+
             public RackCadClassicResult Answer { get; set; } = RackCadClassicResult.Started();
+
+            /// <summary>What AutoCAD does during the call: it may take the request and answer before the call returns.</summary>
+            public Action<PickTowerInsertRequest>? DuringTheCall { get; set; }
 
             public event Action<RackDesignRead>? DesignRead { add { } remove { } }
 
@@ -46,13 +51,18 @@ namespace RackCad.UI.Tests
 
             public event Action<RackCadShortcutAsk>? ShortcutDone;
 
-            public RackCadClassicResult RequestDesign(RackDoorRequest request) => RackCadClassicResult.Started();
+            public RackCadClassicResult RequestDesign(RackDoorRequest request)
+            {
+                DesignReads.Add(request);
+                return RackCadClassicResult.Started();
+            }
 
             public RackCadClassicResult RequestDynamicUpdate(RackDoorWrite write) => RackCadClassicResult.Started();
 
             public RackCadClassicResult RequestPickTowerInsert(PickTowerInsertRequest request)
             {
                 Inserts.Add(request);
+                DuringTheCall?.Invoke(request);
                 return Answer;
             }
 
@@ -131,6 +141,12 @@ namespace RackCad.UI.Tests
             {
                 Window.ShowPage(RackCadWindowPage.Nuevo);
                 Window.OpenNewSystem(Card);
+            }
+
+            public void Present(long session)
+            {
+                Host.Snapshot = WorkspacePanelFixtures.Ready(session: session);
+                Window.Refresh();
             }
         }
 
@@ -265,6 +281,41 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void ASideThatLosesItsLaneAndGetsItBackKeepsItsPositions()
+        {
+            var rig = new Rig();
+            var second = rig.Page.Levels[1];
+            second.LeftPositionsText = "5";
+
+            second.LeftType = PickTowerPageViewModel.OptionOf(PickTowerLaneType.None);
+            Assert.Equal("0", second.LeftPositionsText);
+            second.LeftType = PickTowerPageViewModel.OptionOf(PickTowerLaneType.Dynamic);
+            Assert.Equal("5", second.LeftPositionsText);
+
+            second.RightType = PickTowerPageViewModel.OptionOf(PickTowerLaneType.None);
+            second.RightType = PickTowerPageViewModel.OptionOf(PickTowerLaneType.PickCell);
+            Assert.Equal("6", second.RightPositionsText);
+
+            // A side that never had positions starts with one.
+            var fourth = rig.Page.Levels[3];
+            fourth.RightType = PickTowerPageViewModel.OptionOf(PickTowerLaneType.PushBack);
+            Assert.Equal("1", fourth.RightPositionsText);
+        }
+
+        [Fact]
+        public void ANegativeCountIsSaidByItsRule()
+        {
+            var rig = new Rig();
+
+            rig.Page.FrontsText = "-3";
+            Assert.Equal(new[] { "Frentes: pon al menos 1 frente." }, rig.Page.Errors.ToArray());
+
+            rig.Page.FrontsText = "20";
+            rig.Page.Levels[0].LeftPositionsText = "-1";
+            Assert.Equal("Nivel 1, izquierda: pon cuántas posiciones de fondo tiene el carril.", rig.Page.Levels[0].ErrorText);
+        }
+
+        [Fact]
         public void AddRemoveAndTheExampleAgain()
         {
             var rig = new Rig();
@@ -380,6 +431,62 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void AClosedDrawingDropsTheInsertionThatWaited()
+        {
+            var rig = new Rig();
+            rig.Open();
+            rig.Page.Insert();
+            var id = rig.Door.Inserts.Single().RequestId;
+
+            rig.Summary.Dead.Add(Session);
+            rig.Present(session: 8);
+
+            Assert.False(rig.Window.IsWaitingForAutoCad);
+            Assert.False(rig.Page.IsWaiting);
+            Assert.Contains(id, rig.Door.Abandoned);
+            Assert.Equal(PickTowerDoorRules.DrawingClosedText, rig.Page.StatusText);
+            Assert.True(rig.Page.CanInsert);
+        }
+
+        [Fact]
+        public void AnAnswerDuringTheCallReachesThePage()
+        {
+            var rig = new Rig();
+            rig.Open();
+            rig.Door.DuringTheCall = request =>
+            {
+                rig.Door.Start(request.RequestId);
+                rig.Door.Answered(PickTowerDoorRules.Inserted(request.RequestId, "RACKCAD_TORRE_Torre_1", "RackCad: torre insertada", false));
+            };
+
+            rig.Page.Insert();
+
+            Assert.False(rig.Window.IsWaitingForAutoCad);
+            Assert.False(rig.Page.IsWaiting);
+            Assert.StartsWith("AutoCAD insertó la torre como el bloque «RACKCAD_TORRE_Torre_1».", rig.Page.StatusText);
+            Assert.True(rig.Page.CanInsert);
+        }
+
+        [Fact]
+        public void AnotherRequestOfTheWindowSwitchesInsertarOff()
+        {
+            var rig = new Rig();
+            rig.Open();
+
+            // «Editar aquí» of a Dinámico: the window waits for that request.
+            rig.Window.OpenRack("DIN-1");
+            rig.Window.EditDynamicHere();
+            Assert.Single(rig.Door.DesignReads);
+            Assert.False(rig.Page.CanInsert);
+            Assert.Equal(PickTowerPageViewModel.OtherRequestText, rig.Page.InsertReason);
+            rig.Page.Insert();
+            Assert.Empty(rig.Door.Inserts);
+
+            rig.Window.StopWaiting();
+            Assert.True(rig.Page.CanInsert);
+        }
+
+        [Fact]
         public void ARefusalOfTheDoorIsSaidAndNothingWaits()
         {
             var rig = new Rig();
@@ -490,6 +597,28 @@ namespace RackCad.UI.Tests
                 Click(page.TowerCrumbNuevoButton);
                 Assert.True(rig.Window.IsNuevoPage);
                 Assert.Equal(Visibility.Collapsed, view.PickTowerPage.Visibility);
+            });
+        }
+
+        [Fact]
+        public void ThePageWrapsItsTextsToTheWindowAndOnlyTheTableScrollsSideways()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig();
+                var view = new RackCadWindowView(rig.Window);
+                rig.Window.OpenPickTowerPage();
+                Lay(view, 700);
+                var page = (PickTowerPageView)view.PickTowerPage.Content;
+
+                // Review of I-79 L01 (finding 1): the page gets the width of the window, so its long texts wrap instead of running off.
+                Assert.Equal(ScrollBarVisibility.Disabled, page.TowerPageScroll.HorizontalScrollBarVisibility);
+                Assert.True(page.TowerIntroText.ActualWidth <= page.TowerPageScroll.ViewportWidth, page.TowerIntroText.ActualWidth + " > " + page.TowerPageScroll.ViewportWidth);
+                Assert.True(page.TowerIntroText.ActualHeight > 2 * page.TowerIntroText.FontSize, "the intro did not wrap");
+
+                // The table of levels, which cannot shrink, scrolls sideways on its own.
+                Assert.True(page.TowerLevelsScroll.ExtentWidth > page.TowerLevelsScroll.ViewportWidth,
+                    page.TowerLevelsScroll.ExtentWidth + " <= " + page.TowerLevelsScroll.ViewportWidth);
             });
         }
 
