@@ -87,7 +87,8 @@ Está mal si: deja insertar con alguno de esos errores.
 ### OV-05. Insertar las vistas
 1. Con las cuatro casillas marcadas, «Insertar en el dibujo…» y haz clic en el dibujo.
 2. `ZOOM` › `E`.
-3. Escribe `U`.
+3. Escribe `U` hasta que las vistas desaparezcan. AutoCAD guarda el `ZOOM` como un paso más, así que el primer `U` puede solo regresar la
+   vista; el siguiente deshace la inserción.
 
 Debe verse:
 - en el 1, AutoCAD pide «Punto de insercion de la torre (esquina izquierda, al nivel de piso):». Después del clic, la ventana dice «AutoCAD
@@ -98,7 +99,7 @@ Debe verse:
 - en el 2, las ocho vistas en fila, de izquierda a derecha, sin encimarse y con el mismo piso. La lateral está en el punto donde hiciste clic, y
   cada vista es igual a su vista previa. Las líneas de la tabla, los textos, las flechas y las cotas van en la capa `RACKCAD_ANOTACIONES`; lo demás,
   en la capa del bloque;
-- en el 3, desaparecen las ocho vistas a la vez.
+- en el 3, el `U` que deshace la inserción quita las ocho vistas a la vez.
 
 Está mal si: dos vistas se enciman, falta alguna, o el «U» deja restos.
 
@@ -106,14 +107,16 @@ Está mal si: dos vistas se enciman, falta alguna, o el «U» deja restos.
 1. Quita la marca de «Lateral (corte)» y de «Planta de cada nivel».
 2. «Insertar en el dibujo…» y haz clic en el dibujo. `ZOOM` › `E`.
 3. Vuelve a marcar «Lateral (corte)». «Insertar en el dibujo…» otra vez y haz clic más abajo, lejos de las primeras.
-4. Escribe `U` dos veces.
+4. Escribe `U`, uno por uno, hasta que no quede ninguna de las dos inserciones. Los `ZOOM` también cuentan como pasos: el `U` que deshace uno
+   solo regresa la vista.
 5. Deja marcada solo «Tabla de posiciones», pulsa «Insertar en el dibujo…» y, cuando AutoCAD pida el punto, pulsa `Esc`.
 
 Debe verse:
 - en el 2, solo tres bloques: la cara izquierda, en el punto donde hiciste clic, la cara derecha y la tabla;
 - en el 3, cuatro bloques más, **todos** terminados en `_2`: «RACKCAD_TORRE_Torre_1_2», «…_CARA_IZQUIERDA_2», «…_CARA_DERECHA_2» y
   «…_POSICIONES_2». La lateral también lleva `_2` aunque su nombre estaba libre: las vistas de una misma inserción comparten el número;
-- en el 4, el primer `U` quita los cuatro de la segunda inserción y el segundo `U`, los tres de la primera;
+- en el 4, un `U` quita los cuatro de la segunda inserción a la vez, y otro `U`, más adelante, los tres de la primera a la vez. Ningún `U`
+  deja una inserción a medias;
 - en el 5, AutoCAD pide «Punto de insercion de la torre (esquina inferior izquierda de la tabla):». Con `Esc`, la ventana dice «No se insertó
   nada: se canceló el punto de inserción. El dibujo no cambió.».
 
