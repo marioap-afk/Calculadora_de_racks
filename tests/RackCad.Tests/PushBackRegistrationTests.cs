@@ -41,7 +41,8 @@ namespace RackCad.Tests
             Assert.Equal(5, (int)RackSystemKind.PushBack);
             Assert.Equal(6, (int)RackSystemKind.Cantilever);   // I-37D, at the end
             Assert.Equal(7, (int)RackSystemKind.PickTower);    // I-79 Lote 4, after it
-            Assert.Equal(8, Enum.GetValues(typeof(RackSystemKind)).Length);
+            Assert.Equal(8, (int)RackSystemKind.Mezzanine);    // I-78 Lote 4, after the tower
+            Assert.Equal(9, Enum.GetValues(typeof(RackSystemKind)).Length);
         }
 
         [Fact]

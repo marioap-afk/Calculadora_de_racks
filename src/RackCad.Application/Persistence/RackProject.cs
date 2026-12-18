@@ -5,6 +5,7 @@ using RackCad.Application.Systems.Cantilever;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
+using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.PickTower;
 using RackCad.Domain.Systems.Larguero;
 using RackCad.Domain.Systems.PushBack;
@@ -56,6 +57,9 @@ namespace RackCad.Application.Persistence
 
         /// <summary>The cross-section of a picking tower (I-79 Lote 4, ADR-0073); set when <see cref="Kind"/> is PickTower.</summary>
         public PickTowerSection PickTowerSection { get; private set; }
+
+        /// <summary>The floor of a mezzanine (I-78 Lote 4, ADR-0075); set when <see cref="Kind"/> is Mezzanine.</summary>
+        public MezzanineFloor MezzanineFloor { get; private set; }
 
         /// <summary>
         /// The persistence document this project was loaded from, kept so a re-save can carry forward JSON fields this
@@ -201,6 +205,12 @@ namespace RackCad.Application.Persistence
         public static RackProject ForPickTower(PickTowerSection section)
         {
             return new RackProject { Kind = RackSystemKind.PickTower, PickTowerSection = section };
+        }
+
+        /// <summary>A mezzanine project (I-78 Lote 4, ADR-0075): its floor, the persisted intention; the layout, the plan and the BOM are computed from it.</summary>
+        public static RackProject ForMezzanine(MezzanineFloor floor)
+        {
+            return new RackProject { Kind = RackSystemKind.Mezzanine, MezzanineFloor = floor };
         }
     }
 }

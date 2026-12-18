@@ -89,6 +89,7 @@ namespace RackCad.Application.Persistence
                 case RackEmbedDocument.KindCama: return "Cama de rodamiento";
                 case RackEmbedDocument.KindCantilever: return "Cantilever";
                 case RackEmbedDocument.KindPickTower: return "Torre de picking";
+                case RackEmbedDocument.KindMezzanine: return "Mezzanine"; // I-78 Lote 4
 
                 // Push Back has no case here and lists as its raw kind. That is an ADJACENT gap, not this
                 // initiative's: I-37D adds Cantilever only, and fixing a neighbouring system's label "on the way

@@ -669,6 +669,18 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void LlevarAlAlmacenSaysAMezzanineIsAFloorAboveTheRacks()
+        {
+            // I-78 Lote 4: its plan is not the planta of a rack.
+            var rig = new Rig(extra: new BrowserRackListEntry("MEZ-1", "Mezzanine 1", "mezzanine", new[] { "mezzanine-planta" }));
+            rig.Window.OpenRack("MEZ-1");
+            Assert.True(rig.Window.ShowTakeToWarehouse);
+            Assert.False(rig.Window.CanTakeToWarehouse);
+            Assert.Equal("El mezzanine no se acomoda en el almacén (RACKLAYOUT): es un piso sobre los racks, no un rack con su planta.",
+                rig.Window.TakeToWarehouseReason);
+        }
+
+        [Fact]
         public void LlevarAlAlmacenOpensTheSectionWithTheRackAsTheSeedAndReadsIt()
         {
             var rig = new Rig();

@@ -75,6 +75,13 @@ namespace RackCad.Plugin
                     return;
                 }
 
+                // I-78 Lote 4: a mezzanine is a floor above the racks, not a rack of the warehouse: said, not «draw its planta first».
+                if (string.Equals(embed.Kind, RackEmbedDocument.KindMezzanine, StringComparison.OrdinalIgnoreCase))
+                {
+                    editor.WriteMessage("\nRackCad: " + RackCad.Application.VentanaRackCad.MezzanineDoorRules.NoWarehouseText);
+                    return;
+                }
+
                 // The warehouse layout is a top-down arrangement, so it works on the rack's PLANTA view (found by GUID —
                 // the user may have clicked any view of the rack).
                 var plantaBlocks = RackCommandSupport.FindRackBlocks(document, embed.Id).Where(IsPlantaViewBlock).ToList();

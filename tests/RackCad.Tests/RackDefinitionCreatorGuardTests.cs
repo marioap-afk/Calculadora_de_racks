@@ -244,6 +244,7 @@ namespace RackCad.Tests
                 "public static string Read(",
                 "public static void WriteUnder(", // I-78 Lote 3: the same writer under another key (the mezzanine's)
                 "public static string ReadUnder(",
+                "public static void RemoveUnder(", // I-78 Lote 4: takes the design of the Lote 3 away once the block is a rack
             }),
         };
 

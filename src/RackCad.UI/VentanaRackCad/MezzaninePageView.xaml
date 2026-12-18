@@ -261,7 +261,7 @@
             <WrapPanel Margin="0,8,0,4">
                 <Button x:Name="MezzanineInsertButton" Content="Insertar en el dibujo…" Padding="14,5" Margin="0,0,10,4" VerticalAlignment="Center"
                         Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanInsert}" ToolTipService.ShowOnDisabled="True"
-                        ToolTip="Pide el punto de inserción en AutoCAD (la esquina del frente a la izquierda) y dibuja la planta como un esquema suelto; un «U» lo deshace."
+                        ToolTip="Pide el punto de inserción en AutoCAD (la esquina del frente a la izquierda) y dibuja la planta; el mezzanine queda como un rack del dibujo, con su nombre, en la lista de la ventana y en el BOM. Un «U» lo deshace."
                         AutomationProperties.Name="Insertar el mezzanine en el dibujo" Click="OnInsertClick" />
                 <TextBlock x:Name="MezzanineInsertReasonText" Text="{Binding InsertReason}" TextWrapping="Wrap" MaxWidth="520" VerticalAlignment="Center"
                            Margin="0,0,0,4" Foreground="{DynamicResource ShellTextSecondaryBrush}"

@@ -1,7 +1,9 @@
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Domain.RackFrames;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.PickTower;
+using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.PickTower;
 using RackCad.Domain.Systems.Dynamic;
@@ -95,5 +97,12 @@ namespace RackCad.Application.Persistence
         /// </summary>
         public static bool IsUsablePickTower(PickTowerSection section)
             => section != null && PickTowerRules.IsValid(section);
+
+        /// <summary>
+        /// Whether a mezzanine is worth opening (I-78 Lote 4): a floor that the rules of the page accept, the same gate the page and the door
+        /// use before drawing it.
+        /// </summary>
+        public static bool IsUsableMezzanine(MezzanineFloor floor)
+            => floor != null && MezzanineRules.IsValid(floor);
     }
 }

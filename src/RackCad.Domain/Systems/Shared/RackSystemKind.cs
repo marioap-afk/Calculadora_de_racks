@@ -34,6 +34,13 @@ namespace RackCad.Domain.Systems.Shared
         /// its cross-section. Added at the END so the seven values above keep their numbers; the NAME is frozen (the
         /// design file writes it by name).
         /// </summary>
-        PickTower
+        PickTower,
+
+        /// <summary>
+        /// A MEZZANINE (I-78 Lote 4, ADR-0075): a raised rectangular floor with its barandal and its accesses, saved as the floor the page
+        /// «Mezzanine» describes. Added at the END, after the picking tower, so the eight values above keep their numbers; the NAME is frozen
+        /// (the design file writes it by name).
+        /// </summary>
+        Mezzanine
     }
 }

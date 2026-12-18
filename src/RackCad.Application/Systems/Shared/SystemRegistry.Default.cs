@@ -17,7 +17,7 @@ namespace RackCad.Application.Systems.Shared
     public sealed partial class SystemRegistry
     {
         /// <summary>
-        /// The registry for the eight system kinds that exist today, in <see cref="RackSystemKind"/> declaration order,
+        /// The registry for the nine system kinds that exist today, in <see cref="RackSystemKind"/> declaration order,
         /// with the labels verbatim and the persistence operations the store delegates to.
         /// </summary>
         public static SystemRegistry Default { get; } = new SystemRegistry(new[]
@@ -38,6 +38,8 @@ namespace RackCad.Application.Systems.Shared
                 WriteCantilever, BuildCantilever, IsUsableCantilever),
             new SystemDescriptor(RackSystemKind.PickTower, "Torre de picking", "la torre de picking",
                 WritePickTower, BuildPickTower, IsUsablePickTower),
+            new SystemDescriptor(RackSystemKind.Mezzanine, "Mezzanine", "el mezzanine",
+                WriteMezzanine, BuildMezzanine, IsUsableMezzanine),
         });
 
         // --- Selective (standalone cabecera) ---
@@ -278,6 +280,36 @@ namespace RackCad.Application.Systems.Shared
 
         private static bool IsUsablePickTower(RackProject project)
             => RackDesignValidation.IsUsablePickTower(project.PickTowerSection);
+
+        // --- Mezzanine (I-78 Lote 4, ADR-0075) ---
+
+        /// <summary>
+        /// Writes the floor of the mezzanine, and THROWS when there is none, as the tower and Cantilever do: a project of this kind with no
+        /// floor is a programming error, and the store's fallback would turn it into a file that says it is a cabecera.
+        /// </summary>
+        private static bool WriteMezzanine(RackProject project, RackProjectDocument document)
+        {
+            if (project.MezzanineFloor == null)
+            {
+                throw new InvalidOperationException(
+                    "El proyecto declara tipo 'el mezzanine' pero no trae su piso; " +
+                    "guardarlo lo convertiría en una cabecera vacía.");
+            }
+
+            document.Mezzanine = MezzanineDocument.FromDomain(project.MezzanineFloor, project.SourceDocument?.Mezzanine);
+            return true;
+        }
+
+        /// <summary>The mezzanine project from its document: the floor only; its layout, plan and BOM are computed by whoever draws it.</summary>
+        private static RackProject BuildMezzanine(RackProjectDocument document, BracingPanelMemberBuilder builder)
+        {
+            RequirePayload(document.Mezzanine, "el mezzanine");
+            SchemaGuard.CheckReadable(document.Mezzanine.SchemaVersion, MezzanineDocument.CurrentSchemaVersion, "El mezzanine");
+            return RackProject.ForMezzanine(document.Mezzanine.ToDomain());
+        }
+
+        private static bool IsUsableMezzanine(RackProject project)
+            => RackDesignValidation.IsUsableMezzanine(project.MezzanineFloor);
 
         private static void RequirePayload<T>(T payload, string typeName)
             where T : class

@@ -21,8 +21,14 @@ namespace RackCad.Application.Systems.Mezzanine
     /// <summary>I-78 Lote 2: the floor the page opens with: a generic one, with its own structure, a stair and a pallet gate.</summary>
     public static class MezzanineExample
     {
+        /// <summary>
+        /// The name the page starts with. I-78 Lote 4: it stands for the automatic one («Mezzanine N»), like the name of a template, so two
+        /// mezzanines inserted without touching the name never share it.
+        /// </summary>
+        public const string Name = "MEZZANINE 1";
+
         public static MezzanineFloor Create() => new MezzanineFloor(
-            "MEZZANINE 1",
+            Name,
             Length: 480,
             Width: 240,
             Elevation: 120,

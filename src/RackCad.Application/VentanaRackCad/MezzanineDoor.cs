@@ -49,8 +49,9 @@ namespace RackCad.Application.VentanaRackCad
     /// I-78 (Lote 2): the door of the page «Mezzanine», with the rules of the other doors of the window (the doors of «Perfil estructural» and
     /// of «Torre de picking» are its model): ONE numbered request that waits BEFORE its command is handed over, only in the drawing that was
     /// active, «Dejar de esperar» (<see cref="IRackCadRackDoorPort.Abandon"/>) and <see cref="IRackCadRackDoorPort.RequestStarted"/> when the
-    /// command takes it. The command asks the insertion point and draws the plan as a loose block (one transaction, one regen), so one «U»
-    /// undoes it; its answer comes with <see cref="MezzanineInserted"/>.
+    /// command takes it. The command asks the insertion point and draws the plan as a block (one transaction, one regen), so one «U» undoes
+    /// it; since Lote 4 (ADR-0075) the block is a mezzanine of the drawing, a rack with its name. Its answer comes with
+    /// <see cref="MezzanineInserted"/>.
     /// </summary>
     public interface IRackCadMezzanineDoorPort : IRackCadRackDoorPort
     {
@@ -131,15 +132,31 @@ namespace RackCad.Application.VentanaRackCad
             return MezzanineRules.IsValid(drawing.Floor) ? null : update ? UpdateErrorsText : ErrorsText;
         }
 
+        /// <summary>Lote 4: «Llevar al almacén» and RACKLAYOUT on a mezzanine: it is a floor above the racks, not a rack of the warehouse.</summary>
+        public const string NoWarehouseText =
+            "el mezzanine no se acomoda en el almacén (RACKLAYOUT): es un piso sobre los racks, no un rack con su planta.";
+
+        /// <summary>Lote 4 (ADR-0075): what a saved mezzanine is, after the block of an insertion.</summary>
+        public const string SavedText = "Ya es un rack del dibujo: sale en la lista de la ventana y en el BOM, y RACKDUPLICAR lo copia.";
+
         /// <summary>
-        /// The answer when the plan was drawn: its block, that it is a loose plan (no rack: not in the list and never reopened), which blocks
-        /// are still provisional, and that one «U» undoes it.
+        /// Lote 4: what RACKEDITAR says on a mezzanine (without accents, as the lines of the Plugin): it is changed in its page, which brings
+        /// it and updates it in place.
+        /// </summary>
+        public static string NoEditText(string name) =>
+            "el mezzanine" + (string.IsNullOrWhiteSpace(name) ? string.Empty : " '" + name.Trim() + "'")
+            + " se cambia en la pagina 'Mezzanine' (RACKMEZZANINE): pulsa 'Traer del dibujo...', eligelo, cambialo y pulsa 'Actualizar en el dibujo'.";
+
+        /// <summary>
+        /// The answer when the plan was drawn: the name the mezzanine was saved with (Lote 4), its block, that it is a rack of the drawing
+        /// (<see cref="SavedText"/>), that the page is tied to it, which blocks are still provisional, and that one «U» undoes it.
         /// </summary>
         public static MezzanineInserted Inserted(long requestId, string blockName, string report, bool unitsWarned, int provisionalBlocks = 0,
-            Guid design = default) =>
+            Guid design = default, string rackName = null) =>
             new MezzanineInserted(requestId, true, false,
-                "AutoCAD insertó el mezzanine como el bloque «" + (blockName ?? string.Empty) + "». Es un esquema suelto, sin datos de rack: no sale "
-                + "en la lista de la ventana. El bloque guarda el diseño: la página queda ligada a él y «Actualizar en el dibujo» lo redibuja."
+                "AutoCAD insertó el mezzanine" + (string.IsNullOrWhiteSpace(rackName) ? string.Empty : " «" + rackName.Trim() + "»")
+                + " como el bloque «" + (blockName ?? string.Empty) + "». " + SavedText
+                + " La página queda ligada a él: «Actualizar en el dibujo» lo redibuja en su lugar."
                 + (provisionalBlocks > 0
                     ? " " + provisionalBlocks + (provisionalBlocks == 1 ? " bloque se dibujó" : " bloques se dibujaron")
                       + " con geometría provisional porque el dibujo no los tenía."
@@ -244,12 +261,16 @@ namespace RackCad.Application.VentanaRackCad
             new MezzanineInserted(requestId, false, failed, string.IsNullOrWhiteSpace(text) ? OpenCancelledText : text.Trim(), null, null, false,
                 MezzanineDoorAction.Open);
 
-        /// <summary>The answer when the block was redrawn in place: every copy of it changed, and one «U» undoes it.</summary>
+        /// <summary>
+        /// The answer when the block was redrawn in place: every copy of it changed, and one «U» undoes it. Lote 4: a block of the Lote 3
+        /// (<paramref name="becameRack"/>) is a rack of the drawing from this update on.
+        /// </summary>
         public static MezzanineInserted Updated(long requestId, string blockName, int references, string report, bool unitsWarned, int provisionalBlocks = 0,
-            Guid design = default) =>
+            Guid design = default, bool becameRack = false) =>
             new MezzanineInserted(requestId, true, false,
                 "AutoCAD actualizó el mezzanine «" + (blockName ?? string.Empty) + "»"
                 + (references == 1 ? " (1 inserción)" : " (" + references + " inserciones)") + " en su lugar."
+                + (becameRack ? " Desde ahora es un rack del dibujo: sale en la lista de la ventana y en el BOM." : string.Empty)
                 + (provisionalBlocks > 0
                     ? " " + provisionalBlocks + (provisionalBlocks == 1 ? " bloque se dibujó" : " bloques se dibujaron")
                       + " con geometría provisional porque el dibujo no los tenía."
@@ -300,15 +321,19 @@ namespace RackCad.Application.VentanaRackCad
             return "RackCad: mezzanine '" + (blockName ?? string.Empty) + "' actualizado en su lugar (" + references + " insercion(es))." + size;
         }
 
-        /// <summary>The line of the command line after the insertion (without accents, as the lines of the Plugin).</summary>
-        public static string ReportOf(MezzanineDrawing drawing, string blockName, bool placed, string error)
+        /// <summary>
+        /// The line of the command line after the insertion (without accents, as the lines of the Plugin), with the name the mezzanine was
+        /// saved with (Lote 4).
+        /// </summary>
+        public static string ReportOf(MezzanineDrawing drawing, string blockName, bool placed, string error, string rackName = null)
         {
             if (!string.IsNullOrWhiteSpace(error)) return "RackCad: no se pudo dibujar el mezzanine. " + error.Trim();
             if (!placed) return "RackCad: insercion cancelada; no se dejo nada en el dibujo.";
             var floor = drawing?.Floor;
             var size = floor == null ? string.Empty
                 : " " + AccessNumbers.Inches(floor.Length) + " x " + AccessNumbers.Inches(floor.Width) + " a " + AccessNumbers.Inches(floor.Elevation) + ".";
-            return "RackCad: mezzanine insertado como bloque '" + (blockName ?? string.Empty) + "' (esquema con su diseno, sin datos de rack)." + size;
+            return "RackCad: mezzanine" + (string.IsNullOrWhiteSpace(rackName) ? string.Empty : " '" + rackName.Trim() + "'")
+                   + " insertado como bloque '" + (blockName ?? string.Empty) + "'." + size;
         }
     }
 }

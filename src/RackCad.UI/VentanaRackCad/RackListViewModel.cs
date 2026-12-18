@@ -41,6 +41,7 @@ namespace RackCad.UI.VentanaRackCad
             ("cabecera", "Cabecera"),
             ("cama", "Cama"),
             ("picktower", "Torre de picking"),
+            ("mezzanine", "Mezzanine"), // I-78 Lote 4
         };
 
         private const string AllKinds = "";

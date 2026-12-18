@@ -27,6 +27,7 @@ namespace RackCad.Application.Persistence
                 case RackSystemKind.Selective: return "Cabecera";
                 case RackSystemKind.Cama: return "Cama";
                 case RackSystemKind.PickTower: return "Torre";
+                case RackSystemKind.Mezzanine: return "Mezzanine"; // I-78 Lote 4: «Mezzanine 1»
                 default: throw new ArgumentOutOfRangeException(nameof(kind), kind, "No es un rack logico con nombre automatico.");
             }
         }
@@ -93,6 +94,12 @@ namespace RackCad.Application.Persistence
             if (kind == RackSystemKind.PickTower)
             {
                 return string.Equals(requestedName.Trim(), RackCad.Application.Systems.PickTower.PickTowerExample.Name, StringComparison.OrdinalIgnoreCase);
+            }
+
+            // I-78 Lote 4: the same for the name the page «Mezzanine» starts with.
+            if (kind == RackSystemKind.Mezzanine)
+            {
+                return string.Equals(requestedName.Trim(), RackCad.Application.Systems.Mezzanine.MezzanineExample.Name, StringComparison.OrdinalIgnoreCase);
             }
 
             return kind == RackSystemKind.Selective

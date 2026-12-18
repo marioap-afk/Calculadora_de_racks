@@ -174,13 +174,15 @@ namespace RackCad.UI.VentanaRackCad
     /// «Insertar en el dibujo…» hands to AutoCAD (RACKMEZZANINEINSERTAR) as a loose block. I-78 Lote 3 (ADR-0074): that block keeps the
     /// design; «Traer del dibujo…» (RACKMEZZANINEABRIR) brings the design of a mezzanine of the drawing to the page, and the page stays tied
     /// to the block it inserted or brought, in its drawing, so «Actualizar en el dibujo» (RACKMEZZANINEACTUALIZAR) redraws it in place.
+    /// I-78 Lote 4 (ADR-0075): the block is a mezzanine of the drawing, a rack with its name, in the list of the window and in the BOM.
     /// </summary>
     public sealed class MezzaninePageViewModel : ObservableObject
     {
         public const string IntroText =
             "Describe un piso de mezzanine rectangular: su tamaño y su altura, de qué es el piso, qué lo sostiene, qué lados llevan barandal y por "
             + "dónde se sube. La página revisa la norma (barandal, escalera y escala marina), cuenta las piezas y dibuja la planta. «Insertar en el "
-            + "dibujo…» pide el punto en AutoCAD y dibuja la planta como un esquema suelto, sin datos de rack; un «U» lo deshace. Las medidas van en "
+            + "dibujo…» pide el punto en AutoCAD y dibuja la planta; el mezzanine queda como un rack del dibujo, con su nombre, en la lista de la "
+            + "ventana y en el BOM; un «U» lo deshace. Las medidas van en "
             + "pulgadas. No se dimensionan perfiles ni se revisan cargas.";
 
         public const string NoDoorText = "Aquí no se puede escribir el dibujo.";

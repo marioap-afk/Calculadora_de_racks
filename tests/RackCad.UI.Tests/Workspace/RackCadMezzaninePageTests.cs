@@ -339,14 +339,17 @@ namespace RackCad.UI.Tests
             Assert.Empty(rig.Door.Abandoned);
 
             rig.Door.Answered(MezzanineDoorRules.Inserted(request.RequestId, "RACKCAD_MEZZANINE_MEZZANINE_1",
-                MezzanineDoorRules.ReportOf(request.Drawing, "RACKCAD_MEZZANINE_MEZZANINE_1", true, null), unitsWarned: true, provisionalBlocks: 3));
+                MezzanineDoorRules.ReportOf(request.Drawing, "RACKCAD_MEZZANINE_MEZZANINE_1", true, null, "Mezzanine 1"), unitsWarned: true, provisionalBlocks: 3,
+                rackName: "Mezzanine 1"));
 
             Assert.False(rig.Window.IsWaitingForAutoCad);
             Assert.False(rig.Page.IsWaiting);
-            Assert.StartsWith("AutoCAD insertó el mezzanine como el bloque «RACKCAD_MEZZANINE_MEZZANINE_1».", rig.Page.StatusText);
+            // I-78 Lote 4: the mezzanine is a rack of the drawing, with the name it was saved with.
+            Assert.StartsWith("AutoCAD insertó el mezzanine «Mezzanine 1» como el bloque «RACKCAD_MEZZANINE_MEZZANINE_1». " + MezzanineDoorRules.SavedText,
+                rig.Page.StatusText);
             Assert.Contains("3 bloques se dibujaron con geometría provisional", rig.Page.StatusText);
             Assert.False(rig.Page.StatusFailed);
-            Assert.Equal("RackCad: mezzanine insertado como bloque 'RACKCAD_MEZZANINE_MEZZANINE_1' (esquema con su diseno, sin datos de rack). 480\" x 240\" a 120\".",
+            Assert.Equal("RackCad: mezzanine 'Mezzanine 1' insertado como bloque 'RACKCAD_MEZZANINE_MEZZANINE_1'. 480\" x 240\" a 120\".",
                 rig.Page.ReportText);
             Assert.True(rig.Page.HasUnitsNotice);
             Assert.Equal(MezzanineDoorRules.UnitsText, rig.Page.UnitsText);

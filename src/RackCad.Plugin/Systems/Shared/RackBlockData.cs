@@ -57,6 +57,35 @@ namespace RackCad.Plugin.Systems.Shared
             }
         }
 
+        /// <summary>
+        /// I-78 Lote 4 (ADR-0075): takes the Xrecord under <paramref name="key"/> away, when there is one: the design a mezzanine of the Lote 3
+        /// kept under its own key, once its update gave it the envelope of a rack (one design per block, never two that disagree).
+        /// </summary>
+        public static void RemoveUnder(Transaction transaction, ObjectId entityId, string key)
+        {
+            if (transaction == null || entityId.IsNull || string.IsNullOrEmpty(key))
+            {
+                return;
+            }
+
+            var entity = (DBObject)transaction.GetObject(entityId, OpenMode.ForRead);
+            if (entity.ExtensionDictionary.IsNull)
+            {
+                return;
+            }
+
+            var dictionary = (DBDictionary)transaction.GetObject(entity.ExtensionDictionary, OpenMode.ForRead);
+            if (!dictionary.Contains(key))
+            {
+                return;
+            }
+
+            var xrecordId = dictionary.GetAt(key);
+            dictionary.UpgradeOpen();
+            dictionary.Remove(key);
+            transaction.GetObject(xrecordId, OpenMode.ForWrite).Erase();
+        }
+
         public static string Read(Transaction transaction, ObjectId entityId) => ReadUnder(transaction, entityId, DictKey);
 
         /// <summary>I-78 Lote 3: the text under <paramref name="key"/>; null when there is none.</summary>

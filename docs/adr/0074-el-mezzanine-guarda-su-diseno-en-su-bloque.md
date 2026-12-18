@@ -2,6 +2,8 @@
 
 - **Estado:** aceptado por delegación (decisión 14 de las «Quince decisiones»; orden del Owner del 2026-12-17, citada en las
   [decisiones de I-78 Lote 3](../automation/decisions/I-78-L03.md) §1). El Owner puede corregirlo.
+- **Reemplazado en parte por:** [ADR-0075](0075-el-mezzanine-es-un-rack-guardado.md) (I-78 Lote 4): los §1 y §2. El diseño pasa a la
+  envoltura de los racks; la clave propia solo se lee en los bloques del Lote 3, y «Actualizar» la borra.
 - **Fecha:** 2026-12-18
 - **Decisores:** Owner (pidió el módulo de mezzanine completo); sesión de I-78 (redactó)
 - **Iniciativa relacionada:** I-78 (Mezzanines), Lote 3, rama `feature/i78-l03-mezzanine-guardado` (sobre el Lote 2)

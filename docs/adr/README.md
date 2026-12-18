@@ -106,6 +106,8 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0068](0068-variable-dentro-de-la-lista.md) | La variable de una lista o de un sí/no se pide dentro de la lista: la opción «Variable…» y un botón junto a cada casilla | aceptado |
 | [0069](0069-partida-personalizada-del-bom.md) | Una partida del BOM puede ser una pieza personalizada: una descripción libre en vez de una pieza del catálogo | aceptado |
 | [0073](0073-la-torre-de-picking-como-rack-guardado.md) | La torre de picking es un rack guardado, con su tipo, su envoltura en cada vista y su documento | aceptado |
+| [0074](0074-el-mezzanine-guarda-su-diseno-en-su-bloque.md) | El mezzanine guarda su diseño en su bloque y se actualiza en su lugar, todavía sin ser un sistema de rack | aceptado; §1 y §2 reemplazados por 0075 |
+| [0075](0075-el-mezzanine-es-un-rack-guardado.md) | El mezzanine es un rack guardado: su tipo, su envoltura y un BOM de un piso con sus piezas | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -370,3 +372,9 @@ respuesta P-2; no reemplaza a ninguno. Registro en [`docs/automation/decisions/I
 (avanzar hacia el módulo de picking completo sin esperar su aprobación): la torre de picking es un tipo de rack guardado, como Cantiléver
 (ADR-0028). No reemplaza a ninguno. Registro en [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §8. Los números 0070 a
 0072 los usan ramas que todavía no están en main.
+
+**ADR-0074 y ADR-0075 nacieron `aceptados` el 2026-12-18** con los Lotes 3 y 4 de I-78, por la misma delegación y por la orden nocturna del
+Owner del 2026-12-17 (avanzar hacia el módulo de mezzanines completo sin esperar su aprobación). El 0074 guarda el diseño del mezzanine en su
+bloque con una clave propia; el 0075 hace del mezzanine un tipo de rack guardado, como la torre (ADR-0073), y reemplaza los §1 y §2 del 0074
+(el diseño pasa a la envoltura de los racks). Registro en [`docs/automation/decisions/I-78-L03.md`](../automation/decisions/I-78-L03.md) y
+[`docs/automation/decisions/I-78-L04.md`](../automation/decisions/I-78-L04.md).

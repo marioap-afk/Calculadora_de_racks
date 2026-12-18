@@ -38,8 +38,8 @@ namespace RackCad.Tests
         /// `PickTower` entra con I-79 (Lote 1) y tampoco es todavía un <c>RackSystemKind</c>: el corte de la torre es puro y no se guarda; su
         /// fila está en el contrato de I-79 (`docs/initiatives/I-79-torres-de-picking.md` §10).
         ///
-        /// `Mezzanine` entra con I-78 (Lote 2) y tampoco es todavía un <c>RackSystemKind</c>: el piso de la página «Mezzanine» es puro y no
-        /// se guarda; su fila está en el contrato de I-78 Lote 2 (`docs/initiatives/I-78-L02-mezzanine-piso-y-accesos.md`).</summary>
+        /// `Mezzanine` entra con I-78 (Lote 2) como un piso puro de la página «Mezzanine»; desde el Lote 4 es un <c>RackSystemKind</c>
+        /// guardado (ADR-0075). Su fila está en el contrato de I-78 Lote 2 (`docs/initiatives/I-78-L02-mezzanine-piso-y-accesos.md`).</summary>
         private static readonly string[] SystemBuckets =
             { "Selective", "Dynamic", "PushBack", "FlowBed", "Larguero", "Cantilever", "PickTower", "Mezzanine", "Shared" };
 
