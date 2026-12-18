@@ -570,7 +570,7 @@ namespace RackCad.UI.Tests
 
             Assert.True(string.IsNullOrEmpty(Choice(vm.BeamFields, "cBeamSides").Error), Choice(vm.BeamFields, "cBeamSides").Error);
             Assert.All(vm.Draft.Design.Bays, bay => Assert.Equal(SelectiveBeamSides.Front, bay.Levels[1].BeamSides));
-            Assert.All(vm.Draft.Design.Bays, bay => Assert.Equal(SelectiveBeamSides.Both, bay.Levels[2].BeamSides)); // only that level
+            Assert.Equal(SelectiveBeamSides.Both, vm.Draft.Design.Bays[0].Levels[2].BeamSides); // only that level (F2 has two levels)
             Assert.EndsWith(" · solo ad.", Cell(0, 1).Detail);
             Assert.Contains("larguero solo adelante", Cell(0, 1).AccessibleText);
             Assert.DoesNotContain("solo", Cell(0, 2).Detail);
