@@ -2630,6 +2630,10 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
 - **Postes que el catálogo no tiene:** el omega calibre 12 y el poste CPS de troquel redondo, que además necesita sus largueros de piso (invertido y con ángulo).
 - **Bloques que faltan:** cargador de lámina, cubierta, escalera, puerta de tarima, red y viga de pasillo. Se dibujan con líneas en capas `RACKCAD_MEZZANINE_*`
   y ya se cuentan; con el bloque solo cambia el dibujo.
+- **Cubierta sobre un larguero de piso de tubo:** si una cara lleva tubo puesto a mano, la cubierta se dibuja con el peralte del escalón (4.94" sobre el
+  troquel) y no con el del tubo (3.19"). Solo cambia el dibujo del corte; el BOM cuenta igual.
+- **El punto de inserción con un UCS girado, en otras dos órdenes:** la del perfil estructural (`StructuralSectionCommandFlow.cs`) y la del Cantiléver
+  (`RackCantileverCommands.cs`) piden el punto en el UCS y lo usan como del mundo. El mezzanine ya lo convierte. Es una línea en cada una.
 - **Un bloque de la biblioteca no se estira:** `LARGUERO_ESCALON_INVERTIDO_CAL14_3_REMACHES_PLANTA`. Con cualquier `LONGITUD`, sus líneas miden 12" y quedan
   junto al poste derecho, también en la planta del Selectivo. Los otros largueros (frontal y planta) sí se estiran: se midieron uno por uno con 60" y 92.5".
   Se corrige en el DWG de la biblioteca, que mantiene el Owner.
