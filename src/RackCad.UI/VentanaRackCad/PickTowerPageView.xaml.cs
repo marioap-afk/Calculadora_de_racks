@@ -40,8 +40,13 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>How many elements the canvas holds: a path per look of line and a text block per text. What the tests read.</summary>
         internal int PreviewShapeCount => TowerPreviewCanvas.Children.Count;
 
-        /// <summary>How many curves of the schematic the paths of the preview draw.</summary>
+        private int _previewPieces;
+
+        /// <summary>How many curves the paths of the preview draw: those of the schematic and, Lote 3, those of its pieces.</summary>
         internal int PreviewCurveCount => _previewCurves;
+
+        /// <summary>How many pieces of the structure the preview draws with their provisional geometry.</summary>
+        internal int PreviewPieceCount => _previewPieces;
 
         /// <summary>How many texts of the schematic the preview writes.</summary>
         internal int PreviewTextCount => _previewTexts;
@@ -60,6 +65,7 @@ namespace RackCad.UI.VentanaRackCad
             TowerPreviewCanvas.Children.Clear();
             _previewCurves = 0;
             _previewTexts = 0;
+            _previewPieces = 0;
             var schematic = _viewModel.Schematic;
             if (schematic == null)
             {
@@ -89,7 +95,14 @@ namespace RackCad.UI.VentanaRackCad
                 return context;
             }
 
-            foreach (var curve in schematic.Curves)
+            // Lote 3: the pieces of the structure, with their provisional geometry at their corner (AutoCAD draws the block of their name).
+            var curves = new List<PickTowerCurve>(schematic.Curves);
+            foreach (var piece in schematic.PiecesOrEmpty)
+                foreach (var curve in PickTowerProvisionalBlocks.CurvesOf(piece.Kind, piece.Width, piece.Height))
+                    curves.Add(curve with { Points = curve.Points.Select(p => new PickTowerPoint(p.X + piece.Corner.X, p.Y + piece.Corner.Y)).ToList() });
+            _previewPieces = schematic.PiecesOrEmpty.Count;
+
+            foreach (var curve in curves)
             {
                 if (curve.Points.Count == 0) continue;
                 var stroke = curve.Role == PickTowerSchematicRole.Pallet || curve.Role == PickTowerSchematicRole.Dimension ? secondary

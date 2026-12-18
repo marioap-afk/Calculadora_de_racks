@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using RackCad.Domain.Systems.PickTower;
 
@@ -108,12 +109,36 @@ namespace RackCad.Application.Systems.PickTower
 
             Positive(section.TunnelWidth, "Ancho del túnel", issues);
             Positive(section.TunnelClearHeight, "Alto libre del túnel", issues);
-            NonNegative(section.TunnelBeamDepth, "Peralte de la viga del túnel", issues);
+            var beamOk = NonNegative(section.TunnelBeamDepth, "Peralte de la viga del túnel", issues);
 
             var count = section.LevelsOrEmpty.Count;
             if (count == 0) issues.Add(Error(null, "Agrega al menos un nivel."));
             else if (count > MaxLevels) issues.Add(Error(null, "Como máximo " + MaxLevels + " niveles."));
+
+            // Lote 3: the depths of the headers the lateral draws, and where none fits (a warning: that part is drawn without headers).
+            var headerOk = Positive(section.HeaderDepth, "Fondo de cabecera", issues);
+            var beamHeaderOk = Positive(section.BeamHeaderDepth, "Fondo de cabecera sobre viga", issues);
+            if (headerOk && leftOk && section.LeftBlockDepth > 0 && PickTowerStructure.FramesOf(section.LeftBlockDepth, section.HeaderDepth).Headers == 0)
+                issues.Add(Warning(null, NoHeaderText("izquierdo", section.LeftBlockDepth, section.HeaderDepth)));
+            if (headerOk && rightOk && section.RightBlockDepth > 0 && PickTowerStructure.FramesOf(section.RightBlockDepth, section.HeaderDepth).Headers == 0)
+                issues.Add(Warning(null, NoHeaderText("derecho", section.RightBlockDepth, section.HeaderDepth)));
+            if (beamHeaderOk && beamOk && IsFinite(section.TunnelWidth) && section.TunnelWidth > 0 && IsFinite(section.TunnelClearHeight)
+                && section.LevelsOrEmpty.Any(level => level != null && IsFinite(level.Elevation) && !IsUnderTunnelBeam(section, level)))
+            {
+                if (!(section.TunnelBeamDepth > 0))
+                    issues.Add(Warning(null, "Sobre el túnel: sin viga (peralte 0) no hay dónde apoyar cabeceras; los niveles de arriba se dibujan sin ellas."));
+                else if (section.BeamHeaderDepth + 2 * PickTowerStructure.MinimumSeparator > section.TunnelWidth + Tolerance)
+                    issues.Add(Warning(null, "Sobre el túnel: en " + PickTowerNumbers.Inches(section.TunnelWidth) + " no cabe una cabecera de "
+                                             + PickTowerNumbers.Inches(section.BeamHeaderDepth) + " con un separador de "
+                                             + PickTowerNumbers.Inches(PickTowerStructure.MinimumSeparator) + " a cada lado; se dibuja sin cabeceras sobre la viga."));
+            }
         }
+
+        // A block where not even one header, its separator and the post at the edge of the tunnel fit.
+        private static string NoHeaderText(string side, double depth, double header) =>
+            "Bloque " + side + ": en " + PickTowerNumbers.Inches(depth) + " no cabe una cabecera de " + PickTowerNumbers.Inches(header) + " con un separador de "
+            + PickTowerNumbers.Inches(PickTowerStructure.MinimumSeparator) + " y el poste de orilla de " + PickTowerNumbers.Inches(PickTowerStructure.EdgePostWidth)
+            + "; se dibuja sin cabeceras.";
 
         private static void CheckLevel(PickTowerSection section, IReadOnlyList<PickTowerLevel> levels, int index, List<PickTowerIssue> issues)
         {

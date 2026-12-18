@@ -42,32 +42,7 @@ namespace RackCad.Plugin.Drawing.PickTower
             var definitionId = blockTable.Add(definition);
             transaction.AddNewlyCreatedDBObject(definition, true);
 
-            foreach (var curve in schematic.Curves)
-            {
-                var polyline = new Polyline(curve.Points.Count);
-                for (var i = 0; i < curve.Points.Count; i++)
-                    polyline.AddVertexAt(i, new Point2d(curve.Points[i].X, curve.Points[i].Y), 0.0, 0.0, 0.0);
-                polyline.Closed = curve.IsClosed;
-                if (IsAnnotation(curve.Role))
-                {
-                    // The annotation layer decides how they look, whatever the current color or linetype of the drawing.
-                    polyline.LayerId = annotationLayerId;
-                    polyline.ColorIndex = 256;
-                    polyline.Linetype = "ByLayer";
-                    polyline.LineWeight = LineWeight.ByLayer;
-                }
-                else
-                {
-                    // Layer 0 set explicitly: a new entity is born on the current layer.
-                    polyline.Layer = "0";
-                    polyline.ColorIndex = 0;
-                    polyline.Linetype = "ByBlock";
-                    polyline.LineWeight = LineWeight.ByBlock;
-                }
-
-                definition.AppendEntity(polyline);
-                transaction.AddNewlyCreatedDBObject(polyline, true);
-            }
+            foreach (var curve in schematic.Curves) AppendCurve(definition, transaction, curve, annotationLayerId);
 
             foreach (var text in schematic.Texts)
             {
@@ -91,7 +66,77 @@ namespace RackCad.Plugin.Drawing.PickTower
                 label.AdjustAlignment(database); // the drawn position follows the alignment modes
             }
 
+            // Lote 3 (decision D-18): each piece of the structure, a reference to the block of its name at its corner: the block of the drawing
+            // or of the library when there is one, else the provisional one, created once. On layer 0 «por bloque», as the structure.
+            foreach (var piece in schematic.PiecesOrEmpty)
+            {
+                var pieceId = EnsurePieceDefinition(transaction, blockTable, piece);
+                var reference = new BlockReference(new Point3d(piece.Corner.X, piece.Corner.Y, 0.0), pieceId)
+                {
+                    Layer = "0",
+                    ColorIndex = 0,
+                    Linetype = "ByBlock",
+                    LineWeight = LineWeight.ByBlock,
+                };
+                definition.AppendEntity(reference);
+                transaction.AddNewlyCreatedDBObject(reference, true);
+            }
+
             return definitionId;
+        }
+
+        /// <summary>
+        /// Lote 3 (decision D-18): the block of a piece. A block of that name that the drawing has (drawn by the Owner, imported from the library
+        /// or created by an earlier insertion) is used as it is and NEVER redefined; when there is none, it is created with the provisional
+        /// geometry of <see cref="PickTowerProvisionalBlocks"/>, on layer 0 «por bloque».
+        /// </summary>
+        internal static ObjectId EnsurePieceDefinition(Transaction transaction, BlockTable blockTable, PickTowerPiece piece)
+        {
+            var name = piece.BlockName;
+            if (blockTable.Has(name))
+            {
+                var existing = blockTable[name];
+                if (!existing.IsErased) return existing;
+            }
+
+            var definition = new BlockTableRecord { Name = name, Origin = Point3d.Origin };
+            var definitionId = blockTable.Add(definition);
+            transaction.AddNewlyCreatedDBObject(definition, true);
+            foreach (var curve in PickTowerProvisionalBlocks.CurvesOf(piece.Kind, piece.Width, piece.Height))
+                AppendCurve(definition, transaction, curve, ObjectId.Null);
+            return definitionId;
+        }
+
+        /// <summary>The names of the blocks of the pieces of every view of the sheet, once each.</summary>
+        internal static IReadOnlyList<string> PieceBlockNames(PickTowerSheet sheet) =>
+            sheet.ViewsOrEmpty.SelectMany(view => view.Schematic.PiecesOrEmpty).Select(piece => piece.BlockName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        // One polyline of a curve: the structure on layer 0 «por bloque», so the reference decides how it looks; the annotation on its layer.
+        private static void AppendCurve(BlockTableRecord definition, Transaction transaction, PickTowerCurve curve, ObjectId annotationLayerId)
+        {
+            var polyline = new Polyline(curve.Points.Count);
+            for (var i = 0; i < curve.Points.Count; i++)
+                polyline.AddVertexAt(i, new Point2d(curve.Points[i].X, curve.Points[i].Y), 0.0, 0.0, 0.0);
+            polyline.Closed = curve.IsClosed;
+            if (IsAnnotation(curve.Role) && !annotationLayerId.IsNull)
+            {
+                // The annotation layer decides how they look, whatever the current color or linetype of the drawing.
+                polyline.LayerId = annotationLayerId;
+                polyline.ColorIndex = 256;
+                polyline.Linetype = "ByLayer";
+                polyline.LineWeight = LineWeight.ByLayer;
+            }
+            else
+            {
+                // Layer 0 set explicitly: a new entity is born on the current layer.
+                polyline.Layer = "0";
+                polyline.ColorIndex = 0;
+                polyline.Linetype = "ByBlock";
+                polyline.LineWeight = LineWeight.ByBlock;
+            }
+
+            definition.AppendEntity(polyline);
+            transaction.AddNewlyCreatedDBObject(polyline, true);
         }
 
         internal static ObjectId InsertReference(Database database, Transaction transaction, ObjectId definitionId, Point3d insertion)
@@ -156,6 +201,11 @@ namespace RackCad.Plugin.Drawing.PickTower
             {
                 using (document.LockDocument())
                 {
+                    // Lote 3: the blocks of the pieces that the drawing lacks and the library has come in first, outside the transaction, as
+                    // every import of RackCad; the ones neither has are created provisional inside it. Best effort: a library missing or
+                    // locked leaves them to the provisional ones.
+                    BlockLibraryImporter.EnsureBlocks(document.Database, PickTowerMaterializer.PieceBlockNames(sheet));
+
                     using (var transaction = document.Database.TransactionManager.StartTransaction())
                     {
                         var views = sheet.ViewsOrEmpty;

@@ -323,7 +323,7 @@ namespace RackCad.Tests
             var views = PickTowerSheetBuilder.Views(example);
 
             Assert.Equal(new[] { "Lateral (corte)", "Cara izquierda", "Cara derecha", "Planta del nivel 1", "Planta del nivel 2", "Planta del nivel 3",
-                "Planta del nivel 4", "Tabla de posiciones" }, views.Select(v => v.Caption));
+                "Planta del nivel 4", "Tabla de posiciones", "Piezas de la estructura" }, views.Select(v => v.Caption));
             Assert.All(views, v => Assert.Same(example, v.Section));
             Assert.Equal(views.Count, views.Select(v => v.BlockSuffix).Distinct().Count());
             Assert.Equal(string.Empty, views[0].BlockSuffix);
@@ -335,7 +335,7 @@ namespace RackCad.Tests
         {
             var sheet = PickTowerSheetBuilder.Build(PickTowerExample.Create(), PickTowerViewSet.All);
 
-            Assert.Equal(8, sheet.Views.Count);
+            Assert.Equal(9, sheet.Views.Count);
             Assert.Equal(0, sheet.Views[0].OffsetX);
             Assert.Equal(900, sheet.Count.Total);
             for (var i = 1; i < sheet.Views.Count; i++)
@@ -425,7 +425,7 @@ namespace RackCad.Tests
             Assert.Empty(Errors(section));
 
             var sheet = PickTowerSheetBuilder.Build(section, PickTowerViewSet.All);
-            Assert.Equal(1 + 2 + PickTowerRules.MaxLevels + 1, sheet.Views.Count);
+            Assert.Equal(1 + 2 + PickTowerRules.MaxLevels + 2, sheet.Views.Count);
             foreach (var view in sheet.Views)
             {
                 var (minX, minY, maxX, maxY) = view.Schematic.Bounds();

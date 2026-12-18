@@ -70,7 +70,10 @@ namespace RackCad.Tests
 
             // Lote 2: every view of the sheet, its definition and its reference at its offset, inside the ONE transaction.
             InOrder(insert, "GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(sheet))", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();", "var committed = false;",
-                "document.LockDocument()", "StartTransaction()", "var views = sheet.ViewsOrEmpty;",
+                "document.LockDocument()",
+                // Lote 3: the blocks of the pieces the library has come in first, OUTSIDE the transaction, as every import of RackCad.
+                "BlockLibraryImporter.EnsureBlocks(document.Database, PickTowerMaterializer.PieceBlockNames(sheet));",
+                "StartTransaction()", "var views = sheet.ViewsOrEmpty;",
                 // Review of Lote 2: the names of every view reserved together, inside the transaction, sharing one number.
                 "var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, sheet);", "for (var i = 0; i < views.Count; i++)",
                 "PickTowerMaterializer.CreateBlockDefinition(document.Database, transaction, views[i].Schematic, names[i]);",
@@ -86,9 +89,23 @@ namespace RackCad.Tests
 
             // The structure takes the layer and the look of the block; the annotations, the ones of their layer, whatever is current.
             var create = WorkspaceHostSource.BodyOf(code, @"internal static ObjectId CreateBlockDefinition\(");
-            InOrder(create, "if (IsAnnotation(curve.Role))", "polyline.LayerId = annotationLayerId;", "polyline.ColorIndex = 256;", "polyline.Linetype = \"ByLayer\";",
-                "polyline.Layer = \"0\";", "polyline.ColorIndex = 0;", "polyline.Linetype = \"ByBlock\";", "LayerId = annotationLayerId,", "ColorIndex = 256,",
-                "label.AdjustAlignment(database);");
+            InOrder(create, "AppendCurve(definition, transaction, curve, annotationLayerId);", "LayerId = annotationLayerId,", "ColorIndex = 256,",
+                "label.AdjustAlignment(database);",
+                // Lote 3: each piece, a reference to its block at its corner, on layer 0 «por bloque».
+                "foreach (var piece in schematic.PiecesOrEmpty)", "EnsurePieceDefinition(transaction, blockTable, piece);",
+                "new BlockReference(new Point3d(piece.Corner.X, piece.Corner.Y, 0.0), pieceId)", "Layer = \"0\",", "ColorIndex = 0,", "Linetype = \"ByBlock\",",
+                "definition.AppendEntity(reference);");
+            var append = WorkspaceHostSource.BodyOf(code, @"private static void AppendCurve\(");
+            InOrder(append, "if (IsAnnotation(curve.Role) && !annotationLayerId.IsNull)", "polyline.LayerId = annotationLayerId;", "polyline.ColorIndex = 256;",
+                "polyline.Linetype = \"ByLayer\";", "polyline.Layer = \"0\";", "polyline.ColorIndex = 0;", "polyline.Linetype = \"ByBlock\";");
+
+            // Lote 3 (decision D-18): a block of the name of a piece that the drawing has is used as it is, never opened to write, erased or
+            // redefined; only a missing one is created, with the provisional geometry.
+            var ensure = WorkspaceHostSource.BodyOf(code, @"internal static ObjectId EnsurePieceDefinition\(");
+            InOrder(ensure, "var name = piece.BlockName;", "if (blockTable.Has(name))", "var existing = blockTable[name];", "if (!existing.IsErased) return existing;",
+                "new BlockTableRecord { Name = name, Origin = Point3d.Origin }", "blockTable.Add(definition);",
+                "PickTowerProvisionalBlocks.CurvesOf(piece.Kind, piece.Width, piece.Height)", "AppendCurve(definition, transaction, curve, ObjectId.Null);");
+            Assert.DoesNotMatch(new Regex(@"GetObject\(existing|OpenMode\.ForWrite|\.Erase\(|UpgradeOpen|Purge"), ensure);
         }
 
         [Fact]

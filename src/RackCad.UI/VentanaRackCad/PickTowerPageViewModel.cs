@@ -212,8 +212,9 @@ namespace RackCad.UI.VentanaRackCad
             "Describe el corte de una torre de picking: un bloque de carriles a cada lado y el túnel en medio, con la viga encima. Cada nivel lleva "
             + "un carril por lado (Dinámico, Push Back o Célula de picking) con sus posiciones de fondo; la página cuenta las posiciones por nivel y "
             + "en total. «Insertar en el dibujo…» pide el punto en AutoCAD y dibuja, de izquierda a derecha, las vistas que elijas (la lateral, las "
-            + "caras, la planta de cada nivel y la tabla de posiciones), cada una como un esquema suelto, sin datos de rack; un «U» las deshace. Las "
-            + "medidas van en pulgadas.";
+            + "caras, la planta de cada nivel, la tabla de posiciones y la de piezas de la estructura), cada una como un esquema suelto, sin datos de "
+            + "rack; un «U» las deshace. La lateral dibuja la estructura (cabeceras, separadores, postes y viga) con bloques provisionales hasta que "
+            + "dibujes los tuyos con el mismo nombre. Las medidas van en pulgadas.";
 
         public const string NoDoorText = "Aquí no se puede escribir el dibujo.";
 
@@ -245,6 +246,8 @@ namespace RackCad.UI.VentanaRackCad
         private string _tunnelClearText;
         private string _tunnelBeamText;
         private string _rightBlockText;
+        private string _headerDepthText;
+        private string _beamHeaderDepthText;
         private bool _loading;
 
         private PickTowerSection _section;
@@ -256,6 +259,7 @@ namespace RackCad.UI.VentanaRackCad
         private bool _includeFaces = true;
         private bool _includePlans = true;
         private bool _includeTable = true;
+        private bool _includePieces = true;
         private IReadOnlyList<string> _errors = Array.Empty<string>();
         private IReadOnlyList<string> _warnings = Array.Empty<string>();
         private IReadOnlyList<string> _countLines = Array.Empty<string>();
@@ -334,6 +338,20 @@ namespace RackCad.UI.VentanaRackCad
         {
             get => _rightBlockText;
             set => SetField(ref _rightBlockText, value);
+        }
+
+        /// <summary>Lote 3: the depth of the pick headers of the blocks (inches).</summary>
+        public string HeaderDepthText
+        {
+            get => _headerDepthText;
+            set => SetField(ref _headerDepthText, value);
+        }
+
+        /// <summary>Lote 3: the depth of the headers over the beam of the tunnel (inches).</summary>
+        public string BeamHeaderDepthText
+        {
+            get => _beamHeaderDepthText;
+            set => SetField(ref _beamHeaderDepthText, value);
         }
 
         /// <summary>The levels, from the floor up.</summary>
@@ -416,10 +434,18 @@ namespace RackCad.UI.VentanaRackCad
             set => SetInclude(ref _includeTable, value);
         }
 
+        /// <summary>Lote 3: the table of the pieces of the structure.</summary>
+        public bool IncludePieces
+        {
+            get => _includePieces;
+            set => SetInclude(ref _includePieces, value);
+        }
+
         /// <summary>The groups of views «Insertar en el dibujo…» draws.</summary>
         public PickTowerViewSet IncludedViews =>
             (_includeLateral ? PickTowerViewSet.Lateral : PickTowerViewSet.None) | (_includeFaces ? PickTowerViewSet.Faces : PickTowerViewSet.None)
-            | (_includePlans ? PickTowerViewSet.Plans : PickTowerViewSet.None) | (_includeTable ? PickTowerViewSet.Table : PickTowerViewSet.None);
+            | (_includePlans ? PickTowerViewSet.Plans : PickTowerViewSet.None) | (_includeTable ? PickTowerViewSet.Table : PickTowerViewSet.None)
+            | (_includePieces ? PickTowerViewSet.Pieces : PickTowerViewSet.None);
 
         /// <summary>The sheet «Insertar en el dibujo…» hands to AutoCAD: the views chosen, the very objects of <see cref="Views"/>; null while the section has an error.</summary>
         public PickTowerSheet SheetToInsert
@@ -510,6 +536,8 @@ namespace RackCad.UI.VentanaRackCad
             var tunnelClear = Length(_tunnelClearText, "Alto libre del túnel", tower);
             var tunnelBeam = Length(_tunnelBeamText, "Peralte de la viga del túnel", tower);
             var rightBlock = Length(_rightBlockText, "Fondo del bloque derecho", tower);
+            var headerDepth = Length(_headerDepthText, "Fondo de cabecera", tower);
+            var beamHeaderDepth = Length(_beamHeaderDepthText, "Fondo de cabecera sobre viga", tower);
             errors.AddRange(tower);
 
             var levels = new List<PickTowerLevel>();
@@ -528,7 +556,12 @@ namespace RackCad.UI.VentanaRackCad
             PickTowerSection section = null;
             if (errors.Count == 0)
             {
-                section = new PickTowerSection(name, fronts, load, leftBlock, tunnelWidth, tunnelClear, tunnelBeam, rightBlock, levels) { FrontWidth = frontWidth };
+                section = new PickTowerSection(name, fronts, load, leftBlock, tunnelWidth, tunnelClear, tunnelBeam, rightBlock, levels)
+                {
+                    FrontWidth = frontWidth,
+                    HeaderDepth = headerDepth,
+                    BeamHeaderDepth = beamHeaderDepth,
+                };
                 foreach (var issue in PickTowerRules.Check(section))
                 {
                     (issue.IsError ? errors : warnings).Add(issue.Text);
@@ -582,6 +615,8 @@ namespace RackCad.UI.VentanaRackCad
                 SetText(ref _tunnelClearText, PickTowerNumbers.Plain(section.TunnelClearHeight), nameof(TunnelClearText));
                 SetText(ref _tunnelBeamText, PickTowerNumbers.Plain(section.TunnelBeamDepth), nameof(TunnelBeamText));
                 SetText(ref _rightBlockText, PickTowerNumbers.Plain(section.RightBlockDepth), nameof(RightBlockText));
+                SetText(ref _headerDepthText, PickTowerNumbers.Plain(section.HeaderDepth), nameof(HeaderDepthText));
+                SetText(ref _beamHeaderDepthText, PickTowerNumbers.Plain(section.BeamHeaderDepth), nameof(BeamHeaderDepthText));
                 Levels.Clear();
                 foreach (var level in section.LevelsOrEmpty) Levels.Add(new PickTowerLevelRow(level, Recompute));
             }

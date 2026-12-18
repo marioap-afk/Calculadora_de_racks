@@ -64,17 +64,31 @@ namespace RackCad.Application.Systems.PickTower
             if (!PickTowerRules.IsValid(section)) throw new ArgumentException("El corte tiene errores: no se dibuja.", nameof(section));
 
             var count = PickTowerCount.Of(section);
-            var textHeight = PickTowerSchematicBuilder.TextHeight;
             var all = new List<IReadOnlyList<string>> { Heads };
             all.AddRange(Rows(section));
+            var (curves, texts, width, height) = Grid(all);
+
+            var title = PickTowerSchematicBuilder.NameOf(section) + ": posiciones por nivel · " + PickTowerNumbers.Count(count.Total) + " "
+                        + (count.Total == 1 ? "posición" : "posiciones");
+            texts.Add(new PickTowerText(new PickTowerPoint(width / 2, height + 18), PickTowerSchematicBuilder.TitleHeight, title, PickTowerTextAlign.Center));
+
+            return new PickTowerSchematic(section, count, title, curves, texts) { View = PickTowerViewKind.Table, Caption = Caption };
+        }
+
+        /// <summary>
+        /// The grid of a table whose first row is its heads, with its lower left corner at the origin: its lines (role Table), a text centered in
+        /// each cell that has one, its width and its height. Lote 3: the table of pieces draws with it too.
+        /// </summary>
+        internal static (List<PickTowerCurve> Curves, List<PickTowerText> Texts, double Width, double Height) Grid(IReadOnlyList<IReadOnlyList<string>> all)
+        {
+            var textHeight = PickTowerSchematicBuilder.TextHeight;
+            var columns = all.Count == 0 ? 0 : all[0].Count;
 
             // Each column as wide as its widest text, with its padding.
-            var widths = new double[Heads.Count];
+            var widths = new double[columns];
             foreach (var row in all)
                 for (var c = 0; c < widths.Length; c++)
-                {
                     widths[c] = Math.Max(widths[c], TextWidth(row[c], textHeight) + 2 * CellPadding);
-                }
 
             var edges = new double[widths.Length + 1];
             for (var c = 0; c < widths.Length; c++) edges[c + 1] = edges[c] + widths[c];
@@ -99,13 +113,50 @@ namespace RackCad.Application.Systems.PickTower
                 }
             }
 
-            var title = PickTowerSchematicBuilder.NameOf(section) + ": posiciones por nivel · " + PickTowerNumbers.Count(count.Total) + " "
-                        + (count.Total == 1 ? "posición" : "posiciones");
-            texts.Add(new PickTowerText(new PickTowerPoint(width / 2, height + 18), PickTowerSchematicBuilder.TitleHeight, title, PickTowerTextAlign.Center));
-
-            return new PickTowerSchematic(section, count, title, curves, texts) { View = PickTowerViewKind.Table, Caption = Caption };
+            return (curves, texts, width, height);
         }
 
         private static string Plain(long value) => PickTowerNumbers.Count(value);
+    }
+
+    /// <summary>
+    /// I-79 (Lote 3, decision D-21): the table of the pieces of the structure of the tower: per piece and size, how many go in a line of headers,
+    /// the lines (one more than the fronts) and the total; no weights and no prices. <see cref="Rows"/> are its texts, the same the drawing
+    /// writes.
+    /// </summary>
+    public static class PickTowerPiecesTableBuilder
+    {
+        public const string Caption = "Piezas de la estructura";
+
+        /// <summary>The heads of the columns.</summary>
+        public static IReadOnlyList<string> Heads { get; } = new[] { "Pieza", "Medida", "Por línea", "Líneas", "Total" };
+
+        /// <summary>The rows of the table under its heads, one per piece and size, in the order of <see cref="PickTowerStructure.Counts"/>.</summary>
+        public static IReadOnlyList<IReadOnlyList<string>> Rows(PickTowerStructure structure)
+        {
+            if (structure == null) throw new ArgumentNullException(nameof(structure));
+            var rows = new List<IReadOnlyList<string>>();
+            foreach (var piece in structure.Counts)
+                rows.Add(new[] { piece.Name, piece.Size, PickTowerNumbers.Count(piece.PerLine), PickTowerNumbers.Count(piece.Lines), PickTowerNumbers.Count(piece.Total) });
+            return rows;
+        }
+
+        /// <summary>The table of a valid section: its grid, a text centered in each cell, and the title above.</summary>
+        public static PickTowerSchematic Build(PickTowerSection section)
+        {
+            if (section == null) throw new ArgumentNullException(nameof(section));
+            if (!PickTowerRules.IsValid(section)) throw new ArgumentException("El corte tiene errores: no se dibuja.", nameof(section));
+
+            var structure = PickTowerStructure.Of(section);
+            var all = new List<IReadOnlyList<string>> { Heads };
+            all.AddRange(Rows(structure));
+            var (curves, texts, width, height) = PickTowerTableBuilder.Grid(all);
+
+            var title = PickTowerSchematicBuilder.NameOf(section) + ": piezas de la estructura · " + PickTowerNumbers.Count(structure.Lines) + " "
+                        + (structure.Lines == 1 ? "línea" : "líneas") + " de cabeceras";
+            texts.Add(new PickTowerText(new PickTowerPoint(width / 2, height + 18), PickTowerSchematicBuilder.TitleHeight, title, PickTowerTextAlign.Center));
+
+            return new PickTowerSchematic(section, PickTowerCount.Of(section), title, curves, texts) { View = PickTowerViewKind.Pieces, Caption = Caption };
+        }
     }
 }

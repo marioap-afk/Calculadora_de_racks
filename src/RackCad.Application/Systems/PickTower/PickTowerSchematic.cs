@@ -24,7 +24,8 @@ namespace RackCad.Application.Systems.PickTower
 
     /// <summary>
     /// I-79 (Lote 2): which view of the tower a schematic is: the lateral (the cross-section, Lote 1), the face of the left or right block seen
-    /// from outside, the plan of one level, or the table of positions. Appended values only: the order is the one of the sheet.
+    /// from outside, the plan of one level, or the table of positions. Lote 3: the table of the pieces of the structure. Appended values only: the
+    /// order is the one of the sheet.
     /// </summary>
     public enum PickTowerViewKind
     {
@@ -33,6 +34,7 @@ namespace RackCad.Application.Systems.PickTower
         RightFace,
         Plan,
         Table,
+        Pieces,
     }
 
     /// <summary>I-79 (Lote 1): where a text of the schematic hangs from its point: its left end, its middle or its right end.</summary>
@@ -80,6 +82,15 @@ namespace RackCad.Application.Systems.PickTower
         public string Caption { get; init; } = PickTowerSchematicBuilder.LateralCaption;
 
         /// <summary>
+        /// Lote 3: the pieces of the structure the view places as blocks (the lateral: headers, separators, posts, beam), each at its corner;
+        /// never null. The preview draws their provisional geometry; AutoCAD draws the block of their name.
+        /// </summary>
+        public IReadOnlyList<PickTowerPiece> Pieces { get; init; } = Array.Empty<PickTowerPiece>();
+
+        /// <summary>The pieces, never null.</summary>
+        public IReadOnlyList<PickTowerPiece> PiecesOrEmpty => Pieces ?? Array.Empty<PickTowerPiece>();
+
+        /// <summary>
         /// What the name of the block of this view adds to the name of the tower (<c>RACKCAD_TORRE_&lt;nombre&gt;</c>): nothing for the lateral,
         /// so its block keeps the name of Lote 1; «_CARA_IZQUIERDA», «_CARA_DERECHA», «_PLANTA_N1»… and «_POSICIONES» for the others.
         /// </summary>
@@ -89,6 +100,7 @@ namespace RackCad.Application.Systems.PickTower
             PickTowerViewKind.RightFace => "_CARA_DERECHA",
             PickTowerViewKind.Plan => "_PLANTA_N" + Level.ToString(System.Globalization.CultureInfo.InvariantCulture),
             PickTowerViewKind.Table => "_POSICIONES",
+            PickTowerViewKind.Pieces => "_ESTRUCTURA",
             _ => string.Empty,
         };
 
@@ -109,6 +121,12 @@ namespace RackCad.Application.Systems.PickTower
 
             foreach (var curve in Curves)
                 foreach (var point in curve.Points) Take(point.X, point.Y);
+
+            foreach (var piece in PiecesOrEmpty)
+            {
+                Take(piece.Corner.X, piece.Corner.Y);
+                Take(piece.Corner.X + piece.Width, piece.Corner.Y + piece.Height);
+            }
 
             foreach (var text in Texts)
             {
@@ -135,6 +153,7 @@ namespace RackCad.Application.Systems.PickTower
     /// the two outer faces and at the two edges of the tunnel, the beam over the tunnel, and per level the bed and the pallets of each lane,
     /// with an arrow for the flow (one head for Dinámico and the picking cell, two for Push Back), the number of the level at its left and its
     /// count at the right; below, the depths of the blocks, the tunnel and the tower; above, the title with the total of positions.
+    /// Lote 3: the posts and the beam are now the pieces of the structure (<see cref="PickTowerStructure"/>), placed as blocks.
     /// </summary>
     public static class PickTowerSchematicBuilder
     {
@@ -184,25 +203,11 @@ namespace RackCad.Application.Systems.PickTower
             // The floor, a little wider than the tower.
             curves.Add(Line(PickTowerSchematicRole.Floor, -24, 0, depth + 24, 0));
 
-            // The posts: at the outer faces and at the edges of the tunnel (once when a block has no depth), inside the blocks; a block shallower
-            // than a post gets posts as wide as the block, so nothing is drawn outside the tower.
-            var posts = new List<(double X, double Width)>();
-            if (left > 0) { var w = Math.Min(PostWidth, left); posts.Add((0, w)); posts.Add((left - w, w)); }
-            else posts.Add((0, Math.Min(PostWidth, tunnel)));
-            var right = section.RightBlockDepth;
-            if (right > 0) { var w = Math.Min(PostWidth, right); posts.Add((left + tunnel, w)); posts.Add((depth - w, w)); }
-            else { var w = Math.Min(PostWidth, tunnel); posts.Add((depth - w, w)); }
-            var drawn = new List<double>();
-            foreach (var (x, width) in posts)
-            {
-                if (drawn.Exists(d => Math.Abs(d - x) < 1e-9)) continue;
-                drawn.Add(x);
-                curves.Add(Box(PickTowerSchematicRole.Post, x, 0, x + width, postHeight));
-            }
+            // Lote 3 (decisions D-17, D-18): the structure of a line of headers, as blocks: the headers with their separators in each block, the
+            // posts at the edges of the tunnel, its beam and the headers over it. They replace the plain posts and beam of Lote 1.
+            var structure = PickTowerStructure.Of(section);
 
-            // The beam over the tunnel and the tunnel itself.
-            if (section.TunnelBeamDepth > 0)
-                curves.Add(Box(PickTowerSchematicRole.Beam, left, section.TunnelClearHeight, left + tunnel, section.TunnelTop));
+            // The tunnel.
             var tunnelMiddle = left + tunnel / 2;
             texts.Add(new PickTowerText(new PickTowerPoint(tunnelMiddle, section.TunnelClearHeight / 2 + TextHeight), TextHeight, "Túnel de picking",
                 PickTowerTextAlign.Center));
@@ -226,7 +231,7 @@ namespace RackCad.Application.Systems.PickTower
                         + " por frente × " + PickTowerNumbers.Count(section.Fronts) + " " + (section.Fronts == 1 ? "frente" : "frentes") + ")";
             texts.Add(new PickTowerText(new PickTowerPoint(depth / 2, postHeight + 18), TitleHeight, title, PickTowerTextAlign.Center));
 
-            return new PickTowerSchematic(section, count, title, curves, texts);
+            return new PickTowerSchematic(section, count, title, curves, texts) { Pieces = structure.Pieces };
         }
 
         // One lane: its bed, a box per pallet position and the arrow of its flow. The left lane starts at the left face and runs right; the

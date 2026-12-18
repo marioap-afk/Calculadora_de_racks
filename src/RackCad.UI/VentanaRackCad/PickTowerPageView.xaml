@@ -93,6 +93,18 @@
                     <TextBox x:Name="TowerRightBlockBox" Style="{StaticResource FieldBox}" Text="{Binding RightBlockText, UpdateSourceTrigger=PropertyChanged}"
                              AutomationProperties.Name="Fondo del bloque derecho" />
                 </StackPanel>
+                <StackPanel Style="{StaticResource TowerField}">
+                    <TextBlock Text="Fondo de cabecera (in)" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerHeaderDepthBox" Style="{StaticResource FieldBox}" Text="{Binding HeaderDepthText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Fondo de cabecera"
+                             ToolTip="Fondo de las cabeceras para pickeo de los bloques; la lateral pone cuantas quepan, con sus separadores." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource TowerField}">
+                    <TextBlock Text="Fondo de cabecera sobre viga (in)" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="TowerBeamHeaderDepthBox" Style="{StaticResource FieldBox}" Text="{Binding BeamHeaderDepthText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Fondo de cabecera sobre viga"
+                             ToolTip="Fondo de las cabeceras que se paran sobre la viga del túnel, bajo los niveles que lo cruzan." />
+                </StackPanel>
             </WrapPanel>
 
             <!-- The levels, from the floor up: elevation, depth per position and a lane per side. -->
@@ -214,6 +226,8 @@
                           AutomationProperties.Name="Insertar la planta de cada nivel" />
                 <CheckBox x:Name="TowerIncludeTable" Content="Tabla de posiciones" IsChecked="{Binding IncludeTable}" Margin="0,0,16,4"
                           AutomationProperties.Name="Insertar la tabla de posiciones" />
+                <CheckBox x:Name="TowerIncludePieces" Content="Piezas de la estructura" IsChecked="{Binding IncludePieces}" Margin="0,0,16,4"
+                          AutomationProperties.Name="Insertar la tabla de piezas de la estructura" />
             </WrapPanel>
 
             <!-- The preview of one view: the very object «Insertar en el dibujo…» hands to AutoCAD. -->

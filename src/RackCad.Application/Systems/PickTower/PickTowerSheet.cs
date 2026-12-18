@@ -6,7 +6,7 @@ namespace RackCad.Application.Systems.PickTower
 {
     /// <summary>
     /// I-79 (Lote 2): the groups of views the page offers in «Vistas a insertar»: the lateral, the two faces, the plans of every level and the
-    /// table of positions.
+    /// table of positions. Lote 3: the table of the pieces of the structure.
     /// </summary>
     [Flags]
     public enum PickTowerViewSet
@@ -16,7 +16,8 @@ namespace RackCad.Application.Systems.PickTower
         Faces = 2,
         Plans = 4,
         Table = 8,
-        All = Lateral | Faces | Plans | Table,
+        Pieces = 16,
+        All = Lateral | Faces | Plans | Table | Pieces,
     }
 
     /// <summary>I-79 (Lote 2): one view of a sheet and how far to the right of the insertion point its origin goes (inches).</summary>
@@ -41,7 +42,7 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>
         /// Every view of a valid section, in the order of the sheet: the lateral, the left face, the right face, the plan of each level from the
-        /// floor up, and the table of positions.
+        /// floor up, the table of positions and (Lote 3) the table of the pieces of the structure.
         /// </summary>
         public static IReadOnlyList<PickTowerSchematic> Views(PickTowerSection section)
         {
@@ -54,6 +55,7 @@ namespace RackCad.Application.Systems.PickTower
             };
             for (var level = 1; level <= section.LevelsOrEmpty.Count; level++) views.Add(PickTowerPlanBuilder.Build(section, level));
             views.Add(PickTowerTableBuilder.Build(section));
+            views.Add(PickTowerPiecesTableBuilder.Build(section));
             return views;
         }
 
@@ -63,6 +65,7 @@ namespace RackCad.Application.Systems.PickTower
             PickTowerViewKind.LeftFace or PickTowerViewKind.RightFace => PickTowerViewSet.Faces,
             PickTowerViewKind.Plan => PickTowerViewSet.Plans,
             PickTowerViewKind.Table => PickTowerViewSet.Table,
+            PickTowerViewKind.Pieces => PickTowerViewSet.Pieces,
             _ => PickTowerViewSet.Lateral,
         };
 

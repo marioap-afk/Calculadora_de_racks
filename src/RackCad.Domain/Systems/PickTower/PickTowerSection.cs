@@ -66,6 +66,18 @@ namespace RackCad.Domain.Systems.PickTower
         /// <summary>The length of the tower along its fronts: fronts × front width.</summary>
         public double Length => Fronts * FrontWidth;
 
+        /// <summary>The depth of a pick header when nothing says otherwise (inches), the one of the drawings reviewed (Lote 3, decision D-20).</summary>
+        public const double DefaultHeaderDepth = 50;
+
+        /// <summary>The depth of a header over the beam of the tunnel when nothing says otherwise (inches), as in the drawings reviewed.</summary>
+        public const double DefaultBeamHeaderDepth = 42;
+
+        /// <summary>Lote 3: the depth of the pick headers of the blocks (inches), outer post to outer post.</summary>
+        public double HeaderDepth { get; init; } = DefaultHeaderDepth;
+
+        /// <summary>Lote 3: the depth of the headers that stand on the beam of the tunnel (inches).</summary>
+        public double BeamHeaderDepth { get; init; } = DefaultBeamHeaderDepth;
+
         /// <summary>The depth of the whole tower, outer face to outer face.</summary>
         public double TotalDepth => LeftBlockDepth + TunnelWidth + RightBlockDepth;
 

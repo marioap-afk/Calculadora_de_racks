@@ -89,7 +89,7 @@ namespace RackCad.Application.VentanaRackCad
             var where = first switch
             {
                 PickTowerViewKind.Plan => "esquina inferior izquierda de la planta",
-                PickTowerViewKind.Table => "esquina inferior izquierda de la tabla",
+                PickTowerViewKind.Table or PickTowerViewKind.Pieces => "esquina inferior izquierda de la tabla",
                 _ => "esquina izquierda, al nivel de piso",
             };
             return "\nPunto de insercion de la torre (" + where + "): ";

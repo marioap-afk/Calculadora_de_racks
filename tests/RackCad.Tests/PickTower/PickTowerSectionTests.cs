@@ -305,7 +305,7 @@ namespace RackCad.Tests
         // ================================================================ the schematic
 
         [Fact]
-        public void TheSchematicOfTheExampleDrawsThePostsTheBeamThePalletsAndTheArrows()
+        public void TheSchematicOfTheExampleDrawsTheStructureThePalletsAndTheArrows()
         {
             var section = PickTowerExample.Create();
             var schematic = PickTowerSchematicBuilder.Build(section);
@@ -314,14 +314,15 @@ namespace RackCad.Tests
             Assert.Same(section, schematic.Section);
             Assert.Single(Of(PickTowerSchematicRole.Floor));
 
-            // Posts at the outer faces and at the edges of the tunnel, inside the blocks; as high as the last load (245 + 60).
-            var posts = Of(PickTowerSchematicRole.Post);
-            Assert.Equal(new double[] { 0, 193, 488, 681 }, posts.Select(p => p.Points.Min(q => q.X)).ToArray());
-            Assert.All(posts, p => Assert.Equal(305, p.Points.Max(q => q.Y)));
-            Assert.All(posts, p => Assert.True(p.IsClosed));
-
-            var beam = Assert.Single(Of(PickTowerSchematicRole.Beam));
-            Assert.Equal((196.0, 87.0, 488.0, 101.0), (beam.Points.Min(q => q.X), beam.Points.Min(q => q.Y), beam.Points.Max(q => q.X), beam.Points.Max(q => q.Y)));
+            // Lote 3: the posts and the beam are pieces of the structure, placed as blocks, no longer curves of the lateral.
+            Assert.Empty(Of(PickTowerSchematicRole.Post));
+            Assert.Empty(Of(PickTowerSchematicRole.Beam));
+            Assert.Equal(PickTowerStructure.Of(section).Pieces, schematic.Pieces);
+            var edgePosts = schematic.Pieces.Where(p => p.Kind == PickTowerPieceKind.EdgePost).ToList();
+            Assert.Equal(new double[] { 192, 488 }, edgePosts.Select(p => p.Corner.X).ToArray());
+            Assert.All(edgePosts, p => Assert.Equal(305, p.Height)); // as high as the last load (245 + 60)
+            var beam = Assert.Single(schematic.Pieces, p => p.Kind == PickTowerPieceKind.TunnelBeam);
+            Assert.Equal((196.0, 87.0, 292.0, 14.0), (beam.Corner.X, beam.Corner.Y, beam.Width, beam.Height));
 
             // One box per position (45), one bed per lane (7), a shaft per lane and one head (Dinámico) or two (Push Back).
             Assert.Equal(45, Of(PickTowerSchematicRole.Pallet).Count);
@@ -402,11 +403,12 @@ namespace RackCad.Tests
         {
             var narrow = Tower(Level(105, Lane(PickTowerLaneType.Dynamic, 1), PickTowerLane.Empty)) with { LeftBlockDepth = 2 };
             var schematic = PickTowerSchematicBuilder.Build(narrow);
-            var posts = schematic.Curves.Where(c => c.Role == PickTowerSchematicRole.Post).ToList();
 
-            Assert.All(posts.SelectMany(p => p.Points), p => Assert.InRange(p.X, 0, narrow.TotalDepth));
-            var leftPost = Assert.Single(posts, p => p.Points.Min(q => q.X) == 0);
-            Assert.Equal(2, leftPost.Points.Max(q => q.X));
+            // Lote 3: every piece inside the tower; the post of the narrow block as wide as the block, and no header in it.
+            Assert.All(schematic.Pieces, p => Assert.True(p.Corner.X >= 0 && p.Corner.X + p.Width <= narrow.TotalDepth + 1e-9, p.BlockName));
+            var leftPost = Assert.Single(schematic.Pieces, p => p.Kind == PickTowerPieceKind.EdgePost && p.Corner.X == 0);
+            Assert.Equal(2, leftPost.Width);
+            Assert.DoesNotContain(schematic.Pieces, p => p.Kind == PickTowerPieceKind.PickHeader && p.Corner.X < 2);
         }
 
         [Fact]
@@ -428,12 +430,14 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void ATowerWithOneBlockHasThreePosts()
+        public void ATowerWithOneBlockHasItsHeadersAndBothEdgePosts()
         {
             var half = Tower(Level(6, Lane(PickTowerLaneType.Dynamic, 4), PickTowerLane.Empty)) with { RightBlockDepth = 0 };
             var schematic = PickTowerSchematicBuilder.Build(half);
 
-            Assert.Equal(new double[] { 0, 193, 485 }, schematic.Curves.Where(c => c.Role == PickTowerSchematicRole.Post).Select(p => p.Points.Min(q => q.X)).ToArray());
+            // Lote 3: two headers in the left block, its post at the edge of the tunnel, and the post of the other edge at the right face.
+            Assert.Equal(new double[] { 0, 96 }, schematic.Pieces.Where(p => p.Kind == PickTowerPieceKind.PickHeader).Select(p => p.Corner.X).ToArray());
+            Assert.Equal(new double[] { 192, 484 }, schematic.Pieces.Where(p => p.Kind == PickTowerPieceKind.EdgePost).Select(p => p.Corner.X).ToArray());
             Assert.DoesNotContain(schematic.Texts, t => t.Text == "0\"");
         }
 
@@ -443,6 +447,7 @@ namespace RackCad.Tests
             var schematic = PickTowerSchematicBuilder.Build(Tower(Level(6, Lane(PickTowerLaneType.Dynamic, 1), PickTowerLane.Empty)) with { TunnelBeamDepth = 0 });
 
             Assert.DoesNotContain(schematic.Curves, c => c.Role == PickTowerSchematicRole.Beam);
+            Assert.DoesNotContain(schematic.Pieces, p => p.Kind == PickTowerPieceKind.TunnelBeam || p.Kind == PickTowerPieceKind.BeamHeader);
         }
 
         [Fact]

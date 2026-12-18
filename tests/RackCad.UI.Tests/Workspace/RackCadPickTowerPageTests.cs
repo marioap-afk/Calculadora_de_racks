@@ -207,6 +207,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("Torre 1", page.NameText);
             Assert.Equal("20", page.FrontsText);
             Assert.Equal("45", page.FrontWidthText);
+            Assert.Equal(("50", "42"), (page.HeaderDepthText, page.BeamHeaderDepthText));
             Assert.Equal(new[] { "196", "292", "87", "14", "196", "60" },
                 new[] { page.LeftBlockText, page.TunnelWidthText, page.TunnelClearText, page.TunnelBeamText, page.RightBlockText, page.LoadHeightText });
             Assert.Equal(4, page.Levels.Count);
@@ -368,6 +369,40 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void TheDepthsOfTheHeadersAreReadCheckedAndChangeTheStructure()
+        {
+            var rig = new Rig();
+            var page = rig.Page;
+            Assert.Equal(4, PickTowerStructure.Of(page.Section!).Pieces.Count(p => p.Kind == PickTowerPieceKind.PickHeader));
+
+            // Lote 3: a header of 100" leaves one per block (two would need 200" + 24" of separators); its separator takes the rest.
+            page.HeaderDepthText = "100";
+            Assert.False(page.HasErrors);
+            Assert.Equal(100, page.Section!.HeaderDepth);
+            var structure = PickTowerStructure.Of(page.Section);
+            Assert.Equal(new PickTowerBlockFrames(1, 92), structure.Left);
+            Assert.Equal(structure.Pieces, page.Schematic!.Pieces);
+
+            page.BeamHeaderDepthText = "x";
+            Assert.Equal(new[] { "Fondo de cabecera sobre viga: escribe una medida en pulgadas." }, page.Errors.ToArray());
+            Assert.Null(page.Schematic);
+            page.BeamHeaderDepthText = "0";
+            Assert.Equal(new[] { "Fondo de cabecera sobre viga: debe ser mayor que 0." }, page.Errors.ToArray());
+
+            // A header that does not fit is a warning, not an error: the tower is still drawn, without headers there.
+            page.BeamHeaderDepthText = "42";
+            page.HeaderDepthText = "190";
+            Assert.False(page.HasErrors);
+            Assert.True(page.HasWarnings);
+            Assert.Contains(page.Warnings, w => w.StartsWith("Bloque izquierdo: en 196\" no cabe una cabecera de 190\"", StringComparison.Ordinal));
+            Assert.DoesNotContain(page.Schematic!.Pieces, p => p.Kind == PickTowerPieceKind.PickHeader);
+
+            // The example brings the depths of the drawings back.
+            page.ResetExample();
+            Assert.Equal(("50", "42"), (page.HeaderDepthText, page.BeamHeaderDepthText));
+        }
+
+        [Fact]
         public void OnlyTheViewsChosenGoToTheDoorAndNoneSwitchesInsertarOff()
         {
             var rig = new Rig();
@@ -376,6 +411,7 @@ namespace RackCad.UI.Tests
 
             rig.Page.IncludeFaces = false;
             rig.Page.IncludePlans = false;
+            rig.Page.IncludePieces = false;
             Assert.Equal(PickTowerViewSet.Lateral | PickTowerViewSet.Table, rig.Page.IncludedViews);
             rig.Page.Insert();
 
@@ -394,6 +430,12 @@ namespace RackCad.UI.Tests
 
             rig.Page.IncludeTable = true;
             Assert.True(rig.Page.CanInsert);
+
+            // Lote 3: the pieces alone are a sheet too.
+            rig.Page.IncludeTable = false;
+            rig.Page.IncludePieces = true;
+            Assert.Equal(PickTowerViewSet.Pieces, rig.Page.IncludedViews);
+            Assert.True(rig.Page.CanInsert);
         }
 
         [Fact]
@@ -402,7 +444,7 @@ namespace RackCad.UI.Tests
             var rig = new Rig();
             var page = rig.Page;
             Assert.Equal(new[] { "Lateral (corte)", "Cara izquierda", "Cara derecha", "Planta del nivel 1", "Planta del nivel 2", "Planta del nivel 3",
-                "Planta del nivel 4", "Tabla de posiciones" }, page.PreviewViews.Select(o => o.Caption).ToArray());
+                "Planta del nivel 4", "Tabla de posiciones", "Piezas de la estructura" }, page.PreviewViews.Select(o => o.Caption).ToArray());
             Assert.Equal(PickTowerViewKind.Lateral, page.Schematic!.View);
 
             var options = page.PreviewViews;
@@ -429,7 +471,7 @@ namespace RackCad.UI.Tests
             // The plan of a level that goes away falls back to the lateral.
             page.PreviewView = page.PreviewViews.Single(o => o.Caption == "Planta del nivel 4");
             page.RemoveLevel(page.Levels[3]);
-            Assert.Equal(7, page.PreviewViews.Count);
+            Assert.Equal(8, page.PreviewViews.Count);
             Assert.Equal(PickTowerViewOption.Lateral, page.PreviewView);
             Assert.Equal(PickTowerViewKind.Lateral, page.Schematic!.View);
         }
@@ -450,7 +492,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(Session, request.Session);
             Assert.Same(section, request.Section);
             // Lote 2: every view, the very objects of the page; the lateral, the one of the preview, first and at the point.
-            Assert.Equal(8, request.Sheet.Views.Count);
+            Assert.Equal(9, request.Sheet.Views.Count);
             Assert.Same(schematic, request.Sheet.Views[0].Schematic);
             Assert.Equal(0, request.Sheet.Views[0].OffsetX);
             Assert.Equal(rig.Page.Views, request.Sheet.Views.Select(v => v.Schematic));
@@ -640,7 +682,10 @@ namespace RackCad.UI.Tests
         // elements of the canvas do not grow with the curves (review of Lote 2).
         private static void PreviewDraws(PickTowerPageView page, PickTowerSchematic schematic)
         {
-            Assert.Equal(schematic.Curves.Count, page.PreviewCurveCount);
+            // Lote 3: the pieces of the structure with their provisional geometry, on top of the curves of the schematic.
+            Assert.Equal(schematic.PiecesOrEmpty.Count, page.PreviewPieceCount);
+            var pieceCurves = schematic.PiecesOrEmpty.Sum(p => PickTowerProvisionalBlocks.CurvesOf(p.Kind, p.Width, p.Height).Count(c => c.Points.Count > 0));
+            Assert.Equal(schematic.Curves.Count(c => c.Points.Count > 0) + pieceCurves, page.PreviewCurveCount);
             Assert.Equal(schematic.Texts.Count, page.PreviewTextCount);
             Assert.InRange(page.PreviewPathCount, 1, 4);
             Assert.Equal(page.PreviewPathCount + schematic.Texts.Count, page.PreviewShapeCount);
@@ -673,6 +718,17 @@ namespace RackCad.UI.Tests
                 // The count and the preview: every curve and text of the schematic, the curves in a path per look of line.
                 Assert.Equal(4, page.TowerCountList.Items.Count);
                 PreviewDraws(page, rig.Page.Schematic!);
+                Assert.Equal(PickTowerStructure.Of(rig.Page.Section!).Pieces.Count, page.PreviewPieceCount); // the lateral draws its structure
+
+                // Lote 3: the two depths of the headers, typed in their boxes.
+                page.TowerHeaderDepthBox.Text = "80";
+                page.TowerBeamHeaderDepthBox.Text = "40";
+                Lay(view);
+                Assert.Equal((80.0, 40.0), (rig.Page.Section!.HeaderDepth, rig.Page.Section.BeamHeaderDepth));
+                PreviewDraws(page, rig.Page.Schematic!);
+                page.TowerHeaderDepthBox.Text = "50";
+                page.TowerBeamHeaderDepthBox.Text = "42";
+                Lay(view);
                 Assert.Equal(Visibility.Visible, page.TowerPreviewPanel.Visibility);
                 Assert.True(page.TowerInsertButton.IsEnabled);
 
@@ -740,7 +796,7 @@ namespace RackCad.UI.Tests
                 Lay(view);
                 var page = (PickTowerPageView)view.PickTowerPage.Content;
 
-                Assert.Equal(8, page.TowerPreviewViewBox.Items.Count);
+                Assert.Equal(9, page.TowerPreviewViewBox.Items.Count);
                 Assert.Equal(PickTowerViewOption.Lateral, page.TowerPreviewViewBox.SelectedItem);
                 page.TowerPreviewViewBox.SelectedItem = page.TowerPreviewViewBox.Items.Cast<PickTowerViewOption>().Single(o => o.Caption == "Tabla de posiciones");
                 Lay(view);
@@ -750,7 +806,7 @@ namespace RackCad.UI.Tests
                 // A level added: the list grows and keeps the choice; a lane type chosen in a row keeps it too.
                 Click(page.TowerAddLevelButton);
                 Lay(view);
-                Assert.Equal(9, page.TowerPreviewViewBox.Items.Count);
+                Assert.Equal(10, page.TowerPreviewViewBox.Items.Count);
                 Assert.Equal("Tabla de posiciones", ((PickTowerViewOption)page.TowerPreviewViewBox.SelectedItem).Caption);
                 var lane = Descendants<ComboBox>(page.TowerLevelsList).Last();
                 lane.SelectedItem = lane.Items.Cast<PickTowerLaneTypeOption>().Single(o => o.Type == PickTowerLaneType.Dynamic);
@@ -765,7 +821,7 @@ namespace RackCad.UI.Tests
                 Assert.Equal(PickTowerViewKind.Plan, rig.Page.Schematic!.View);
                 Click(Descendants<Button>(page.TowerLevelsList).Where(b => (string)b.Content == "Quitar").Last());
                 Lay(view);
-                Assert.Equal(8, page.TowerPreviewViewBox.Items.Count);
+                Assert.Equal(9, page.TowerPreviewViewBox.Items.Count);
                 Assert.Equal(PickTowerViewOption.Lateral, page.TowerPreviewViewBox.SelectedItem);
                 Assert.Equal(PickTowerViewKind.Lateral, rig.Page.Schematic!.View);
                 PreviewDraws(page, rig.Page.Schematic);
@@ -780,11 +836,19 @@ namespace RackCad.UI.Tests
                 rig.Page.FrontsText = "20";
                 Lay(view);
 
+                // Lote 3: the table of pieces in the preview, a table: no piece of its own.
+                page.TowerPreviewViewBox.SelectedItem = page.TowerPreviewViewBox.Items.Cast<PickTowerViewOption>().Single(o => o.Caption == "Piezas de la estructura");
+                Lay(view);
+                Assert.Equal(PickTowerViewKind.Pieces, rig.Page.Schematic!.View);
+                Assert.Equal(0, page.PreviewPieceCount);
+                PreviewDraws(page, rig.Page.Schematic);
+
                 // The boxes of «Vistas a insertar».
                 Assert.True(page.TowerIncludePlans.IsChecked);
                 page.TowerIncludePlans.IsChecked = false;
                 Assert.False(rig.Page.IncludePlans);
-                foreach (var box in new[] { page.TowerIncludeLateral, page.TowerIncludeFaces, page.TowerIncludeTable }) box.IsChecked = false;
+                Assert.True(page.TowerIncludePieces.IsChecked);
+                foreach (var box in new[] { page.TowerIncludeLateral, page.TowerIncludeFaces, page.TowerIncludeTable, page.TowerIncludePieces }) box.IsChecked = false;
                 Lay(view);
                 Assert.False(page.TowerInsertButton.IsEnabled);
                 Assert.Equal(PickTowerDoorRules.NoViewsText, page.TowerInsertReasonText.Text);
