@@ -24,6 +24,9 @@ namespace RackCad.Plugin.Systems.Shared
             return RackLogicalNameAllocator.Next(kind, LogicalNames(document));
         }
 
+        /// <summary>I-78 Lote 4: the logical names of the drawing, for a rule of its own on a creation path (the new mezzanine).</summary>
+        internal static IReadOnlyList<string> NamesInDrawing(Document document) => LogicalNames(document);
+
         /// <summary>Every logical name the drawing's rack envelopes carry (placed or not). A read-only scan.</summary>
         private static IReadOnlyList<string> LogicalNames(Document document)
         {

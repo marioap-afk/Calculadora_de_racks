@@ -73,7 +73,7 @@ namespace RackCad.Tests
             InOrder(insert, "GetPoint(", "if (point.Status != PromptStatus.OK) return MezzanineInsertOutcome.Cancelled();",
                 "var ucs = document.Editor.CurrentUserCoordinateSystem;", "var committed = false;",
                 // Lote 4: the name of the rack and its envelope, before the lock: a failure here leaves the drawing as it was.
-                "rackName = RackNewRackName.Resolve(document, RackSystemKind.Mezzanine, drawing.Floor.Name?.Trim());",
+                "rackName = MezzanineKeptReader.NameForInsert(drawing.Floor.Name, RackNewRackName.NamesInDrawing(document));",
                 "var named = MezzanineDesign.DrawingNamed(drawing, rackName);", "var plan = named.Plan;",
                 "var envelope = MezzanineDesign.PayloadOf(MezzanineDesign.JsonOf(named.Floor), design.ToString(), rackName);", "document.LockDocument()",
                 // The library first (review of I-78 L02): a provisional block never shadows one of the library.

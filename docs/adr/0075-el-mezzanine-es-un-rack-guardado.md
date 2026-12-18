@@ -31,7 +31,9 @@ su patrón y su rama (merge de sus commits publicados), para que las dos no repi
    - el diseño: el contenedor de proyecto de siempre (`RackProjectDocument`) con un lugar nuevo, `Mezzanine`, que se escribe **solo** para
      un mezzanine (`WhenWritingNull`: los archivos de los demás tipos conservan sus bytes). Su documento, `MezzanineDocument` 1.0, tiene un
      campo por cada dato del piso, con los mismos nombres; las opciones van por nombre. Un campo que falta, una opción que esta versión no
-     nombra o una versión mayor posterior **no se leen** y se dice, nunca se toma un piso de ceros. Los campos que no conoce se conservan.
+     nombra o una versión mayor posterior **no se leen** y se dice, nunca se toma un piso de ceros. Los campos que no conoce se conservan; los
+     que una versión posterior guarde **dentro de un acceso** se conservan mientras la página deje los mismos accesos (cuántos y de qué tipo,
+     en su orden). Si los cambió, «Actualizar» se niega y lo dice, en vez de adivinar a qué acceso van o perderlos.
 3. **El Lote 3 se sigue leyendo, y su clave se retira.**
    - La clave propia `RACKCAD_MEZZANINE` ya no se escribe.
    - Se lee solo si el bloque no tiene envoltura (un bloque del Lote 3).
@@ -40,20 +42,24 @@ su patrón y su rama (merge de sus commits publicados), para que las dos no repi
    - Si el bloque tiene una envoltura, ella manda. Una envoltura de otro tipo dice «no es un mezzanine». Una que dice mezzanine pero no se
      puede leer (versión posterior, identidad que no es un GUID, diseño dañado) dice «no se puede leer» y no cae a la clave vieja.
 4. **El nombre.**
-   - Al insertar: el de la página, o el automático «Mezzanine N» (I-60) si va en blanco o con el nombre del ejemplo («MEZZANINE 1»).
+   - Al insertar: el de la página, o el automático «Mezzanine N» (I-60) si va en blanco, con el nombre del ejemplo tal cual
+     («MEZZANINE 1», en mayúsculas) o con el de un rack que ya está en el dibujo (por ejemplo, la página trajo «Mezzanine 2» e inserta
+     otro: es otro rack, con otro nombre).
    - Al actualizar un rack: el de la página, o el que ya tenía. Nunca le da otro automático.
    - El título dibujado en la planta es ese nombre, así que RACKDUPLICAR lo cambia en la copia (como el rótulo de los racks).
 5. **Actualizar conserva lo que el bloque ya tenía:** las propiedades personalizadas, los campos de la envoltura que esta versión no conoce y
    lo que el contenedor de proyecto traía (por ejemplo, las partidas del BOM). Es lo que hace `RackEmbedComposer.Compose` con la envoltura de
    origen.
-6. **El BOM: un mezzanine con las piezas de su planta.** Un componente por mezzanine, categoría «Mezzanine», cantidad 1, con las piezas que la
-   página ya lista:
+6. **El BOM: un mezzanine con las piezas de su planta.** Un componente por mezzanine, categoría «Mezzanine», cantidad 1, que dice su
+   tamaño, su altura, su piso y su apoyo, con las piezas que la página ya lista:
    - el piso (paneles);
    - con estructura propia: columnas, placas base, anclas, vigas principales y secundarias;
    - el barandal (postes, pasamanos, intermedio, rodapié);
    - las escaleras (zancas, huellas, pasamanos y descansos), las puertas de tarima y las escalas marinas.
 
-   Sin pesos, sin precios y sin perfiles dimensionados (las cargas las difirió el Owner). Dos mezzanines distintos son dos partidas.
+   Sin pesos, sin precios y sin perfiles dimensionados (las cargas las difirió el Owner). Dos mezzanines distintos son dos partidas, también
+   en el total del dibujo: el panel lleva como pieza su tipo de piso y su tamaño (`MEZZANINE_PANEL_<PISO>_<L>X<A>`), porque el total junta
+   las partidas con las mismas piezas sin leer sus descripciones (I-68).
 7. **Lo que todavía no hace, con un aviso claro:**
    - RACKEDITAR dice dónde se cambia: la página «Mezzanine», con «Traer del dibujo…» y «Actualizar en el dibujo».
    - El almacén y RACKLAYOUT no lo acomodan: es un piso sobre los racks, no un rack con su planta.

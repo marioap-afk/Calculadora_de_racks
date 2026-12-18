@@ -81,7 +81,7 @@ namespace RackCad.Plugin.Systems.Shared
             }
 
             var xrecordId = dictionary.GetAt(key);
-            dictionary.UpgradeOpen();
+            if (!dictionary.IsWriteEnabled) dictionary.UpgradeOpen(); // Write may have opened it for write in this same transaction
             dictionary.Remove(key);
             transaction.GetObject(xrecordId, OpenMode.ForWrite).Erase();
         }

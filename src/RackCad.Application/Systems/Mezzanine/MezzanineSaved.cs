@@ -242,6 +242,21 @@ namespace RackCad.Application.Systems.Mezzanine
         }
 
         /// <summary>
+        /// The name of a NEW mezzanine: the one of the page, unless it stands for the automatic one (blank, or the name the page starts with)
+        /// or a rack of the drawing already has it, as when the page brought a mezzanine and inserts another (review of Lote 4: two racks
+        /// with one name the user never typed). Then the next automatic «Mezzanine N».
+        /// </summary>
+        public static string NameForInsert(string pageName, IEnumerable<string> namesInDrawing)
+        {
+            var names = (namesInDrawing ?? Enumerable.Empty<string>()).Where(name => !string.IsNullOrWhiteSpace(name)).ToList();
+            var requested = pageName?.Trim();
+            var taken = names.Any(name => string.Equals(name.Trim(), requested, StringComparison.OrdinalIgnoreCase));
+            return RackLogicalNameAllocator.IsUnassigned(RackSystemKind.Mezzanine, requested) || taken
+                ? RackLogicalNameAllocator.Next(RackSystemKind.Mezzanine, names)
+                : requested;
+        }
+
+        /// <summary>
         /// The name an update saves: the one of the page when it says one (blank and the name the page starts with say none, as on an
         /// insertion); otherwise the one the block had. An update never gives a new automatic name to a rack; a block of the Lote 3 with no
         /// name gets one from the caller (<paramref name="automatic"/>).
@@ -275,7 +290,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
             var pieces = new List<BomLine>();
             var deck = layout.Deck;
-            Add(pieces, "Piso", null, "Panel de " + MezzanineText.Deck(floor.Deck).ToLowerInvariant() + " de " + AccessNumbers.Inches(floor.PanelLength)
+            Add(pieces, "Piso", PanelIdOf(floor), "Panel de " + MezzanineText.Deck(floor.Deck).ToLowerInvariant() + " de " + AccessNumbers.Inches(floor.PanelLength)
                                       + " x " + AccessNumbers.Inches(floor.PanelWidth), floor.PanelLength, deck.Panels);
 
             var structure = layout.Structure;
@@ -339,13 +354,33 @@ namespace RackCad.Application.Systems.Mezzanine
                 Category = ComponentCategory,
                 ProfileId = null,
                 Description = "Mezzanine de " + AccessNumbers.Inches(floor.Length) + " x " + AccessNumbers.Inches(floor.Width) + " a "
-                              + AccessNumbers.Inches(floor.Elevation),
+                              + AccessNumbers.Inches(floor.Elevation) + ", " + MezzanineText.Deck(floor.Deck).ToLowerInvariant() + ", "
+                              + MezzanineText.Support(floor.Support).ToLowerInvariant(),
                 Length = floor.Length,
                 Quantity = 1,
                 Pieces = merged,
             };
             return new BillOfMaterials(new List<BomComponent> { component });
         }
+
+        /// <summary>
+        /// The part of a panel of the floor: its deck and its size. The grand total of the drawing merges two components with the same parts
+        /// (it does not read descriptions), so two mezzanines of the same size with another deck must differ here (review of I-78 Lote 4).
+        /// </summary>
+        public static string PanelIdOf(MezzanineFloor floor)
+        {
+            if (floor == null) throw new ArgumentNullException(nameof(floor));
+            var deck = floor.Deck switch
+            {
+                MezzanineDeckType.Grating => "REJILLA",
+                MezzanineDeckType.SteelDeckBoard => "LAMINA_TABLERO",
+                MezzanineDeckType.Board => "TABLERO",
+                _ => throw new ArgumentOutOfRangeException(nameof(floor), floor.Deck, "Tipo de piso desconocido."),
+            };
+            return "MEZZANINE_PANEL_" + deck + "_" + Number(floor.PanelLength) + "X" + Number(floor.PanelWidth);
+        }
+
+        private static string Number(double value) => Math.Round(value, 4).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
 
         private static void Add(List<BomLine> lines, string category, string profileId, string description, double length, int quantity)
         {

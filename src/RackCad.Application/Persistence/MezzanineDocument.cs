@@ -98,8 +98,30 @@ namespace RackCad.Application.Persistence
                 PostSpacing = floor.PostSpacing,
                 StairMaxRiser = floor.StairMaxRiser,
                 StairTread = floor.StairTread,
-                Accesses = floor.AccessesOrEmpty.Select(MezzanineAccessDocument.FromDomain).ToList(),
+                Accesses = AccessesOf(floor, source),
             };
+        }
+
+        /// <summary>
+        /// The text of the refusal when a later version kept, inside an access, fields this one does not know and the page changed which
+        /// accesses there are: carrying them to another access would be a guess, dropping them a loss (review of I-78 Lote 4).
+        /// </summary>
+        public const string NestedUnknownText =
+            "Este mezzanine lo guardó una versión más nueva de RackCad, con datos en sus accesos que esta versión no conoce. Para no perderlos, "
+            + "deja los mismos accesos, en el mismo orden, o cámbialos con esa versión.";
+
+        // The accesses of the floor. The fields a later version keeps in an access survive when the page keeps the same accesses (the same
+        // count and the same type at each place, the usual update of a size or a height); when it changed them, nothing is guessed: refused.
+        private static List<MezzanineAccessDocument> AccessesOf(MezzanineFloor floor, MezzanineDocument source)
+        {
+            var accesses = floor.AccessesOrEmpty;
+            var kept = source?.Accesses;
+            var keeps = kept != null && kept.Any(access => access?.ExtensionData != null && access.ExtensionData.Count > 0);
+            if (!keeps) return accesses.Select(access => MezzanineAccessDocument.FromDomain(access)).ToList();
+
+            var same = kept.Count == accesses.Count && kept.Select((access, i) => access != null && access.Type == accesses[i].Type).All(match => match);
+            if (!same) throw new InvalidOperationException(NestedUnknownText);
+            return accesses.Select((access, i) => MezzanineAccessDocument.FromDomain(access, kept[i].ExtensionData)).ToList();
         }
 
         /// <summary>The floor this document describes; a required field missing, or a value this version does not know, throws <see cref="InvalidOperationException"/>.</summary>
@@ -156,12 +178,17 @@ namespace RackCad.Application.Persistence
 
         public double? Width { get; set; }
 
-        public static MezzanineAccessDocument FromDomain(MezzanineAccess access) => new MezzanineAccessDocument
+        /// <summary>JSON fields of a later version this build does not know, preserved while the access stays the same access.</summary>
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement> ExtensionData { get; set; }
+
+        public static MezzanineAccessDocument FromDomain(MezzanineAccess access, Dictionary<string, JsonElement> unknown = null) => new MezzanineAccessDocument
         {
             Type = access.Type,
             Side = access.Side,
             Offset = access.Offset,
             Width = access.Width,
+            ExtensionData = unknown,
         };
 
         internal MezzanineAccess ToDomain(string where) => new MezzanineAccess(

@@ -96,10 +96,11 @@ namespace RackCad.Application.Persistence
                 return string.Equals(requestedName.Trim(), RackCad.Application.Systems.PickTower.PickTowerExample.Name, StringComparison.OrdinalIgnoreCase);
             }
 
-            // I-78 Lote 4: the same for the name the page «Mezzanine» starts with.
+            // I-78 Lote 4: the same for the name the page «Mezzanine» starts with, in its capitals: «Mezzanine 1», the first automatic name, is
+            // a name the user can type (review of Lote 4: typing it renamed nothing).
             if (kind == RackSystemKind.Mezzanine)
             {
-                return string.Equals(requestedName.Trim(), RackCad.Application.Systems.Mezzanine.MezzanineExample.Name, StringComparison.OrdinalIgnoreCase);
+                return string.Equals(requestedName.Trim(), RackCad.Application.Systems.Mezzanine.MezzanineExample.Name, StringComparison.Ordinal);
             }
 
             return kind == RackSystemKind.Selective

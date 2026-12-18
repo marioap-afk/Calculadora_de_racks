@@ -99,7 +99,8 @@ namespace RackCad.Tests
             // The document has one of each, with the same name, plus its version and the fields it does not know.
             Assert.Equal(Settable(typeof(MezzanineFloor)).Concat(new[] { "ExtensionData", "SchemaVersion" }).OrderBy(n => n, StringComparer.Ordinal),
                 Settable(typeof(MezzanineDocument)));
-            Assert.Equal(Settable(typeof(MezzanineAccess)), Settable(typeof(MezzanineAccessDocument)));
+            Assert.Equal(Settable(typeof(MezzanineAccess)).Concat(new[] { "ExtensionData" }).OrderBy(n => n, StringComparer.Ordinal),
+                Settable(typeof(MezzanineAccessDocument)));
         }
 
         [Fact]
@@ -195,6 +196,35 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void TheFieldsALaterVersionKeepsInAnAccessSurviveTheUpdateOrTheUpdateIsRefused()
+        {
+            // Review of Lote 4: a 1.1 mezzanine with a field inside an access; this version updates its size: the field stays with its access.
+            var wrapper = Wrapper(MezzanineDesign.JsonOf(Full()));
+            wrapper["Mezzanine"]!["SchemaVersion"] = "1.1";
+            wrapper["Mezzanine"]!["Accesses"]![0]!["Handrail"] = "Doble";
+            var project = MezzanineDesign.Read(wrapper.ToJsonString());
+
+            var updated = Wrapper(MezzanineDesign.JsonOf(project.MezzanineFloor with { Elevation = 140, Accesses = project.MezzanineFloor.Accesses
+                .Select((access, i) => i == 0 ? access with { Offset = 30 } : access).ToArray() }, project));
+            Assert.Equal("Doble", (string)updated["Mezzanine"]!["Accesses"]![0]!["Handrail"]!);
+            Assert.Null(updated["Mezzanine"]!["Accesses"]![1]!["Handrail"]);
+            Assert.Equal("1.1", (string)updated["Mezzanine"]!["SchemaVersion"]!);
+            Assert.Equal(30, (double)updated["Mezzanine"]!["Accesses"]![0]!["Offset"]!);
+
+            // Another access added, one taken away, or another type in its place: guessing where the field goes would be wrong, losing it too.
+            var floor = project.MezzanineFloor;
+            var more = floor with { Accesses = floor.Accesses.Concat(new[] { MezzanineExample.NewAccess(MezzanineAccessType.Opening) }).ToArray() };
+            var fewer = floor with { Accesses = floor.Accesses.Skip(1).ToArray() };
+            var other = floor with { Accesses = floor.Accesses.Select((access, i) => i == 0 ? access with { Type = MezzanineAccessType.Opening } : access).ToArray() };
+            foreach (var changed in new[] { more, fewer, other })
+                Assert.Equal(MezzanineDocument.NestedUnknownText, Assert.Throws<InvalidOperationException>(() => MezzanineDesign.JsonOf(changed, project)).Message);
+
+            // Without such fields the accesses change freely.
+            var plain = MezzanineDesign.Read(MezzanineDesign.JsonOf(Full()));
+            Assert.Equal(3, MezzanineDesign.Read(MezzanineDesign.JsonOf(fewer, plain)).MezzanineFloor.Accesses.Count);
+        }
+
+        [Fact]
         public void TheRegistryKnowsTheMezzanineAndAProjectWithoutItsFloorIsNeverSaved()
         {
             Assert.Equal("Mezzanine", SystemRegistry.Default.Get(RackSystemKind.Mezzanine).LibraryLabel);
@@ -260,8 +290,10 @@ namespace RackCad.Tests
         {
             Assert.Equal(MezzanineExample.Name, MezzanineExample.Create().Name);
             Assert.Equal("Mezzanine", RackLogicalNameAllocator.PrefixOf(RackSystemKind.Mezzanine));
-            Assert.True(RackLogicalNameAllocator.IsUnassigned(RackSystemKind.Mezzanine, " mezzanine 1 "));
+            Assert.True(RackLogicalNameAllocator.IsUnassigned(RackSystemKind.Mezzanine, " MEZZANINE 1 "));
             Assert.True(RackLogicalNameAllocator.IsUnassigned(RackSystemKind.Mezzanine, "  "));
+            // Review of Lote 4: «Mezzanine 1», the first automatic name, is a name the user can type.
+            Assert.False(RackLogicalNameAllocator.IsUnassigned(RackSystemKind.Mezzanine, " Mezzanine 1 "));
             Assert.Equal("Mezzanine 1", RackLogicalNameAllocator.ForNewRack(RackSystemKind.Mezzanine, MezzanineExample.Name, Array.Empty<string>()));
             Assert.Equal("Mezzanine 2", RackLogicalNameAllocator.ForNewRack(RackSystemKind.Mezzanine, MezzanineExample.Name, new[] { "Mezzanine 1" }));
             Assert.Equal("Mezzanine Norte", RackLogicalNameAllocator.ForNewRack(RackSystemKind.Mezzanine, "Mezzanine Norte", new[] { "Mezzanine 1" }));
@@ -279,11 +311,35 @@ namespace RackCad.Tests
             Assert.Equal("Mezzanine 3", MezzanineKeptReader.NameOnUpdate(" ", rack, never));
             Assert.Equal("Mezzanine 3", MezzanineKeptReader.NameOnUpdate(MezzanineExample.Name, rack, never));
 
+            // A rack the list renamed «MEZZANINE 1», the name the page starts with, keeps it: an update never renumbers a rack.
+            var first = MezzanineKeptReader.Read(new RackEmbedStore().Serialize(Envelope(Full(), Design.ToString(), "MEZZANINE 1")), null, out _, out _);
+            Assert.True(RackLogicalNameAllocator.IsUnassigned(RackSystemKind.Mezzanine, first.Name));
+            Assert.Equal("MEZZANINE 1", MezzanineKeptReader.NameOnUpdate(MezzanineExample.Name, first, never));
+
+            // Review of Lote 4: the page that says «Mezzanine 1» renames the rack «Bodega».
+            var bodega = MezzanineKeptReader.Read(new RackEmbedStore().Serialize(Envelope(Full(), Design.ToString(), "Bodega")), null, out _, out _);
+            Assert.Equal("Mezzanine 1", MezzanineKeptReader.NameOnUpdate("Mezzanine 1", bodega, never));
+
             // A block of the Lote 3: its own name, or the automatic one when it had the one of the page.
             var lot3 = MezzanineKeptReader.Read(null, MezzanineFloorCodec.Write(Full(), Design), out _, out _);
             Assert.Equal("Mezzanine Norte", MezzanineKeptReader.NameOnUpdate(null, lot3, () => "Mezzanine 4"));
             var lot3Example = MezzanineKeptReader.Read(null, MezzanineFloorCodec.Write(MezzanineExample.Create(), Design), out _, out _);
             Assert.Equal("Mezzanine 4", MezzanineKeptReader.NameOnUpdate(null, lot3Example, () => "Mezzanine 4"));
+        }
+
+        [Fact]
+        public void ANewMezzanineNeverTakesTheNameOfARackOfTheDrawing()
+        {
+            var names = new[] { "Mezzanine 1", "Mezzanine 2", "Selectivo 4" };
+            Assert.Equal("Mezzanine 3", MezzanineKeptReader.NameForInsert(MezzanineExample.Name, names));
+            Assert.Equal("Mezzanine 3", MezzanineKeptReader.NameForInsert(" ", names));
+            Assert.Equal("Mezzanine Norte", MezzanineKeptReader.NameForInsert(" Mezzanine Norte ", names));
+            Assert.Equal("Mezzanine 7", MezzanineKeptReader.NameForInsert("Mezzanine 7", names));
+
+            // Review of Lote 4: the page brought «Mezzanine 2» and inserts another: a new rack, a new name; any kind, any capitals.
+            Assert.Equal("Mezzanine 3", MezzanineKeptReader.NameForInsert("Mezzanine 2", names));
+            Assert.Equal("Mezzanine 3", MezzanineKeptReader.NameForInsert(" selectivo 4 ", names));
+            Assert.Equal("Mezzanine 1", MezzanineKeptReader.NameForInsert(MezzanineExample.Name, null));
         }
 
         [Fact]
@@ -430,12 +486,14 @@ namespace RackCad.Tests
             Assert.Equal(MezzanineBom.ComponentCategory, mezzanine.Category);
             Assert.Equal(1, mezzanine.Quantity);
             Assert.Null(mezzanine.ProfileId);
-            Assert.Equal("Mezzanine de 480\" x 240\" a 120\"", mezzanine.Description);
+            Assert.Equal("Mezzanine de 480\" x 240\" a 120\", lámina con tablero, estructura propia", mezzanine.Description);
 
             BomLine Piece(string description) => Assert.Single(mezzanine.Pieces, piece => piece.Description == description);
 
             // The same numbers the page lists.
-            Assert.Equal(layout.Deck.Panels, Piece("Panel de lámina con tablero de 96\" x 48\"").Quantity);
+            var panel = Piece("Panel de lámina con tablero de 96\" x 48\"");
+            Assert.Equal(layout.Deck.Panels, panel.Quantity);
+            Assert.Equal("MEZZANINE_PANEL_LAMINA_TABLERO_96X48", panel.ProfileId);
             var column = Piece("Columna de 120\"");
             Assert.Equal(layout.Structure.Columns, column.Quantity);
             Assert.Equal(MezzaninePlan.ColumnBlock, column.ProfileId);
@@ -486,6 +544,23 @@ namespace RackCad.Tests
             Assert.Equal(2 * ladder.SideRails, rails.Quantity);
             Assert.Equal(AccessBlocks.Ladder, rails.ProfileId);
             Assert.Equal(2 * ladder.Rungs, Assert.Single(mezzanine.Pieces, piece => piece.Description.StartsWith("Peldaño", StringComparison.Ordinal)).Quantity);
+        }
+
+        [Fact]
+        public void TheTotalOfTheDrawingNeverMergesTwoMezzaninesWithAnotherFloor()
+        {
+            // Review of Lote 4: the grand total merges components with the same parts and does not read descriptions; another deck or another
+            // panel is another part.
+            var steel = MezzanineExample.Create();
+            var floors = new[] { steel, steel with { Deck = MezzanineDeckType.Grating }, steel with { PanelLength = 96, PanelWidth = 48.5 }, steel };
+            var total = ConsolidatedBomBuilder.Build(floors.Select((floor, i) => new ConsolidatedRackBom
+                { Name = "Mezzanine " + (i + 1), Kind = RackEmbedDocument.KindMezzanine, Copies = 1, Bom = MezzanineBom.Build(floor) })).GrandTotal;
+
+            Assert.Equal(new[] { 2, 1, 1 }, total.Components.Select(component => component.Quantity).OrderByDescending(q => q).ToArray());
+            Assert.Contains(total.Components, component => component.Description.Contains("rejilla", StringComparison.Ordinal));
+            Assert.Equal(new[] { "MEZZANINE_PANEL_LAMINA_TABLERO_96X48", "MEZZANINE_PANEL_TABLERO_72X36", "MEZZANINE_PANEL_REJILLA_96X48.5" },
+                new[] { steel, steel with { Deck = MezzanineDeckType.Board, PanelLength = 72, PanelWidth = 36 }, steel with { Deck = MezzanineDeckType.Grating, PanelWidth = 48.5 } }
+                    .Select(MezzanineBom.PanelIdOf).ToArray());
         }
 
         [Fact]

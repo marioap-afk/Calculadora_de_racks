@@ -324,7 +324,7 @@ namespace RackCad.Plugin.Drawing.Mezzanine
             {
                 // The name of the rack, read from the envelopes of the drawing (a read of its own); the plan is laid out again with it, so its
                 // title and its block say it. Before the lock and the import: a failure here leaves the drawing as it was.
-                rackName = RackNewRackName.Resolve(document, RackSystemKind.Mezzanine, drawing.Floor.Name?.Trim());
+                rackName = MezzanineKeptReader.NameForInsert(drawing.Floor.Name, RackNewRackName.NamesInDrawing(document));
                 var named = MezzanineDesign.DrawingNamed(drawing, rackName);
                 var plan = named.Plan;
                 var envelope = MezzanineDesign.PayloadOf(MezzanineDesign.JsonOf(named.Floor), design.ToString(), rackName);
