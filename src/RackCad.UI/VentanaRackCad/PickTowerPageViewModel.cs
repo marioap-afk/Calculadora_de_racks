@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
@@ -18,13 +20,26 @@ namespace RackCad.UI.VentanaRackCad
 
         bool OtherRequestWaiting { get; }
 
-        string RequestInsert(PickTowerRack rack, PickTowerViewSet views);
+        /// <summary>
+        /// The views of <paramref name="rack"/>: a new tower, or (Lote 8, D-72) the ones added to the tower <paramref name="rackId"/> of the drawing,
+        /// which is written with them; <paramref name="onlyMissing"/> leaves out the ones it has there.
+        /// </summary>
+        string RequestInsert(PickTowerRack rack, PickTowerViewSet views, string rackId, bool onlyMissing);
 
-        /// <summary>Lote 5 (D-38): «Actualizar en el dibujo» of the tower opened; a refusal, or null when the request waits.</summary>
+        /// <summary>Lote 5 (D-38): «Actualizar» of the tower opened; a refusal, or null when the request waits.</summary>
         string RequestTowerUpdate(SessionId session, string rackId, PickTowerRack rack);
 
         /// <summary>Lote 5: whether the drawing of a tower opened is the one the window presents (only there it is written).</summary>
         bool IsPresented(SessionId session);
+
+        /// <summary>Lote 8: the drawing the window presents; null without one.</summary>
+        SessionId? Presented { get; }
+
+        /// <summary>Lote 8 («Volver a abrir»): the variables of that drawing, again; a refusal, or null when the request waits.</summary>
+        string RequestVariables();
+
+        /// <summary>Lote 8 («Cerrar el editor»): the page let its tower go; the window goes back to the rack of its list.</summary>
+        void LeaveTower();
 
         void GoHome();
 
@@ -41,15 +56,17 @@ namespace RackCad.UI.VentanaRackCad
 
     /// <summary>
     /// I-79 (Lote 1; Lote 7, ADR-0076, front by front): «Nuevo › Torre de picking», the page of the window that describes a picking tower. This
-    /// part is what it asks AutoCAD and what it answers: «Insertar en el dibujo…» hands the tower and the groups of views chosen to
-    /// RACKTORREINSERTAR; since Lote 4 (ADR-0073) the views are saved as one tower, a rack of the drawing, that the page opens and writes in
-    /// place (Lote 5). The other part, <c>PickTowerPageViewModel.Tower.cs</c>, is the tower itself. The page keeps nothing.
+    /// part is its head, what it asks AutoCAD and what it answers. Lote 8 (D-71, ADR-0078): the head is the one of the editors of the other
+    /// systems: the name, the state, «Actualizar» (RACKTORREAPLICAR), «Insertar en el dibujo…» or, for a tower of the drawing, «Insertar vista…»
+    /// (RACKTORREINSERTAR, with the panel of the views), «Descartar», «Copiar como nueva» and «Cerrar el editor»; a tower just inserted stays opened.
+    /// The other parts are the tower itself (<c>.Tower.cs</c>) and its variables and template (<c>.Links.cs</c>). The page keeps nothing.
     /// </summary>
     public sealed partial class PickTowerPageViewModel : ObservableObject
     {
         public const string IntroText =
             "Describe la torre frente por frente: las cabeceras y el túnel son los mismos en todos; lo que lleva cada frente en cada nivel lo eliges "
-            + "en la matriz. Se dibuja con los bloques que RackCad ya usa en Dinámico y Push Back. Las medidas van en pulgadas.";
+            + "en la matriz. Las medidas se escriben en pulgadas (in); al lado se lee cuánto es en metros. En cualquier número puedes escribir «=» y una "
+            + "variable del dibujo.";
 
         public const string NoDoorText = "Aquí no se puede escribir el dibujo.";
 
@@ -57,15 +74,23 @@ namespace RackCad.UI.VentanaRackCad
 
         public const string FixFirstText = "Corrige lo marcado en rojo para poder insertar la torre.";
 
-        public const string OtherRequestText =
-            "La ventana espera otra respuesta de AutoCAD: cuando termine, vuelve a pulsar «Insertar en el dibujo…».";
+        public const string OtherRequestText = "La ventana espera otra respuesta de AutoCAD: cuando termine, vuelve a intentarlo.";
+
+        /// <summary>Lote 8: «Actualizar» of a tower that is not in the drawing.</summary>
+        public const string NotInsertedText = "La torre todavía no está en el dibujo: primero insértala con «Insertar en el dibujo…».";
+
+        public const string NothingToUpdateText = "Sin cambios que escribir.";
+
+        public const string DiscardedText = "Borrador descartado: la torre vuelve a como se leyó o se escribió por última vez.";
+
+        public const string DiscardedNewText = "Borrador descartado: la página vuelve a la torre de ejemplo.";
 
         /// <summary>Lote 5: the tower has an error and the one opened cannot be written.</summary>
         public const string FixFirstUpdateText = "Corrige lo marcado en rojo para poder escribir la torre.";
 
         /// <summary>Lote 5 (D-37): the page has a tower typed and not inserted: a tower of the drawing does not open over it.</summary>
         public const string UnsavedNewText =
-            "La página «Torre de picking» tiene una torre sin insertar: insértala o pulsa «Volver al ejemplo» antes de abrir una del dibujo.";
+            "La página «Torre de picking» tiene una torre sin insertar: insértala o pulsa «Descartar» antes de abrir una del dibujo.";
 
         private readonly IPickTowerPageHost _host;
 
@@ -87,19 +112,146 @@ namespace RackCad.UI.VentanaRackCad
         private string _report = string.Empty;
         private bool _unitsWarned;
 
-        /// <summary>
-        /// «Volver al ejemplo»: the generic tower the page starts with, and what the page had is discarded; a tower opened is let go (Lote 5).
-        /// Not while a request waits (review of Lote 5): its answer is about the page as it was sent.
-        /// </summary>
-        public void ResetExample()
+        // Lote 8: what «Descartar» goes back to, what was sent with the request that waits, and the generic tower the page starts with.
+        private PickTowerRack _base;
+        private IReadOnlyDictionary<PropertyId, string> _baseVariables;
+        private PickTowerRack _sent;
+        private IReadOnlyDictionary<PropertyId, string> _sentVariables;
+        private PickTowerRack _example;
+        private bool _insertOpen;
+        private bool _onlyMissing = true;
+        private bool _confirmingClose;
+        private bool _statusIsOfAChange;
+
+        /// <summary>Lote 8 (I-64, O-5): a command that is not of the window changed the drawing of the tower opened.</summary>
+        public RackEditorDrawingChange DrawingChange { get; }
+
+        // ------------------------------------------------------------------ «Descartar», «Copiar como nueva» and «Cerrar el editor»
+
+        private void LoadExample()
         {
-            if (_request.HasValue) return;
-            Load(PickTowerExample.Create());
-            if (IsEditingTower) LetGo();
-            RaiseInsert();
+            _example = PickTowerExample.Create();
+            SetBase(_example, null);
+            Load(_example);
         }
 
-        // ------------------------------------------------------------------ «Insertar en el dibujo…»
+        private void SetBase(PickTowerRack rack, IReadOnlyDictionary<PropertyId, string> variables)
+        {
+            _base = rack;
+            _baseVariables = variables;
+        }
+
+        /// <summary>There is something to discard: changes not written or, in a tower that is not in the drawing, anything but the example. Not while a request waits.</summary>
+        public bool CanDiscard => !_request.HasValue && (IsDirty || (!IsEditingTower && !ReferenceEquals(Draft, _example)));
+
+        public string DiscardToolTip => IsEditingTower ? "Quita los cambios sin escribir: la torre vuelve a como se leyó o se escribió por última vez."
+            : "Quita esta torre y vuelve a la de ejemplo.";
+
+        /// <summary>«Descartar»: the tower opened as it was read or last written; a tower that is not in the drawing gives way to the example.</summary>
+        public void Discard()
+        {
+            if (!CanDiscard) return;
+            CloseQuestions();
+            if (IsEditingTower) Load(_base, _baseVariables);
+            else LoadExample();
+            SetStatus(IsEditingTower ? DiscardedText : DiscardedNewText, failed: false);
+            _statusIsOfAChange = true; // the next change takes it away: the tower is no longer as it was read
+        }
+
+        /// <summary>
+        /// «Copiar como nueva»: the page lets the tower go and keeps what it shows, as a new tower, with no name so that two never share it; the
+        /// drawing does not change. Its changes stay not written (review of Lote 5): another tower does not open over them.
+        /// </summary>
+        public void StopEditing()
+        {
+            if (!CanCopy) return;
+            var name = _openedName;
+            CloseQuestions();
+            LetGo();
+            ShowName(string.Empty);
+            SetStatus("Es una torre nueva, copia de «" + name + "»: todavía no está en el dibujo. Si no le pones nombre, toma el automático al insertarla.", failed: false);
+        }
+
+        public bool CanCopy => IsEditingTower && !_request.HasValue;
+
+        /// <summary>«Cerrar el editor»: with changes it asks inline first.</summary>
+        public void RequestClose()
+        {
+            if (!CanCopy) return;
+            if (IsDirty) SetConfirmingClose(true);
+            else CloseTower();
+        }
+
+        public bool IsConfirmingClose => _confirmingClose;
+
+        public const string CloseQuestion = "La torre tiene cambios que no están en el dibujo. Si cierras el editor, se pierden. ¿Descartarlos y cerrar?";
+
+        public void ConfirmClose()
+        {
+            if (_confirmingClose && CanCopy) CloseTower();
+        }
+
+        public void CancelClose() => SetConfirmingClose(false);
+
+        private void SetConfirmingClose(bool value)
+        {
+            if (SetProperty(ref _confirmingClose, value, nameof(IsConfirmingClose)) && value) SetInsertOpen(false);
+        }
+
+        // The page starts again with the example, and the window goes back to the rack of its list.
+        private void CloseTower()
+        {
+            Restart();
+            _host.LeaveTower();
+        }
+
+        private void Restart()
+        {
+            CloseQuestions();
+            LetGo();
+            LoadExample();
+            SetStatus(string.Empty, failed: false);
+        }
+
+        /// <summary>«Nuevo › Torre de picking» and RACKTORRE: a new tower. The one of the drawing that is opened gives way, unless it has changes not written.</summary>
+        internal void StartNew()
+        {
+            if (!IsEditingTower || _request.HasValue) return;
+            if (IsDirty) SetStatus(PickTowerEditRules.UnwrittenText(_openedName), failed: true);
+            else Restart();
+        }
+
+        private void CloseQuestions()
+        {
+            SetConfirmingClose(false);
+            SetInsertOpen(false);
+        }
+
+        // ------------------------------------------------------------------ «Insertar en el dibujo…» and «Insertar vista…»
+
+        /// <summary>The panel of the views is open, under the head.</summary>
+        public bool IsInsertPanelOpen => _insertOpen;
+
+        public bool CanOpenInsertPanel => _host.HasInsertDoor && !_request.HasValue;
+
+        /// <summary>The panel opens also when nothing can be inserted now: it says why.</summary>
+        public void OpenInsertPanel()
+        {
+            if (!CanOpenInsertPanel) return;
+            SetConfirmingClose(false);
+            SetInsertOpen(true);
+        }
+
+        public void CloseInsertPanel() => SetInsertOpen(false);
+
+        private void SetInsertOpen(bool value) => SetProperty(ref _insertOpen, value, nameof(IsInsertPanelOpen));
+
+        /// <summary>«Solo las que faltan en el dibujo», of a tower that is there.</summary>
+        public bool OnlyMissing
+        {
+            get => _onlyMissing;
+            set => SetProperty(ref _onlyMissing, value);
+        }
 
         public bool CanInsert => InsertRefusal == null;
 
@@ -111,31 +263,49 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
+                if (TowerRefusal is { } refusal) return refusal;
+                if (!_host.HasDrawing) return NoDrawingText;
+                if (IsEditingTower && DrawingChange.IsChanged) return DrawingChange.InsertBlockedText; // it would write the tower over the drawing
+                return IncludedViews == PickTowerViewSet.None ? PickTowerDoorRules.NoViewsText : null;
+            }
+        }
+
+        // Why the tower of the page can go nowhere now.
+        private string TowerRefusal
+        {
+            get
+            {
                 if (!_host.HasInsertDoor) return NoDoorText;
                 if (_request.HasValue) return WaitingText;
-                if (!IsValid) return FixFirstText;
-                if (IncludedViews == PickTowerViewSet.None) return PickTowerDoorRules.NoViewsText;
+                if (_links.PendingText is { } pending) return pending;
+                if (!IsValid) return IsEditingTower ? FixFirstUpdateText : FixFirstText;
                 if (_host.OtherRequestWaiting) return OtherRequestText;
-                if (!_host.HasDrawing) return NoDrawingText;
-                return null;
+                return IsEditingTower && (!_openedSession.HasValue || !_host.IsPresented(_openedSession.Value)) ? PickTowerEditRules.OtherDrawingOfText(_openedName) : null;
             }
         }
 
         public bool IsWaiting => _request.HasValue;
 
+        /// <summary>AutoCAD is writing the tower of the page.</summary>
+        internal bool IsWriting => _request.HasValue && _operation != PickTowerOperation.Read;
+
+        /// <summary>What the window has to say of the tower.</summary>
+        internal void Say(string text, bool failed) => SetStatus(text, failed);
+
         /// <summary>
-        /// «Insertar en el dibujo…»: the tower and the groups of views chosen go to the door. With a tower of the drawing opened (Lote 5, D-40) it
-        /// inserts ANOTHER tower: if the page keeps the name of the one opened, the new one gets the automatic name, so two towers never share it.
+        /// «Insertar» of the panel: the tower and the groups of views chosen go to the door. With a tower of the drawing opened (Lote 8, D-72) they
+        /// are added to it, and the ones it has are written with the tower of the page, as in the other editors.
         /// </summary>
         public void Insert()
         {
             if (!CanInsert) return;
-            var rack = Rack;
-            if (IsEditingTower && string.Equals((rack.Name ?? string.Empty).Trim(), (_openedName ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
-                rack = rack with { Name = string.Empty };
-            var refusal = _host.RequestInsert(rack, IncludedViews);
-            if (refusal != null) SetStatus(refusal, failed: true, report: string.Empty, unitsWarned: false);
-            RaiseInsert();
+            Send(() => _host.RequestInsert(Draft, IncludedViews, _openedRackId, IsEditingTower && _onlyMissing));
+        }
+
+        private void Send(Func<string> request)
+        {
+            if (request() is { } refusal) SetStatus(refusal, failed: true);
+            RaiseHead();
         }
 
         // ------------------------------------------------------------------ Lote 5: a tower of the drawing opened in the page
@@ -143,7 +313,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>A tower of the drawing is opened in the page (D-37).</summary>
         public bool IsEditingTower => _openedRackId != null;
 
-        /// <summary>The band of the page while a tower is opened.</summary>
+        public bool IsNewTower => !IsEditingTower;
+
+        /// <summary>The line of the head while a tower is opened.</summary>
         public string EditingText => IsEditingTower ? PickTowerEditRules.EditingText(_openedName) : string.Empty;
 
         /// <summary>The identity of the tower opened, or null.</summary>
@@ -154,63 +326,54 @@ namespace RackCad.UI.VentanaRackCad
 
         internal SessionId? OpenedSession => _openedSession;
 
-        /// <summary>The page changed since it was loaded, inserted or written.</summary>
-        public bool IsDirty => _dirty;
+        /// <summary>The page changed since it was loaded, inserted or written, or a box has a text that is not confirmed.</summary>
+        public bool IsDirty => _dirty || _links.Pending;
+
+        /// <summary>The state of the tower, in the words of the other editors.</summary>
+        public string StateText => _request.HasValue ? (_operation == PickTowerOperation.Read ? "Leyendo" : "Escribiendo")
+            : IsEditingTower ? (IsDirty ? "Modificado" : "Limpio")
+            : IsDirty ? "Nueva · modificada" : "Nueva, sin insertar";
+
+        /// <summary>What the page has: the tower of the drawing, or a new one.</summary>
+        public string SubText => IsEditingTower ? EditingText
+            : "Torre nueva, todavía sin insertar; si no le pones nombre, toma el automático al insertarla.";
 
         /// <summary>
         /// Why a tower of the drawing does not open in the page now (D-37), or null: a request waits, or the page has changes not written (of the
         /// tower opened, or a tower not inserted). Opening the same tower again with no change only reads it again.
         /// </summary>
-        internal string OpenRefusal()
+        internal string OpenRefusal(bool reread = false)
         {
             if (_request.HasValue) return WaitingText;
-            if (!_dirty) return null;
+            if (!IsDirty || reread) return null; // «Volver a leer del dibujo» says that it drops the changes
             return IsEditingTower ? PickTowerEditRules.UnwrittenText(_openedName) : UnsavedNewText;
         }
 
-        public bool CanUpdate => IsEditingTower && UpdateRefusal == null;
+        public bool CanUpdate => UpdateRefusal == null;
 
-        public string UpdateReason => IsEditingTower ? UpdateRefusal ?? string.Empty : string.Empty;
+        /// <summary>Why «Actualizar» is off.</summary>
+        public string UpdateReason => UpdateRefusal ?? string.Empty;
 
-        public bool HasUpdateReason => UpdateReason.Length > 0;
+        private string UpdateRefusal => TowerRefusal is { } refusal && (IsEditingTower || _request.HasValue) ? refusal
+            : !IsEditingTower ? NotInsertedText
+            : IsDirty ? null : NothingToUpdateText;
 
-        private string UpdateRefusal
-        {
-            get
-            {
-                if (!IsEditingTower) return null;
-                if (!_host.HasInsertDoor) return NoDoorText;
-                if (_request.HasValue) return WaitingText;
-                if (!IsValid) return FixFirstUpdateText;
-                if (_host.OtherRequestWaiting) return OtherRequestText;
-                if (!_openedSession.HasValue || !_host.IsPresented(_openedSession.Value)) return PickTowerEditRules.OtherDrawingOfText(_openedName);
-                return null;
-            }
-        }
+        public string UpdateToolTip => CanUpdate ? "Vuelve a dibujar en su lugar cada vista que la torre tiene en el dibujo; un «U» lo deshace." : UpdateReason;
 
-        /// <summary>«Actualizar en el dibujo» (D-38): the tower of the page goes to the door, for the tower opened.</summary>
+        /// <summary>The line under the buttons: what stops the one that writes now, «Actualizar» of a tower of the drawing or «Insertar en el dibujo…» of a new one.</summary>
+        public string HeadReason => IsEditingTower ? UpdateReason : TowerRefusal ?? (_host.HasDrawing ? string.Empty : NoDrawingText);
+
+        /// <summary>«Actualizar» (D-38): the tower of the page goes to the door, for the tower opened; over a drawing that changed it asks first.</summary>
         public void UpdateTower()
         {
-            if (!CanUpdate) return;
-            var refusal = _host.RequestTowerUpdate(_openedSession.Value, _openedRackId, Rack);
-            if (refusal != null) SetStatus(refusal, failed: true, report: string.Empty, unitsWarned: false);
-            RaiseInsert();
+            if (!CanUpdate || DrawingChange.AsksBeforeWrite()) return;
+            WriteTower();
         }
 
-        /// <summary>
-        /// «Dejar de editarla»: the page lets the tower go and keeps what it shows, as a new tower; the drawing does not change. Its changes stay
-        /// not written (review of Lote 5): another tower still does not open over them until they are inserted or «Volver al ejemplo».
-        /// </summary>
-        public void StopEditing()
+        private void WriteTower()
         {
-            if (!IsEditingTower || _request.HasValue) return;
-            LetGo();
-            SetStatus(string.Empty, failed: false, report: string.Empty, unitsWarned: false);
-            RaiseInsert();
+            if (CanUpdate) Send(() => _host.RequestTowerUpdate(_openedSession.Value, _openedRackId, Draft));
         }
-
-        /// <summary>«Dejar de editarla» and «Volver al ejemplo» are off while a request waits (review of Lote 5).</summary>
-        public bool CanLetGo => !_request.HasValue;
 
         /// <summary>The answer of the last read of a tower (for RACKEDITAR, which says what the read did); null while a read waits.</summary>
         internal PickTowerDesignRead LastRead => _lastRead;
@@ -220,7 +383,8 @@ namespace RackCad.UI.VentanaRackCad
             _openedRackId = null;
             _openedSession = null;
             _openedName = null;
-            RaiseEditing();
+            DrawingChange.Clear();
+            RaiseHead();
         }
 
         /// <summary>What the page and the window say while the one request of the page waits.</summary>
@@ -237,23 +401,24 @@ namespace RackCad.UI.VentanaRackCad
                 ? (drawingClosed ? "Se cerró el dibujo de la torre: no se escribió." : "Se dejó de esperar a AutoCAD: si la orden llega a correr, no escribirá nada. La página sigue con sus cambios.")
             : drawingClosed ? PickTowerDoorRules.DrawingClosedText : PickTowerDoorRules.StoppedText;
 
+        /// <summary>The template of the tower as the drawing has it: after a write, it is of the drawing.</summary>
+        internal Domain.RackFrames.DrawingCabeceraTemplate WrittenTemplate => IsEditingTower ? _base.CabeceraTemplate : null;
+
         /// <summary>The drawing of the tower opened was closed: the page lets it go and keeps what it shows, as a new tower.</summary>
         internal void OpenedDrawingClosed()
         {
             if (!IsEditingTower) return;
+            CloseQuestions();
             LetGo();
-            SetStatus("Se cerró el dibujo de la torre que estaba abierta: la página sigue con ella, como una torre nueva.", failed: false,
-                report: string.Empty, unitsWarned: false);
-            RaiseEditing();
-            RaiseInsert();
+            SetStatus("Se cerró el dibujo de la torre que estaba abierta: la página sigue con ella, como una torre nueva.", failed: false);
         }
 
         public void GoHome() => _host.GoHome();
 
         /// <summary>Shown: the page keeps what was typed; it only says again whether «Insertar en el dibujo…» can go.</summary>
-        public void Shown() => RaiseInsert();
+        public void Shown() => RaiseHead();
 
-        internal void HostChanged() => RaiseInsert();
+        internal void HostChanged() => RaiseHead();
 
         /// <summary>Runs a gesture of the view; a failure is said by the window and the page keeps working.</summary>
         public void Contained(Action interaction)
@@ -279,55 +444,82 @@ namespace RackCad.UI.VentanaRackCad
             _operation = operation;
             _taken = false;
             _editsAtRequest = _edits; // review of Lote 5: what is typed while it waits is not what was sent
+            (_sent, _sentVariables) = (Draft, VariableNames());
             if (operation == PickTowerOperation.Read) _lastRead = null;
-            SetStatus(string.Empty, failed: false, report: string.Empty, unitsWarned: false);
-            RaiseInsert();
+            SetConfirmingClose(false);
+            SetStatus(string.Empty, failed: false);
+            RaiseHead();
         }
 
         internal void InsertTaken(long requestId)
         {
             if (_request != requestId) return;
             _taken = true;
-            RaiseInsert();
+            RaiseHead();
         }
 
-        internal void InsertAnswered(PickTowerInserted answer)
+        /// <summary>The insertion answered. Inserted (Lote 8, D-71): the page stays with the tower, which is of the drawing now, and «Actualizar» writes it.</summary>
+        internal void InsertAnswered(PickTowerInserted answer, SessionId session)
         {
             if (answer == null || _request != answer.RequestId || _operation != PickTowerOperation.Insert) return;
             _request = null;
             _taken = false;
-            // Lote 5: a tower inserted is written; with a tower opened, what is not written is still its own change; and what was typed
-            // while AutoCAD inserted is not written either (review of Lote 5).
-            if (answer.Inserted && !IsEditingTower && _dirty && _edits == _editsAtRequest)
+            if (answer.Inserted && !string.IsNullOrWhiteSpace(answer.RackId))
             {
-                _dirty = false;
-                OnPropertyChanged(nameof(IsDirty));
+                _openedRackId = answer.RackId;
+                _openedSession = session;
+                SetInsertOpen(false);
+                TakeAsWritten(answer.RackName);
             }
 
+            if (answer.StaleDraft) OfferReopen();
             SetStatus(answer.Message ?? string.Empty, answer.Failed, answer.Report ?? string.Empty, answer.UnitsWarned);
-            RaiseInsert();
+            RaiseHead();
         }
 
-        /// <summary>Lote 5 (D-37): the read of a tower answered: it opens in the page with its name, or the page says why not.</summary>
+        // The drawing has what was sent, with the name it gave it; what was typed while AutoCAD wrote it is not there (review of Lote 5).
+        private void TakeAsWritten(string name)
+        {
+            _openedName = string.IsNullOrWhiteSpace(name) ? _openedName ?? _sent.Name : name.Trim();
+            SetBase(_sent with { Name = _openedName }, _sentVariables);
+            DrawingChange.Clear();
+            if (_edits != _editsAtRequest) return;
+            _dirty = false;
+            if (!string.Equals(NameText, _openedName, StringComparison.Ordinal)) ShowName(_openedName);
+        }
+
+        /// <summary>
+        /// Lote 5 (D-37): the read of a tower answered: it opens in the page with its name, or the page says why not. Lote 8 (I-74): it opens with
+        /// the numbers its variables give now, over what the drawing has; a link that gives none is said and opens nothing.
+        /// </summary>
         internal void ReadAnswered(PickTowerDesignRead read, SessionId session)
         {
             if (read == null || _request != read.RequestId || _operation != PickTowerOperation.Read) return;
             _request = null;
             _taken = false;
             _lastRead = read;
-            if (read.Opens && read.Rack != null && _edits != _editsAtRequest)
+            var values = read.Opens && read.Rack != null ? PickTowerEffectiveDesign.Resolve(read.Rack, read.Variables) : null;
+            var refusal = values == null ? null
+                : _edits != _editsAtRequest ? PickTowerEditRules.ChangedWhileReadingText // review of Lote 5: not over what was typed meanwhile
+                : values.IsSuccess ? null : "No se pudo abrir la torre: " + values.Error + " Repáralo en «Variables».";
+            if (refusal != null)
             {
-                // Review of Lote 5: the page changed while AutoCAD read: the tower is not loaded over those changes.
-                _lastRead = PickTowerDesignRead.Refused(read.RequestId, read.RackId, read.Name, PickTowerEditRules.ChangedWhileReadingText);
-                SetStatus(PickTowerEditRules.ChangedWhileReadingText, failed: true, report: string.Empty, unitsWarned: false);
+                _lastRead = PickTowerDesignRead.Refused(read.RequestId, read.RackId, read.Name, refusal);
+                SetStatus(refusal, failed: true);
             }
-            else if (read.Opens && read.Rack != null)
+            else if (values != null)
             {
                 _openedRackId = read.RackId;
                 _openedSession = session;
                 _openedName = read.Name;
-                Load(read.Rack);
-                SetStatus(string.Empty, failed: false, report: string.Empty, unitsWarned: false);
+                _variables = read.Variables;
+                _variablesOf = read.Variables == null ? null : session;
+                CloseQuestions();
+                DrawingChange.Clear();
+                SetBase(read.Rack, values.Variables);
+                Load(read.Rack, values.Variables);
+                SetStatus(string.Empty, failed: false);
+                TakeValues(values);
             }
             else
             {
@@ -335,11 +527,10 @@ namespace RackCad.UI.VentanaRackCad
                 if (IsEditingTower && string.Equals(read.RackId, _openedRackId, StringComparison.OrdinalIgnoreCase) && session == _openedSession
                     && (read.Reason == PickTowerEditRules.GoneText || read.Reason == PickTowerEditRules.NotATowerText))
                     LetGo();
-                SetStatus(read.Reason ?? string.Empty, failed: true, report: string.Empty, unitsWarned: false);
+                SetStatus(read.Reason ?? string.Empty, failed: true);
             }
 
-            RaiseEditing();
-            RaiseInsert();
+            RaiseHead();
         }
 
         /// <summary>
@@ -351,29 +542,17 @@ namespace RackCad.UI.VentanaRackCad
             if (answer == null || _request != answer.RequestId || _operation != PickTowerOperation.Update) return;
             _request = null;
             _taken = false;
-            if (answer.Written)
-            {
-                if (!string.IsNullOrWhiteSpace(answer.RackName)) _openedName = answer.RackName.Trim();
-                if (_edits == _editsAtRequest)
-                {
-                    if (!string.Equals(NameText, _openedName, StringComparison.Ordinal)) ShowName(_openedName);
-
-                    _dirty = false;
-                    OnPropertyChanged(nameof(IsDirty));
-                }
-            }
-
-            SetStatus(answer.Message ?? string.Empty, failed: !answer.Written, report: string.Empty, unitsWarned: false);
-            RaiseEditing();
-            RaiseInsert();
+            if (answer.Written) TakeAsWritten(answer.RackName);
+            SetStatus(answer.Message ?? string.Empty, failed: !answer.Written);
+            RaiseHead();
         }
 
-        internal void InsertStopped(string text)
+        internal void InsertStopped(string text, bool failed = false)
         {
             _request = null;
             _taken = false;
-            if (!string.IsNullOrEmpty(text)) SetStatus(text, failed: false, report: string.Empty, unitsWarned: false);
-            RaiseInsert();
+            if (!string.IsNullOrEmpty(text)) SetStatus(text, failed);
+            RaiseHead();
         }
 
         // ------------------------------------------------------------------ the answer, as the page shows it
@@ -392,8 +571,9 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool HasUnitsNotice => _unitsWarned;
 
-        private void SetStatus(string status, bool failed, string report, bool unitsWarned)
+        private void SetStatus(string status, bool failed, string report = "", bool unitsWarned = false)
         {
+            _statusIsOfAChange = false;
             _status = (status ?? string.Empty).Trim();
             _statusFailed = failed && _status.Length > 0;
             _report = (report ?? string.Empty).Trim();
@@ -407,25 +587,18 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(HasUnitsNotice));
         }
 
-        private void RaiseInsert()
+        // The head of the page: what the tower is, its state and what each button can do.
+        private void RaiseHead()
         {
-            OnPropertyChanged(nameof(CanInsert));
-            OnPropertyChanged(nameof(InsertReason));
-            OnPropertyChanged(nameof(HasInsertReason));
-            OnPropertyChanged(nameof(IsWaiting));
-            OnPropertyChanged(nameof(CanUpdate));
-            OnPropertyChanged(nameof(UpdateReason));
-            OnPropertyChanged(nameof(HasUpdateReason));
-            OnPropertyChanged(nameof(CanLetGo));
+            foreach (var name in HeadProperties) OnPropertyChanged(name);
+            DrawingChange.Refresh();
         }
 
-        private void RaiseEditing()
+        private static readonly string[] HeadProperties =
         {
-            OnPropertyChanged(nameof(IsEditingTower));
-            OnPropertyChanged(nameof(EditingText));
-            OnPropertyChanged(nameof(OpenedRackId));
-            OnPropertyChanged(nameof(OpenedName));
-            OnPropertyChanged(nameof(IsDirty));
-        }
+            nameof(IsEditingTower), nameof(IsNewTower), nameof(EditingText), nameof(OpenedRackId), nameof(OpenedName), nameof(IsDirty), nameof(StateText), nameof(SubText),
+            nameof(CanUpdate), nameof(UpdateReason), nameof(UpdateToolTip), nameof(HeadReason), nameof(CanOpenInsertPanel), nameof(CanInsert), nameof(InsertReason),
+            nameof(HasInsertReason), nameof(IsWaiting), nameof(CanDiscard), nameof(DiscardToolTip), nameof(CanCopy), nameof(OffersReopen),
+        };
     }
 }

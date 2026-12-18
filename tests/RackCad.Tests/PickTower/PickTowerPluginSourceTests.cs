@@ -38,8 +38,11 @@ namespace RackCad.Tests
             var body = WorkspaceHostSource.BodyOf(command, @"public void RackTorreInsertar\(\)");
             InOrder(body, "RackCadRackDoorPort.TakePendingPickTowerInsert()", "if (pending == null)", "PickTowerDoorRules.NoRequestText",
                 "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)", "PickTowerDoorRules.OtherDrawingText",
-                "PickTowerDoorRules.RefusalOf(request)", "unitsWarned = RackUnitsGuard.WarnIfNotInches(document);",
-                "outcome = PickTowerInsertService.Insert(document, request);",
+                "PickTowerDoorRules.RefusalOf(request)",
+                // Lote 8 (D-72): «Insertar vista…» of a tower of the drawing, with the checks of «Actualizar»; and what its variables give now (I-74).
+                "plan is { CanWrite: false }", "PickTowerDoorRules.NothingMissingText",
+                "RackDoorRules.PickTowerWriteRefusal(plan?.Rack ?? request.Rack, RackSelectivoCommands.ReadProjectVariables(document), newRack: plan == null) is { } stale",
+                "outcome = PickTowerInsertService.Insert(document, request, plan, blocks);",
                 "catch (System.Exception ex)", "RackCommandSupport.Report(ex);", "answer = PickTowerDoorRules.Failed(request.RequestId, ex.Message, null, false);",
                 "if (outcome != null)", "report = ReportOf(request, outcome);", "answer = AnswerOf(request, outcome, report, unitsWarned);",
                 "door?.AnswerPickTowerInsert(answer);", "document.Editor.WriteMessage(\"\\n\" + report);");
@@ -56,8 +59,9 @@ namespace RackCad.Tests
 
             // Its answer: drawn but failed after the commit, failed before it, cancelled at the point, or drawn.
             var answer = WorkspaceHostSource.BodyOf(command, @"private static PickTowerInserted AnswerOf\(");
-            InOrder(answer, "if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(", "if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned, outcome.LibraryBlocks);",
-                "if (!outcome.Placed) return PickTowerDoorRules.Cancelled(", "return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing);");
+            InOrder(answer, "if (!outcome.Success && outcome.Placed)", "return PickTowerDoorRules.DrawnButFailed(", "if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned, outcome.LibraryBlocks);",
+                "if (!outcome.Placed) return PickTowerDoorRules.Cancelled(", "? PickTowerDoorRules.Added(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing)",
+                ": PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing)) with { RackId = outcome.RackId };");
 
             // The command computes and materialises nothing of its own.
             Assert.DoesNotMatch(new Regex(@"StartTransaction|LockDocument|GetPoint|CreateBlockDefinition|InsertReference|ApplyRegen|SendStringToExecute|PickTowerPlans|PickTowerViews"), command);
@@ -69,29 +73,34 @@ namespace RackCad.Tests
             var code = WorkspaceHostSource.Code(Materializer);
             var insert = WorkspaceHostSource.BodyOf(code, @"internal static PickTowerInsertOutcome Insert\(");
 
-            InOrder(insert, "GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(request))", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();",
+            InOrder(insert, "var keys = PickTowerDoorRules.KeysOf(request, plan?.Shown);", "GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(keys))", "if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();",
                 "var committed = false;", "var imported = 0;",
                 // Lote 4 (D-27, ADR-0073): the name of the rack, ONE identity and the design, and (Lote 7) every view built with the catalog of the
                 // drawing half, all before the lock: a failure there leaves the drawing as it was.
-                "try", "rackName = RackNewRackName.Resolve(document, RackSystemKind.PickTower, request.Rack.Name?.Trim());",
-                "var rack = request.Rack with { Name = rackName };", "var rackId = Guid.NewGuid().ToString();", "var designJson = PickTowerDesign.JsonOf(rack);",
+                // Lote 8 (D-72): the views added to a tower of the drawing take ITS identity, its name and its design.
+                "var rackId = plan == null ? Guid.NewGuid().ToString() : request.RackId.Trim();",
+                "try", "rackName = plan?.Name ?? RackNewRackName.Resolve(document, RackSystemKind.PickTower, request.Rack.Name?.Trim());",
+                "var rack = plan?.Rack ?? request.Rack with { Name = rackName };", "var designJson = plan?.DesignJson ?? PickTowerDesign.JsonOf(rack);",
                 "var catalog = LateralHeaderDrawService.LoadCatalog();", "var plans = new PickTowerPlans(rack, catalog);",
-                "PickTowerViews.Arrange(PickTowerViews.KeysOf(rack, request.Views).Select(key => PickTowerViews.Build(plans, key)));",
+                "PickTowerViews.Arrange(keys.Select(key => PickTowerViews.Build(plans, key)));",
+                "var redrawn = plan == null ? null : PickTowerUpdateService.Build(plan, catalog);",
                 "document.LockDocument()",
                 // The blocks of the library come in first, OUTSIDE the transaction, as every import of RackCad; how many, so a failure after them
                 // does not say the drawing did not change (review of Lote 3).
-                "imported = PickTowerMaterializer.EnsureBlocks(document.Database, views);",
+                "imported = PickTowerMaterializer.EnsureBlocks(document.Database, redrawn == null ? views : views.Concat(redrawn.Values));",
                 // Lote 7: the equal pieces of the views are configured once; what it remembers ends after the transaction.
                 "using (RackUpdateAllScope.ReusePieces())", "StartTransaction()",
+                // Lote 8: the views it had are written in that same transaction, so the tower never keeps two designs.
+                "if (plan != null) PickTowerUpdateService.WriteViews(document.Database, transaction, rackId, plan, blocks, redrawn, stale, outcomes);",
                 // Review of Lote 2: the names of every view reserved together, inside the transaction, sharing one number.
                 "var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, rackName, views);", "for (var i = 0; i < placed.Count; i++)",
                 "PickTowerMaterializer.CreateBlock(document.Database, transaction, views[i], names[i]);",
                 // Lote 4: every definition carries the envelope of the tower, in the same transaction (one «U» takes the rack with its views).
-                "RackBlockData.Write(transaction, block.DefinitionId, PickTowerDesign.PayloadOf(designJson, rackId, rackName, views[i].Key));",
+                "RackBlockData.Write(transaction, block.DefinitionId, PickTowerDesign.PayloadOf(designJson, rackId, rackName, views[i].Key, blocks?[0].Embed));",
                 "PickTowerMaterializer.InsertReference(document.Database, transaction, block.DefinitionId, point.Value + new Vector3d(placed[i].OffsetX, 0.0, 0.0));",
-                "blockNames.Add(block.BlockName);", "transaction.Commit();", "committed = true;", "SystemBlockWriter.ApplyRegen(document, regen: true);",
-                "return PickTowerInsertOutcome.Inserted(blockNames, rackName, PickTowerMaterializer.MissingText(catalog, outcomes));",
-                "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message, rackName) : PickTowerInsertOutcome.Failure(ex.Message, imported);");
+                "blockNames.Add(block.BlockName);", "transaction.Commit();", "committed = true;", "SystemBlockWriter.PurgeAfterCommit(document.Database, stale);",
+                "SystemBlockWriter.ApplyRegen(document, regen: true);", "return PickTowerInsertOutcome.Inserted(blockNames, rackId, rackName, PickTowerMaterializer.MissingText(catalog, outcomes));",
+                "catch (System.Exception ex)", "committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message, rackId, rackName) : PickTowerInsertOutcome.Failure(ex.Message, imported);");
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"RackBlockData\.Write\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"Guid\.NewGuid\("));
             Assert.Equal(1, WorkspaceHostSource.Count(insert, @"StartTransaction\("));
@@ -179,14 +188,15 @@ namespace RackCad.Tests
             var service = WorkspaceHostSource.Code(UpdateService);
             var apply = WorkspaceHostSource.BodyOf(service, @"internal static string Apply\(");
             InOrder(apply, "document.LockDocument()",
-                "PickTowerMaterializer.EnsureBlocks(document.Database, views.Values);", "using (RackUpdateAllScope.ReusePieces())", "StartTransaction()", "foreach (var update in plan.Views)", "var (blockId, embed) = blocks[update.Index];", "if (update.Erases)",
-                "stale.UnionWith(PickTowerMaterializer.EraseView(transaction, blockId));", "continue;",
-                "WriteView(document.Database, transaction, rackId, plan, update, blockId, embed, views, out var old)", "stale.UnionWith(old);",
-                "transaction.Commit();",
+                "PickTowerMaterializer.EnsureBlocks(document.Database, views.Values);", "using (RackUpdateAllScope.ReusePieces())", "StartTransaction()",
+                "WriteViews(document.Database, transaction, rackId, plan, blocks, views, stale, outcomes);", "transaction.Commit();",
                 // The nested blocks nobody uses any more go after the commit, so the drawing does not grow with each update.
                 "SystemBlockWriter.PurgeAfterCommit(document.Database, stale);", "var missing = PickTowerMaterializer.MissingText(catalog, outcomes);",
                 "SystemBlockWriter.ApplyRegen(document, regen: true);", "return missing;", "catch (System.Exception ex)",
                 "return \"AutoCAD no regeneró el dibujo (\" + ex.Message + \"): usa REGEN para verla.\"");
+            InOrder(WorkspaceHostSource.BodyOf(service, @"internal static void WriteViews\("), "foreach (var update in plan.Views)", "var (blockId, embed) = blocks[update.Index];",
+                "if (update.Erases)", "stale.UnionWith(PickTowerMaterializer.EraseView(transaction, blockId));", "continue;",
+                "WriteView(database, transaction, rackId, plan, update, blockId, embed, views, out var old)", "stale.UnionWith(old);");
             InOrder(WorkspaceHostSource.BodyOf(service, @"internal static LateralHeaderDrawOutcome WriteView\("),
                 "PickTowerMaterializer.RedefineBlock(database, transaction, blockId, views[update.Key.Value], out stale);",
                 // The envelope composed over the one the view had: its custom properties and unknown fields stay.

@@ -26,7 +26,7 @@ namespace RackCad.Application.VentanaRackCad
         public IReadOnlyList<DrawingCabeceraTemplate> Templates { get; init; }
     }
 
-    /// <summary>I-79 (Lote 5, D-38): «Actualizar en el dibujo» of the page: the tower of the drawing to redraw and the one of the page (immutable).</summary>
+    /// <summary>I-79 (Lote 5, D-38): «Actualizar» of the page: the tower of the drawing to redraw and the one of the page (immutable).</summary>
     public sealed record PickTowerUpdateRequest(long RequestId, SessionId Session, string RackId, PickTowerRack Rack);
 
     /// <summary>
@@ -63,21 +63,24 @@ namespace RackCad.Application.VentanaRackCad
 
         public static PickTowerUpdatePlan Refused(string reason) => new PickTowerUpdatePlan(false, reason, null, null, Array.Empty<PickTowerViewUpdate>());
 
+        /// <summary>Lote 8: the views the tower has in the drawing once the plan is written.</summary>
+        public IReadOnlyList<PickTowerViewKey> Shown => Views.Where(view => !view.Erases).Select(view => view.Key.Value).Distinct().ToList();
+
         public int Redrawn => Views.Count(view => !view.Erases);
 
         public int Erased => Views.Count(view => view.Erases);
     }
 
     /// <summary>
-    /// I-79 (Lote 5, decisions D-37 to D-40): the pure rules of reopening a tower in the page «Torre de picking» and of «Actualizar en el
-    /// dibujo»; the commands RACKTORREABRIR and RACKTORREAPLICAR only call them, with the envelopes of the views of the tower in the drawing.
+    /// I-79 (Lote 5, decisions D-37 to D-40): the pure rules of reopening a tower in the page «Torre de picking» and of «Actualizar»; the
+    /// commands RACKTORREABRIR and RACKTORREAPLICAR only call them, with the envelopes of the views of the tower in the drawing.
     /// </summary>
     public static class PickTowerEditRules
     {
         /// <summary>The read of «Editar aquí» of a tower; it only reads (no undo marker, no history), and RACKEDITAR runs it inside itself.</summary>
         public const string ReadCommand = "RACKTORREABRIR";
 
-        /// <summary>«Actualizar en el dibujo»: redraws the tower in place; one «U» undoes it.</summary>
+        /// <summary>«Actualizar»: redraws the tower in place; one «U» undoes it.</summary>
         public const string UpdateCommand = "RACKTORREAPLICAR";
 
         public const string NoReadText = "RACKTORREABRIR la usa la ventana RackCad: no hay ninguna lectura de torre pendiente.";
@@ -111,15 +114,15 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>The views of a tower do not keep the same design (D-39, M-02 of the other editors).</summary>
         public static string DivergentText(string name) =>
-            "Las vistas de " + TowerOf(name) + " no guardan los mismos datos: no se abre ni se escribe. Borra las vistas que sobren o inserta la torre otra vez.";
+            "Las vistas de " + TowerOf(name) + " no guardan los mismos datos: no se abre ni se escribe. Borra las vistas que sobren.";
 
         /// <summary>The page while a tower of the drawing is opened in it.</summary>
         public static string EditingText(string name) =>
-            "Editando " + TowerOf(name) + " del dibujo. «Actualizar en el dibujo» la vuelve a dibujar en su lugar; «Insertar en el dibujo…» inserta otra torre.";
+            "Editando " + TowerOf(name) + " del dibujo. «Actualizar» la vuelve a dibujar en su lugar; «Insertar vista…» le agrega vistas.";
 
         /// <summary>The page has changes not written of the tower opened: it does not open another one over them (D-37).</summary>
         public static string UnwrittenText(string name) =>
-            "La página tiene cambios sin escribir de " + TowerOf(name) + ": escríbelos con «Actualizar en el dibujo» o descártalos con «Volver al ejemplo» antes de abrir otra.";
+            "La página tiene cambios sin escribir de " + TowerOf(name) + ": escríbelos con «Actualizar» o quítalos con «Descartar» antes de abrir otra.";
 
         /// <summary>Review of Lote 5: «Editar aquí» or RACKEDITAR of the very tower opened, with changes: the page is shown, nothing is read.</summary>
         public static string AlreadyOpenText(string name) =>
@@ -202,7 +205,7 @@ namespace RackCad.Application.VentanaRackCad
             if (plan.MissingPlans > 0) without.Add(plan.MissingPlans == 1 ? "la planta de 1 nivel" : "la planta de " + plan.MissingPlans + " niveles");
             if (plan.MissingCuts > 0) without.Add(plan.MissingCuts == 1 ? "1 corte distinto" : plan.MissingCuts + " cortes distintos");
             var missing = without.Count == 0 ? string.Empty
-                : " El dibujo no tiene " + string.Join(" ni ", without) + " de la torre como quedó: para verlos, insértala otra vez.";
+                : " El dibujo no tiene " + string.Join(" ni ", without) + " de la torre como quedó: agrégalos con «Insertar vista…».";
             var repeated = plan.RepeatedCuts == 0 ? string.Empty
                 : plan.RepeatedCuts == 1 ? " Un corte quedó igual a otro: si sobra, bórralo."
                 : " " + plan.RepeatedCuts + " cortes quedaron iguales a otro: si sobran, bórralos.";

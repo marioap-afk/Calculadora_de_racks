@@ -12,7 +12,19 @@ namespace RackCad.Application.VentanaRackCad
     /// request carries the tower and the groups of views chosen (Lote 7: the command builds the views with the same engine the page previews
     /// with); it is immutable, so nothing the user does afterwards reaches what AutoCAD inserts.
     /// </summary>
-    public sealed record PickTowerInsertRequest(long RequestId, SessionId Session, PickTowerRack Rack, PickTowerViewSet Views);
+    public sealed record PickTowerInsertRequest(long RequestId, SessionId Session, PickTowerRack Rack, PickTowerViewSet Views)
+    {
+        /// <summary>
+        /// Lote 8 (D-72): «Insertar vista…» of a tower of the drawing, as in every other editor: the tower of the page is written in its views and
+        /// the ones chosen are added to it. Null: a new tower.
+        /// </summary>
+        public string RackId { get; init; }
+
+        /// <summary>Lote 8: of the views chosen, only the ones the tower does not have in the drawing.</summary>
+        public bool OnlyMissing { get; init; }
+
+        public bool IsOfATowerOfTheDrawing => !string.IsNullOrWhiteSpace(RackId);
+    }
 
     /// <summary>
     /// I-79 (Lote 1): what AutoCAD answered to the request of that number. <see cref="Message"/> is what the page says; <see cref="Report"/>
@@ -25,6 +37,9 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>Lote 8 (I-74): nothing was inserted because the variables of the tower give now other values; «Volver a abrir» takes them.</summary>
         public bool StaleDraft { get; init; }
+
+        /// <summary>Lote 8: the identity of the tower in the drawing once its views are there; the page stays with it, and «Actualizar» writes it.</summary>
+        public string RackId { get; init; }
     }
 
     /// <summary>
@@ -44,7 +59,7 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>Lote 5 (D-37): «Editar aquí» of a tower, RACKTORREABRIR; its answer comes with <see cref="PickTowerRead"/>.</summary>
         RackCadClassicResult RequestPickTowerDesign(RackDoorRequest request);
 
-        /// <summary>Lote 5 (D-38): «Actualizar en el dibujo», RACKTORREAPLICAR; its answer comes with <see cref="PickTowerUpdated"/>.</summary>
+        /// <summary>Lote 5 (D-38): «Actualizar», RACKTORREAPLICAR; its answer comes with <see cref="PickTowerUpdated"/>.</summary>
         RackCadClassicResult RequestPickTowerUpdate(PickTowerUpdateRequest request);
 
         event Action<PickTowerDesignRead> PickTowerRead;
@@ -74,6 +89,10 @@ namespace RackCad.Application.VentanaRackCad
 
         public const string ErrorsText = "La torre tiene errores: corrígelos en la página y vuelve a pulsar «Insertar en el dibujo…».";
 
+        /// <summary>Lote 8: «Insertar vista…» with «Solo las que faltan», and none is missing.</summary>
+        public const string NothingMissingText =
+            "La torre ya tiene en el dibujo las vistas que elegiste. Para repetir una, quita «Solo las que faltan en el dibujo».";
+
         public const string CancelledText = "No se insertó nada: se canceló el punto de inserción. El dibujo no cambió.";
 
         /// <summary>The advisory of the units (I-05), as the page says it; the command line keeps the words of RackUnitsGuard.</summary>
@@ -96,16 +115,32 @@ namespace RackCad.Application.VentanaRackCad
         /// The prompt of the insertion point (without accents, as the lines of the Plugin): the point is the origin of the FIRST view, and the
         /// prompt says what that is in it (review of Lote 2).
         /// </summary>
-        public static string PointPromptOf(PickTowerInsertRequest request)
+        public static string PointPromptOf(PickTowerInsertRequest request) =>
+            PointPromptOf(PickTowerViews.KeysOf(request?.Rack, request?.Views ?? PickTowerViewSet.All));
+
+        /// <summary>The same for the views that will be drawn.</summary>
+        public static string PointPromptOf(IReadOnlyList<PickTowerViewKey> keys)
         {
-            var keys = PickTowerViews.KeysOf(request?.Rack, request?.Views ?? PickTowerViewSet.All);
-            var where = (keys.Count == 0 ? PickTowerViewKind.Section : keys[0].Kind) switch
+            var where = (keys == null || keys.Count == 0 ? PickTowerViewKind.Section : keys[0].Kind) switch
             {
                 PickTowerViewKind.LevelPlan => "esquina inferior izquierda de la planta",
                 PickTowerViewKind.Positions or PickTowerViewKind.Structure => "esquina inferior izquierda de la tabla",
                 _ => "esquina izquierda, al nivel de piso",
             };
             return "\nPunto de insercion de la torre (" + where + "): ";
+        }
+
+        /// <summary>
+        /// Lote 8: the views the request draws, in their order: the ones chosen or, for a tower of the drawing that asks only for the ones missing,
+        /// those that are not among <paramref name="shown"/>. A cut is there when the one of any front of its group is.
+        /// </summary>
+        public static IReadOnlyList<PickTowerViewKey> KeysOf(PickTowerInsertRequest request, IReadOnlyCollection<PickTowerViewKey> shown = null)
+        {
+            var keys = PickTowerViews.KeysOf(request?.Rack, request?.Views ?? PickTowerViewSet.All);
+            if (request?.OnlyMissing != true || shown == null || shown.Count == 0) return keys;
+            var cuts = shown.Where(key => key.Kind == PickTowerViewKind.Section).Select(key => key.Number).ToHashSet();
+            var drawn = PickTowerViews.CutsOf(request.Rack).Where(fronts => fronts.Any(cuts.Contains)).Select(fronts => fronts[0]).ToHashSet();
+            return keys.Where(key => key.Kind == PickTowerViewKind.Section ? !drawn.Contains(key.Number) : !shown.Contains(key)).ToList();
         }
 
         /// <summary>Why the request cannot be inserted; null when it can.</summary>
@@ -125,7 +160,7 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>Lote 4: what a saved tower is, after the blocks of an insertion.</summary>
         public const string SavedText =
-            "Ya es un rack del dibujo: sale en la lista de la ventana y en el BOM, RACKDUPLICAR la copia y «Editar aquí» la vuelve a abrir en esta página.";
+            "Ya es un rack del dibujo: sale en la lista de la ventana y en el BOM, y sigue abierta aquí: lo que cambies se escribe con «Actualizar».";
 
         /// <summary>
         /// The answer when the views were drawn: the name the tower was saved with (Lote 4), its blocks, that it is a rack of the drawing
@@ -140,6 +175,17 @@ namespace RackCad.Application.VentanaRackCad
                 ? "AutoCAD insertó " + tower + " como el bloque «" + names[0] + "». " + SavedText + " Un «U» lo deshace."
                 : "AutoCAD insertó " + tower + " en " + names.Count + " bloques: " + Quoted(names) + ". " + SavedText + " Un «U» los deshace todos.";
             if (!string.IsNullOrWhiteSpace(missing)) message += " " + missing.Trim();
+            return new PickTowerInserted(requestId, true, false, message, names, report, unitsWarned, string.IsNullOrWhiteSpace(rackName) ? null : rackName.Trim());
+        }
+
+        /// <summary>Lote 8 (D-72): the answer of «Insertar vista…»: the views added to the tower, and the ones it had, written with the same tower.</summary>
+        public static PickTowerInserted Added(long requestId, IReadOnlyList<string> blockNames, string report, bool unitsWarned, string rackName, string missing = null)
+        {
+            var names = NamesOf(blockNames);
+            var tower = string.IsNullOrWhiteSpace(rackName) ? "la torre" : "la torre «" + rackName.Trim() + "»";
+            var message = "AutoCAD agregó " + (names.Count == 1 ? "una vista" : names.Count + " vistas") + " a " + tower + ": " + Quoted(names)
+                          + ". Las que ya tenía quedaron como esta página. Un «U» lo deshace."
+                          + (string.IsNullOrWhiteSpace(missing) ? string.Empty : " " + missing.Trim());
             return new PickTowerInserted(requestId, true, false, message, names, report, unitsWarned, string.IsNullOrWhiteSpace(rackName) ? null : rackName.Trim());
         }
 

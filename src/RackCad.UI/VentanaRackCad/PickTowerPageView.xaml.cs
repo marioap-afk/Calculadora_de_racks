@@ -217,11 +217,11 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the gestures
 
-        // Enter reads the box, as leaving it does.
+        // Enter reads the box, as leaving it does. The box of a linkable field has no binding: its control reads it.
         private void OnKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Enter || !(e.OriginalSource is TextBox box)) return;
-            _viewModel.Contained(() => box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource());
+            if (e.Key != Key.Enter || e.OriginalSource is not TextBox box || box.GetBindingExpression(TextBox.TextProperty) is not { } binding) return;
+            _viewModel.Contained(binding.UpdateSource);
             box.SelectAll();
             e.Handled = true;
         }
@@ -254,12 +254,33 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnResetDepthsClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.ResetDepths);
 
-        private void OnExampleClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.ResetExample);
+        // ------------------------------------------------------------------ the head
+
+        private void OnUpdateClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.UpdateTower);
+
+        private void OnOpenInsertClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.OpenInsertPanel);
 
         private void OnInsertClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Insert);
 
-        private void OnUpdateClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.UpdateTower); // Lote 5
+        private void OnCloseInsertClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.CloseInsertPanel);
 
-        private void OnStopEditingClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.StopEditing); // Lote 5
+        private void OnDiscardClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Discard);
+
+        private void OnCopyClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.StopEditing);
+
+        private void OnCloseEditorClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.RequestClose);
+
+        private void OnCloseYesClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.ConfirmClose);
+
+        private void OnCloseNoClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.CancelClose);
+
+        private void OnReopenClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Reopen);
+
+        // ------------------------------------------------------------------ the variables
+
+        private void OnUnlinkClick(object sender, RoutedEventArgs e) =>
+            _viewModel.Contained(() => ((sender as FrameworkElement)?.DataContext as PickTowerField)?.Linked?.Unlink());
+
+        private void OnLinkedFieldFailed(object sender, Exception error) => _viewModel.Say("El editor tuvo un fallo contenido: " + error.Message, failed: true);
     }
 }

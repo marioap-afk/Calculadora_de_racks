@@ -111,7 +111,8 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The name the drawing gave the tower: no field is governed by it.</summary>
         public void Rename(string name) => Rack = Rack with { Name = name ?? string.Empty };
 
-        internal void Put(Func<PickTowerRack, PickTowerRack> change) => Rack = change(Rack);
+        /// <summary>One step of a change that is being made (<see cref="Run"/>).</summary>
+        public void Put(Func<PickTowerRack, PickTowerRack> change) => Rack = change(Rack);
 
         // ------------------------------------------------------------------ what the links ask
 

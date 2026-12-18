@@ -23,7 +23,8 @@ namespace RackCad.UI.Tests
     /// <summary>
     /// I-79 (Lote 1; Lote 7, front by front): «Nuevo › Torre de picking» of the RackCad window: the card and RACKTORRE open the page; the page
     /// edits a tower with its boxes, its matrix of fronts by levels and «Avanzado», says what is wrong, counts the positions and previews the
-    /// views; «Insertar en el dibujo…» is a request of the door with the rules of «Perfil estructural» (RACKTORREINSERTAR).
+    /// views; «Insertar en el dibujo…» is a request of the door with the rules of «Perfil estructural» (RACKTORREINSERTAR). Lote 8 (ADR-0078): its
+    /// head is the one of the editors of the other systems; its variables and templates are in <see cref="RackCadPickTowerLinksTests"/>.
     /// </summary>
     public class RackCadPickTowerPageTests
     {
@@ -257,14 +258,16 @@ namespace RackCad.UI.Tests
             Assert.Equal("Torre 1", page.NameText);
             Assert.Equal(new[] { "34", "48", "40", "38", "48" },
                 new[] { page.FrontCount, page.FrontWidth, page.PalletFront, page.PalletDepth, page.PalletHeight }.Select(f => f.Text).ToArray());
-            Assert.Equal(new[] { "3", "3", "40", "40", "324", "292", "86.6", "21", "48" },
-                new[] { page.HeadersA, page.HeadersB, page.HeaderDepth, page.SeparatorDepth, page.Height, page.TunnelWidth, page.TunnelClear, page.TunnelBeam, page.UpperHeaderDepth }
+            Assert.Equal(new[] { "3", "3", "40", "40", "292", "86.6", "21", "18", "48" },
+                new[] { page.HeadersA, page.HeadersB, page.HeaderDepth, page.SeparatorDepth, page.TunnelWidth, page.TunnelClear, page.TunnelBeam, page.CrossTunnelBeam, page.UpperHeaderDepth }
                     .Select(f => f.Text).ToArray());
-            Assert.Equal(("7.42 m", string.Empty), (page.TunnelWidth.MetersText, page.FrontCount.MetersText));
-            Assert.Equal(new[] { "Estructural", "Formada" }, page.Constructions.Select(o => o.Label).ToArray());
-            Assert.Equal((FrameConstruction.StructuralBolted, true, true), (page.Construction.Value, page.HasTunnel, page.DrawPallets));
+            // Lote 8: a measure says the unit it is typed in, and its meters aside; a count has neither.
+            Assert.Equal(("in", "7.42 m", string.Empty, string.Empty), (page.TunnelWidth.Unit, page.TunnelWidth.MetersText, page.FrontCount.Unit, page.FrontCount.MetersText));
+            Assert.Equal(new[] { "Tipo de cabecera", "Plantilla de cabecera" }, page.HeaderChoices.Select(o => o.Label).ToArray());
+            Assert.Equal((nameof(FrameConstruction.StructuralBolted), "calc", true, true),
+                (page.HeaderChoices[0].SelectedValue, page.HeaderChoices[1].SelectedValue, page.HasTunnel, page.DrawPallets));
             Assert.Equal(new[] { "Nivel 1", "Nivel 2", "Nivel 3" }, page.Levels.Select(l => l.Name).ToArray());
-            Assert.Equal(new[] { "100", "180", "260" }, page.Levels.Select(l => l.Elevation.Text).ToArray());
+            Assert.Equal(new[] { "109", "189", "269" }, page.Levels.Select(l => l.Elevation.Text).ToArray());
             Assert.Equal(new[] { ("B", "9", "13"), ("B", "23", "27") }, page.Tunnels.Select(t => (t.Side.Value.ToString(), t.From.Text, t.To.Text)).ToArray());
 
             Assert.Same(page.Rack, page.Rack);
@@ -277,6 +280,10 @@ namespace RackCad.UI.Tests
             Assert.Equal("Total de la torre: 1,918 posiciones.", page.TotalText);
             Assert.Equal("Fondo total: 692\" (17.58 m).", page.TotalDepthText);
             Assert.Equal("Se dibuja un corte por cada grupo de frentes iguales, 5 en total: frentes 1, 2, 7, 9 y 10.", page.CutsText);
+
+            // A new tower: nothing to update nor to discard yet.
+            Assert.Equal(("Nueva, sin insertar", true, false, false, false), (page.StateText, page.IsNewTower, page.CanUpdate, page.CanDiscard, page.CanCopy));
+            Assert.Equal(PickTowerPageViewModel.NotInsertedText, page.UpdateToolTip);
 
             // The first front with pallets is the one chosen, and its cut the one previewed.
             Assert.Equal("Frente 1, nivel 1, lado A", page.ChosenText);
@@ -334,7 +341,7 @@ namespace RackCad.UI.Tests
             Assert.StartsWith("Corte del frente 1, igual en frentes", page.SectionCaption);
 
             // What is wrong is the tower: nothing is shown.
-            page.TunnelClear.Text = "300";
+            page.Height.Text = "100";
             Assert.Equal((true, false), (page.HasNoPreview, page.CanInsert));
             Assert.Null(page.SectionView);
             Assert.Equal("Corte del frente 1. Fondo total: 692\" (17.58 m).", page.SectionCaption);
@@ -469,7 +476,7 @@ namespace RackCad.UI.Tests
 
             page.HeadersA.Text = "4";
             Assert.Equal(18, page.Modules.Count);
-            page.Construction = page.Constructions.Single(o => o.Value == FrameConstruction.Formed);
+            page.HeaderChoices[0].SelectedValue = nameof(FrameConstruction.Formed);
             Assert.Equal((4, FrameConstruction.Formed), (page.Rack!.HeadersA, page.Rack.Construction));
         }
 
@@ -519,10 +526,9 @@ namespace RackCad.UI.Tests
             var page = rig.Page;
 
             page.AddLevel();
-            Assert.Equal(("340", 5), (page.Levels[3].Elevation.Text, page.MatrixLevels));
+            Assert.Equal(("349", 5), (page.Levels[3].Elevation.Text, page.MatrixLevels));
             Assert.Equal("→ 18", page.MatrixCell(1, 4).Text); // it carries what the top one carries
-            page.Height.Text = "400";
-            Assert.True(page.CanInsert);
+            Assert.True(page.CanInsert); // Lote 8: the headers grew with it
             page.ChooseCell(6, 4, extend: false);
             page.RemoveLevel(page.Levels[3]);
             Assert.Equal((3, "Frente 1, nivel 1, lado A"), (page.Levels.Count, page.ChosenText));
@@ -540,10 +546,36 @@ namespace RackCad.UI.Tests
             page.CellLoad = page.Loads.Single(o => o.Value == PickTowerLoad.Nothing);
             Assert.Equal(1, page.MatrixLevels); // the floor stays
 
-            page.ResetExample();
-            Assert.Equal((3, 34, false), (page.Levels.Count, page.MatrixFronts, page.IsDirty));
+            page.Discard();
+            Assert.Equal((3, 34, false, false), (page.Levels.Count, page.MatrixFronts, page.IsDirty, page.CanDiscard));
+            Assert.Equal(PickTowerPageViewModel.DiscardedNewText, page.StatusText);
             Assert.True(page.CanInsert);
             Assert.Equal("Total de la torre: 1,918 posiciones.", page.TotalText);
+        }
+
+        // «…al agregar niveles no recalcula cabecera»: the levels give the height, and it can be fixed by hand.
+        [Fact]
+        public void TheHeightOfTheHeadersFollowsTheLevelsUntilItIsWrittenByHand()
+        {
+            var page = new Rig().Page;
+            Assert.Equal((string.Empty, "324", "8.23 m", 324.0), (page.Height.Text, page.Height.Placeholder, page.Height.MetersText, page.Rack!.Height));
+            Assert.Equal("La calculan los niveles; escribe una medida para fijarla.", page.Height.Note);
+
+            page.AddLevel();
+            Assert.Equal((string.Empty, "408", 408.0), (page.Height.Text, page.Height.Placeholder, page.Rack!.Height));
+            page.Levels[3].Elevation.Text = "369";
+            Assert.Equal(("420", 420.0), (page.Height.Placeholder, page.Rack!.Height));
+            page.RemoveLevel(page.Levels[3]);
+            Assert.Equal(324, page.Rack!.Height);
+
+            // By hand: the levels do not move it any more, and the page says what they ask for.
+            page.Height.Text = "360";
+            Assert.Equal(("360", string.Empty, 360.0), (page.Height.Text, page.Height.Placeholder, page.Rack!.Height));
+            Assert.Equal("Fijada a mano. Los niveles piden 324\": bórrala para que la calculen.", page.Height.Note);
+            page.AddLevel();
+            Assert.Equal((360.0, false), (page.Rack?.Height ?? 360, page.CanInsert)); // the level does not fit: the page says so
+            page.Height.Text = string.Empty;
+            Assert.Equal((408.0, true), (page.Rack!.Height, page.CanInsert));
         }
 
         // Review of Lote 7: the fronts taken away follow the levels of the tower, so they never come back with the beds of another level.
@@ -552,7 +584,6 @@ namespace RackCad.UI.Tests
         {
             var page = new Rig().Page;
             while (page.Tunnels.Count > 0) page.RemoveTunnel(page.Tunnels[0]);
-            page.Height.Text = "400";
             page.ChooseCell(11, 1, extend: false);
             page.Pallets.Text = "6"; // level 1 of front 11: the one that goes
 
@@ -604,7 +635,7 @@ namespace RackCad.UI.Tests
             Assert.DoesNotContain(page.Modules, m => m.Depth.HasProblem);
 
             // The cell of a front that is gone.
-            page.ResetExample();
+            page.Discard();
             page.ChooseCell(30, 1, extend: false);
             page.Pallets.Text = "nueve";
             Assert.True(page.HasErrors);
@@ -720,15 +751,15 @@ namespace RackCad.UI.Tests
             rig.Page.Insert();
 
             var request = Assert.Single(rig.Door.Inserts);
-            Assert.Equal((Session, PickTowerViewSet.All), (request.Session, request.Views));
+            Assert.Equal((Session, PickTowerViewSet.All, false), (request.Session, request.Views, request.IsOfATowerOfTheDrawing));
             Assert.Same(rack, request.Rack);
             Assert.Null(PickTowerDoorRules.RefusalOf(request));
             Assert.True(rig.Window.IsWaitingForAutoCad);
             Assert.True(rig.Window.CanStopWaiting);
             Assert.Equal(PickTowerDoorRules.WaitingText, rig.Window.WaitingText);
             Assert.True(rig.Page.IsWaiting);
-            Assert.False(rig.Page.CanInsert);
-            Assert.Equal(PickTowerDoorRules.WaitingText, rig.Page.InsertReason);
+            Assert.Equal(("Escribiendo", false, false), (rig.Page.StateText, rig.Page.CanInsert, rig.Page.CanOpenInsertPanel));
+            Assert.Equal((PickTowerDoorRules.WaitingText, PickTowerDoorRules.WaitingText), (rig.Page.InsertReason, rig.Page.HeadReason));
 
             // What the user types now does not reach the request.
             rig.Page.FrontCount.Text = "3";
@@ -744,7 +775,7 @@ namespace RackCad.UI.Tests
 
             // I-79 Lote 4: the answer names the rack the tower is now.
             rig.Door.Answered(PickTowerDoorRules.Inserted(request.RequestId, new[] { "RACKCAD_TORRE_Torre_1" },
-                PickTowerDoorRules.ReportOf(request.Rack, new[] { "RACKCAD_TORRE_Torre_1" }, true, null, "Torre 1"), unitsWarned: true, rackName: "Torre 1"));
+                PickTowerDoorRules.ReportOf(request.Rack, new[] { "RACKCAD_TORRE_Torre_1" }, true, null, "Torre 1"), unitsWarned: true, rackName: "Torre 1") with { RackId = "TOR-9" });
 
             Assert.False(rig.Window.IsWaitingForAutoCad);
             Assert.False(rig.Page.IsWaiting);
@@ -753,9 +784,14 @@ namespace RackCad.UI.Tests
             Assert.Equal("RackCad: torre 'Torre 1' insertada como bloque 'RACKCAD_TORRE_Torre_1'. 1,918 posiciones.", rig.Page.ReportText);
             Assert.True(rig.Page.HasUnitsNotice);
             Assert.Equal(PickTowerDoorRules.UnitsText, rig.Page.UnitsText);
-            Assert.False(rig.Page.CanInsert); // three fronts and a tunnel across from front 9: what was typed meanwhile
+
+            // Lote 8 (D-71): the page stays with the tower, which is of the drawing now; what was typed meanwhile is still to write.
+            Assert.Equal(("TOR-9", "Torre 1", "Modificado"), (rig.Page.OpenedRackId, rig.Page.OpenedName, rig.Page.StateText));
+            Assert.False(rig.Page.CanInsert); // three fronts and a tunnel across from front 9
             rig.Page.FrontCount.Text = "34";
             Assert.True(rig.Page.CanInsert);
+            rig.Page.UpdateTower();
+            Assert.Equal(("TOR-9", "Torre 1"), (Assert.Single(rig.Door.Updates).RackId, rig.Door.Updates[0].Rack.Name));
         }
 
         [Fact]
@@ -846,7 +882,7 @@ namespace RackCad.UI.Tests
             rig.Window.EditDynamicHere();
             Assert.Single(rig.Door.DesignReads);
             Assert.False(rig.Page.CanInsert);
-            Assert.Equal(PickTowerPageViewModel.OtherRequestText, rig.Page.InsertReason);
+            Assert.Equal((PickTowerPageViewModel.OtherRequestText, PickTowerPageViewModel.OtherRequestText), (rig.Page.InsertReason, rig.Page.HeadReason));
             rig.Page.Insert();
             Assert.Empty(rig.Door.Inserts);
 
@@ -875,13 +911,13 @@ namespace RackCad.UI.Tests
             var noDoor = new Rig(withDoor: false);
             Assert.NotNull(noDoor.Page.SectionView);
             Assert.False(noDoor.Page.CanInsert);
-            Assert.Equal(PickTowerPageViewModel.NoDoorText, noDoor.Page.InsertReason);
+            Assert.Equal((PickTowerPageViewModel.NoDoorText, PickTowerPageViewModel.NoDoorText), (noDoor.Page.InsertReason, noDoor.Page.HeadReason));
 
             var rig = new Rig();
             rig.Host.Snapshot = WorkspacePanelFixtures.NoDocument();
             rig.Window.Refresh();
             Assert.False(rig.Page.CanInsert);
-            Assert.Equal(PickTowerPageViewModel.NoDrawingText, rig.Page.InsertReason);
+            Assert.Equal((PickTowerPageViewModel.NoDrawingText, PickTowerPageViewModel.NoDrawingText), (rig.Page.InsertReason, rig.Page.HeadReason));
         }
 
         // ------------------------------------------------------------------ the view (WPF in STA, no window shown)
@@ -980,19 +1016,24 @@ namespace RackCad.UI.Tests
                 page.Refresh(evenUnseen: true);
                 Assert.Equal((34 + 1) * (4 + 1), page.TowerMatrix.Children.Count);
 
-                // An error hides the previews and switches the button off.
+                // An error hides the previews, and the head says why nothing can be inserted.
                 rig.Page.TunnelClear.Text = "x";
                 page.Refresh(evenUnseen: true);
                 Lay(view);
                 Assert.Null(page.SectionPainted);
                 Assert.Equal((Visibility.Collapsed, Visibility.Collapsed, Visibility.Visible, Visibility.Visible),
                     (page.TowerSectionPanel.Visibility, page.TowerOtherPanel.Visibility, page.TowerErrorsPanel.Visibility, page.TowerNoPreviewText.Visibility));
-                Assert.False(page.TowerInsertButton.IsEnabled);
+                Assert.Equal(PickTowerPageViewModel.FixFirstText, page.TowerHeadReasonText.Text);
 
-                Click(page.TowerExampleButton);
+                Click(page.TowerDiscardButton);
                 Lay(view);
-                Assert.True(page.TowerInsertButton.IsEnabled);
+                Assert.Equal(string.Empty, page.TowerHeadReasonText.Text);
+                Assert.Equal(Visibility.Collapsed, page.TowerInsertPanel.Visibility);
                 Click(page.TowerInsertButton);
+                Lay(view);
+                Assert.Equal((Visibility.Visible, Visibility.Collapsed), (page.TowerInsertPanel.Visibility, page.TowerOnlyMissing.Visibility));
+                Assert.Empty(rig.Door.Inserts); // the panel asks the views first, as in the other editors
+                Click(page.TowerInsertConfirmButton);
                 Assert.Single(rig.Door.Inserts);
 
                 Click(page.TowerCrumbNuevoButton);
@@ -1098,7 +1139,6 @@ namespace RackCad.UI.Tests
                     page.TowerPreviewViewBox.Items.Cast<PickTowerViewOption>().Single(o => o.Key == new PickTowerViewKey(kind, number));
                 page.TowerPreviewViewBox.SelectedItem = Option(PickTowerViewKind.Positions, -1);
                 Click(page.TowerAddLevelButton);
-                rig.Page.Height.Text = "400";
                 Lay(view);
                 Assert.Equal(14, page.TowerPreviewViewBox.Items.Count);
                 Assert.Equal(PickTowerViewKind.Positions, ((PickTowerViewOption)page.TowerPreviewViewBox.SelectedItem).Key.Kind);
@@ -1108,14 +1148,19 @@ namespace RackCad.UI.Tests
                 Assert.Equal(13, page.TowerPreviewViewBox.Items.Count);
                 Assert.Equal(Option(PickTowerViewKind.Face, 0), page.TowerPreviewViewBox.SelectedItem);
 
-                // The boxes of «Vistas a insertar».
+                // The boxes of «Vistas a insertar», in the panel of «Insertar en el dibujo…».
+                Click(page.TowerInsertButton);
+                Lay(view);
                 Assert.True(page.TowerIncludePlans.IsChecked);
                 page.TowerIncludePlans.IsChecked = false;
                 Assert.False(rig.Page.IncludePlans);
                 foreach (var box in new[] { page.TowerIncludeSections, page.TowerIncludeFaces, page.TowerIncludePositions, page.TowerIncludeStructure }) box.IsChecked = false;
                 Lay(view);
-                Assert.False(page.TowerInsertButton.IsEnabled);
+                Assert.Equal((true, false), (page.TowerInsertButton.IsEnabled, page.TowerInsertConfirmButton.IsEnabled));
                 Assert.Equal(PickTowerDoorRules.NoViewsText, page.TowerInsertReasonText.Text);
+                Click(page.TowerInsertCancelButton);
+                Lay(view);
+                Assert.Equal(Visibility.Collapsed, page.TowerInsertPanel.Visibility);
             });
         }
 
@@ -1187,9 +1232,13 @@ namespace RackCad.UI.Tests
             Assert.True(rig.Window.IsPickTowerPage);
             Assert.True(rig.Page.IsEditingTower);
             Assert.Equal(("TOR-1", "Torre 3", "Torre 3", false), (rig.Page.OpenedRackId, rig.Page.OpenedName, rig.Page.NameText, rig.Page.IsDirty));
-            Assert.Equal(PickTowerEditRules.EditingText("Torre 3"), rig.Page.EditingText);
-            Assert.True(rig.Page.CanUpdate);
+            Assert.Equal((PickTowerEditRules.EditingText("Torre 3"), "Limpio"), (rig.Page.SubText, rig.Page.StateText));
             Assert.True(rig.Page.CanInsert);
+
+            // Nothing to write yet: «Actualizar» says so, as in the other editors.
+            Assert.Equal((false, PickTowerPageViewModel.NothingToUpdateText), (rig.Page.CanUpdate, rig.Page.UpdateReason));
+            rig.Page.FrontCount.Text = "42";
+            Assert.Equal((true, "Modificado"), (rig.Page.CanUpdate, rig.Page.StateText));
         }
 
         [Fact]
@@ -1242,7 +1291,14 @@ namespace RackCad.UI.Tests
             Assert.False(rig.Page.IsDirty);
             Assert.True(rig.Page.IsEditingTower);
             Assert.Equal(("AutoCAD volvió a dibujar la torre «Torre 3» en su lugar.", false), (rig.Page.StatusText, rig.Page.StatusFailed));
-            Assert.True(rig.Page.CanUpdate);
+            Assert.Equal(("Limpio", false), (rig.Page.StateText, rig.Page.CanUpdate));
+
+            // «Descartar» goes back to what was written last.
+            rig.Page.FrontCount.Text = "43";
+            rig.Page.Discard();
+            Assert.Equal(("42", "Limpio", PickTowerPageViewModel.DiscardedText), (rig.Page.FrontCount.Text, rig.Page.StateText, rig.Page.StatusText));
+            rig.Page.FrontCount.Text = "44";
+            Assert.Equal(("Modificado", string.Empty), (rig.Page.StateText, rig.Page.StatusText));
         }
 
         [Fact]
@@ -1291,7 +1347,7 @@ namespace RackCad.UI.Tests
 
             Assert.Single(rig.Door.TowerReads);
             Assert.Equal((PickTowerEditRules.UnwrittenText("Torre 3"), true), (rig.Window.ActionMessage, rig.Window.ActionFailed));
-            Assert.Equal("La página tiene cambios sin escribir de la torre «Torre 3»: escríbelos con «Actualizar en el dibujo» o descártalos con «Volver al ejemplo» antes de abrir otra.",
+            Assert.Equal("La página tiene cambios sin escribir de la torre «Torre 3»: escríbelos con «Actualizar» o quítalos con «Descartar» antes de abrir otra.",
                 rig.Window.ActionMessage);
             Assert.True(rig.Window.IsPickTowerPage);
             Assert.Equal("42", rig.Page.FrontCount.Text);
@@ -1305,33 +1361,129 @@ namespace RackCad.UI.Tests
             Assert.Empty(fresh.Door.TowerReads);
             Assert.Equal(PickTowerPageViewModel.UnsavedNewText, fresh.Window.ActionMessage);
 
-            // «Volver al ejemplo» lets it go: the tower opens.
-            fresh.Page.ResetExample();
+            // «Descartar» lets it go: the tower opens.
+            fresh.Page.Discard();
             fresh.Window.OpenRack("TOR-1");
             fresh.Window.EditPickTowerHere();
             Assert.Single(fresh.Door.TowerReads);
         }
 
+        // Lote 8 (D-72): «Insertar vista…» of a tower of the drawing, as in the other editors: the same tower, written with the views added.
         [Fact]
-        public void InsertWithATowerOpenedInsertsAnotherOneWithTheAutomaticNameWhenThePageKeepsItsName()
+        public void InsertarVistaAddsTheViewsToTheTowerOpenedAndWritesIt()
         {
             var rig = new Rig();
             OpenTower(rig);
+            rig.Page.FrontCount.Text = "42";
+            rig.Page.OpenInsertPanel();
+            Assert.True(rig.Page.IsInsertPanelOpen);
+            rig.Page.IncludeSections = rig.Page.IncludeFaces = rig.Page.IncludePlans = false;
 
             rig.Page.Insert();
             var insert = rig.Door.Inserts.Single();
-            Assert.Equal(string.Empty, insert.Rack.Name);
+            Assert.Equal(("TOR-1", true, "Torre 3", 42), (insert.RackId, insert.OnlyMissing, insert.Rack.Name, insert.Rack.Fronts.Count));
+            Assert.Equal(PickTowerViewSet.Positions | PickTowerViewSet.Structure, insert.Views);
             Assert.Null(PickTowerDoorRules.RefusalOf(insert));
-            rig.Door.Answered(PickTowerDoorRules.Inserted(insert.RequestId, new[] { "X" }, null, false, "Torre 4"));
-            Assert.True(rig.Page.IsEditingTower); // still the tower opened
 
-            rig.Page.NameText = "Torre norte";
+            // Its answer is the one of an insertion, not of an update.
+            rig.Door.UpdatedTower(new PickTowerUpdated(insert.RequestId, "TOR-1", true, "no", "Torre 3", 9, 0));
+            Assert.True(rig.Page.IsWaiting);
+            rig.Door.Answered(PickTowerDoorRules.Added(insert.RequestId, new[] { "A", "B" }, null, false, "Torre 3") with { RackId = "TOR-1" });
+            Assert.Equal(("TOR-1", "Limpio", false), (rig.Page.OpenedRackId, rig.Page.StateText, rig.Page.IsInsertPanelOpen));
+            Assert.Equal("AutoCAD agregó 2 vistas a la torre «Torre 3»: «A», «B». Las que ya tenía quedaron como esta página. Un «U» lo deshace.", rig.Page.StatusText);
+
+            // Every view chosen again, also the ones it has.
+            rig.Page.OnlyMissing = false;
             rig.Page.Insert();
-            Assert.Equal("Torre norte", rig.Door.Inserts.Last().Rack.Name);
+            Assert.False(rig.Door.Inserts.Last().OnlyMissing);
+            rig.Door.Answered(PickTowerDoorRules.Refused(rig.Door.Inserts.Last().RequestId, "x"));
+            Assert.Equal(("TOR-1", "x", true), (rig.Page.OpenedRackId, rig.Page.StatusText, rig.Page.StatusFailed));
+
+            // In another drawing nothing is added to it.
+            rig.Present(8);
+            Assert.Equal((false, PickTowerEditRules.OtherDrawingOfText("Torre 3")), (rig.Page.CanInsert, rig.Page.InsertReason));
         }
 
         [Fact]
-        public void LettingTheTowerGoKeepsThePageAndUpdateGoesAway()
+        public void CerrarElEditorAsksOverChangesAndGoesBackToTheRack()
+        {
+            var rig = new Rig();
+            OpenTower(rig);
+            rig.Page.FrontCount.Text = "42";
+
+            rig.Page.RequestClose();
+            Assert.True(rig.Page.IsConfirmingClose);
+            rig.Page.CancelClose();
+            Assert.Equal((false, true, "42"), (rig.Page.IsConfirmingClose, rig.Page.IsEditingTower, rig.Page.FrontCount.Text));
+
+            rig.Page.RequestClose();
+            rig.Page.ConfirmClose();
+            Assert.Equal((false, "34", "Nueva, sin insertar"), (rig.Page.IsEditingTower, rig.Page.FrontCount.Text, rig.Page.StateText));
+            Assert.True(rig.Window.IsRackPage);
+            Assert.True(rig.Window.ShowPickTowerOffer);
+
+            // Without changes it closes at once.
+            OpenTower(rig);
+            rig.Page.RequestClose();
+            Assert.Equal((false, false), (rig.Page.IsConfirmingClose, rig.Page.IsEditingTower));
+        }
+
+        // «Nuevo › Torre de picking» is a new tower: the one of the drawing gives way, unless it has changes.
+        [Fact]
+        public void NuevoStartsANewTowerAndLeavesTheOneWithChanges()
+        {
+            var rig = new Rig();
+            OpenTower(rig);
+            rig.Open();
+            Assert.Equal((true, "Torre 1"), (rig.Page.IsNewTower, rig.Page.NameText));
+
+            OpenTower(rig);
+            rig.Page.FrontCount.Text = "42";
+            rig.Open();
+            Assert.Equal((true, "42", PickTowerEditRules.UnwrittenText("Torre 3")), (rig.Page.IsEditingTower, rig.Page.FrontCount.Text, rig.Page.StatusText));
+
+            // And what was typed in a new one stays.
+            var fresh = new Rig();
+            fresh.Open();
+            fresh.Page.FrontCount.Text = "37";
+            fresh.Window.ShowPage(RackCadWindowPage.Bom);
+            fresh.Open();
+            Assert.Equal("37", fresh.Page.FrontCount.Text);
+        }
+
+        [Fact]
+        public void TheWindowTakesTheTowerOpenedAsOneMoreEditor()
+        {
+            var rig = new Rig();
+            OpenTower(rig);
+            Assert.Equal((null, "3 racks · todo escrito"), (rig.Window.UnwrittenWorkOf(Session), rig.Window.HeaderText));
+
+            rig.Page.FrontCount.Text = "42";
+            Assert.Equal(("Torre 3", "3 racks · 1 con cambios sin escribir"), (rig.Window.UnwrittenWorkOf(Session), rig.Window.HeaderText));
+            Assert.Null(rig.Window.UnwrittenWorkOf(new SessionId(8)));
+
+            // A command that is not of the window changed the drawing: over changes «Actualizar» asks, and «Volver a leer» drops them.
+            rig.Window.MarkDrawingChanged(Session);
+            Assert.True(rig.Page.DrawingChange.IsChanged);
+            Assert.False(rig.Page.CanInsert);
+            rig.Page.UpdateTower();
+            Assert.True(rig.Page.DrawingChange.IsConfirmingUpdate);
+            Assert.Empty(rig.Door.Updates);
+            rig.Page.DrawingChange.Reread();
+            var read = rig.Door.TowerReads.Last();
+            Assert.Equal(2, rig.Door.TowerReads.Count);
+            rig.Door.ReadTower(new PickTowerDesignRead(read.RequestId, "TOR-1", true, "Torre 3", Tower3, null));
+            Assert.Equal(("34", "Limpio", false), (rig.Page.FrontCount.Text, rig.Page.StateText, rig.Page.DrawingChange.IsChanged));
+
+            rig.Page.FrontCount.Text = "42";
+            rig.Window.MarkDrawingChanged(Session);
+            rig.Page.UpdateTower();
+            rig.Page.DrawingChange.ConfirmUpdate();
+            Assert.Single(rig.Door.Updates);
+        }
+
+        [Fact]
+        public void CopiarComoNuevaKeepsThePageWithoutTheNameAndUpdateGoesOff()
         {
             var rig = new Rig();
             OpenTower(rig);
@@ -1340,9 +1492,9 @@ namespace RackCad.UI.Tests
             rig.Page.StopEditing();
 
             Assert.False(rig.Page.IsEditingTower);
-            Assert.False(rig.Page.CanUpdate);
-            Assert.Equal(string.Empty, rig.Page.UpdateReason);
-            Assert.Equal("42", rig.Page.FrontCount.Text);
+            Assert.Equal((false, PickTowerPageViewModel.NotInsertedText, string.Empty), (rig.Page.CanUpdate, rig.Page.UpdateToolTip, rig.Page.HeadReason));
+            Assert.Equal((string.Empty, "42"), (rig.Page.NameText, rig.Page.FrontCount.Text));
+            Assert.StartsWith("Es una torre nueva, copia de «Torre 3»", rig.Page.StatusText);
 
             // Review of Lote 5: its changes are still not written: another tower does not open over them.
             Assert.True(rig.Page.IsDirty);
@@ -1384,27 +1536,28 @@ namespace RackCad.UI.Tests
 
             // Without a change while it waited, the tower inserted is written.
             rig.Page.Insert();
-            rig.Door.Answered(PickTowerDoorRules.Inserted(rig.Door.Inserts.Last().RequestId, new[] { "X" }, null, false, "Torre 6"));
-            Assert.False(rig.Page.IsDirty);
+            rig.Door.Answered(PickTowerDoorRules.Inserted(rig.Door.Inserts.Last().RequestId, new[] { "X" }, null, false, "Torre 6") with { RackId = "TOR-6" });
+            Assert.Equal((false, "Torre 6", "Limpio"), (rig.Page.IsDirty, rig.Page.NameText, rig.Page.StateText));
         }
 
         [Fact]
-        public void TheExampleAndLettingGoAreOffWhileARequestWaits()
+        public void DescartarCopiarAndCerrarAreOffWhileARequestWaits()
         {
             var rig = new Rig();
             OpenTower(rig);
             rig.Page.FrontCount.Text = "42";
-            Assert.True(rig.Page.CanLetGo);
+            Assert.Equal((true, true), (rig.Page.CanDiscard, rig.Page.CanCopy));
             rig.Page.UpdateTower();
-            Assert.False(rig.Page.CanLetGo);
+            Assert.Equal((false, false), (rig.Page.CanDiscard, rig.Page.CanCopy));
 
-            rig.Page.ResetExample();
+            rig.Page.Discard();
             rig.Page.StopEditing();
+            rig.Page.RequestClose();
 
             Assert.Equal("42", rig.Page.FrontCount.Text);
             Assert.True(rig.Page.IsEditingTower);
             rig.Door.UpdatedTower(new PickTowerUpdated(rig.Door.Updates.Single().RequestId, "TOR-1", true, "ok", "Torre 3", 9, 0));
-            Assert.True(rig.Page.CanLetGo);
+            Assert.Equal((false, true), (rig.Page.CanDiscard, rig.Page.CanCopy));
             Assert.False(rig.Page.IsDirty);
         }
 
@@ -1467,6 +1620,7 @@ namespace RackCad.UI.Tests
         {
             var rig = new Rig();
             OpenTower(rig);
+            rig.Page.FrontCount.Text = "42";
 
             rig.Present(8);
             Assert.False(rig.Page.CanUpdate);
@@ -1518,7 +1672,7 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void TheOfferAndTheBandOfThePageShowWhatTheyDo()
+        public void TheOfferAndTheHeadOfThePageShowWhatTheyDo()
         {
             StaTestRunner.Run(() =>
             {
@@ -1534,20 +1688,36 @@ namespace RackCad.UI.Tests
                 Lay(view);
 
                 var page = (PickTowerPageView)view.PickTowerPage.Content;
-                Assert.Equal(Visibility.Visible, page.TowerEditingPanel.Visibility);
-                Assert.Equal(PickTowerEditRules.EditingText("Torre 3"), page.TowerEditingText.Text);
-                Assert.Equal(Visibility.Visible, page.TowerUpdateRow.Visibility);
-                Assert.True(page.TowerUpdateButton.IsEnabled);
+                Button[] head = { page.TowerUpdateButton, page.TowerInsertButton, page.TowerInsertViewButton, page.TowerDiscardButton, page.TowerCopyButton, page.TowerCloseButton };
+                string[] Shown() => head.Where(b => b.Visibility == Visibility.Visible).Select(b => (string)b.Content).ToArray();
+
+                // The buttons are over the page, in the order of the other editors, and do not scroll away with it.
+                Assert.Equal(new[] { "Actualizar", "Insertar vista…", "Descartar", "Copiar como nueva", "Cerrar el editor" }, Shown());
+                Assert.False(page.TowerPageScroll.IsAncestorOf(page.TowerUpdateButton));
+                Assert.True(page.TowerUpdateButton.TranslatePoint(new Point(), page).Y < page.TowerPageScroll.TranslatePoint(new Point(), page).Y);
+                Assert.Equal((PickTowerEditRules.EditingText("Torre 3"), "Limpio"), (page.TowerSubText.Text, page.TowerStateText.Text));
+                Assert.False(page.TowerUpdateButton.IsEnabled);
+                rig.Page.FrontCount.Text = "42";
+                Lay(view);
+                Assert.Equal((true, "Modificado"), (page.TowerUpdateButton.IsEnabled, page.TowerStateText.Text));
 
                 page.TowerUpdateButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 Assert.Single(rig.Door.Updates);
                 rig.Door.UpdatedTower(new PickTowerUpdated(rig.Door.Updates[0].RequestId, "TOR-1", true, "ok", "Torre 3", 9, 0));
                 Lay(view);
 
-                page.TowerStopEditingButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Click(page.TowerInsertViewButton);
                 Lay(view);
-                Assert.Equal(Visibility.Collapsed, page.TowerEditingPanel.Visibility);
-                Assert.Equal(Visibility.Collapsed, page.TowerUpdateRow.Visibility);
+                Assert.Equal((Visibility.Visible, Visibility.Visible, true), (page.TowerInsertPanel.Visibility, page.TowerOnlyMissing.Visibility, page.TowerOnlyMissing.IsChecked));
+                rig.Page.FrontCount.Text = "43";
+                Click(page.TowerCloseButton);
+                Lay(view);
+                Assert.Equal((Visibility.Collapsed, Visibility.Visible), (page.TowerInsertPanel.Visibility, page.TowerCloseConfirmPanel.Visibility));
+                Click(page.TowerCloseNoButton);
+                Click(page.TowerCopyButton);
+                Lay(view);
+                Assert.Equal(new[] { "Actualizar", "Insertar en el dibujo…", "Descartar" }, Shown());
+                Assert.False(page.TowerUpdateButton.IsEnabled);
             });
         }
     }

@@ -11,7 +11,7 @@ using RackCad.Plugin.Systems.Shared;
 namespace RackCad.Plugin.Drawing.PickTower
 {
     /// <summary>
-    /// I-79 (Lote 5, decision D-38): the drawing half of «Actualizar en el dibujo» of a tower. It writes the plan that
+    /// I-79 (Lote 5, decision D-38): the drawing half of «Actualizar» of a tower. It writes the plan that
     /// <see cref="PickTowerEditRules.PlanUpdate"/> made from the views of the drawing: each view redrawn in its own block (its references keep
     /// their place), with the design and the name of the plan and an envelope composed over the one it had (its custom properties stay); a
     /// view the plan erases goes away with its references. The blocks of the pieces come in first, outside the transaction, as on insertion;
@@ -36,6 +36,24 @@ namespace RackCad.Plugin.Drawing.PickTower
             return outcome;
         }
 
+        /// <summary>Every view of the plan, redrawn or erased, inside the transaction of the caller; <paramref name="stale"/> is what to purge after its commit.</summary>
+        internal static void WriteViews(Database database, Transaction transaction, string rackId, PickTowerUpdatePlan plan, IReadOnlyList<(ObjectId BlockId, RackEmbedDocument Embed)> blocks,
+            IReadOnlyDictionary<PickTowerViewKey, PickTowerView> views, HashSet<ObjectId> stale, List<LateralHeaderDrawOutcome> outcomes)
+        {
+            foreach (var update in plan.Views)
+            {
+                var (blockId, embed) = blocks[update.Index];
+                if (update.Erases)
+                {
+                    stale.UnionWith(PickTowerMaterializer.EraseView(transaction, blockId));
+                    continue;
+                }
+
+                outcomes.Add(WriteView(database, transaction, rackId, plan, update, blockId, embed, views, out var old));
+                stale.UnionWith(old);
+            }
+        }
+
         /// <summary>
         /// Writes the plan. What throws comes BEFORE the commit and leaves the drawing as it was (the blocks of pieces the library copied
         /// aside); after the commit only the regen may fail. The warning it returns says that, or the blocks the library lacks; null otherwise.
@@ -54,19 +72,7 @@ namespace RackCad.Plugin.Drawing.PickTower
                 using (RackUpdateAllScope.ReusePieces())
                 using (var transaction = document.Database.TransactionManager.StartTransaction())
                 {
-                    foreach (var update in plan.Views)
-                    {
-                        var (blockId, embed) = blocks[update.Index];
-                        if (update.Erases)
-                        {
-                            stale.UnionWith(PickTowerMaterializer.EraseView(transaction, blockId));
-                            continue;
-                        }
-
-                        outcomes.Add(WriteView(document.Database, transaction, rackId, plan, update, blockId, embed, views, out var old));
-                        stale.UnionWith(old);
-                    }
-
+                    WriteViews(document.Database, transaction, rackId, plan, blocks, views, stale, outcomes);
                     transaction.Commit();
                 }
 

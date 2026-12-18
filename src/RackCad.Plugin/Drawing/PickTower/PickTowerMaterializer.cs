@@ -6,6 +6,7 @@ using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using RackCad.Application.Drawing;
+using RackCad.Application.Persistence;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Shared;
@@ -120,9 +121,10 @@ namespace RackCad.Plugin.Drawing.PickTower
     internal sealed class PickTowerInsertOutcome
     {
         private PickTowerInsertOutcome(bool success, bool placed, IReadOnlyList<string> blockNames, string errorMessage, int libraryBlocks = 0,
-            string rackName = null, string missing = null)
+            string rackName = null, string missing = null, string rackId = null)
         {
             RackName = rackName;
+            RackId = rackId;
             LibraryBlocks = libraryBlocks;
             Success = success;
             Placed = placed;
@@ -149,16 +151,19 @@ namespace RackCad.Plugin.Drawing.PickTower
         /// <summary>Lote 7: what the drawing lacks because the library has no block for it; null when nothing is missing.</summary>
         public string Missing { get; }
 
-        internal static PickTowerInsertOutcome Inserted(IReadOnlyList<string> blockNames, string rackName, string missing) =>
-            new PickTowerInsertOutcome(true, true, blockNames, null, 0, rackName, missing);
+        /// <summary>Lote 8: the identity of the tower of those views; null when nothing reached the drawing.</summary>
+        public string RackId { get; }
+
+        internal static PickTowerInsertOutcome Inserted(IReadOnlyList<string> blockNames, string rackId, string rackName, string missing) =>
+            new PickTowerInsertOutcome(true, true, blockNames, null, 0, rackName, missing, rackId);
 
         internal static PickTowerInsertOutcome Cancelled() => new PickTowerInsertOutcome(true, false, null, null);
 
         internal static PickTowerInsertOutcome Failure(string message, int libraryBlocks = 0) => new PickTowerInsertOutcome(false, false, null, message, libraryBlocks);
 
         /// <summary>The block WAS committed and what failed came after (the regen): placed, but not a success.</summary>
-        internal static PickTowerInsertOutcome FailedAfterCommit(IReadOnlyList<string> blockNames, string message, string rackName) =>
-            new PickTowerInsertOutcome(false, true, blockNames, message, 0, rackName);
+        internal static PickTowerInsertOutcome FailedAfterCommit(IReadOnlyList<string> blockNames, string message, string rackId, string rackName) =>
+            new PickTowerInsertOutcome(false, true, blockNames, message, 0, rackName, null, rackId);
     }
 
     /// <summary>
@@ -166,47 +171,55 @@ namespace RackCad.Plugin.Drawing.PickTower
     /// definition and its reference, the first at the point and the next ones to its right: all in ONE transaction, so one «U» undoes them all,
     /// and one regen. Lote 4 (ADR-0073): the tower is a rack: its name (the one of the page, or the automatic «Torre N», decision D-27) is
     /// resolved before the lock, the views are built with it, and every definition gets the envelope of the tower (one new identity for the
-    /// insertion) in the same transaction.
+    /// insertion) in the same transaction. Lote 8 (D-72): «Insertar vista…» of a tower of the drawing writes the tower in the views it has and
+    /// adds the ones chosen, with its identity and its name, in that same transaction.
     /// </summary>
     internal static class PickTowerInsertService
     {
-        internal static PickTowerInsertOutcome Insert(Document document, PickTowerInsertRequest request)
+        /// <param name="plan">What its views get (<see cref="PickTowerEditRules.PlanUpdate(string, PickTowerRack, IReadOnlyList{RackEmbedDocument})"/>); null for a new tower.</param>
+        /// <param name="blocks">The views of <paramref name="plan"/> in the drawing.</param>
+        internal static PickTowerInsertOutcome Insert(Document document, PickTowerInsertRequest request, PickTowerUpdatePlan plan = null,
+            IReadOnlyList<(ObjectId BlockId, RackEmbedDocument Embed)> blocks = null)
         {
-            var point = document.Editor.GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(request)) { AllowNone = false });
+            var keys = PickTowerDoorRules.KeysOf(request, plan?.Shown);
+            var point = document.Editor.GetPoint(new PromptPointOptions(PickTowerDoorRules.PointPromptOf(keys)) { AllowNone = false });
             if (point.Status != PromptStatus.OK) return PickTowerInsertOutcome.Cancelled();
 
             var blockNames = new List<string>();
             var committed = false;
             var imported = 0;
             string rackName = null;
+            var rackId = plan == null ? Guid.NewGuid().ToString() : request.RackId.Trim();
             try
             {
                 // Lote 4 (D-27): the name of the rack, read from the envelopes of the drawing (a read of its own), so the titles and the blocks
                 // say it. Before the lock and the import: a failure here leaves the drawing as it was.
-                rackName = RackNewRackName.Resolve(document, RackSystemKind.PickTower, request.Rack.Name?.Trim());
-                var rack = request.Rack with { Name = rackName };
-                var rackId = Guid.NewGuid().ToString();
-                var designJson = PickTowerDesign.JsonOf(rack);
+                rackName = plan?.Name ?? RackNewRackName.Resolve(document, RackSystemKind.PickTower, request.Rack.Name?.Trim());
+                var rack = plan?.Rack ?? request.Rack with { Name = rackName };
+                var designJson = plan?.DesignJson ?? PickTowerDesign.JsonOf(rack);
                 var catalog = LateralHeaderDrawService.LoadCatalog();
                 var plans = new PickTowerPlans(rack, catalog);
-                var placed = PickTowerViews.Arrange(PickTowerViews.KeysOf(rack, request.Views).Select(key => PickTowerViews.Build(plans, key)));
+                var placed = PickTowerViews.Arrange(keys.Select(key => PickTowerViews.Build(plans, key)));
                 var views = placed.Select(one => one.View).ToList();
+                var redrawn = plan == null ? null : PickTowerUpdateService.Build(plan, catalog);
                 var outcomes = new List<LateralHeaderDrawOutcome>();
+                var stale = new HashSet<ObjectId>();
 
                 using (document.LockDocument())
                 {
                     // The blocks the drawing lacks and the library has come in first, outside the transaction, as every import of RackCad.
-                    imported = PickTowerMaterializer.EnsureBlocks(document.Database, views);
+                    imported = PickTowerMaterializer.EnsureBlocks(document.Database, redrawn == null ? views : views.Concat(redrawn.Values));
 
                     // A piece equal to one of another view is a copy of it: the dynamic blocks are evaluated once, not hundreds of times.
                     using (RackUpdateAllScope.ReusePieces())
                     using (var transaction = document.Database.TransactionManager.StartTransaction())
                     {
+                        if (plan != null) PickTowerUpdateService.WriteViews(document.Database, transaction, rackId, plan, blocks, redrawn, stale, outcomes);
                         var names = PickTowerMaterializer.ReserveNames(document.Database, transaction, rackName, views);
                         for (var i = 0; i < placed.Count; i++)
                         {
                             var block = PickTowerMaterializer.CreateBlock(document.Database, transaction, views[i], names[i]);
-                            RackBlockData.Write(transaction, block.DefinitionId, PickTowerDesign.PayloadOf(designJson, rackId, rackName, views[i].Key));
+                            RackBlockData.Write(transaction, block.DefinitionId, PickTowerDesign.PayloadOf(designJson, rackId, rackName, views[i].Key, blocks?[0].Embed));
                             PickTowerMaterializer.InsertReference(document.Database, transaction, block.DefinitionId, point.Value + new Vector3d(placed[i].OffsetX, 0.0, 0.0));
                             blockNames.Add(block.BlockName);
                             outcomes.Add(block.Outcome);
@@ -216,16 +229,17 @@ namespace RackCad.Plugin.Drawing.PickTower
                         committed = true;
                     }
 
+                    if (stale.Count > 0) SystemBlockWriter.PurgeAfterCommit(document.Database, stale);
                     SystemBlockWriter.ApplyRegen(document, regen: true);
                 }
 
-                return PickTowerInsertOutcome.Inserted(blockNames, rackName, PickTowerMaterializer.MissingText(catalog, outcomes));
+                return PickTowerInsertOutcome.Inserted(blockNames, rackId, rackName, PickTowerMaterializer.MissingText(catalog, outcomes));
             }
             catch (System.Exception ex)
             {
                 // Before the commit no view reached the drawing, only the blocks the library had copied (review of Lote 3: the answer says so);
                 // after it (the regen failed) the tower IS in the drawing.
-                return committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message, rackName) : PickTowerInsertOutcome.Failure(ex.Message, imported);
+                return committed ? PickTowerInsertOutcome.FailedAfterCommit(blockNames, ex.Message, rackId, rackName) : PickTowerInsertOutcome.Failure(ex.Message, imported);
             }
         }
     }

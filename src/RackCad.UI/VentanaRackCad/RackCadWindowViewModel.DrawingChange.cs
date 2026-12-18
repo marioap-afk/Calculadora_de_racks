@@ -75,7 +75,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // The editors of the racks of the drawing in that session: «posiblemente desactualizados», with the read of «Volver a leer del dibujo».
-        private void MarkDrawingChanged(SessionId session)
+        internal void MarkDrawingChanged(SessionId session)
         {
             var marked = 0;
             foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session && !p.Value.Editor.IsNewRack).ToList())
@@ -90,6 +90,12 @@ namespace RackCad.UI.VentanaRackCad
                 marked += Mark(pair.Value.Editor.DrawingChange, pair.Key, EditCamaHere);
             foreach (var pair in _cabeceraDrafts.Where(p => p.Key.Session == session && !p.Value.Editor.IsNewRack).ToList()) // T7 cab: a new one is not in the drawing
                 marked += Mark(pair.Value.Editor.DrawingChange, pair.Key, EditCabeceraHere);
+            if (PickTower?.OpenedSession == session) // I-79 Lote 8: the tower of the drawing that is opened in its page
+            {
+                MarkTowerChanged();
+                marked++;
+            }
+
             TemplatesDrawingChanged(session); // I-76: the page says it, with «Volver a leer del dibujo»
             if (marked > 0) RackList.RefreshStates();
         }
@@ -120,7 +126,8 @@ namespace RackCad.UI.VentanaRackCad
                    || (_pushBackDrafts.TryGetValue(key, out var pushBack) && pushBack.Editor.DrawingChange.IsChanged)
                    || (_cantileverDrafts.TryGetValue(key, out var cantilever) && cantilever.Editor.DrawingChange.IsChanged)
                    || (_camaDrafts.TryGetValue(key, out var cama) && cama.Editor.DrawingChange.IsChanged)
-                   || (_cabeceraDrafts.TryGetValue(key, out var cabecera) && cabecera.Editor.DrawingChange.IsChanged);
+                   || (_cabeceraDrafts.TryGetValue(key, out var cabecera) && cabecera.Editor.DrawingChange.IsChanged)
+                   || (IsTowerOpened(session, rackId) && PickTower.DrawingChange.IsChanged);
         }
 
         // «Volver a leer del dibujo»: the read of «Editar aquí» of the system (the door …ABRIR), for the rack of the editor, in its drawing.

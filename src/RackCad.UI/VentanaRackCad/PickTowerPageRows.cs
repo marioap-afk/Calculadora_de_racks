@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Systems.PickTower;
@@ -10,7 +11,8 @@ namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
     /// I-79 (Lote 7): one number of the page «Torre de picking»: its name, the text of its box, what is wrong with it and, for a measure, its
-    /// meters. A text that is not a number changes nothing in the tower: the page says it and waits.
+    /// unit («in») and its meters. A text that is not a number changes nothing in the tower: the page says it and waits. Lote 8 (ADR-0078): once the
+    /// variables of the drawing are read, its box is the one of a linkable field (<see cref="Linked"/>), as in the other editors.
     /// </summary>
     public sealed class PickTowerField : ObservableObject
     {
@@ -20,6 +22,10 @@ namespace RackCad.UI.VentanaRackCad
         private string _text = string.Empty;
         private string _problem = string.Empty;
         private bool _isEnabled = true;
+        private double? _automatic;
+        private string _placeholder = string.Empty;
+        private string _note = string.Empty;
+        private SelectiveLinkedFieldItem _linked;
 
         private PickTowerField(string name, int? most, bool isOptional, string tip, Action<PickTowerField> changed)
         {
@@ -42,13 +48,28 @@ namespace RackCad.UI.VentanaRackCad
 
         public string Tip { get; }
 
+        /// <summary>The unit a measure is typed in; empty for a count.</summary>
+        public string Unit => _most.HasValue ? string.Empty : "in";
+
+        /// <summary>The field of its variable or its formula, which is its box then; null while the variables of the drawing were not read.</summary>
+        public SelectiveLinkedFieldItem Linked => _linked;
+
+        public bool HasLink => _linked != null;
+
         /// <summary>The box is written by the user when it loses the focus or on Enter; nothing is read while a number is half typed.</summary>
         public string Text
         {
-            get => _text;
+            get => _linked?.Text ?? _text;
             set
             {
                 value = (value ?? string.Empty).Trim();
+                if (_linked != null)
+                {
+                    _linked.Type(value);
+                    _linked.CommitByEnter();
+                    return;
+                }
+
                 if (_text == value) return;
                 _text = value;
                 Read();
@@ -67,7 +88,55 @@ namespace RackCad.UI.VentanaRackCad
         public bool HasProblem => _problem.Length > 0;
 
         /// <summary>«7.42 m» of a measure; empty for a count.</summary>
-        public string MetersText => _most.HasValue || !Value.HasValue ? string.Empty : PickTowerNumbers.Plain(Value.Value * 0.0254) + " m";
+        public string MetersText => _most.HasValue || (Value ?? _automatic) is not double measure ? string.Empty : PickTowerNumbers.Plain(measure * 0.0254) + " m";
+
+        /// <summary>What an empty box stands for: the number that is calculated, or that what is chosen has several.</summary>
+        public string Placeholder => _placeholder;
+
+        /// <summary>Where its number comes from, under its row; empty when there is nothing to say.</summary>
+        public string Note
+        {
+            get => _note;
+            internal set => SetProperty(ref _note, value ?? string.Empty);
+        }
+
+        /// <summary>What to know of its variable that its box does not say already.</summary>
+        public string LinkHint => _linked == null || _linked.Hint == Varies || _linked.Hint == _note ? string.Empty : _linked.Hint;
+
+        internal const string Varies = "Varía";
+
+        /// <summary>What its empty box shows: the number of <paramref name="automatic"/>, or «Varía»; nothing with neither.</summary>
+        internal void ShowEmptyAs(double? automatic, bool varies = false)
+        {
+            var placeholder = varies ? Varies : automatic.HasValue ? PickTowerNumbers.Plain(automatic.Value) : string.Empty;
+            if (_automatic == automatic && _placeholder == placeholder) return;
+            _automatic = automatic;
+            _placeholder = placeholder;
+            OnPropertyChanged(nameof(Placeholder));
+            OnPropertyChanged(nameof(MetersText));
+        }
+
+        /// <summary>The field of its variable, or none: what its box is from now on.</summary>
+        internal void Take(SelectiveLinkedFieldItem linked)
+        {
+            if (!ReferenceEquals(_linked, linked))
+            {
+                if (_linked != null) _linked.PropertyChanged -= OnLinkedChanged;
+                _linked = linked;
+                if (_linked != null) _linked.PropertyChanged += OnLinkedChanged;
+                OnPropertyChanged(nameof(Linked));
+                OnPropertyChanged(nameof(HasLink));
+                OnPropertyChanged(nameof(Text));
+            }
+
+            OnPropertyChanged(nameof(LinkHint));
+        }
+
+        private void OnLinkedChanged(object sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(SelectiveLinkedFieldItem.Text)) OnPropertyChanged(nameof(Text));
+            else if (args.PropertyName == nameof(SelectiveLinkedFieldItem.Hint)) OnPropertyChanged(nameof(LinkHint));
+        }
 
         public bool IsEnabled
         {
@@ -81,7 +150,7 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         internal void Show(double? value, bool force = false)
         {
-            if (_problem.Length > 0 && !force) return;
+            if (_problem.Length > 0 && !force && _linked == null) return;
             if (_problem.Length == 0 && Value.HasValue == value.HasValue
                 && (!value.HasValue || PickTowerNumbers.Plain(Value.Value) == PickTowerNumbers.Plain(value.Value)))
             {

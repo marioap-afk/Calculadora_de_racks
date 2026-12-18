@@ -353,7 +353,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         public string UnusedText => Selected == null || UsesOf(Selected.Id).Count > 0 ? string.Empty
-            : "Ningún rack la usa todavía. " + (Entry(Selected.Id) == null ? "Guárdala, abre" : "Abre") + " un rack en «Racks del dibujo» y elígela: en un Selectivo, en sus postes («Avanzado»); en un Dinámico o un Push Back, en «Plantilla de cabecera» (pestaña «Rack»).";
+            : "Ningún rack la usa todavía. " + (Entry(Selected.Id) == null ? "Guárdala, abre" : "Abre") + " un rack en «Racks del dibujo» y elígela: en un Selectivo, en sus postes («Avanzado»); en un Dinámico o un Push Back, en «Plantilla de cabecera» (pestaña «Rack»); en una torre de picking, en «Cabeceras».";
 
         public string UpdateLabel => Outdated(Selected).Count is var count && count > 0 ? "Actualizar " + DrawingTemplatesText.Racks(count) + "…" : "Guardar en el dibujo";
 

@@ -55,8 +55,14 @@ namespace RackCad.Plugin
             string report = null;
             var unitsWarned = false;
             PickTowerInsertOutcome outcome = null;
+            PickTowerUpdatePlan plan = null;
             try
             {
+                // Lote 8 (D-72): «Insertar vista…» of a tower of the drawing: the checks of «Actualizar», on the drawing as it is now.
+                var blocks = request.IsOfATowerOfTheDrawing && pending.Document == RackCadRackDoorPort.KeyOf(document)
+                    ? RackCommandSupport.FindRackBlocks(document, request.RackId)
+                    : null;
+                if (blocks != null) plan = PickTowerEditRules.PlanUpdate(request.RackId, request.Rack, blocks.Select(view => view.Embed).ToList());
                 if (pending.Document != RackCadRackDoorPort.KeyOf(document))
                 {
                     answer = PickTowerDoorRules.Refused(request.RequestId, PickTowerDoorRules.OtherDrawingText);
@@ -65,7 +71,15 @@ namespace RackCad.Plugin
                 {
                     answer = PickTowerDoorRules.Refused(request.RequestId, refusal);
                 }
-                else if (RackDoorRules.PickTowerWriteRefusal(request.Rack, RackSelectivoCommands.ReadProjectVariables(document), newRack: true) is { } stale)
+                else if (plan is { CanWrite: false })
+                {
+                    answer = PickTowerDoorRules.Refused(request.RequestId, plan.Reason);
+                }
+                else if (plan != null && PickTowerDoorRules.KeysOf(request, plan.Shown).Count == 0)
+                {
+                    answer = PickTowerDoorRules.Refused(request.RequestId, PickTowerDoorRules.NothingMissingText);
+                }
+                else if (RackDoorRules.PickTowerWriteRefusal(plan?.Rack ?? request.Rack, RackSelectivoCommands.ReadProjectVariables(document), newRack: plan == null) is { } stale)
                 {
                     answer = PickTowerDoorRules.Refused(request.RequestId, stale) with { StaleDraft = true }; // Lote 8 (I-74): with «Volver a abrir»
                 }
@@ -73,8 +87,8 @@ namespace RackCad.Plugin
                 {
                     // I-05: warn once if the drawing is not in inches. The tower is in inches and nothing converts it.
                     unitsWarned = RackUnitsGuard.WarnIfNotInches(document);
-                    outcome = PickTowerInsertService.Insert(document, request);
-                    if (outcome.Placed) DrawingTemplatesData.AdoptTemplates(document, request.Rack.CabeceraTemplate); // Lote 8 (I-76)
+                    outcome = PickTowerInsertService.Insert(document, request, plan, blocks);
+                    if (outcome.Placed) DrawingTemplatesData.AdoptTemplates(document, request.Rack.CabeceraTemplate, plan?.TemplateBefore); // Lote 8 (I-76)
                     answer = null; // worded below, out of this try: what the insertion did is already decided
                 }
             }
@@ -151,7 +165,7 @@ namespace RackCad.Plugin
         }
 
         /// <summary>
-        /// Lote 5 (D-38, D-39): «Actualizar en el dibujo». The checks of the read again, on the drawing as it is NOW; then every view redrawn
+        /// Lote 5 (D-38, D-39): «Actualizar». The checks of the read again, on the drawing as it is NOW; then every view redrawn
         /// in its block, in one transaction (<see cref="PickTowerUpdateService"/>). A refusal writes nothing.
         /// </summary>
         [CommandMethod("RACKTORREAPLICAR")]
@@ -236,10 +250,13 @@ namespace RackCad.Plugin
 
         private static PickTowerInserted AnswerOf(PickTowerInsertRequest request, PickTowerInsertOutcome outcome, string report, bool unitsWarned)
         {
-            if (!outcome.Success && outcome.Placed) return PickTowerDoorRules.DrawnButFailed(request.RequestId, outcome.BlockNames, outcome.ErrorMessage, report, unitsWarned);
+            if (!outcome.Success && outcome.Placed)
+                return PickTowerDoorRules.DrawnButFailed(request.RequestId, outcome.BlockNames, outcome.ErrorMessage, report, unitsWarned) with { RackName = outcome.RackName, RackId = outcome.RackId };
             if (!outcome.Success) return PickTowerDoorRules.Failed(request.RequestId, outcome.ErrorMessage, report, unitsWarned, outcome.LibraryBlocks);
             if (!outcome.Placed) return PickTowerDoorRules.Cancelled(request.RequestId, report, unitsWarned);
-            return PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing);
+            return (request.IsOfATowerOfTheDrawing
+                ? PickTowerDoorRules.Added(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing)
+                : PickTowerDoorRules.Inserted(request.RequestId, outcome.BlockNames, report, unitsWarned, outcome.RackName, outcome.Missing)) with { RackId = outcome.RackId };
         }
     }
 }

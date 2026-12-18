@@ -83,7 +83,8 @@ namespace RackCad.UI.VentanaRackCad
             => !_templatesOfDrawing.ContainsKey(session)
                && (_selectiveDrafts.Any(p => p.Key.Session == session && p.Value.Editor.IsNewRack)
                    || _dynamicDrafts.Any(p => p.Key.Session == session && p.Value.Editor.IsNewRack)
-                   || _pushBackDrafts.Any(p => p.Key.Session == session && p.Value.Editor.IsNewRack));
+                   || _pushBackDrafts.Any(p => p.Key.Session == session && p.Value.Editor.IsNewRack)
+                   || (IsPickTowerPage && !PickTower.IsEditingTower)); // I-79 Lote 8
 
         // quiet: the refusal «Busy» is not the user's problem (the read follows an answer of the door, inside its command, or nobody asked for
         // it): the page keeps what it says and reads when the window presents the drawing again.
@@ -247,6 +248,12 @@ namespace RackCad.UI.VentanaRackCad
                 return CabeceraNameOf(cabecera);
             }
 
+            if (IsTowerOpened(session, rackId) && !PickTower.IsDirty && !PickTower.IsWaiting)
+            {
+                MarkTowerChanged(); // I-79 Lote 8
+                return TowerName;
+            }
+
             return null;
         }
 
@@ -259,6 +266,7 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var pair in _selectiveDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingTemplates(templates);
             foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingTemplates(templates);
             foreach (var pair in _pushBackDrafts.Where(p => p.Key.Session == session)) pair.Value.Editor.SetDrawingTemplates(templates);
+            if (TowerIsOf(session)) GiveTowerTemplates(); // I-79 Lote 8
         }
 
         private void RememberSystemTemplates(SessionId session, IReadOnlyList<DrawingSystemTemplate> templates)

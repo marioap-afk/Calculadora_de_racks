@@ -137,6 +137,7 @@ namespace RackCad.UI.VentanaRackCad
                 RaiseWaiting();
                 if (read.Read) TabsTakeTexts(request.Session, read.Registry); // I-74 Lote 19: before the draft that waited for them is born
                 if (wait != null) DraftRead(wait, read);
+                else if (IsTowerVariablesRequest(request)) TowerVariablesRead(request.Session, read); // I-79 Lote 8
                 else if (_variablesPages.TryGetValue(request.Session, out var page)) page.Load(read, RackList.ListedNameOf);
                 if (read.Read) EditorsTakeVariables(request.Session, read.Registry);
                 if (read.Read) EditorsTakeTemplates(request.Session, read.TemplateRegister);
@@ -151,6 +152,7 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var pair in _cantileverDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry); // Lote 20
             foreach (var pair in _camaDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
             foreach (var pair in _cabeceraDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
+            if (TowerIsOf(session)) PickTower.TakeVariables(registry, session); // I-79 Lote 8
 
             // I-77-L02: and the items of their BOM, after the numbers of each draft, so they are counted with those. Those of a Selectivo go with its tabs.
             foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry);
@@ -237,6 +239,8 @@ namespace RackCad.UI.VentanaRackCad
                         (entry.Editor as IDraftLinkHost)?.OfferReopen(); // I-74 Lotes 15 and 17: until the page reads the variables again, below
                     }
 
+                if (written.RegistryWritten && TowerIsOf(session)) PickTower.OfferReopen(); // I-79 Lote 8
+
                 if (!_variablesPages.TryGetValue(session, out var page)) return;
                 TemplatesDrawingChanged(session); // I-76: a rack may have another name or other levels now
                 var marked = (written.RedrawnRackIds ?? Array.Empty<string>()).Select(rack => MarkRedrawn(session, rack)).Where(name => name != null).ToList();
@@ -272,6 +276,7 @@ namespace RackCad.UI.VentanaRackCad
                     conflicts.Add((rack, CamaNameOf(cama)));
                 else if (_cabeceraDrafts.TryGetValue((session, rack), out var cabecera) && (cabecera.Editor.IsDirty || cabecera.Editor.IsWriting))
                     conflicts.Add((rack, CabeceraNameOf(cabecera)));
+                else if (PickTowerDraftState(session, rack, out var writing, out var changed) && (writing || changed)) conflicts.Add((rack, TowerName)); // I-79 Lote 8
             }
 
             return conflicts;
@@ -301,6 +306,12 @@ namespace RackCad.UI.VentanaRackCad
         // «Dejar de esperar» of a request of the page, or of a draft that waits for the variables.
         private void StopWaitingVariables(DoorRequest request)
         {
+            if (IsTowerVariablesRequest(request))
+            {
+                TowerVariablesStopped(request.Session); // I-79 Lote 8
+                return;
+            }
+
             if (DraftWaitOf(request) is DraftWait wait)
             {
                 _draftWait = null;
@@ -323,7 +334,7 @@ namespace RackCad.UI.VentanaRackCad
         private void RaiseVariablesWaiting()
         {
             foreach (var page in _variablesPages.Values)
-                page.SetOtherRequestWaiting(_inFlight != null && !(_inFlight.IsVariables && DraftWaitOf(_inFlight) == null && _inFlight.Session == page.Session));
+                page.SetOtherRequestWaiting(_inFlight != null && !(_inFlight.IsVariables && DraftWaitOf(_inFlight) == null && !IsTowerVariablesRequest(_inFlight) && _inFlight.Session == page.Session));
         }
     }
 }

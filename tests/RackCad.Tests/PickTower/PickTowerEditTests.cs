@@ -147,7 +147,7 @@ namespace RackCad.Tests
             var refused = PickTowerEditRules.AnswerForOpen(1, Id, divergent);
             Assert.False(refused.Opens);
             Assert.Null(refused.Rack);
-            Assert.Equal("Las vistas de la torre «Torre 3» no guardan los mismos datos: no se abre ni se escribe. Borra las vistas que sobren o inserta la torre otra vez.", refused.Reason);
+            Assert.Equal("Las vistas de la torre «Torre 3» no guardan los mismos datos: no se abre ni se escribe. Borra las vistas que sobren.", refused.Reason);
 
             // A later major, and a tower of the first test version: it says what to do.
             PickTowerDesignRead Of(string version) => PickTowerEditRules.AnswerForOpen(1, Id, views.Select(view => Clone(view, node =>
@@ -272,7 +272,7 @@ namespace RackCad.Tests
 
             // A level more and a front unlike the others, with the plans and the cuts in the drawing: the update adds no view, and says so.
             var more = PickTowerEditing.WithPallets(PickTowerEditing.WithLevelAdded(Example() with { Height = 400 }), new[] { new PickTowerCellKey(5, 1, PickTowerSide.A) }, 4);
-            Assert.Equal(Start + "sus 9 vistas. El dibujo no tiene la planta de 1 nivel ni 1 corte distinto de la torre como quedó: para verlos, insértala otra vez. Un «U» lo deshace.",
+            Assert.Equal(Start + "sus 9 vistas. El dibujo no tiene la planta de 1 nivel ni 1 corte distinto de la torre como quedó: agrégalos con «Insertar vista…». Un «U» lo deshace.",
                 Message(more, views));
             Assert.Equal(Start + "sus 2 vistas. Un «U» lo deshace.", Message(more, Inserted(Example(), PickTowerViewSet.Faces))); // no plan nor cut shown: nothing to say
 
@@ -293,9 +293,9 @@ namespace RackCad.Tests
         [Fact]
         public void TheTextsOfThePageSayWhichTower()
         {
-            Assert.Equal("Editando la torre «Torre 3» del dibujo. «Actualizar en el dibujo» la vuelve a dibujar en su lugar; «Insertar en el dibujo…» inserta otra torre.",
+            Assert.Equal("Editando la torre «Torre 3» del dibujo. «Actualizar» la vuelve a dibujar en su lugar; «Insertar vista…» le agrega vistas.",
                 PickTowerEditRules.EditingText(" Torre 3 "));
-            Assert.Equal("La página tiene cambios sin escribir de la torre «Torre 3»: escríbelos con «Actualizar en el dibujo» o descártalos con «Volver al ejemplo» antes de abrir otra.",
+            Assert.Equal("La página tiene cambios sin escribir de la torre «Torre 3»: escríbelos con «Actualizar» o quítalos con «Descartar» antes de abrir otra.",
                 PickTowerEditRules.UnwrittenText("Torre 3"));
             Assert.Equal("La torre «Torre 3» ya está abierta en la página, con cambios sin escribir.", PickTowerEditRules.AlreadyOpenText("Torre 3"));
             Assert.Equal("La torre es de otro dibujo: vuelve a ese dibujo para actualizarla.", PickTowerEditRules.OtherDrawingOfText(null));
@@ -321,6 +321,40 @@ namespace RackCad.Tests
             var table = PickTowerViews.Build(plans, new PickTowerViewKey(PickTowerViewKind.Positions, -1));
             Assert.Equal("RACKCAD_TORRE_TORRE_POSICIONES", PickTowerBlockNames.Suggest(" ", table));
             Assert.EndsWith("_POSICIONES", PickTowerBlockNames.Suggest(new string('x', 400), table), StringComparison.Ordinal);
+        }
+
+        // ------------------------------------------------------------------ Lote 8 (D-72): «Insertar vista…» of a tower of the drawing
+
+        [Fact]
+        public void InsertarVistaDrawsOnlyTheViewsTheTowerLacksUnlessAllAreAsked()
+        {
+            PickTowerInsertRequest Request(PickTowerViewSet views, bool onlyMissing = true) =>
+                new PickTowerInsertRequest(5, Session, Example(), views) { RackId = Id, OnlyMissing = onlyMissing };
+            var shown = PickTowerEditRules.PlanUpdate(Id, Example(), Inserted(Example(), PickTowerViewSet.Sections | PickTowerViewSet.Faces)).Shown;
+            Assert.Equal(PickTowerViews.KeysOf(Example(), PickTowerViewSet.Sections | PickTowerViewSet.Faces), shown);
+
+            Assert.Equal(PickTowerViews.KeysOf(Example(), PickTowerViewSet.Plans), PickTowerDoorRules.KeysOf(Request(PickTowerViewSet.Plans | PickTowerViewSet.Faces), shown));
+            Assert.Empty(PickTowerDoorRules.KeysOf(Request(PickTowerViewSet.Sections), shown));
+            Assert.Equal(5, PickTowerDoorRules.KeysOf(Request(PickTowerViewSet.Sections, onlyMissing: false), shown).Count);
+            Assert.Equal(5, PickTowerDoorRules.KeysOf(Request(PickTowerViewSet.Sections)).Count); // a tower with no views seen
+
+            // The cut of a group is there when the one of any of its fronts is: the groups change with the tower.
+            var ofTwentyOne = new[] { new PickTowerViewKey(PickTowerViewKind.Section, 21) };
+            Assert.Equal(new[] { 1, 2, 9, 10 }, PickTowerDoorRules.KeysOf(Request(PickTowerViewSet.Sections), ofTwentyOne).Select(key => key.Number).ToArray());
+
+            // A new tower has none.
+            Assert.False((Request(PickTowerViewSet.All) with { RackId = " " }).IsOfATowerOfTheDrawing);
+            Assert.True(Request(PickTowerViewSet.All).IsOfATowerOfTheDrawing);
+        }
+
+        [Fact]
+        public void TheAnswerOfInsertarVistaSaysWhatItAddedAndThatTheRestWasWritten()
+        {
+            var one = PickTowerDoorRules.Added(7, new[] { "A" }, "r", true, "Torre 3", "Faltan bloques.");
+            Assert.Equal("AutoCAD agregó una vista a la torre «Torre 3»: «A». Las que ya tenía quedaron como esta página. Un «U» lo deshace. Faltan bloques.", one.Message);
+            Assert.Equal((7L, true, false, true, "Torre 3"), (one.RequestId, one.Inserted, one.Failed, one.UnitsWarned, one.RackName));
+            Assert.StartsWith("AutoCAD agregó 2 vistas a la torre: «A», «B».", PickTowerDoorRules.Added(7, new[] { "A", "B" }, null, false, null).Message, StringComparison.Ordinal);
+            Assert.Equal("La torre ya tiene en el dibujo las vistas que elegiste. Para repetir una, quita «Solo las que faltan en el dibujo».", PickTowerDoorRules.NothingMissingText);
         }
     }
 }

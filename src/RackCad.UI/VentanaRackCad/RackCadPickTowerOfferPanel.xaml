@@ -17,7 +17,7 @@
                     Style="{StaticResource PrimaryButtonStyle}" AutomationProperties.Name="Editar la torre en la ventana"
                     Click="OnEditPickTowerHereClick" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextPrimaryBrush}"
-                       Text="Esta es una torre de picking. «Editar aquí» la abre en la página «Torre de picking», que la vuelve a dibujar en su lugar con «Actualizar en el dibujo». RACKEDITAR también la abre aquí." />
+                       Text="Esta es una torre de picking. «Editar aquí» la abre en la página «Torre de picking», que la vuelve a dibujar en su lugar con «Actualizar». RACKEDITAR también la abre aquí." />
         </DockPanel>
     </Border>
 </UserControl>

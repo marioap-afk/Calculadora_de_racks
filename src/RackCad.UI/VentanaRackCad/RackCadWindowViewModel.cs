@@ -1010,6 +1010,7 @@ namespace RackCad.UI.VentanaRackCad
                 .Concat(UnwrittenCamaNames(session)) // T5 cm
                 .Concat(UnwrittenCantileverNames(session)) // T5 ct
                 .Concat(UnwrittenPushBackNames(session)) // T5 pb
+                .Concat(UnwrittenPickTowerNames(session)) // I-79 Lote 8
                 .Concat(_selectiveDrafts
                     .Where(p => p.Key.Session == session && (p.Value.Editor.IsDirty || p.Value.Editor.IsWriting))
                     .Select(p => SelectiveNameOf(p.Value)))
@@ -1055,6 +1056,7 @@ namespace RackCad.UI.VentanaRackCad
                 else if (orphan.IsWarehouse) WarehouseStopped(orphan); // T5 al
                 else if (orphan.IsSection) StructuralSectionStopped(StructuralSectionDoorRules.DrawingClosedText); // T7 per
                 else if (orphan.IsPickTower) PickTowerStopped(drawingClosed: true); // I-79
+                else if (IsTowerVariablesRequest(orphan)) _towerVariablesRequest = 0; // I-79 Lote 8: nobody asked for it
                 else if (!orphan.IsWrite) Say("Se cerró el dibujo del rack que se estaba leyendo: no se abrió nada.", failed: true);
             }
 
@@ -1164,6 +1166,7 @@ namespace RackCad.UI.VentanaRackCad
                 dirty = selective.Editor.IsDirty;
             }
             else if (CantileverDraftState(session, rackId, out writing, out dirty)) { } // T5 ct: a Cantilever line
+            else if (PickTowerDraftState(session, rackId, out writing, out dirty)) { } // I-79 Lote 8: the tower opened in its page
             else if (!CabeceraDraftState(session, rackId, out writing, out dirty) && !CamaDraftState(session, rackId, out writing, out dirty) && !PushBackDraftState(session, rackId, out writing, out dirty)) // T4 cb; T5 cm, pb
             {
                 return null;
@@ -1415,6 +1418,7 @@ namespace RackCad.UI.VentanaRackCad
             Contained(PresentDrawingChange); // T6 st: a command that is not of the window and changed the drawing marks the editors of its drawing
             Contained(PresentVariables); // T4 va
             Contained(PresentTemplates); // I-76
+            Contained(PresentPickTower); // I-79 Lote 8
             Contained(FollowSelectionOfTheActiveRack);
             Contained(PresentBom); // T4 bom
             Contained(PresentWarehouse); // T5 al

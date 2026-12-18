@@ -4,23 +4,26 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
-using RackCad.Domain.RackFrames;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.PickTower;
 
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// I-79 (Lote 7, ADR-0076): the tower of the page «Torre de picking». One tower, <see cref="_draft"/>, is what everything shows, and every
+    /// I-79 (Lote 7, ADR-0076): the tower of the page «Torre de picking». One tower, <see cref="Draft"/>, is what everything shows, and every
     /// change makes another one with <see cref="PickTowerEditing"/>: the measures, the levels, the tunnels, the matrix (fronts by levels, one
     /// side or both, several cells at a time) and «Avanzado» (the depth of each header and separator). <see cref="PickTowerRules"/> says what
-    /// is wrong; the two previews are the very views «Insertar en el dibujo…» draws, built only when somebody looks at them.
+    /// is wrong; the two previews are the very views «Insertar en el dibujo…» draws, built only when somebody looks at them. Lote 8 (ADR-0078): the
+    /// tower is the one of a draft with links, so a change that would leave a field of a variable with another number is refused and said; its
+    /// height follows its levels until it is written.
     /// </summary>
     public sealed partial class PickTowerPageViewModel
     {
         private readonly Func<RackCatalog> _catalogLoader;
 
-        private PickTowerRack _draft;
+        private PickTowerRack Draft => _editor.Rack;
 
         // What the previews show: the tower, or the tower without the loads that do not fit; null when neither can be drawn.
         private PickTowerRack _shown;
@@ -61,56 +64,71 @@ namespace RackCad.UI.VentanaRackCad
             _host = host ?? throw new ArgumentNullException(nameof(host));
             _catalogLoader = catalogLoader ?? UiSupport.LoadCatalogSafe;
 
-            FrontCount = PickTowerField.Count("Frentes", PickTowerRules.MaxFronts, WriteFrontCount, "Cuántos frentes tiene la torre a lo largo.");
-            FrontWidth = Length("Largo de larguero", (rack, v) => rack with { FrontWidth = v }, "El de todos los frentes; un frente puede llevar el suyo.");
-            PalletFront = Length("Frente de tarima", (rack, v) => rack with { PalletFront = v });
-            PalletDepth = Length("Fondo de tarima", (rack, v) => rack with { PalletDepth = v }, "Lo que ocupa cada tarima a lo largo de la cama.");
-            PalletHeight = Length("Alto de tarima", (rack, v) => rack with { PalletHeight = v });
+            FrontCount = Linkable(PickTowerField.Count("Frentes", PickTowerRules.MaxFronts, field => Read(field, () => Edit(() => PutFrontCount(field.Whole))),
+                "Cuántos frentes tiene la torre a lo largo."), PickTowerLinkedProperties.Fronts);
+            FrontWidth = Length("Largo de larguero", PickTowerLinkedProperties.FrontWidth, (rack, v) => rack with { FrontWidth = v },
+                "El de todos los frentes; un frente puede llevar el suyo.");
+            PalletFront = Length("Frente de tarima", PickTowerLinkedProperties.PalletFront, (rack, v) => rack with { PalletFront = v });
+            PalletDepth = Length("Fondo de tarima", PickTowerLinkedProperties.PalletDepth, (rack, v) => rack with { PalletDepth = v },
+                "Lo que ocupa cada tarima a lo largo de la cama.");
+            PalletHeight = Length("Alto de tarima", PickTowerLinkedProperties.PalletHeight, (rack, v) => rack with { PalletHeight = v });
 
-            HeadersA = Whole("Cabeceras del lado A", (rack, n) => PickTowerEditing.WithStructure(rack, old => old with { HeadersA = n }));
-            HeadersB = Whole("Cabeceras del lado B", (rack, n) => PickTowerEditing.WithStructure(rack, old => old with { HeadersB = n }));
-            HeaderDepth = Length("Fondo de cabecera", PickTowerEditing.WithHeaderDepth, "El de todas las que bajan al piso. En «Avanzado» cada una puede llevar el suyo.");
-            SeparatorDepth = Length("Separador", PickTowerEditing.WithSeparatorDepth, "El de todos, menos los de arriba del túnel. En «Avanzado» cada uno puede llevar el suyo.");
-            Height = Length("Altura", (rack, v) => rack with { Height = v });
+            HeadersA = Whole("Cabeceras del lado A", PickTowerLinkedProperties.HeadersA, (rack, n) => PickTowerEditing.WithStructure(rack, old => old with { HeadersA = n }));
+            HeadersB = Whole("Cabeceras del lado B", PickTowerLinkedProperties.HeadersB, (rack, n) => PickTowerEditing.WithStructure(rack, old => old with { HeadersB = n }));
+            HeaderDepth = Length("Fondo de cabecera", PickTowerLinkedProperties.HeaderDepth, PickTowerEditing.WithHeaderDepth,
+                "El de todas las que bajan al piso. En «Avanzado» cada una puede llevar el suyo.");
+            SeparatorDepth = Length("Separador", PickTowerLinkedProperties.SeparatorDepth, PickTowerEditing.WithSeparatorDepth,
+                "El de todos, menos los de arriba del túnel. En «Avanzado» cada uno puede llevar el suyo.");
+            Height = Linkable(PickTowerField.Length("Altura de las cabeceras", field =>
+            {
+                if (field.HasProblem) Changed();
+                else Write(rack => PickTowerHeights.With(rack, field.Value));
+            }, "Vacía, la calculan los niveles; escrita, se queda fija.", isOptional: true), PickTowerLinkedProperties.Height);
 
-            TunnelWidth = Length("Ancho del túnel", PickTowerEditing.WithTunnelWidth, "De la última cabecera del lado A a la primera del lado B.");
-            TunnelClear = Length("Alto libre del túnel", (rack, v) => rack with { TunnelClear = v }, "El del túnel central y el de los transversales.");
-            TunnelBeam = Length("Alto de la viga", (rack, v) => rack with { TunnelBeam = v }, "Se le deja su lugar; la viga todavía no se dibuja.");
-            UpperHeaderDepth = Length("Fondo de cabecera arriba", PickTowerEditing.WithUpperHeaderDepth, "El de las dos cabeceras que van sobre el túnel.");
+            TunnelWidth = Length("Ancho del túnel", PickTowerLinkedProperties.TunnelWidth, PickTowerEditing.WithTunnelWidth,
+                "De la última cabecera del lado A a la primera del lado B.");
+            TunnelClear = Length("Alto libre del túnel", PickTowerLinkedProperties.TunnelClear, (rack, v) => rack with { TunnelClear = v },
+                "El del túnel central y el de los transversales.");
+            TunnelBeam = Length("Viga del túnel central", PickTowerLinkedProperties.TunnelBeam, (rack, v) => rack with { TunnelBeam = v },
+                "Su alto: las cabeceras de arriba del túnel se apoyan en ella. Se le deja su lugar; la viga todavía no se dibuja.");
+            CrossTunnelBeam = Length("Viga transversal", PickTowerLinkedProperties.CrossTunnelBeam, (rack, v) => rack with { CrossTunnelBeam = v },
+                "El alto de la viga de los túneles transversales: los postes de esos frentes se apoyan en ella. Todavía no se dibuja.");
+            UpperHeaderDepth = Length("Fondo de cabecera arriba", PickTowerLinkedProperties.UpperHeaderDepth, PickTowerEditing.WithUpperHeaderDepth,
+                "El de las dos cabeceras que van sobre el túnel.");
 
             Pallets = PickTowerField.Count("Tarimas de fondo", PickTowerRules.MaxPallets, field =>
             {
-                if (field.Value.HasValue) _draft = PickTowerEditing.WithPallets(_draft, _chosen, field.Whole);
-                if (field.Value.HasValue || field.HasProblem) Changed();
+                if (field.Value.HasValue) Write(rack => PickTowerEditing.WithPallets(rack, _chosen, field.Whole));
+                else if (field.HasProblem) Changed();
                 else Recompute(); // emptied: the number the cells have comes back, and nothing changed
             }, isOptional: true);
             Width = PickTowerField.Length("Largo de larguero del frente", field =>
             {
-                if (!field.HasProblem) _draft = PickTowerEditing.WithWidth(_draft, ChosenFronts, field.Value);
-                Changed();
+                if (field.HasProblem) Changed();
+                else Write(rack => PickTowerEditing.WithWidth(rack, ChosenFronts, field.Value));
             }, "Déjalo vacío para usar el de la torre.", isOptional: true);
 
-            Load(PickTowerExample.Create());
+            DrawingChange = new RackEditorDrawingChange(() => IsDirty, () => _request.HasValue, WriteTower, RaiseHead);
+            LoadExample();
         }
 
-        private PickTowerField Length(string name, Func<PickTowerRack, double, PickTowerRack> change, string tip = null) =>
-            PickTowerField.Length(name, field =>
-            {
-                if (field.Value.HasValue) _draft = change(_draft, field.Value.Value);
-                Changed();
-            }, tip);
+        private PickTowerField Length(string name, PropertyId property, Func<PickTowerRack, double, PickTowerRack> change, string tip = null) =>
+            Linkable(PickTowerField.Length(name, field => Read(field, () => Edit(rack => change(rack, field.Value.Value))), tip), property);
 
-        private PickTowerField Whole(string name, Func<PickTowerRack, int, PickTowerRack> change) =>
-            PickTowerField.Count(name, PickTowerRules.MaxHeaders, field =>
-            {
-                if (field.Value.HasValue) _draft = change(_draft, field.Whole);
-                Changed();
-            });
+        private PickTowerField Whole(string name, PropertyId property, Func<PickTowerRack, int, PickTowerRack> change) =>
+            Linkable(PickTowerField.Count(name, PickTowerRules.MaxHeaders, field => Read(field, () => Edit(rack => change(rack, field.Whole)))), property);
+
+        // A box was written: its number goes to the tower; one that cannot be read changes only what the page says.
+        private void Read(PickTowerField field, Func<string> change)
+        {
+            if (field.Value.HasValue) Write(change);
+            else Changed();
+        }
 
         // ------------------------------------------------------------------ the tower
 
         /// <summary>The tower the page describes; null while a box cannot be read.</summary>
-        public PickTowerRack Rack => _isReadable ? _draft : null;
+        public PickTowerRack Rack => _isReadable ? Draft : null;
 
         /// <summary>The row of headers and separators the page shows.</summary>
         internal PickTowerLayout Layout => _layout;
@@ -120,12 +138,12 @@ namespace RackCad.UI.VentanaRackCad
 
         public string NameText
         {
-            get => _draft.Name;
+            get => Draft.Name;
             set
             {
                 value = (value ?? string.Empty).Trim();
-                if (_draft.Name == value) return;
-                _draft = _draft with { Name = value };
+                if (Draft.Name == value) return;
+                _editor.Rename(value);
                 OnPropertyChanged();
                 Changed();
             }
@@ -134,7 +152,7 @@ namespace RackCad.UI.VentanaRackCad
         // The name the drawing gave the tower: it is not a change of the user.
         private void ShowName(string name)
         {
-            _draft = _draft with { Name = name ?? string.Empty };
+            _editor.Rename(name);
             OnPropertyChanged(nameof(NameText));
             Recompute();
         }
@@ -151,43 +169,23 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool DrawPallets
         {
-            get => _draft.DrawPallets;
+            get => Draft.DrawPallets;
             set
             {
-                if (_draft.DrawPallets != value) Write(_draft with { DrawPallets = value });
+                if (Draft.DrawPallets != value) Write(rack => rack with { DrawPallets = value });
             }
         }
 
         // The fronts taken away are kept: «34», then «3» by mistake, then «34» again gives the same tower.
-        private void WriteFrontCount(PickTowerField field)
+        private void PutFrontCount(int count)
         {
-            if (field.Value.HasValue)
-            {
-                var had = _draft.Fronts.Count;
-                if (field.Whole < had) _spare = _draft.Fronts.Skip(field.Whole).Concat(_spare).ToList();
-                _draft = PickTowerEditing.WithFrontCount(_draft, field.Whole, _spare);
-                if (field.Whole > had) _spare = _spare.Skip(field.Whole - had).ToList();
-            }
-
-            Changed();
+            var had = Draft.Fronts.Count;
+            if (count < had) _spare = Draft.Fronts.Skip(count).Concat(_spare).ToList();
+            _editor.Put(rack => PickTowerEditing.WithFrontCount(rack, count, _spare));
+            if (count > had) _spare = _spare.Skip(count - had).ToList();
         }
 
         // ------------------------------------------------------------------ the headers and the tunnels
-
-        public IReadOnlyList<PickTowerOption<FrameConstruction>> Constructions { get; } = new[]
-        {
-            new PickTowerOption<FrameConstruction>(FrameConstruction.StructuralBolted, "Estructural"),
-            new PickTowerOption<FrameConstruction>(FrameConstruction.Formed, "Formada"),
-        };
-
-        public PickTowerOption<FrameConstruction> Construction
-        {
-            get => Constructions.First(option => option.Value == _draft.Construction);
-            set
-            {
-                if (value != null && value.Value != _draft.Construction) Write(_draft with { Construction = value.Value });
-            }
-        }
 
         public PickTowerField HeadersA { get; }
 
@@ -201,10 +199,10 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool HasTunnel
         {
-            get => _draft.HasTunnel;
+            get => Draft.HasTunnel;
             set
             {
-                if (_draft.HasTunnel != value) Write(PickTowerEditing.WithTunnel(_draft, value));
+                if (Draft.HasTunnel != value) Write(rack => PickTowerEditing.WithTunnel(rack, value));
             }
         }
 
@@ -214,19 +212,27 @@ namespace RackCad.UI.VentanaRackCad
 
         public PickTowerField TunnelBeam { get; }
 
+        /// <summary>Lote 8 (D-68): the beam of the tunnels across is not the one of the central tunnel.</summary>
+        public PickTowerField CrossTunnelBeam { get; }
+
         public PickTowerField UpperHeaderDepth { get; }
 
         public ObservableCollection<PickTowerTunnelRow> Tunnels { get; } = new ObservableCollection<PickTowerTunnelRow>();
 
-        public void AddTunnel() => Write(PickTowerEditing.WithTunnelAcrossAdded(_draft));
+        public void AddTunnel() => Write(PickTowerEditing.WithTunnelAcrossAdded);
 
         public void RemoveTunnel(PickTowerTunnelRow row)
         {
             var index = row == null ? -1 : Tunnels.IndexOf(row);
             if (index < 0) return;
-            Tunnels.RemoveAt(index);
-            for (var i = index; i < Tunnels.Count; i++) Tunnels[i].Number(i);
-            Write(PickTowerEditing.WithTunnelAcrossRemoved(_draft, index));
+            Write(() =>
+            {
+                var refusal = Edit(rack => PickTowerEditing.WithTunnelAcrossRemoved(rack, index));
+                if (refusal != null) return refusal;
+                Tunnels.RemoveAt(index);
+                for (var i = index; i < Tunnels.Count; i++) Tunnels[i].Number(i);
+                return null;
+            });
         }
 
         // ------------------------------------------------------------------ the levels
@@ -237,36 +243,42 @@ namespace RackCad.UI.VentanaRackCad
 
         public void AddLevel()
         {
-            if (CanAddLevel) WriteLevels(PickTowerEditing.WithLevelAdded);
+            if (CanAddLevel) Write(() => Keeping(() => _editor.Change(WithTheFrontsTakenAway(PickTowerEditing.WithLevelAdded))));
         }
 
         public void RemoveLevel(PickTowerLevelRow row)
         {
             var index = row == null ? -1 : Levels.IndexOf(row);
             if (index < 0) return;
-            Levels.RemoveAt(index);
-            for (var i = index; i < Levels.Count; i++) Levels[i].Number(i + 1);
-            WriteLevels(rack => PickTowerEditing.WithLevelRemoved(rack, index + 1));
+            Write(() =>
+            {
+                var refusal = Keeping(() => _editor.RemoveLevel(index + 1, WithTheFrontsTakenAway(rack => PickTowerEditing.WithLevelRemoved(rack, index + 1))));
+                if (refusal != null) return refusal;
+                Levels.RemoveAt(index);
+                for (var i = index; i < Levels.Count; i++) Levels[i].Number(i + 1);
+                DropLevelLinks();
+                return null;
+            });
         }
 
         // The fronts taken away change with the tower, so they come back with the levels it has now and what each one carried.
-        private void WriteLevels(Func<PickTowerRack, PickTowerRack> change)
+        private Func<PickTowerRack, PickTowerRack> WithTheFrontsTakenAway(Func<PickTowerRack, PickTowerRack> change) => rack =>
         {
-            var count = _draft.Fronts.Count;
-            var whole = change(_draft with { Fronts = _draft.Fronts.Concat(_spare).ToList() });
+            var count = rack.Fronts.Count;
+            var whole = change(rack with { Fronts = rack.Fronts.Concat(_spare).ToList() });
             _spare = whole.Fronts.Skip(count).ToList();
-            Write(whole with { Fronts = whole.Fronts.Take(count).ToList() });
-        }
+            return whole with { Fronts = whole.Fronts.Take(count).ToList() };
+        };
 
         // ------------------------------------------------------------------ the matrix
 
         /// <summary>The matrix has other contents, another choice or another size.</summary>
         public event Action MatrixChanged;
 
-        public int MatrixFronts => _draft.Fronts.Count;
+        public int MatrixFronts => Draft.Fronts.Count;
 
         /// <summary>The floor and the levels over it.</summary>
-        public int MatrixLevels => _draft.LevelCount;
+        public int MatrixLevels => Draft.LevelCount;
 
         /// <summary>Which side the matrix shows and writes; what was chosen stays chosen, on that side.</summary>
         public PickTowerSideMode SideMode
@@ -362,7 +374,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The head of a column: the number of the front and what it is when it is not one with pallets.</summary>
         public string FrontHead(int front)
         {
-            var at = _draft.FrontAt(front);
+            var at = Draft.FrontAt(front);
             var number = front.ToString(CultureInfo.InvariantCulture);
             return at?.Use == PickTowerFrontUse.Aisle ? number + "\npasillo" : at?.Use == PickTowerFrontUse.Blank ? number + "\nblanco" : number;
         }
@@ -383,11 +395,11 @@ namespace RackCad.UI.VentanaRackCad
 
         private (string Text, PickTowerCellLook Look, string Name) CellOf(PickTowerCellKey key)
         {
-            var front = _draft.FrontAt(key.Front);
+            var front = Draft.FrontAt(key.Front);
             if (front.Use != PickTowerFrontUse.Loaded) return (string.Empty, PickTowerCellLook.Off, front.Use == PickTowerFrontUse.Aisle ? "pasillo" : "en blanco");
-            if (PickTowerLayout.IsTunnelCell(_draft, key.Front, key.Level, key.Side)) return ("túnel", PickTowerCellLook.Tunnel, "túnel transversal");
-            var pallets = PickTowerEditing.PalletsOf(_draft, key).ToString(CultureInfo.InvariantCulture);
-            switch (PickTowerEditing.LoadOf(_draft, key))
+            if (PickTowerLayout.IsTunnelCell(Draft, key.Front, key.Level, key.Side)) return ("túnel", PickTowerCellLook.Tunnel, "túnel transversal");
+            var pallets = PickTowerEditing.PalletsOf(Draft, key).ToString(CultureInfo.InvariantCulture);
+            switch (PickTowerEditing.LoadOf(Draft, key))
             {
                 case PickTowerLoad.PushBack: return ("PB " + pallets, PickTowerCellLook.PushBack, "Push Back, " + pallets + " de fondo");
                 case PickTowerLoad.Dynamic: return ("D " + pallets, PickTowerCellLook.Dynamic, "Dinámico, " + pallets + " de fondo");
@@ -423,9 +435,9 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 if (_loadNote.Length > 0) return _loadNote;
-                if (_chosen.All(key => _draft.FrontAt(key.Front).Use == PickTowerFrontUse.Aisle)) return "Es pasillo: sus cabeceras siguen y no lleva camas.";
-                if (_chosen.All(key => _draft.FrontAt(key.Front).Use == PickTowerFrontUse.Blank)) return "Está en blanco: no lleva camas.";
-                return _chosen.All(key => PickTowerLayout.IsTunnelCell(_draft, key.Front, key.Level, key.Side))
+                if (_chosen.All(key => Draft.FrontAt(key.Front).Use == PickTowerFrontUse.Aisle)) return "Es pasillo: sus cabeceras siguen y no lleva camas.";
+                if (_chosen.All(key => Draft.FrontAt(key.Front).Use == PickTowerFrontUse.Blank)) return "Está en blanco: no lleva camas.";
+                return _chosen.All(key => PickTowerLayout.IsTunnelCell(Draft, key.Front, key.Level, key.Side))
                     ? "Aquí pasa un túnel transversal: el piso queda libre." : string.Empty;
             }
         }
@@ -446,8 +458,8 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
-                var first = PickTowerEditing.LoadOf(_draft, _chosen[0]);
-                return _chosen.All(key => PickTowerEditing.LoadOf(_draft, key) == first) ? Loads.First(option => option.Value == first) : null;
+                var first = PickTowerEditing.LoadOf(Draft, _chosen[0]);
+                return _chosen.All(key => PickTowerEditing.LoadOf(Draft, key) == first) ? Loads.First(option => option.Value == first) : null;
             }
             set
             {
@@ -457,7 +469,7 @@ namespace RackCad.UI.VentanaRackCad
                     : value.Value == PickTowerLoad.Floor ? "«Picking a piso» solo va en el piso: los niveles de arriba quedaron como estaban."
                     : "La cama corrida va en los niveles de arriba: el piso quedó como estaba.";
                 Pallets.Show(null, force: true); // what was written there was about the load of before
-                Write(PickTowerEditing.WithLoad(_draft, _chosen, value.Value));
+                Write(() => Keeping(() => _editor.ChangeLoad(_chosen, value.Value)));
             }
         }
 
@@ -469,7 +481,7 @@ namespace RackCad.UI.VentanaRackCad
             new PickTowerOption<bool>(true, "B hacia A"),
         };
 
-        private IEnumerable<PickTowerThroughBed> ChosenThrough => _chosen.Select(key => _draft.FrontAt(key.Front).At(key.Level).Through).Where(bed => bed != null);
+        private IEnumerable<PickTowerThroughBed> ChosenThrough => _chosen.Select(key => Draft.FrontAt(key.Front).At(key.Level).Through).Where(bed => bed != null);
 
         /// <summary>The way of the beds that cross the tower; null when they differ or there is none.</summary>
         public PickTowerOption<bool> Direction
@@ -481,7 +493,7 @@ namespace RackCad.UI.VentanaRackCad
             }
             set
             {
-                if (value != null && !ReferenceEquals(value, Direction)) Write(PickTowerEditing.WithDirection(_draft, _chosen, value.Value));
+                if (value != null && !ReferenceEquals(value, Direction)) Write(rack => PickTowerEditing.WithDirection(rack, _chosen, value.Value));
             }
         }
 
@@ -499,12 +511,12 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
-                var uses = ChosenFronts.Select(front => _draft.FrontAt(front).Use).Distinct().ToList();
+                var uses = ChosenFronts.Select(front => Draft.FrontAt(front).Use).Distinct().ToList();
                 return uses.Count == 1 ? FrontUses.First(option => option.Value == uses[0]) : null;
             }
             set
             {
-                if (value != null && !ReferenceEquals(value, FrontUse)) Write(PickTowerEditing.WithUse(_draft, ChosenFronts, value.Value));
+                if (value != null && !ReferenceEquals(value, FrontUse)) Write(rack => PickTowerEditing.WithUse(rack, ChosenFronts, value.Value));
             }
         }
 
@@ -514,11 +526,15 @@ namespace RackCad.UI.VentanaRackCad
         // The boxes and the lists of what is chosen.
         private void ShowChosen(bool force)
         {
-            var pallets = _chosen.Where(key => PickTowerEditing.LoadOf(_draft, key) != PickTowerLoad.Nothing)
-                .Select(key => PickTowerEditing.PalletsOf(_draft, key)).Distinct().ToList();
-            Pallets.Show(pallets.Count == 1 ? pallets[0] : null, force);
+            var loaded = _chosen.Where(key => PickTowerEditing.LoadOf(Draft, key) != PickTowerLoad.Nothing).ToList();
+            var pallets = loaded.Select(key => PickTowerEditing.PalletsOf(Draft, key)).Distinct().ToList();
             Pallets.IsEnabled = pallets.Count > 0;
-            var widths = ChosenFronts.Select(front => _draft.FrontAt(front).Width).Distinct().ToList();
+            Pallets.ShowEmptyAs(null, varies: pallets.Count > 1);
+            LinkPallets(loaded);
+            Pallets.Show(pallets.Count == 1 ? pallets[0] : null, force);
+            var widths = ChosenFronts.Select(front => Draft.FrontAt(front).Width).Distinct().ToList();
+            Width.ShowEmptyAs(widths.Count == 1 ? Draft.FrontWidth : null, varies: widths.Count > 1);
+            LinkWidth();
             Width.Show(widths.Count == 1 ? widths[0] : null, force);
             foreach (var option in Loads) option.IsEnabled = _chosen.Any(key => PickTowerEditing.Goes(option.Value, key.Level));
             OnPropertyChanged(nameof(ChosenText));
@@ -551,16 +567,26 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Restablecer fondos».</summary>
         public void ResetDepths()
         {
-            Modules.Clear();
-            Write(_draft with { ModuleDepths = Array.Empty<PickTowerModuleDepth>() });
+            Write(() =>
+            {
+                var refusal = Edit(rack => rack with { ModuleDepths = Array.Empty<PickTowerModuleDepth>() });
+                if (refusal == null) Modules.Clear();
+                return refusal;
+            });
         }
 
         private void WriteModule(PickTowerModuleRow row)
         {
             // An emptied box shows the calculated depth again; when it was the calculated one, nothing changed.
-            var was = _draft.ModuleDepths;
-            if (!row.Depth.HasProblem) _draft = PickTowerEditing.WithModuleDepth(_draft, row.Index, row.Depth.Value, _bothSides);
-            if (row.Depth.HasProblem || !_draft.ModuleDepths.SequenceEqual(was)) Changed();
+            if (row.Depth.HasProblem)
+            {
+                Changed();
+                return;
+            }
+
+            var was = Draft.ModuleDepths;
+            if (Edit(rack => PickTowerEditing.WithModuleDepth(rack, row.Index, row.Depth.Value, _bothSides)) is { } refusal) Refused(refusal);
+            else if (!Draft.ModuleDepths.SequenceEqual(was)) Changed();
             else Recompute();
         }
 
@@ -632,9 +658,9 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var front = _chosen[0].Front;
                 var name = "Corte del frente " + front.ToString(CultureInfo.InvariantCulture);
-                if (_draft.FrontAt(front).Use == PickTowerFrontUse.Blank) return name + ": está en blanco y no tiene corte.";
+                if (Draft.FrontAt(front).Use == PickTowerFrontUse.Blank) return name + ": está en blanco y no tiene corte.";
                 if (!_isValid) return name + (_shown == null ? string.Empty : ", sin las tarimas que no caben") + ". " + TotalDepthText;
-                var same = PickTowerViews.CutsOf(_draft).FirstOrDefault(group => group.Contains(front));
+                var same = PickTowerViews.CutsOf(Draft).FirstOrDefault(group => group.Contains(front));
                 return name + (same != null && same.Count > 1 ? ", igual en " + Lower(PickTowerRules.FrontsText(same)) : string.Empty) + ". " + TotalDepthText;
             }
         }
@@ -719,7 +745,7 @@ namespace RackCad.UI.VentanaRackCad
             SetPreviewProblem(string.Empty);
             if (_shown != null)
             {
-                var options = PickTowerViews.KeysOf(_draft).Select(PickTowerViewOption.Of).ToArray();
+                var options = PickTowerViews.KeysOf(Draft).Select(PickTowerViewOption.Of).ToArray();
                 if (!options.SequenceEqual(_previewViews))
                 {
                     _previewViews = options;
@@ -776,7 +802,7 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 if (!_isValid) return string.Empty;
-                var fronts = PickTowerViews.CutsOf(_draft).Select(group => group[0]).ToList();
+                var fronts = PickTowerViews.CutsOf(Draft).Select(group => group[0]).ToList();
                 return fronts.Count == 1
                     ? "Todos los frentes tienen el mismo corte."
                     : "Se dibuja un corte por cada grupo de frentes iguales, " + fronts.Count.ToString(CultureInfo.InvariantCulture) + " en total: "
@@ -796,14 +822,15 @@ namespace RackCad.UI.VentanaRackCad
             field = value;
             OnPropertyChanged(name);
             OnPropertyChanged(nameof(IncludedViews));
-            RaiseInsert();
+            RaiseHead();
         }
 
         // ------------------------------------------------------------------ every change
 
-        private void Load(PickTowerRack rack)
+        private void Load(PickTowerRack rack, IReadOnlyDictionary<PropertyId, string> variables = null)
         {
-            _draft = rack;
+            _editor = new PickTowerDraftEditor(rack, variables);
+            ForgetLinks();
             _spare = Array.Empty<PickTowerFront>();
             Tunnels.Clear();
             Levels.Clear();
@@ -814,38 +841,65 @@ namespace RackCad.UI.VentanaRackCad
             _chosen.AddRange(KeysAt(front, Math.Min(1, rack.LevelCount - 1)));
             _loadNote = string.Empty;
             _catalog = null; // another tower reads the files of the catalog again
-            foreach (var (field, value) in Boxes()) field.Show(value, force: true);
+            foreach (var (field, value) in Boxes())
+            {
+                field.Take(null);
+                field.Show(value, force: true);
+            }
+
+            Pallets.Take(null);
+            Width.Take(null);
             Pallets.Show(null, force: true);
             Width.Show(null, force: true);
             _dirty = false; // Lote 5: what was loaded is what the page compares against
             OnPropertyChanged(nameof(NameText));
             Recompute();
-            RaiseEditing();
         }
 
-        private void Write(PickTowerRack rack)
+        // A change of the tower: null, or why it was not made and the tower stays as it was (Lote 8: a variable governs what it would move).
+        private string Edit(Action change) => Keeping(() => _editor.Run(change));
+
+        private string Edit(Func<PickTowerRack, PickTowerRack> change) => Keeping(() => _editor.Change(change));
+
+        // The fronts taken away go back with the tower when a change is refused.
+        private string Keeping(Func<string> change)
         {
-            _draft = rack;
-            Changed();
+            var spare = _spare;
+            var refusal = change();
+            if (refusal != null) _spare = spare;
+            return refusal;
+        }
+
+        private void Write(Func<PickTowerRack, PickTowerRack> change) => Write(() => Edit(change));
+
+        private void Write(Func<string> change)
+        {
+            if (change() is { } refusal) Refused(refusal);
+            else Changed();
+        }
+
+        // What was refused is said at the top of the page, and every box shows the tower again.
+        private void Refused(string refusal)
+        {
+            _loadNote = string.Empty;
+            Recompute();
+            SetStatus(refusal, failed: true);
+            _statusIsOfAChange = true;
         }
 
         // Lote 5: a change typed in the page: the tower of the page is no longer what was loaded, inserted or written.
         private void Changed()
         {
             _edits++;
-            if (!_dirty)
-            {
-                _dirty = true;
-                OnPropertyChanged(nameof(IsDirty));
-            }
-
+            _dirty = true;
+            if (_statusIsOfAChange) SetStatus(string.Empty, failed: false); // what was refused before this change
             Recompute();
         }
 
         // Every box of the tower with the number it shows. The width of the tunnel is the real one, with what «Avanzado» changed over it.
         private IEnumerable<(PickTowerField Field, double? Value)> Boxes()
         {
-            var rack = _draft;
+            var rack = Draft;
             yield return (FrontCount, rack.Fronts.Count);
             yield return (FrontWidth, rack.FrontWidth);
             yield return (PalletFront, rack.PalletFront);
@@ -855,20 +909,24 @@ namespace RackCad.UI.VentanaRackCad
             yield return (HeadersB, rack.HeadersB);
             yield return (HeaderDepth, rack.HeaderDepth);
             yield return (SeparatorDepth, rack.SeparatorDepth);
-            yield return (Height, rack.Height);
+            yield return (Height, rack.IsHeightCalculated ? null : rack.Height);
             yield return (TunnelWidth, rack.HasTunnel ? PickTowerLayout.Of(rack).TunnelWidth : rack.TunnelWidth);
             yield return (TunnelClear, rack.TunnelClear);
             yield return (TunnelBeam, rack.TunnelBeam);
+            yield return (CrossTunnelBeam, rack.CrossTunnelBeam);
             yield return (UpperHeaderDepth, rack.UpperHeaderDepth);
         }
 
         // Everything the page shows, again, from the tower.
         private void Recompute()
         {
-            _layout = PickTowerLayout.Of(_draft);
+            _layout = PickTowerLayout.Of(Draft);
+            TunnelWidth.IsEnabled = UpperHeaderDepth.IsEnabled = TunnelBeam.IsEnabled = Draft.HasTunnel;
+            CrossTunnelBeam.IsEnabled = Draft.CrossTunnels.Count > 0;
+            TunnelClear.IsEnabled = TunnelBeam.IsEnabled || CrossTunnelBeam.IsEnabled;
+            ShowHeight();
+            LinkFields();
             foreach (var (field, value) in Boxes()) field.Show(value);
-            TunnelWidth.IsEnabled = UpperHeaderDepth.IsEnabled = _draft.HasTunnel;
-            TunnelClear.IsEnabled = TunnelBeam.IsEnabled = _draft.HasTunnel || _draft.CrossTunnels.Count > 0;
             ShowTunnels();
             ShowLevels();
             ShowModules();
@@ -877,16 +935,16 @@ namespace RackCad.UI.VentanaRackCad
             var unreadable = Boxes().Select(box => box.Field).Concat(Tunnels.SelectMany(row => new[] { row.From, row.To })).Concat(Levels.Select(row => row.Elevation))
                 .Concat(Modules.Select(row => row.Depth)).Append(Pallets).Append(Width)
                 .Where(field => field.HasProblem && field.IsEnabled).Select(field => field.Name + ": " + field.Problem).ToList();
-            var issues = unreadable.Count > 0 ? Array.Empty<PickTowerIssue>() : PickTowerRules.Check(_draft);
+            var issues = unreadable.Count > 0 ? Array.Empty<PickTowerIssue>() : PickTowerRules.Check(Draft);
             _isReadable = unreadable.Count == 0;
             _errors = _isReadable ? issues.Where(issue => issue.IsError).Select(issue => issue.Text).ToArray() : unreadable.ToArray();
             _warnings = issues.Where(issue => !issue.IsError).Select(issue => issue.Text).ToArray();
             _isValid = _errors.Count == 0;
-            _shown = _isValid ? _draft : _isReadable ? PickTowerRules.WithoutWhatDoesNotFit(_draft) : null;
+            _shown = _isValid ? Draft : _isReadable ? PickTowerRules.WithoutWhatDoesNotFit(Draft) : null;
             foreach (var row in Levels)
                 row.ErrorText = string.Join(" ", issues.Where(issue => issue.IsError && issue.Level == row.Level).Select(issue => issue.Text));
 
-            var positions = _isReadable ? PickTowerPositions.Of(_draft) : Array.Empty<PickTowerPositions.Group>();
+            var positions = _isReadable ? PickTowerPositions.Of(Draft) : Array.Empty<PickTowerPositions.Group>();
             _countLines = positions.Select(group => PickTowerRules.LevelName(group.Level) + ", " + (group.What == PickTowerPositions.Through ? "de " : "lado ") + group.Side + ": "
                 + group.What + ", " + PickTowerNumbers.Count(group.Fronts) + (group.Fronts == 1 ? " frente × " : " frentes × ") + PickTowerNumbers.Count(group.Pallets)
                 + " = " + PickTowerNumbers.Count(group.Total) + ".").ToArray();
@@ -894,45 +952,60 @@ namespace RackCad.UI.VentanaRackCad
 
             foreach (var name in new[]
             {
-                nameof(Rack), nameof(IsValid), nameof(DrawPallets), nameof(Construction), nameof(HasTunnel), nameof(CanAddLevel), nameof(HasOwnDepths),
+                nameof(Rack), nameof(IsValid), nameof(DrawPallets), nameof(HasTunnel), nameof(CanAddLevel), nameof(HasOwnDepths),
                 nameof(TotalDepthText), nameof(Errors), nameof(HasErrors), nameof(HasNoPreview), nameof(Warnings), nameof(HasWarnings), nameof(CountLines), nameof(HasCount),
                 nameof(TotalText), nameof(CutsText),
             })
                 OnPropertyChanged(name);
             ShowPreviews();
             MatrixChanged?.Invoke();
-            RaiseInsert();
+            RaiseHead();
+            SayDropped();
+        }
+
+        // Where the height of the headers comes from (Lote 8): the levels, a template of fixed height, or who wrote it. An empty box shows the
+        // number it has.
+        private void ShowHeight()
+        {
+            var template = PickTowerHeights.FixedBy(Draft);
+            Height.IsEnabled = template == null;
+            Height.ShowEmptyAs(Draft.IsHeightCalculated ? Draft.Height : null);
+            Height.Note = template != null ? "La da la plantilla «" + template.Name + "»."
+                : Draft.IsHeightCalculated ? "La calculan los niveles; escribe una medida para fijarla."
+                : _editor.IsLinked(PickTowerLinkedProperties.Height) ? string.Empty
+                : "Fijada a mano. Los niveles piden " + PickTowerNumbers.Inches(PickTowerHeights.Calculated(Draft)) + ": bórrala para que la calculen.";
         }
 
         private void ShowTunnels()
         {
-            while (Tunnels.Count > _draft.CrossTunnels.Count) Tunnels.RemoveAt(Tunnels.Count - 1);
-            while (Tunnels.Count < _draft.CrossTunnels.Count) Tunnels.Add(new PickTowerTunnelRow(Tunnels.Count, WriteTunnel));
+            while (Tunnels.Count > Draft.CrossTunnels.Count) Tunnels.RemoveAt(Tunnels.Count - 1);
+            while (Tunnels.Count < Draft.CrossTunnels.Count) Tunnels.Add(new PickTowerTunnelRow(Tunnels.Count, WriteTunnel));
 
-            for (var i = 0; i < Tunnels.Count; i++) Tunnels[i].Show(_draft.CrossTunnels[i]);
+            for (var i = 0; i < Tunnels.Count; i++) Tunnels[i].Show(Draft.CrossTunnels[i]);
         }
 
         // Its two fronts are read one by one: the one that cannot be read stays as the tower has it, and the page says it.
         private void WriteTunnel(PickTowerTunnelRow row)
         {
-            var old = _draft.CrossTunnels[row.Index];
-            Write(PickTowerEditing.WithTunnelAcross(_draft, row.Index, new PickTowerCrossTunnel(row.Side.Value,
+            var old = Draft.CrossTunnels[row.Index];
+            Write(rack => PickTowerEditing.WithTunnelAcross(rack, row.Index, new PickTowerCrossTunnel(row.Side.Value,
                 row.From.Value.HasValue ? row.From.Whole : old.From, row.To.Value.HasValue ? row.To.Whole : old.To)));
         }
 
         private void ShowLevels()
         {
-            while (Levels.Count > _draft.Levels.Count) Levels.RemoveAt(Levels.Count - 1);
-            while (Levels.Count < _draft.Levels.Count) Levels.Add(new PickTowerLevelRow(Levels.Count + 1, WriteLevel));
+            while (Levels.Count > Draft.Levels.Count) Levels.RemoveAt(Levels.Count - 1);
+            while (Levels.Count < Draft.Levels.Count) Levels.Add(new PickTowerLevelRow(Levels.Count + 1, WriteLevel));
 
-            foreach (var row in Levels) row.Elevation.Show(_draft.Levels[row.Level - 1]);
+            foreach (var row in Levels)
+            {
+                LinkLevel(row);
+                row.Elevation.Show(Draft.Levels[row.Level - 1]);
+            }
         }
 
-        private void WriteLevel(PickTowerLevelRow row)
-        {
-            if (row.Elevation.Value is double elevation) _draft = PickTowerEditing.WithLevel(_draft, row.Level, elevation);
-            Changed();
-        }
+        private void WriteLevel(PickTowerLevelRow row) =>
+            Read(row.Elevation, () => Edit(rack => PickTowerEditing.WithLevel(rack, row.Level, row.Elevation.Value.Value)));
 
         private static string Lower(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text.Substring(1);
     }

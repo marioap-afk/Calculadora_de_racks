@@ -381,6 +381,7 @@ namespace RackCad.UI.VentanaRackCad
             UpdateAllSystem.Dynamic => "Dinámico",
             UpdateAllSystem.Cantilever => "Cantilever",
             UpdateAllSystem.Cabecera => "Cabecera",
+            UpdateAllSystem.PickTower => "Torre de picking",
             _ => "Cama",
         };
 
@@ -451,6 +452,7 @@ namespace RackCad.UI.VentanaRackCad
         private IEnumerable<UpdateAllEntry> AllUpdateAllEntries()
             => _dynamicDrafts.Keys.Concat(_selectiveDrafts.Keys).Concat(_pushBackDrafts.Keys).Concat(_cantileverDrafts.Keys)
                 .Concat(_camaDrafts.Keys).Concat(_cabeceraDrafts.Keys).Select(k => k.Session).Concat(_variablesPages.Keys)
+                .Concat(PickTower?.OpenedSession is { } tower ? new[] { tower } : Array.Empty<SessionId>())
                 .Distinct().SelectMany(EntriesOf);
 
         private bool IsStale(SessionId session, string rackId)
@@ -627,6 +629,21 @@ namespace RackCad.UI.VentanaRackCad
                     },
                     editor);
             }
+
+            // I-79 Lote 8: the tower of the drawing that is opened in its page.
+            if (PickTower?.OpenedSession == session)
+            {
+                var rack = PickTower.OpenedRackId;
+                var name = TowerName;
+                yield return new UpdateAllEntry(
+                    new UpdateAllCandidate(UpdateAllSystem.PickTower, rack, name, PickTower.IsDirty, PickTower.IsWriting, false,
+                        BlockedOf(session, rack, PickTower, PickTower.IsDirty, PickTower.CanUpdate, PickTower.UpdateReason), IsStale(session, rack)),
+                    id => PickTower.Rack is not { } tower ? null : new UpdateAllSent(
+                        new DoorRequest(id, true, session, rack, null, tower.Name, IsPickTower: true),
+                        new UpdateAllItem(UpdateAllSystem.PickTower, rack, name, PickTower: new PickTowerUpdateRequest(id, session, rack, tower)),
+                        PickTower),
+                    PickTower);
+            }
         }
 
         // ------------------------------------------------------------------ every draft as after its own «Actualizar»
@@ -642,6 +659,7 @@ namespace RackCad.UI.VentanaRackCad
                 case CantileverEditorViewModel cantilever: cantilever.BeginWriting(); break;
                 case CabeceraEditorViewModel cabecera: cabecera.SetWriting(true); break;
                 case CamaEditorViewModel cama: cama.BeginWriting(); break;
+                case PickTowerPageViewModel tower: tower.RequestWaiting(item.Request.Id, PickTowerOperation.Update); break; // I-79 Lote 8
             }
         }
 
@@ -665,6 +683,7 @@ namespace RackCad.UI.VentanaRackCad
                 case VariablesPageViewModel page: page.WriteTaken(); break;
                 case SelectiveEditorViewModel selective: selective.WriteTaken(); break;
                 case DynamicEditorViewModel dynamic: dynamic.WriteTaken(); break;
+                case PickTowerPageViewModel tower: tower.InsertTaken(item.Request.Id); break; // I-79 Lote 8
                 default:
                     if (item.Request.IsPushBack) PushBackWriteTaken(item.Request);
                     else if (item.Request.IsCantilever) CantileverWriteTaken(item.Request);
@@ -694,7 +713,8 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            if (item.Request.IsCama) StopCamaWrite(item.Request, text);
+            if (item.Request.IsPickTower) PickTower.InsertStopped(text, error); // I-79 Lote 8
+            else if (item.Request.IsCama) StopCamaWrite(item.Request, text);
             else if (item.Request.IsCantilever) StopCantileverWrite(item.Request, text);
             else if (item.Request.IsPushBack) StopPushBackWrite(item.Request, text);
             else if (item.Request.IsSelective && _selectiveDrafts.TryGetValue((item.Request.Session, item.Request.RackId), out var selective))
@@ -725,7 +745,12 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var written = result.Written ?? new RackDesignWritten(request.Id, request.RackId, result.IsWritten, UpdateAllText.Sentence(result.Cause));
-            if (request.IsCabecera) CabeceraWritten(request, written);
+            if (request.IsPickTower) // I-79 Lote 8
+            {
+                PickTower.UpdateAnswered(new PickTowerUpdated(request.Id, request.RackId, written.Written, written.Message, written.Name));
+                if (written.Written) RackTemplateWritten(request.Session, PickTower.WrittenTemplate);
+            }
+            else if (request.IsCabecera) CabeceraWritten(request, written);
             else if (request.IsCama) CamaWritten(request, written);
             else if (request.IsCantilever) CantileverWritten(request, written);
             else if (request.IsPushBack) PushBackWritten(request, written);
