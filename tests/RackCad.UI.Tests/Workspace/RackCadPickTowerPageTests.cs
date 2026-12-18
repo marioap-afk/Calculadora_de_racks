@@ -313,6 +313,33 @@ namespace RackCad.UI.Tests
             Assert.Equal(292, page.Rack!.TunnelWidth);
         }
 
+        // The size of the tunnel is changed before the beds that go over it: the structure is seen meanwhile, and nothing can be inserted.
+        [Fact]
+        public void ABedThatDoesNotFitLeavesThePreviewAndStopsTheInsertion()
+        {
+            var page = new Rig().Page;
+            var whole = page.SectionView!.Plan.Flatten().Instances;
+            page.PreviewView = page.PreviewViews.Single(o => o.Key.Equals(new PickTowerViewKey(PickTowerViewKind.Section, 10)));
+            int Of(HeaderBlockRole role) => page.SectionView!.Plan.Flatten().Instances.Count(piece => piece.Role == role);
+
+            page.TunnelWidth.Text = "140";
+            Assert.Equal((3, false, false, false), (page.Errors.Count, page.CanInsert, page.HasNoPreview, page.HasPreviewProblem));
+            Assert.Equal("Corte del frente 1, sin las tarimas que no caben. Fondo total: 540\" (13.72 m).", page.SectionCaption);
+            Assert.Equal((0, 10), (Of(HeaderBlockRole.Rail), Of(HeaderBlockRole.Pallet))); // the pallets of the floor stay
+            Assert.True(Of(HeaderBlockRole.Post) > 0);
+            Assert.Equal((10, 10), (page.PreviewView.Key.Number, page.OtherView!.Key.Number)); // and the choice too
+
+            page.TunnelWidth.Text = "292";
+            Assert.Equal((true, whole.Count), (page.CanInsert, page.SectionView!.Plan.Flatten().Instances.Count));
+            Assert.StartsWith("Corte del frente 1, igual en frentes", page.SectionCaption);
+
+            // What is wrong is the tower: nothing is shown.
+            page.TunnelClear.Text = "300";
+            Assert.Equal((true, false), (page.HasNoPreview, page.CanInsert));
+            Assert.Null(page.SectionView);
+            Assert.Equal("Corte del frente 1. Fondo total: 692\" (17.58 m).", page.SectionCaption);
+        }
+
         [Fact]
         public void ARuleBrokenInALevelIsSaidUnderItsRowAndStopsTheInsertion()
         {
@@ -1001,6 +1028,11 @@ namespace RackCad.UI.Tests
                     Assert.InRange(bounds.Right, -cut.MinX + 692 - 8, -cut.MinX + 692 + 3);
                     Assert.True(bounds.Bottom <= cut.MaxY + 1, token + ": " + bounds.Bottom + " > " + cut.MaxY);
                 }
+
+                // A front wider than half the tower: a rear stop seen end-on is never as long as its beam.
+                var wide = PickTowerViews.Build(new PickTowerPlans(rack with { FrontWidth = 400 }, SharedCatalog()), new PickTowerViewKey(PickTowerViewKind.Section, 1));
+                PreviewDraws(PickTowerPreviewPainter.Paint(canvas, wide, SharedCatalog(), Token), wide);
+                Assert.InRange(BoundsOf(canvas, "ShellStatusWarningBrush").Right, 0, -wide.MinX + 692 + 3);
 
                 // The plan: the fronts go from left to right, and its title is over it.
                 var plan = ViewOf(new PickTowerViewKey(PickTowerViewKind.LevelPlan, 2));

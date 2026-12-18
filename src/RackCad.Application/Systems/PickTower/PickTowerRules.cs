@@ -43,7 +43,33 @@ namespace RackCad.Application.Systems.PickTower
 
         private const double Tolerance = 1e-6;
 
-        public static IReadOnlyList<PickTowerIssue> Check(PickTowerRack rack)
+        public static IReadOnlyList<PickTowerIssue> Check(PickTowerRack rack) => Check(rack, new List<Refused>());
+
+        /// <summary>
+        /// The tower without the loads its rules refuse, to show the rest of it while they are corrected: a narrower tunnel is seen with its headers
+        /// and the beds that still fit. Null when what is wrong is not a load. Never what is inserted: that takes a tower with no errors.
+        /// </summary>
+        public static PickTowerRack WithoutWhatDoesNotFit(PickTowerRack rack)
+        {
+            var refused = new List<Refused>();
+            var errors = Check(rack, refused).Count(issue => issue.IsError);
+            if (errors == 0) return rack;
+            if (refused.Count == 0) return null;
+
+            var fronts = rack.Fronts.Select((front, i) =>
+            {
+                var cells = front.Cells?.ToArray() ?? Array.Empty<PickTowerCell>();
+                foreach (var load in refused.Where(load => load.Front == i + 1))
+                    cells[load.Level] = load.Side.HasValue ? cells[load.Level].With(load.Side.Value, PickTowerBed.Empty) : PickTowerCell.Empty;
+                return front with { Cells = cells };
+            }).ToArray();
+            return rack with { Fronts = fronts };
+        }
+
+        /// <summary>A load the rules refuse: that of a side of a cell, or all of the cell.</summary>
+        private readonly record struct Refused(int Front, int Level, PickTowerSide? Side);
+
+        private static IReadOnlyList<PickTowerIssue> Check(PickTowerRack rack, List<Refused> refused)
         {
             var issues = new List<PickTowerIssue>();
             if (rack == null)
@@ -60,7 +86,7 @@ namespace RackCad.Application.Systems.PickTower
             CheckLevels(rack, issues);
             CheckFronts(rack, issues);
             CheckTunnels(rack, issues);
-            if (!issues.Any(i => i.IsError)) CheckCells(rack, layout, issues);
+            if (!issues.Any(i => i.IsError)) CheckCells(rack, layout, issues, refused);
             return issues;
         }
 
@@ -179,11 +205,12 @@ namespace RackCad.Application.Systems.PickTower
             if (narrow.Count > 0) issues.Add(Warning(FrontsText(narrow) + ": la tarima (" + PickTowerNumbers.Inches(rack.PalletFront) + " de frente) no cabe en el ancho."));
         }
 
-        private static void CheckCells(PickTowerRack rack, PickTowerLayout layout, List<PickTowerIssue> issues)
+        private static void CheckCells(PickTowerRack rack, PickTowerLayout layout, List<PickTowerIssue> issues, List<Refused> refused)
         {
             var found = new List<(int Level, string Text, bool IsError, List<int> Fronts)>();
-            void Add(int level, int front, string text, bool isError = true)
+            void Add(int level, int front, string text, bool isError = true, PickTowerSide? side = null)
             {
+                if (isError) refused.Add(new Refused(front, level, side));
                 var at = found.FindIndex(f => f.Level == level && f.Text == text);
                 if (at < 0) found.Add((level, text, isError, new List<int> { front }));
                 else found[at].Fronts.Add(front);
@@ -218,7 +245,7 @@ namespace RackCad.Application.Systems.PickTower
                         if (text != null)
                         {
                             faults = true;
-                            Add(level, front, "lado " + side + ": " + text);
+                            Add(level, front, "lado " + side + ": " + text, side: side);
                         }
                         else
                         {

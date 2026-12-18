@@ -2,8 +2,8 @@
 
 - **Candidato:** `@@CANDIDATO@@` (rama `feature/i79-l07-la-torre-por-frente`).
 - **Qué se prueba:** la torre de picking **frente por frente**, armada con las cabeceras, separadores, largueros y camas de RackCad; sus túneles; el
-  **«Avanzado»**, con el fondo de cada cabecera y de cada separador; y guardarla, reabrirla y actualizarla. Son diez casos.
-- **Quién:** el Owner, en AutoCAD 2025, en una sola sesión, con un solo DLL y en un dibujo nuevo (salvo OV-10, en una copia de un dibujo tuyo).
+  **«Avanzado»**, con el fondo de cada cabecera y de cada separador; y guardarla, reabrirla y actualizarla. Son once casos.
+- **Quién:** el Owner, en AutoCAD 2025, en una sola sesión, con un solo DLL y en un dibujo nuevo (salvo OV-11, en una copia de un dibujo tuyo).
 - **Orden:** haz los casos en este orden.
 - **Si algo falla:** anota el caso y el texto exacto, y sigue con el siguiente.
 - **Este Lote reemplaza a los Lotes 1 a 6.** Sus guías ya no hacen falta: la página, el dibujo y el BOM son otros. Una torre insertada con un DLL
@@ -80,7 +80,8 @@ Debe verse:
 - en el 1, las dos celdas dicen «D 4» y las demás no cambian;
 - en el 2, todo el renglón dice «→ 18» (los pasillos quedan vacíos);
 - en el 3, la columna 5 queda vacía y dice «pasillo»;
-- en el 4, un texto en rojo dice que las tarimas no caben y cuánto hay, y «Insertar» se apaga hasta que la corriges.
+- en el 4, un texto en rojo dice que las tarimas no caben y cuánto hay; el corte se queda sin esa cama, lo dice en su título, e «Insertar» se
+  apaga hasta que la corriges.
 
 Está mal si: cambia una celda que no elegiste, o la cuenta de abajo no sigue a la matriz.
 
@@ -90,13 +91,25 @@ Está mal si: cambia una celda que no elegiste, o la cuenta de abajo no sigue a 
 3. En el primer túnel transversal cambia «Lado B» por «Lado A». Elige «Lado A» y luego «Lado B» arriba de la matriz.
 
 Debe verse:
-- en el 1, con 140 arriba del túnel solo quedan dos separadores de 70 con un poste en medio; con 292 vuelven las dos cabeceras de 48;
-- en el 2, los dos lados quedan unidos por un separador y no hay túnel;
+- en el 1, con 140 arriba del túnel solo quedan dos separadores de 70 con un poste en medio. Las camas de 9 y de 18 tarimas ya no caben: el corte
+  se queda sin ellas, su título dice «sin las tarimas que no caben», los textos en rojo dicen cuáles y por cuánto, e «Insertar» se apaga. Con 292
+  vuelven las dos cabeceras de 48 y todas las camas;
+- en el 2, los dos lados quedan unidos por un separador y no hay túnel, con los mismos avisos en rojo;
 - en el 3, los frentes 9 a 13 liberan el piso del lado A, y el del lado B vuelve a tener lo que tenía.
 
-Está mal si: lo que estaba escrito en el piso se pierde al mover un túnel.
+Está mal si: el corte desaparece, o lo que estaba escrito en el piso se pierde al mover un túnel.
 
-### OV-07. Reabrir y actualizar
+### OV-07. La altura de los niveles
+1. «Volver al ejemplo». En el «Nivel 3» escribe 310 y `Tab`. Regresa a 260.
+2. En el «Nivel 2» escribe 140 y `Tab`. Regresa a 180.
+
+Debe verse:
+- en el 1, en rojo: la cama del nivel 3 sube hasta 335.23" en la parte alta y las cabeceras llegan a 324"; «Insertar» se apaga;
+- en el 2, un aviso (no un error): sobre el nivel 1 quedan 40" en la parte más justa y la tarima mide 48" de alto; «Insertar» sigue encendido.
+
+Está mal si: con 310 se puede insertar.
+
+### OV-08. Reabrir y actualizar
 1. «Volver al ejemplo». En la lista de la ventana elige «Torre 1» › «Editar aquí».
 2. En «Avanzado», escribe 48 en «Cabecera 1» y `Tab`. Quita el «Nivel 3» con su «Quitar».
 3. «Actualizar en el dibujo». Luego `U`.
@@ -108,7 +121,7 @@ Debe verse:
 
 Está mal si: una vista se mueve, queda como estaba, o aparece otra torre.
 
-### OV-08. La torre formada
+### OV-09. La torre formada
 1. En la página, «Volver al ejemplo» (si la pide, primero «Dejar de editarla»). En «Tipo» elige «Formada» y borra el «Nombre».
 2. «Insertar en el dibujo…» lejos de la primera.
 
@@ -116,8 +129,8 @@ Debe verse: la misma torre con los postes y la celosía de la cabecera formada, 
 
 Está mal si: queda alguna pieza de la estructural, o falta la celosía.
 
-### OV-09. El BOM
-1. En la ventana, página «BOM». Despliega «Torre 1» (como la dejó el `U` del OV-07).
+### OV-10. El BOM
+1. En la ventana, página «BOM». Despliega «Torre 1» (como la dejó el `U` del OV-08).
 
 Debe verse:
 - cabeceras: **186** de 324" de alto y 40" de fondo, **70** de 216.4" y 48" (las de arriba del túnel) y **24** de 216.4" y 40" (las de arriba de los
@@ -131,7 +144,7 @@ todos los sistemas lo heredan.
 
 Está mal si: una cantidad no es esa, o aparece una pieza de la viga del túnel.
 
-### OV-10. Tus dibujos de siempre no cambian
+### OV-11. Tus dibujos de siempre no cambian
 1. Abre una **copia** de un dibujo tuyo que tenga racks de RackCad. Nunca el original.
 2. Mira la lista y la página «BOM». Edita un rack de los de siempre y actualízalo. Si la copia tiene plantillas, usa en una «Actualizar» los racks
    que la llevan.

@@ -90,4 +90,28 @@ corte para todos los frentes. La decisión de fondo está en [ADR-0076](../adr/0
 
 ## 5. Resultado
 
-En curso.
+**READY FOR OWNER VALIDATION.** La Owner Validation y la integración en main son del Owner.
+
+- **Candidato:** `@@CANDIDATO@@`, el código tras la revisión independiente, con `main` (`a2be103d0`) mezclado.
+- **DLL Debug:** `D:\i79-l07-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, con SHA-256 `@@SHA@@`. Está en un worktree
+  separado, detached en el Candidato. Ya trae lo de `main`; no trae la rama de mezzanines modulados.
+- **Guía:** [I-79-L07-ov-guide.md](../automation/evidence/I-79-L07-ov-guide.md), once casos: diez en un dibujo nuevo y uno en una copia de un
+  dibujo del Owner. Reemplaza las guías de los Lotes 1 a 6.
+- **Decisiones:** D-53 a D-65 ([decisiones](../automation/decisions/I-79.md) §11) y D-66 (lo que encontró la revisión), aceptadas por delegación.
+  [ADR-0076](../adr/0076-la-torre-de-picking-por-frente.md).
+
+| Prueba | Resultado |
+|---|---|
+| Core de la torre (`PickTower`), en local | 72 correctas |
+| Página de la torre (`RackCadPickTowerPageTests`), en local | 49 correctas |
+| CI del Candidato (ejecución @@CI@@) | Correcta en los 4 trabajos: @@CICORE@@; @@CIUI@@ |
+| Dibujo real: AutoCAD en modo consola, con la biblioteca de bloques de verdad y el código del Plugin del Candidato | Correcto. Insertar la torre estructural tardó @@T1@@ y la formada @@T2@@, trece vistas cada una, sin ningún bloque faltante; reabrir da la misma torre; cambiar el fondo de una cabecera y de un separador, quitar un nivel y actualizar tardó @@T3@@ (12 vistas redibujadas y 1 borrada) |
+| Sensibilidad | @@SENS@@ |
+| Revisión independiente | Sin daño a dibujos: 3 mayores y 8 menores, todos corregidos y con su prueba (D-66) |
+
+**Lo que el proceso corto omite:** la suite Core completa corrió en la CI, no en esta computadora, que comparten tres sesiones; las pruebas que
+abren ventanas también corren solo en la CI; y hubo una sola revisión, cuyas correcciones no se volvieron a revisar aparte (las cubren sus
+pruebas, la CI y el dibujo real).
+
+**Sin prueba de humo en la pantalla.** El dibujo se comprobó en AutoCAD sin ventana. La página se comprobó con sus pruebas y con su modelo, paso por
+paso, en los casos 3 a 7 de la guía. La Owner Validation es la primera vez que alguien usa la página nueva dentro de AutoCAD.

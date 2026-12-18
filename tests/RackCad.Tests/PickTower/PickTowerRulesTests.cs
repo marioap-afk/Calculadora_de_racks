@@ -65,6 +65,10 @@ namespace RackCad.Tests
             // 9 × 38 = 342: the post at 346 is the first one past them.
             var high = layout.ReachOf(1, 1, PickTowerSide.A, PickTowerTestKit.PushBack(9));
             Assert.Equal((8, 346.0, 342.0, true), (high.Modules, high.Length, high.Needed, high.Fits));
+            // The post at 297 is 7" short for 8 (304"). A post is short when the pallets pass it by more than 2": five of 40.4" take 202", of 40.5" 202.5".
+            Assert.Equal(346, layout.ReachOf(1, 1, PickTowerSide.A, PickTowerTestKit.PushBack(8)).Length);
+            Assert.Equal(new[] { 200.0, 249 }, new[] { 40.4, 40.5 }.Select(depth =>
+                PickTowerLayout.Of(rack with { PalletDepth = depth }).ReachOf(1, 1, PickTowerSide.A, PickTowerTestKit.PushBack(5)).Length).ToArray());
             // Never less than a header and what follows it, even for one pallet.
             Assert.Equal(2, layout.ReachOf(1, 1, PickTowerSide.A, PickTowerTestKit.PushBack(1)).Modules);
 
@@ -197,6 +201,40 @@ namespace RackCad.Tests
             // Two levels up with an empty one between them, and the two sides, which are never one over the other.
             Assert.Equal(new[] { "Frente 1, nivel 2, sobre el piso quedan 40\" en la parte más justa y la tarima mide 48\" de alto." }, Warnings(One(flat, new[] { 20.0, 40 }, floor, PickTowerCell.Empty, push)));
             Assert.Empty(PickTowerRules.Check(One(flat, new[] { 20.0 }, floor, new PickTowerCell(PickTowerBed.Empty, PickTowerTestKit.PushBack(3), null))));
+        }
+
+        // While a load is corrected the page shows the rest of the tower: only what the rules refuse is left out, and what is left passes them.
+        [Fact]
+        public void WhatDoesNotFitIsLeftOutOfWhatIsShown()
+        {
+            PickTowerRack Shown(PickTowerRack rack)
+            {
+                Assert.NotEmpty(Errors(rack));
+                var shown = PickTowerRules.WithoutWhatDoesNotFit(rack);
+                Assert.Empty(Errors(shown));
+                Assert.Equal(rack with { Fronts = shown.Fronts }, shown);
+                return shown;
+            }
+
+            var example = Example();
+            Assert.Same(example, PickTowerRules.WithoutWhatDoesNotFit(example));
+
+            // One side of a cell: the other one and the rest of the levels stay.
+            var one = Shown(PickTowerEditing.WithPallets(Example(), new[] { Key(4, 1) }, 40));
+            Assert.Equal(new PickTowerCell(PickTowerBed.Empty, PickTowerTestKit.PushBack(9), null), one.FrontAt(4).At(1));
+            Assert.Equal(Example().Fronts.Where((_, i) => i != 3), one.Fronts.Where((_, i) => i != 3));
+
+            // The two sides that meet, and a level over the headers: the whole cell. An aisle carries nothing, so what it has written stays.
+            Assert.Equal(PickTowerCell.Empty, Shown(PickTowerEditing.WithPallets(Example(), new[] { Key(4, 1) }, 10)).FrontAt(4).At(1));
+            Assert.All(Shown(Example() with { Levels = new[] { 100.0, 180, 310 } }).Fronts, front => Assert.Equal((front.Use == PickTowerFrontUse.Loaded, false), (front.At(3).IsEmpty, front.At(2).IsEmpty)));
+
+            // A narrower tunnel, or none: the beds of nine and of eighteen do not fit any more, the pallets of the floor do.
+            foreach (var rack in new[] { Example() with { TunnelWidth = 140 }, Example() with { HasTunnel = false } })
+                Assert.Equal((true, true, true, false), (Shown(rack).FrontAt(1).At(1).IsEmpty, Shown(rack).FrontAt(1).At(2).IsEmpty, Shown(rack).FrontAt(1).At(3).IsEmpty, Shown(rack).FrontAt(1).At(0).IsEmpty));
+
+            // Nothing to show when it is the tower itself that is wrong.
+            foreach (var rack in new[] { Example() with { Height = 0 }, Example() with { Levels = new[] { 100.0, 90, 260 } }, Example() with { Fronts = Array.Empty<PickTowerFront>() }, null })
+                Assert.Null(PickTowerRules.WithoutWhatDoesNotFit(rack));
         }
 
         [Fact]

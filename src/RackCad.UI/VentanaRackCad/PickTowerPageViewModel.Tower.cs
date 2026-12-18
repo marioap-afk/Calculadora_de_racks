@@ -21,6 +21,9 @@ namespace RackCad.UI.VentanaRackCad
         private readonly Func<RackCatalog> _catalogLoader;
 
         private PickTowerRack _draft;
+
+        // What the previews show: the tower, or the tower without the loads that do not fit; null when neither can be drawn.
+        private PickTowerRack _shown;
         private PickTowerLayout _layout;
         private IReadOnlyList<PickTowerFront> _spare = Array.Empty<PickTowerFront>();
 
@@ -605,7 +608,10 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the previews
 
-        /// <summary>The cut of the front of the first cell chosen; null when the tower has errors or that front is blank.</summary>
+        /// <summary>
+        /// The cut of the front of the first cell chosen; null when that front is blank, or when something other than a load is wrong. The loads that
+        /// do not fit are left out of it, and its caption says so.
+        /// </summary>
         public PickTowerView SectionView
         {
             get
@@ -627,7 +633,8 @@ namespace RackCad.UI.VentanaRackCad
                 var front = _chosen[0].Front;
                 var name = "Corte del frente " + front.ToString(CultureInfo.InvariantCulture);
                 if (_draft.FrontAt(front).Use == PickTowerFrontUse.Blank) return name + ": está en blanco y no tiene corte.";
-                var same = _isValid ? PickTowerViews.CutsOf(_draft).FirstOrDefault(group => group.Contains(front)) : null;
+                if (!_isValid) return name + (_shown == null ? string.Empty : ", sin las tarimas que no caben") + ". " + TotalDepthText;
+                var same = PickTowerViews.CutsOf(_draft).FirstOrDefault(group => group.Contains(front));
                 return name + (same != null && same.Count > 1 ? ", igual en " + Lower(PickTowerRules.FrontsText(same)) : string.Empty) + ". " + TotalDepthText;
             }
         }
@@ -663,6 +670,9 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
+        /// <summary>Whether there is nothing to show until the errors are corrected.</summary>
+        public bool HasNoPreview => _shown == null;
+
         /// <summary>Why a tower with no errors has no preview: the catalog or an engine failed.</summary>
         public string PreviewProblem => _previewProblem;
 
@@ -673,10 +683,10 @@ namespace RackCad.UI.VentanaRackCad
 
         private PickTowerView BuildView(PickTowerViewKey key)
         {
-            if (!_isValid || !PickTowerViews.Has(_draft, key)) return null;
+            if (_shown == null || !PickTowerViews.Has(_shown, key)) return null;
             try
             {
-                _plans ??= new PickTowerPlans(_draft, PreviewCatalog);
+                _plans ??= new PickTowerPlans(_shown, PreviewCatalog);
                 return PickTowerViews.Build(_plans, key);
             }
             catch (Exception ex)
@@ -707,7 +717,7 @@ namespace RackCad.UI.VentanaRackCad
             _plans = null;
             _otherBuilt = false;
             SetPreviewProblem(string.Empty);
-            if (_isValid)
+            if (_shown != null)
             {
                 var options = PickTowerViews.KeysOf(_draft).Select(PickTowerViewOption.Of).ToArray();
                 if (!options.SequenceEqual(_previewViews))
@@ -872,6 +882,7 @@ namespace RackCad.UI.VentanaRackCad
             _errors = _isReadable ? issues.Where(issue => issue.IsError).Select(issue => issue.Text).ToArray() : unreadable.ToArray();
             _warnings = issues.Where(issue => !issue.IsError).Select(issue => issue.Text).ToArray();
             _isValid = _errors.Count == 0;
+            _shown = _isValid ? _draft : _isReadable ? PickTowerRules.WithoutWhatDoesNotFit(_draft) : null;
             foreach (var row in Levels)
                 row.ErrorText = string.Join(" ", issues.Where(issue => issue.IsError && issue.Level == row.Level).Select(issue => issue.Text));
 
@@ -884,7 +895,7 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var name in new[]
             {
                 nameof(Rack), nameof(IsValid), nameof(DrawPallets), nameof(Construction), nameof(HasTunnel), nameof(CanAddLevel), nameof(HasOwnDepths),
-                nameof(TotalDepthText), nameof(Errors), nameof(HasErrors), nameof(Warnings), nameof(HasWarnings), nameof(CountLines), nameof(HasCount),
+                nameof(TotalDepthText), nameof(Errors), nameof(HasErrors), nameof(HasNoPreview), nameof(Warnings), nameof(HasWarnings), nameof(CountLines), nameof(HasCount),
                 nameof(TotalText), nameof(CutsText),
             })
                 OnPropertyChanged(name);

@@ -321,7 +321,7 @@
                 </Viewbox>
             </Border>
             <TextBlock x:Name="TowerNoPreviewText" Style="{StaticResource UtText}" Text="Sin vista previa mientras la torre tenga errores."
-                       Visibility="{Binding HasErrors, Converter={StaticResource UtFlagToVisibility}}" />
+                       Visibility="{Binding HasNoPreview, Converter={StaticResource UtFlagToVisibility}}" />
             <TextBlock x:Name="TowerPreviewProblem" Text="{Binding PreviewProblem}" Style="{StaticResource UtError}" />
 
             <!-- «Avanzado»: each header and separator, one by one. -->
