@@ -87,4 +87,29 @@ Lote 4 ([ADR-0073](../adr/0073-la-torre-de-picking-como-rack-guardado.md)); este
 
 ## 5. Resultado
 
-Pendiente.
+**READY FOR OWNER VALIDATION.** La Owner Validation y la integración en main son del Owner.
+
+- **Candidato:** `8ee9dcec74bb4eee0500253424c588a42ed22f9d`, el código tras la revisión independiente y la prueba de sensibilidad.
+- **DLL Debug:** `D:\i79-l05-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, con SHA-256
+  `73BF8FDAFAC8C330799C0CEED564C9A9C0D2A51872283D660CD740B8C98253F6`. Está en un worktree separado, detached en el Candidato, y ya trae los Lotes 1 a 4. No trae la rama de mezzanines.
+- **Guía:** [I-79-L05-ov-guide.md](../automation/evidence/I-79-L05-ov-guide.md), nueve casos: ocho en un dibujo nuevo y uno en una copia de un
+  dibujo del Owner.
+- **Decisiones:** D-37 a D-43 ([decisiones](../automation/decisions/I-79.md) §9) y D-44 (lo que encontró la revisión), aceptadas por delegación
+  con la orden nocturna del Owner.
+
+| Prueba | Resultado |
+|---|---|
+| Core de la torre (`PickTower`) | 176 correctas: las 160 del Lote 4, ajustadas, y 12 de `PickTowerEditTests` con las fuentes nuevas de `PickTowerPluginSourceTests` |
+| Página de la torre (`RackCadPickTowerPageTests`), en local | 44 correctas: las 26 de antes y 18 nuevas (12 del código y 6 de la revisión) |
+| Core completa (`Category!=Legacy`) sobre el Candidato, en local | 22992 correctas, 0 fallos, 403 omitidas |
+| CI del Candidato (ejecución 50288577300) | Correcta en los 4 trabajos |
+| Sensibilidad | 15 de 15 errores puestos a propósito detectados: la comparación de vistas, el nombre en blanco, la vista que queda, el nivel de una planta, el repintado del «U», la envoltura anterior, la lectura abandonada, y en la página las lecturas, inserciones y cambios mientras AutoCAD responde |
+| Revisión independiente | Sin daño a dibujos: 1 mayor (el «U» no repintaba la torre de antes), 4 menores y detalles; todos corregidos (D-44) |
+
+**Lo que queda del Lote 4** (D-35): los títulos de una copia de RACKDUPLICAR se corrigen al pulsar «Actualizar» en la copia (D-38). El BOM
+sigue tomando el diseño de la primera vista; abrir o actualizar una torre cuyas vistas no dicen lo mismo se rechaza con su aviso.
+
+**Fuera de este lote** (D-41): «Actualizar todo», las marcas de cambio, la pestaña «Propiedades», la biblioteca y el veto al cerrar.
+
+**Sin prueba de humo en AutoCAD.** La pantalla se comparte con otras dos sesiones y no hay un kit para reabrir la torre sin la pantalla. La
+Owner Validation es la primera vez que «Editar aquí» y «Actualizar en el dibujo» se ven en AutoCAD.
