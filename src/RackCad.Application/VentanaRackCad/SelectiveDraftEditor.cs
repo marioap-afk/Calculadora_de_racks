@@ -954,8 +954,23 @@ namespace RackCad.Application.VentanaRackCad
             var chosen = (cells ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList();
             var governed = GovernedBeamSides(chosen);
             if (governed > 0) return SelectiveDraftEdit.Refuse(BeamSidesLinkedText(governed));
-            return WriteCells(chosen, null, cell => cell.BeamSides = sides);
+            // N1 of a front with no «Larguero a piso» has no larguero: its pallet is on the floor, so it keeps both sides (it shows none and could
+            // not be set back on its own). Only cells that carry a larguero are written.
+            return WriteCells(chosen, null, cell => cell.BeamSides = sides, HasLarguero);
         }
+
+        /// <summary>I-78: why the sides of a larguero were not written: every cell chosen is N1 on the floor, with no larguero.</summary>
+        public const string NoLargueroText = "Esa celda no lleva larguero: su tarima va en el piso. No se aplicó nada.";
+
+        /// <summary>
+        /// I-78: that cell holds pallets: N1 on the floor always does, a cell with a larguero only with it on both sides
+        /// (<see cref="SelectiveBeamSidesFacts.CarriesLoad"/>, the rule the drawing and the BOM use).
+        /// </summary>
+        public bool HoldsPallets(int fondo, int front, int level)
+            => !HasLarguero(new SelectiveCellAddress(fondo, front, level)) || (Cell(fondo, front, level)?.BeamSides ?? SelectiveBeamSides.Both).CarriesLoad();
+
+        // I-78: the cell at that address carries a larguero (every level but N1 of a front with no «Larguero a piso»).
+        private bool HasLarguero(SelectiveCellAddress at) => at.LevelIndex > 0 || Front(at.FondoIndex, at.FrontIndex)?.FloorBeam == true;
 
         /// <summary>I-78: how many cells of those positions, in the fondos of the scope, have the sides of their larguero governed by a variable.</summary>
         public int GovernedBeamSides(IEnumerable<SelectiveMatrixPosition> cells)
@@ -1908,7 +1923,9 @@ namespace RackCad.Application.VentanaRackCad
 
         // The cells of the scope reached by the write authority of I-43 (the positions projected on every target fondo), checked first and
         // then written, so a refused write writes nothing.
-        private SelectiveDraftEdit WriteCells(IEnumerable<SelectiveMatrixPosition> positions, Func<SelectiveEditorCell, string> check, Action<SelectiveEditorCell> write)
+        // include (I-78): which of the targets the write is about; the others are left out without a word (a floor cell, for the sides of the larguero).
+        private SelectiveDraftEdit WriteCells(IEnumerable<SelectiveMatrixPosition> positions, Func<SelectiveEditorCell, string> check, Action<SelectiveEditorCell> write,
+            Func<SelectiveCellAddress, bool> include = null)
         {
             AimAtScope();
             var plan = SelectiveTargetResolver.Resolve(
@@ -1919,7 +1936,9 @@ namespace RackCad.Application.VentanaRackCad
                 (positions ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList());
             // I-76: what a frente or level template gives is left out, and said (SelectiveDraftEdit.Templated).
             var templated = TemplatedCells();
-            var existing = plan.Targets.Where(target => _state.CellAt(target) != null).ToList();
+            var present = plan.Targets.Where(target => _state.CellAt(target) != null).ToList();
+            var existing = present.Where(target => include == null || include(target)).ToList();
+            if (present.Count > 0 && existing.Count == 0) return SelectiveDraftEdit.Refuse(NoLargueroText);
             var cells = existing.Where(target => !templated.Contains(target)).Select(_state.CellAt).ToList();
             if (existing.Count > 0 && cells.Count == 0) return SelectiveDraftEdit.Refuse(TemplatedCellsText);
             if (check != null)

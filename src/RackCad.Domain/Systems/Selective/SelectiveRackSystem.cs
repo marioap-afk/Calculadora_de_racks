@@ -185,7 +185,7 @@ namespace RackCad.Domain.Systems.Selective
         /// I-78: the level carries load — a pallet, a parrilla and a tope need a larguero on each side. The one rule the frontal, the lateral,
         /// the BOM and the places of pallet (I-77) read: a level with one larguero is a floor beam, never a place to store.
         /// </summary>
-        public bool CarriesLoad => BeamSides == SelectiveBeamSides.Both;
+        public bool CarriesLoad => BeamSides.CarriesLoad();
 
         /// <summary>Beam peralte (block parameter) at this level.</summary>
         public double BeamPeralte { get; set; }

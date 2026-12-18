@@ -427,18 +427,20 @@ namespace RackCad.Application.Systems.Selective
                     }
 
                     var bay = bays[i];
-                    var level = bay.Levels[0]; // in plan the levels collapse onto one line — one front + one back per bay
+                    // I-75: the back line is the level's back larguero (the front one unless the cell names its own).
+                    // I-78: each line is the first level that carries a larguero on that side; a side no level carries has no line. A bay
+                    // whose levels all have both sides draws what it always drew (its first level on each line).
+                    var front = FirstWith(bay, l => l.HasFrontBeam);
+                    var back = FirstWith(bay, l => l.HasBackBeam);
+                    // In plan the levels collapse onto one line — one front + one back per bay. The level whose block decides whether the bay
+                    // is drawn is the first level with a line (level 0 when its larguero is on both sides, as always).
+                    var level = front ?? back ?? bay.Levels[0];
                     var block = catalog?.Blocks.FindBlock(level.BeamId, PlantaView)?.BlockName;
                     if (string.IsNullOrWhiteSpace(block))
                     {
                         continue;
                     }
 
-                    // I-75: the back line is the level's back larguero (the front one unless the cell names its own).
-                    // I-78: each line is the first level that carries a larguero on that side; a side no level carries has no line. A bay
-                    // whose levels all have both sides draws what it always drew (its first level on each line).
-                    var front = FirstWith(bay, l => l.HasFrontBeam);
-                    var back = FirstWith(bay, l => l.HasBackBeam);
                     var frontId = front?.BeamId ?? level.BeamId;
                     var frontBlock = string.Equals(frontId, level.BeamId, StringComparison.OrdinalIgnoreCase)
                         ? block

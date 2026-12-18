@@ -498,5 +498,87 @@ namespace RackCad.Tests
             Assert.Equal(SelectiveDraftEditor.BeamSidesLinkedText(1), draft.SetBeamSides(cells, SelectiveBeamSides.Back).Error);
             Assert.Equal(SelectiveBeamSides.Both, draft.Cell(0, 1, 1).BeamSides); // nothing was applied
         }
+
+        // ------------------------------------------------------------------ the independent review
+
+        private static SelectiveDraftEditor EditorWithTopeAndParrilla(RackCatalog catalog)
+        {
+            var editor = SelectiveDraftEditor.CreateNew(catalog);
+            var safety = editor.CopySafety().ToList();
+            var tope = RackCadSafetyEdit.SetVariant(safety, catalog, SelectiveSafetyDefaults.TopeType, TestCatalogIds.Safety.Stops.Beam, RackCadSafetySystem.Selective, editor.FrontCount(0) + 1);
+            tope.TopeFrontal = true;
+            RackCadSafetyEdit.SetVariant(safety, catalog, SelectiveSafetyDefaults.ParrillaType, TestCatalogIds.Safety.Decks.Generic, RackCadSafetySystem.Selective, editor.FrontCount(0) + 1);
+            editor.ReplaceSafety(safety);
+            Assert.True(editor.Recompose(), editor.LastError);
+            return editor;
+        }
+
+        [Fact]
+        public void Review_TheMatrixShowsNoTopeNorParrillaOnALevelWithOneSide()
+        {
+            // The marks say what the rack carries there: a level with the larguero on one side carries neither, as the BOM counts.
+            var editor = EditorWithTopeAndParrilla(Catalog);
+            var cell = new SelectiveMatrixPosition(0, 1);
+            Assert.True(SelectiveSafetyView.IsCell(editor, cell.FrontIndex, cell.LevelIndex));
+            var before = SelectiveSafetyView.Marks(editor);
+            Assert.Equal((SelectiveSafetyMark.On, SelectiveSafetyMark.On), (before.Tope(0, 1), before.Parrilla(0, 1)));
+            var state = before.StateOf(0, 0, 1);
+
+            Assert.False(editor.SetBeamSides(new[] { cell }, SelectiveBeamSides.Front).Refused);
+            Assert.True(editor.Recompose(), editor.LastError);
+            var after = SelectiveSafetyView.Marks(editor);
+            Assert.Equal((SelectiveSafetyMark.None, SelectiveSafetyMark.None), (after.Tope(0, 1), after.Parrilla(0, 1)));
+            Assert.Equal(state, after.StateOf(0, 0, 1)); // the boxes are kept: «Modificada» compares them as always
+
+            Assert.False(editor.SetBeamSides(new[] { cell }, SelectiveBeamSides.Both).Refused);
+            Assert.True(editor.Recompose(), editor.LastError);
+            Assert.Equal((SelectiveSafetyMark.On, SelectiveSafetyMark.On), (SelectiveSafetyView.Marks(editor).Tope(0, 1), SelectiveSafetyView.Marks(editor).Parrilla(0, 1)));
+        }
+
+        [Fact]
+        public void Review_TheSidesAreNotWrittenOnN1OnTheFloor_AndItsSidesDoNotStopATemplate()
+        {
+            var editor = SelectiveDraftEditor.CreateNew(Catalog);
+            Assert.False(editor.Front(0, 0).FloorBeam);
+            var floor = new SelectiveMatrixPosition(0, 0);
+            var n2 = new SelectiveMatrixPosition(0, 1);
+
+            Assert.Equal(SelectiveDraftEditor.NoLargueroText, editor.SetBeamSides(new[] { floor }, SelectiveBeamSides.Front).Error);
+            var mixed = editor.SetBeamSides(new[] { floor, n2 }, SelectiveBeamSides.Front);
+            Assert.False(mixed.Refused, mixed.Error);
+            Assert.Equal((SelectiveBeamSides.Both, SelectiveBeamSides.Front), (editor.Cell(0, 0, 0).BeamSides, editor.Cell(0, 0, 1).BeamSides));
+
+            // A floor cell that kept one side from before (its front lost «Larguero a piso» later) does not count for a template.
+            var bay = new SelectiveBayDesign { FloorBeam = false };
+            bay.Levels.Add(new SelectiveCell { BeamSides = SelectiveBeamSides.Front });
+            bay.Levels.Add(new SelectiveCell());
+            Assert.False(SelectiveSystemTemplates.HasOneSide(bay));
+            Assert.False(SelectiveSystemTemplates.HasOneSide(bay, 0));
+            bay.FloorBeam = true;
+            Assert.True(SelectiveSystemTemplates.HasOneSide(bay));
+            Assert.False(SelectiveSystemTemplates.HasOneSide(bay, 1));
+        }
+
+        [Fact]
+        public void Review_APalletPositionOfTheWindowIsWhatTheBomCounts()
+        {
+            var editor = SelectiveDraftEditor.CreateNew(Catalog);
+            Assert.True(editor.HoldsPallets(0, 0, 0)); // N1 on the floor
+            Assert.True(editor.HoldsPallets(0, 0, 1));
+            Assert.False(editor.SetBeamSides(new[] { new SelectiveMatrixPosition(0, 1) }, SelectiveBeamSides.Back).Refused);
+            Assert.False(editor.HoldsPallets(0, 0, 1));
+            Assert.True(SelectiveBeamSides.Both.CarriesLoad());
+            Assert.False(SelectiveBeamSides.Front.CarriesLoad());
+            Assert.False(SelectiveBeamSides.Back.CarriesLoad());
+        }
+
+        [Fact]
+        public void Review_TheMirrorDoesNotSwapABackLargueroTheCatalogueRefuses()
+        {
+            // A back larguero the cell does not draw (here, one the catalogue does not have) stays behind: the front one still governs.
+            var cell = new SelectiveCell { BeamId = Front, BackBeamId = "NO-EN-EL-CATALOGO", BeamPeralte = 4.0, BeamSides = SelectiveBeamSides.Front };
+            SelectiveBeamSidesRules.Mirror(cell, Catalog);
+            Assert.Equal((Front, "NO-EN-EL-CATALOGO", SelectiveBeamSides.Back), (cell.BeamId, cell.BackBeamId, cell.BeamSides));
+        }
     }
 }

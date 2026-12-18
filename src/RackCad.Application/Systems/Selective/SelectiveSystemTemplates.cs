@@ -132,9 +132,10 @@ namespace RackCad.Application.Systems.Selective
                && first.ClearOverride == second.ClearOverride
                && first.BeamSides == second.BeamSides; // I-78: a level with the larguero on one side is not what a template gives
 
-        /// <summary>I-78: some level of <paramref name="levels"/> has the larguero on one side only, which a template does not keep yet.</summary>
-        public static bool HasOneSide(IEnumerable<SelectiveCell> levels)
-            => (levels ?? Enumerable.Empty<SelectiveCell>()).Any(level => level != null && level.BeamSides != SelectiveBeamSides.Both);
+        /// <summary>I-78: some level of <paramref name="bay"/> (or that <paramref name="level"/>) has the larguero on one side only, which a template does not keep yet.</summary>
+        public static bool HasOneSide(SelectiveBayDesign bay, int? level = null)
+            => bay?.Levels != null && bay.Levels.Where((cell, index) => (level == null || index == level) && (index > 0 || bay.FloorBeam))
+                   .Any(cell => cell != null && cell.BeamSides != SelectiveBeamSides.Both); // N1 on the floor has no larguero: its sides do not count
 
         /// <summary>Two versions of a template give the same (its name is not of the version), the parrilla and the tope included.</summary>
         public static bool SameVersion(DrawingSystemTemplate first, DrawingSystemTemplate second)

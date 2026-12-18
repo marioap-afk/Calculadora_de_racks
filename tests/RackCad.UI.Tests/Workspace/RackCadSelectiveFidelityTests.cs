@@ -575,11 +575,17 @@ namespace RackCad.UI.Tests
             Assert.Contains("larguero solo adelante", Cell(0, 1).AccessibleText);
             Assert.DoesNotContain("solo", Cell(0, 2).Detail);
 
-            vm.ClickCell(0, 1, control: false, shift: false);
+            vm.SelectLevel(1); // the whole level again: one cell alone would give back both sides only there
             Choice(vm.BeamFields, "cBeamSides").SelectedValue = "Both";
             Assert.DoesNotContain(vm.Draft.Design.Bays.SelectMany(b => b.Levels), c => c.BeamSides != SelectiveBeamSides.Both);
             vm.ClickCell(1, 0, control: false, shift: false); // the floor: no larguero, so no sides either
             Assert.False(Choice(vm.BeamFields, "cBeamSides").IsEnabled);
+
+            // The floor and N2 at once (revisión independiente, hallazgo 2): only N2 has a larguero, so only N2 takes them, and the list shows them.
+            vm.ClickCell(1, 1, control: true, shift: false);
+            Choice(vm.BeamFields, "cBeamSides").SelectedValue = "Back";
+            Assert.Equal("Back", Choice(vm.BeamFields, "cBeamSides").SelectedValue);
+            Assert.Equal((SelectiveBeamSides.Both, SelectiveBeamSides.Back), (vm.Draft.Design.Bays[1].Levels[0].BeamSides, vm.Draft.Design.Bays[1].Levels[1].BeamSides));
         }
 
         // ------------------------------------------------------------------ the automatic values beside the manual ones

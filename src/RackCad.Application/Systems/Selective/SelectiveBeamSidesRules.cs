@@ -1,4 +1,5 @@
 using System;
+using RackCad.Application.Catalogs;
 using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Selective
@@ -32,14 +33,16 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>
         /// Mirrors <paramref name="cell"/> front to back in place: its sides, and its two largueros when the back one differs (I-75), so what was
         /// on the front posts goes to the back ones. The two share troquel, length, peralte and ménsula (<see cref="SelectiveBackBeam"/>), so the
-        /// stack does not move. Nothing else of the cell changes.
+        /// stack does not move. Nothing else of the cell changes. A back larguero of its own that the cell does not draw (one the
+        /// <paramref name="catalog"/> refuses with the front one, <see cref="SelectiveBackBeam.Effective"/>) is not swapped: the front one
+        /// still governs, as it did. Without a catalog nothing can be checked and its own one is swapped.
         /// </summary>
-        public static void Mirror(SelectiveCell cell)
+        public static void Mirror(SelectiveCell cell, RackCatalog catalog = null)
         {
             if (cell == null) return;
             cell.BeamSides = Mirrored(cell.BeamSides);
             var back = SelectiveBackBeam.Own(cell.BackBeamId, cell.BeamId);
-            if (back == null) return;
+            if (back == null || SelectiveBackBeam.Refusal(catalog, back, cell.BeamId, cell.BeamPeralte) != null) return;
             cell.BackBeamId = cell.BeamId;
             cell.BeamId = back;
         }

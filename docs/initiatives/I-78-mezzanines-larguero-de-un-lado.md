@@ -20,13 +20,13 @@ coordination_strategy: rama propia desde main (bc4b0e80); I-74-L24 trabaja en pa
 context_packs: [ui-editors]
 consumes: [I-75 (larguero trasero), I-76 (plantillas de frente y de nivel), I-74-L07 y L23 (listas con variable)]
 extends: [Selectivo de entrepiso (I-75)]
-introduces: ["Lados del larguero por celda", "ADR-0070"]
+introduces: ["Lados del larguero por celda", "ADR-0071"]
 discovery_ref: docs/initiatives/I-78-mezzanines-larguero-de-un-lado.md §3
 freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
 ov_assignment_ref: docs/initiatives/I-78-mezzanines-larguero-de-un-lado.md §7
-decision_refs: [docs/automation/decisions/I-78.md, docs/adr/0070-larguero-de-un-solo-lado-por-celda.md]
+decision_refs: [docs/automation/decisions/I-78.md, docs/adr/0071-larguero-de-un-solo-lado-por-celda.md]
 evidence_ref: docs/initiatives/I-78-mezzanines-larguero-de-un-lado.md §8
 automation_state_path:
 requires_ci: true
@@ -61,7 +61,7 @@ Dos partes, por orden del Owner (2026-12-17):
 
 ## 3. Cómo funciona
 
-[ADR-0070](../adr/0070-larguero-de-un-solo-lado-por-celda.md). En la ventana RackCad, grupo «Larguero» de la celda: lista «Lados del larguero»
+[ADR-0071](../adr/0071-larguero-de-un-solo-lado-por-celda.md). En la ventana RackCad, grupo «Larguero» de la celda: lista «Lados del larguero»
 con «Los dos lados», «Solo adelante», «Solo atrás» y «Variable…». Seleccionar una fila de la matriz (un nivel) y elegir aplica a todo el nivel.
 La matriz marca la celda con « · solo ad.» o « · solo at.».
 

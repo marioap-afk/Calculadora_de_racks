@@ -2629,7 +2629,7 @@ Cada lote anotó los suyos en el §4 de sus decisiones (`docs/automation/decisio
 
 - Selectivo de varios niveles, con plantillas de frente y de nivel (I-76), variables (I-74), BOM calculado (I-77) y BOM en Excel (I-68).
 - El larguero de piso distinto por lado y los postes de barandal (I-75), y el larguero de un solo lado por celda (I-78,
-  [ADR-0070](adr/0070-larguero-de-un-solo-lado-por-celda.md)).
+  [ADR-0071](adr/0071-larguero-de-un-solo-lado-por-celda.md)).
 
 ### Lo que falta, en el orden propuesto
 

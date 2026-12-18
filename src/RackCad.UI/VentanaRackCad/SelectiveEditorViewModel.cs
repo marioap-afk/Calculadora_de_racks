@@ -2954,7 +2954,8 @@ namespace RackCad.UI.VentanaRackCad
         // holds no pallet, parrilla or tope; a whole level is one row of the matrix, chosen at once.
         private SelectiveChoiceItem BeamSidesChoice(string key, IReadOnlyList<SelectiveMatrixPosition> cells, bool onFloor, DynamicFieldItem variable)
         {
-            var sides = _editor.ReadCells(cells, c => c.BeamSides.ToString(), StringComparer.Ordinal);
+            // N1 on the floor has no larguero, so the list neither writes nor reads it (SetBeamSides leaves it out too).
+            var sides = _editor.ReadCells(cells.Where(p => !HasNoLarguero(p.FrontIndex, p.LevelIndex)).ToList(), c => c.BeamSides.ToString(), StringComparer.Ordinal);
             var options = SelectiveBeamSidesOptions.Options.Select(o => new SelectiveChoiceOption(o.Text, o.Label)).ToList();
             var known = sides.HasValue ? options.FirstOrDefault(o => string.Equals(o.Value, sides.Value, StringComparison.Ordinal))?.Value : null;
             var governed = variable == null && _editor.GovernedBeamSides(cells) > 0;
@@ -3232,7 +3233,8 @@ namespace RackCad.UI.VentanaRackCad
                 for (var k = 0; k < _editor.FondoCount; k++)
                     for (var f = 0; f < _editor.FrontCount(k); f++)
                         for (var l = 0; l < _editor.LevelCount(k, f); l++)
-                            positions += Math.Max(1, _editor.Cell(k, f, l)?.PalletCount ?? 1);
+                            if (_editor.HoldsPallets(k, f, l)) // I-78: a level with the larguero on one side holds none, as in the BOM
+                                positions += Math.Max(1, _editor.Cell(k, f, l)?.PalletCount ?? 1);
                 items.Add(new SelectiveCalcItem("Posiciones de tarima", positions.ToString(CultureInfo.InvariantCulture),
                     "Celdas × tarimas por nivel" + (several ? ", en todos los fondos." : ".")));
                 if (several)

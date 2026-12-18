@@ -1,4 +1,4 @@
-# ADR-0070: El larguero de una celda del Selectivo puede ir de un solo lado
+# ADR-0071: El larguero de una celda del Selectivo puede ir de un solo lado
 
 - **Estado:** aceptado (decisión de detalle de la sesión, por la decisión 14 del Lote 15 de I-74; el Owner puede corregirla)
 - **Fecha:** 2026-12-17

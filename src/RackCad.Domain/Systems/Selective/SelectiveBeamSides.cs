@@ -17,4 +17,14 @@ namespace RackCad.Domain.Systems.Selective
         /// <summary>Only the back larguero (the one on the back posts of the fondo).</summary>
         Back = 2,
     }
+
+    /// <summary>I-78: the one rule of what the sides of a larguero mean for the load, shared by the drawing, the BOM and the window.</summary>
+    public static class SelectiveBeamSidesFacts
+    {
+        /// <summary>
+        /// A level carries load (pallets, parrilla, tope) only with the larguero on both sides; with one side it is the edge of a deck, not a
+        /// level of pallets.
+        /// </summary>
+        public static bool CarriesLoad(this SelectiveBeamSides sides) => sides == SelectiveBeamSides.Both;
+    }
 }

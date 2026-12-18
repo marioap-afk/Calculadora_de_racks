@@ -160,7 +160,7 @@ namespace RackCad.Application.VentanaRackCad
                 return SelectiveDraftEdit.Refuse("Ese frente ya usa la plantilla «" + used.Name + "».");
 
             // I-78: a template does not keep the sides of the larguero yet; made with a level of one side, using it would put both back.
-            if (places.Any(p => SelectiveSystemTemplates.HasOneSide(_state.DesignBayAt(p.Fondo, p.Front)?.Levels))) return SelectiveDraftEdit.Refuse(OneSideTemplateText);
+            if (places.Any(p => SelectiveSystemTemplates.HasOneSide(_state.DesignBayAt(p.Fondo, p.Front)))) return SelectiveDraftEdit.Refuse(OneSideTemplateText);
 
             var made = FrenteFrom(places[0].Fondo, places[0].Front, id, name);
             var others = places.Skip(1).Select(p => FrenteFrom(p.Fondo, p.Front, id, name)).ToList();
@@ -191,7 +191,7 @@ namespace RackCad.Application.VentanaRackCad
             if (places.Select(p => SystemTemplateGiving(p.Fondo, p.Front, p.Level)).FirstOrDefault(t => t != null) is DrawingSystemTemplate used)
                 return SelectiveDraftEdit.Refuse("Esa celda ya la da la plantilla «" + used.Name + "».");
 
-            if (places.Any(p => SelectiveSystemTemplates.HasOneSide(new[] { _state.DesignBayAt(p.Fondo, p.Front)?.Levels[p.Level] }))) // I-78, as the frente
+            if (places.Any(p => SelectiveSystemTemplates.HasOneSide(_state.DesignBayAt(p.Fondo, p.Front), p.Level))) // I-78, as the frente
                 return SelectiveDraftEdit.Refuse(OneSideTemplateText);
 
             var made = NivelFrom(places[0].Fondo, places[0].Front, places[0].Level, id, name);
