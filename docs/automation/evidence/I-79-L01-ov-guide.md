@@ -70,7 +70,8 @@ Está mal si: el aviso apaga el botón, las 3 posiciones se pierden, o «Volver 
 ### OV-05. Insertar el esquema
 1. «Insertar en el dibujo…». AutoCAD pide el punto en la línea de órdenes: haz clic en el dibujo.
 2. `ZOOM` › `E`. Mira el esquema.
-3. Escribe `U`.
+3. Escribe `U` hasta que el esquema desaparezca. AutoCAD guarda el `ZOOM` como un paso más, así que el primer `U` puede solo regresar la vista;
+   el siguiente deshace la inserción.
 
 Debe verse: en el 1 la página dice «AutoCAD insertó la torre como el bloque «RACKCAD_TORRE_Torre_1». Es un esquema suelto, sin datos de rack: no
 sale en la lista de la ventana ni se reabre. Un «U» lo deshace.» En el 2 se ve la vista lateral:
@@ -80,7 +81,7 @@ sale en la lista de la ventana ni se reabre. Un «U» lo deshace.» En el 2 se v
 - arriba, el título: «Torre 1: corte esquemático · 900 posiciones (45 por frente × 20 frentes)»;
 - en medio del túnel, «Túnel de picking» y su alto libre.
 
-Los textos, las flechas y las cotas están en la capa `RACKCAD_ANOTACIONES`; lo demás, en la capa del bloque. En el 3 el esquema desaparece entero.
+Los textos, las flechas y las cotas están en la capa `RACKCAD_ANOTACIONES`; lo demás, en la capa del bloque. En el 3, el `U` que deshace la inserción quita el esquema entero de una vez.
 Está mal si: algo queda fuera de su sitio (una tarima fuera de su bloque, un texto encima de otro), o «U» deja restos.
 
 ### OV-06. Cancelar el punto
