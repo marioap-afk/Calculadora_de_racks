@@ -6,10 +6,11 @@
 > herramienta ([ADR-0001](adr/0001-ramas-por-iniciativa.md)). El plan de iniciativas vive en
 > [ROADMAP.md](ROADMAP.md); la migración inicial ya se ejecutó (nota en la sección 9).
 
-> **Estado de transición.** Las secciones 1–10 describen Workflow V1, que sigue siendo el proceso
-> efectivo. La sección 11 materializa Workflow V2, pero no entra en vigor hasta que exista
-> `WORKFLOW_V2_EFFECTIVE_SHA` según §11.2. I-56 y los reclamos formales existentes de I-49, I-52 e
-> I-55 siguen gobernados por V1. La presencia del texto V2 no inicia la pausa de activación.
+> **Vigencia.** Workflow V2 (sección 11) está efectivo desde el 2026-09-17:
+> `WORKFLOW_V2_EFFECTIVE_SHA` = `8a021fb67c16dfccd6afc18448ea7e6a71a32364` (§11.2), registrado en el tag
+> `integration/I-56`. La clasificación de cada unidad sale de §11.3; un reclamo nuevo, sin pausa activa,
+> es V2 (T4). Las secciones 1–10 describen Workflow V1. I-56 y los reclamos formales anteriores de I-49,
+> I-52, I-55 e I-57 siguen gobernados por V1. La pausa de activación terminó (§11.7).
 
 ## 1. Estrategia de ramas
 
@@ -363,7 +364,7 @@ misma rama**.
 | Cierre de sesión intermedia (sin integrar) | Cuerpo del commit + push de la rama | Nunca `HANDOFF.md`, y nunca la fila de OTRA iniciativa en `ROADMAP.md`. La propia fila sí, pero solo en los tres momentos de la sección 2 — jamás para marcar «en curso» |
 | Cambia el proceso mismo | Este documento + ADR si es decisión de fondo | Antes de aplicar el proceso nuevo |
 | Hallazgo fuera de alcance de la iniciativa | `docs/ideas-futuras.md` | Al detectarlo |
-| Conteos de tests / hashes de commit | Mientras V1 sea efectivo: SOLO `docs/HANDOFF.md` §12. Para una unidad clasificada V2 después de la activación: archivo de evidencia y tag de integración (§11.4) | Nunca se copian a contratos, ROADMAP, índices o documentos normativos |
+| Conteos de tests / hashes de commit | Unidad V1: SOLO `docs/HANDOFF.md` §12. Unidad V2: archivo de evidencia y tag de integración (§11.4) | Nunca se copian a contratos, ROADMAP, índices o documentos normativos |
 
 ## 9. Migración inicial — ejecutada el 2026-07-17
 
@@ -390,7 +391,7 @@ falsa. Cada regla tiene un solo dueño:
 |---|---|---|
 | Git, reclamo, worktrees, integración, cierre, cadencia documental y transición | Este `WORKFLOW.md` y ADR de proceso aceptado dentro de su alcance | Contratos y lifecycle enlazan |
 | Composición Full, clases de evidencia, SHA exacto e invalidadores | `AGENTS.md` | WORKFLOW y guías enlazan |
-| Ciclo de diseño, Discovery, Architect, Freeze/A-n, gates funcionales, READY y conformidad | [INITIATIVE_LIFECYCLE.md](INITIATIVE_LIFECYCLE.md) cuando V2 sea efectivo | WORKFLOW y plantillas enlazan |
+| Ciclo de diseño, Discovery, Architect, Freeze/A-n, gates funcionales, READY y conformidad | [INITIATIVE_LIFECYCLE.md](INITIATIVE_LIFECYCLE.md), para unidades V2 | WORKFLOW y plantillas enlazan |
 | Procedimiento de Owner Validation | [validacion-manual-autocad.md](guias/validacion-manual-autocad.md) | Freeze asigna escenarios; lifecycle verifica asignación |
 | Arquitectura | `AGENTS.md`, ADR aceptado y Freeze+A-n dentro de su alcance | [FOUNDATIONS.md](FOUNDATIONS.md) solo resume hechos verificados |
 | Operación del ejecutor y ejecución delegada | [AUTOMATION_PLAN.md](AUTOMATION_PLAN.md), dentro de las reglas de los dueños anteriores | [docs/automation/agent-execution/](automation/agent-execution/README.md) (subordinados) |
@@ -402,10 +403,10 @@ Un conflicto dentro de un dominio detiene el gate y cita ambas fuentes. Un ADR a
 una convención general cuando declara la excepción en su alcance; cualquier otro conflicto llega al
 Owner. Los documentos históricos y ADR propuestos no son precedente normativo.
 
-## 11. Workflow V2 materializado — todavía no efectivo
+## 11. Workflow V2 — efectivo desde el 2026-09-17
 
-Esta sección materializa la política aprobada por ADR-0045. Hasta la activación definida en §11.2,
-solo sirve para preparar y verificar el único merge normativo; no gobierna I-56 ni reclamos V1.
+Esta sección es la política aprobada por ADR-0045, efectiva desde la activación definida en §11.2. No
+gobierna I-56 ni los reclamos V1.
 Arquetipos, Discovery, revisión, Freeze/A-n, gates funcionales, READY y conformidad pertenecen a
 [INITIATIVE_LIFECYCLE.md](INITIATIVE_LIFECYCLE.md). La composición Full y las clases de evidencia
 pertenecen a `AGENTS.md`. La ejecución de Owner Validation pertenece a la guía manual.
@@ -425,9 +426,10 @@ estructural distinta detiene la identificación.
 
 `WORKFLOW_V2_EFFECTIVE_SHA` es el SHA de ese merge `--no-ff`. Workflow V2 entra en vigor cuando el
 remoto acepta el push de `main` que lo publica. El merge local, la pausa, CI posterior, un tag, una
-limpieza o una corrección no crean otro SHA efectivo. **`WORKFLOW_V2_EFFECTIVE_SHA` no está aún
-establecido hasta que el merge normativo sea publicado remotamente.** No se escribe el SHA dentro de
-su propio commit.
+limpieza o una corrección no crean otro SHA efectivo. No se escribe el SHA dentro de su propio commit.
+
+**Quedó establecido el 2026-09-17:** `8a021fb67c16dfccd6afc18448ea7e6a71a32364`, el merge que cumple la
+definición anterior. Lo registra el tag `integration/I-56`.
 
 No hay activación parcial: todas las normas aprobadas entran en ese único merge o la activación se
 detiene. I-56 conserva Workflow V1 durante toda su integración.
@@ -608,3 +610,5 @@ emergencia/fix aprobada explícitamente por el Owner.
 La pausa termina únicamente después de completar y verificar los pasos V1 4.5.6 y 4.5.7 y registrar
 durablemente su fin en el registro de activación `integration/I-56`. Un bloqueo prolongado vuelve al
 Owner; no autoriza relajar la pausa. Hasta el registro durable de fin, la pausa sigue activa.
+
+**La pausa terminó el 2026-09-17T22:30:00Z**, según el registro de `integration/I-56`.

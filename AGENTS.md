@@ -132,10 +132,9 @@ de tests usa paquetes (xunit, Test SDK). No agregar dependencias sin acuerdo exp
 ## Pruebas — definicion de terminado
 
 **Autoridad y vigencia.** Esta seccion gobierna clases de prueba/evidencia, composicion Full,
-identidad exact-SHA, reutilizacion e invalidadores. Workflow V1 sigue efectivo hasta que
-`WORKFLOW_V2_EFFECTIVE_SHA` exista conforme a [WORKFLOW §11](docs/WORKFLOW.md). Las reglas marcadas
-V2 quedan materializadas pero dormidas hasta entonces y solo se aplican a unidades clasificadas V2;
-I-56 y los reclamos formales existentes de I-49, I-52 e I-55 conservan V1. Las salvaguardas no
+identidad exact-SHA, reutilizacion e invalidadores. Workflow V2 esta efectivo desde el 2026-09-17
+([WORKFLOW §11](docs/WORKFLOW.md)). Las reglas marcadas V2 solo se aplican a unidades clasificadas V2;
+I-56 y los reclamos formales anteriores de I-49, I-52, I-55 e I-57 conservan V1. Las salvaguardas no
 marcadas por workflow —Full del Candidato, clases separadas, exact-SHA, seleccion mayor que cero y
 prueba conductual— se aplican siempre.
 
@@ -148,7 +147,7 @@ Un cambio de comportamiento esta terminado cuando:
    regla, pero sigue en estado `propuesto`: vale como origen, no como autoridad, y este punto **se
    sostiene solo**. Donde ambos difieran, **manda este punto**, que es el mas estricto de los dos.)
 
-   | Momento | Core local V1 (vigente) | Core local V2 (tras activacion) | UI local V1/V2 |
+   | Momento | Core local V1 | Core local V2 | UI local V1/V2 |
    |---|---|---|---|
    | **Push interno de implementacion** | Full antes de cada push de comportamiento | Focales/relevantes; Core Full **no obligatorio** antes de cada push interno | UI Full **no obligatoria** antes del push por LC-UI; pruebas UI focales/relevantes siguen segun el comportamiento |
    | **Cierre de gate funcional V2** | No aplica como regla V2 | **Core Full obligatorio**, despues del commit, con arbol limpio y sobre el SHA de cierre | LC-UI se conserva; UI Full solo si el gate exige Full |
