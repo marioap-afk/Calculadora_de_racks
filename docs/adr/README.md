@@ -105,6 +105,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0067](0067-condiciones-en-las-formulas.md) | Condiciones en las fórmulas: comparaciones, SI, Y, O y NO, y dos clases de resultado, número y condición | aceptado |
 | [0068](0068-variable-dentro-de-la-lista.md) | La variable de una lista o de un sí/no se pide dentro de la lista: la opción «Variable…» y un botón junto a cada casilla | aceptado |
 | [0069](0069-partida-personalizada-del-bom.md) | Una partida del BOM puede ser una pieza personalizada: una descripción libre en vez de una pieza del catálogo | aceptado |
+| [0070](0070-variables-en-la-tabla-de-las-plantillas.md) | Las variables de una plantilla de frente o de nivel se escriben en su tabla: «=» en los números, «Variable…» en las listas y un renglón «Todos» | aceptado |
 | [0073](0073-la-torre-de-picking-como-rack-guardado.md) | La torre de picking es un rack guardado, con su tipo, su envoltura en cada vista y su documento | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
@@ -365,6 +366,11 @@ vinculada ya se cambia a mano, y eso quita su variable); no reemplaza a ninguno.
 **ADR-0069 nació `aceptado` el 2026-12-17** con el Lote 3 de I-77, por la misma delegación, a pedido del Owner («debería dejarme ingresar
 elementos que no existen»): una partida del BOM puede ser una descripción libre, de categoría «Personalizada». Modifica ADR-0063 §2 y su
 respuesta P-2; no reemplaza a ninguno. Registro en [`docs/automation/decisions/I-77-L03.md`](../automation/decisions/I-77-L03.md).
+
+**ADR-0070 nació `aceptado` el 2026-12-18** con el Lote 24 de I-74, por la misma delegación, a pedido del Owner («no encuentro sentido a que
+haya básicamente dos formularios de la misma plantilla»): las variables de una plantilla de frente o de nivel se escriben en su tabla, y se quita la
+sección «Variables y fórmulas». Modifica la pantalla de ADR-0066; lo guardado no cambia. No reemplaza a ninguno. Registro en
+[`docs/automation/decisions/I-74-L24.md`](../automation/decisions/I-74-L24.md).
 
 **ADR-0073 nació `aceptado` el 2026-12-18** con el Lote 4 de I-79, por la misma delegación y por la orden nocturna del Owner del 2026-12-17
 (avanzar hacia el módulo de picking completo sin esperar su aprobación): la torre de picking es un tipo de rack guardado, como Cantiléver
