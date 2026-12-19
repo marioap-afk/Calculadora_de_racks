@@ -1,6 +1,6 @@
 # I-81 — Freeze: RACKRENOMBRAR, renombrado secuencial de racks
 
-Frozen: NO (borrador 3)
+Frozen: YES (versión 1, 2026-12-19)
 
 Unit: `I-81`. Workflow: V2. Archetype: EXTENSION. Rama `feature/i81-rackrenombrar`, base `f765cdad3`.
 Contrato: [I-81-rackrenombrar.md](I-81-rackrenombrar.md). Decisiones: [decisions/I-81.md](../automation/decisions/I-81.md).
