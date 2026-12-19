@@ -327,6 +327,8 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
                 if (rack.Aisles[aisle].Width <= 0.0)
                     errors.Add((rack.Aisles[aisle].Use == MezzanineAisleUse.Separator ? "Al separador entre " : "Al pasillo entre ") + rack.Lines[aisle - 1].Name + " y " + rack.Lines[aisle].Name + " le falta su ancho.");
+            foreach (var access in rack.Accesses.Where(one => one.InAisle && rack.Aisles[one.At].Use == MezzanineAisleUse.Separator))
+                errors.Add("«" + access.Name + "» está entre " + rack.Lines[access.At - 1].Name + " y " + rack.Lines[access.At].Name + ", que van unidas con separadores: ahí no hay pasillo. Elige otro lugar en «Junto a».");
             if (!rack.Lines.Any(line => line.Cells.Any(cell => cell != null))) errors.Add("Ninguna línea tiene frentes.");
             if (errors.Count == 0) errors.AddRange(MezzanineRails.ErrorsOf(rack, grid)); // over floors and cabeceras that are right
             return errors;
@@ -343,8 +345,13 @@ namespace RackCad.Application.Systems.Mezzanine
                     .Where(cell => Has(rack, aisle - 1, cell) != Has(rack, aisle, cell) && Enumerable.Range(0, rack.FloorCount).Any(floor => HasFloor(rack, aisle, cell, floor)))
                     .ToList();
                 if (alone.Count > 0)
-                    notices.Add("Pasillo entre " + rack.Lines[aisle - 1].Name + " y " + rack.Lines[aisle].Name + ", celda " + CellsText(alone) + ": el piso solo tiene apoyo de un lado.");
+                    notices.Add("Pasillo entre " + rack.Lines[aisle - 1].Name + " y " + rack.Lines[aisle].Name + ", celda " + CellsText(alone) + ": el piso solo tiene apoyo de un lado." + (rack.Railing.Kind == MezzanineRailingKind.Rails ? " Donde falta la línea no lleva barandal." : string.Empty));
             }
+
+            for (var line = 0; line < rack.Lines.Count; line++)
+                for (var floor = 0; floor < rack.FloorCount; floor++)
+                    if (MezzanineRails.LowLevels(rack, line, floor) is { Count: > 0 } low)
+                        notices.Add("Línea " + rack.Lines[line].Name + ", celda " + CellsText(low) + ": arriba del Piso " + (floor + 1) + " sus niveles quedan más bajos que el barandal, y entre ellos no se pone.");
 
             // As the Selectivo places them, a level where they do not fit draws and counts none.
             var (front, perLevel) = (rack.Grating.Front, rack.Grating.PerLevel);

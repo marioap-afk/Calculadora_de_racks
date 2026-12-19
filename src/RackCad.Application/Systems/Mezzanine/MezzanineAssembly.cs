@@ -51,6 +51,8 @@ namespace RackCad.Application.Systems.Mezzanine
 
             Grid = MezzanineGrid.Of(rack, catalog);
             Height = MezzanineRules.AutomaticHeight(rack, Grid);
+            Tallest = Enumerable.Range(0, rack.Lines.Count).SelectMany(line => Enumerable.Range(0, rack.CellCount + 1).Where(post => MezzanineRules.HasPost(rack, line, post))
+                .Select(post => MezzanineRules.HeightOf(MezzanineRules.FrameAt(rack, line, post), Height))).Append(Height).Max();
 
             var posts = new double[rack.CellCount + 1];
             for (var cell = 0; cell < rack.CellCount; cell++) posts[cell + 1] = posts[cell] + LengthOf(cell) + Grid.PostGap;
@@ -81,6 +83,9 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>How high the cabeceras of automatic height are.</summary>
         public double Height { get; }
+
+        /// <summary>How high the highest cabecera or post of a line is, without its railing: never under <see cref="Height"/>.</summary>
+        public double Tallest { get; }
 
         /// <summary>Where the middle of each post of a line stands along the cells: one more than the cells, the same in every line.</summary>
         public IReadOnlyList<double> PostXs { get; }

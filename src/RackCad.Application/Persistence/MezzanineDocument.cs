@@ -17,12 +17,13 @@ namespace RackCad.Application.Persistence
     /// <para><b>Nullable fields, fail closed.</b> A required field missing makes the document unreadable (<see cref="ToDomain"/> throws), never a
     /// mezzanine of zeros; only the name, the source of a type of front and the recipe of a cabecera may be missing. The unknown fields of the
     /// mezzanine itself survive a load and save; the ones deeper inside do not, as in the other racks (I-11 is not recursive): a later version that
-    /// adds one there has to raise the MAJOR, and <see cref="SchemaGuard"/> refuses a higher one.</para>
+    /// adds one there has to raise the MAJOR, and <see cref="SchemaGuard"/> refuses a higher one. 2.0 added the railing with rails (the marks of the aisles and
+    /// the stairs that give to one); a 1.0 reads as it was drawn, with the posts alone.</para>
     /// </summary>
     public sealed class MezzanineDocument
     {
         /// <summary>Schema version this build writes; a file with a higher MAJOR is rejected (see <see cref="SchemaGuard"/>).</summary>
-        public const string CurrentSchemaVersion = "1.0";
+        public const string CurrentSchemaVersion = "2.0";
 
         public string SchemaVersion { get; set; }
 

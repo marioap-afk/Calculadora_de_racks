@@ -494,7 +494,9 @@ namespace RackCad.Application.Systems.Mezzanine
             {
                 var middle = access.InAisle ? -(assembly.LineYs[access.At] - rack.Aisles[access.At].Width / 2) : -(assembly.LineYs[access.At] + assembly.DepthOf(access.At) / 2);
                 (y1, y2) = (middle - access.Width / 2, middle + access.Width / 2);
-                (x1, x2) = access.Side == MezzanineSide.Left ? (-30 - run, -30) : (assembly.Right + 12, assembly.Right + 12 + run);
+                var (first, last) = access.InAisle ? MezzanineRails.EndsOf(rack, access.At) : (0, rack.CellCount - 1);
+                var (left, right) = (assembly.PostXs[first] - assembly.PostXs[0] - 30, assembly.PostXs[last + 1] + rack.PostPeralte / 2 + 12);
+                (x1, x2) = access.Side == MezzanineSide.Left ? (left - run, left) : (right, right + run);
             }
             else
             {
@@ -683,7 +685,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 below = y;
             }
 
-            var top = Math.Max(assembly.Height, sheet.Railing ? assembly.Height + assembly.Rack.Railing.Rise : 0);
+            var top = assembly.Tallest + (sheet.Railing ? assembly.Rack.Railing.Rise : 0);
             sheet.Measure(view, left, 0, left, assembly.Height, -54);
             return top;
         }

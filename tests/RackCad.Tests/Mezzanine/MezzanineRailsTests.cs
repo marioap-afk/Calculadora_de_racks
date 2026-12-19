@@ -144,6 +144,60 @@ namespace RackCad.Tests
             Assert.Equal("------------", Along(MezzanineTestKit.PostsOnly(rack), 0, 0, Up));
         }
 
+        // The marks and the stairs are of the ends of the aisle, where both lines start or end: a floor that starts later is the side of a hole.
+        [Fact]
+        public void AHoleAtTheEndOfAnAisleIsClosedWhateverItsEndSays()
+        {
+            var rack = Example();
+            var hole = MezzanineEditing.WithAisleFloor(Aisle(rack, 2, aisle => aisle with { RailLeft = false, RailRight = false }), new[] { (2, 0), (2, 1), (2, 11) }, 0, false);
+            Assert.Equal(new[] { 2, 11 }, MezzanineRails.AislePosts(hole, 2, 0)); // with a stair at its left
+            Assert.Empty(MezzanineRails.AislePosts(hole, 2, 1));
+
+            // D starts at cell 2: that is the end of its aisle with C.
+            Assert.Equal(new[] { 1, 12 }, MezzanineRails.AislePosts(rack, 4, 0));
+            Assert.Equal(new[] { 12 }, MezzanineRails.AislePosts(Aisle(rack, 4, aisle => aisle with { RailLeft = false }), 4, 0));
+        }
+
+        // Between the levels there is no room for them, even where the type says that there is floor inside.
+        [Fact]
+        public void WhereThereAreLoadLevelsThereAreNoRails()
+        {
+            var rack = Example() with { Accesses = Array.Empty<MezzanineAccess>() };
+            MezzanineRack Type(string id, Func<MezzanineFrontType, MezzanineFrontType> change) => MezzanineEditing.WithType(rack, id, change);
+            var inside = Type("m2", type => type with { Inside = new[] { MezzanineInside.Yes, MezzanineInside.Yes, MezzanineInside.Automatic } });
+            for (var floor = 0; floor < 3; floor++)
+                Assert.Equal((Along(rack, 5, floor, Up), Along(rack, 5, floor, Down)), (Along(inside, 5, floor, Up), Along(inside, 5, floor, Down)));
+
+            // A level with no larguero closes nothing: then the rail is at the face of the aisle.
+            var empty = Type("m2", type => type with { Sections = type.Sections.Select(levels => (IReadOnlyList<MezzanineLevel>)levels.Select(level => level with { Beam = MezzanineBeam.None }).ToArray()).ToArray() });
+            Assert.Equal(("--bb--bbb-bb", "----bb---b--"), (Along(empty, 5, 0, Up), Along(empty, 5, 0, Down)));
+
+            // Levels lower than the rails at the side of nothing are said; between two aisles with floor nobody falls.
+            Assert.Empty(MezzanineRules.NoticesOf(rack));
+            var low = Type("m2", type => type with { Sections = type.Sections.Select(levels => (IReadOnlyList<MezzanineLevel>)levels.Take(1).ToArray()).ToArray() });
+            var notices = MezzanineRules.NoticesOf(low);
+            Assert.All(notices, notice => Assert.EndsWith("sus niveles quedan más bajos que el barandal, y entre ellos no se pone.", notice));
+            Assert.Contains(notices, notice => notice.StartsWith("Línea E, celda 3 a 4, 7 a 9, 11 a 12: arriba del Piso 1 ", StringComparison.Ordinal));
+            Assert.DoesNotContain(notices, notice => notice.StartsWith("Línea A,", StringComparison.Ordinal) || notice.Contains("Piso 3"));
+            Assert.Empty(MezzanineRules.NoticesOf(MezzanineTestKit.PostsOnly(low)));
+        }
+
+        // A gate over the cell opens where the floor of that side starts, which may be the other face of the first rack.
+        [Fact]
+        public void AGateOpensTheFaceWhereTheFloorStarts()
+        {
+            var rack = MezzanineEditing.RemoveLine(Example(), 0);
+            rack = MezzanineEditing.WithType(rack, "pa", type => type with { Inside = new[] { MezzanineInside.No, MezzanineInside.No, MezzanineInside.No } });
+            var gate = Assert.Single(rack.Accesses.Where(access => access.Side == MezzanineSide.Top)) with { At = 4 };
+            Assert.Equal(("------------", "----b----b--"), (Along(rack with { Accesses = Array.Empty<MezzanineAccess>() }, 0, 1, Up), Along(rack with { Accesses = Array.Empty<MezzanineAccess>() }, 0, 1, Down)));
+            Assert.Equal("---------b--", Along(rack with { Accesses = new[] { gate } }, 0, 1, Down));
+            Assert.Equal("----b----b--", Along(rack with { Accesses = new[] { gate } }, 0, 0, Down)); // it is at Floor 2
+
+            // Beside the floor of another structure there is nothing to open: the hole behind it stays closed.
+            var beside = MezzanineEditing.WithAisleFloor(rack with { Accesses = new[] { gate } }, new[] { (0, 4) }, 1, true);
+            Assert.Equal(("----b-------", "----b----b--"), (Along(beside, 0, 1, Up), Along(beside, 0, 1, Down)));
+        }
+
         // ------------------------------------------------------------------ what it hangs from
 
         [Fact]
@@ -175,6 +229,11 @@ namespace RackCad.Tests
             Assert.Equal(4, tall.Count); // separators and largueros of Floors 1 and 2
             Assert.Contains("Barandal del Piso 1: los separadores llegan hasta el larguero del Piso 2.", tall[0]);
             Assert.Empty(Errors(Railed(Example(), one => one with { Top = 96, Rise = 130 })));
+
+            // Where a line is missing there is nothing to hang them from, and it is said; a railing of posts says only that the floor rests on one side.
+            var alone = MezzanineEditing.WithAisleFloor(Example(), new[] { (4, 0) }, 0, true);
+            Assert.EndsWith("el piso solo tiene apoyo de un lado. Donde falta la línea no lleva barandal.", Assert.Single(MezzanineRules.NoticesOf(alone)));
+            Assert.EndsWith("el piso solo tiene apoyo de un lado.", Assert.Single(MezzanineRules.NoticesOf(MezzanineTestKit.PostsOnly(alone))));
 
             // Nothing hangs where nobody asked for it, so nothing is wrong.
             Assert.Empty(Errors(Railed(Example(), one => one with { Ends = false, LongFaces = false, Top = 8, Rise = 0 })));

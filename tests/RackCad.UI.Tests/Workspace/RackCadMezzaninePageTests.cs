@@ -702,6 +702,11 @@ namespace RackCad.UI.Tests
             int Count(params MezzanineViewKind[] kinds) => page.ChosenViews.Count(key => kinds.Contains(key.Kind));
 
             Mark("Todos los cortes");
+            page.Change(rack => MezzanineEditing.WithCells(rack, 8)); // the ones of the cells that go, go with them
+            Assert.Equal(Enumerable.Range(1, 8), Cuts());
+            Assert.Equal(8, page.ViewGroups[1].Views.Count);
+            page.Undo();
+            Mark("Todos los cortes");
             Assert.Equal(Enumerable.Range(1, 12), Cuts());
             Assert.Equal(4, Count(MezzanineViewKind.Plan)); // the others keep their marks
 

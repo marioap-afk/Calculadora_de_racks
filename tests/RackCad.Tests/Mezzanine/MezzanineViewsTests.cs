@@ -118,10 +118,28 @@ namespace RackCad.Tests
 
         }
 
+        // With a stair drawn where the aisle starts, not where the mezzanine does.
         [Fact]
-        public void TheViewsAreLaidOutAsASheet()
+        public void AStairOfAnAisleIsAtItsEnds()
+        {
+            foreach (var (side, aisle) in new[] { (MezzanineSide.Left, 2), (MezzanineSide.Left, 5), (MezzanineSide.Right, 5) })
+            {
+                var rack = MezzanineEditing.WithSpan(Example(), 5, 2, 8);
+                rack = rack with { Accesses = new[] { rack.Accesses[0] with { Side = side, At = aisle } } };
+                var assembly = Assembly(rack);
+                var box = MezzanineViews.Build(assembly, Key(MezzanineViewKind.Plan, 1)).Shapes.First(shape => shape.Kind == MezzanineShapeKind.Access);
+                if (side == MezzanineSide.Left) Assert.Equal(assembly.PostXs[aisle == 5 ? 2 : 0] - 30, Math.Max(box.X1, box.X2), 6);
+                else Assert.Equal(assembly.PostXs[10] + rack.PostPeralte / 2 + 12, Math.Min(box.X1, box.X2), 6);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheViewsAreLaidOutAsASheet(bool tall)
         {
             var rack = MezzanineEditing.WithSpan(Example(), 5, 0, 0); // a line with no views leaves no room
+            if (tall) rack = rack with { Frames = rack.Frames.Select(frame => frame.Id == "c1" ? frame with { AutoHeight = false, Height = 600 } : frame).ToArray() }; // higher than the floors ask
             var assembly = Assembly(rack);
             var keys = MezzanineViews.DefaultKeys(rack).Concat(new[] { 3, 5 }.Select(cut => Key(MezzanineViewKind.Section, cut)))
                 .Concat(rack.Lines.SelectMany(line => MezzanineViews.KindsOf(line.Kind).Select(kind => Key(kind, line.Id)))).Where(key => MezzanineViews.Has(rack, key)).ToList();
@@ -137,6 +155,11 @@ namespace RackCad.Tests
                 foreach (var other in placed.Where(other => !ReferenceEquals(other, one)))
                     Assert.True(Right(one) + MezzanineViews.Gap <= Left(other) + 1e-6 || Right(other) + MezzanineViews.Gap <= Left(one) + 1e-6
                         || Top(one) + MezzanineViews.Gap <= Bottom(other) + 1e-6 || Top(other) + MezzanineViews.Gap <= Bottom(one) + 1e-6, one.View.Caption + " / " + other.View.Caption);
+
+            // What is drawn is inside the box of its view.
+            foreach (var one in placed.Where(one => one.View.Key.Kind != MezzanineViewKind.Plan && one.View.Key.Kind != MezzanineViewKind.LinePlan))
+                Assert.All(one.View.Plan.Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Post),
+                    piece => Assert.InRange(piece.Insertion.Y + piece.DynamicParameters[SelectiveRackDefaults.LengthParam], 0, one.View.MaxY));
 
             var plans = placed.Where(one => one.View.Key.Kind == MezzanineViewKind.Plan).ToList();
             var cuts = placed.Where(one => one.View.Key.Kind == MezzanineViewKind.Section).ToList();
@@ -302,7 +325,7 @@ namespace RackCad.Tests
         [Fact]
         public void TwoRacksBackToBackShareSeparators()
         {
-            var rack = MezzanineTestKit.PostsOnly(MezzanineEditing.WithAisle(Example(), 2, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 }));
+            var rack = MezzanineTestKit.PostsOnly(MezzanineEditing.WithAisle(Example(), 2, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 })) with { Accesses = Array.Empty<MezzanineAccess>() };
             Assert.Equal(13, Count(Pieces(rack, Key(MezzanineViewKind.Plan, 1)), HeaderBlockRole.Separator));
             Assert.Equal(3, Count(Pieces(rack, Key(MezzanineViewKind.Section, 1)), HeaderBlockRole.Separator));
             var bom = MezzanineBom.Build(rack, MezzanineTestKit.Catalog);

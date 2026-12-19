@@ -102,10 +102,12 @@ Dos tipos: **separadores y largueros**, que es el de fábrica, y **solo los post
 
 - **Cuántos y a qué altura.** Tres de fábrica: el primero en el troquel más bajo que libra la cubierta, el último con su orilla de arriba a 48" del piso y el
   otro a la mitad. Se elige cuántos (1 a 12), la altura del último, el separador (formado o estructural) y el larguero con su peralte.
-- **Separadores** de poste a poste en los extremos de cada pasillo y en las orillas de un hueco en medio, en cada piso. Cada extremo se quita con su marca, donde
-  da a otra estructura. Hace falta un poste en las dos líneas.
-- **Largueros** en la cara de un frente donde de un lado se camina y del otro no hay nada. Los niveles de carga arriba del piso ya cierran su cara.
-- **Escaleras y puertas** dejan abierto el lugar al que llegan.
+- **Separadores** de poste a poste en los extremos de cada pasillo y en las orillas de un hueco, en cada piso. Cada extremo se quita con su marca, donde da a otra
+  estructura; la orilla de un hueco se cierra siempre. Hace falta un poste en las dos líneas: donde falta una, la página lo avisa.
+- **Largueros** en la cara de un frente donde de un lado se camina y del otro no hay nada. Los niveles de carga arriba del piso ya cierran su cara, aunque el tipo
+  lleve piso dentro; si quedan más bajos que el barandal y del otro lado no hay nada, la página lo avisa.
+- **Escaleras y puertas** dejan abierto el lugar al que llegan: el extremo de su pasillo o, arriba y abajo, la cara donde empieza el piso. Una escalera no puede quedar
+  entre dos racks unidos con separadores.
 - **En rojo:** si no caben uno sobre otro, si llegan al larguero del piso siguiente o si los postes del último piso no suben lo suficiente para llevarlo.
 
 ## 4. Puntos que toca

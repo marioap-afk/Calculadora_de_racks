@@ -63,12 +63,13 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>
         /// What a drawing offers: its front templates, the ones its Selectivos bring that the drawing does not have, and then the fronts of its Selectivos, with the
-        /// value in force of their linked properties. A Selectivo that cannot be read, or whose variables are missing, offers nothing: it is said where it is
+        /// value in force of their linked properties. Of a template that two Selectivos bring different, the one of the first by id: a new name changes nothing. A Selectivo that cannot be read, or whose variables are missing, offers nothing: it is said where it is
         /// edited, not here.
         /// </summary>
         public static IReadOnlyList<MezzanineLevelSet> OfDrawing(IReadOnlyList<RackEmbedDocument> racks, ProjectVariablesDocument variables, DrawingTemplatesRegister templates, RackCatalog catalog)
         {
             var (sets, fronts) = (new List<MezzanineLevelSet>(), new List<MezzanineLevelSet>());
+            var brought = new List<(string RackId, DrawingSystemTemplate Template)>();
             var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             void AddTemplates(IEnumerable<DrawingSystemTemplate> ones)
             {
@@ -86,13 +87,14 @@ namespace RackCad.Application.Systems.Mezzanine
                     var resolution = authored == null ? null : new SelectiveEffectiveDesignResolver().Resolve(authored, variables, SelectiveLinkedContext.Of(catalog));
                     if (resolution?.IsSuccess != true) continue;
                     fronts.AddRange(OfSelective(rack.Id.Trim(), rack.Name, new SelectiveGeometryResolver().Resolve(resolution.Design, catalog), catalog));
-                    AddTemplates(resolution.Design.SystemTemplates ?? Enumerable.Empty<DrawingSystemTemplate>());
+                    brought.AddRange((resolution.Design.SystemTemplates ?? Enumerable.Empty<DrawingSystemTemplate>()).Select(template => (rack.Id.Trim(), template)));
                 }
-                catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is System.Text.Json.JsonException)
+                catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException || ex is System.Text.Json.JsonException)
                 {
                 }
             }
 
+            AddTemplates(brought.OrderBy(one => one.RackId, StringComparer.OrdinalIgnoreCase).Select(one => one.Template));
             sets.AddRange(fronts);
             return sets;
         }

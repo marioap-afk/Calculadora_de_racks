@@ -447,7 +447,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var shape = string.Join("|", _rack.FloorCount, _viewCell, IsEditing) + LinesShape + string.Join("|", _rack.Lines.Select(line => line.Cells.Any(cell => cell != null)))
-                + MezzanineViews.Has(_rack, new MezzanineViewKey(MezzanineViewKind.Section, _viewCell + 1));
+                + string.Concat(Enumerable.Range(1, _rack.CellCount).Select(cell => MezzanineViews.Has(_rack, new MezzanineViewKey(MezzanineViewKind.Section, cell)) ? 'x' : '-'));
             if (shape == _viewsShape && _checkedViews != null) return;
             _viewsShape = shape;
             _checkedViews ??= IsEditing ? new HashSet<MezzanineViewKey>() : MezzanineViews.DefaultKeys(_rack).ToHashSet();

@@ -170,7 +170,7 @@ namespace RackCad.Tests
         public void ALaterVersionAndAnotherRackAreRefused()
         {
             var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
-            json["Mezzanine"]!["SchemaVersion"] = "2.0";
+            json["Mezzanine"]!["SchemaVersion"] = "3.0";
             Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
             Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read("{}"));
             Assert.ThrowsAny<Exception>(() => MezzanineDesign.Read("no es json"));

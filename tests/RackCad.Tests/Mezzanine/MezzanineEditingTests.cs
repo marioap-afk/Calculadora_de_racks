@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Mezzanine;
@@ -312,6 +315,13 @@ namespace RackCad.Tests
             var racks = MezzanineEditing.WithAisle(Example(), 1, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 });
             Assert.Equal(2, MezzanineEditing.AddAccess(racks, MezzanineAccessKind.Stair).Accesses[2].At); // between two racks back to back nobody walks
 
+            // Over the mezzanine and back, it is in an aisle again; and in one that becomes a separator it is said.
+            var back = MezzanineEditing.WithAccess(MezzanineEditing.WithAccess(moved, id, one => one with { Side = MezzanineSide.Top }), id, one => one with { Side = MezzanineSide.Left });
+            Assert.Equal((1, true), (Whole(back).Accesses[2].At, back.Accesses[2].InAisle));
+            Assert.Empty(MezzanineRules.ErrorsOf(back, MezzanineTestKit.Catalog));
+            var shut = MezzanineEditing.WithAisle(back, 1, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 });
+            Assert.StartsWith("«Escalera 2» está entre P1 y A, que van unidas con separadores: ahí no hay pasillo.", Assert.Single(MezzanineRules.ErrorsOf(shut, MezzanineTestKit.Catalog)));
+
             static (int, int) FromTo(MezzanineRack one) => (one.Accesses[2].From, one.Accesses[2].To);
         }
 
@@ -444,6 +454,50 @@ namespace RackCad.Tests
             set = MezzanineSources.OfTemplate(template, MezzanineTestKit.Catalog);
             Assert.Equal(new[] { MezzanineSurface.Grating, MezzanineSurface.None }, set.Levels.Select(level => level.Surface).ToArray());
             Assert.Null(MezzanineSources.OfTemplate(new DrawingSystemTemplate { Id = "T2", Kind = DrawingSystemTemplateKind.Frente }, MezzanineTestKit.Catalog));
+        }
+
+        // The templates that only the Selectivos have are offered too. Of one that two bring different, always the same: a new name of a rack changes nothing.
+        [Fact]
+        public void ADrawingOffersTheTemplatesOfItsSelectivos()
+        {
+            DrawingSystemTemplate Template(string id, string name, int levels)
+            {
+                var template = new DrawingSystemTemplate { Id = id, Name = name, Kind = DrawingSystemTemplateKind.Frente, FloorBeam = true, FloorBeamRise = 4 };
+                for (var i = 0; i < levels; i++)
+                    template.Levels.Add(new SelectiveCell { Pallet = new Tarima { Frente = 42, Alto = 20 }, PalletCount = 2, BeamId = MezzanineCatalog.StepBeamId, BeamPeralte = 4 });
+                return template;
+            }
+
+            RackEmbedDocument Rack(string id, string name, DrawingSystemTemplate template)
+            {
+                var design = new SelectivePalletDesign { PostId = MezzanineTestKit.Catalog.Defaults.Post };
+                var bay = new SelectiveBayDesign();
+                SelectiveSystemTemplates.Give(template, bay);
+                design.Bays.Add(bay);
+                design.SystemTemplates.Add(template);
+                return new RackEmbedDocument { Id = id, Kind = RackEmbedDocument.KindSelective, Name = name, View = RackEmbedDocument.ViewFrontal, Design = new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(design, id, name)) };
+            }
+
+            IReadOnlyList<MezzanineLevelSet> Offered(string first, string second, params DrawingSystemTemplate[] register)
+            {
+                var templates = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithSystems(register));
+                Assert.True(templates.IsReadable);
+                var broken = Rack("R0", "Roto", Template("T9", "Rota", 1));
+                var bays = JsonNode.Parse(broken.Design)!.AsObject();
+                bays[bays.Select(one => one.Key).Single(key => string.Equals(key, "Bays", StringComparison.OrdinalIgnoreCase))] = new JsonArray((JsonNode)null);
+                broken.Design = bays.ToJsonString();
+                return MezzanineSources.OfDrawing(new[] { broken, Rack("R2", second, Template("T1", "Picking", 2)), Rack("R1", first, Template("T1", "Picking", 3)), Rack("R1", first, Template("T1", "Picking", 3)) }, null, templates, MezzanineTestKit.Catalog);
+            }
+
+            foreach (var (first, second) in new[] { ("Norte", "Sur"), ("Zona", "Andén") })
+            {
+                var sets = Offered(first, second);
+                Assert.Equal(("Plantilla de frente «Picking»", 3), (sets[0].Source.Name, sets[0].Levels.Count));
+                Assert.Equal(new[] { first, second }.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).Select(name => "Selectivo «" + name + "», frente 1"), sets.Skip(1).Select(set => set.Source.Name));
+            }
+
+            // The one of the drawing comes first, and it is the only one with its id.
+            Assert.Equal(new[] { 1, 3, 2 }, Offered("Norte", "Sur", Template("T1", "Picking", 1)).Select(set => set.Levels.Count).ToArray());
         }
     }
 }

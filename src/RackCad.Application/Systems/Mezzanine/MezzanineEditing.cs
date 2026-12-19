@@ -363,7 +363,7 @@ namespace RackCad.Application.Systems.Mezzanine
         public static MezzanineRack AddAccess(MezzanineRack rack, MezzanineAccessKind kind)
         {
             var stair = kind == MezzanineAccessKind.Stair;
-            var aisle = Enumerable.Range(1, rack.Lines.Count - 1).FirstOrDefault(at => rack.Aisles[at].Use == MezzanineAisleUse.Aisle);
+            var aisle = FirstAisle(rack);
             var name = stair ? "Escalera " : "Puerta de tarima ";
             var number = Enumerable.Range(1, rack.Accesses.Count + 1).First(at => rack.Accesses.All(one => !Same(one.Name, name + at.ToString(CultureInfo.InvariantCulture))));
             return rack with
@@ -373,10 +373,13 @@ namespace RackCad.Application.Systems.Mezzanine
             };
         }
 
+        // The first one that is not a separator; 0 where there is none.
+        private static int FirstAisle(MezzanineRack rack) => Enumerable.Range(1, rack.Lines.Count - 1).FirstOrDefault(at => rack.Aisles[at].Use == MezzanineAisleUse.Aisle);
+
         public static MezzanineRack RemoveAccess(MezzanineRack rack, string id) => rack with { Accesses = rack.Accesses.Where(one => one.Id != id).ToArray() };
 
         /// <summary>
-        /// Changes an access; from the left or the right to the top or the bottom, or back, it starts at the first line or cell, and the floor it leaves from is
+        /// Changes an access; from the left or the right to the top or the bottom, or back, it starts at the first cell or aisle, and the floor it leaves from is
         /// always under the one it arrives at.
         /// </summary>
         public static MezzanineRack WithAccess(MezzanineRack rack, string id, Func<MezzanineAccess, MezzanineAccess> change) => rack with
@@ -385,7 +388,12 @@ namespace RackCad.Application.Systems.Mezzanine
             {
                 if (old.Id != id) return old;
                 var one = change(old);
-                if (MezzanineRules.IsAtSide(one) != MezzanineRules.IsAtSide(old)) one = one with { At = 0, InAisle = false };
+                if (MezzanineRules.IsAtSide(one) != MezzanineRules.IsAtSide(old))
+                {
+                    var aisle = MezzanineRules.IsAtSide(one) ? FirstAisle(rack) : 0;
+                    one = one with { At = aisle, InAisle = aisle > 0 };
+                }
+
                 if (one.From != old.From && one.To <= one.From) one = one with { To = one.From + 1 };
                 return Placed(one);
             }).ToArray(),
