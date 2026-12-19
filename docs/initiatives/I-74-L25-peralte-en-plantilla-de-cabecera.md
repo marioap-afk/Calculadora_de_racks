@@ -27,7 +27,7 @@ freeze_delta_ref:
 amendment_refs: []
 ov_assignment_ref: docs/initiatives/I-74-L25-peralte-en-plantilla-de-cabecera.md §7
 decision_refs: [docs/automation/decisions/I-74-L25.md, docs/automation/decisions/I-74-L15.md, docs/adr/0078-peralte-de-los-postes-en-la-plantilla-de-cabecera.md]
-evidence_ref: docs/automation/evidence/I-74-L25-evidence.md
+evidence_ref: docs/automation/evidence/I-74-L25-ov-guide.md
 automation_state_path:
 requires_ci: true
 requires_plugin_build: true
@@ -104,7 +104,8 @@ Con el DLL Debug del Candidato, compilado en un worktree aparte, y una guía cor
 
 ## 8. Resultado
 
-- **Estado: READY FOR OWNER VALIDATION** (2026-12-18). La Owner Validation y la integración quedan reservadas al Owner.
+- **Estado: OWNER VALIDATION APROBADA** (2026-12-19, «Listo, funciona todo bien»; [decisiones](../automation/decisions/I-74-L25.md) §8), con el DLL
+  único de los Lotes 25 y 26. Sin integrar: la integración en `main` la decide el Owner.
 - **Candidato:** `125c27e4a`, CI verde (ejecución 50425263823): Core, UI completa, la UI compilada y el Plugin sin AutoCAD.
 - **DLL de la validación:**
   - `D:\fix-peralte-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, compilado del Candidato en un worktree aparte;
