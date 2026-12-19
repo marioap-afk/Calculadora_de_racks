@@ -1,6 +1,6 @@
 # I-81 — Freeze: RACKRENOMBRAR, renombrado secuencial de racks
 
-Frozen: NO (borrador 2)
+Frozen: NO (borrador 3)
 
 Unit: `I-81`. Workflow: V2. Archetype: EXTENSION. Rama `feature/i81-rackrenombrar`, base `f765cdad3`.
 Contrato: [I-81-rackrenombrar.md](I-81-rackrenombrar.md). Decisiones: [decisions/I-81.md](../automation/decisions/I-81.md).
@@ -72,10 +72,13 @@ aparecen en el nombre, no solo los extremos. El incremento se aplica por identif
 - Lo que no es un rack de RackCad, lo que viene de una referencia externa, un bloque sin identidad y lo elegido en espacio papel se ignoran y se
   cuentan en un aviso. Las definiciones que dependen de una referencia externa no se leen, no se escriben y no bloquean.
 - **Un rack queda en error**, con su motivo, si:
-  1. sus vistas declaran tipos distintos, ninguno, o uno que esta versión no conoce; o una de sus vistas no se reconoce;
+  1. sus vistas declaran tipos distintos, ninguno, o uno que esta versión no conoce; o una de sus vistas no se reconoce, o dibuja una parte —un fondo,
+     un poste, una estación, un lado— que su diseño efectivo ya no tiene. La orden no borra ni reasigna vistas: el motivo pide «Actualizar»;
   2. su diseño no se puede leer o una variable no le da valor;
-  3. sus vistas no tienen el mismo diseño, o no se puede comprobar. El nombre no cuenta: si lo **único** distinto entre ellas es el nombre, el rack se
-     puede renombrar, un aviso lo dice, «Nombre actual» es el primero que no esté vacío por orden de creación, y al terminar todas tienen el mismo;
+  3. sus vistas no tienen el mismo diseño, o no se puede comprobar, según `RackSiblingDesigns`. Una diferencia que solo está en el nombre también
+     bloquea cuando esa autoridad la toma por divergencia: la orden no reconcilia vistas ni cambia si el rack entra en el BOM. Si para ella son el mismo
+     diseño y solo sus sobres dicen nombres distintos, el rack se puede renombrar, un aviso lo dice, «Nombre actual» es el primero que no esté vacío por
+     orden de creación, y al terminar todas tienen el mismo;
   4. un dato suyo no se puede reescribir sin perder otro (por ejemplo, el nombre repetido dentro del diseño);
   5. una de sus vistas está colocada en una capa bloqueada, o lo está su etiqueta. El motivo dice cuál. Es la regla de ADR-0042 al redibujar;
   6. tiene trabajo sin escribir en la ventana RackCad (§2.9).
@@ -147,7 +150,7 @@ bloque, la huella de su sobre completo, su etiqueta, su número de referencias y
   borrador del editor integrado protegido, modificado, en conflicto, aplicándose, con resultado desconocido o con error. Si la consulta falla, también:
   no saber no es permiso. Un editor abierto sin cambios no bloquea. Otro dibujo con el mismo RackId no cuenta.
 - **Después de aplicar.** La lista lateral de ese dibujo cambia los nombres al momento, también la que recuerda mientras se ve otro, y el título del
-  rack abierto se vuelve a leer. Lo demás que leyó antes («BOM y lista de racks», «Almacén», «Plantillas», editores abiertos sin cambios) queda marcado
+  rack abierto, con ellos. La orden no barre el dibujo otra vez para eso ni añade otro paso de `U`. Lo demás que leyó antes («BOM y lista de racks», «Almacén», «Plantillas», editores abiertos sin cambios) queda marcado
   como no vigente, con su acción de volver a leer, igual que tras cualquier orden ajena.
 
 ## 3. Compatibilidad
@@ -190,7 +193,7 @@ su prueba. Lo que solo AutoCAD puede demostrar (escritura física, clics, refres
 | N-5 Orden | Cinco criterios; 0/0.009/0.018; SCP girado; reflejo; bloque con origen descentrado; varias clases de vista; quitar una fila; misma selección enumerada al revés | Usar el punto de inserción; comparar por parejas; seguir la enumeración | U, A |
 | N-6 Clics | Orden de clics, ventana en medio, quitar y volver a elegir, selección previa | Tomar el orden de la selección final | U, A |
 | N-7 Agrupar | Hermanas, hermana no colocada, copias enlazadas, independientes, mayúsculas del RackId | Agrupar por nombre; renombrar solo lo elegido | U, D, A |
-| N-8 Bloqueos | Cada motivo de §2.4; solo el nombre distinto; entrada vacía, no válida y con miembros repetidos; referencia externa ilegible; bloque sin RackId. Cero escrituras | Saltar en silencio el rack; leer «vacío» como «sin datos» | U, D |
+| N-8 Bloqueos | Cada motivo de §2.4; vista de una parte que ya no existe; dos vistas de Selectivo con nombres internos distintos, que siguen fuera del BOM; sobres con nombres distintos y el mismo diseño, que sí se renombran; entrada vacía, no válida y con miembros repetidos; referencia externa ilegible; bloque sin RackId. Cero escrituras | Saltar en silencio el rack; leer «vacío» como «sin datos»; igualar vistas que divergen | U, D |
 | N-9 Tabla | Quitar, devolver, mover, manual, «Quitar los que tienen error», cuentas y avisos | No recalcular | U, W |
 | N-10 Copia interna | Los tres sistemas; cabecera estructural y antigua; nombre ausente, nulo, en otras mayúsculas y repetido; datos desconocidos anidados; carácter por carácter | Reescribir el diseño con su almacén | U |
 | N-11 Etiqueta | Rack «1» con frentes numerados, letra A, frontal derecho, espacios exteriores, ausente, repetida, opción apagada y por variable; alineación y capa iguales | Elegir solo por el texto; cambiar la primera | U, D, A |
@@ -202,14 +205,14 @@ su prueba. Lo que solo AutoCAD puede demostrar (escritura física, clics, refres
 | N-17 Nada que hacer | Todos iguales: cero escrituras y sin `U` nuevo | Escribir igual | D, A |
 | N-18 Un `U` | `U` deja todo como antes, también en pantalla; `REDO` lo repite | Dos transacciones; no refrescar referencias | A, G |
 | N-19 Ventana RackCad | Los nombres de la lista cambian sin volver a leer; también si se vuelve al dibujo; título del rack abierto | Dejar la memoria de la lista | W, A |
-| N-20 BOM y reabrir | BOM individual y total: mismas partidas y cantidades con el nombre nuevo; guardar, reabrir y «Actualizar» desde el editor conservan el nombre y la etiqueta | Dejar sin cambiar la copia interna | U, A |
-| N-21 Antes y después | Cada sobre y diseño comparado entero: versión ausente, no válida, actual y más nueva; propiedades nulas y con datos; campos desconocidos; sección; hermana no elegida | Componer el sobre a mano | U, D |
+| N-20 BOM y reabrir | BOM individual y total: mismas partidas y cantidades con el nombre nuevo; guardar y reabrir conserva el nombre letra por letra, y «Actualizar» desde el editor, con el recorte de §2.2; la etiqueta igual | Dejar sin cambiar la copia interna | U, A |
+| N-21 Antes y después | Cada sobre y diseño comparado entero: versión ausente, no válida, actual y más nueva; propiedades nulas y con datos; campos desconocidos; sección; hermana no elegida | Perder un campo desconocido, alterar una sección o dejar una hermana con el nombre anterior | U, D |
 | N-22 Tipos futuros | Todo tipo declarado en el sobre tiene decidido dónde guarda su nombre | Añadir un tipo sin decidirlo | U |
 | N-23 Rendimiento | 300 racks de los seis sistemas: lecturas contadas por selección, opción y aplicación; tiempos medidos y registrados, sin umbral | Leer el dibujo por fila | D, A |
 | N-24 Ventana propia | Censo, motivo visible de «Aplicar», Esc, foco, errores de enlace | Quitar el motivo del botón | W, G |
 | N-25 Sin escribir | Vista previa, cambios de opción, cancelar la selección, la reselección y la ventana: cero escrituras | Escribir en la vista previa | D, W, A |
 | N-26 Comprobar lo escrito | Un dibujo que acepta la escritura y guarda otra cosa: todo se deshace | Confirmar sin releer | D |
-| N-27 Hechos físicos | Posición, giro, escala, capa, número y tipo de entidades y registros de RackCad del dibujo, antes y después | Redibujar la vista | A |
+| N-27 Hechos físicos | Antes y después: identidad, posición, giro, escala y capa de las referencias; geometría y parámetros de cada entidad de cada definición, salvo la etiqueta; contenido de los registros de variables, propiedades del proyecto y plantillas | Alterar una dimensión interna, o el valor de un registro, sin cambiar su número | A |
 | N-28 Fronteras | El motor sin AutoCAD ni WPF; la orden sin `SyncName`, sin el asignador y con una transacción; los archivos de los no-objetivos sin cambios | Usar `SyncName` | G |
 
 **Resultado del gate.** La orden completa, de la selección a la confirmación, con N-1 a N-28 en verde por sus clases, Core Full y UI Full, y la matriz

@@ -95,7 +95,7 @@ calculadas (nombre del rack que usa una variable), RACKPROYECTAR (nombre de las 
 |---|---|---|
 | Lista lateral, la que se ve y la de los últimos 8 dibujos | `RackListViewModel._racks`, `_remembered` | se cambian los nombres al momento |
 | Resumen por rack | `BrowserRackSummaries` | se olvida al volver el dibujo al reposo, y se vuelve a leer |
-| Título del rack abierto y su historial | `BrowserTabRecord.Name`, `WorkspaceBrowserViewModel._surfaceName` | se vuelve a leer el rack que se ve |
+| Título del rack abierto y su historial | `BrowserTabRecord.Name`, `WorkspaceBrowserViewModel._surfaceName` | cambia con el nombre nuevo, sin leer el dibujo |
 | «BOM y lista de racks», «Almacén» | su última lectura | «Puede no estar al día», con su botón, como tras cualquier orden ajena |
 | «Plantillas», editores abiertos sin cambios | su última lectura | «posiblemente desactualizado», con «Volver a leer del dibujo» |
 | «Variables» | su última lectura | igual que hoy tras una orden ajena |
@@ -131,9 +131,10 @@ READY-04.
 | View Identity | Coincide con `RackViewCodec` |
 | Authored vs Effective | Coincide con `SelectiveAuthoredAuthority` y `SelectiveEffectiveDesignResolver`; vistas que divergen fallan cerrado |
 | Custom Properties | Coincide con `RackEmbedComposer` y ADR-0039 |
+| Shared View Foundation — AUTH-13 Authored Comparators | Coincide con `RackSiblingDesigns` y sus comparadores; no se modifican |
 | Expressions | **Discrepancia documental**, ver EXP-01 |
 
-Se usan también, sin ser fundaciones: el nombre lógico (I-60), AUTH-13 (I-58) y la ventana RackCad (I-64). No se extiende ni se introduce ninguna.
+Se usan también, sin ser fundaciones: el nombre lógico (I-60) y la ventana RackCad (I-64). No se extiende ni se introduce ninguna.
 
 ### DC-09. Materialidad
 
@@ -154,7 +155,7 @@ Arquetipo propuesto: **EXTENSION**.
 
 | ID | Resultado |
 |---|---|
-| EXP-01 | **Activada y cerrada.** FOUNDATIONS «Expressions» dice que `Length` es el único tipo de variable; `VariableType`, ADR-0060 y ADR-0080 admiten números y sí/no, y los fondos del Selectivo son un número. Manda el código. Se propone **clase B**: la orden no lee tipos, unidades ni fórmulas; pide el diseño a `SelectiveEffectiveDesignResolver` y usa su resultado o su motivo. La entrada no se corrige aquí: un consumidor no la edita. Va a `ideas-futuras.md` |
+| EXP-01 | **Activada y cerrada.** FOUNDATIONS «Expressions» dice que `Length` es el único tipo de variable; `VariableType`, ADR-0060 y ADR-0080 admiten números y sí/no, y los fondos del Selectivo son un número. Manda el código. **Clase B**, confirmada por Coordinator y Architect en su segunda revisión: la orden no lee tipos, unidades ni fórmulas; pide el diseño a `SelectiveEffectiveDesignResolver` y usa su resultado o su motivo. La entrada no se corrige aquí: un consumidor no la edita. Va a `ideas-futuras.md` |
 | EXP-02 | Negativo. Cada dato tiene un dueño; las copias internas y la etiqueta son representaciones |
 | EXP-03 | Negativo. La cabecera antigua sin envoltura está localizada (`RackProjectStore.DeserializeLooseCabecera`) |
 | EXP-04 | **Activada y cerrada.** Hay consumidores a más de un salto. Inventario con su comportamiento en DC-05; pruebas N-15, N-19 y N-20 |
@@ -162,7 +163,7 @@ Arquetipo propuesto: **EXTENSION**.
 | EXP-06 | **Activada y cerrada.** Fallos silenciosos del camino: ver la tabla siguiente |
 | EXP-07 | **Activada y cerrada.** DC-07. Un tipo que la orden no conoce queda bloqueado con su motivo, y N-22 obliga a decidirlo al integrarlo |
 | EXP-08 | **Activada y cerrada.** `RackCloner`, que usan `RACKDUPLICAR` y `RACKLAYOUT`, renombra cualquier texto igual al nombre del original, también un número. Está fuera de alcance: se anota en `ideas-futuras.md`. N-11 demuestra que la orden nueva no lo repite |
-| EXP-09 | **Activada y cerrada.** M-02: la orden usa `Compose` tal cual, como cualquier escritura. M-04: no cambia la lectura ni los fallos de nadie. M-08: ante vistas que divergen no elige ninguna, bloquea; si solo difieren en el nombre, lo que se escribe las deja iguales. Se consumen las reglas; no se alteran |
+| EXP-09 | **Activada y cerrada.** M-02: la orden usa `Compose` tal cual, como cualquier escritura. M-04: no cambia la lectura ni los fallos de nadie. M-08: ante vistas que divergen no elige ninguna, bloquea, también cuando solo difieren en el nombre y la autoridad vigente lo toma por divergencia. Igualarlas haría que un rack que hoy queda fuera del BOM entrara en él (M-03). Se consumen las reglas; no se alteran |
 
 | Fallo silencioso | Qué hace la orden | Prueba |
 |---|---|---|
@@ -170,6 +171,7 @@ Arquetipo propuesto: **EXTENSION**.
 | `RackBlockData.Write` no escribe un texto vacío | Nunca se compone vacío, y lo escrito se relee antes de confirmar | N-21, N-26 |
 | `SyncName` se traga los errores | No se usa | N-28 |
 | La etiqueta no aparece, o hay varias | No se toca y se avisa | N-11 |
+| Una vista de una parte que el diseño ya no tiene: «Actualizar» la borra o la salta | El rack queda en error y se pide «Actualizar» | N-8 |
 | El nombre de bloque está ocupado | Se resuelve en el plan y se avisa antes de aplicar | N-12 |
 | La ventana no contesta por sus borradores | El rack queda en error | N-15 |
 | Una selección con objetos que no son racks | Se ignoran y se cuentan | N-8 |

@@ -18,7 +18,7 @@ conflicts_with: []
 hot_files: [docs/ROADMAP.md]
 coordination_strategy: rama propia desde main; código nuevo en archivos nuevos; las intersecciones con I-74, I-78, I-79 e I-80 se miden en el Discovery y otra vez en READY-04
 context_packs: [autocad-plugin, persistence, ui-editors, architecture-kernel, delivery-validation]
-consumes: [Rack Identity, View Identity, Authored vs Effective, Custom Properties, Expressions]
+consumes: [Rack Identity, View Identity, Authored vs Effective, Custom Properties, Expressions, Shared View Foundation — AUTH-13 Authored Comparators]
 extends: []
 introduces: []
 discovery_ref: docs/automation/evidence/I-81-evidence.md §2
@@ -75,8 +75,8 @@ añade la fila propia.
 
 ## 7. Gate funcional
 
-Uno solo: la orden completa, de la selección a la confirmación en una sola transacción, con las obligaciones N-1 a N-28 del Freeze, Core Full y la
-matriz de Owner Validation preparada.
+Uno solo: la orden completa, de la selección a la confirmación en una sola transacción, con N-1 a N-28 del Freeze en verde por sus
+clases, Core Full y UI Full, y la matriz de Owner Validation preparada.
 
 ## 8. Owner Validation
 
