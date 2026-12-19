@@ -281,7 +281,9 @@ namespace RackCad.UI.VentanaRackCad
         public string FactsNote => Selected?.Cabecera == null ? string.Empty
             : (Selected.Cabecera.Construction == FrameConstruction.StructuralBolted
                   ? "El fondo y el poste los pone cada rack; con poste de 4 in, la celosía es de ángulo de 2 in. Lo demás viene de la plantilla."
-                  : "El fondo y el peralte los pone cada rack. Lo demás, refuerzo y paneles incluidos, viene de la plantilla.")
+                  : IsOwnPostPeralte
+                      ? "El fondo lo pone cada rack. El peralte de los postes y lo demás, refuerzo y paneles incluidos, vienen de la plantilla."
+                      : "El fondo y el peralte los pone cada rack. Lo demás, refuerzo y paneles incluidos, viene de la plantilla.")
               + (Selected.EachPostHeight
                   ? " Los paneles que ves son los de " + CabeceraDraftEditor.Inches(Selected.Cabecera.Height) + "; en cada poste se ajustan a su alto."
                   : string.Empty);
@@ -315,6 +317,36 @@ namespace RackCad.UI.VentanaRackCad
                 if (value) SetEachPostHeight(true);
             }
         }
+
+        /// <summary>
+        /// I-74 Lote 25 (ADR-0078): the posts that use the template take its peralte; off, the default, the one of each rack, which a variable of
+        /// the rack may give. A structural template has no peralte of its own: it is the channel of each rack.
+        /// </summary>
+        public bool IsRackPostPeralte
+        {
+            get => Selected != null && !DrawingCabeceraTemplates.GivenPostPeralte(Selected).HasValue;
+            set
+            {
+                if (value) SetOwnPostPeralte(false);
+            }
+        }
+
+        public bool IsOwnPostPeralte
+        {
+            // I-74 Lote 25: what the template gives, as the racks take it; one that says its own with no peralte (a document edited by hand)
+            // gives the one of each rack, and says so.
+            get => Selected != null && DrawingCabeceraTemplates.GivenPostPeralte(Selected).HasValue;
+            set
+            {
+                if (value) SetOwnPostPeralte(true);
+            }
+        }
+
+        /// <summary>Whether «El de la plantilla» can be chosen: a formed template.</summary>
+        public bool CanChoosePostPeralte => CanEdit && DrawingCabeceraTemplates.CanOwnPostPeralte(Selected);
+
+        public string OwnPostPeralteLabel => "El de la plantilla" + (Selected?.Cabecera == null ? string.Empty
+            : ": " + CabeceraDraftEditor.Inches(DrawingCabeceraTemplates.PeralteOfRecipe(Selected.Cabecera, _catalog())));
 
         public string FixedHeightLabel => "El mismo en todos los postes" + (Selected?.Cabecera == null ? string.Empty : ": " + CabeceraDraftEditor.Inches(Selected.Cabecera.Height));
 
@@ -463,12 +495,32 @@ namespace RackCad.UI.VentanaRackCad
             if (each && governed) Say("El alto deja de seguir su variable: con el alto de cada poste, la plantilla no tiene uno propio.", false); // I-74 Lote 21
         }
 
+        private void SetOwnPostPeralte(bool own)
+        {
+            if (!CanEdit || Selected == null || IsOwnPostPeralte == own) return;
+            if (own && !DrawingCabeceraTemplates.CanOwnPostPeralte(Selected))
+            {
+                Say("Una plantilla estructural no tiene peralte propio: es el del canal que pone cada rack.", true);
+                return;
+            }
+
+            var governed = LinksOf(Selected.Id).Has(CabeceraLinkedProperties.PostPeralte);
+            Change(t =>
+            {
+                t.OwnPostPeralte = own;
+                // A recipe that says 0 takes the width of its post: the template gives a number, the one the label shows (it is not of the
+                // version while each rack gives the peralte).
+                if (own) t.Cabecera.PostPeralte = DrawingCabeceraTemplates.PeralteOfRecipe(t.Cabecera, _catalog());
+            });
+            if (!own && governed) Say("El peralte deja de seguir su variable: con el de cada rack, la plantilla no tiene uno propio.", false); // as the height
+        }
+
         // The one write of a draft: a copy with the change; a template that is again as in the drawing has no draft.
         private void Change(Action<DrawingCabeceraTemplate> change, TemplateLinks links = null)
         {
             var next = DrawingCabeceraTemplates.CopyOf(Selected);
             change(next);
-            Keep(next, CabeceraTemplateLinks.For(next.EachPostHeight, links ?? LinksOf(next.Id)));
+            Keep(next, CabeceraTemplateLinks.For(next, links ?? LinksOf(next.Id)));
             Say(string.Empty, false); // what the last write said is not about this change
             RaiseAll();
         }
@@ -503,8 +555,11 @@ namespace RackCad.UI.VentanaRackCad
                     Embedded: true,
                     LockedDepth: template.Cabecera.Depth,
                     DepthOrigin: "La pone cada rack: la de su fondo. Aquí solo sirve para dibujar la plantilla.",
-                    LockedPostPeralte: template.Cabecera.PostPeralte,
-                    PostPeralteOrigin: "Lo pone cada rack: el de cada poste.",
+                    // I-74 Lote 25 (ADR-0078): a template with a peralte of its own gives it, with a number or a variable.
+                    LockedPostPeralte: DrawingCabeceraTemplates.GivenPostPeralte(template).HasValue ? null : template.Cabecera.PostPeralte,
+                    PostPeralteOrigin: !DrawingCabeceraTemplates.CanOwnPostPeralte(template) ? "Lo pone cada rack: el de cada poste."
+                        : DrawingCabeceraTemplates.GivenPostPeralte(template).HasValue ? "El de la plantilla: lo llevan los postes que la usan, en cada rack. Vacío = el ancho del poste."
+                        : "Lo pone cada rack: el de cada poste. Para darle uno de la plantilla, con un número o con una variable, elige en la plantilla «El de la plantilla».",
                     HeightReview: height => HeightNoteOf(template, height),
                     Where: "«" + template.Name + "»",
                     RackConstruction: template.Cabecera.Construction,
@@ -552,6 +607,7 @@ namespace RackCad.UI.VentanaRackCad
             SetCabecera(null);
             var links = TemplateLinks.OfRecipe(cabecera);
             cabecera.ValueLinks.Clear(); // the template is its numbers, and its links go beside them
+            if (DrawingCabeceraTemplates.GivenPostPeralte(Selected).HasValue) cabecera.PostPeralte = DrawingCabeceraTemplates.PeralteOfRecipe(cabecera, _catalog()); // I-74 Lote 25: never 0
             Change(t => t.Cabecera = cabecera, links);
             Say(_drafts.ContainsKey(_selectedId) ? "Cambios aplicados a la plantilla. El dibujo cambia con «" + UpdateLabel + "»." : "La plantilla queda como está en el dibujo.", false);
             return CabeceraHostAnswer.Done(Message);

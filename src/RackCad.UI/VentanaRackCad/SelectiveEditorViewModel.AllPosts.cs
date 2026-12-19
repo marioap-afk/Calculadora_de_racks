@@ -62,7 +62,7 @@ namespace RackCad.UI.VentanaRackCad
                     ? "Pone este peralte como el del rack, para todos los postes. Ningún poste tiene peralte propio."
                     : "Pone este peralte como el del rack y quita " + (own.Count == 1 ? "el peralte propio de " : "los " + own.Count.ToString(CultureInfo.InvariantCulture) + " peraltes propios: ")
                       + string.Join(", ", own.Select(o => "P" + (o.Post + 1).ToString(CultureInfo.InvariantCulture) + " (" + Num(o.Peralte) + (o.Linked ? " in, con vínculo)" : " in)"))) + ".";
-                return WithPlates(hint); // correction 3 of the review
+                return WithPlates(hint + TemplatePeraltesText()); // correction 3 of the review
             }
         }
 
@@ -209,7 +209,16 @@ namespace RackCad.UI.VentanaRackCad
                 : "Para todos los postes salvo " + (own.Count == 1 ? "el de peralte propio: P" : "los de peralte propio: P")
                   + string.Join(", P", own.Select(o => (o.Post + 1).ToString(CultureInfo.InvariantCulture)))
                   + ". «Aplicar a todos», en «Avanzado», " + (own.Count == 1 ? "lo quita." : "los quita.");
-            return WithPlates(hint); // correction 3 of the review
+            return WithPlates(hint + TemplatePeraltesText()); // correction 3 of the review
+        }
+
+        // I-74 Lote 25 (ADR-0078): the posts whose template gives them its peralte keep it, whatever the rack says; say which.
+        private string TemplatePeraltesText()
+        {
+            var given = _editor.PostsWithTemplatePeralte;
+            if (given.Count == 0) return string.Empty;
+            return (given.Count == 1 ? " P" : " Los postes P") + string.Join(", P", given.Select(p => (p + 1).ToString(CultureInfo.InvariantCulture)))
+                   + (given.Count == 1 ? " lleva el peralte de su plantilla." : " llevan el peralte de su plantilla.");
         }
 
         // Correction 3 of the review: the base plates of custom cabeceras with a peralte of their own do not follow the post; say which.

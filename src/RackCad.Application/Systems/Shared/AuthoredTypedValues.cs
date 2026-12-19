@@ -58,6 +58,7 @@ namespace RackCad.Application.Systems.Shared
                 && a.Id == b.Id
                 && a.Name == b.Name
                 && a.EachPostHeight == b.EachPostHeight
+                && a.OwnPostPeralte == b.OwnPostPeralte
                 && Same(a.Cabecera, b.Cabecera)
                 ;
 

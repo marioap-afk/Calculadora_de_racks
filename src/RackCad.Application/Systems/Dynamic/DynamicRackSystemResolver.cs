@@ -456,6 +456,12 @@ namespace RackCad.Application.Systems.Dynamic
 
         private double ResolvePostPeralte(DynamicRackDesign design, string postId)
         {
+            // I-74 Lote 25 (ADR-0078): a template with a peralte of its own gives it to the whole rack, as one of fixed height gives its height.
+            if (DynamicCabeceraTemplate.PeralteOverride(design.CabeceraTemplate, design.HeaderConstruction) is double given)
+            {
+                return given;
+            }
+
             if (design.PostPeralte > 0.0)
             {
                 return design.PostPeralte;

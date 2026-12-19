@@ -38,7 +38,7 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var radio in new[]
                      {
                          DeleteKeepOption, DeleteReplaceOption, SystemDeleteKeepOption, SystemDeleteReplaceOption, FixedHeightOption,
-                         EachPostHeightOption,
+                         EachPostHeightOption, RackPostPeralteOption, OwnPostPeralteOption,
                      })
             {
                 radio.GroupName += RadioGroupScope;
