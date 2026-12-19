@@ -40,3 +40,25 @@ Con la regla real de `a2be103d0` (`RackCadPalettePlacement.KeepOnScreen` compila
 
 La regla supone que el asa es una franja horizontal arriba. La barra de título de una paleta de AutoCAD es vertical, a la izquierda o a la derecha
 (`PaletteSetTitleBarLocation` solo tiene esos dos valores). Necesita corrección.
+
+## 4. Qué hace de verdad `PaletteSet` en AutoCAD 2025
+
+Sonda propia (DLL de diagnóstico fuera del repositorio, con otro GUID) en una instancia propia de AutoCAD 2025, el 2026-12-18. Dos monitores: principal
+1920×1080 en 0,0 y secundario en -1920,0, físico 1920×1080 al 125 %. El perfil del Owner quedó respaldado, y el estado guardado de la ventana RackCad no
+cambió. `LOCKUI` volvió a 0.
+
+| Medición | Resultado |
+|---|---|
+| DPI del proceso | Consciente de DPI **de sistema**. El secundario se ve como 1536×864, con área útil 1536×816. |
+| `Size` y luego `Location`, flotando | Exacto e inmediato en los dos monitores, con coordenadas negativas y a caballo. Igual desde una orden y en contexto de aplicación. |
+| `Size` | Es el marco exterior: contenido, 6 de borde por lado y una barra de título **vertical** de 19. |
+| Mínimo y máximo | AutoCAD sube 200×200 a 325×326 y baja 2000 de alto a 1100. |
+| `Dock`, leído acoplada | Da los cuatro lados juntos: sirve para saber si está acoplada, no dónde. |
+| `Dock = None` | Recupera el tamaño flotante, pero no la posición. |
+| `Size`, escrito acoplada | La estira sobre el dibujo: hay que desacoplar antes. |
+| Acoplar una ventana grande | Toma el ancho que tenía flotando: 1515 sobre un marco de 1920. |
+| Acoplar con «Auto-hide» | Queda **anclada**: `Anchored`, `Dock = None`, tamaño 0×0 y enrollada. La recuperación de hoy la mandaría a 80,80. |
+| Enrollada | La esquina del contenido es falsa (3,3). Salir con `Dock = None`, `RolledUp = false`, `Size` y `Location` da la geometría pedida. |
+| `LOCKUI` de 1 a 15 | No frena a la API: la paleta se mueve, se acopla y se desacopla igual. |
+| `DockEnabled = None` | Tampoco frena a `Dock`. |
+| `RolledUp` sin «Auto-hide» | No hace nada. |
