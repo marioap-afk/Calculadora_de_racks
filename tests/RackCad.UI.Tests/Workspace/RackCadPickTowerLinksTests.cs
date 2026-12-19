@@ -403,6 +403,21 @@ namespace RackCad.UI.Tests
             Assert.StartsWith(Broken, page.StatusText, StringComparison.Ordinal);
             Assert.True(page.StatusFailed);
 
+            // Back in the drawing that has it: nothing to repair, and it is broken again in the other one.
+            rig.Present(7);
+            for (var i = 0; i < 3 && rig.Door.VariablesReads.Last().Session != Session; i++) Settle();
+            rig.Door.AnswerVariables(Register());
+            Assert.Equal((string.Empty, 44.0, "=FONDO"), (page.StatusText, page.Rack!.HeaderDepth, page.HeaderDepth.Text));
+            rig.Present(8);
+            for (var i = 0; i < 3 && rig.Door.VariablesReads.Last().Session == Session; i++) Settle();
+            rig.Door.AnswerVariables(ProjectVariablesReadResult.Absent());
+            Assert.StartsWith(Broken, page.StatusText, StringComparison.Ordinal);
+            void Settle() // the templates of that drawing go first when the window asks for them
+            {
+                rig.Door.RefuseTemplates();
+                rig.Window.Refresh();
+            }
+
             page.HeaderDepth.Text = "44";
             Assert.StartsWith(Broken, page.StatusText, StringComparison.Ordinal);
             page.FrontWidth.Text = "97";
