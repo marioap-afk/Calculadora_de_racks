@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 using RackCad.Domain.Systems.PickTower;
 using RackCad.Domain.Systems.Shared;
@@ -60,11 +62,16 @@ namespace RackCad.Application.Systems.PickTower
     /// </summary>
     public static class PickTowerDesign
     {
-        /// <summary>The design wrapper of <paramref name="rack"/> as JSON; <paramref name="source"/>, a project read before, keeps its unknown fields.</summary>
-        public static string JsonOf(PickTowerRack rack, RackProject source = null)
+        /// <summary>
+        /// The design wrapper of <paramref name="rack"/> as JSON; <paramref name="source"/>, a project read before, keeps its unknown fields and the
+        /// calculated items of its BOM (Lote 9); <paramref name="items"/> are the ones of a new tower.
+        /// </summary>
+        public static string JsonOf(PickTowerRack rack, RackProject source = null, IReadOnlyList<BomItemDocument> items = null)
         {
             if (rack == null) throw new ArgumentNullException(nameof(rack));
-            return new RackProjectStore().Serialize(RackProject.ForPickTower(rack).WithSourceMetadataFrom(source));
+            var project = RackProject.ForPickTower(rack);
+            if (items != null) project.WithBomItems(items);
+            return new RackProjectStore().Serialize(project.WithSourceMetadataFrom(source));
         }
 
         /// <summary>

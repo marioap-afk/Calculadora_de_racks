@@ -16,6 +16,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>T5 pb (PB-S03, SG-09): Push Back adopts the table and the inspector, with its own authority (<see cref="PushBackSafetyEdit"/>).</summary>
         PushBack,
+
+        /// <summary>I-79 (Lote 9, ADR-0080): a picking tower: the families of a Dinámico, whose two ends are its two faces (<see cref="Systems.PickTower.PickTowerSafetyRules"/>).</summary>
+        PickTower,
     }
 
     /// <summary>The two ends of a Dinámico forklift defense: the exit (salida, the low end) and the entrance (entrada, the high end).</summary>
@@ -56,7 +59,7 @@ namespace RackCad.Application.VentanaRackCad
         public static IReadOnlyList<string> FamiliesOf(RackCadSafetySystem system)
             => system == RackCadSafetySystem.PushBack // T5 pb: the families Push Back admits (PushBackSafetyAuthority); its rear tope has its own card
                 ? new[] { SelectiveSafetyDefaults.BotaType, SelectiveSafetyDefaults.LateralType, SelectiveSafetyDefaults.DesviadorType, SelectiveSafetyDefaults.DefensaType }
-                : system == RackCadSafetySystem.Dynamic
+                : system == RackCadSafetySystem.Dynamic || system == RackCadSafetySystem.PickTower
                 ? new[] { SelectiveSafetyDefaults.GuiaType, SelectiveSafetyDefaults.BotaType, SelectiveSafetyDefaults.LateralType, SelectiveSafetyDefaults.DesviadorType, SelectiveSafetyDefaults.DefensaType }
                 : new[] { SelectiveSafetyDefaults.TopeType, SelectiveSafetyDefaults.ParrillaType, SelectiveSafetyDefaults.BotaType, SelectiveSafetyDefaults.LateralType, SelectiveSafetyDefaults.DesviadorType };
 
@@ -133,8 +136,8 @@ namespace RackCad.Application.VentanaRackCad
             {
                 selection.Side = SafetySide.Both;
 
-                // A new desviador of a Dinámico is read by post (decision of the Owner of 2026-11-26), as a new Dinámico.
-                if (system == RackCadSafetySystem.Dynamic && Is(type, SelectiveSafetyDefaults.DesviadorType)) selection.Desviador.CellsByPost = true;
+                // A new desviador of a Dinámico is read by post (decision of the Owner of 2026-11-26), as a new Dinámico; and the one of a tower.
+                if ((system == RackCadSafetySystem.Dynamic || system == RackCadSafetySystem.PickTower) && Is(type, SelectiveSafetyDefaults.DesviadorType)) selection.Desviador.CellsByPost = true;
             }
 
             return selection;

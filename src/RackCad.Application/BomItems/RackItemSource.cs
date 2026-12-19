@@ -7,9 +7,11 @@ using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Cantilever;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.PickTower;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Selective;
 
@@ -78,6 +80,14 @@ namespace RackCad.Application.BomItems
             if (line == null || line.IsBlocked) return Without(RackEmbedDocument.KindCantilever);
             var drawn = CantileverLineBomBuilder.Build(line);
             return new RackItemSource(RackEmbedDocument.KindCantilever, drawn, _ => RackItemMetrics.Of(line, drawn));
+        }
+
+        /// <summary>A picking tower (I-79, Lote 9); one with errors cannot be counted.</summary>
+        public static RackItemSource Of(PickTowerRack rack, RackCatalog catalog)
+        {
+            if (rack == null || !PickTowerRules.IsValid(rack)) return Without(RackEmbedDocument.KindPickTower);
+            var drawn = PickTowerBom.Build(rack, catalog);
+            return new RackItemSource(RackEmbedDocument.KindPickTower, drawn, _ => RackItemMetrics.Of(rack, drawn));
         }
 
         /// <summary>A rack that cannot be counted as it is now: it has no BOM and its measures have no value.</summary>

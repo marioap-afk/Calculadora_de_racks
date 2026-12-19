@@ -200,7 +200,7 @@ namespace RackCad.Plugin.Drawing.PickTower
                 // say it. Before the lock and the import: a failure here leaves the drawing as it was.
                 rackName = plan?.Name ?? RackNewRackName.Resolve(document, RackSystemKind.PickTower, request.Rack.Name?.Trim());
                 var rack = plan?.Rack ?? request.Rack with { Name = rackName };
-                var designJson = plan?.DesignJson ?? PickTowerDesign.JsonOf(rack);
+                var designJson = plan?.DesignJson ?? PickTowerDesign.JsonOf(rack, items: request.BomItems?.Items);
                 var catalog = LateralHeaderDrawService.LoadCatalog();
                 var plans = new PickTowerPlans(rack, catalog);
                 var placed = PickTowerViews.Arrange(keys.Select(key => PickTowerViews.Build(plans, key)));

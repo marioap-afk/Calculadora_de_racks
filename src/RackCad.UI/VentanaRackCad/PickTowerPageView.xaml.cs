@@ -13,7 +13,7 @@ namespace RackCad.UI.VentanaRackCad
     /// <summary>
     /// I-79 (Lote 1; Lote 7, ADR-0076): the view of the page «Torre de picking». The boxes, the lists and the answer are bindings of
     /// <see cref="PickTowerPageViewModel"/>; this file routes the buttons, keeps the buttons of the matrix in step with the tower and draws the
-    /// two previews (<see cref="PickTowerPreviewPainter"/>), only while the page is seen.
+    /// previews (<see cref="PickTowerPreviewPainter"/>), only while the page and their tab are seen (Lote 9).
     /// </summary>
     public partial class PickTowerPageView : UserControl
     {
@@ -31,7 +31,14 @@ namespace RackCad.UI.VentanaRackCad
         private PickTowerMatrixCell[,] _shown = new PickTowerMatrixCell[0, 0];
         private bool _staleMatrix = true;
         private bool _staleSection = true;
+        private bool _staleAdvanced = true;
         private bool _staleOther = true;
+
+        /// <summary>The width of «Matriz» under which the inspector goes below the matrix, as in the other editors.</summary>
+        internal const double InspectorBesideWidth = 700;
+
+        /// <summary>The inspector is under the matrix.</summary>
+        internal bool InspectorBelow { get; private set; }
 
         public PickTowerPageView(PickTowerPageViewModel viewModel)
         {
@@ -60,9 +67,9 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnViewModelChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(PickTowerPageViewModel.SectionView)) _staleSection = true;
+            if (e.PropertyName == nameof(PickTowerPageViewModel.SectionView)) _staleSection = _staleAdvanced = true;
             else if (e.PropertyName == nameof(PickTowerPageViewModel.OtherView)) _staleOther = true;
-            else return;
+            else if (e.PropertyName != nameof(PickTowerPageViewModel.SelectedTab)) return;
             if (IsVisible) Refresh();
         }
 
@@ -72,32 +79,45 @@ namespace RackCad.UI.VentanaRackCad
             if (IsVisible) Refresh();
         }
 
-        /// <summary>Draws what is stale: the matrix and the two previews.</summary>
+        /// <summary>Draws what is stale in the tab that is seen: the matrix and the cut, the cut of «Avanzado» or the view chosen in «Rack».</summary>
         internal void Refresh(bool evenUnseen = false)
         {
             if (!IsVisible && !evenUnseen) return;
+            bool Sees(int tab) => evenUnseen || _viewModel.SelectedTab == tab;
             _viewModel.Contained(() =>
             {
-                if (_staleMatrix)
+                if (_staleMatrix && Sees(PickTowerPageViewModel.MatrixTabIndex))
                 {
                     _staleMatrix = false;
                     ShowMatrix();
                 }
 
-                if (_staleSection)
+                if (_staleSection && Sees(PickTowerPageViewModel.MatrixTabIndex))
                 {
                     _staleSection = false;
-                    SectionPainted = PickTowerPreviewPainter.Paint(TowerSectionCanvas, _viewModel.SectionView, _viewModel.PreviewCatalog, Token);
-                    TowerSectionPanel.Visibility = _viewModel.SectionView == null ? Visibility.Collapsed : Visibility.Visible;
+                    SectionPainted = PaintSection(TowerSectionCanvas, TowerSectionPanel);
                 }
 
-                if (_staleOther)
+                if (_staleAdvanced && Sees(PickTowerPageViewModel.AdvancedTabIndex))
+                {
+                    _staleAdvanced = false;
+                    PaintSection(TowerAdvancedCanvas, TowerAdvancedPanel);
+                }
+
+                if (_staleOther && Sees(PickTowerPageViewModel.RackTabIndex))
                 {
                     _staleOther = false;
                     OtherPainted = PickTowerPreviewPainter.Paint(TowerOtherCanvas, _viewModel.OtherView, _viewModel.PreviewCatalog, Token);
                     TowerLyingText.Visibility = PickTowerPreviewPainter.IsLying(_viewModel.OtherView) ? Visibility.Visible : Visibility.Collapsed;
                 }
             });
+        }
+
+        private PickTowerPainted PaintSection(Canvas canvas, Border panel)
+        {
+            var painted = PickTowerPreviewPainter.Paint(canvas, _viewModel.SectionView, _viewModel.PreviewCatalog, Token);
+            panel.Visibility = _viewModel.SectionView == null ? Visibility.Collapsed : Visibility.Visible;
+            return painted;
         }
 
         private Brush Token(string key) => TryFindResource(key) as Brush ?? Brushes.Gray;
@@ -114,9 +134,9 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var head = _viewModel.FrontHead(front);
                 var headButton = _frontHeads[front - 1];
-                if (((TextBlock)headButton.Content).Text != head)
+                if (TextOf(headButton).Text != head)
                 {
-                    ((TextBlock)headButton.Content).Text = head;
+                    TextOf(headButton).Text = head;
                     AutomationProperties.SetName(headButton, "Elegir el frente " + head.Replace("\n", ", "));
                 }
 
@@ -126,7 +146,8 @@ namespace RackCad.UI.VentanaRackCad
                     if (cell == _shown[front - 1, level]) continue;
                     _shown[front - 1, level] = cell;
                     var button = _cells[front - 1, level];
-                    ((TextBlock)button.Content).Text = cell.Text;
+                    TextOf(button).Text = cell.Text;
+                    ShowGuide((Grid)button.Content, cell.HasGuide);
                     button.Background = FillOf(cell.Look);
                     button.BorderThickness = new Thickness(cell.IsSelected ? 2 : 1);
                     button.SetResourceReference(BorderBrushProperty, cell.IsSelected ? "ShellSelectionIncludedBrush" : "ShellBorderBrush");
@@ -146,7 +167,7 @@ namespace RackCad.UI.VentanaRackCad
             for (var column = 0; column <= fronts; column++) TowerMatrix.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             for (var row = 0; row <= levels; row++) TowerMatrix.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var all = Add(0, 0, "Todo", "Elegir toda la matriz", _ => _viewModel.ChooseAll());
+            var all = Add(0, 0, "Todo", "Elegir toda la matriz", _ => _viewModel.ChooseAll(), _viewModel.ChooseAll);
             all.Width = 66;
             _frontHeads = new Button[fronts];
             _cells = new Button[fronts, levels];
@@ -156,35 +177,62 @@ namespace RackCad.UI.VentanaRackCad
                 var at = level;
                 var name = PickTowerRules.LevelName(level);
                 // The floor at the bottom, as in the drawing.
-                Add(levels - level, 0, name, "Elegir todo el renglón " + name, extend => _viewModel.ChooseLevel(at, extend)).Width = 66;
+                Add(levels - level, 0, name, "Elegir todo el renglón " + name, extend => _viewModel.ChooseLevel(at, extend), () => _viewModel.ChooseLevelRange(at)).Width = 66;
             }
 
             for (var front = 1; front <= fronts; front++)
             {
                 var number = front;
                 _frontHeads[front - 1] = Add(0, front, front.ToString(CultureInfo.InvariantCulture), "Elegir el frente " + front.ToString(CultureInfo.InvariantCulture),
-                    extend => _viewModel.ChooseFront(number, extend));
+                    extend => _viewModel.ChooseFront(number, extend), () => _viewModel.ChooseFrontRange(number));
                 for (var level = 0; level < levels; level++)
                 {
                     var at = level;
-                    _cells[front - 1, level] = Add(levels - level, front, string.Empty, string.Empty, extend => _viewModel.ChooseCell(number, at, extend));
+                    _cells[front - 1, level] = Add(levels - level, front, string.Empty, string.Empty, extend => _viewModel.ChooseCell(number, at, extend),
+                        () => _viewModel.ChooseCellRange(number, at));
                 }
             }
         }
 
-        private Button Add(int row, int column, string text, string name, Action<bool> choose)
+        // A click chooses, Ctrl adds or takes away, and Mayús goes from the first cell chosen to this one, as in the other editors.
+        private Button Add(int row, int column, string text, string name, Action<bool> choose, Action chooseRange)
         {
-            var button = new Button
-            {
-                Style = (Style)FindResource("TowerCellButton"),
-                Content = new TextBlock { Text = text, TextAlignment = TextAlignment.Center },
-            };
+            var content = new Grid { Width = 46 };
+            content.Children.Add(new TextBlock { Text = text, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            var button = new Button { Style = (Style)FindResource("TowerCellButton"), Content = content };
             AutomationProperties.SetName(button, name);
-            button.Click += (_, _) => _viewModel.Contained(() => choose((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control));
+            button.Click += (_, _) => _viewModel.Contained(() =>
+            {
+                if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift) chooseRange();
+                else choose((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control);
+            });
             Grid.SetRow(button, row);
             Grid.SetColumn(button, column);
             TowerMatrix.Children.Add(button);
             return button;
+        }
+
+        internal static TextBlock TextOf(Button button) => (TextBlock)((Grid)button.Content).Children[0];
+
+        // The mark «G» of a cell with the guide of the entrance, in its corner, as in the Dinámico. It is made the first time.
+        private static void ShowGuide(Grid content, bool has)
+        {
+            if (content.Children.Count == 1)
+            {
+                if (!has) return;
+                var text = new TextBlock { Text = "G", FontSize = 9, FontWeight = FontWeights.Bold };
+                text.SetResourceReference(TextBlock.ForegroundProperty, "ShellStatusSuccessBrush");
+                var badge = new Border
+                {
+                    Child = text, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -3, -3, 0),
+                    Padding = new Thickness(2, 0, 2, 0), CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), ToolTip = "Guía de entrada",
+                };
+                badge.SetResourceReference(Border.BorderBrushProperty, "ShellStatusSuccessBrush");
+                badge.SetResourceReference(Border.BackgroundProperty, "ShellSurfaceBrush");
+                content.Children.Add(badge);
+            }
+
+            content.Children[1].Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private static Brush FillOf(PickTowerCellLook look) => look switch
@@ -230,9 +278,36 @@ namespace RackCad.UI.VentanaRackCad
         private void OnSidewaysWheel(object sender, MouseWheelEventArgs e)
         {
             if (e.Handled) return;
+            var outer = VisualTreeHelper.GetParent((DependencyObject)sender);
+            while (outer != null && outer is not ScrollViewer) outer = VisualTreeHelper.GetParent(outer);
+            if (outer is not ScrollViewer page) return;
             e.Handled = true;
-            TowerPageScroll.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
+            page.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
         }
+
+        // T6 pb, as in the other editors: beside the matrix while there is room, under it in a narrow window.
+        private void OnMatrixTabSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (e.WidthChanged) PlaceInspector(e.NewSize.Width < InspectorBesideWidth);
+        }
+
+        private void PlaceInspector(bool below)
+        {
+            if (InspectorBelow == below) return;
+            InspectorBelow = below;
+            Grid.SetRow(InspectorPanel, below ? 1 : 0);
+            Grid.SetColumn(InspectorPanel, below ? 0 : 1);
+            Grid.SetColumnSpan(InspectorPanel, below ? 2 : 1);
+            InspectorPanel.Width = below ? double.NaN : 420;
+            InspectorPanel.Margin = below ? new Thickness(0, 10, 0, 0) : new Thickness(10, 0, 0, 0);
+            InspectorRow.Height = below ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        }
+
+        private void OnGuidePickClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.PickGuide);
+
+        private void OnGuideEverywhereClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.GuideEverywhere);
+
+        private void OnGuideNowhereClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.GuideNowhere);
 
         private void OnHomeClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.GoHome);
 

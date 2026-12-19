@@ -83,7 +83,7 @@ namespace RackCad.Application.Persistence
         private IReadOnlyList<BomItemDocument> ownBomItems;
 
         /// <summary>
-        /// The calculated items of the BOM of a Dinámico, a Push Back or a Cantilever (I-77-L02, ADR-0063): the ones given to it, or the ones of
+        /// The calculated items of the BOM of a Dinámico, a Push Back, a Cantilever (I-77-L02, ADR-0063) or a picking tower (I-79, Lote 9): the ones given to it, or the ones of
         /// the document it was read from. Never null. A Selectivo has them in <see cref="SelectiveRack"/>.
         /// </summary>
         public IReadOnlyList<BomItemDocument> BomItems => ownBomItems ?? BomItemDocument.CopyOf(SourceDocument?.BomItems);

@@ -253,9 +253,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 case UpdateAllSystem.PickTower: // I-79 Lote 8
                     return PreflightRack(item.RackId, PickTowerEditRules.GoneText, blocks =>
                     {
-                        var plan = PickTowerEditRules.PlanUpdate(item.PickTower, EmbedsOf(blocks));
-                        if (!plan.CanWrite) return UpdateAllCheck.Refused(plan.Reason);
-                        return PickTowerRefusal(plan) is { } stale ? UpdateAllCheck.Refused(stale) : Ready(blocks, null);
+                        var plan = PickTowerPlan(item.PickTower, blocks);
+                        return plan.CanWrite ? Ready(blocks, null) : UpdateAllCheck.Refused(plan.Reason);
                     });
                 default:
                     return UpdateAllCheck.Refused("«Actualizar todo» no escribe este sistema.");
@@ -336,8 +335,9 @@ namespace RackCad.Plugin.VentanaRackCad
         private string CabeceraRefusal(CabeceraDoorWrite write)
             => RackDoorRules.CabeceraWriteRefusal(write.Cabecera, RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
 
-        // And for a picking tower (I-79 Lote 8).
-        private string PickTowerRefusal(PickTowerUpdatePlan plan) => RackDoorRules.PickTowerWriteRefusal(plan.Rack, RackSelectivoCommands.ReadProjectVariables(_document));
+        // And for a picking tower (I-79 Lote 8), whose plan has them and the items of its BOM (Lote 9).
+        private PickTowerUpdatePlan PickTowerPlan(PickTowerUpdateRequest write, List<(ObjectId BlockId, RackEmbedDocument Embed)> blocks)
+            => PickTowerEditRules.PlanWrite(write, EmbedsOf(blocks), RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog());
 
         private static List<RackEmbedDocument> EmbedsOf(List<(ObjectId BlockId, RackEmbedDocument Embed)> blocks) => blocks.ConvertAll(block => block.Embed);
 
@@ -438,13 +438,12 @@ namespace RackCad.Plugin.VentanaRackCad
                     // I-79 Lote 8: planned again over the views as they are NOW: «Variables» went first, and it may have written them too. The
                     // pieces neither the drawing nor the library has are the notice of Apply, as in the other systems.
                     var now = RackCommandSupport.FindRackBlocks(_document, item.RackId);
-                    var plan = PickTowerEditRules.PlanUpdate(item.PickTower, EmbedsOf(now));
+                    var plan = PickTowerPlan(item.PickTower, now);
                     if (!plan.CanWrite) return UpdateAllApplied.Failed(plan.Reason);
-                    if (PickTowerRefusal(plan) is { } stale) return UpdateAllApplied.Failed(stale); // again, with the variables of now
                     PickTowerUpdateService.Apply(_document, item.RackId, plan, now);
                     DrawingTemplatesData.AdoptTemplates(_document, plan.Rack.CabeceraTemplate, plan.TemplateBefore); // I-76
                     var told = PickTowerEditRules.AnswerForUpdate(_requestId, item.RackId, plan, true, null);
-                    return RackWritten(item.RackId, now.Count, plan.Redrawn, plan.Erased, null, new RackDesignWritten(_requestId, item.RackId, true, told.Message, plan.Name));
+                    return RackWritten(item.RackId, now.Count, plan.Redrawn, plan.Erased, item.PickTower.Properties, new RackDesignWritten(_requestId, item.RackId, true, told.Message, plan.Name));
                 }
 
                 default:

@@ -941,6 +941,14 @@ namespace RackCad.UI.Tests
             view.UpdateLayout();
         }
 
+        // Lote 9: one tab of the page at a time is in sight.
+        private static void See(Rig rig, PickTowerPageView page, FrameworkElement view, int tab)
+        {
+            rig.Page.SelectedTab = tab;
+            page.Refresh(evenUnseen: true);
+            Lay(view);
+        }
+
         private static void Click(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
         // The previews draw every piece and every text of the view; the pieces go in a path per look of line, so the elements of the canvas do
@@ -975,13 +983,15 @@ namespace RackCad.UI.Tests
                 Assert.Equal("Página Torre de picking", AutomationProperties.GetName(page));
 
                 // The matrix: a button per front and level, with the numbers of the fronts and the names of the levels; the floor at the bottom.
-                string Says(Button button) => ((TextBlock)button.Content).Text;
+                string Says(Button button) => PickTowerPageView.TextOf(button).Text;
+                Assert.Equal(PickTowerPageViewModel.MatrixTabIndex, page.Tabs.SelectedIndex); // the first one, as in the other editors
                 Assert.Equal((34 + 1) * (4 + 1), page.TowerMatrix.Children.Count);
                 Assert.Equal(("PB 9", "→ 18", "7\npasillo"), (Says(page.CellButton(1, 1)), Says(page.CellButton(1, 3)), Says(page.FrontButton(7))));
                 Assert.True(Grid.GetRow(page.CellButton(1, 0)) > Grid.GetRow(page.CellButton(1, 3)));
                 PreviewDraws(page.SectionPainted, rig.Page.SectionView);
                 PreviewDraws(page.OtherPainted, rig.Page.OtherView);
                 Assert.Equal(7, page.TowerCountList.Items.Count);
+                Assert.Equal(6, page.Tabs.Items.Count);
 
                 // A cell chosen with its button, and what it carries with its list; the other buttons are the same ones.
                 var other = page.CellButton(5, 2);
@@ -994,9 +1004,10 @@ namespace RackCad.UI.Tests
                 Assert.Equal(2, page.CellButton(3, 1).BorderThickness.Left);
                 Assert.Equal(1, page.CellButton(1, 1).BorderThickness.Left);
                 Assert.Same(other, page.CellButton(5, 2));
-                Assert.Equal("Frente 3, nivel 1, lado A: Dinámico, 9 de fondo", AutomationProperties.GetName(page.CellButton(3, 1)));
+                Assert.Equal("Frente 3, nivel 1, lado A: Dinámico, 9 de fondo, con guía de entrada", AutomationProperties.GetName(page.CellButton(3, 1)));
 
                 // «Avanzado»: its box is written when it is left.
+                See(rig, page, view, PickTowerPageViewModel.AdvancedTabIndex);
                 var box = Descendants<TextBox>(page.TowerModulesList).First();
                 box.Text = "48";
                 box.GetBindingExpression(TextBox.TextProperty).UpdateSource();
@@ -1007,7 +1018,8 @@ namespace RackCad.UI.Tests
                 Click(page.TowerResetDepthsButton);
                 Assert.False(rig.Page.HasOwnDepths);
 
-                // «Agregar nivel» and its «Quitar»: the matrix has a row more, and one less.
+                // «Agregar nivel» and its «Quitar», in «Rack»: the matrix has a row more, and one less.
+                See(rig, page, view, PickTowerPageViewModel.RackTabIndex);
                 Click(page.TowerAddLevelButton);
                 page.Refresh(evenUnseen: true);
                 Lay(view);
@@ -1096,7 +1108,7 @@ namespace RackCad.UI.Tests
                 var view = new RackCadWindowView(rig.Window);
                 rig.Window.OpenPickTowerPage();
                 var page = (PickTowerPageView)view.PickTowerPage.Content;
-                page.Refresh(evenUnseen: true);
+                See(rig, page, view, PickTowerPageViewModel.RackTabIndex);
                 Lay(view, 700);
 
                 // Review of I-79 L01 (finding 1): the page gets the width of the window, so its long texts wrap instead of running off.
@@ -1104,10 +1116,14 @@ namespace RackCad.UI.Tests
                 Assert.True(page.TowerIntroText.ActualWidth <= page.TowerPageScroll.ViewportWidth, page.TowerIntroText.ActualWidth + " > " + page.TowerPageScroll.ViewportWidth);
                 Assert.True(page.TowerIntroText.ActualHeight > 2 * page.TowerIntroText.FontSize, "the intro did not wrap");
 
-                // The matrix, which cannot shrink, scrolls sideways on its own.
+                // The matrix, which cannot shrink, scrolls sideways on its own, with the inspector under it in a narrow window (Lote 9).
+                See(rig, page, view, PickTowerPageViewModel.MatrixTabIndex);
+                Assert.False(page.InspectorBelow);
+                Lay(view, 700);
+                Assert.True(page.InspectorBelow);
                 Assert.True(page.TowerMatrixScroll.ExtentWidth > page.TowerMatrixScroll.ViewportWidth,
                     page.TowerMatrixScroll.ExtentWidth + " <= " + page.TowerMatrixScroll.ViewportWidth);
-                Assert.True(page.TowerMatrixScroll.ActualWidth <= page.TowerPageScroll.ViewportWidth);
+                Assert.True(page.TowerMatrixScroll.ActualWidth <= page.TowerMatrixPageScroll.ViewportWidth);
             });
         }
 
@@ -1119,11 +1135,12 @@ namespace RackCad.UI.Tests
                 var rig = new Rig();
                 var view = new RackCadWindowView(rig.Window);
                 rig.Window.OpenPickTowerPage();
+                rig.Page.SelectedTab = PickTowerPageViewModel.RackTabIndex;
                 Lay(view);
                 var page = (PickTowerPageView)view.PickTowerPage.Content;
 
                 // Every view the tower has can be drawn in the page.
-                Assert.Equal(13, page.TowerPreviewViewBox.Items.Count);
+                Assert.Equal(14, page.TowerPreviewViewBox.Items.Count); // the cut of the ends is another one, with its lateral guard (Lote 9)
                 foreach (var option in page.TowerPreviewViewBox.Items.Cast<PickTowerViewOption>().ToList())
                 {
                     page.TowerPreviewViewBox.SelectedItem = option;
@@ -1140,12 +1157,12 @@ namespace RackCad.UI.Tests
                 page.TowerPreviewViewBox.SelectedItem = Option(PickTowerViewKind.Positions, -1);
                 Click(page.TowerAddLevelButton);
                 Lay(view);
-                Assert.Equal(14, page.TowerPreviewViewBox.Items.Count);
+                Assert.Equal(15, page.TowerPreviewViewBox.Items.Count);
                 Assert.Equal(PickTowerViewKind.Positions, ((PickTowerViewOption)page.TowerPreviewViewBox.SelectedItem).Key.Kind);
                 page.TowerPreviewViewBox.SelectedItem = Option(PickTowerViewKind.LevelPlan, 5);
                 Click(Descendants<Button>(page.TowerLevelsList).Where(b => (string)b.Content == "Quitar").Last());
                 Lay(view);
-                Assert.Equal(13, page.TowerPreviewViewBox.Items.Count);
+                Assert.Equal(14, page.TowerPreviewViewBox.Items.Count);
                 Assert.Equal(Option(PickTowerViewKind.Face, 0), page.TowerPreviewViewBox.SelectedItem);
 
                 // The boxes of «Vistas a insertar», in the panel of «Insertar en el dibujo…».
@@ -1175,19 +1192,22 @@ namespace RackCad.UI.Tests
                 Lay(view);
                 rig.Window.OpenPickTowerPage();
                 var page = (PickTowerPageView)view.PickTowerPage.Content;
-                page.Refresh(evenUnseen: true);
-                Lay(view);
+                var all = new HashSet<string>(StringComparer.Ordinal);
+                for (var tab = 0; tab < page.Tabs.Items.Count; tab++)
+                {
+                    See(rig, page, view, tab);
+                    var pageElements = new[] { (FrameworkElement)page }.Concat(Descendants<FrameworkElement>(page)).ToList();
+                    var named = pageElements.Select(AutomationProperties.GetName).Where(n => !string.IsNullOrEmpty(n)).ToList();
+                    // Each row names its controls by its level, its tunnel or its piece, so no name repeats in what is seen either.
+                    Assert.Equal(named.Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal), named.OrderBy(n => n, StringComparer.Ordinal));
+                    var outside = Descendants<FrameworkElement>(view).Except(pageElements)
+                        .Select(AutomationProperties.GetName).Where(n => !string.IsNullOrEmpty(n)).ToHashSet(StringComparer.Ordinal);
+                    Assert.Contains("Torre de picking", outside); // the card of «Nuevo»
+                    Assert.DoesNotContain(named, outside.Contains);
+                    all.UnionWith(named);
+                }
 
-                var pageElements = new[] { (FrameworkElement)page }.Concat(Descendants<FrameworkElement>(page)).ToList();
-                var named = pageElements.Select(AutomationProperties.GetName).Where(n => !string.IsNullOrEmpty(n)).ToList();
-                // Each row names its controls by its level, its tunnel or its piece, so no name repeats inside the page either.
-                Assert.Contains("Quitar el Nivel 2", named);
-                Assert.Contains("Fondo de la pieza 16", named);
-                Assert.Equal(named.Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal), named.OrderBy(n => n, StringComparer.Ordinal));
-                var outside = Descendants<FrameworkElement>(view).Except(pageElements)
-                    .Select(AutomationProperties.GetName).Where(n => !string.IsNullOrEmpty(n)).ToHashSet(StringComparer.Ordinal);
-                Assert.Contains("Torre de picking", outside); // the card of «Nuevo»
-                Assert.DoesNotContain(named, outside.Contains);
+                foreach (var name in new[] { "Quitar el Nivel 2", "Fondo de la pieza 16", "Guía de entrada en lo elegido" }) Assert.Contains(name, all);
             });
         }
 
@@ -1615,14 +1635,24 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void RackPropiedadesOnATowerSaysWhereItIsEdited()
+        public void RackPropiedadesOnATowerOpensItsTabPropiedades()
         {
             var rig = new Rig();
+            rig.Door.DuringTheRead = read => rig.Door.ReadTower(new PickTowerDesignRead(read.RequestId, "TOR-1", true, "Torre 3", Tower3, null));
 
             var ask = rig.Door.Ask(RackCadShortcutTarget.RackProperties, "TOR-1");
 
-            Assert.Equal(PickTowerEditRules.NoPropertiesText, ask.Said);
-            Assert.Empty(rig.Door.TowerReads);
+            Assert.Null(ask.Said);
+            Assert.Single(rig.Door.TowerReads);
+            Assert.Equal((true, true, PickTowerPageViewModel.PropertiesTabIndex), (rig.Window.IsPickTowerPage, rig.Page.IsEditingTower, rig.Page.SelectedTab));
+
+            // Opened already, nothing is read: its tab is shown over the changes it has.
+            rig.Page.SelectedTab = PickTowerPageViewModel.MatrixTabIndex;
+            rig.Page.FrontCount.Text = "42";
+            rig.Window.ShowPage(RackCadWindowPage.Bom);
+            Assert.Null(rig.Door.Ask(RackCadShortcutTarget.RackProperties, "TOR-1").Said);
+            Assert.Single(rig.Door.TowerReads);
+            Assert.Equal((true, PickTowerPageViewModel.PropertiesTabIndex, "42"), (rig.Window.IsPickTowerPage, rig.Page.SelectedTab, rig.Page.FrontCount.Text));
         }
 
         [Fact]
@@ -1703,8 +1733,8 @@ namespace RackCad.UI.Tests
 
                 // The buttons are over the page, in the order of the other editors, and do not scroll away with it.
                 Assert.Equal(new[] { "Actualizar", "Insertar vista…", "Descartar", "Copiar como nueva", "Cerrar el editor" }, Shown());
-                Assert.False(page.TowerPageScroll.IsAncestorOf(page.TowerUpdateButton));
-                Assert.True(page.TowerUpdateButton.TranslatePoint(new Point(), page).Y < page.TowerPageScroll.TranslatePoint(new Point(), page).Y);
+                Assert.False(page.Tabs.IsAncestorOf(page.TowerUpdateButton));
+                Assert.True(page.TowerUpdateButton.TranslatePoint(new Point(), page).Y < page.Tabs.TranslatePoint(new Point(), page).Y);
                 Assert.Equal((PickTowerEditRules.EditingText("Torre 3"), "Limpio"), (page.TowerSubText.Text, page.TowerStateText.Text));
                 Assert.False(page.TowerUpdateButton.IsEnabled);
                 rig.Page.FrontCount.Text = "42";

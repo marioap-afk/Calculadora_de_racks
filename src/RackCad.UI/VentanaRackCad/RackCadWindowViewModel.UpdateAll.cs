@@ -640,7 +640,11 @@ namespace RackCad.UI.VentanaRackCad
                         BlockedOf(session, rack, PickTower, PickTower.IsDirty, PickTower.CanUpdate, PickTower.UpdateReason), IsStale(session, rack)),
                     id => PickTower.Rack is not { } tower ? null : new UpdateAllSent(
                         new DoorRequest(id, true, session, rack, null, tower.Name, IsPickTower: true),
-                        new UpdateAllItem(UpdateAllSystem.PickTower, rack, name, PickTower: new PickTowerUpdateRequest(id, session, rack, tower)),
+                        new UpdateAllItem(UpdateAllSystem.PickTower, rack, name, PickTower: new PickTowerUpdateRequest(id, session, rack, tower)
+                        {
+                            BomItems = PickTower.ItemsWrite(), // Lote 9: with the tabs «Partidas del BOM» and «Propiedades», as its «Actualizar»
+                            Properties = PickTower.PropertiesWrite(),
+                        }),
                         PickTower),
                     PickTower);
             }
@@ -747,7 +751,7 @@ namespace RackCad.UI.VentanaRackCad
             var written = result.Written ?? new RackDesignWritten(request.Id, request.RackId, result.IsWritten, UpdateAllText.Sentence(result.Cause));
             if (request.IsPickTower) // I-79 Lote 8
             {
-                PickTower.UpdateAnswered(new PickTowerUpdated(request.Id, request.RackId, written.Written, written.Message, written.Name));
+                PickTower.UpdateAnswered(PickTowerUpdated.Of(written with { RequestId = request.Id }));
                 if (written.Written) RackTemplateWritten(request.Session, PickTower.WrittenTemplate);
             }
             else if (request.IsCabecera) CabeceraWritten(request, written);

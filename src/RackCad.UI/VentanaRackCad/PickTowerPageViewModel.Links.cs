@@ -199,6 +199,7 @@ namespace RackCad.UI.VentanaRackCad
             _variablesOf = session;
             _links.SetOptions(options);
             SetOffersReopen(false);
+            TabsTakeVariables(registry);
             if ((!IsEditingTower || _dirty) && _editor.LinkedElements.Count > 0)
             {
                 var values = PickTowerEffectiveDesign.Resolve(Draft, registry);

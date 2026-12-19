@@ -37,6 +37,7 @@ namespace RackCad.UI.VentanaRackCad
         private IReadOnlyList<string> _countLines = Array.Empty<string>();
         private string _totalText = string.Empty;
 
+        private int _selectedTab = MatrixTabIndex;
         private PickTowerSideMode _sideMode = PickTowerSideMode.A;
         private readonly List<PickTowerCellKey> _chosen = new List<PickTowerCellKey>();
         private HashSet<PickTowerCellKey> _chosenSet = new HashSet<PickTowerCellKey>();
@@ -125,6 +126,29 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (field.Value.HasValue) Write(change);
             else Changed();
+        }
+
+        // ------------------------------------------------------------------ the tabs (Lote 9, ADR-0080)
+
+        public const int RackTabIndex = 0;
+
+        public const int MatrixTabIndex = 1;
+
+        public const int SafetyTabIndex = 2;
+
+        public const int AdvancedTabIndex = 3;
+
+        /// <summary>0 = Rack, 1 = Matriz (the first one, as in the other editors), 2 = Extremos y seguridad, 3 = Avanzado, 4 = Partidas del BOM, 5 = Propiedades.</summary>
+        public int SelectedTab
+        {
+            get => _selectedTab;
+            set
+            {
+                if (!SetProperty(ref _selectedTab, value)) return;
+                ShowSafety();
+                if (value == ItemsTabIndex) ItemsTab.Show(true); // I-77: the quantities are those of the tower when it is looked at
+                else _itemsTab?.Show(false);
+            }
         }
 
         // ------------------------------------------------------------------ the tower
@@ -330,6 +354,23 @@ namespace RackCad.UI.VentanaRackCad
         public void ChooseLevel(int level, bool extend) =>
             Choose(Enumerable.Range(1, MatrixFronts).SelectMany(front => KeysAt(front, level)), extend);
 
+        /// <summary>«Mayús+clic»: from the first cell chosen to this one, every front and every level between them.</summary>
+        public void ChooseCellRange(int front, int level) => ChooseRange(Between(_chosen[0].Front, front), Between(_chosen[0].Level, level));
+
+        public void ChooseFrontRange(int front) => ChooseRange(Between(_chosen[0].Front, front), Enumerable.Range(0, MatrixLevels));
+
+        public void ChooseLevelRange(int level) => ChooseRange(Enumerable.Range(1, MatrixFronts), Between(_chosen[0].Level, level));
+
+        private static IEnumerable<int> Between(int one, int other) => Enumerable.Range(Math.Min(one, other), Math.Abs(other - one) + 1);
+
+        // The first cell stays the first one, so another «Mayús+clic» starts from it again.
+        private void ChooseRange(IEnumerable<int> fronts, IEnumerable<int> levels)
+        {
+            var first = _chosen[0];
+            Choose(fronts.SelectMany(front => levels.SelectMany(level => KeysAt(front, level)))
+                .OrderBy(key => key.Front == first.Front && key.Level == first.Level ? 0 : 1).ToList(), extend: false);
+        }
+
         public void ChooseAll() =>
             Choose(Enumerable.Range(1, MatrixFronts).SelectMany(front => Enumerable.Range(0, MatrixLevels).SelectMany(level => KeysAt(front, level))), extend: false);
 
@@ -390,9 +431,10 @@ namespace RackCad.UI.VentanaRackCad
                 ? shown[0].Says.Look
                 : shown.Select(one => one.Says.Look).FirstOrDefault(l => l != PickTowerCellLook.Empty && l != PickTowerCellLook.Tunnel, shown[0].Says.Look);
             var where = "Frente " + front.ToString(CultureInfo.InvariantCulture) + ", " + PickTowerRules.LevelName(level).ToLowerInvariant();
+            var guided = shown.Any(one => HasGuideAt(one.Key));
             return new PickTowerMatrixCell(
                 same ? shown[0].Says.Text : string.Join("\n", shown.Select(one => one.Says.Text)), look, shown.Any(one => _chosenSet.Contains(one.Key)),
-                where + ", " + string.Join("; ", shown.Select(one => "lado " + one.Key.Side + ": " + one.Says.Name)));
+                where + ", " + string.Join("; ", shown.Select(one => "lado " + one.Key.Side + ": " + one.Says.Name)) + (guided ? ", con guía de entrada" : string.Empty), guided);
         }
 
         private (string Text, PickTowerCellLook Look, string Name) CellOf(PickTowerCellKey key)
@@ -547,6 +589,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(Direction));
             OnPropertyChanged(nameof(CanChooseDirection));
             OnPropertyChanged(nameof(FrontUse));
+            RaiseGuide();
         }
 
         // ------------------------------------------------------------------ «Avanzado»
@@ -632,6 +675,28 @@ namespace RackCad.UI.VentanaRackCad
 
         public string TotalText => _totalText;
 
+        /// <summary>«Calculado», as in the other editors: what the tower measures and has.</summary>
+        public IReadOnlyList<DynamicCalcItem> Calculated
+        {
+            get
+            {
+                var lines = Enumerable.Range(0, MatrixFronts + 1).Count(line => PickTowerLayout.LineExists(Draft, line));
+                var headers = _layout.Modules.Count(module => module.IsHeader);
+                var items = new List<DynamicCalcItem>
+                {
+                    new DynamicCalcItem("Fondo total", Measure(_layout.TotalDepth)),
+                    new DynamicCalcItem("Altura de las cabeceras", Measure(Draft.Height)),
+                    new DynamicCalcItem("Líneas de postes", PickTowerNumbers.Count(lines)),
+                    new DynamicCalcItem("Cabeceras por línea", PickTowerNumbers.Count(headers)),
+                    new DynamicCalcItem("Separadores por línea", PickTowerNumbers.Count(_layout.Modules.Count - headers)),
+                };
+                if (_shown != null) items.Add(new DynamicCalcItem("Cortes distintos", PickTowerNumbers.Count(PickTowerViews.CutsOf(_shown).Count)));
+                return items;
+            }
+        }
+
+        private static string Measure(double inches) => PickTowerNumbers.Plain(inches) + " in · " + PickTowerNumbers.Plain(Math.Round(inches * 0.0254, 2)) + " m";
+
         public bool HasCount => _countLines.Count > 0;
 
         // ------------------------------------------------------------------ the previews
@@ -709,13 +774,15 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The catalog the previews read, for the sizes of their pieces.</summary>
         internal RackCatalog PreviewCatalog => _catalog ??= _catalogLoader();
 
+        // The tower placed: the previews and the table of the safety read the same one.
+        private PickTowerPlans Plans => _shown == null ? null : _plans ??= new PickTowerPlans(_shown, PreviewCatalog);
+
         private PickTowerView BuildView(PickTowerViewKey key)
         {
             if (_shown == null || !PickTowerViews.Has(_shown, key)) return null;
             try
             {
-                _plans ??= new PickTowerPlans(_shown, PreviewCatalog);
-                return PickTowerViews.Build(_plans, key);
+                return PickTowerViews.Build(Plans, key);
             }
             catch (Exception ex)
             {
@@ -957,10 +1024,11 @@ namespace RackCad.UI.VentanaRackCad
             {
                 nameof(Rack), nameof(IsValid), nameof(DrawPallets), nameof(HasTunnel), nameof(CanAddLevel), nameof(HasOwnDepths),
                 nameof(TotalDepthText), nameof(Errors), nameof(HasErrors), nameof(HasNoPreview), nameof(Warnings), nameof(HasWarnings), nameof(CountLines), nameof(HasCount),
-                nameof(TotalText), nameof(CutsText),
+                nameof(TotalText), nameof(CutsText), nameof(Calculated),
             })
                 OnPropertyChanged(name);
             ShowPreviews();
+            StaleSafety();
             MatrixChanged?.Invoke();
             RaiseHead();
             SayDropped();

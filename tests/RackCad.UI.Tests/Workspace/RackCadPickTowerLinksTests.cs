@@ -26,7 +26,7 @@ namespace RackCad.UI.Tests
     /// editors: a new tower asks for them, one of the drawing opens with the values they give now, «Volver a abrir» takes new ones, the template
     /// of cabecera gives the type and, when it has one, the height; «Actualizar todo» writes the tower with the rest.
     /// </summary>
-    public sealed class RackCadPickTowerLinksTests
+    public sealed partial class RackCadPickTowerLinksTests
     {
         private static readonly SessionId Session = new(7);
 
@@ -138,6 +138,10 @@ namespace RackCad.UI.Tests
                 PickTowerRead?.Invoke(new PickTowerDesignRead(TowerReads.Last().RequestId, "TOR-1", true, rack.Name, rack, null) { Variables = register, Templates = templates });
 
             public void AnswerUpdate() => PickTowerUpdated?.Invoke(new PickTowerUpdated(Updates.Last().RequestId, "TOR-1", true, "ok", "Torre 3", 9, 0));
+
+            public void AnswerRead(PickTowerDesignRead read) => PickTowerRead?.Invoke(read);
+
+            public void AnswerUpdate(PickTowerUpdated answer) => PickTowerUpdated?.Invoke(answer);
 
             public void AnswerInsert(PickTowerInserted answer) => PickTowerInserted?.Invoke(answer);
 
@@ -624,26 +628,27 @@ namespace RackCad.UI.Tests
             {
                 var rig = new Rig();
                 var view = new PickTowerPageView(rig.Page);
+                rig.Page.SelectedTab = PickTowerPageViewModel.RackTabIndex;
                 Lay(view);
 
-                string[] Boxes() => Descendants<TextBox>(view.TowerPanels).Where(b => b.IsVisibleIn(view)).Select(b => b.Text).ToArray();
-                int Units() => Descendants<TextBlock>(view.TowerPanels).Count(t => t.Text == "in" && t.IsVisibleIn(view));
+                string[] Boxes() => Descendants<TextBox>(view.TowerPageScroll).Where(b => b.IsVisibleIn(view)).Select(b => b.Text).ToArray();
+                int Units() => Descendants<TextBlock>(view.TowerPageScroll).Count(t => t.Text == "in" && t.IsVisibleIn(view));
                 var plain = Boxes();
                 Assert.Equal(15, Units()); // 12 measures and the 3 levels
-                Assert.Empty(Descendants<SelectiveLinkedFieldControl>(view.TowerPanels));
-                Assert.Contains(Descendants<TextBlock>(view.TowerPanels), t => t.Text == "324" && t.IsVisibleIn(view)); // the calculated height, in its empty box
+                Assert.Empty(Descendants<SelectiveLinkedFieldControl>(view.TowerPageScroll));
+                Assert.Contains(Descendants<TextBlock>(view.TowerPageScroll), t => t.Text == "324" && t.IsVisibleIn(view)); // the calculated height, in its empty box
 
                 rig.New();
                 Lay(view);
                 Assert.Equal(15, Units());
-                Assert.True(Descendants<SelectiveLinkedFieldControl>(view.TowerPanels).Count() >= 17);
+                Assert.True(Descendants<SelectiveLinkedFieldControl>(view.TowerPageScroll).Count() >= 17);
                 Assert.Equal(plain, Boxes());
 
                 // The line of its variable under the row, with «Desvincular».
                 Put(rig.Page.HeaderDepth, "=FONDO");
                 Lay(view);
-                Assert.Contains(Descendants<TextBlock>(view.TowerPanels), t => t.Text == "Variable de proyecto «FONDO»" && t.IsVisibleIn(view));
-                var unlink = Descendants<Button>(view.TowerPanels).Single(b => (string)b.Content == "Desvincular" && b.IsVisibleIn(view));
+                Assert.Contains(Descendants<TextBlock>(view.TowerPageScroll), t => t.Text == "Variable de proyecto «FONDO»" && t.IsVisibleIn(view));
+                var unlink = Descendants<Button>(view.TowerPageScroll).Single(b => (string)b.Content == "Desvincular" && b.IsVisibleIn(view));
                 unlink.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 Assert.Equal("44", rig.Page.HeaderDepth.Text);
             });

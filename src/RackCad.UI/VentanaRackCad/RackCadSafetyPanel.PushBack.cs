@@ -59,14 +59,14 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The name of the title of the botas: of side A with a side B (review of 01e76902, point 6); the one of always otherwise.</summary>
         public string BootsHeadName => TwoSided ? "Botas del lado A: ver su tipo y sus medidas" : "Botas: ver su variante y sus medidas";
 
-        public string DefenseExitHeader => !IsPushBack ? "Defensa salida (in)" : TwoSided ? "Defensa lado A (in)" : "Defensa Entrada/Salida (in)";
+        public string DefenseExitHeader => IsTower ? "Defensa lado A (in)" : !IsPushBack ? "Defensa salida (in)" : TwoSided ? "Defensa lado A (in)" : "Defensa Entrada/Salida (in)";
 
-        public string DefenseEntranceHeader => !IsPushBack ? "Defensa entrada (in)" : TwoSided ? "Defensa lado B (in)" : "Defensa Posterior (in)";
+        public string DefenseEntranceHeader => IsTower ? "Defensa lado B (in)" : !IsPushBack ? "Defensa entrada (in)" : TwoSided ? "Defensa lado B (in)" : "Defensa Posterior (in)";
 
-        public string DefenseExitHeadName => !IsPushBack ? "Defensas en salida: ver su variante y sus medidas"
+        public string DefenseExitHeadName => IsTower ? "Defensas del lado A: ver su variante y sus medidas" : !IsPushBack ? "Defensas en salida: ver su variante y sus medidas"
             : TwoSided ? "Defensas del lado A: ver su tipo y sus medidas" : "Defensas en Entrada/Salida: ver su tipo y sus medidas";
 
-        public string DefenseEntranceHeadName => !IsPushBack ? "Defensas en entrada: ver su variante y sus medidas"
+        public string DefenseEntranceHeadName => IsTower ? "Defensas del lado B: ver su variante y sus medidas" : !IsPushBack ? "Defensas en entrada: ver su variante y sus medidas"
             : TwoSided ? "Defensas del lado B: ver su tipo y sus medidas" : "Defensas en Posterior: ver su tipo y sus medidas";
 
         private string PushBackPostFoot => "Contado como el BOM de Push Back: un protector lateral reemplaza las botas de su poste; cada nivel con desviador, una pieza por pasillo; "

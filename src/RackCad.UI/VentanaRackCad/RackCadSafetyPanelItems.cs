@@ -15,11 +15,16 @@ namespace RackCad.UI.VentanaRackCad
         private string _name = string.Empty;
         private Action _toggle;
 
-        internal RackCadSafetyLevelItem(int level) => Level = level;
+        internal RackCadSafetyLevelItem(int level, string text = null)
+        {
+            Level = level;
+            Text = text ?? "N" + (level + 1);
+        }
 
         public int Level { get; }
 
-        public string Text => "N" + (Level + 1);
+        /// <summary>«N1»…; in a picking tower, whose floor is not numbered, «Piso», «N1»….</summary>
+        public string Text { get; }
 
         public bool IsOn { get => _isOn; private set => SetProperty(ref _isOn, value); }
 
@@ -92,9 +97,10 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The name of the group of buttons for UI Automation: «Niveles con desviador en P2».</summary>
         public string Name { get => _name; private set => SetProperty(ref _name, value ?? string.Empty); }
 
-        internal void Set(int count, Func<int, (bool On, bool Enabled, string Name, Action Toggle)> level, string text, string sub, string name)
+        internal void Set(int count, Func<int, (bool On, bool Enabled, string Name, Action Toggle)> level, string text, string sub, string name,
+            Func<int, string> label = null)
         {
-            if (_levels.Count != count) Levels = Enumerable.Range(0, count).Select(l => new RackCadSafetyLevelItem(l)).ToList();
+            if (_levels.Count != count) Levels = Enumerable.Range(0, count).Select(l => new RackCadSafetyLevelItem(l, label?.Invoke(l))).ToList();
             foreach (var item in _levels)
             {
                 var state = level(item.Level);

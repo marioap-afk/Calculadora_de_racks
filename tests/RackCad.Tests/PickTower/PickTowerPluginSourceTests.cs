@@ -39,13 +39,19 @@ namespace RackCad.Tests
             InOrder(body, "RackCadRackDoorPort.TakePendingPickTowerInsert()", "if (pending == null)", "PickTowerDoorRules.NoRequestText",
                 "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)", "PickTowerDoorRules.OtherDrawingText",
                 "PickTowerDoorRules.RefusalOf(request)",
-                // Lote 8 (D-72): «Insertar vista…» of a tower of the drawing, with the checks of «Actualizar»; and what its variables give now (I-74).
+                // Lote 8 (D-72): «Insertar vista…» of a tower of the drawing, with the checks of «Actualizar»; and what its variables give now (I-74),
+                // with the items of its BOM (Lote 9).
                 "plan is { CanWrite: false }", "PickTowerDoorRules.NothingMissingText",
-                "RackDoorRules.PickTowerWriteRefusal(plan?.Rack ?? request.Rack, RackSelectivoCommands.ReadProjectVariables(document), newRack: plan == null) is { } stale",
+                "plan == null && (RackDoorRules.PickTowerWriteRefusal(request.Rack, registry, newRack: true)",
+                "?? RackDoorRules.NewRackItemsRefusal(request.BomItems, registry, catalog)) is { } stale",
                 "outcome = PickTowerInsertService.Insert(document, request, plan, blocks);",
                 "catch (System.Exception ex)", "RackCommandSupport.Report(ex);", "answer = PickTowerDoorRules.Failed(request.RequestId, ex.Message, null, false);",
                 "if (outcome != null)", "report = ReportOf(request, outcome);", "answer = AnswerOf(request, outcome, report, unitsWarned);",
+                // Lote 9: the properties of a NEW tower, once it is in the drawing.
+                "if (answer.Inserted && !request.IsOfATowerOfTheDrawing)", "RackPropertiesDoorData.WithNewRackProperties(document, answer.RackId, request.Properties, answer.AsWritten())",
                 "door?.AnswerPickTowerInsert(answer);", "document.Editor.WriteMessage(\"\\n\" + report);");
+            InOrder(body, "RackSelectivoCommands.ReadProjectVariables(document), LateralHeaderDrawService.LoadCatalog()",
+                "plan = PickTowerEditRules.PlanWrite(request.RackId, request.Rack, request.BomItems, blocks.Select(view => view.Embed).ToList(), registry, catalog);");
             Assert.Equal(1, WorkspaceHostSource.Count(command, @"PickTowerInsertService\.Insert\("));
             Assert.Equal(1, WorkspaceHostSource.Count(body, @"RackUnitsGuard\.WarnIfNotInches\("));
             Assert.Equal(2, WorkspaceHostSource.Count(command, @"RackUnitsGuard\.WarnIfNotInches\(")); // Lote 5: RACKTORREAPLICAR warns too
@@ -80,7 +86,7 @@ namespace RackCad.Tests
                 // Lote 8 (D-72): the views added to a tower of the drawing take ITS identity, its name and its design.
                 "var rackId = plan == null ? Guid.NewGuid().ToString() : request.RackId.Trim();",
                 "try", "rackName = plan?.Name ?? RackNewRackName.Resolve(document, RackSystemKind.PickTower, request.Rack.Name?.Trim());",
-                "var rack = plan?.Rack ?? request.Rack with { Name = rackName };", "var designJson = plan?.DesignJson ?? PickTowerDesign.JsonOf(rack);",
+                "var rack = plan?.Rack ?? request.Rack with { Name = rackName };", "var designJson = plan?.DesignJson ?? PickTowerDesign.JsonOf(rack, items: request.BomItems?.Items);",
                 "var catalog = LateralHeaderDrawService.LoadCatalog();", "var plans = new PickTowerPlans(rack, catalog);",
                 "PickTowerViews.Arrange(keys.Select(key => PickTowerViews.Build(plans, key)));",
                 "var redrawn = plan == null ? null : PickTowerUpdateService.Build(plan, catalog);",
@@ -153,8 +159,9 @@ namespace RackCad.Tests
                 "pending.Document != RackCadRackDoorPort.KeyOf(document)", "PickTowerEditRules.OtherDrawingText",
                 "RackCommandSupport.FindRackBlocks(document, pending.RackId);",
                 "var answer = PickTowerEditRules.AnswerForOpen(pending.RequestId, pending.RackId, views.Select(view => view.Embed).ToList());",
-                // Lote 8: with the templates and the variables of the drawing.
-                "if (answer.Opens)", "Templates = DrawingTemplatesData.Offered(document), Variables = RackSelectivoCommands.ReadProjectVariables(document)",
+                // Lote 8: with the templates and the variables of the drawing; Lote 9: and its properties.
+                "if (answer.Opens)", "Templates = DrawingTemplatesData.Offered(document),", "Variables = RackSelectivoCommands.ReadProjectVariables(document),",
+                "Properties = RackPropertiesDoorData.Read(document, views[0].BlockId),",
                 "door?.AnswerPickTowerRead(answer);",
                 "catch (System.Exception ex)", "door?.AnswerPickTowerRead(PickTowerDesignRead.Refused(pending.RequestId, pending.RackId, null, ex.Message));");
             Assert.DoesNotMatch(new Regex(@"Started\(|WarnIfNotInches|PickTowerUpdateService|RackBlockData\.Write"), read);
@@ -170,17 +177,19 @@ namespace RackCad.Tests
             InOrder(update, "RackCadRackDoorPort.TakePendingPickTowerUpdate()", "if (pending == null)", "PickTowerEditRules.NoUpdateText",
                 "door?.Started(pending.RequestId);", "pending.Document != RackCadRackDoorPort.KeyOf(document)", "PickTowerEditRules.OtherDrawingText",
                 "RackCommandSupport.FindRackBlocks(document, request.RackId);",
-                "var plan = PickTowerEditRules.PlanUpdate(request, views.Select(view => view.Embed).ToList());",
+                // Lote 8 (I-74) and Lote 9 (I-77): the plan has what its variables give now and the items of its BOM.
+                "var plan = PickTowerEditRules.PlanWrite(request, views.Select(view => view.Embed).ToList(),",
+                "RackSelectivoCommands.ReadProjectVariables(document), LateralHeaderDrawService.LoadCatalog());",
                 "if (!plan.CanWrite)", "new PickTowerUpdated(request.RequestId, request.RackId, false, plan.Reason);",
-                // Lote 8 (I-74): only with what its variables give now, and (I-76) its template, and the one it had, stay in the drawing.
-                "RackDoorRules.PickTowerWriteRefusal(plan.Rack, RackSelectivoCommands.ReadProjectVariables(document)) is { } stale", "false, stale);",
                 "RackUnitsGuard.WarnIfNotInches(document);", "var warning = PickTowerUpdateService.Apply(document, request.RackId, plan, views);",
                 "answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, plan, true, warning);",
+                // (I-76) its template, and the one it had, stay in the drawing.
                 "DrawingTemplatesData.AdoptTemplates(document, plan.Rack.CabeceraTemplate, plan.TemplateBefore);",
                 // Review of Lote 5: the failure is said once (the answer); the log keeps the exception; a locked layer in Spanish.
                 "catch (System.Exception ex)", "RackLog.Exception(\"RackTorreCommands.UpdatePickTower\", ex);",
                 "autocad.ErrorStatus == ErrorStatus.OnLockedLayer", "PickTowerEditRules.LockedLayerText",
                 "answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, null, false, why);",
+                "if (answer.Written) answer = answer.With(RackPropertiesDoorData.WithRackProperties(document, request.RackId, request.Properties, answer.AsWritten()));", // Lote 9
                 "door?.AnswerPickTowerUpdate(answer);", "document.Editor.WriteMessage(\"\\nRackCad: \" + answer.Message);");
             Assert.Equal(1, WorkspaceHostSource.Count(command, @"PickTowerUpdateService\.Apply\("));
 
@@ -243,8 +252,9 @@ namespace RackCad.Tests
             var bom = WorkspaceHostSource.BodyOf(handler,
                 @"public BomBuildResult BuildBom\(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables\)");
             // Lote 8 (I-74): the tower it counts is the one its variables give, and a link that gives nothing is never quoted with the number of before.
-            InOrder(bom, "PickTowerEffectiveDesign.ResolveDocument(PickTowerDesign.Read(embed?.Design).PickTower, projectVariables);", "resolution.IsSuccess",
-                "BomBuildResult.Success(PickTowerBom.Build(resolution.Design, catalog))", "BomBuildResult.BrokenProjectVariableReference(embed?.Id, embed?.Name");
+            // Lote 9 (I-77): and with its calculated items.
+            InOrder(bom, "var project = PickTowerDesign.Read(embed?.Design);", "PickTowerEffectiveDesign.ResolveDocument(project.PickTower, projectVariables);", "resolution.IsSuccess",
+                "RackBomItems.Build(embed.Id, embed.Name, RackItemSource.Of(resolution.Design, catalog), catalog, project.BomItems,", "BomBuildResult.BrokenProjectVariableReference(embed?.Id, embed?.Name");
         }
 
         [Fact]
@@ -263,11 +273,13 @@ namespace RackCad.Tests
             // «Actualizar todo»: checked before anything is written, and planned again over the views as they are when its turn comes.
             var all = WorkspaceHostSource.Code("src/RackCad.Plugin/VentanaRackCad/RackCadUpdateAllCommands.cs");
             var check = WorkspaceHostSource.BodyOf(all, @"public UpdateAllCheck Preflight\(UpdateAllItem item\)");
-            InOrder(check, "case UpdateAllSystem.PickTower:", "PickTowerEditRules.PlanUpdate(item.PickTower, EmbedsOf(blocks));", "PickTowerRefusal(plan) is { } stale");
+            InOrder(check, "case UpdateAllSystem.PickTower:", "var plan = PickTowerPlan(item.PickTower, blocks);", "plan.CanWrite ? Ready(blocks, null) : UpdateAllCheck.Refused(plan.Reason);");
+            InOrder(WorkspaceHostSource.BodyOf(all, @"private PickTowerUpdatePlan PickTowerPlan\("),
+                "PickTowerEditRules.PlanWrite(write, EmbedsOf(blocks), RackSelectivoCommands.ReadProjectVariables(_document), LateralHeaderDrawService.LoadCatalog())");
             var apply = WorkspaceHostSource.BodyOf(all, @"private UpdateAllApplied ApplyOne\(");
-            InOrder(apply, "case UpdateAllSystem.PickTower:", "RackCommandSupport.FindRackBlocks(_document, item.RackId);", "PickTowerEditRules.PlanUpdate(item.PickTower, EmbedsOf(now));",
-                "PickTowerRefusal(plan) is { } stale", "PickTowerUpdateService.Apply(_document, item.RackId, plan, now);", "DrawingTemplatesData.AdoptTemplates(_document, plan.Rack.CabeceraTemplate, plan.TemplateBefore);",
-                "return RackWritten(item.RackId, now.Count, plan.Redrawn, plan.Erased, null,");
+            InOrder(apply, "case UpdateAllSystem.PickTower:", "RackCommandSupport.FindRackBlocks(_document, item.RackId);", "var plan = PickTowerPlan(item.PickTower, now);",
+                "if (!plan.CanWrite) return UpdateAllApplied.Failed(plan.Reason);", "PickTowerUpdateService.Apply(_document, item.RackId, plan, now);", "DrawingTemplatesData.AdoptTemplates(_document, plan.Rack.CabeceraTemplate, plan.TemplateBefore);",
+                "return RackWritten(item.RackId, now.Count, plan.Redrawn, plan.Erased, item.PickTower.Properties,");
         }
 
         [Fact]

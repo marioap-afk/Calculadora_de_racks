@@ -7,9 +7,11 @@ using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Cantilever;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Dynamic;
+using RackCad.Domain.Systems.PickTower;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Selective;
 
@@ -100,6 +102,20 @@ namespace RackCad.Application.BomItems
                     new(Separadores, "Separadores", "separadores, como en el BOM"),
                     new(Tensores, "Tensores", "tensores, como en el BOM"),
                 },
+                // I-79 (Lote 9, ADR-0080): a picking tower.
+                [RackEmbedDocument.KindPickTower] = new RackItemMetric[]
+                {
+                    new(RackMetricIds.Frentes, "Frentes", "frentes de la torre, también los pasillos y los que están en blanco"),
+                    new(RackMetricIds.FrentesVacios, "FrentesVacios", "frentes sin ninguna tarima: pasillos, en blanco o sin camas"),
+                    new(Niveles, "Niveles", "niveles de carga de la torre, con el del piso"),
+                    new(Postes, "Postes", PostesOfFlow),
+                    new(PlacasBase, "PlacasBase", "placas base, como en el BOM"),
+                    new(Largueros, "Largueros", "largueros IN/OUT, de troquel redondo e intermedios, como en el BOM; los del túnel no se cuentan"),
+                    new(LarguerosIntermedios, "LarguerosIntermedios", "solo los largueros intermedios, como en el BOM"),
+                    new(Separadores, "Separadores", "separadores, como en el BOM"),
+                    new(Camas, "Camas", "camas, como en el BOM; una corrida es una"),
+                    new(PosicionesTarima, "PosicionesTarima", "tarimas que caben en la torre, con las del piso"),
+                },
             };
 
         private static MetricId Of(string token) => new MetricId(MetricScope.Rack, token);
@@ -165,7 +181,7 @@ namespace RackCad.Application.BomItems
         // The lanes of a front, as both BOMs count its camas.
         private static int LanesOf(DynamicRackFront front) => Math.Max(1, front.PalletCount);
 
-        // What a Dinámico and a Push Back share: the same structure, counted in the same BOM. The Dinámico has no beam of round punches.
+        // What a Dinámico, a Push Back and a picking tower share: the same structure, counted in the same BOM. The Dinámico has no beam of round punches.
         private static IReadOnlyDictionary<MetricId, MetricValue> OfFlow(BillOfMaterials drawn, int fronts, int blank, IEnumerable<int> levels, int positions)
             => new Dictionary<MetricId, MetricValue>
             {
@@ -180,6 +196,16 @@ namespace RackCad.Application.BomItems
                 [Camas] = Components(drawn, SystemBomBuilder.Cama),
                 [PosicionesTarima] = MetricValue.Available(positions),
             };
+
+        /// <summary>The measures of a picking tower, from its tables of positions and the BOM of what it draws (<see cref="PickTowerBom.Build(PickTowerRack, RackCatalog)"/>).</summary>
+        internal static IReadOnlyDictionary<MetricId, MetricValue> Of(PickTowerRack rack, BillOfMaterials drawn)
+        {
+            var positions = PickTowerPositions.Of(rack);
+            var loaded = Enumerable.Range(1, rack.Fronts.Count).Count(front => Enumerable.Range(0, rack.LevelCount).Any(level =>
+                PickTowerLayout.EffectiveThrough(rack, front, level) != null || PickTowerLayout.EffectiveBed(rack, front, level, PickTowerSide.A) != PickTowerBed.Empty
+                || PickTowerLayout.EffectiveBed(rack, front, level, PickTowerSide.B) != PickTowerBed.Empty));
+            return OfFlow(drawn, rack.Fronts.Count, rack.Fronts.Count - loaded, new[] { rack.LevelCount }, (int)Math.Min(int.MaxValue, positions.Sum(group => group.Total)));
+        }
 
         /// <summary>The measures of a line Cantilever, from its resolved line and the BOM of what it draws (<see cref="CantileverLineBomBuilder.Build"/>).</summary>
         internal static IReadOnlyDictionary<MetricId, MetricValue> Of(CantileverLineAssembly line, BillOfMaterials drawn)

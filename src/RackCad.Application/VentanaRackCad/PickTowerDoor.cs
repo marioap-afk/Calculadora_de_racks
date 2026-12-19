@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.BomItems;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Workspace;
 using RackCad.Domain.Systems.PickTower;
@@ -23,6 +24,12 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>Lote 8: of the views chosen, only the ones the tower does not have in the drawing.</summary>
         public bool OnlyMissing { get; init; }
 
+        /// <summary>Lote 9 (I-77): the calculated items of its BOM, which every view carries with the tower; null leaves them as they are.</summary>
+        public RackBomItemsWrite BomItems { get; init; }
+
+        /// <summary>Lote 9 (I-64 A-14): the properties of a new tower, written after its insertion; «Insertar vista…» writes none, as in the other editors.</summary>
+        public RackPropertiesWrite Properties { get; init; }
+
         public bool IsOfATowerOfTheDrawing => !string.IsNullOrWhiteSpace(RackId);
     }
 
@@ -40,6 +47,17 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>Lote 8: the identity of the tower in the drawing once its views are there; the page stays with it, and «Actualizar» writes it.</summary>
         public string RackId { get; init; }
+
+        /// <summary>Lote 9: what a write of its properties left (<see cref="RackPropertiesRules"/>): what the drawing holds now, and why they could not be written.</summary>
+        public RackPropertiesRead Properties { get; init; }
+
+        public string PropertiesError { get; init; }
+
+        /// <summary>The same answer for the rules of the properties, which are of every system.</summary>
+        public RackDesignWritten AsWritten() => new RackDesignWritten(RequestId, RackId, Inserted, Message, RackName, PropertiesError, Properties);
+
+        public PickTowerInserted With(RackDesignWritten written) =>
+            this with { Message = written.Message, Properties = written.Properties, PropertiesError = written.PropertiesError };
     }
 
     /// <summary>

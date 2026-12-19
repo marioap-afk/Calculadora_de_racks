@@ -396,7 +396,7 @@ namespace RackCad.UI.VentanaRackCad
     }
 
     /// <summary>One cell of the matrix as the page shows it.</summary>
-    public sealed record PickTowerMatrixCell(string Text, PickTowerCellLook Look, bool IsSelected, string Name);
+    public sealed record PickTowerMatrixCell(string Text, PickTowerCellLook Look, bool IsSelected, string Name, bool HasGuide = false);
 
     /// <summary>Which side the matrix shows and writes.</summary>
     public enum PickTowerSideMode

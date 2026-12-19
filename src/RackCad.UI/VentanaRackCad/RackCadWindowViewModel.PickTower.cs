@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using RackCad.Application.BomItems;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
@@ -404,7 +405,7 @@ namespace RackCad.UI.VentanaRackCad
 
         void IPickTowerPageHost.LeaveTower() => ShowPage(RackCadWindowPage.Rack);
 
-        string IPickTowerPageHost.RequestTowerUpdate(SessionId session, string rackId, PickTowerRack rack)
+        string IPickTowerPageHost.RequestTowerUpdate(SessionId session, string rackId, PickTowerRack rack, RackBomItemsWrite items, RackPropertiesWrite properties)
         {
             if (_towerDoor == null) return PickTowerPageViewModel.NoDoorText;
             if (Panel.PresentedSession != session) return PickTowerEditRules.OtherDrawingOfText(PickTower.OpenedName);
@@ -420,7 +421,7 @@ namespace RackCad.UI.VentanaRackCad
             RackCadClassicResult result;
             try
             {
-                result = _towerDoor.RequestPickTowerUpdate(new PickTowerUpdateRequest(id, session, rackId, rack))
+                result = _towerDoor.RequestPickTowerUpdate(new PickTowerUpdateRequest(id, session, rackId, rack) { BomItems = items, Properties = properties })
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
@@ -439,14 +440,15 @@ namespace RackCad.UI.VentanaRackCad
 
         void IPickTowerPageHost.ShowError(Exception exception) => ShowError(exception);
 
-        string IPickTowerPageHost.RequestInsert(PickTowerRack rack, PickTowerViewSet views, string rackId, bool onlyMissing)
+        string IPickTowerPageHost.RequestInsert(PickTowerRack rack, PickTowerViewSet views, string rackId, bool onlyMissing, RackBomItemsWrite items,
+            RackPropertiesWrite properties)
         {
             if (_towerDoor == null) return PickTowerPageViewModel.NoDoorText;
             var session = Panel.PresentedSession;
             if (!session.HasValue) return PickTowerPageViewModel.NoDrawingText;
             if (_inFlight != null) return DoorBusyText;
             if (rackId != null && PickTower.OpenedSession != session) return PickTowerEditRules.OtherDrawingOfText(PickTower.OpenedName);
-            var request = new PickTowerInsertRequest(0, session.Value, rack, views) { RackId = rackId, OnlyMissing = onlyMissing };
+            var request = new PickTowerInsertRequest(0, session.Value, rack, views) { RackId = rackId, OnlyMissing = onlyMissing, BomItems = items, Properties = properties };
             var refusal = PickTowerDoorRules.RefusalOf(request);
             if (refusal != null) return refusal;
 

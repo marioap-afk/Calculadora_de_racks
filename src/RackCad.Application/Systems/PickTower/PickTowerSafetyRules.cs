@@ -91,6 +91,14 @@ namespace RackCad.Application.Systems.PickTower
         public static bool IsWorkedAt(PickTowerRack rack, int front, int level, PickTowerSide side) =>
             PickTowerLayout.EffectiveThrough(rack, front, level) != null || !PickTowerLayout.EffectiveBed(rack, front, level, side).IsEmpty;
 
+        /// <summary>Whether a post can have a deflector in a level, at a face or at both: a front beside it is worked there and, on the floor, the post is on it.</summary>
+        public static bool TakesDeflector(PickTowerRack rack, int line, int level) =>
+            new[] { PickTowerSide.A, PickTowerSide.B }.Any(side => (level > 0 || StandsOnFloor(rack, line, side))
+                                                                  && (IsWorkedAt(rack, line, level, side) || IsWorkedAt(rack, line + 1, level, side)));
+
+        /// <summary>A level where the room is short: «Piso», «N1»…</summary>
+        public static string LevelText(int level) => level == 0 ? "Piso" : "N" + level.ToString(CultureInfo.InvariantCulture);
+
         /// <summary>Whether a cell has a Dinámico bed, the one that takes a pair of entrance guides; the cell of a bed that crosses the tower counts once.</summary>
         public static bool TakesGuides(PickTowerRack rack, int front, int level, PickTowerSide side) =>
             PickTowerLayout.EffectiveThrough(rack, front, level) is PickTowerThroughBed through

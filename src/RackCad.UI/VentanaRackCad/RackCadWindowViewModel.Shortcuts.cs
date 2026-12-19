@@ -157,11 +157,7 @@ namespace RackCad.UI.VentanaRackCad
             else if (ShowCantileverOffer) EditCantileverHere();
             else if (ShowCamaOffer) EditCamaHere();
             else if (ShowCabeceraOffer) EditCabeceraHere(); // T7 cab: its read runs inside the command too
-            else if (ShowPickTowerOffer) // I-79 Lote 5 (review): a tower has no tab «Propiedades» (D-41); it says where it is edited
-            {
-                _propertiesAsked = null;
-                ask.Said = PickTowerEditRules.NoPropertiesText;
-            }
+            else if (ShowPickTowerOffer) EditPickTowerHere(); // I-79 Lote 9: its read runs inside the command too
             else
             {
                 _propertiesAsked = null;
@@ -199,6 +195,11 @@ namespace RackCad.UI.VentanaRackCad
                 cama.SelectedTab = CamaEditorViewModel.PropertiesTabIndex;
             else if (ActiveCabeceraEditor is CabeceraEditorViewModel cabecera) // T7 cab
                 cabecera.SelectedTab = CabeceraEditorViewModel.PropertiesTabIndex;
+            else if (Panel.PresentedSession is { } session && IsTowerOpened(session, Panel.Browser.ActiveRackId)) // I-79 Lote 9: its editor is a page
+            {
+                ShowPage(RackCadWindowPage.TorrePicking);
+                PickTower.SelectedTab = PickTowerPageViewModel.PropertiesTabIndex;
+            }
             else
                 return false;
             return true;

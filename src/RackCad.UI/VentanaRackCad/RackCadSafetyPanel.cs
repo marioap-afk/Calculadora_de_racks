@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Selective;
@@ -313,7 +314,8 @@ namespace RackCad.UI.VentanaRackCad
             Inspector.SayAction = (text, error) => Say(text, error);
         }
 
-        public bool IsDynamic => _host.SafetySystem == RackCadSafetySystem.Dynamic;
+        /// <summary>A system with two ends and a guide of the entrance: a Dinámico and, with its own words and rules, a picking tower (<see cref="IsTower"/>).</summary>
+        public bool IsDynamic => _host.SafetySystem == RackCadSafetySystem.Dynamic || IsTower;
 
         public bool IsSelective => _host.SafetySystem == RackCadSafetySystem.Selective; // T5 pb: Push Back is neither
 
@@ -337,6 +339,7 @@ namespace RackCad.UI.VentanaRackCad
                                   + "Pulsa el título de una columna para ver su variante y sus medidas en «Variante y medidas».";
 
         public string PostFoot => IsPushBack ? PushBackPostFoot // T5 pb
+            : IsTower ? TowerPostFoot
             : IsDynamic
             ? "Contado como el BOM: un protector lateral reemplaza las botas de su poste; con «Salida y entrada», un desviador cuenta dos piezas; cada celda con guía, una pareja."
             : "Contado como el BOM: un protector lateral reemplaza las botas de su poste; con «" + RackCadSafetyWords.Side(RackCadSafetySystem.Selective, SafetySide.Both)
@@ -426,7 +429,7 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            if (row.SideGuards > 0)
+            if (IsTower ? TowerGuardsEveryFace(row) : row.SideGuards > 0)
             {
                 item.Boots.Set(null, "La reemplaza el protector lateral", string.Empty, false);
                 return;
@@ -466,20 +469,23 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var post = row.FramePost.Value;
-            var rule = RackCadSafetyEdit.LateralFollowsRule(lateral, system);
-            var side = RackCadSafetyEdit.LateralAt(lateral, post, posts, system);
+            var rule = LateralRule(lateral);
+            var side = IsTower ? PickTowerSafetyRules.GuardAt(lateral, Tower, post) : RackCadSafetyEdit.LateralAt(lateral, post, posts, system);
             var options = new[] { SafetySide.None, SafetySide.Left, SafetySide.Right, SafetySide.Both }.Select(s => new SelectiveChoiceOption(Code(s), RackCadSafetyWords.SideGuard(system, s))).ToList();
             var choice = new SelectiveChoiceItem("lateral" + N(post), "Protector lateral en " + row.Post, options, Code(side), string.Empty, value =>
             {
                 var left = false;
                 var error = _host.WriteSafety(copy =>
                 {
-                    left = RackCadSafetyEdit.SetLateralPost(Find(copy, SelectiveSafetyDefaults.LateralType), post, Side(value), _host.SafetyPostCount, system);
+                    var guard = Find(copy, SelectiveSafetyDefaults.LateralType);
+                    left = IsTower
+                        ? PickTowerSafetyRules.SetGuard(guard, Tower, post, Side(value))
+                        : RackCadSafetyEdit.SetLateralPost(guard, post, Side(value), _host.SafetyPostCount, system);
                     return null;
                 }, null);
                 if (error == null && left)
                 {
-                    Say(LateralByPostText);
+                    Say(IsTower ? TowerGuardByPostText : LateralByPostText);
                 }
 
                 return error;
@@ -504,13 +510,14 @@ namespace RackCad.UI.VentanaRackCad
             item.Deflectors.Set(row.DeflectorLevels, level =>
             {
                 var on = RackCadSafetyEdit.DesviadorOn(desviador, key, level);
-                var name = row.Post + " · N" + N(level + 1) + (on ? ": con desviador. Pulsa para quitarlo." : ": sin desviador. Pulsa para ponerlo.");
+                if (IsTower && !TakesDeflector(key, level)) return (false, false, row.Post + " · " + LevelText(level) + ": aquí no se carga.", null);
+                var name = row.Post + " · " + LevelText(level) + (on ? ": con desviador. Pulsa para quitarlo." : ": sin desviador. Pulsa para ponerlo.");
                 return (on, edit, name, () => WriteOrSay(copy =>
                 {
                     RackCadSafetyEdit.SetDesviador(DesviadorToEdit(copy), write, level, !on);
                     return null;
                 }, null));
-            }, "—", sub, "Niveles con desviador en " + row.Post);
+            }, "—", sub, "Niveles con desviador en " + row.Post, LevelText);
         }
 
         private void SetDefense(RackCadSafetyDefenseCell cell, RackCadSafetyRow row, SelectiveSafetySelection defensa, RackCadDefenseEnd end, int posts, bool edit)
@@ -522,8 +529,14 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var post = row.FramePost.Value;
-            var state = RackCadSafetyEdit.DefenseAt(defensa, post, end, posts);
-            var endName = end == RackCadDefenseEnd.Exit ? "salida" : "entrada";
+            if (IsTower && !PickTowerSafetyRules.StandsOnFloor(Tower, post, FaceOf(end)))
+            {
+                cell.Set(false, false, false, string.Empty, null, "—", "Sobre el túnel", false, null);
+                return;
+            }
+
+            var state = IsTower ? TowerDefenseAt(defensa, post, end) : RackCadSafetyEdit.DefenseAt(defensa, post, end, posts);
+            var endName = IsTower ? "el lado " + FaceOf(end) : end == RackCadDefenseEnd.Exit ? "salida" : "entrada";
             var length = new DynamicFieldItem(
                 "def" + (end == RackCadDefenseEnd.Exit ? "S" : "E") + N(post),
                 "Longitud de la defensa en " + endName + " en " + row.Post + ", en pulgadas; vacía = automática, " + Num(state.Automatic) + " in",
@@ -613,8 +626,8 @@ namespace RackCad.UI.VentanaRackCad
                 }
 
                 notes.Add("En la tabla, un poste puede tener la suya: lleva la marca «Propia».");
-                notes.Add("Un protector lateral reemplaza las botas de su poste.");
-                notes.Add(IsDynamic
+                notes.Add(IsTower ? "Un protector lateral reemplaza la bota de su poste en ese lado." : "Un protector lateral reemplaza las botas de su poste.");
+                notes.Add(IsTower ? TowerFloorNote : IsDynamic
                     ? "Salida = extremo bajo; entrada = extremo alto."
                     : "Izquierda = la cara del fondo 1, la cercana; Derecha = la del último fondo. Espejar las vistas no cambia los nombres.");
             }
@@ -623,11 +636,12 @@ namespace RackCad.UI.VentanaRackCad
                 sub = IsDynamic ? "En los postes de los extremos, con la guía de canal." : "En los postes que elijas, con la guía de canal.";
                 if (selection != null)
                 {
-                    var rule = RackCadSafetyEdit.LateralFollowsRule(selection, system);
+                    var rule = LateralRule(selection);
                     if (IsDynamic)
                     {
                         fields.Add(new RackCadSafetyTextField("how", "Cómo se reparte", rule
-                            ? "Regla de los extremos: en P1 (salida) y en P" + N(posts) + " (entrada). Se recalcula al añadir o quitar frentes."
+                            ? IsTower ? TowerGuardRuleText
+                            : "Regla de los extremos: en P1 (salida) y en P" + N(posts) + " (entrada). Se recalcula al añadir o quitar frentes."
                             : "Elegido por poste en la tabla. Ya no se recalcula al añadir o quitar frentes."));
                     }
 
@@ -655,7 +669,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (IsDynamic)
                 {
                     notes.Add("Cambiar un poste en la tabla lo pasa a «Elegido por poste», con los extremos ya escritos, y lo avisa.");
-                    notes.Add("Reemplaza las botas de su poste.");
+                    notes.Add(IsTower ? TowerGuardNote : "Reemplaza las botas de su poste.");
                 }
                 else
                 {
@@ -672,13 +686,13 @@ namespace RackCad.UI.VentanaRackCad
                     var side = selection.Side == SafetySide.Left || selection.Side == SafetySide.Right ? selection.Side : SafetySide.Both;
                     fields.Add(new SelectiveChoiceItem("side", "Lado",
                         new[] { SafetySide.Both, SafetySide.Left, SafetySide.Right }.Select(s => new SelectiveChoiceOption(Code(s), RackCadSafetyWords.DeflectorSide(system, s, _host.SafetyFondoCount))).ToList(),
-                        Code(side), IsDynamic ? "En qué extremo va." : "En qué cara exterior del rack va.",
+                        Code(side), IsTower ? "En qué lado de la torre va." : IsDynamic ? "En qué extremo va." : "En qué cara exterior del rack va.",
                         value => _host.WriteSafety(copy => { DesviadorToEdit(copy).Side = Side(value); return null; }, null), !edit));
                     var plan = SelectiveDesviadorPlan.Build(null, null, selection); // with no system: only the measures it uses, validated
                     fields.Add(EvenField("length", "Longitud", plan.Longitud, "Entero par mayor de 8.", "La longitud debe ser un entero par mayor de 8.", edit,
                         (copy, value) => DesviadorToEdit(copy).DesviadorLongitud = value));
                     fields.Add(EvenField("first", "Primer nivel sobre el primer troquel", plan.FirstLevelHeight,
-                        "Entero par mayor de 8. N1 existe aunque no haya larguero a piso.", "El primer nivel debe ser un entero par mayor de 8.", edit,
+                        IsTower ? "Entero par mayor de 8. Es el del piso." : "Entero par mayor de 8. N1 existe aunque no haya larguero a piso.", "El primer nivel debe ser un entero par mayor de 8.", edit,
                         (copy, value) => DesviadorToEdit(copy).DesviadorPrimerNivelAltura = value));
 
                     // The cells the table shows, as the drawing reads them (Read) and as an edit writes them (Write).
@@ -686,6 +700,7 @@ namespace RackCad.UI.VentanaRackCad
                         .SelectMany(r => Enumerable.Range(0, r.DeflectorLevels).Select(l => (Read: r.DeflectorKey.Value, Write: r.DeflectorWriteKey ?? r.DeflectorKey.Value, Level: l)))
                         .ToList();
                     var cells = shown.Select(c => (Key: c.Write, c.Level)).Distinct().ToList();
+                    if (IsTower) shown = shown.Where(c => TakesDeflector(c.Read, c.Level)).ToList();
                     var off = shown.Count(c => !RackCadSafetyEdit.DesviadorOn(selection, c.Read, c.Level));
                     pieces = "En el dibujo: " + Plural(rows.Sum(r => r.Deflectors), "desviador", "desviadores") + (off > 0 ? "; " + Plural(off, "nivel apagado", "niveles apagados") : string.Empty) + ".";
                     actions.Add(new RackCadSafetyAction("all", "En todos los niveles", edit && off > 0, "Desviadores en todos los niveles",
@@ -755,16 +770,16 @@ namespace RackCad.UI.VentanaRackCad
                 }
                 else
                 {
-                    sub = "Por frente y nivel, solo en la entrada.";
+                    sub = IsTower ? "Por frente y nivel, en el lado por donde se carga la cama." : "Por frente y nivel, solo en la entrada.";
                     notes.Add("Cada celda con G coloca una pareja espejeada, 8 in arriba del larguero IN/OUT de entrada.");
                     notes.Add("La longitud sale del tramo de cabecera.");
-                    notes.Add("Un frente en blanco conserva sus celdas, dormidas.");
+                    notes.Add(IsTower ? "La llevan las camas dinámicas y las corridas; Push Back y picking a piso, no." : "Un frente en blanco conserva sus celdas, dormidas.");
                     pieces = selection == null ? string.Empty : "En el dibujo: " + Plural(count, "guía", "guías") + ", una pareja en cada una de " + Plural(on, "celda", "celdas") + ".";
                 }
             }
             else if (Is(type, SelectiveSafetyDefaults.DefensaType))
             {
-                sub = "Por poste, en salida y en entrada.";
+                sub = IsTower ? "Por poste, en el lado A y en el lado B." : "Por poste, en salida y en entrada.";
                 if (selection != null)
                 {
                     var own = RackCadSafetyEdit.DefenseOwnEnds(selection);
@@ -779,7 +794,7 @@ namespace RackCad.UI.VentanaRackCad
                 notes.Add("Medida vacía = automática: " + Num(RackCad.Application.Systems.Dynamic.DynamicForkliftDefensePlan.EdgeLength) + " in en los postes de orilla y "
                           + Num(RackCad.Application.Systems.Dynamic.DynamicForkliftDefensePlan.IntermediateLength) + " in en los intermedios. Se recalcula al añadir o quitar frentes.");
                 notes.Add("Una medida escrita es propia y se queda, aunque coincida con la automática.");
-                notes.Add("Desmarca la casilla para quitar la defensa de ese extremo.");
+                notes.Add("Desmarca la casilla para quitar la defensa de ese " + (IsTower ? "lado." : "extremo."));
             }
 
             // I-74 Lote 03 (Proposal V3 §4.3): the linkable field goes where the literal one with its key is; with no place, at the end.
@@ -1027,7 +1042,7 @@ namespace RackCad.UI.VentanaRackCad
         private SelectiveSafetySelection DesviadorToEdit(List<SelectiveSafetySelection> copy)
         {
             var desviador = Find(copy, SelectiveSafetyDefaults.DesviadorType);
-            if (IsDynamic) RackCadSafetyEdit.DesviadorToPosts(desviador, _host.SafetyPostCount);
+            if (IsDynamic && !IsTower) RackCadSafetyEdit.DesviadorToPosts(desviador, _host.SafetyPostCount);
             return desviador;
         }
 
@@ -1078,13 +1093,15 @@ namespace RackCad.UI.VentanaRackCad
     {
         public static string Side(RackCadSafetySystem system, SafetySide side)
             => system == RackCadSafetySystem.PushBack ? Placement(BootPlacements.From(side)) // T5 pb: «Entrada/Salida / Posterior»
+            : system == RackCadSafetySystem.PickTower // I-79 (Lote 9): the two faces, as the rest of the page names them
+                ? side switch { SafetySide.Left => "Lado A", SafetySide.Right => "Lado B", SafetySide.Both => "Ambos lados", _ => "Ninguno" }
             : system == RackCadSafetySystem.Dynamic
                 ? side switch { SafetySide.Left => "Salida", SafetySide.Right => "Entrada", SafetySide.Both => "Salida y entrada", _ => "Ninguna" }
                 : side switch { SafetySide.Left => SelectiveSafetyView.Left, SafetySide.Right => SelectiveSafetyView.Right, SafetySide.Both => SelectiveSafetyView.BothSides, _ => "Ninguna" };
 
         public static string SideGuard(RackCadSafetySystem system, SafetySide side)
             => side == SafetySide.None ? "No lleva"
-                : system != RackCadSafetySystem.Dynamic && side == SafetySide.Both ? "Ambos (frente-puente)" // T5 pb: also Push Back
+                : system != RackCadSafetySystem.Dynamic && system != RackCadSafetySystem.PickTower && side == SafetySide.Both ? "Ambos (frente-puente)" // T5 pb: also Push Back
                 : system == RackCadSafetySystem.PushBack ? Side(RackCadSafetySystem.Selective, side) // T5 pb: its guide, «Izquierda / Derecha»
                 : Side(system, side);
 
@@ -1094,7 +1111,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public static string DeflectorSide(RackCadSafetySystem system, SafetySide side, int fondos)
         {
-            if (system == RackCadSafetySystem.Dynamic || fondos < 2 || side == SafetySide.Both) return Side(system, side);
+            if (system == RackCadSafetySystem.Dynamic || system == RackCadSafetySystem.PickTower || fondos < 2 || side == SafetySide.Both) return Side(system, side);
             return side == SafetySide.Left ? "Izquierda (cara del fondo 1)" : "Derecha (cara del fondo " + fondos.ToString(CultureInfo.InvariantCulture) + ")";
         }
     }

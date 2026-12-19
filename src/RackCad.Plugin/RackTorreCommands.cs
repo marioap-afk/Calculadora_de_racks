@@ -2,6 +2,7 @@ using System.Linq;
 using Autodesk.AutoCAD.Runtime;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Plugin.Drawing;
 using RackCad.Plugin.Drawing.PickTower;
 using RackCad.Plugin.VentanaRackCad;
 using AcApplication = Autodesk.AutoCAD.ApplicationServices.Application;
@@ -62,7 +63,9 @@ namespace RackCad.Plugin
                 var blocks = request.IsOfATowerOfTheDrawing && pending.Document == RackCadRackDoorPort.KeyOf(document)
                     ? RackCommandSupport.FindRackBlocks(document, request.RackId)
                     : null;
-                if (blocks != null) plan = PickTowerEditRules.PlanUpdate(request.RackId, request.Rack, blocks.Select(view => view.Embed).ToList());
+                // Lote 9: and with the variables and the catalogue of now, the calculated items of its BOM (I-77), which every view carries.
+                var (registry, catalog) = (RackSelectivoCommands.ReadProjectVariables(document), LateralHeaderDrawService.LoadCatalog());
+                if (blocks != null) plan = PickTowerEditRules.PlanWrite(request.RackId, request.Rack, request.BomItems, blocks.Select(view => view.Embed).ToList(), registry, catalog);
                 if (pending.Document != RackCadRackDoorPort.KeyOf(document))
                 {
                     answer = PickTowerDoorRules.Refused(request.RequestId, PickTowerDoorRules.OtherDrawingText);
@@ -79,7 +82,8 @@ namespace RackCad.Plugin
                 {
                     answer = PickTowerDoorRules.Refused(request.RequestId, PickTowerDoorRules.NothingMissingText);
                 }
-                else if (RackDoorRules.PickTowerWriteRefusal(plan?.Rack ?? request.Rack, RackSelectivoCommands.ReadProjectVariables(document), newRack: plan == null) is { } stale)
+                else if (plan == null && (RackDoorRules.PickTowerWriteRefusal(request.Rack, registry, newRack: true)
+                                          ?? RackDoorRules.NewRackItemsRefusal(request.BomItems, registry, catalog)) is { } stale)
                 {
                     answer = PickTowerDoorRules.Refused(request.RequestId, stale) with { StaleDraft = true }; // Lote 8 (I-74): with «Volver a abrir»
                 }
@@ -110,6 +114,10 @@ namespace RackCad.Plugin
             }
 
             answer ??= PickTowerDoorRules.Failed(request.RequestId, "la inserción no dio respuesta.", null, unitsWarned);
+
+            // Lote 9 (I-64 A-14, VA-S9): the properties of a NEW tower, once it is in the drawing and in this same command (one «U»).
+            if (answer.Inserted && !request.IsOfATowerOfTheDrawing)
+                answer = answer.With(RackPropertiesDoorData.WithNewRackProperties(document, answer.RackId, request.Properties, answer.AsWritten()));
 
             door?.AnswerPickTowerInsert(answer);
 
@@ -154,7 +162,12 @@ namespace RackCad.Plugin
                 var views = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 var answer = PickTowerEditRules.AnswerForOpen(pending.RequestId, pending.RackId, views.Select(view => view.Embed).ToList());
                 if (answer.Opens) // Lote 8: the templates (I-76) and the variables (I-74) of the drawing
-                    answer = answer with { Templates = DrawingTemplatesData.Offered(document), Variables = RackSelectivoCommands.ReadProjectVariables(document) };
+                    answer = answer with
+                    {
+                        Templates = DrawingTemplatesData.Offered(document),
+                        Variables = RackSelectivoCommands.ReadProjectVariables(document),
+                        Properties = RackPropertiesDoorData.Read(document, views[0].BlockId), // Lote 9: its tab «Propiedades»
+                    };
                 door?.AnswerPickTowerRead(answer);
             }
             catch (System.Exception ex)
@@ -195,14 +208,11 @@ namespace RackCad.Plugin
                 else
                 {
                     var views = RackCommandSupport.FindRackBlocks(document, request.RackId);
-                    var plan = PickTowerEditRules.PlanUpdate(request, views.Select(view => view.Embed).ToList());
+                    var plan = PickTowerEditRules.PlanWrite(request, views.Select(view => view.Embed).ToList(),
+                        RackSelectivoCommands.ReadProjectVariables(document), LateralHeaderDrawService.LoadCatalog());
                     if (!plan.CanWrite)
                     {
-                        answer = new PickTowerUpdated(request.RequestId, request.RackId, false, plan.Reason);
-                    }
-                    else if (RackDoorRules.PickTowerWriteRefusal(plan.Rack, RackSelectivoCommands.ReadProjectVariables(document)) is { } stale)
-                    {
-                        answer = new PickTowerUpdated(request.RequestId, request.RackId, false, stale); // Lote 8 (I-74): its variables give now other values
+                        answer = new PickTowerUpdated(request.RequestId, request.RackId, false, plan.Reason); // also its variables (Lote 8) and its items (Lote 9) of now
                     }
                     else
                     {
@@ -224,6 +234,8 @@ namespace RackCad.Plugin
                 answer = PickTowerEditRules.AnswerForUpdate(request.RequestId, request.RackId, null, false, why);
             }
 
+            // Lote 9 (I-64 A-14, VA-07): the properties, after the redraw and in this same command.
+            if (answer.Written) answer = answer.With(RackPropertiesDoorData.WithRackProperties(document, request.RackId, request.Properties, answer.AsWritten()));
             door?.AnswerPickTowerUpdate(answer);
             try
             {

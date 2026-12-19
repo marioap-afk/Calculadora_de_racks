@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.BomItems;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
@@ -24,16 +26,42 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>Lote 8 (I-76): the cabecera templates of the drawing, for the list of the page; null when the read did not bring them.</summary>
         public IReadOnlyList<DrawingCabeceraTemplate> Templates { get; init; }
+
+        /// <summary>Lote 9 (I-77): the calculated items of its BOM.</summary>
+        public IReadOnlyList<BomItemDocument> BomItems { get; init; }
+
+        /// <summary>Lote 9 (I-64 A-14): its properties; null when the read did not bring them.</summary>
+        public RackPropertiesRead Properties { get; init; }
     }
 
     /// <summary>I-79 (Lote 5, D-38): «Actualizar» of the page: the tower of the drawing to redraw and the one of the page (immutable).</summary>
-    public sealed record PickTowerUpdateRequest(long RequestId, SessionId Session, string RackId, PickTowerRack Rack);
+    public sealed record PickTowerUpdateRequest(long RequestId, SessionId Session, string RackId, PickTowerRack Rack)
+    {
+        /// <summary>Lote 9: the calculated items of its BOM and its properties; null leaves them as they are.</summary>
+        public RackBomItemsWrite BomItems { get; init; }
+
+        public RackPropertiesWrite Properties { get; init; }
+    }
 
     /// <summary>
     /// I-79 (Lote 5): the answer of RACKTORREAPLICAR: whether the tower was written, what the page says, the name it has now and how many views
     /// were redrawn and erased.
     /// </summary>
-    public sealed record PickTowerUpdated(long RequestId, string RackId, bool Written, string Message, string RackName = null, int Redrawn = 0, int Erased = 0);
+    public sealed record PickTowerUpdated(long RequestId, string RackId, bool Written, string Message, string RackName = null, int Redrawn = 0, int Erased = 0)
+    {
+        /// <summary>Lote 9: what the write of its properties left, as in <see cref="PickTowerInserted"/>.</summary>
+        public RackPropertiesRead Properties { get; init; }
+
+        public string PropertiesError { get; init; }
+
+        public RackDesignWritten AsWritten() => new RackDesignWritten(RequestId, RackId, Written, Message, RackName, PropertiesError, Properties);
+
+        public PickTowerUpdated With(RackDesignWritten written) =>
+            this with { Message = written.Message, Properties = written.Properties, PropertiesError = written.PropertiesError };
+
+        public static PickTowerUpdated Of(RackDesignWritten written) =>
+            new PickTowerUpdated(written.RequestId, written.RackId, written.Written, written.Message, written.Name).With(written);
+    }
 
     /// <summary>One view of the plan of «Actualizar»: which view its block gets, or none when it is erased (a level or a front that is gone).</summary>
     public sealed record PickTowerViewUpdate(int Index, PickTowerViewKey? Key)
@@ -60,6 +88,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>Lote 8 (I-76): the template the tower had in the drawing; the register keeps it if it lacks it, as with the one it has now.</summary>
         public DrawingCabeceraTemplate TemplateBefore { get; init; }
+
+        /// <summary>Lote 9: the project the tower had in the drawing, with the items of its BOM and the fields this version does not know.</summary>
+        internal RackProject Project { get; init; }
 
         public static PickTowerUpdatePlan Refused(string reason) => new PickTowerUpdatePlan(false, reason, null, null, Array.Empty<PickTowerViewUpdate>());
 
@@ -99,9 +130,6 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>Review of Lote 5: a view of the tower (or a layer it draws on) is locked; nothing was written.</summary>
         public const string LockedLayerText = "una vista de la torre, o una capa que usa, está bloqueada: desbloquéala y vuelve a intentarlo.";
-
-        /// <summary>Review of Lote 5: RACKPROPIEDADES on a tower (the tower has no tab «Propiedades», D-41).</summary>
-        public const string NoPropertiesText = "la torre de picking no tiene pestaña «Propiedades»: «Editar aquí» de la lista, o RACKEDITAR, la abre en su página.";
 
         /// <summary>Review of Lote 5: the page changed while AutoCAD read a tower; the tower is not loaded over those changes.</summary>
         public const string ChangedWhileReadingText = "La página cambió mientras AutoCAD leía la torre: no se abrió, para no perder tus cambios.";
@@ -148,7 +176,7 @@ namespace RackCad.Application.VentanaRackCad
             var reason = Check(rackId, views, out var name, out var project);
             return reason != null
                 ? PickTowerDesignRead.Refused(requestId, rackId, name, reason)
-                : new PickTowerDesignRead(requestId, rackId, true, name, project.PickTower with { Name = name }, null);
+                : new PickTowerDesignRead(requestId, rackId, true, name, project.PickTower with { Name = name }, null) { BomItems = project.BomItems };
         }
 
         /// <summary>
@@ -158,6 +186,24 @@ namespace RackCad.Application.VentanaRackCad
         /// </summary>
         public static PickTowerUpdatePlan PlanUpdate(PickTowerUpdateRequest request, IReadOnlyList<RackEmbedDocument> views) =>
             PlanUpdate(request?.RackId, request?.Rack, views);
+
+        /// <summary>
+        /// Lote 9: the plan a command writes: the one above and then, with the variables and the catalogue as they are NOW, that the numbers of the
+        /// tower are in force (I-74) and that the calculated items of its BOM can be counted (I-77). With <paramref name="items"/>, every view gets
+        /// them with the tower.
+        /// </summary>
+        public static PickTowerUpdatePlan PlanWrite(string rackId, PickTowerRack written, RackBomItemsWrite items, IReadOnlyList<RackEmbedDocument> views,
+            ProjectVariablesReadResult registry, RackCatalog catalog)
+        {
+            var plan = PlanUpdate(rackId, written, views);
+            if (!plan.CanWrite) return plan;
+            if ((RackDoorRules.PickTowerWriteRefusal(plan.Rack, registry) ?? RackDoorRules.ItemsRefusal(plan.Project, items, registry, catalog)) is { } refusal)
+                return PickTowerUpdatePlan.Refused(refusal);
+            return items == null ? plan : plan with { DesignJson = PickTowerDesign.JsonOf(plan.Rack, plan.Project) };
+        }
+
+        public static PickTowerUpdatePlan PlanWrite(PickTowerUpdateRequest request, IReadOnlyList<RackEmbedDocument> views, ProjectVariablesReadResult registry, RackCatalog catalog) =>
+            PlanWrite(request?.RackId, request?.Rack, request?.BomItems, views, registry, catalog);
 
         /// <summary>The same for a change of the variables of the drawing that moves the tower (I-74), which is no request of the page.</summary>
         public static PickTowerUpdatePlan PlanUpdate(string rackId, PickTowerRack written, IReadOnlyList<RackEmbedDocument> views)
@@ -182,6 +228,7 @@ namespace RackCad.Application.VentanaRackCad
                 MissingCuts = cuts.Count == 0 ? 0 : groups.Count(fronts => !fronts.Any(cuts.Contains)),
                 RepeatedCuts = groups.Sum(fronts => Math.Max(0, fronts.Count(cuts.Contains) - 1)),
                 TemplateBefore = project.PickTower.CabeceraTemplate,
+                Project = project,
             };
         }
 

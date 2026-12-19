@@ -2,6 +2,7 @@ using System;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Bom;
+using RackCad.Application.BomItems;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -30,15 +31,18 @@ namespace RackCad.Plugin.KindHandlers
 
         /// <summary>
         /// The BOM of the structure and the beds of the tower, with what its variables give now (I-74, Lote 8): a link that gives nothing stops it with
-        /// the field and the reason, as in every system. A design that cannot be read, or a tower the rules refuse, is an unreadable payload.
+        /// the field and the reason, as in every system. A design that cannot be read, or a tower the rules refuse, is an unreadable payload. Lote 9: and
+        /// its calculated items (I-77, ADR-0063).
         /// </summary>
         public BomBuildResult BuildBom(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables)
         {
             try
             {
-                var resolution = PickTowerEffectiveDesign.ResolveDocument(PickTowerDesign.Read(embed?.Design).PickTower, projectVariables);
+                var project = PickTowerDesign.Read(embed?.Design);
+                var resolution = PickTowerEffectiveDesign.ResolveDocument(project.PickTower, projectVariables);
                 return resolution.IsSuccess
-                    ? BomBuildResult.Success(PickTowerBom.Build(resolution.Design, catalog))
+                    ? RackBomItems.Build(embed.Id, embed.Name, RackItemSource.Of(resolution.Design, catalog), catalog, project.BomItems,
+                        projectVariables == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(projectVariables))
                     : BomBuildResult.BrokenProjectVariableReference(embed?.Id, embed?.Name, resolution.FailedProperty, resolution.FailedVariable, resolution.Error);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)

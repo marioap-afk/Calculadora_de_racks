@@ -48,6 +48,7 @@ namespace RackCad.UI.VentanaRackCad
             var secondary = token("ShellTextSecondaryBrush");
             var beams = token("ShellStatusWarningBrush");
             var beds = token("ShellStatusInfoBrush");
+            var safety = token("ShellStatusSuccessBrush"); // the colour of what a post has in «Extremos y seguridad»
 
             var looks = new List<(Brush Stroke, double Thickness, StreamGeometry Geometry, StreamGeometryContext Context)>();
             StreamGeometryContext In(Brush stroke, double thickness)
@@ -98,6 +99,7 @@ namespace RackCad.UI.VentanaRackCad
                     HeaderBlockRole.Rail => (beds, 2.0),
                     HeaderBlockRole.Roller or HeaderBlockRole.Brake or HeaderBlockRole.Stop => (beds, 0.6),
                     HeaderBlockRole.Pallet => (secondary, 0.8),
+                    HeaderBlockRole.Safety => (safety, 2.4),
                     _ => (primary, 0.8),
                 };
                 var context = In(stroke, thickness);
@@ -113,6 +115,10 @@ namespace RackCad.UI.VentanaRackCad
                         break;
                     case PushBackPreviewKind.Box:
                         Box(context, At(piece.X1, piece.Y1), At(piece.X2, piece.Y2));
+                        break;
+                    // A guard of a post, an entrance guide or a defense seen end-on: a box on the point it is inserted at.
+                    case PushBackPreviewKind.Marker when piece.Role == HeaderBlockRole.Safety:
+                        Box(context, At(piece.X1 - 3, piece.Y1 - (lying ? 3 : 0)), At(piece.X1 + 3, piece.Y1 + (lying ? 3 : 6)));
                         break;
                     default:
                         Box(context, At(piece.X1 - 0.9, piece.Y1 - 0.9), At(piece.X1 + 0.9, piece.Y1 + 0.9));
