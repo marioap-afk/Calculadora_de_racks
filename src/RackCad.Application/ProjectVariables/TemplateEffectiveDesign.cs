@@ -74,7 +74,7 @@ namespace RackCad.Application.ProjectVariables
 
         public static bool Takes(DrawingCabeceraTemplate template, PropertyId property)
             => Takes(template.EachPostHeight, property)
-               || (property.Equals(CabeceraLinkedProperties.PostPeralte) && DrawingCabeceraTemplates.CanOwnPostPeralte(template) && template.OwnPostPeralte);
+               || (property.Equals(CabeceraLinkedProperties.PostPeralte) && DrawingCabeceraTemplates.GivenPostPeralte(template).HasValue);
 
         public static bool Takes(bool eachPostHeight, PropertyId property)
             => !OfThePlace.Contains(property) && !(eachPostHeight && property.Equals(CabeceraLinkedProperties.Height));

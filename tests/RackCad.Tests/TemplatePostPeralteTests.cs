@@ -110,6 +110,7 @@ namespace RackCad.Tests
         {
             Assert.True(CabeceraTemplateLinks.Takes(Template(), CabeceraLinkedProperties.PostPeralte));
             Assert.False(CabeceraTemplateLinks.Takes(Template(own: false), CabeceraLinkedProperties.PostPeralte));
+            Assert.False(CabeceraTemplateLinks.Takes(Template(peralte: 0.0), CabeceraLinkedProperties.PostPeralte)); // edited by hand: it gives none
             Assert.False(CabeceraTemplateLinks.Takes(Template(), CabeceraLinkedProperties.Depth));
 
             var draft = new CabeceraDraftEditor(Template().Cabecera, Catalog, HeaderTemplateLibrary.Shipped(), null);

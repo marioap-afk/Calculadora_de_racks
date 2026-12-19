@@ -364,7 +364,6 @@ namespace RackCad.UI.VentanaRackCad
             Reopen(committed ?? _session.Committed, keepText: false);
         }
 
-        /// <summary>The variables were read again (I-74 Lote 15): the field offers the ones of now, and a text that was not confirmed stays.</summary>
         /// <summary>
         /// I-74 Lote 25: <see cref="TakeOptions"/>, unless the new options would leave the committed link without the value it gives now (its
         /// variable is gone, or its formula no longer evaluates). Then the field keeps the options it has, so «Desvincular» still leaves the number it
@@ -384,6 +383,7 @@ namespace RackCad.UI.VentanaRackCad
             return true;
         }
 
+        /// <summary>The variables were read again (I-74 Lote 15): the field offers the ones of now, and a text that was not confirmed stays.</summary>
         internal void TakeOptions(LinkedPropertyOptionsResult options)
         {
             if (options?.IsUsable != true) return;
