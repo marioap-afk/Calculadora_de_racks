@@ -25,7 +25,7 @@ discovery_ref: docs/automation/evidence/I-80-evidence.md §2
 freeze_ref: docs/initiatives/I-80-freeze.md
 freeze_delta_ref:
 amendment_refs: [docs/initiatives/I-80-A-1.md, docs/initiatives/I-80-A-2.md]
-ov_assignment_ref: docs/initiatives/I-80-A-1.md
+ov_assignment_ref: docs/initiatives/I-80-A-1.md §3.3, docs/initiatives/I-80-A-2.md §3
 decision_refs: [docs/automation/decisions/I-80.md]
 evidence_ref: docs/automation/evidence/I-80-evidence.md
 automation_state_path:

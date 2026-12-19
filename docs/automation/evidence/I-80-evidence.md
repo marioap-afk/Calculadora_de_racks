@@ -188,3 +188,64 @@ la ventana solo para rescatarla (H175); con el menú pasa a ser lo normal, y por
 
 Límite observado dos veces: si se cierra el último dibujo y después el programa, AutoCAD no guarda nada de la paleta en esa sesión. RackCad no
 escribe ese perfil.
+
+## 8. Final Candidate (2026-12-19)
+
+```text
+Candidate SHA:         84a670f3870d6ea44c8a95589e8ba4aed32098ab
+Arbol limpio:          SI (0 cambios antes de los builds y despues de cada suite)
+SDK resuelto:          8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Core Full local:       PASS  23007 superadas, 0 fallos, 403 omitidas, 23410 total (03:33:21-03:46:44 UTC-6, 12 m 44 s de pruebas)
+UI Full local:         PASS  4476 superadas, 0 fallos, 48 omitidas, 4524 total (03:54:29-04:07:25 UTC-6, 12 m 20 s de pruebas)
+Debug UI build:        PASS  0 errores, 0 avisos
+Debug Plugin build:    PASS  0 errores, 0 avisos
+CI exact SHA:          GREEN run 50471200420, event=push, head_sha=84a670f38, 4 jobs success (Tests, Build UI, UI Tests, Build Plugin)
+Owner validation:      required; pending
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg (override de settings.json), 525149 bytes, 2026-12-08 14:10:28,
+                       SHA-256 2AE197D09E7B82F47DA609908BA556AB97E8835A98E9358BEBD20548858E35A1
+```
+
+DLL de la validación: `D:\i80-ov\RackCad.Plugin.dll`, `ProductVersion 1.0.0+84a670f3870d6ea44c8a95589e8ba4aed32098ab`, SHA-256
+`9AB0231FDFC2F024F75F7D86EA6E708A386FAC2BD59EEE324473F6C5A543B11A`. Es el mismo archivo del smoke (§9).
+
+| ID | Estado |
+|---|---|
+| READY-01 | cumplido: Freeze congelado en `ef943fbc1`, A-1 y A-2 versionadas; sin diferimientos |
+| READY-02 | cumplido: decisiones, enmiendas y documentos de producto versionados antes del Candidato |
+| READY-03 | cumplido: sin REQUIRED abierto del Architect ni del revisor independiente |
+| READY-04 | cumplido: `origin/main` = `a2be103d0`, la base de la rama, sin commits nuevos (fetch tras la Core Full) |
+| READY-05 | cumplido: suites y CI de arriba, sobre el SHA exacto |
+| READY-06 | cumplido: Architect `CONFORMING` y Coordinator `CONFORMING` sobre `84a670f38` ([decisiones](../decisions/I-80.md) §9) |
+| READY-07 | cumplido: árbol limpio y sin cambio de producto pendiente |
+| READY-08 | cumplido: OV-01 a OV-08 (A-1 §3.3, con OV-03 de A-2) asignados a I-80 y preparados para este SHA; ninguno retirado |
+| READY-09 | cumplido: los blobs de Freeze, A-1 y A-2 son los acordados (`4609cfe9b`, `d877aedbe`, `5abc85893`) |
+
+El revisor independiente dio **CONFORME** sobre el mismo SHA. Los commits posteriores de la rama solo tocan documentos.
+
+## 9. Smoke técnico en AutoCAD 2025 sobre `84a670f38`
+
+En una instancia propia, abierta para esto, con dibujos vacíos. Monitores: principal 1920×1080 al 100 % y secundario a su izquierda, 1920×1080 al 125 %.
+Las acciones se pulsaron por accesibilidad, sin ratón físico; lo que haría la mano (arrastrar, estirar, cerrar) lo hizo un lector de diagnóstico.
+
+| Caso | Resultado observado |
+|---|---|
+| Mover al otro monitor, directo y siguiente; maximizada | Exacto: 600×600 en 660,216 y en -1452,108. De mitad derecha a mitad derecha del otro monitor |
+| Mayor que el otro monitor | 1700×1000 queda en 1536×816 y, arrastrada y devuelta, vuelve a 1700×1000 |
+| Maximizar dos veces y restaurar | 1536×816 y 1920×1032, sin tapar la barra de tareas; restaura tamaño y sitio |
+| Mitades y centrar | 768×816 y 960×1032; centrar conserva el tamaño |
+| Acoplar, desacoplar, maximizar desde acoplada y acoplar maximizada | Vuelve siempre a 700×650 en 610,191 |
+| Con «Auto-hide» | Desacopla a 700×650 (§7.2). `RACKCAD` no la suelta |
+| H175 | A caballo (-700,100) se queda. Casi fuera (900,1010) vuelve a 80,80. 1600×600 en -3300,100 vuelve a -1920,100 1536×600 |
+| `LOCKUI` 2 y 8 | 2 apaga acoplar; 8, todo, con su motivo. Con 0 vuelve todo. Al terminar, 0 |
+| Estrecha, 325×400 | Botón entero y menú con desplazamiento. `Esc` lo cierra y el teclado entra en la primera opción |
+| Borrador Selectivo con nombre y niveles cambiados | Los conserva tras todas las acciones y al ir a otro dibujo y volver |
+| Cerrar y abrir AutoCAD, colocada con el menú en el segundo monitor | Guardó y reabrió en -1602,108 900×600, sin deriva |
+| Cerrar y abrir AutoCAD, a caballo | AutoCAD la guardó entera en el monitor donde se veía más (-1284,100) y ahí reabrió |
+
+Cerrar AutoCAD con la ventana acoplada y abrirlo se comprobó con la compilación previa al commit, con el mismo código: reabre acoplada y se desacopla.
+
+**Solo simulado, en pruebas unitarias:** un solo monitor, monitor vertical, monitor que desaparece, otras escalas y otras posiciones de la barra de
+tareas. No se cambió la configuración de monitores del Owner. **Sin probar:** el clic físico del ratón sobre el menú, que recorre la Owner Validation.
+
+Observado aparte: tras cualquier orden enviada por automatización, AutoCAD no atendió la petición de cerrarse. Pasa igual con `main` y sin RackCad
+cargado, así que no es de esta unidad.
