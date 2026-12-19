@@ -107,6 +107,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0069](0069-partida-personalizada-del-bom.md) | Una partida del BOM puede ser una pieza personalizada: una descripción libre en vez de una pieza del catálogo | aceptado |
 | [0070](0070-variables-en-la-tabla-de-las-plantillas.md) | Las variables de una plantilla de frente o de nivel se escriben en su tabla: «=» en los números, «Variable…» en las listas y un renglón «Todos» | aceptado |
 | [0071](0071-larguero-de-un-solo-lado-por-celda.md) | El larguero de una celda del Selectivo puede ir de un solo lado, y cada fondo tiene una frontal por lado | aceptado |
+| [0078](0078-peralte-de-los-postes-en-la-plantilla-de-cabecera.md) | El peralte de los postes en una plantilla de cabecera: «El de cada rack» (lo de siempre, con variable del rack) o «El de la plantilla» (con número o variable en la plantilla) | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -375,3 +376,9 @@ sección «Variables y fórmulas». Modifica la pantalla de ADR-0066; lo guardad
 **ADR-0071 nació `aceptado` el 2026-12-17** con I-78, por la misma delegación, a pedido del Owner («largueros en un solo lado», «por celda»), y se
 amplió el 2026-12-18 con sus dos órdenes: «Ninguno» en las listas que ya existían, y una frontal por cada lado del fondo. No reemplaza a ninguno. Registro
 en [`docs/automation/decisions/I-78.md`](../automation/decisions/I-78.md).
+
+**ADR-0078 nació `aceptado` el 2026-12-18** con el Lote 25 de I-74, por la misma delegación, a pedido del Owner («que en la plantilla de el peralte
+según el rack o según la plantilla, como en el alto, y si está según el rack, que el rack pueda usar variables»): la plantilla de cabecera elige el
+peralte de sus postes, y toda plantilla guardada queda en «El de cada rack». Modifica ADR-0061 (el peralte ya no es siempre de cada lugar) y la lista
+`OfThePlace` de ADR-0066; no reemplaza a ninguno. Los números 0072 a 0077 están tomados en las ramas de I-78 e I-79. Registro en
+[`docs/automation/decisions/I-74-L25.md`](../automation/decisions/I-74-L25.md).

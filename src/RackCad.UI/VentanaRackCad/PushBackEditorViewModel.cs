@@ -1339,13 +1339,23 @@ namespace RackCad.UI.VentanaRackCad
                     v => _draft.Composite.SetGap(v)), PushBackLinkedProperties.Gap, offered: _draft.HasSideB),
             };
 
+        // I-74 Lote 25 (ADR-0078): the peralte a template with a peralte of its own gives every post; null = the one of the rack.
+        private double? TemplatePeralte()
+            => RackCad.Application.Systems.Dynamic.DynamicCabeceraTemplate.PeralteOverride(_draft.State.CabeceraTemplate, _draft.State.HeaderConstruction);
+
+        // A template with a peralte of its own gives it, and it is not written apart; a variable of before stays without effect, and its
+        // field says so and can be unlinked (as the height, I-74 Lote 17).
         private IReadOnlyList<DynamicFieldItem> BuildPostFields() => new[]
         {
             Linkable(_draft.State.HeaderConstruction == FrameConstruction.StructuralBolted
                 ? new DynamicFieldItem("peralte", "Peralte de poste", "in", Num(_draft.State.PostPeralte), "Lo da el poste seleccionado.",
                     null, isReadOnly: true)
+                : TemplatePeralte() is double given
+                ? new DynamicFieldItem("peralte", "Peralte de poste (0 = el de la cabecera)", "in", Num(given), "Lo da la plantilla «" + _draft.State.CabeceraTemplate.Name + "».",
+                    null, isReadOnly: true)
                 : Number("peralte", "Peralte de poste (0 = el de la cabecera)", "in", new[] { _draft.State.PostPeralte }, v => v >= 0.0,
-                    "El peralte de poste debe ser un número mayor o igual que cero.", v => _draft.State.PostPeralte = v), PushBackLinkedProperties.PostPeralte),
+                    "El peralte de poste debe ser un número mayor o igual que cero.", v => _draft.State.PostPeralte = v), PushBackLinkedProperties.PostPeralte,
+                offered: TemplatePeralte() == null || _draft.IsLinked(PushBackLinkedProperties.PostPeralte)),
             Linkable(Number("scale", "Escala de texto (1 = 6\")", string.Empty, new[] { _draft.State.AnnotationScale }, v => v > 0.0,
                 "La escala de texto debe ser mayor que cero.", v => _draft.State.AnnotationScale = v), PushBackLinkedProperties.TextScale),
         };

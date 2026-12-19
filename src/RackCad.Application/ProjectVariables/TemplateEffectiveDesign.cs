@@ -34,7 +34,7 @@ namespace RackCad.Application.ProjectVariables
             var effective = CabeceraEffectiveDesign.Resolve(copy.Cabecera, registry, catalog);
             if (effective.IsSuccess) left = TemplateLinks.OfRecipe(effective.Design);
             return effective.As(cabecera => DrawingCabeceraTemplates.CopyOf(
-                new DrawingCabeceraTemplate { Id = copy.Id, Name = copy.Name, EachPostHeight = copy.EachPostHeight, Cabecera = cabecera }));
+                new DrawingCabeceraTemplate { Id = copy.Id, Name = copy.Name, EachPostHeight = copy.EachPostHeight, OwnPostPeralte = copy.OwnPostPeralte, Cabecera = cabecera }));
         }
 
         /// <summary>The frente or level template with the values of its variables.</summary>
@@ -64,14 +64,17 @@ namespace RackCad.Application.ProjectVariables
     /// <summary>
     /// Which fields of a cabecera a template of the drawing may have governed by a variable (I-74 Lote 21, ADR-0066): the ones the template gives.
     /// The depth and the peralte of the post are of each place; a rack has one type of cabecera, so the one of the template does not change; and a
-    /// template of «alto de cada poste» has no height of its own.
+    /// template of «alto de cada poste» has no height of its own. I-74 Lote 25 (ADR-0078): a template with a peralte of its own gives it, so a
+    /// variable may govern it.
     /// </summary>
     public static class CabeceraTemplateLinks
     {
         /// <summary>The fields a template never has, whatever its height is.</summary>
         public static IReadOnlyList<PropertyId> OfThePlace { get; } = new[] { CabeceraLinkedProperties.Type, CabeceraLinkedProperties.Depth, CabeceraLinkedProperties.PostPeralte };
 
-        public static bool Takes(DrawingCabeceraTemplate template, PropertyId property) => Takes(template.EachPostHeight, property);
+        public static bool Takes(DrawingCabeceraTemplate template, PropertyId property)
+            => Takes(template.EachPostHeight, property)
+               || (property.Equals(CabeceraLinkedProperties.PostPeralte) && DrawingCabeceraTemplates.CanOwnPostPeralte(template) && template.OwnPostPeralte);
 
         public static bool Takes(bool eachPostHeight, PropertyId property)
             => !OfThePlace.Contains(property) && !(eachPostHeight && property.Equals(CabeceraLinkedProperties.Height));
@@ -80,8 +83,18 @@ namespace RackCad.Application.ProjectVariables
         public static TemplateLinks For(bool eachPostHeight, TemplateLinks links)
             => links.Without(links.Properties.Where(property => !Takes(eachPostHeight, property)));
 
+        /// <summary>The links a template keeps: the one of its height goes with «alto de cada poste», the one of its peralte with «el de cada rack».</summary>
+        public static TemplateLinks For(DrawingCabeceraTemplate template, TemplateLinks links)
+            => template == null ? links : links.Without(links.Properties.Where(property => !Takes(template, property)));
+
         internal static string RefusalText(DrawingCabeceraTemplate template, PropertyId property)
             => (SelectiveLinkedPropertyLabels.Title(property) ?? property.Value) + ": "
-               + (OfThePlace.Contains(property) ? "lo da cada rack, no la plantilla, y una variable no lo gobierna." : "la plantilla toma el alto de cada poste y no tiene uno que gobernar.");
+               + (property.Equals(CabeceraLinkedProperties.PostPeralte) && DrawingCabeceraTemplates.CanOwnPostPeralte(template)
+                   ? PeralteOfEachRackText
+                   : OfThePlace.Contains(property) ? "lo da cada rack, no la plantilla, y una variable no lo gobierna." : "la plantilla toma el alto de cada poste y no tiene uno que gobernar.");
+
+        /// <summary>I-74 Lote 25: why the peralte of a template that takes the one of each rack has no variable, and how to give it one.</summary>
+        public const string PeralteOfEachRackText = "la plantilla toma el de cada rack y una variable no lo gobierna aquí. Para darle uno con una variable, elige en la plantilla "
+            + "«El de la plantilla»; o ponle la variable al peralte del rack.";
     }
 }

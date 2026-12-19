@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
@@ -103,7 +104,7 @@ namespace RackCad.Application.VentanaRackCad
             var own = SetAsideAt(address);
             if (own == null) return null;
             own = new RackFrameProjectStore().DeepCopy(own);
-            own.PostPeralte = PostPeralteOverride(address.PostIndex) ?? PostPeralte;
+            own.PostPeralte = EffectivePostPeralte(address.PostIndex);
             SelectiveCabeceraAuthority.ImposeFondoDepth(own, CabeceraDepthAt(address.FondoIndex));
             return own;
         }
@@ -114,7 +115,17 @@ namespace RackCad.Application.VentanaRackCad
             var chosen = (posts ?? Array.Empty<SelectiveHeaderAddress>()).Distinct().ToList();
             var copies = chosen.Select(a => (Address: a, Own: (takeBack ? TakeBack(a) : null) ?? CabeceraSeed(a.FondoIndex, a.PostIndex))).ToList();
             if (copies.Count == 0 || copies.Any(c => c.Own == null)) return SelectiveDraftEdit.Refuse("Ese poste no existe en ese fondo.");
+            var given = chosen.Select(a => a.PostIndex).Distinct()
+                .Select(post => (Post: post, Peralte: DrawingCabeceraTemplates.GivenPostPeralte(PeralteTemplateAt(post)))).Where(g => g.Peralte.HasValue).ToList();
             foreach (var (address, own) in copies) Point(address, null, own);
+
+            // I-74 Lote 25 (ADR-0078): a post line that had the peralte of its template keeps it, as its own, with the cabecera it keeps: the
+            // drawing does not change. One whose own peralte a variable governs keeps the variable.
+            foreach (var (post, peralte) in given)
+            {
+                if (PeralteTemplateAt(post) == null && !IsLinked(SelectivePlace.Post(post).Of(SelectiveElementMeasures.OwnPostPeralte))) SetPostPeralte(post, peralte);
+            }
+
             return new SelectiveDraftEdit(copies.Count, 0, null);
         }
 
@@ -160,6 +171,51 @@ namespace RackCad.Application.VentanaRackCad
                 ? Array.Empty<SelectiveCabeceraHeightDestinationFinding>()
                 : SelectiveCabeceraHeightReview.OfDestinations(System, posts, template.Cabecera.Height).Where(f => f.Issue == SelectiveCabeceraHeightIssue.Severe).ToList();
 
+        /// <summary>
+        /// I-74 Lote 25 (ADR-0078): the template that gives its peralte to the post line <paramref name="post"/> (the rule of
+        /// <see cref="SelectiveCabeceraTemplates.PeralteOf"/>: the first fondo whose post there uses a template with a peralte of its own);
+        /// null when the line has the own peralte of the post or the one of the rack.
+        /// </summary>
+        public DrawingCabeceraTemplate PeralteTemplateAt(int post)
+        {
+            if (HeaderConstruction == FrameConstruction.StructuralBolted) return null;
+            for (var k = 0; k < FondoCount; k++)
+            {
+                if (post < 0 || post > FrontCount(k)) continue;
+                var template = CabeceraTemplateAt(k, post);
+                if (DrawingCabeceraTemplates.GivenPostPeralte(template).HasValue) return template;
+            }
+
+            return null;
+        }
+
+        /// <summary>The peralte the posts of that line have: the one their template gives, their own, or the one of the rack.</summary>
+        public double EffectivePostPeralte(int post) => DrawingCabeceraTemplates.GivenPostPeralte(PeralteTemplateAt(post)) ?? PostPeralteOverride(post) ?? PostPeralte;
+
+        /// <summary>The post lines whose peralte a template gives.</summary>
+        public IReadOnlyList<int> PostsWithTemplatePeralte => Enumerable.Range(0, PostCount).Where(post => PeralteTemplateAt(post) != null).ToList();
+
+        // A post line has one peralte in every fondo: two templates that give it different ones cannot meet there. Why not, or null.
+        private string PeralteConflict(DrawingCabeceraTemplate template, IReadOnlyList<SelectiveHeaderAddress> posts)
+        {
+            var given = DrawingCabeceraTemplates.GivenPostPeralte(template);
+            if (!given.HasValue || HeaderConstruction == FrameConstruction.StructuralBolted) return null;
+            foreach (var post in posts.Select(a => a.PostIndex).Distinct().OrderBy(p => p))
+            {
+                for (var k = 0; k < FondoCount; k++)
+                {
+                    if (post > FrontCount(k) || posts.Contains(new SelectiveHeaderAddress(k, post))) continue;
+                    var other = CabeceraTemplateAt(k, post);
+                    if (other == null || DrawingCabeceraTemplates.SameId(other.Id, template.Id)) continue;
+                    if (DrawingCabeceraTemplates.GivenPostPeralte(other) is double theirs && Math.Abs(theirs - given.Value) > 1e-6)
+                        return "La plantilla «" + template.Name + "» pone a sus postes un peralte de " + Num(given.Value) + " in, y en " + CabeceraWhere(k, post)
+                               + " la plantilla «" + other.Name + "» pone " + Num(theirs) + " in: una línea de postes tiene un solo peralte en todos los fondos.";
+                }
+            }
+
+            return null;
+        }
+
         private IEnumerable<SelectiveHeaderAddress> AllPosts()
         {
             for (var k = 0; k < FondoCount; k++)
@@ -182,6 +238,8 @@ namespace RackCad.Application.VentanaRackCad
                 return "La plantilla «" + template.Name + "» mide " + Num(template.Cabecera.Height) + " in y queda por debajo del nivel de carga superior en "
                        + string.Join(", ", places) + more + ".";
             }
+
+            if (PeralteConflict(template, posts) is string conflict) return conflict; // I-74 Lote 25
 
             _state.CabeceraTemplates.RemoveAll(t => DrawingCabeceraTemplates.SameId(t.Id, template.Id));
             _state.CabeceraTemplates.Add(DrawingCabeceraTemplates.CopyOf(template));
