@@ -844,14 +844,15 @@ namespace RackCad.Tests
             Assert.False(PushBackEffectiveDesign.Resolve(design, null, Catalog).IsSuccess);
             Assert.False(PushBackEffectiveDesign.Resolve(design, ProjectVariablesReadResult.Absent(), Catalog).IsSuccess);
 
-            void Refused(string token, string why)
+            void Refused(string token, string why, string variable = X)
             {
-                design.ValueLinks[token] = design.ValueLinks["pushback.palletDepth"];
-                Assert.Contains(why, Resolve(design, Register(x: 50.0)).Error);
+                design.ValueLinks[token] = design.ValueLinks["pushback.palletDepth"].Replace(X, variable);
+                Assert.Contains(why, Resolve(design, G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "Peralte", 50.0),
+                    LinkedNumberTests.NumberJson(N, "N", 3.0), LinkedYesNoTests.YesNoJson(H, "SI", true))).Error);
                 design.ValueLinks.Remove(token);
             }
 
-            Refused("pushback.front.levels@1.1", "exige una variable");
+            Refused("pushback.front.levels@1.1", "exige una variable", H); // a Sí/No: a count takes a length since the Lote 26 (ADR-0080)
             Refused("pushback.cell.clear@1.9.1", "el rack no tiene F9 · N1");
             Refused("pushback.cell.clear@2.1.1", "el rack no tiene F1 · N1 del lado B");
             Refused("pushback.gap", "el rack no es de dos sentidos");

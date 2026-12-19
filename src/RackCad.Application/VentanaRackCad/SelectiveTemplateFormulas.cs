@@ -191,6 +191,8 @@ namespace RackCad.Application.VentanaRackCad
                     return head + " mezcla en este dibujo números y condiciones, o no está bien escrita.";
                 case LinkedPropertyEditDiagnosticCode.OtherType: // I-74 Lote 08 (ADR-0060 §2)
                     return head + " nombra una variable de otro tipo en este dibujo.";
+                case LinkedPropertyEditDiagnosticCode.NoUnit: // I-74 Lote 26 (ADR-0080)
+                    return head + " escribe una unidad, y es una cantidad sin unidad.";
                 case LinkedPropertyEditDiagnosticCode.UnknownSymbol:
                     return head + (otherType ? " nombra una variable de otro tipo en este dibujo." : " nombra una variable que no existe en este dibujo.");
                 case LinkedPropertyEditDiagnosticCode.AmbiguousName:

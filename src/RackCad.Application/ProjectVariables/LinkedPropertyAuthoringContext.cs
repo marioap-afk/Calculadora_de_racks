@@ -148,7 +148,7 @@ namespace RackCad.Application.ProjectVariables
             var options = new List<LinkedPropertyOption>();
             foreach (var symbol in Symbols)
             {
-                if (!symbol.Evaluation.Succeeded || symbol.VariableType != VariableType) // only its own type is offered (ADR-0060 §2)
+                if (!symbol.Evaluation.Succeeded || !VariableTypes.Takes(VariableType, symbol.VariableType)) // its own type; a number, any number (ADR-0080)
                 {
                     continue;
                 }

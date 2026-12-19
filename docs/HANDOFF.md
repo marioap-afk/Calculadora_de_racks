@@ -12,6 +12,15 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-74, Lote 26 — un solo tipo de variable de número, con unidades — EN CURSO** desde el **2026-12-18**, por orden del Owner («Hay que unificar…»), en
+`feature/i74-l26-variables-numericas-con-unidades` (worktree `D:/i74-l26`), desde `main` `a2be103d0` ([ADR-0080](adr/0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md)):
+- las variables de longitud y de número son una sola clase, «Número», con un solo botón;
+- una medida toma el número en pulgadas, y una cantidad o una escala, sin unidad;
+- otra unidad va entre corchetes, `[mm]`, `[cm]`, `[m]`, `[in]` o `[ft]`, también sin «=».
+
+ADR-0078 está repetido entre I-79-L08 e I-74-L25, que no están en `main`: el que entre segundo cambia su número al 0079.
+[Contrato](initiatives/I-74-L26-un-solo-tipo-de-numero-con-unidades.md) y [decisiones](automation/decisions/I-74-L26.md).
+
 **I-78 — larguero de un solo lado en el Selectivo — INTEGRADA** el **2026-12-18**, por orden del Owner («quisiera que eso se integrara a main y apartir
 de ahí ya trabajamos con el mezzanine»). En la matriz del Selectivo ([ADR-0071](adr/0071-larguero-de-un-solo-lado-por-celda.md)):
 - las listas «Larguero» y «Larguero trasero» tienen «Ninguno»: ese lado de la celda va sin larguero. La matriz dice «solo izq.» o «solo der.»;

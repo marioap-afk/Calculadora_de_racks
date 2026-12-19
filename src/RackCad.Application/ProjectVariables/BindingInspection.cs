@@ -364,7 +364,7 @@ namespace RackCad.Application.ProjectVariables
                     "' no existe en este dibujo. No hay valor efectivo que aplicar.");
             }
 
-            if (target.VariableType != descriptor.VariableType)
+            if (!VariableTypes.Takes(descriptor.VariableType, target.VariableType)) // a number takes any number (I-74 Lote 26, ADR-0080)
             {
                 return BindingInspection.Incompatible(
                     rawPropertyToken,

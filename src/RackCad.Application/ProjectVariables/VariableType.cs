@@ -21,7 +21,10 @@ namespace RackCad.Application.ProjectVariables
     /// </summary>
     public enum VariableType
     {
-        /// <summary>A length, in inches.</summary>
+        /// <summary>
+        /// A number (I-74 Lote 26, ADR-0080): «Número» in the window, the type of every number the page creates. Where a measure follows it,
+        /// it is in inches; where a count or a scale does, it has no unit. Before the Lote 26 it was the length, in inches.
+        /// </summary>
         Length = 1,
 
         /// <summary>
@@ -32,9 +35,10 @@ namespace RackCad.Application.ProjectVariables
         Boolean = 2,
 
         /// <summary>
-        /// A number with no unit (I-74 Lote 08, ADR-0060): «Número» in the window. It has a formula like a length, and numbers and lengths
-        /// are combined in a formula (the engine checks no units, as before). It governs the numbers that are not measures: the text scale
-        /// and the counts.
+        /// A number with no unit (I-74 Lote 08, ADR-0060). Since the Lote 26 (ADR-0080) it is the same as <see cref="Length"/> for whoever
+        /// uses RackCad: «Número» too, and any number takes either. The page creates no more of them; the ones a drawing has keep this
+        /// type, so a version from before the Lote 26 still reads them as it did. As a property type it says the property has no unit (a
+        /// count, a scale), where <see cref="Length"/> says it is in inches.
         /// </summary>
         Number = 3,
 
@@ -195,6 +199,14 @@ namespace RackCad.Application.ProjectVariables
         public static bool EntersFormulaOf(VariableType property, VariableType variable)
             => property == variable || (ResultKindOf(property).HasValue && ResultKindOf(variable).HasValue);
 
+        /// <summary>
+        /// Whether the name alone of a variable of <paramref name="variable"/> may govern a property that asks for <paramref name="property"/>
+        /// (I-74 Lote 26, ADR-0080): its own type, and a number any number, a length or a number. A measure takes it in inches and a count or
+        /// a scale with no unit.
+        /// </summary>
+        public static bool Takes(VariableType property, VariableType variable)
+            => property == variable || (IsNumeric(property) && IsNumeric(variable));
+
         /// <summary>The name of the list of <paramref name="type"/> («Larguero», «Variante de tope»…); null for a type that is not a list.</summary>
         public static string ListName(VariableType type)
             => type switch
@@ -232,22 +244,22 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The value of «No» of a <see cref="VariableType.Boolean"/> (ADR-0058).</summary>
         public const double No = 0.0;
 
-        /// <summary>What the window calls the type: «Longitud», «Número», «Sí/No», «Texto» or «Lista: …».</summary>
+        /// <summary>What the window calls the type: «Número» (a length and a number, I-74 Lote 26), «Sí/No», «Texto» or «Lista: …».</summary>
         public static string Name(VariableType type)
-            => type == VariableType.Boolean ? "Sí/No" : type == VariableType.Number ? "Número" : type == VariableType.Text ? "Texto" : ListName(type) is { } list ? "Lista: " + list : "Longitud";
+            => type == VariableType.Boolean ? "Sí/No" : type == VariableType.Text ? "Texto" : ListName(type) is { } list ? "Lista: " + list : "Número";
 
         /// <summary>
-        /// True when <paramref name="value"/> is one a variable of <paramref name="type"/> may hold. A length may be 0 (decision 10 of the Owner,
-        /// I-74 Lote 18: no railing, no defense, a clearance of 0); whether the field it governs takes a 0 is what its domain judges
-        /// (<see cref="LinkedPropertyDomains.Accepts"/>). A number is greater than zero (ADR-0060 §1).
+        /// True when <paramref name="value"/> is one a variable of <paramref name="type"/> may hold. A number may be 0 (decision 10 of the Owner,
+        /// I-74 Lote 18: no railing, no defense, a clearance of 0), a length and a number alike (I-74 Lote 26, ADR-0080; before it a number was
+        /// greater than zero, ADR-0060 §1); whether the field it governs takes a 0 is what its domain judges (<see cref="LinkedPropertyDomains.Accepts"/>).
         /// </summary>
         public static bool Admits(VariableType type, double value)
             => !double.IsNaN(value) && !double.IsInfinity(value)
                && (type == VariableType.Boolean ? value == Yes || value == No : StoresText(type) ? ChoiceCodes.TryText(value, out _)
-                   : type == VariableType.Length ? value >= 0.0 : value > 0.0);
+                   : value >= 0.0);
 
-        /// <summary>What <see cref="Admits"/> asks of a variable of a length or of a number, as its texts say it: «mayor o igual que cero» or «mayor que cero».</summary>
-        internal static string Bound(VariableType type) => type == VariableType.Length ? "mayor o igual que cero" : "mayor que cero";
+        /// <summary>What <see cref="Admits"/> asks of a number, as its texts say it (I-74 Lote 26: the same for a length and a number).</summary>
+        internal static string Bound(VariableType type) => "mayor o igual que cero";
 
         /// <summary>«Sí» or «No» for 1 or 0; null for any other number.</summary>
         public static string YesNoText(double value) => value == Yes ? "Sí" : value == No ? "No" : null;

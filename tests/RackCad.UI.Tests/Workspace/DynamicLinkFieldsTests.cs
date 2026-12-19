@@ -490,8 +490,10 @@ namespace RackCad.UI.Tests
         public void AVariableOfAnotherKindOrAValueTheFieldDoesNotTakeIsRefusedInItsField()
         {
             var vm = Editor();
-            Assert.Equal(SelectiveLinkedFieldItem.OtherTypeText, Refused(Element(vm, "fronts"), "=X"));
-            Assert.Equal(SelectiveLinkedFieldItem.OtherTypeText, Refused(Element(vm, "depth"), "=N"));
+            // Since the Lote 26 (ADR-0080) a number and a length are one kind: the variable of another kind is the Sí/No.
+            Assert.StartsWith("«SI» da Sí o No", Refused(Element(vm, "fronts"), "=SI"));
+            Assert.StartsWith("«SI» da Sí o No", Refused(Element(vm, "depth"), "=SI"));
+            Assert.Equal(LinkedPropertyEditSession.NoUnitMessage, Refused(Element(vm, "fronts"), "2[m]"));
             Assert.Contains("número de posiciones de fondo", Refused(Element(vm, "deep"), "=N-2"));
             Refused(Element(vm, "clear"), "=X*-1");
 

@@ -128,6 +128,12 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>A number by hand may be written with decimal comma (Lote 15).</summary>
         private readonly bool _readsDecimalComma;
         private readonly string _numberFormat = LinkedPropertyRow.DefaultNumberFormat;
+
+        /// <summary>
+        /// What the property is (I-74 Lote 26, ADR-0080): a measure in inches (<see cref="VariableType.Length"/>), which takes a number with its
+        /// unit, «3[m]», in inches; a count or a scale (<see cref="VariableType.Number"/>), which has none. Null for a session without accreditation.
+        /// </summary>
+        private readonly VariableType? _type;
         private LinkedPropertyEditState _committed;
         private string _text;
         private bool _dirty;
@@ -169,6 +175,7 @@ namespace RackCad.Application.ProjectVariables
             _unlinksToAutomatic = authoringContext.UnlinksToAutomatic;
             _readsDecimalComma = authoringContext.ReadsDecimalComma;
             _numberFormat = authoringContext.NumberFormat;
+            _type = authoringContext.VariableType;
             _text = DisplayOf(committed);
         }
 
@@ -617,7 +624,15 @@ namespace RackCad.Application.ProjectVariables
         private string InvalidLiteralMessage(string text)
             => _domain == LinkedPropertyDomain.YesNo ? YesNoLiteralMessage
                 : _domain == LinkedPropertyDomain.Choice ? ChoiceLiteralMessage
-                : _emptyIsAutomatic && IsNumber(text, out _) ? _automatic == 0.0 ? ZeroIsNotEmptyMessage : NegativeIsNotEmptyMessage : "'" + text + "' no es un número válido.";
+                : _emptyIsAutomatic && IsNumber(text, out _) ? _automatic == 0.0 ? ZeroIsNotEmptyMessage : NegativeIsNotEmptyMessage
+                : ProjectVariableUnits.WritesAUnit(text) && _type.HasValue ? UnitMessage(text)
+                : "'" + text + "' no es un número válido.";
+
+        /// <summary>A count or a scale where a unit was written (I-74 Lote 26, ADR-0080).</summary>
+        public const string NoUnitMessage = "Este campo es una cantidad, sin unidad: escribe solo el número.";
+
+        /// <summary>Why a text that writes a unit is no number of this field: a count has none, and a measure says what is wrong in it.</summary>
+        public string UnitMessage(string text) => _type == VariableType.Length ? ProjectVariableUnits.Describe(text) : NoUnitMessage;
 
         /// <summary>What a yes/no admits when what was written is neither (I-74 Lote 06, ADR-0058; a condition, Lote 22, ADR-0067).</summary>
         public const string YesNoLiteralMessage = "Escribe Sí o No, o «=» y una condición: =ALTO > 200, o el nombre de una variable Sí/No.";
@@ -714,6 +729,14 @@ namespace RackCad.Application.ProjectVariables
 
         private bool IsNumber(string text, out double value)
             => (_readsDecimalComma && LocalizedNumberParser.TryDouble(text, out value))
-               || double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
+               || double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value)
+               || IsMeasureWithUnit(text, out value);
+
+        // A measure takes a number with its unit, «3[m]», and keeps it in inches: it is its number, not a formula (I-74 Lote 26, ADR-0080).
+        private bool IsMeasureWithUnit(string text, out double value)
+        {
+            value = 0.0;
+            return _type == VariableType.Length && ProjectVariableUnits.TryNumberWithUnit(text, out _, out value);
+        }
     }
 }

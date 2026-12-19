@@ -258,12 +258,11 @@ namespace RackCad.UI.Tests
             Assert.True(placa.IsYesNo);
             Assert.Equal("Sí", placa.ValueText);
             Assert.Equal("Sí", placa.DefinitionShown);
-            Assert.Equal("3 in", page.Rows.Single(row => row.Name == "A").ValueText);
+            Assert.Equal("3", page.Rows.Single(row => row.Name == "A").ValueText);
 
             page.Select(placa);
             Assert.True(page.InspectorIsYesNo);
             Assert.True(page.InspectorIsWritten); // since the Lote 22, its condition is written
-            Assert.Equal(string.Empty, page.InspectorUnit);
             Assert.True(page.InspectorYesNo);
 
             page.InspectorYesNo = false;
@@ -352,8 +351,8 @@ namespace RackCad.UI.Tests
             var page = Page(WithPlaca(true));
             page.Select(page.Rows.Single(row => row.Name == "A"));
             Define(page, "=SI(PLACA, 4, 3)");
-            Assert.Equal((string.Empty, "4 in"), (page.InspectorDefinitionError, page.InspectorValueText));
-            Assert.Equal(new[] { "«A»: 3 → =SI(PLACA, 4, 3) (3 → 4 in)." }, page.Changes);
+            Assert.Equal((string.Empty, "4"), (page.InspectorDefinitionError, page.InspectorValueText));
+            Assert.Equal(new[] { "«A»: 3 → =SI(PLACA, 4, 3) (3 → 4)." }, page.Changes);
             foreach (var said in new[] { "=SI(ALTO > 200, 3, 2)", "=ALTO > 200", "Y(…), O(…) y NO(…)" }) Assert.Contains(said, page.FormulaHelp);
         }
     }

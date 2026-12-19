@@ -107,6 +107,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0069](0069-partida-personalizada-del-bom.md) | Una partida del BOM puede ser una pieza personalizada: una descripción libre en vez de una pieza del catálogo | aceptado |
 | [0070](0070-variables-en-la-tabla-de-las-plantillas.md) | Las variables de una plantilla de frente o de nivel se escriben en su tabla: «=» en los números, «Variable…» en las listas y un renglón «Todos» | aceptado |
 | [0071](0071-larguero-de-un-solo-lado-por-celda.md) | El larguero de una celda del Selectivo puede ir de un solo lado, y cada fondo tiene una frontal por lado | aceptado |
+| [0080](0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md) | Un solo tipo de variable de número, en pulgadas en una medida y sin unidad en una cantidad, y unidades entre corchetes, también [cm] y [m] | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -375,3 +376,9 @@ sección «Variables y fórmulas». Modifica la pantalla de ADR-0066; lo guardad
 **ADR-0071 nació `aceptado` el 2026-12-17** con I-78, por la misma delegación, a pedido del Owner («largueros en un solo lado», «por celda»), y se
 amplió el 2026-12-18 con sus dos órdenes: «Ninguno» en las listas que ya existían, y una frontal por cada lado del fondo. No reemplaza a ninguno. Registro
 en [`docs/automation/decisions/I-78.md`](../automation/decisions/I-78.md).
+
+**ADR-0080 nació `aceptado` el 2026-12-18** con el Lote 26 de I-74, por la misma delegación, a pedido del Owner («Hay que unificar, tomar
+predeterminadamente in para campos que requieran unidades y nada para los que sean adimensionales, con la opción de colocar, por ejemplo [m]»): las
+variables de longitud y de número son una sola clase, una medida la toma en pulgadas y una cantidad sin unidad, y se suman `[cm]` y `[m]`. Modifica
+ADR-0060 §1 y §2 y la lista de unidades de ADR-0040 D3; no reemplaza a ninguno. Los números 0072 a 0079 son de ramas que todavía no están en
+`main` (I-78, I-79 e I-74-L25): el 0078 está repetido entre I-79-L08 e I-74-L25, y el 0079 queda para renumerar al que entre segundo. Registro en [`docs/automation/decisions/I-74-L26.md`](../automation/decisions/I-74-L26.md).

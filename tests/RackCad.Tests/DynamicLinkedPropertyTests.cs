@@ -387,9 +387,11 @@ namespace RackCad.Tests
             Assert.False(DynamicEffectiveDesign.Resolve(design, null, Catalog).IsSuccess);
             Assert.False(DynamicEffectiveDesign.Resolve(design, ProjectVariablesReadResult.Absent(), Catalog).IsSuccess);
 
-            // Of another type, out of its domain, on an element the rack does not have, and of a kind or a field of another version.
-            design.ValueLinks["dynamic.front.levels@1"] = design.ValueLinks["dynamic.palletDepth"];
-            Assert.Contains("exige una variable", Resolve(design, Register(x: 50.0)).Error);
+            // Of another type, out of its domain, on an element the rack does not have, and of a kind or a field of another version. The other
+            // type is a Sí/No: a count takes a length since the Lote 26 (ADR-0080).
+            design.ValueLinks["dynamic.front.levels@1"] = design.ValueLinks["dynamic.palletDepth"].Replace(X, H);
+            Assert.Contains("exige una variable", Resolve(design, G9ContractTestSupport.Registry(G9ContractTestSupport.Literal(X, "Peralte", 50.0),
+                LinkedYesNoTests.YesNoJson(H, "SI", true))).Error);
             design.ValueLinks.Remove("dynamic.front.levels@1");
             design.ValueLinks["dynamic.cell.clear@9.1"] = design.ValueLinks["dynamic.palletDepth"];
             Assert.Contains("el rack no tiene F9 · N1", Resolve(design, Register(x: 50.0)).Error);

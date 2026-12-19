@@ -23,13 +23,16 @@ namespace RackCad.Application.ProjectVariables
         OnlyAVariable,
 
         /// <summary>
-        /// The name alone of a variable of the other numeric type: a length where a number is asked, or the reverse (I-74 Lote 08, ADR-0060
-        /// §2). In a formula the two combine.
+        /// The name alone of a variable of another type. Before the Lote 26 a length where a number is asked, or the reverse (ADR-0060 §2);
+        /// since it a number takes any number (ADR-0080), and a list only a variable of its list.
         /// </summary>
         OtherType,
 
         /// <summary>The formula of a yes/no gives a number, or the one of a number gives Sí or No (I-74 Lote 22, ADR-0067 §5).</summary>
         OtherResultKind,
+
+        /// <summary>A count or a scale writes a unit in its own formula: it has none (I-74 Lote 26, ADR-0080).</summary>
+        NoUnit,
 
         /// <summary>The formula mixes numbers and conditions, or writes a condition or a function wrong (I-74 Lote 22, ADR-0067 §3).</summary>
         Condition,
@@ -189,8 +192,14 @@ namespace RackCad.Application.ProjectVariables
                     LinkedPropertyEditDiagnosticCode.OtherResultKind, ProjectVariableDiagnosticText.OtherKind(wanted, source)));
             }
 
-            // The name alone of a variable asks for the type of the property; in a formula a length and a number combine (ADR-0060 §2).
-            if (_type.HasValue && shape.Kind == CanonicalShapeKind.DirectReference && _types.TryGetValue(shape.Reference, out var named) && named != _type.Value)
+            // A count or a scale has no unit (I-74 Lote 26, ADR-0080): a unit in its own formula is refused. A variable it names is not judged.
+            if (_type == VariableType.Number && BoundExpressionDependencies.WritesAUnit(expression))
+            {
+                return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.NoUnit);
+            }
+
+            // The name alone of a variable asks for the type of the property, and a number takes any number (ADR-0060 §2, ADR-0080).
+            if (_type.HasValue && shape.Kind == CanonicalShapeKind.DirectReference && _types.TryGetValue(shape.Reference, out var named) && !VariableTypes.Takes(_type.Value, named))
             {
                 return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.OtherType);
             }
