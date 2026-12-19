@@ -104,6 +104,9 @@ Dos tipos: **separadores y largueros**, que es el de fábrica, y **solo los post
   otro a la mitad. Se elige cuántos (1 a 12), la altura del último, el separador (formado o estructural) y el larguero con su peralte.
 - **Separadores** de poste a poste en los finales de pasillo que dicen «Barandal» y en las orillas de un hueco, en cada piso. Hace falta un poste en las dos líneas:
   donde falta una, la página lo avisa.
+- **El extremo de cada rack, en el último piso.** Entre los dos postes de su cabecera van los mismos separadores, donde termina el piso de adentro: en el extremo de
+  la línea, con su marca, y en las orillas de un hueco. Abajo no hacen falta: los cierra la celosía. Una cabecera más alta que el piso cierra hasta donde llega, y solo
+  quedan los que van arriba de ella. No van con pared u otro mezzanine detrás, ni donde llega una escalera puesta junto a la línea.
 - **Qué hay al final de cada pasillo** se elige de cada lado, en todos los pisos o en uno: barandal, puerta, elevador, otro mezzanine, pared u otro. Lo que no es
   barandal se dibuja en la planta de su piso con su nombre y no se cuenta en el BOM. Si ahí llega una escalera o una puerta de tarima, la página lo avisa y dibuja esa.
   En el último piso, los postes del extremo de una línea no suben donde sus pasillos terminan en pared o en otro mezzanine, salvo

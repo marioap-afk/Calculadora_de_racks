@@ -516,7 +516,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 new MezzanineTitle("Barandal"),
                 new MezzanineNote(hasRails
-                    ? "Separadores de poste a poste en los extremos de los pasillos, y largueros a lo largo de las líneas donde de un lado se camina y del otro no hay nada. Van en todos los pisos."
+                    ? "Separadores de poste a poste en los extremos de los pasillos, y largueros a lo largo de las líneas donde de un lado se camina y del otro no hay nada. Van en todos los pisos. En el último, donde ya no hay celosía, también hay separadores entre los dos postes del extremo de cada rack."
                     : "Solo suben los postes del último piso, sin nada entre ellos."),
                 new MezzanineFields(fields.ToArray()),
                 new MezzanineFields(
@@ -560,11 +560,12 @@ namespace RackCad.UI.VentanaRackCad
             blocks.AddRange(new MezzanineBlock[]
             {
                 new MezzanineTitle("Extremos de las líneas"),
-                new MezzanineNote("Con la marca, en el último piso suben los postes de ese extremo. Donde sus pasillos terminan en pared o en otro mezzanine no suben, salvo el que lleva el barandal de una cara larga."),
+                new MezzanineNote("Con la marca, en el último piso " + (hasRails ? "se cierra ese extremo: suben sus postes y, en un rack, van separadores entre los dos." : "suben los postes de ese extremo.")
+                    + " Donde sus pasillos terminan en pared o en otro mezzanine no hace falta: solo sube el poste que lleva el barandal de una cara larga."),
                 new MezzanineTable(new[] { ("", 190.0), ("Extremo izquierdo", 130), ("Extremo derecho", 130) }, _rack.Lines.Select(line => LineEnds("Línea " + line.Name, "de la línea " + line.Name, new[] { line.Id }))
                     .Prepend(LineEnds("Todas las líneas", "de todas las líneas", _rack.Lines.Select(line => line.Id).ToList(), isAll: true))),
                 new MezzanineTitle("Escaleras y puertas de tarima"),
-                new MezzanineNote((hasRails ? "Donde una llega a un pasillo, el barandal se abre solo en ese piso. " : string.Empty) + "Estas sí se cuentan en el BOM."),
+                new MezzanineNote((hasRails ? "Donde una llega a un pasillo o al extremo de una línea, el barandal se abre solo en ese piso. " : string.Empty) + "Estas sí se cuentan en el BOM."),
             });
             if (_rack.Accesses.Count > 0)
                 blocks.Add(new MezzanineTable(new[] { ("Nombre", 160.0), ("Qué es", 130), ("Lado", 100), ("Junto a", 150), ("Desde", 84), ("Hasta", 84), ("Ancho (in)", 76), ("", 80) }, _rack.Accesses.Select(Access)));

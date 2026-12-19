@@ -2627,7 +2627,7 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
 - **Zonas con columnas HSS o vigas IPR.** El Owner las dejó fuera al aprobar el boceto («solo la zona de HSS/IPR no la desarrolles»). No se hacen sin su orden.
 - **Variables en los campos del mezzanine** (ADR-0068, «nada debe quedar sin variable»): alturas, separaciones, anchos y listas. Es el lote que sigue.
 - **Otros tipos de barandal.** El Owner dijo que el de separadores «no siempre es ese […] pero es una de las opciones que usamos, podemos empezar con ese». Los demás
-  entran como otro valor de «Tipo de barandal». Falta también decidir si el extremo de cada rack, entre los dos postes de su cabecera, lleva separador.
+  entran como otro valor de «Tipo de barandal».
 - **Una pared u otro elemento a lo largo de una orilla del mezzanine.** Al final de un pasillo ya se elige qué hay; en las orillas largas solo se puede quitar el barandal de
   todas, o decir que dan a otra estructura con piso.
 - **Guardar un mezzanine en la biblioteca de diseños** y usarlo como punto de partida de otro. Hoy se copia con RACKDUPLICAR.

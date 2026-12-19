@@ -39,7 +39,8 @@ Los Lotes 2 a 4 de I-78 modelaron otra cosa (una plataforma de columnas y vigas 
     dio. Quitada una línea, «Actualizar» borra sus vistas y lo dice, y ninguna línea nueva las hereda.
 
 11. **El barandal es una regla del mezzanine, en un solo lugar** (`MezzanineRails`), que leen el dibujo, el BOM, la página y los errores. Los separadores van de poste
-    a poste en los finales de pasillo que dicen «Barandal» y los largueros a lo largo de una línea donde de un lado se camina y del otro no hay nada. Es uno de varios tipos
+    a poste en los finales de pasillo que dicen «Barandal» y los largueros a lo largo de una línea donde de un lado se camina y del otro no hay nada. Sobre el último piso, donde
+    ya no hay celosía, también cierran el hueco entre los dos postes de una cabecera donde termina el piso de adentro del rack. Es uno de varios tipos
     (`MezzanineRailingKind`): otro barandal agrega su valor y sus piezas. Los largueros se arman con el motor del Selectivo, como los de piso; los
     separadores son los bloques de siempre.
 12. **Qué hay al final de un pasillo es un dato del pasillo,** por lado y por piso (`MezzanineEnd`): barandal, puerta, elevador, otro mezzanine, pared u otro. No depende

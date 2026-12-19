@@ -129,6 +129,24 @@ namespace RackCad.Application.Systems.Mezzanine
             return SeparatorLevelCalculator.Levels(Math.Min(MezzanineRules.HeightOf(before, Height), MezzanineRules.HeightOf(after, Height)), hole.Y, Grid.Pitch, Rack.SeparatorsPerFrame);
         }
 
+        /// <summary>
+        /// Where a separator starts across an aisle, from the first line, and its length. The formed one goes from the hole of a post to the one of the other, its length
+        /// being what is between the faces that look at each other; the structural one goes from face to face.
+        /// </summary>
+        public (double Start, double Length) SeparatorAcross(MezzanineSeparator separator, int aisle, int post) =>
+            (LineYs[aisle - 1] + DepthOf(aisle - 1) - (separator == MezzanineSeparator.Structural ? 0.0 : SeparatorHole(aisle - 1, post)), Rack.Aisles[aisle].Width);
+
+        /// <summary>The same between the two posts of a cabecera, from the front of its line: the pieces are the ones across an aisle, so their length is measured alike.</summary>
+        public (double Start, double Length) SeparatorInside(MezzanineSeparator separator, int line, int post)
+        {
+            var (start, beyond) = separator == MezzanineSeparator.Structural ? (MezzanineRules.PostDepth, 0.0) : (SeparatorHole(line, post), SeparatorHole(line, post));
+            return (start, DepthOf(line) - 2 * start - 2 * beyond);
+        }
+
+        // How far the hole that takes a separator is from the outer face of its post.
+        private double SeparatorHole(int line, int post) =>
+            CatalogLookup.Local(Catalog, MezzanineRules.FrameAt(Rack, line, post).PostId, DynamicRackDefaults.SeparatorPostPoint, SelectiveLateralBuilder.LateralView).X;
+
         /// <summary>The height of what a larguero at <paramref name="y"/> carries.</summary>
         public double SurfaceOver(double y) => y + Grid.BeamRise;
 

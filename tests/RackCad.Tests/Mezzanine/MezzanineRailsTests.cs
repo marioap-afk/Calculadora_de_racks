@@ -12,8 +12,8 @@ using Xunit;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-78 (Lote 5, ADR-0077): the rails of the railing: separators across the ends of the aisles and largueros along the lines, the first as close to the
-    /// floor as its cover and the troqueles leave, the last at the height asked; drawn, cut and counted the same.
+    /// I-78 (Lote 5, ADR-0077): the rails of the railing: separators across the ends of the aisles and between the two posts of a cabecera over the last floor, and
+    /// largueros along the lines, the first as close to the floor as its cover and the troqueles leave, the last at the height asked; drawn, cut and counted the same.
     /// </summary>
     public class MezzanineRailsTests
     {
@@ -217,6 +217,78 @@ namespace RackCad.Tests
             }
         }
 
+        private static string Closed(MezzanineRack rack, int line) => string.Join(",", Enumerable.Range(0, rack.CellCount + 1).Where(post => MezzanineRails.IsFrameClosed(rack, line, post)));
+
+        // Over the last floor there is no celosía between the two posts of a cabecera: the end of each rack is closed like the one of an aisle.
+        [Fact]
+        public void TheEndOfEachRackIsClosedOverTheLastFloor()
+        {
+            var rack = Example() with { Accesses = Array.Empty<MezzanineAccess>() }; // a line of posts and five racks; D starts at cell 2 and E at cell 3
+            Assert.Equal(new[] { "", "0,12", "0,12", "0,12", "1,12", "2,12" }, Enumerable.Range(0, 6).Select(line => Closed(rack, line)).ToArray());
+
+            // As its posts: with the mark of its line, and not with a wall or another mezzanine behind.
+            Assert.Equal("12", Closed(MezzanineTestKit.Line(rack, 2, line => line with { RailLeft = false }), 2));
+            Assert.Equal("0", Closed(MezzanineTestKit.Line(rack, 2, line => line with { RailRight = false }), 2));
+            Assert.Equal("0,12", Closed(Ends(rack, 2, MezzanineEnd.Wall, MezzanineEnd.Door), 2));
+            Assert.Equal("12", Closed(Ends(Ends(rack, 2, MezzanineEnd.Wall, MezzanineEnd.Door), 3, MezzanineEnd.Mezzanine, MezzanineEnd.Elevator), 2));
+            Assert.All(new[] { Railed(rack, one => one with { Ends = false }), MezzanineTestKit.PostsOnly(rack), MezzanineTestKit.Line(rack, 2, line => line with { Depth = 6 }) }, one => Assert.Equal("", Closed(one, 2)));
+
+            // Where it has no floor inside nobody walks, and load levels close it.
+            MezzanineRack Type(string id, Func<MezzanineFrontType, MezzanineFrontType> change) => MezzanineEditing.WithType(rack, id, change);
+            var id = rack.Lines[2].Cells[0];
+            Assert.DoesNotContain(MezzanineRails.IsFrameClosed(Type(id, type => type with { Inside = type.Inside.Select(_ => MezzanineInside.No).ToArray() }), 2, 0), new[] { true });
+            Assert.DoesNotContain(MezzanineRails.IsFrameClosed(Type(id, type => type with { Sections = type.Sections.Take(3).Append(type.Sections[0]).ToArray() }), 2, 0), new[] { true });
+
+            // A stair or a gate beside a line leaves its end open when it gets to the last floor.
+            MezzanineRack With(MezzanineSide side, int line, int from, int to, bool inAisle = false) =>
+                rack with { Accesses = new[] { Example().Accesses[0] with { Side = side, At = line, From = from, To = to, InAisle = inAisle } } };
+            Assert.Equal(("12", "0", "0,12", "0,12"), (Closed(With(MezzanineSide.Left, 2, 0, 3), 2), Closed(With(MezzanineSide.Right, 2, 2, 3), 2), Closed(With(MezzanineSide.Left, 2, 0, 2), 2), Closed(With(MezzanineSide.Left, 1, 0, 3), 2)));
+            Assert.Equal(("12", "0,12"), (Closed(With(MezzanineSide.Left, 4, 0, 3), 4), Closed(With(MezzanineSide.Left, 2, 0, 3, inAisle: true), 2)));
+        }
+
+        // In the middle of a rack, the floor inside ends where a front has none: both sides of that hole are closed, whatever the marks of the line say.
+        [Fact]
+        public void TheSidesOfAHoleInsideARackAreClosed()
+        {
+            var rack = Example() with { Accesses = Array.Empty<MezzanineAccess>() };
+            rack = MezzanineEditing.WithFronts(MezzanineTestKit.Line(rack, 2, line => line with { RailLeft = false, RailRight = false }), new[] { (2, 4), (2, 5) }, "pa");
+            var hole = MezzanineEditing.WithType(rack, "pa", type => type with { Inside = new[] { MezzanineInside.Yes, MezzanineInside.Yes, MezzanineInside.No } });
+            Assert.Equal(("", "4,6,9,10"), (Closed(rack, 2), Closed(hole, 2))); // it had another passage already
+            Assert.All(new[] { 4, 6, 9, 10 }, post => Assert.True(MezzanineRules.HasRailing(hole, 2, post, Up) && MezzanineRules.HasRailing(hole, 2, post, Down)));
+            Assert.True(MezzanineRules.HasRailing(Railed(hole, one => one with { LongFaces = false }), 2, 4, Up)); // for them alone
+            Assert.Empty(Errors(hole));
+
+            // A line with a front missing starts again after it, with its mark; a stair arrives at the end of the line, not there.
+            var gap = MezzanineEditing.WithFronts(Example() with { Accesses = new[] { Example().Accesses[0] with { InAisle = false, At = 2, To = 3 } } }, new[] { (2, 6) }, null);
+            Assert.Equal("6,7,12", Closed(gap, 2));
+            Assert.Equal("6,12", Closed(MezzanineTestKit.Line(gap, 2, line => line with { RailLeft = false }), 2));
+        }
+
+        // A cabecera higher than the last floor closes with its own celosía as far as it goes.
+        [Fact]
+        public void AHighCabeceraLeavesOnlyTheSeparatorsOverIt()
+        {
+            var grid = MezzanineTestKit.Grid(Example());
+            var walked = MezzanineRules.WalkedY(Example(), grid, 2);
+            int[] Over(double height)
+            {
+                var rack = Example();
+                rack = rack with { Frames = rack.Frames.Select(frame => frame with { AutoHeight = height <= 0, Height = Math.Max(1, height) }).ToArray() };
+                Assert.Empty(Errors(rack));
+                var all = MezzanineRails.SeparatorYs(rack, grid, 2);
+                var ys = MezzanineRails.FrameYs(rack, grid, 2, 0);
+                Assert.Equal(all.Skip(3 - ys.Count), ys);
+                var drawn = Pieces(rack, MezzanineViewKind.Plan, 3, HeaderBlockRole.Separator).Count;
+                return new[] { ys.Count, drawn };
+            }
+
+            Assert.Equal(new[] { 3, 20 }, Over(0)); // the ten ends of the aisles, and the ten of the racks
+            Assert.Equal(new[] { 2, 20 }, Over(Math.Ceiling(walked) + 10));
+            Assert.Equal(new[] { 1, 20 }, Over(Math.Ceiling(walked) + 30));
+            Assert.Equal(new[] { 0, 10 }, Over(Math.Ceiling(walked) + 60));
+            Assert.Empty(MezzanineRails.FrameYs(Example(), grid, 2, 5));
+        }
+
         // A line with a hole in the middle starts twice: its mark goes on deciding where it starts again, with no wall beside it.
         [Fact]
         public void TheMarkOfALineInTwoStretchesDecidesWhileOneOfThemCanRise()
@@ -306,6 +378,13 @@ namespace RackCad.Tests
             Assert.Empty(Errors(Railed(Example(), one => one with { Rise = 50 })));
             Assert.Empty(Errors(Railed(MezzanineTestKit.PostsOnly(Example()), one => one with { Rise = 0, Rails = 12, Top = 8 }))); // only for the kind that has them
 
+            // Only at the ends of the racks: with nothing across the aisles nor along the lines, they ask for the same.
+            var racks = Railed(Enumerable.Range(1, 5).Aggregate(Example(), (rack, aisle) => Ends(rack, aisle, MezzanineEnd.Other, MezzanineEnd.Other)), one => one with { LongFaces = false });
+            Assert.Empty(Errors(racks));
+            Assert.Contains("los postes deben subir al menos 50 in", Assert.Single(Errors(Railed(racks, one => one with { Rise = 49 }))));
+            Assert.Empty(Errors(Railed(racks, one => one with { Rise = 50 })));
+            Assert.Contains("no caben 12 separadores hasta 40 in", Assert.Single(Errors(Railed(racks, one => one with { Rails = 12, Top = 40 }))));
+
             // Up to the larguero of the next floor, not through it.
             var tall = Errors(Railed(Example(), one => one with { Top = 110, Rise = 130 }));
             Assert.Equal(4, tall.Count); // separators and largueros of Floors 1 and 2
@@ -329,9 +408,9 @@ namespace RackCad.Tests
             MezzanineViews.Build(new MezzanineAssembly(rack, MezzanineTestKit.Catalog), new MezzanineViewKey(kind, number)).Plan.Flatten().Instances.Where(piece => piece.Role == role).ToList();
 
         [Theory]
-        [InlineData(MezzanineSeparator.Formed)]
-        [InlineData(MezzanineSeparator.Structural)]
-        public void TheSeparatorsOfThePlansAndOfTheCutsAreTheOnesOfTheBom(MezzanineSeparator separator)
+        [InlineData(MezzanineSeparator.Formed, 29.18, 0.875)]
+        [InlineData(MezzanineSeparator.Structural, 26.68, 3)]
+        public void TheSeparatorsOfThePlansAndOfTheCutsAreTheOnesOfTheBom(MezzanineSeparator separator, double inside, double start)
         {
             var rack = Railed(Example(), one => one with { Separator = separator });
             var grid = MezzanineTestKit.Grid(rack);
@@ -339,17 +418,58 @@ namespace RackCad.Tests
             Assert.Equal(29, ends); // two per aisle and floor but the one of the stair
             Assert.Empty(Pieces(rack, MezzanineViewKind.Plan, 0, HeaderBlockRole.Separator));
             var plans = Enumerable.Range(1, 3).SelectMany(floor => Pieces(rack, MezzanineViewKind.Plan, floor, HeaderBlockRole.Separator)).ToList();
-            Assert.Equal(ends, plans.Count);
+            Assert.Equal(ends + 10, plans.Count); // and the two ends of the five racks, over the last floor
 
-            var counted = Assert.Single(MezzanineBom.Build(rack, MezzanineTestKit.Catalog).Components.Where(one => one.Category == SelectiveBomBuilder.Separador));
-            Assert.Equal((ends * 3, MezzanineCatalog.IdOf(separator), 38.4), (counted.Quantity, counted.ProfileId, counted.Length));
+            // 38.4 in from line to line; inside a cabecera of 32.68 in, from the hole of a post to the one of the other (the formed) or from face to face.
+            var counted = MezzanineBom.Build(rack, MezzanineTestKit.Catalog).Components.Where(one => one.Category == SelectiveBomBuilder.Separador).ToList();
+            Assert.Equal(new[] { (ends * 3, MezzanineCatalog.IdOf(separator), 38.4), (30, MezzanineCatalog.IdOf(separator), inside) }, counted.Select(one => (one.Quantity, one.ProfileId, one.Length)).ToArray());
+            Assert.Equal(new[] { 0, 0, 10 }, Enumerable.Range(1, 3).Select(floor => Pieces(rack, MezzanineViewKind.Plan, floor, HeaderBlockRole.Separator).Count(piece => Length(piece) == inside)).ToArray());
+            var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
+            Assert.Equal(assembly.LineYs.Skip(1).Select(y => Math.Round(y + start, 3)).ToHashSet(), plans.Where(piece => Length(piece) == inside).Select(piece => Math.Round(-piece.ConnectionAnchor.Y, 3)).ToHashSet());
+            Assert.Equal(start, separator == MezzanineSeparator.Formed ? (32.68 - inside) / 4 : (32.68 - inside) / 2, 6);
 
             // A cut has the ones at either side of its cell between two lines it goes through: the ones of D, that starts at cell 2, are in its cut and not in the one of cell 1.
             var cuts = Enumerable.Range(1, 12).SelectMany(cut => Pieces(rack, MezzanineViewKind.Section, cut, HeaderBlockRole.Separator)).ToList();
-            Assert.Equal(new[] { 24, 9, 9, 0, 0, 0, 0, 0, 0, 0, 0, 45 }, Enumerable.Range(1, 12).Select(cut => Pieces(rack, MezzanineViewKind.Section, cut, HeaderBlockRole.Separator).Count).ToArray());
-            Assert.All(plans.Concat(cuts), piece => Assert.Equal((MezzanineCatalog.IdOf(separator), 38.4), (piece.PieceId, piece.DynamicParameters[SelectiveRackDefaults.LengthParam])));
+            Assert.Equal(new[] { 24 + 9, 9 + 3, 9 + 3, 0, 0, 0, 0, 0, 0, 0, 0, 45 + 15 }, Enumerable.Range(1, 12).Select(cut => Pieces(rack, MezzanineViewKind.Section, cut, HeaderBlockRole.Separator).Count).ToArray());
+            Assert.All(plans.Concat(cuts), piece => Assert.True(piece.PieceId == MezzanineCatalog.IdOf(separator) && Length(piece) is double length && (length == 38.4 || length == inside)));
+            Assert.Equal(30, cuts.Count(piece => Length(piece) == inside));
+
+            // The side of a line has its own: the ones of E, at its fullest front, are in the cut of its end.
+            var side = Pieces(rack, MezzanineViewKind.Lateral, rack.Lines[2].Id, HeaderBlockRole.Separator);
+            Assert.Equal(MezzanineViews.FullestCell(rack, 2) == 0 ? 3 : 0, side.Count);
+            Assert.All(side, piece => Assert.Equal((inside, start), (Length(piece), Math.Round(piece.ConnectionAnchor.X, 6))));
             var heights = Enumerable.Range(0, 3).SelectMany(floor => MezzanineRails.SeparatorYs(rack, grid, floor)).Select(y => Math.Round(y, 3)).ToHashSet();
             Assert.Equal(heights, cuts.Select(piece => Math.Round(piece.ConnectionAnchor.Y, 3)).ToHashSet());
+
+            static double Length(HeaderBlockInstance piece) => Math.Round(piece.DynamicParameters[SelectiveRackDefaults.LengthParam], 3);
+        }
+
+        // What closes a rack is in the cut of its end, so that cut is not the one of the cell beside it.
+        [Fact]
+        public void ACutWithTheEndOfARackIsNotEqualToOneWithoutIt()
+        {
+            var rack = Railed(MezzanineTestKit.Line(Example() with { Accesses = Array.Empty<MezzanineAccess>() }, 2, line => line with { Cells = line.Cells.Select(_ => "pa").ToArray(), RailLeft = false, RailRight = false }), one => one with { LongFaces = false });
+            string Cuts(MezzanineRack one) => string.Join(" ", MezzanineViews.CutsOf(one).Select(group => string.Join(",", group)));
+            int Separators(MezzanineRack one, int cut) => Pieces(one, MezzanineViewKind.Section, cut + 1, HeaderBlockRole.Separator).Count;
+            var alone = rack with { Lines = new[] { rack.Lines[2] }, Aisles = new[] { rack.Aisles[0], rack.Aisles[6] } };
+            Assert.Equal(("0,1,2,3,4,5,6,7,8,9,10,11", 0), (Cuts(alone), Separators(alone, 0)));
+            var marked = MezzanineTestKit.Line(alone, 0, line => line with { RailLeft = true });
+            Assert.Equal(("0 1,2,3,4,5,6,7,8,9,10,11", 3, 0), (Cuts(marked), Separators(marked, 0), Separators(marked, 1)));
+
+            // Both ends are equal; a stair opens one of them, whose posts go on rising.
+            var both = MezzanineTestKit.Line(marked, 0, line => line with { RailRight = true });
+            Assert.Equal(("0,11 1,2,3,4,5,6,7,8,9,10", 3, 3), (Cuts(both), Separators(both, 0), Separators(both, 11)));
+            foreach (var (side, left, right) in new[] { (MezzanineSide.Left, 0, 3), (MezzanineSide.Right, 3, 0) })
+            {
+                var stair = both with { Accesses = new[] { Example().Accesses[0] with { Side = side, InAisle = false, At = 0, From = 2, To = 3 } } };
+                Assert.Equal(("0 1,2,3,4,5,6,7,8,9,10 11", left, right), (Cuts(stair), Separators(stair, 0), Separators(stair, 11)));
+            }
+
+            // A cabecera of another height leaves others over it; a rack of one front has them at both sides, one behind the other.
+            var other = MezzanineTestKit.Line(both, 0, line => line with { OtherPosts = new[] { 13 } }) with { Frames = both.Frames.Select(frame => frame.Id == "c2" ? frame with { AutoHeight = false, Height = 372 } : frame).ToArray() };
+            Assert.Equal(("0 1,2,3,4,5,6,7,8,9,10 11", 3, 1), (Cuts(other), Separators(other, 0), Separators(other, 11)));
+            Assert.Equal(3, Separators(MezzanineEditing.WithSpan(both, 0, 4, 1), 4));
+            Assert.Equal("0,2,11 3,4,5,6,7,8,9,10", Cuts(MezzanineEditing.WithFronts(both, new[] { (0, 1) }, null)));
         }
 
         [Fact]

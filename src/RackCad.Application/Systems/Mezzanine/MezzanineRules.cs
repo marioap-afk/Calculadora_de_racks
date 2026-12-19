@@ -268,8 +268,7 @@ namespace RackCad.Application.Systems.Mezzanine
             var isPost = one.Kind == MezzanineLineKind.Posts;
             if (isPost && face == MezzanineFace.Down) return false;
             var top = rack.FloorCount - 1;
-            if (rack.Railing.Ends && ((one.RailLeft && !Has(rack, line, post - 1) && IsWalked(post) && !MezzanineRails.IsBacked(rack, line, post, MezzanineSide.Left))
-                || (one.RailRight && !Has(rack, line, post) && IsWalked(post - 1) && !MezzanineRails.IsBacked(rack, line, post, MezzanineSide.Right)))) return true;
+            if ((IsWalked(post) && MezzanineRails.IsEndClosed(rack, line, post, MezzanineSide.Left)) || (IsWalked(post - 1) && MezzanineRails.IsEndClosed(rack, line, post, MezzanineSide.Right))) return true;
             if (MezzanineRails.NeedsPost(rack, line, post, face)) return true;
             if (!rack.Railing.LongFaces) return false;
 

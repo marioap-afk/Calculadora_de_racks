@@ -142,25 +142,30 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
             {
                 var separators = MezzanineRules.SeparatedPosts(rack, aisle).Sum(post => assembly.SeparatorLevels(aisle, post).Count);
-                if (separators > 0) yield return Separator(assembly, MezzanineSeparator.Formed, aisle, separators);
+                if (separators > 0) yield return Separator(assembly, MezzanineSeparator.Formed, rack.Aisles[aisle].Width, separators);
             }
         }
 
-        // The railing across the ends of the aisles.
+        // The railing across the ends of the aisles, and between the two posts of the cabeceras over the last floor.
         private static IEnumerable<BomComponent> RailSeparators(MezzanineAssembly assembly)
         {
             var rack = assembly.Rack;
             for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
             {
                 var ends = Enumerable.Range(0, rack.FloorCount).Sum(floor => MezzanineRails.AislePosts(rack, aisle, floor).Count);
-                if (ends > 0) yield return Separator(assembly, rack.Railing.Separator, aisle, ends * rack.Railing.Rails);
+                if (ends > 0) yield return Separator(assembly, rack.Railing.Separator, rack.Aisles[aisle].Width, ends * rack.Railing.Rails);
             }
+
+            for (var line = 0; line < rack.Lines.Count; line++)
+                for (var post = 0; post <= rack.CellCount; post++)
+                    if (MezzanineRails.FrameYs(rack, assembly.Grid, line, post).Count is > 0 and var inside)
+                        yield return Separator(assembly, rack.Railing.Separator, assembly.SeparatorInside(rack.Railing.Separator, line, post).Length, inside);
         }
 
-        private static BomComponent Separator(MezzanineAssembly assembly, MezzanineSeparator separator, int aisle, int quantity)
+        private static BomComponent Separator(MezzanineAssembly assembly, MezzanineSeparator separator, double length, int quantity)
         {
             var id = MezzanineCatalog.IdOf(separator);
-            return Piece(SelectiveBomBuilder.Separador, id, assembly.Catalog.DescribeId(id) ?? SelectiveBomBuilder.Separador, assembly.Rack.Aisles[aisle].Width, quantity);
+            return Piece(SelectiveBomBuilder.Separador, id, assembly.Catalog.DescribeId(id) ?? SelectiveBomBuilder.Separador, length, quantity);
         }
 
         private static IEnumerable<BomComponent> FloorPieces(MezzanineAssembly assembly)
