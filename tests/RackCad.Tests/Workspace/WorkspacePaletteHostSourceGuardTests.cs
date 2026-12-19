@@ -738,9 +738,9 @@ public class WorkspacePaletteHostSourceGuardTests
         (@"\bInitializeFloatingPosition\b", new[] { (PlacementSignature, 1) }),
         (@"\bRecalculateDockSiteLayout\b", Array.Empty<(string, int)>()),
         (@"\bFloatControl\b", Array.Empty<(string, int)>()),
-        (@"\bRolledUp\b", new[] { (KeepOnScreenSignature, 2), (ReadPaletteSignature, 1), (FloatGestureSignature, 2) }),
-        (@"\bRolledUp\s*=(?!=)", new[] { (KeepOnScreenSignature, 1), (FloatGestureSignature, 1) }),
-        (@"\bRolledUp\s*=\s*false\s*;", new[] { (KeepOnScreenSignature, 1), (FloatGestureSignature, 1) }), // never rolled up by RackCad
+        (@"\bRolledUp\b", new[] { (KeepOnScreenSignature, 2), (ReadPaletteSignature, 1), (FloatGestureSignature, 4) }),
+        (@"\bRolledUp\s*=(?!=)", new[] { (KeepOnScreenSignature, 1), (FloatGestureSignature, 2) }),
+        (@"\bRolledUp\s*=\s*false\s*;", new[] { (KeepOnScreenSignature, 1), (FloatGestureSignature, 2) }), // never rolled up by RackCad
         (@"\bAutoRollUp\b", Array.Empty<(string, int)>()),
         (@"\bTitleBarLocation\b", new[] { (ReadPaletteSignature, 1) }),
         (@"\bTitleBarLocation\s*=(?!=)", Array.Empty<(string, int)>()), // only read: it says on which side the title bar is
@@ -848,7 +848,7 @@ public class WorkspacePaletteHostSourceGuardTests
             "if (!docked && _palette.RolledUp) return null;", "_root.PointToScreen(new System.Windows.Point(0, 0))", "_palette.Size",
             "System.Windows.Forms.Screen.AllScreens", "screen.Bounds", "screen.WorkingArea");
         Assert.DoesNotMatch(new Regex(@"_palette\.\w+\s*=(?!=)"), reading);
-        Assert.Equal(1, Src.Count(code, @"\bDockEnabled\b(?=\s*[=;])")); // only set: its getter gives Top whatever it was set to (measured)
+        Assert.Equal(1, Src.Count(code, @"\bDockEnabled\b")); // only set, once: its getter never gives what was set (measured)
 
         // T6 smoke (2026-11-27): AutoCAD 2025 reads the RIGHT edge as the Y of PaletteSet.Location ({X=60,Y=1350} for a palette at
         // 60,60-1350,920), which sent every shown palette to 80,80. The host only WRITES Location, after Size; it never reads it, nor its X or Y.
@@ -873,7 +873,7 @@ public class WorkspacePaletteHostSourceGuardTests
         foreach (var (signature, name, steps) in new[]
                  {
                      (ReadGestureSignature, "Read", "return ReadPalette();"),
-                     (FloatGestureSignature, "Float", "_palette.Dock = DockSides.None; if (_palette.RolledUp) _palette.RolledUp = false;"),
+                     (FloatGestureSignature, "Float", "if (_palette.RolledUp) _palette.RolledUp = false; _palette.Dock = DockSides.None; if (_palette.RolledUp) _palette.RolledUp = false;"),
                      (PlaceGestureSignature, "Place", "PlacePalette(rect);"),
                      (DockGestureSignature, "Dock", "_palette.Dock = left ? DockSides.Left : DockSides.Right;"),
                  })

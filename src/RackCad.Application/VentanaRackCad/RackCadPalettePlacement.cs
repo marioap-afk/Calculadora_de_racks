@@ -60,7 +60,7 @@ namespace RackCad.Application.VentanaRackCad
                 && (width > one.Width + RackCadPaletteLayout.Tolerance || height > one.Height + RackCadPaletteLayout.Tolerance);
             if (usable && !tooLarge && TitleIsReachable(seen, palette, titleAtLeft, scale)) return null;
 
-            var host = usable && tooLarge ? only : null;
+            var host = tooLarge ? only : null;
             var target = host ?? there.Where(m => m.IsPrimary).Concat(there).First().WorkArea;
             var w = Math.Min(width, target.Width);
             var h = Math.Min(height, target.Height);

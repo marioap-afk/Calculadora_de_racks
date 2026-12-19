@@ -156,24 +156,33 @@ namespace RackCad.Application.VentanaRackCad
 
             var (target, whole) = TargetOf(now, action, monitorId);
             var cut = !RackCadPaletteLayout.SameSize(whole, target);
-            if (now.IsOfTheUser && cut) _normal = now.Reading.Rect;
+            var keepsSize = IsMove(action) || action == RackCadPlacementAction.Center; // the others give it one
+            if (now.IsOfTheUser && cut && keepsSize) _normal = now.Reading.Rect;
+            var arrangement = arranges || now.Arrangement != RackCadPaletteArrangement.Free && IsMove(action) ? ArrangementFor(action, now) : RackCadPaletteArrangement.Free;
+            GivenSize Given(ScreenRect rect, bool inPlace)
+                => arrangement != RackCadPaletteArrangement.Free ? new GivenSize(arrangement, rect, inPlace)
+                : now.SizedFor != RackCadPaletteArrangement.Free && keepsSize && RackCadPaletteLayout.SameSize(whole, now.Reading.Rect) ? new GivenSize(now.SizedFor, rect, InPlace: false)
+                : cut ? new GivenSize(RackCadPaletteArrangement.Free, rect, InPlace: false)
+                : null;
+
             _surface.Place(target);
             var after = ReadNow();
             if (after == null || after.Reading.IsDocked || !RackCadPaletteLayout.SameCorner(after.Reading.Rect, target))
             {
-                // AutoCAD did something else. The window is never left where the user cannot reach it.
-                if (after != null && !after.Reading.IsDocked && Reachable(after.Reading.Rect, after) is var safe && safe != after.Reading.Rect) _surface.Place(safe);
+                // AutoCAD did something else. The window is never left where the user cannot reach it, and the size it took is still not the user's.
+                if (after != null && !after.Reading.IsDocked)
+                {
+                    var safe = Reachable(after.Reading.Rect, after);
+                    if (RackCadPaletteLayout.SameSize(after.Reading.Rect, target)) _given = Given(safe, inPlace: false);
+                    if (safe != after.Reading.Rect) _surface.Place(safe);
+                }
+
                 return new RackCadPlacementResult(false, ElsewhereText);
             }
 
-            var arrangement = arranges || now.Arrangement != RackCadPaletteArrangement.Free && IsMove(action) ? ArrangementFor(action, now) : RackCadPaletteArrangement.Free;
-            _given = arrangement != RackCadPaletteArrangement.Free ? new GivenSize(arrangement, after.Reading.Rect, InPlace: true)
-                : now.SizedFor != RackCadPaletteArrangement.Free && RackCadPaletteLayout.SameSize(whole, now.Reading.Rect) ? new GivenSize(now.SizedFor, after.Reading.Rect, InPlace: false)
-                : cut ? new GivenSize(RackCadPaletteArrangement.Free, after.Reading.Rect, InPlace: false)
-                : null;
+            _given = Given(after.Reading.Rect, inPlace: true);
             if (!RackCadPaletteLayout.TookSize(after.Reading.Rect, target, after.Reading.Scale)) return new RackCadPlacementResult(false, ElsewhereText);
-            if (arrangement == RackCadPaletteArrangement.Free && !cut && _normal is ScreenRect normal
-                && (!IsMove(action) && action != RackCadPlacementAction.Center || RackCadPaletteLayout.SameSize(normal, target))) _normal = null;
+            if (_given == null && _normal is ScreenRect normal && (!keepsSize || RackCadPaletteLayout.SameSize(normal, target))) _normal = null;
             return new RackCadPlacementResult(true, string.Empty);
         }
 

@@ -163,7 +163,7 @@ namespace RackCad.Plugin.Workspace
         // T6 smoke (2026-11-27): the getter of PaletteSet.Location of AutoCAD 2025 gives the RIGHT edge as its Y (a floating palette at
         // 60,60-1350,920 read {X=60,Y=1350}), so every RACKCAD sent a palette that was on the screen to 80,80 and the position the user left
         // was lost on the next session. The corner is therefore read where WPF shows the RackCad window; Location is only written. The getter of
-        // DockEnabled gives Top whatever it was set to (I-80), so nothing is asked to it.
+        // DockEnabled never gives what was set (Top while it floats, its side while it is docked; I-80), so nothing is asked to it.
         private RackCadPaletteReading ReadPalette()
         {
             var target = System.Windows.PresentationSource.FromVisual(_root)?.CompositionTarget;
@@ -227,11 +227,13 @@ namespace RackCad.Plugin.Workspace
             }
         }
 
-        // Out of the frame of AutoCAD, and open: with «Auto-hide» the palette comes out rolled up, with a false corner.
+        // Out of the frame of AutoCAD, and open. With «Auto-hide» it is rolled up there: it is opened first, or AutoCAD floats it as tall as its
+        // frame (one of 700x650 came out of 701x786), and it can come out rolled up, with a false corner.
         void IRackCadPaletteSurface.Float()
         {
             try
             {
+                if (_palette.RolledUp) _palette.RolledUp = false;
                 _palette.Dock = DockSides.None;
                 if (_palette.RolledUp) _palette.RolledUp = false;
             }

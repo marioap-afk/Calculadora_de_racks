@@ -74,6 +74,8 @@ Cada RED del Freeze §6 se provocó de verdad, en una copia aparte de los tres a
   maximizada arrastrada siguiera siéndolo al moverla o centrarla, ni que volver a la normal gastara lo guardado. Se añadieron las dos pruebas y los
   19 dan rojo.
 - Segunda vuelta (§6.1): 20 cambios sobre la versión corregida, cinco de ellos por R-3, R-4 y C-6. Los 20 dan rojo y el control, verde (100 casos).
+- Tercera vuelta (§6.2): 9 cambios. A la primera, 2 quedaron en verde (restaurar sin olvidar la marca, y gastar lo guardado al mover). Con sus
+  pruebas, los 9 dan rojo y el control, verde (105 casos).
 
 El CI de `2c90fea0f` (corrida 50439796193) falló en 17 pruebas de la ventana que no eran del menú: hasta que el anfitrión le da su colocación, el menú
 heredaba el contexto de la ventana y sus enlaces fallaban. Corregido con un contexto propio y vacío desde el principio, y con su prueba.
@@ -111,6 +113,26 @@ primero por separado (CC-1).
 La búsqueda del revisor queda como prueba de la suite (`NoSequenceThatDoesNotResizeByHandLosesTheSizeOfTheUser`): todas las secuencias de hasta cuatro
 pasos con tres tamaños.
 
+### 6.2 Tercera vuelta
+
+Sobre `de9b28cb7`, con el CI en verde (corrida 50465486797), el Architect dio su acuerdo a A-2 (blob `5abc85893a96fa154bdc8eabfd13a1b1b534503a`) y
+declaró el código **NON-CONFORMING** por CC-2 y CC-3. El revisor cerró R-3, R-4, C-6 y C-7 y dio **NO CONFORME** por R-5. Se atendió todo:
+
+| Hallazgo | Corrección |
+|---|---|
+| R-5 Restaurar en un monitor donde no cabe guardaba como normal la ventana que reemplazaba | Solo guardan las acciones que conservan el tamaño (mover y centrar). Con prueba |
+| CC-2 Una ventana mayor que el único monitor que toca, casi fuera, iba al principal; el Freeze §3 dice recortarla en el suyo | Como el Freeze y la base. Con prueba |
+| CC-3 / C-9 La guarda de `DockEnabled` no veía todas las lecturas | Exige una sola aparición |
+| C-8 Un tamaño del usuario igual al de una mitad perdía «Restaurar» | Restaurar y restablecer no dejan marca. Con prueba |
+| C-10 Soltarla con «Auto-hide» le daba otro tamaño | §7.2 |
+| C-11 Si AutoCAD la deja en otro sitio con el tamaño pedido, ese tamaño contaba como del usuario | Lleva la marca también entonces. Con prueba |
+| N-1 Si AutoCAD lanza un error al colocarla justo después de soltarla, no se comprueba su sitio | Se deja: el panel dice el fallo y el siguiente `RACKCAD` la recupera |
+| N-2 El contrato solo remitía a A-1 | Remite también a A-2 |
+
+La búsqueda ampliada del revisor (cambios de tamaño a mano, restablecer, y quitar y poner el monitor) da 0 fallos en 52 316 estados. Quedan dos
+clases de caso, aceptadas: un tamaño propio idéntico al de una mitad o al del monitor, soltado a mano justo en ese sitio, que no se distingue; y un
+AutoCAD que no obedece a la colocación previa a acoplar, que no se ha visto nunca.
+
 ## 7. «Allow Docking»: lo que AutoCAD 2025 deja leer
 
 Medido el 2026-12-18 en el smoke técnico, sobre la paleta real de RackCad y en un AutoCAD abierto para esto. Tras escribir `PaletteSet.DockEnabled`
@@ -123,3 +145,21 @@ con cada valor, se leyó en el acto:
 Con la regla del Freeze, «Acoplar a la izquierda» y «Acoplar a la derecha» salían apagadas siempre, con el motivo «Esta ventana tiene apagado
 «Allow Docking» en AutoCAD.», que era falso. Ninguna prueba automatizada podía verlo: la lectura solo existe dentro de AutoCAD. Se corrige con la
 enmienda [A-2](../../initiatives/I-80-A-2.md).
+
+### 7.1 Precisión
+
+La tabla es con la paleta **flotando**. Acoplada, la misma lectura da el lado donde está (`Left`, 4096). En ningún caso da la preferencia, que es lo
+que A-2 necesita.
+
+### 7.2 Soltar la ventana con «Auto-hide»
+
+Con una paleta de 700×650, acoplada con «Auto-hide» (anclada y enrollada):
+
+| Camino | Tamaño al flotar |
+|---|---|
+| `Dock = None` y después `RolledUp = false` | 701×786: el alto es el del marco de AutoCAD |
+| `RolledUp = false` y después `Dock = None` | 700×650, el suyo. Igual a la derecha, con 640×900 |
+| «Auto-hide» apagado antes, o acoplada sin él | El suyo |
+
+El anfitrión usaba el primer camino, y la regla de A-1 §3.1, punto 6, tomaba ese tamaño por uno elegido por el usuario: «Desacoplar» la devolvía en
+701×786. Ahora la abre antes de soltarla, y la guarda del anfitrión fija ese orden.

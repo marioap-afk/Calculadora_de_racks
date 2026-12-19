@@ -459,6 +459,58 @@ public class RackCadPlacementTests
         Assert.Empty(lost.Take(10));
     }
 
+    [Fact]
+    public void RestoringWhereItDoesNotFitGivesBackTheNormalSizeAndNotTheOneItReplaces()
+    {
+        var (palette, menu) = At(new ScreenRect(100, 20, 900, 900), Main, Left);
+        Does(menu, RackCadPlacementAction.Maximize);
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        palette.Rect = new ScreenRect(-1800, 100, 1000, 500); // the user resizes it there, and then wants the one before
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal((900, 816), (palette.Rect.Width, palette.Rect.Height));
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Assert.Equal((900, 900), (palette.Rect.Width, palette.Rect.Height));
+    }
+
+    [Fact]
+    public void AWindowOfTheUserWithTheSizeOfAHalfIsStillOfTheUser()
+    {
+        var mine = new ScreenRect(300, 0, 960, 1032);
+        var (palette, menu) = At(mine, Main, Left);
+        Does(menu, RackCadPlacementAction.LeftHalf);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal(mine, palette.Rect);
+        palette.Rect = mine = mine with { Left = 420 }; // and where the user takes it then is what counts
+        Does(menu, RackCadPlacementAction.Maximize);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal(mine, palette.Rect);
+    }
+
+    [Fact]
+    public void MovingAWindowResizedAfterMaximizingDoesNotSpendTheSizeBefore()
+    {
+        var (palette, menu) = Desk(Main, Left);
+        Does(menu, RackCadPlacementAction.Maximize);
+        palette.Rect = new ScreenRect(100, 50, 640, 520);
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Assert.Equal((640, 520), (palette.Rect.Width, palette.Rect.Height));
+        Does(menu, RackCadPlacementAction.Center);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal((700, 700), (palette.Rect.Width, palette.Rect.Height));
+    }
+
+    [Fact]
+    public void AWindowAutoCadLeftElsewhereWithTheSizeOfRackCadIsNotTakenForNormal()
+    {
+        var (palette, menu) = Desk(Main, Left);
+        palette.LandsAt = (40, 40);
+        Assert.Equal(RackCadPlacementController.ElsewhereText, menu.Run(RackCadPlacementAction.LeftHalf).Message);
+        Assert.Equal((960, 1032), (palette.Rect.Width, palette.Rect.Height));
+        Does(menu, RackCadPlacementAction.Maximize);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal(Normal, palette.Rect);
+    }
+
     [Theory]
     [InlineData(RackCadPlacementAction.Maximize)]
     [InlineData(RackCadPlacementAction.RightHalf)]
@@ -956,6 +1008,16 @@ public class RackCadPlacementTests
         Assert.Equal(new ScreenRect(80, 80, 900, 700), Kept(new ScreenRect(1500, 100, 900, 700), titleAtLeft: false, Main)); // the title bar is off
         Assert.Null(Kept(new ScreenRect(-480, 100, 900, 700), titleAtLeft: false, Main));
         Assert.Null(Kept(new ScreenRect(100, 600, 900, 900), titleAtLeft: true, Main)); // its bottom below the screen
+    }
+
+    [Fact]
+    public void AWindowLargerThanTheOnlyMonitorItTouchesIsCutInsideItHoweverLittleIsSeen()
+    {
+        foreach (var titleAtLeft in new[] { true, false })
+        {
+            Assert.Equal(new ScreenRect(-1920, 100, 1536, 600), Kept(new ScreenRect(-3300, 100, 1600, 600), titleAtLeft, Main, Left)); // 220 seen
+            Assert.Equal(new ScreenRect(80, 32, 900, 1000), Kept(new ScreenRect(-200, 900, 900, 1000), titleAtLeft, Main)); // it fits: to the main one
+        }
     }
 
     [Fact]
