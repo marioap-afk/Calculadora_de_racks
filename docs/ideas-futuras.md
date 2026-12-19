@@ -2626,6 +2626,8 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
 
 - **Zonas con columnas HSS o vigas IPR.** El Owner las dejó fuera al aprobar el boceto («solo la zona de HSS/IPR no la desarrolles»). No se hacen sin su orden.
 - **Variables en los campos del mezzanine** (ADR-0068, «nada debe quedar sin variable»): alturas, separaciones, anchos y listas. Es el lote que sigue.
+- **Otros tipos de barandal.** El Owner dijo que el de separadores «no siempre es ese […] pero es una de las opciones que usamos, podemos empezar con ese». Los demás
+  entran como otro valor de «Tipo de barandal». Falta también decidir si el extremo de cada rack, entre los dos postes de su cabecera, lleva separador.
 - **Guardar un mezzanine en la biblioteca de diseños** y usarlo como punto de partida de otro. Hoy se copia con RACKDUPLICAR.
 - **Postes que el catálogo no tiene:** el omega calibre 12 y el poste CPS de troquel redondo, que además necesita sus largueros de piso (invertido y con ángulo).
 - **Bloques que faltan:** cargador de lámina, cubierta, escalera, puerta de tarima, red y viga de pasillo. Se dibujan con líneas en capas `RACKCAD_MEZZANINE_*`

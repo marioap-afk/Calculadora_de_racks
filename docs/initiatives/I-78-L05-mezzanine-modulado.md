@@ -78,11 +78,11 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
    altura se calcula del último piso, o se escribe. Una cabecera escrita o editada que no alcanza para sus largueros se marca en rojo con lo que falta. La
    receta de una cabecera se edita en el editor de cabeceras de siempre.
 6. **Pasillos.** Ancho; piso apoyado en cargadores de lámina (varios por frente) o en una viga IPR en cada poste; o separadores en vez de pasillo.
-7. **Extremos y accesos.** El poste de la orilla sube como barandal en las caras largas y en los extremos, línea por línea; escaleras, puertas de tarima
-   y red de nylon. Solo hay barandal donde se camina: no en una celda sin el último piso, ni hacia un rack pegado con separadores cuyo piso continúa.
-8. **Dibujo.** «Insertar vista…» pone las vistas marcadas, una junto a otra: planta general, planta de un piso, corte por una celda, y de
-   cada línea su frontal (cara de arriba y de abajo), su lateral y su planta. Todas las vistas insertadas son del mismo mezzanine. «Actualizar» las vuelve
-   a dibujar en su lugar.
+7. **Extremos y accesos.** El barandal (§3.2), escaleras, puertas de tarima y red de nylon. El poste de la orilla sube en las caras largas y en los extremos, línea por
+   línea. Solo hay barandal donde se camina: no en una celda sin el último piso, ni hacia un rack pegado con separadores cuyo piso continúa.
+8. **Dibujo.** «Insertar vista…» pone las vistas marcadas: planta general, planta de un piso, corte por una celda, y de cada línea su frontal (cara de arriba y
+   de abajo), su lateral y su planta. Se marcan una por una o por grupos (todos los cortes, o solo los distintos). Se acomodan como una lámina: plantas en un
+   renglón, cortes en columna y un renglón por línea. Todas son del mismo mezzanine. «Actualizar» las vuelve a dibujar en su lugar.
 9. **Guardado.** Es un rack más del dibujo: sale en la lista, en el BOM total, se abre con «Editar aquí» o RACKEDITAR, y RACKDUPLICAR lo copia.
 
 ### 3.1 El larguero de piso
@@ -95,6 +95,18 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
 | no | no | Ninguno |
 
 En una línea de puros postes hay un larguero por piso: con ángulo si lleva piso de los dos lados, escalón normal si lo lleva de uno, ninguno si de ninguno.
+
+### 3.2 El barandal
+
+Dos tipos: **separadores y largueros**, que es el de fábrica, y **solo los postes**. En el primero:
+
+- **Cuántos y a qué altura.** Tres de fábrica: el primero en el troquel más bajo que libra la cubierta, el último con su orilla de arriba a 48" del piso y el
+  otro a la mitad. Se elige cuántos (1 a 12), la altura del último, el separador (formado o estructural) y el larguero con su peralte.
+- **Separadores** de poste a poste en los extremos de cada pasillo y en las orillas de un hueco en medio, en cada piso. Cada extremo se quita con su marca, donde
+  da a otra estructura. Hace falta un poste en las dos líneas.
+- **Largueros** en la cara de un frente donde de un lado se camina y del otro no hay nada. Los niveles de carga arriba del piso ya cierran su cara.
+- **Escaleras y puertas** dejan abierto el lugar al que llegan.
+- **En rojo:** si no caben uno sobre otro, si llegan al larguero del piso siguiente o si los postes del último piso no suben lo suficiente para llevarlo.
 
 ## 4. Puntos que toca
 
@@ -114,7 +126,7 @@ conteo contra un proyecto real del mismo tipo. Suites completas Core y UI, y CI 
 
 ## 7. Validación del Owner
 
-La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, tiene 11 casos. No la ejecuta ni la aprueba la sesión.
+La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, tiene 12 casos. No la ejecuta ni la aprueba la sesión.
 
 ## 8. Resultado
 

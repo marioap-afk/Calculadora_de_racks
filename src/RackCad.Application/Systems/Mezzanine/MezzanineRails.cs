@@ -14,11 +14,14 @@ namespace RackCad.Application.Systems.Mezzanine
     {
         public const int MaxRails = 12;
 
-        // How far under and over the hole it hangs from each piece reaches (inches), measured on the blocks of the library. A larguero reaches down with its
-        // mensula; its upper edge is what it carries (MezzanineGrid.BeamRise).
+        // How far under and over the hole it hangs from each piece reaches (inches), measured on the blocks of the library. A larguero reaches with its mensula;
+        // its height is the one of its own upper edge (BeamEdge).
         private const double BeamBelow = 1.0625;
+        private const double BeamAbove = 5.0625;
 
         private static (double Below, double Above) ReachOf(MezzanineSeparator separator) => separator == MezzanineSeparator.Structural ? (1.0, 5.0) : (0.6875, 3.0835);
+
+        private static double BeamEdge(MezzanineRack rack, MezzanineGrid grid) => rack.Railing.Beam == MezzanineBeam.Tube ? grid.TubeRise : grid.BeamRise;
 
         // ------------------------------------------------------------------ where
 
@@ -114,13 +117,13 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>The holes of the rail largueros over a floor, from the lowest up.</summary>
         public static IReadOnlyList<double> BeamYs(MezzanineRack rack, MezzanineGrid grid, int floor) =>
-            Levels(rack, MezzanineRules.WalkedY(rack, grid, floor), grid.Base, grid.Pitch, BeamBelow, grid.BeamRise);
+            Levels(rack, MezzanineRules.WalkedY(rack, grid, floor), grid.Base, grid.Pitch, BeamBelow, BeamEdge(rack, grid));
 
         /// <summary>How far over the floor the upper edge of each rail is, from the lowest up: the separators, and the largueros. It is the same on every floor.</summary>
         public static (IReadOnlyList<double> Separators, IReadOnlyList<double> Beams) EdgesOf(MezzanineRack rack, MezzanineGrid grid)
         {
             var floor = MezzanineRules.WalkedY(rack, grid, 0);
-            return (SeparatorYs(rack, grid, 0).Select(y => y + ReachOf(rack.Railing.Separator).Above - floor).ToList(), BeamYs(rack, grid, 0).Select(y => y + grid.BeamRise - floor).ToList());
+            return (SeparatorYs(rack, grid, 0).Select(y => y + ReachOf(rack.Railing.Separator).Above - floor).ToList(), BeamYs(rack, grid, 0).Select(y => y + BeamEdge(rack, grid) - floor).ToList());
         }
 
         // The lowest hole whose piece clears the floor, the one whose upper edge is closest to the top asked, and the ones closest to an even split between them.
@@ -145,7 +148,7 @@ namespace RackCad.Application.Systems.Mezzanine
             foreach (var (name, height, reach, ys, floors) in new (string, double, double, Func<int, IReadOnlyList<double>>, IReadOnlyList<int>)[]
                      {
                          ("separadores", below + above, above, floor => SeparatorYs(rack, grid, floor), Floors(floor => Enumerable.Range(1, rack.Lines.Count).Any(aisle => AislePosts(rack, aisle, floor).Count > 0))),
-                         ("largueros", BeamBelow + grid.BeamRise, grid.BeamRise, floor => BeamYs(rack, grid, floor), Floors(floor => AlongAt(rack, floor).Any())),
+                         ("largueros", BeamBelow + BeamAbove, BeamAbove, floor => BeamYs(rack, grid, floor), Floors(floor => AlongAt(rack, floor).Any())),
                      })
             {
                 if (floors.Count == 0) continue;
@@ -157,7 +160,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 }
 
                 foreach (var floor in floors.Where(floor => floor < top))
-                    if (ys(floor).Last() + reach > MezzanineRules.FloorY(rack, grid, floor + 1) + grid.BeamRise - rack.Floors[floor + 1].BeamPeralte)
+                    if (ys(floor).Last() + reach > MezzanineRules.FloorY(rack, grid, floor + 1) - BeamBelow)
                         yield return "Barandal del Piso " + (floor + 1) + ": los " + name + " llegan hasta el larguero del Piso " + (floor + 2) + ". Baja la altura del barandal.";
             }
 
@@ -168,7 +171,7 @@ namespace RackCad.Application.Systems.Mezzanine
                     foreach (var face in MezzanineRules.FacesOf(rack.Lines[line].Kind))
                     {
                         if (!MezzanineRules.HasPost(rack, line, post)) continue;
-                        var highest = Math.Max(HoldsAlong(rack, line, post, top, face) ? BeamYs(rack, grid, top).Last() + grid.BeamRise : 0.0,
+                        var highest = Math.Max(HoldsAlong(rack, line, post, top, face) ? BeamYs(rack, grid, top).Last() + BeamAbove : 0.0,
                             HoldsAcross(rack, line, post, top, face) ? SeparatorYs(rack, grid, top).Last() + above : 0.0);
                         needed = Math.Max(needed, highest - MezzanineRules.HeightOf(MezzanineRules.FrameAt(rack, line, post), automatic));
                     }

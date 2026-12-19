@@ -70,6 +70,10 @@ namespace RackCad.Tests
             Assert.Equal(new[] { 4.2, 48.2 }, Edges(2, 48));
             Assert.Equal(new[] { 4.2, 18.2, 32.2, 46.2, 60.2 }, Edges(5, 60));
             Assert.Equal(new[] { 4.2, 48.2, 90.2 }, Edges(3, 90));
+
+            // The tube is lower over its hole than the others: it goes one troquel higher to be at the same height.
+            var tube = MezzanineRails.EdgesOf(Railed(Example(), one => one with { Beam = MezzanineBeam.Tube }), grid).Beams.Select(edge => Math.Round(edge, 1)).ToArray();
+            Assert.Equal(new[] { 4.8, 26.8, 48.8 }, tube);
         }
 
         // ------------------------------------------------------------------ where

@@ -24,11 +24,18 @@ namespace RackCad.Application.Systems.Mezzanine
             var peralte = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = rack?.PostPeralte ?? 0.0 };
             var separator = catalog?.ConnectionLayout.FindConnectionLayout(postId, DynamicRackDefaults.SeparatorPostPoint, SelectiveLateralBuilder.LateralView);
             var gap = 2.0 * (SelectivePostGeometry.Resolve(hole, peralte).X + SelectivePostGeometry.Resolve(start, peralte).X);
-            return new MezzanineGrid(hole?.LocalY ?? SelectiveRackDefaults.TroquelPaso, SelectiveRackDefaults.TroquelPaso, start?.LocalY ?? 0.0, gap) { SeparatorBase = separator?.LocalY ?? SelectiveRackDefaults.TroquelPaso };
+            return new MezzanineGrid(hole?.LocalY ?? SelectiveRackDefaults.TroquelPaso, SelectiveRackDefaults.TroquelPaso, start?.LocalY ?? 0.0, gap)
+            {
+                SeparatorBase = separator?.LocalY ?? SelectiveRackDefaults.TroquelPaso,
+                TubeRise = catalog?.ConnectionLayout.FindConnectionLayout(MezzanineCatalog.TubeBeamId, SelectiveRackDefaults.BeamProfileStartPoint, SelectiveRackDefaults.View)?.LocalY ?? 0.0,
+            };
         }
 
         /// <summary>The height of the first hole of the post a separator takes; its pitch is <see cref="Pitch"/> too.</summary>
         public double SeparatorBase { get; init; }
+
+        /// <summary>How far over its hole the upper edge of the tube is; of every other larguero, <see cref="BeamRise"/>.</summary>
+        public double TubeRise { get; init; }
 
         /// <summary>The troquel closest to a height.</summary>
         public double Nearest(double height) => Base + Math.Max(0.0, Math.Round((height - Base) / Pitch, MidpointRounding.AwayFromZero)) * Pitch;

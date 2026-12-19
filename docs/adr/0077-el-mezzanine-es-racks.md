@@ -33,10 +33,15 @@ Los Lotes 2 a 4 de I-78 modelaron otra cosa (una plataforma de columnas y vigas 
 8. **Los niveles tomados de una plantilla o de un Selectivo son una copia con su origen**, como las plantillas de dibujo (ADR-0061): el mezzanine se dibuja
    y se cuenta solo, también en otro dibujo. La página los compara con su origen cada vez que lee el dibujo, los pone al día y lo dice; el dibujo no cambia
    hasta «Actualizar». Guarda también los niveles del origen completos, sin cortar: si se mueve un piso, se vuelven a cortar a su altura sin leer el dibujo.
-9. **Una orden de insertar pone las vistas elegidas, una junto a otra,** con un solo punto y en una sola operación. Si el mezzanine ya está en el dibujo,
+9. **Una orden de insertar pone las vistas elegidas, acomodadas como una lámina,** con un solo punto y en una sola operación. Si el mezzanine ya está en el dibujo,
    vuelve a dibujar las otras en esa misma operación: todas las vistas guardan siempre el mismo diseño, y un solo «Deshacer» regresa todo.
 10. **Cada línea tiene un número que no se repite**, ni después de quitarla: es el que dicen sus vistas del dibujo. Por eso el mezzanine guarda el último que
     dio. Quitada una línea, «Actualizar» borra sus vistas y lo dice, y ninguna línea nueva las hereda.
+
+11. **El barandal es una regla del mezzanine, en un solo lugar** (`MezzanineRails`), que leen el dibujo, el BOM, la página y los errores. Los separadores van de poste
+    a poste en los extremos de los pasillos y los largueros a lo largo de una línea donde de un lado se camina y del otro no hay nada. Es uno de varios tipos
+    (`MezzanineRailingKind`): otro barandal agrega su valor y sus piezas. Los largueros se arman con el motor del Selectivo, como los de piso; los
+    separadores son los bloques de siempre.
 
 ## Alternativas consideradas
 
