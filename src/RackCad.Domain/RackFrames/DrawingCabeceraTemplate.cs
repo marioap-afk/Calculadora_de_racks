@@ -24,7 +24,15 @@ namespace RackCad.Domain.RackFrames
         public bool EachPostHeight { get; set; }
 
         /// <summary>
-        /// The recipe. Its depth and its post peralte are not of the template: each place gives its own (the fondo and the post).
+        /// I-74 Lote 25 (ADR-0078): true, the posts that use it take the peralte of <see cref="Cabecera"/>, the one of the template (only a
+        /// formed cabecera: in a structural one the peralte is the channel the rack has). False, the default and what every template had
+        /// before: each rack gives the peralte of its posts.
+        /// </summary>
+        public bool OwnPostPeralte { get; set; }
+
+        /// <summary>
+        /// The recipe. Its depth is not of the template: each place gives its own (the fondo). Its post peralte is not either, unless
+        /// <see cref="OwnPostPeralte"/> says so.
         /// </summary>
         public RackFrameConfiguration Cabecera { get; set; }
     }

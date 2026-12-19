@@ -18,10 +18,19 @@ es el único adaptador de la API de AutoCAD.
 - una medida toma el número en pulgadas, y una cantidad o una escala, sin unidad;
 - otra unidad va entre corchetes, `[mm]`, `[cm]`, `[m]`, `[in]` o `[ft]`, también sin «=».
 
-ADR-0078 está repetido entre I-79-L08 e I-74-L25, que no están en `main`: el que entre segundo cambia su número al 0079.
 Candidato `8f623bf4d`, CI verde. El Owner lo validó con el DLL único de los Lotes 25 y 26 (`D:\i74-ov-l25-l26`, `53fe208fb`). La integración es del Owner.
 [Contrato](initiatives/I-74-L26-un-solo-tipo-de-numero-con-unidades.md), [decisiones](automation/decisions/I-74-L26.md) y
 [guía de la validación](automation/evidence/I-74-L26-ov-guide.md).
+
+**I-74, Lote 25 — el peralte de los postes en la plantilla de cabecera — INTEGRADO** el **2026-12-19**, por orden del Owner («Sí, intégralos»). Salió de un
+reporte suyo: «nos quedamos sin variable para el peralte» ([ADR-0078](adr/0078-peralte-de-los-postes-en-la-plantilla-de-cabecera.md)):
+- **arreglo:** un Selectivo abierto ofrece las variables creadas después de abrirlo; era la causa del reporte, confirmada en el AutoCAD del Owner;
+- **opción nueva** «Peralte de los postes» en la plantilla de cabecera: «El de cada rack» (lo de siempre, y el rack lo puede dar con una variable) o
+  «El de la plantilla» (un número o una variable en la plantilla);
+- toda plantilla guardada queda en «El de cada rack»: los dibujos de antes no cambian.
+
+[Contrato](initiatives/I-74-L25-peralte-en-plantilla-de-cabecera.md), [decisiones](automation/decisions/I-74-L25.md) y
+[evidencia](automation/evidence/I-74-L25-evidence.md).
 
 **I-78 — larguero de un solo lado en el Selectivo — INTEGRADA** el **2026-12-18**, por orden del Owner («quisiera que eso se integrara a main y apartir
 de ahí ya trabajamos con el mezzanine»). En la matriz del Selectivo ([ADR-0071](adr/0071-larguero-de-un-solo-lado-por-celda.md)):
@@ -1700,6 +1709,9 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-74, Lotes 25 y 26 (2026-12-19) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Listo, funciona todo bien». La hizo con un solo DLL que une los dos
+lotes, y no detalló los trece casos de la guía ni señaló ningún fallo ([evidencia del Lote 25](automation/evidence/I-74-L25-evidence.md) §4).
+
 **I-78 (2026-12-18) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Quedó bien lo de los largueros». Vale para el DLL `699fa4b7d` (SHA-256
 `354CDC9E…40B6DB`). No detalló los diez casos de la [guía](automation/decisions/I-78.md) §6. El Candidato integrado, `207ec33cf`, es ese código más el
 `main` con el Lote 24 de I-74, que el Owner validó aparte, y un arreglo del nombre en las copias; no tuvo otra validación suya
@@ -2346,10 +2358,12 @@ El larguero de un solo lado está en `main`. Lo siguiente, por orden del Owner, 
 rack, con HSS o IPR solo en ciertas zonas. Va en un lote propio desde `main`. Los Lotes 2, 3 y 4 de I-78 (ramas `feature/i78-l02-mezzanine`,
 `feature/i78-l03-mezzanine-guardado` y `feature/i78-l04-mezzanine-sistema`) **no se integran**: el Owner los rechazó el 2026-12-18, porque no eran eso.
 
-### Sin trabajo activo de I-74 (Lotes 02 a 24) ni de I-77 (integrados el 2026-12-17 y el 2026-12-18)
+### I-74: los Lotes 02 a 25 están en `main`; sigue el Lote 26
 
-Todo está en `main`. Lo que el Lote 24 dejó fuera está en [ideas-futuras](ideas-futuras.md), «I-74 Lote 24 — después del cierre». Las ramas de I-79
-(torres de picking) salieron de un `main` anterior a este lote: antes de integrarse toman el `main` de ese momento.
+El Lote 26 (un solo tipo de número, con unidades) tiene su Owner Validation y la orden de integrarse justo después del 25. I-77 también está en `main`. Lo que
+dejaron fuera los Lotes 24 y 25 está en [ideas-futuras](ideas-futuras.md), en sus secciones «después del cierre». Las ramas de I-78 (mezzanine modulado), I-79
+(torres de picking) e I-80 (monitores) salieron de un `main` anterior: antes de integrarse toman el `main` de ese momento. I-79 usa el número ADR-0078 para
+otra decisión: cambia el suyo.
 
 ### Sin trabajo activo de I-75 ni de I-76 (integradas el 2026-12-14)
 

@@ -18,6 +18,10 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? EachPostHeight { get; set; }
 
+        /// <summary>I-74 Lote 25: the posts take the peralte of the recipe. Absent = the one of each rack (what every template had before).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? OwnPostPeralte { get; set; }
+
         public RackFrameProjectDocument Cabecera { get; set; }
 
         /// <summary>Null for a template that cannot be used (no id, no recipe): it is not written.</summary>
@@ -29,6 +33,7 @@ namespace RackCad.Application.Persistence
                     Id = template.Id.Trim(),
                     Name = template.Name?.Trim(),
                     EachPostHeight = template.EachPostHeight ? true : (bool?)null,
+                    OwnPostPeralte = template.OwnPostPeralte ? true : (bool?)null,
                     Cabecera = RackFrameProjectDocument.FromConfiguration(template.Cabecera),
                 };
 
@@ -42,6 +47,7 @@ namespace RackCad.Application.Persistence
                 Id = Id.Trim(),
                 Name = string.IsNullOrEmpty(name) ? "Sin nombre" : name,
                 EachPostHeight = EachPostHeight == true,
+                OwnPostPeralte = OwnPostPeralte == true,
                 Cabecera = StructuralSystemSchema.ReadCabecera(Cabecera, admitsStructural),
             };
         }

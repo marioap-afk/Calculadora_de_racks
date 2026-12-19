@@ -151,7 +151,9 @@ namespace RackCad.Application.Systems.Selective
             for (var i = 0; i < postSlots; i++)
             {
                 var over = i < design.PostPeraltes.Count ? design.PostPeraltes[i] : 0.0;
-                system.PostPeraltes.Add(over > 0.0 ? over : system.PostPeralte);
+                // I-74 Lote 25 (ADR-0078): a template with a peralte of its own gives it to its post line, over the own one of the post.
+                var given = DrawingCabeceraTemplates.GivenPostPeralte(SelectiveCabeceraTemplates.PeralteOf(design, i));
+                system.PostPeraltes.Add(given ?? (over > 0.0 ? over : system.PostPeralte));
 
                 // I-75: the railing extensions, one per post too; a structural cabecera has none (only formed posts rise).
                 var formed = HeaderConstructionRules.For(design.HeaderConstruction).HasRailingPosts;

@@ -1396,7 +1396,8 @@ namespace RackCad.UI.VentanaRackCad
                 Linkable(FrontInt("deep", "Posiciones de fondo", fronts, f => f.PalletsDeep, (f, v) => f.PalletsDeep = v, 2), DynamicLinkedProperties.PalletsDeep, PlacesOf(fronts)),
                 Linkable(FrontNumber("first", "Inicio del 1er larguero", "in", active, f => f.FirstLevelHeight, (f, v) => f.FirstLevelHeight = v, v => v >= 0.0), DynamicLinkedProperties.FirstLevel, PlacesOf(active)),
                 Linkable(CellNumber("clear", "Claro libre", "in", cells, c => c.ClearHeight, (c, v) => c.ClearHeight = v, v => v >= 0.0), DynamicLinkedProperties.Clear, at),
-                Linkable(PostPeralteEssential(), DynamicLinkedProperties.PostPeralte), // T5 pp: «Peralte de poste», para todos los postes, seen without unfolding «Poste y anotaciones»
+                Linkable(PostPeralteEssential(), DynamicLinkedProperties.PostPeralte,
+                    offered: TemplatePeralte() == null || _editor.IsLinked(DynamicLinkedProperties.PostPeralte)), // T5 pp; I-74 Lote 25: not while the template gives it: «Peralte de poste», para todos los postes, seen without unfolding «Poste y anotaciones»
             };
         }
 
