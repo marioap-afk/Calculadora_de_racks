@@ -93,6 +93,7 @@ namespace RackCad.Application.ProjectVariables
 
         // I-74 Lote 08 (ADR-0060 §2): the type the property asks of a direct reference, and the type of each variable; empty when unknown.
         private readonly VariableType? _type;
+        private readonly bool _judgesUnits = true;
         private readonly Dictionary<SymbolId, VariableType> _types = new Dictionary<SymbolId, VariableType>();
 
         internal LinkedPropertyExpressionAuthoring(IReadOnlyList<LinkedPropertyOption> options)
@@ -121,9 +122,15 @@ namespace RackCad.Application.ProjectVariables
                 new Dictionary<SymbolId, RegistrySymbolResult>());
         }
 
-        internal LinkedPropertyExpressionAuthoring(LinkedPropertyAuthoringContext authoringContext)
+        /// <param name="authoringContext">The field and the variables of the drawing.</param>
+        /// <param name="judgesUnits">
+        /// False for a formula saved before, typed again (a template): the rule of the Lote 26 that a count has no unit never drops a link
+        /// saved before it (ADR-0080).
+        /// </param>
+        internal LinkedPropertyExpressionAuthoring(LinkedPropertyAuthoringContext authoringContext, bool judgesUnits = true)
         {
             if (authoringContext == null) throw new ArgumentNullException(nameof(authoringContext));
+            _judgesUnits = judgesUnits;
 
             _options = Array.Empty<LinkedPropertyOption>();
             _domain = authoringContext.Domain;
@@ -155,6 +162,13 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>The domain every value this authoring produces must satisfy (<see cref="LinkedPropertyDomains.Accepts"/>).</summary>
         internal LinkedPropertyDomain Domain => _domain;
+
+        // «3[m]», «-3[m]»: the whole formula is a number with its unit (I-74 Lote 26).
+        private static bool IsOnlyANumberWithUnit(BoundExpression expression)
+        {
+            while (expression is BoundNegate negate) expression = negate.Operand;
+            return expression is BoundNumber { Unit: not null };
+        }
 
         internal LinkedPropertyAuthoringResult Run(string text)
         {
@@ -192,8 +206,10 @@ namespace RackCad.Application.ProjectVariables
                     LinkedPropertyEditDiagnosticCode.OtherResultKind, ProjectVariableDiagnosticText.OtherKind(wanted, source)));
             }
 
-            // A count or a scale has no unit (I-74 Lote 26, ADR-0080): a unit in its own formula is refused. A variable it names is not judged.
-            if (_type == VariableType.Number && BoundExpressionDependencies.WritesAUnit(expression))
+            // A count or a scale has no unit (I-74 Lote 26, ADR-0080): a formula that is only a number with its unit, «=3[m]» or «=-3[m]», is
+            // refused. A unit inside a larger formula, «=SI(Alto > 2[m], 3, 2)» or «=Alto / 1[m]», is not the unit of the count, and a variable
+            // it names is not judged.
+            if (_judgesUnits && _type == VariableType.Number && IsOnlyANumberWithUnit(expression))
             {
                 return LinkedPropertyAuthoringResult.Failure(LinkedPropertyEditDiagnosticCode.NoUnit);
             }

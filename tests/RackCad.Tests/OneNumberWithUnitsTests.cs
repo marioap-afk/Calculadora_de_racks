@@ -246,8 +246,23 @@ namespace RackCad.Tests
             Assert.Equal(LinkedPropertyEditSession.NoUnitMessage, error);
 
             scale.Type("=3[m]");
-            Assert.False(scale.TryCommitByEnter(out _));
+            Assert.False(scale.TryCommitByEnter(out error));
             Assert.Equal(LinkedPropertyEditDiagnosticCode.NoUnit, Assert.Single(scale.Diagnostics).Code);
+            Assert.Equal(LinkedPropertyEditSession.NoUnitMessage, error); // in words, also in the classic window (review)
+            scale.Type("=-3[m]");
+            Assert.False(scale.TryCommitByEnter(out error));
+            Assert.Equal(LinkedPropertyEditSession.NoUnitMessage, error);
+
+            // A unit inside a larger formula is not the unit of the count (review): a condition, or a length over a length.
+            scale.Type("=SI(Peralte > 2[m], 3, 2)");
+            Assert.True(scale.TryCommitByEnter(out error), error);
+            Assert.True(scale.Committed.IsExpression);
+            scale.Type("=Peralte / 1[in]");
+            Assert.True(scale.TryCommitByEnter(out error), error);
+            Assert.True(scale.Committed.IsExpression);
+            var authoring = new LinkedPropertyExpressionAuthoring(LinkedPropertyAuthoringContext.For(Row(SelectiveNumberProperties.TextScale.Value), Usable(Register())));
+            Assert.Equal(2.0, authoring.Run("=SI(Peralte > 2[m], 3, 2)").Value); // 5 in is less than 2 m
+            Assert.Equal(5.0, authoring.Run("=Peralte / 1[in]").Value);
 
             // A variable it names is not judged: the engine does not know whether it is a measure.
             scale.Type("=Peralte/5");
@@ -255,6 +270,47 @@ namespace RackCad.Tests
             scale.Type("2");
             Assert.True(scale.TryCommitByEnter(out error), error);
             Assert.Equal(2.0, scale.Committed.CommittedLiteral);
+        }
+
+        // ------------------------------------------------------------------ the review of the lot
+
+        [Fact]
+        public void AFormulaATemplateSavedIsNeverDroppedForItsUnit()
+        {
+            var registry = Usable(Register());
+            var token = SelectiveNumberProperties.TextScale.Value;
+            var scale = PropertyId.Parse(token);
+            var formulas = new Dictionary<string, string> { [token] = "=3[ft]" };
+
+            var (finals, notices) = SelectiveTemplateFormulas.Typed(formulas, registry,
+                property => property.Equals(scale) ? (Row(token), 1.0) : ((LinkedPropertyRow, double)?)null);
+
+            Assert.Empty(notices);
+            Assert.True(finals[scale].IsExpression); // kept, as before the Lote 26
+
+            // Typed by hand, the same formula is refused: the rule is for what is written from now on.
+            Assert.Equal(LinkedPropertyEditDiagnosticCode.NoUnit, Assert.Single(new LinkedPropertyExpressionAuthoring(
+                LinkedPropertyAuthoringContext.For(Row(token), registry)).Run("=3[ft]").Diagnostics).Code);
+        }
+
+        [Fact]
+        public void ANumberTooLargeForItsInchesIsRefusedAndNeverThrows()
+        {
+            var huge = "2" + new string('0', 305) + "[m]";
+
+            Assert.False(ProjectVariableUnits.TryNumberWithUnit(huge, out var expression, out var inches));
+            Assert.Null(expression);
+            Assert.Equal(0.0, inches);
+
+            var field = Field(ProjectPropertyIds.SelectivePostPeralteToken, Register());
+            field.Type(huge);
+            Assert.False(field.TryCommitByEnter(out var error));
+            Assert.Equal("El número es demasiado grande.", error);
+            Assert.Equal(4.0, field.Committed.CommittedLiteral);
+
+            var refused = Batch(Register(), new ProjectVariableDraftRow("nueva", true, "ENORME", huge));
+            Assert.False(refused.IsSuccess);
+            Assert.Equal("El número es demasiado grande.", Errors(refused));
         }
     }
 }

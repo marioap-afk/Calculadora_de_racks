@@ -50,44 +50,5 @@ namespace RackCad.Application.Expressions
 
             return new ReadOnlyCollection<SymbolId>(new List<SymbolId>(found));
         }
-
-        /// <summary>Whether the tree writes a number with its unit anywhere: «3[m]», «=ALTO + 10[cm]» (I-74 Lote 26, ADR-0080).</summary>
-        public static bool WritesAUnit(BoundExpression expression)
-        {
-            if (expression == null)
-            {
-                throw new ArgumentNullException(nameof(expression));
-            }
-
-            var pending = new Stack<BoundExpression>();
-            pending.Push(expression);
-            while (pending.Count > 0)
-            {
-                switch (pending.Pop())
-                {
-                    case BoundNumber number when number.Unit.HasValue:
-                        return true;
-
-                    case BoundNegate negate:
-                        pending.Push(negate.Operand);
-                        break;
-
-                    case BoundBinary binary:
-                        pending.Push(binary.Right);
-                        pending.Push(binary.Left);
-                        break;
-
-                    case BoundCall call:
-                        foreach (var argument in call.Arguments)
-                        {
-                            pending.Push(argument);
-                        }
-
-                        break;
-                }
-            }
-
-            return false;
-        }
     }
 }

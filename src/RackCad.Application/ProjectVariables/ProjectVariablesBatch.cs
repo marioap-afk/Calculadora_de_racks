@@ -1045,9 +1045,23 @@ namespace RackCad.Application.ProjectVariables
             var written = negated ? ((BoundNegate)bound.Expression).Operand : bound.Expression;
             if (!(written is BoundNumber number) || !number.Unit.HasValue) return false;
             negated &= number.Value != 0.0; // «-0[m]» is 0[m]
+            var value = (negated ? -1.0 : 1.0) * LengthUnits.Authority.ToInches(number.Value, number.Unit.Value);
+            if (!IsFinite(value)) return false; // a number too large for its inches is not one (I-74 Lote 26, review)
             expression = negated ? bound.Expression : number; // «-2[m]» is read, so its sign is what is refused
-            inches = (negated ? -1.0 : 1.0) * LengthUnits.Authority.ToInches(number.Value, number.Unit.Value);
+            inches = value;
             return true;
+        }
+
+        private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+
+        // The number with a unit of <paramref name="source"/>, whatever its inches: to say why it is not one.
+        private static bool WritesANumberWithUnit(string source)
+        {
+            var parsed = ExpressionParser.Parse(source);
+            if (!parsed.Succeeded) return false;
+            var bound = ExpressionBinder.Bind(parsed.Syntax, ProjectVariablesExpressionAdapter.From(Array.Empty<ProjectVariable>()), SymbolScope.Project);
+            var written = bound.Succeeded && bound.Expression is BoundNegate negate ? negate.Operand : bound.Succeeded ? bound.Expression : null;
+            return written is BoundNumber { Unit: not null };
         }
 
         /// <summary>True when <paramref name="text"/> writes a unit between brackets, well or badly: «3[m]», «3[M]», «3 [m]».</summary>
@@ -1058,7 +1072,9 @@ namespace RackCad.Application.ProjectVariables
         {
             var source = (text ?? string.Empty).Trim();
             var parsed = ExpressionParser.Parse(source);
-            return parsed.Succeeded
+            return parsed.Succeeded && WritesANumberWithUnit(source)
+                ? "El número es demasiado grande."
+                : parsed.Succeeded
                 ? "Escribe un número y su unidad entre corchetes, pegada al número: 2.5[m]. Para más, empieza con «=»."
                 : ProjectVariableDiagnosticText.Describe(parsed.Diagnostics.Select(d => d.Code), source, parsed.Diagnostics.Select(d => d.Span));
         }

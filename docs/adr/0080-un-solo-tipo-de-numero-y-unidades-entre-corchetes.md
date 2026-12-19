@@ -100,3 +100,12 @@
 - **Pasar `2.5[m]` a 98.425 en la variable.** Se perdería cómo se escribió, que es lo que el Owner pidió poder usar «para definir».
 - **Aceptar mayúsculas, `[M]`.** P1.6 decidió tokens exactos, y el lector de lo guardado los compara así. El mensaje dice cuáles son.
 - **Dejar `3[m]` como fórmula en la medida de un rack.** El campo quedaría vinculado a una fórmula sin variables. Con «=» sigue siendo posible.
+
+## Notas posteriores
+
+- **2026-12-18, revisión independiente del lote.** El punto 5, «Vale también para una unidad escrita en su fórmula», queda así:
+  - se rechaza la fórmula que es solo un número con su unidad, `=3[m]` o `=-3[m]`;
+  - una unidad dentro de una fórmula mayor no es la unidad de la cantidad, y se acepta: `=SI(Alto > 2[m], 3, 2)` o `=Alto / 1[m]`;
+  - una fórmula que una plantilla guardó antes no se juzga por su unidad: la plantilla la conserva.
+
+  Detalle en las [decisiones del lote](../automation/decisions/I-74-L26.md) §7.
