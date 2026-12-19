@@ -2630,6 +2630,8 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
   entran como otro valor de «Tipo de barandal».
 - **Postes que suben sin llevar nada:** en la orilla de un hueco, con una cabecera mucho más alta que el último piso, su celosía ya cierra y los postes suben de todos modos.
   Hace falta que la regla del poste sepa hasta dónde llega la celosía. Es raro: nadie ha pedido una cabecera así.
+- **Qué cortes son iguales:** con cabeceras muy altas, o dos cabeceras iguales con otro nombre, se marca un corte de más. Y dos cortes con las mismas piezas cuentan como iguales
+  aunque las cotas de altura vayan en otro lugar (una celda con piso en la orilla y sin línea junto a él): «solo los distintos» dibuja uno de los dos.
 - **Una pared u otro elemento a lo largo de una orilla del mezzanine.** Al final de un pasillo ya se elige qué hay; en las orillas largas solo se puede quitar el barandal de
   todas, o decir que dan a otra estructura con piso.
 - **Guardar un mezzanine en la biblioteca de diseños** y usarlo como punto de partida de otro. Hoy se copia con RACKDUPLICAR.
