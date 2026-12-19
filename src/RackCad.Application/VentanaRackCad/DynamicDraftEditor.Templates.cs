@@ -22,8 +22,8 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// The rack stops using the template <paramref name="id"/> and keeps, as cabeceras of its own, the ones it gave it
-        /// (<see cref="DynamicCabeceraTemplate.OwnCopies"/>). A template of a fixed height leaves it as the manual height, so the rack stays
-        /// as it is.
+        /// (<see cref="DynamicCabeceraTemplate.OwnCopies"/>). A template of a fixed height leaves it as the manual height, and one that gives
+        /// the peralte leaves it as the peralte of the rack, so the rack stays as it is.
         /// </summary>
         public string ReleaseCabeceraTemplate(string id)
         {
@@ -47,6 +47,9 @@ namespace RackCad.Application.VentanaRackCad
             design.CabeceraTemplate = null;
             Design = design;
             ManualHeaderHeight = DynamicCabeceraTemplate.HeightOverride(CabeceraTemplate, ManualHeaderHeight);
+            // I-74 Lote 25 (ADR-0078): and one that gives the peralte leaves it as the peralte of the rack, unless a variable governs that one.
+            if (DynamicCabeceraTemplate.PeralteOverride(CabeceraTemplate, HeaderConstruction) is double given && !IsLinked(ProjectVariables.DynamicLinkedProperties.PostPeralte))
+                PostPeralte = given;
             CabeceraTemplate = null;
             return null;
         }

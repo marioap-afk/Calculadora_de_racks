@@ -364,6 +364,25 @@ namespace RackCad.UI.VentanaRackCad
             Reopen(committed ?? _session.Committed, keepText: false);
         }
 
+        /// <summary>
+        /// I-74 Lote 25: <see cref="TakeOptions"/>, unless the new options would leave the committed link without the value it gives now (its
+        /// variable is gone, or its formula no longer evaluates). Then the field keeps the options it has, so «Desvincular» still leaves the number it
+        /// shows (CD-L03-O1, the way to go on when «Duplicar» refuses a variable that is gone). False when it kept them.
+        /// </summary>
+        internal bool TakeOptionsKeepingTheValue(LinkedPropertyOptionsResult options)
+        {
+            if (options?.IsUsable != true) return false;
+            var committed = _session.Committed;
+            if (committed.Source.Kind != LinkedPropertySourceKind.Literal && _session.TryGetEffectiveValue(out _)
+                && !new LinkedPropertyEditSession(committed, options.Options, options.AuthoringContext).TryGetEffectiveValue(out _))
+            {
+                return false;
+            }
+
+            TakeOptions(options);
+            return true;
+        }
+
         /// <summary>The variables were read again (I-74 Lote 15): the field offers the ones of now, and a text that was not confirmed stays.</summary>
         internal void TakeOptions(LinkedPropertyOptionsResult options)
         {
@@ -519,6 +538,8 @@ namespace RackCad.UI.VentanaRackCad
                         return OnlyAVariableChoiceText;
                     case LinkedPropertyEditDiagnosticCode.OtherType: // I-74 Lote 08 (ADR-0060 §2)
                         return OtherTypeText;
+                    case LinkedPropertyEditDiagnosticCode.NoUnit: // I-74 Lote 26 (ADR-0080)
+                        return LinkedPropertyEditSession.NoUnitMessage;
                     case LinkedPropertyEditDiagnosticCode.Domain:
                     case LinkedPropertyEditDiagnosticCode.Evaluation:
                         return OutOfDomainText();
@@ -529,6 +550,8 @@ namespace RackCad.UI.VentanaRackCad
 
             if (error == LinkedPropertyEditSession.ZeroIsNotEmptyMessage || error == LinkedPropertyEditSession.NegativeIsNotEmptyMessage || error == LinkedPropertyEditSession.YesNoLiteralMessage
                 || error == LinkedPropertyEditSession.ChoiceLiteralMessage) return error;
+            if (_session.Draft == LinkedPropertyDraftKind.InvalidDraft && ProjectVariableUnits.WritesAUnit(text))
+                return _session.UnitMessage(text); // a count has no unit, and a measure says what is wrong in «3[M]» (I-74 Lote 26)
             if (_session.Draft == LinkedPropertyDraftKind.InvalidDraft)
                 return "«" + text + "» no es un número válido" + (text.IndexOf(',') >= 0 ? ": usa punto decimal." : ".");
 
@@ -538,8 +561,8 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>A choice with a formula or a number after «=» (I-74 Lote 07, ADR-0059 §3).</summary>
         public const string OnlyAVariableChoiceText = "Una elección solo se vincula a una variable de su lista: escribe «=» y su nombre, o elígela en la lista.";
 
-        /// <summary>The name alone of a length where a number is asked, or the reverse (I-74 Lote 08, ADR-0060 §2).</summary>
-        public const string OtherTypeText = "Esa variable es de otro tipo: este campo solo se vincula a una de la lista. En una fórmula sí se combinan números y longitudes.";
+        /// <summary>The name alone of a variable this field does not take (I-74 Lote 08, ADR-0060 §2; since the Lote 26 a number takes any number, ADR-0080).</summary>
+        public const string OtherTypeText = "Esa variable es de otro tipo: este campo solo se vincula a una de la lista.";
 
         /// <summary>A yes/no names a variable that does not exist, or one of a list or a text (I-74 Lote 06; its conditions, Lote 22).</summary>
         public const string NoSuchYesNoText = "Ese nombre no es de una variable que pueda ir en una condición: elige una Sí/No de la lista, o compara una longitud o un número, por ejemplo =ALTO > 200.";

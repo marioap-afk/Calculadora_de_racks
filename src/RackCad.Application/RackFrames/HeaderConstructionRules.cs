@@ -65,6 +65,12 @@ namespace RackCad.Application.RackFrames
         /// </summary>
         public bool HasRailingPosts => !IsStructural;
 
+        /// <summary>
+        /// I-74 Lote 25 (ADR-0078): whether a cabecera template with a peralte of its own gives it to the posts of a rack of this cabecera.
+        /// Formed: yes. Structural: no, the peralte is the channel of the post each rack puts.
+        /// </summary>
+        public bool TemplateGivesPostPeralte => !IsStructural;
+
         /// <summary>The connection point of the post a larguero hooks on, and the base of its level grid.</summary>
         public string PostBeamPoint { get; }
 

@@ -135,6 +135,7 @@ namespace RackCad.Application.Systems.Shared
                     case "ID": String(value, p); break;
                     case "NAME": String(value, p); break;
                     case "EACHPOSTHEIGHT": Nullable(value, p, (v, q) => Boolean(v, q)); break;
+                    case "OWNPOSTPERALTE": Nullable(value, p, (v, q) => Boolean(v, q)); break; // I-74 Lote 25 (ADR-0078)
                     case "CABECERA": Nullable(value, p, (v, q) => RackFrameProjectDocument(v, q, construction)); break;
                     default: throw Invalid(p, "unknown member");
                 }

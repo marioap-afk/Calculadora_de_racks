@@ -14,7 +14,7 @@ namespace RackCad.Application.VentanaRackCad
 
     /// <summary>
     /// I-76: what a cabecera template carries, in words, and what changed between two versions of it. The depth and the peralte are not here:
-    /// each rack puts its own.
+    /// each rack puts its own. I-74 Lote 25 (ADR-0078): a peralte the template gives is, and going to the one of each rack or from it is a change.
     /// </summary>
     public static class DrawingTemplateFacts
     {
@@ -29,9 +29,13 @@ namespace RackCad.Application.VentanaRackCad
             {
                 new DrawingTemplateFact("Tipo", CabeceraDraftEditor.ConstructionLabel(cabecera.Construction)),
                 new DrawingTemplateFact("Alto", DrawingTemplatesText.Height(template)),
+            };
+            if (DrawingCabeceraTemplates.GivenPostPeralte(template).HasValue) facts.Add(new DrawingTemplateFact(PeralteLabel, DrawingTemplatesText.Peralte(template)));
+            facts.AddRange(new[]
+            {
                 // In a structural cabecera the post is the one of each rack (DrawingCabeceraTemplates.ForPlace).
                 new DrawingTemplateFact("Postes", structural ? "Los de cada rack" : BySide(Name(catalog, cabecera.LeftPost?.PostCatalogId), Name(catalog, cabecera.RightPost?.PostCatalogId))),
-            };
+            });
             if (!structural) facts.Add(new DrawingTemplateFact("Refuerzo", BySide(Reinforcement(template, cabecera.LeftPost), Reinforcement(template, cabecera.RightPost))));
             facts.Add(new DrawingTemplateFact("Paneles", Panels(cabecera)));
             facts.Add(new DrawingTemplateFact("Claros", string.Join(" · ", Runs(Clears(cabecera)).Select(r => r.Count > 1 ? Number(r.Count) + " de " + r.Text : r.Text)) + " in"));
@@ -49,10 +53,13 @@ namespace RackCad.Application.VentanaRackCad
             if (cabecera == null) return string.Empty;
             var parts = new List<string> { DrawingTemplatesText.Height(template) };
             if (!template.EachPostHeight) parts.Add(Number(cabecera.BracingPanels.Count) + (cabecera.BracingPanels.Count == 1 ? " panel" : " paneles")); // each height has its own
+            if (DrawingCabeceraTemplates.GivenPostPeralte(template) is double peralte) parts.Add("peralte de " + CabeceraDraftEditor.Inches(peralte)); // I-74 Lote 25
             if (cabecera.Construction == FrameConstruction.StructuralBolted) parts.Add("estructural");
             if (cabecera.LeftPost?.HasReinforcement == true || cabecera.RightPost?.HasReinforcement == true) parts.Add("con refuerzo");
             return string.Join(" · ", parts);
         }
+
+        private const string PeralteLabel = "Peralte";
 
         /// <summary>What <paramref name="to"/> changes of <paramref name="from"/>, one line per fact; empty when they are the same template.</summary>
         public static IReadOnlyList<string> Changes(DrawingCabeceraTemplate from, DrawingCabeceraTemplate to, RackCatalog catalog)
@@ -62,7 +69,12 @@ namespace RackCad.Application.VentanaRackCad
             if (!string.Equals(from.Name?.Trim(), to.Name?.Trim(), StringComparison.Ordinal)) changes.Add("Nombre: " + from.Name + " → " + to.Name);
             if (DrawingCabeceraTemplates.SameVersion(from, to)) return changes;
             var before = Of(from, catalog);
-            var recipe = Of(to, catalog).Select(f => (f.Label, Was: before.FirstOrDefault(b => b.Label == f.Label)?.Value ?? "—", Is: f.Value))
+            var after = Of(to, catalog).ToList();
+            // I-74 Lote 25: the peralte of each rack has no fact (the rack puts it), and going to it or from it is a change all the same.
+            var peralte = (Was: DrawingTemplatesText.Peralte(from), Is: DrawingTemplatesText.Peralte(to));
+            if (after.All(f => f.Label != PeralteLabel) && !string.Equals(peralte.Was, peralte.Is, StringComparison.Ordinal))
+                after.Insert(Math.Min(2, after.Count), new DrawingTemplateFact(PeralteLabel, peralte.Is));
+            var recipe = after.Select(f => (f.Label, Was: f.Label == PeralteLabel ? peralte.Was : before.FirstOrDefault(b => b.Label == f.Label)?.Value ?? "—", Is: f.Value))
                 .Where(f => !string.Equals(f.Was, f.Is, StringComparison.Ordinal)).Select(f => f.Label + ": " + f.Was + " → " + f.Is).ToList();
             changes.AddRange(recipe.Count > 0 ? recipe : new List<string> { "Detalles de la celosía, los perfiles o las conexiones" });
             return changes;

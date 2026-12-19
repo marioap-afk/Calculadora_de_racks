@@ -192,7 +192,7 @@ namespace RackCad.UI.Tests
             var row = Assert.Single(page.Rows);
             Assert.Equal("Holgura estándar", row.DisplayName);
             Assert.Equal("10", row.DefinitionShown);
-            Assert.Equal("10 in", row.ValueText);
+            Assert.Equal("10", row.ValueText); // I-74 Lote 26 (ADR-0080): a number has no unit of its own
             Assert.Equal("1", row.RacksText);
             Assert.Equal("Variable 1: Holgura estándar", row.AutomationName);
             Assert.Equal("Limpio", page.StatusText);
@@ -216,9 +216,9 @@ namespace RackCad.UI.Tests
 
             Assert.True(page.IsDirty);
             Assert.Equal("Modificado", page.StatusText);
-            Assert.Equal("12 in (antes 10)", page.Rows[0].ValueText);
+            Assert.Equal("12 (antes 10)", page.Rows[0].ValueText);
             Assert.Equal("Modificada", page.Rows[0].Tag);
-            Assert.Equal(new[] { "«Holgura estándar»: 10 → 12 in." }, page.Changes);
+            Assert.Equal(new[] { "«Holgura estándar»: 10 → 12." }, page.Changes);
             Assert.Equal("Se redibujan todas las vistas de Selectivo A, en la misma orden y con un solo «U».", page.RedrawText);
             Assert.Equal("1 cambio sin escribir", page.DiffText);
             Assert.True(page.CanUpdate, page.UpdateBlockedText);
@@ -229,7 +229,7 @@ namespace RackCad.UI.Tests
 
             page.Discard();
             Assert.False(page.IsDirty);
-            Assert.Equal("10 in", page.Rows[0].ValueText);
+            Assert.Equal("10", page.Rows[0].ValueText);
             Assert.Equal("Borrador descartado: se muestra lo último que se leyó del dibujo o se escribió en él.", page.Message);
         }
 
@@ -253,7 +253,7 @@ namespace RackCad.UI.Tests
             page.NewVariable();
             Name(page, "Alta");
             Define(page, "=Holgura estándar + 2");
-            Assert.Equal("12 in", page.InspectorValueText);
+            Assert.Equal("12", page.InspectorValueText);
             Assert.Equal("Nueva", page.Rows[1].Tag);
             Assert.Equal("Una variable nueva no la usa ningún rack. Escríbela con «Actualizar» y vincúlala en un rack o en una plantilla, con «=».", page.NoConsumersText);
 
@@ -273,7 +273,7 @@ namespace RackCad.UI.Tests
             Name(page, "Alta");
             Assert.True(page.CanUpdate, page.UpdateBlockedText);
             Assert.Contains("Renombrar «Holgura estándar» a «Base». No redibuja ningún rack.", page.Changes);
-            Assert.Contains("Nueva: «Alta», con la fórmula =Base + 2 (12 in).", page.Changes);
+            Assert.Contains("Nueva: «Alta», con la fórmula =Base + 2 (12).", page.Changes);
         }
 
         [Fact]
@@ -284,15 +284,15 @@ namespace RackCad.UI.Tests
 
             Assert.True(page.IsAskingUnlink);
             Assert.Equal("¿Desvincular todos y eliminar «Holgura estándar»?", page.UnlinkTitle);
-            Assert.Equal("El rack que la usa deja de seguirla y conserva su valor de ahora, 10 in: Selectivo A (holgura vertical). Después se elimina la "
+            Assert.Equal("El rack que la usa deja de seguirla y conserva su valor de ahora, 10: Selectivo A (holgura vertical). Después se elimina la "
                          + "variable. Va al borrador: el dibujo no cambia hasta «Actualizar».", page.UnlinkText);
             Assert.False(page.IsDirty);
 
             page.ConfirmUnlink();
             Assert.False(page.IsAskingUnlink);
             Assert.Equal("Se eliminará", page.Rows[0].Tag);
-            Assert.Equal("Se eliminará al actualizar. Antes, Selectivo A deja de seguirla y conserva 10 in.", page.RemovedText);
-            Assert.Equal(new[] { "Desvincular todos y eliminar «Holgura estándar»: Selectivo A deja de seguirla y conserva 10 in." }, page.Changes);
+            Assert.Equal("Se eliminará al actualizar. Antes, Selectivo A deja de seguirla y conserva 10.", page.RemovedText);
+            Assert.Equal(new[] { "Desvincular todos y eliminar «Holgura estándar»: Selectivo A deja de seguirla y conserva 10." }, page.Changes);
             Assert.True(page.CanUpdate, page.UpdateBlockedText);
 
             page.UndoDelete();
@@ -480,7 +480,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(3, rig.Door.VariablesReads.Count);
             rig.Door.AnswerVariablesRead(ReadOf(rig.Door.VariablesReads.Last().RequestId, value: 12.0));
             Assert.True(page.IsLoaded);
-            Assert.Equal("12 in", page.Rows[0].ValueText);
+            Assert.Equal("12", page.Rows[0].ValueText);
             Assert.False(page.MessageIsError, page.Message);
 
             // A refusal of a read the user asks for does say it, and the next read the user asks for clears it.
@@ -651,7 +651,7 @@ namespace RackCad.UI.Tests
             var reread = rig.Door.VariablesReads.Last();
             rig.Door.AnswerVariablesRead(ReadOf(reread.RequestId, value: 12.0));
             Assert.True(page.IsLoaded);
-            Assert.Equal("12 in", page.Rows[0].ValueText);
+            Assert.Equal("12", page.Rows[0].ValueText);
             var row = Assert.Single(page.Properties);
             Assert.Equal(("Revisión", "B"), (row.Name, row.Value));
             Assert.True(page.IsDirty);

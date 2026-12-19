@@ -102,8 +102,8 @@ namespace RackCad.Tests
         [InlineData("MAX(A1,5)", ExpressionDiagnosticCode.AmbiguousDecimalComma, 5, 3)]
         // UnknownUnit (P1.6)
         [InlineData("100[MM]", ExpressionDiagnosticCode.UnknownUnit, 3, 4)]
-        [InlineData("100[cm]", ExpressionDiagnosticCode.UnknownUnit, 3, 4)]
-        [InlineData("100[m]", ExpressionDiagnosticCode.UnknownUnit, 3, 3)]
+        [InlineData("100[km]", ExpressionDiagnosticCode.UnknownUnit, 3, 4)] // «[cm]» and «[m]» are units since the I-74 Lote 26 (ADR-0080)
+        [InlineData("100[M]", ExpressionDiagnosticCode.UnknownUnit, 3, 3)]
         [InlineData("100[]", ExpressionDiagnosticCode.UnknownUnit, 3, 2)]
         [InlineData("100[m m]", ExpressionDiagnosticCode.UnknownUnit, 3, 5)]
         [InlineData("100[mm2]", ExpressionDiagnosticCode.UnknownUnit, 3, 5)]
