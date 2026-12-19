@@ -904,10 +904,10 @@ namespace RackCad.UI.Tests
             Assert.Equal((false, true, true), (page.CanDelete, page.ShowUnlink, page.CanUnlink));
             Assert.Equal("La usa la plantilla «Tres niveles», así que «Eliminar» no se ofrece. «Desvincular todos y eliminar…» la desvincula conservando su valor.", page.DeleteWhy);
             page.AskUnlink();
-            Assert.StartsWith("La plantilla que la usa deja de seguirla y conserva su valor de ahora, 50 in: la plantilla «Tres niveles» (alto de tarima", page.UnlinkText);
+            Assert.StartsWith("La plantilla que la usa deja de seguirla y conserva su valor de ahora, 50: la plantilla «Tres niveles» (alto de tarima", page.UnlinkText);
             page.ConfirmUnlink();
             Assert.True(page.CanUpdate, page.UpdateBlockedText);
-            Assert.Contains("la plantilla «Tres niveles» deja de seguirla y conserva 50 in", Assert.Single(page.Changes));
+            Assert.Contains("la plantilla «Tres niveles» deja de seguirla y conserva 50.", Assert.Single(page.Changes));
             Assert.Empty(page.RedrawnRackIds); // the numbers stay
 
             page = Followed("=ALTO + 5").VariablesPage();

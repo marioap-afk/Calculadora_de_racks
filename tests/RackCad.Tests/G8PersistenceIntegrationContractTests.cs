@@ -170,7 +170,7 @@ namespace RackCad.Tests
         [InlineData("{\"Node\":\"future\"}")]
         [InlineData("{\"Node\":\"ref\",\"Namespace\":\"rack\",\"Id\":\"8a1d4e77-2c93-4b60-8f15-6e0b93a7c221\"}")]
         [InlineData("{\"Node\":\"call\",\"Function\":\"ROUND\",\"Arguments\":[]}")]
-        [InlineData("{\"Node\":\"number\",\"Value\":1,\"Unit\":\"cm\"}")]
+        [InlineData("{\"Node\":\"number\",\"Value\":1,\"Unit\":\"km\"}")] // «cm» is a unit since the I-74 Lote 26
         [InlineData("{\"Node\":\"number\",\"Value\":1,\"Future\":2}")]
         [InlineData("{\"Node\":\"number\",\"Node\":\"number\",\"Value\":1}")]
         [InlineData("{\"Node\":\"ref\",\"Namespace\":\"projectVariable\"}")]
@@ -425,7 +425,7 @@ namespace RackCad.Tests
 
         [Theory]
         [InlineData("{\"Node\":\"future\"}")]
-        [InlineData("{\"Node\":\"number\",\"Value\":1,\"Unit\":\"cm\"}")]
+        [InlineData("{\"Node\":\"number\",\"Value\":1,\"Unit\":\"km\"}")] // «cm» is a unit since the I-74 Lote 26
         [InlineData("{\"Node\":\"ref\",\"Namespace\":\"rack\",\"Id\":\"8a1d4e77-2c93-4b60-8f15-6e0b93a7c221\"}")]
         [Trait("Gate", "G8-Contract")]
         public void MALFORMED_PROPERTY_EXPRESSION_IS_STRUCTURALLY_UNREADABLE_AT_THE_STORE(string node)

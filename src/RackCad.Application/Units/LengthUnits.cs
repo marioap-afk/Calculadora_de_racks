@@ -6,13 +6,21 @@ namespace RackCad.Application.Units
 {
     /// <summary>
     /// The closed set of length units an expression may write explicitly after a numeral (I-49, Proposal V6 P1.6 and
-    /// P9.2; ADR-0040 D3): millimetres, inches and feet. Any other token is not a unit.
+    /// P9.2; ADR-0040 D3): millimetres, inches and feet, and since the I-74 Lote 26 centimetres and metres (ADR-0080). Any other token
+    /// is not a unit. A version from before the Lote 26 does not read a formula with <c>[cm]</c> or <c>[m]</c>, and reads nothing of
+    /// the register or the rack that keeps it: it refuses it whole, without damaging it.
     /// </summary>
     public enum LengthUnit
     {
         Millimeter = 1,
         Inch = 2,
         Foot = 3,
+
+        /// <summary>I-74 Lote 26 (ADR-0080): «[cm]» in a formula and in a value.</summary>
+        Centimeter = 4,
+
+        /// <summary>I-74 Lote 26 (ADR-0080): «[m]» in a formula and in a value.</summary>
+        Meter = 5,
     }
 
     /// <summary>
@@ -44,7 +52,7 @@ namespace RackCad.Application.Units
         public const double InchesPerFoot = 12;
 
         private static readonly IReadOnlyList<LengthUnit> DeclaredUnits =
-            new ReadOnlyCollection<LengthUnit>(new[] { LengthUnit.Millimeter, LengthUnit.Inch, LengthUnit.Foot });
+            new ReadOnlyCollection<LengthUnit>(new[] { LengthUnit.Millimeter, LengthUnit.Inch, LengthUnit.Foot, LengthUnit.Centimeter, LengthUnit.Meter });
 
         private LengthUnits()
         {
@@ -64,11 +72,13 @@ namespace RackCad.Application.Units
                 case LengthUnit.Millimeter: return "mm";
                 case LengthUnit.Inch: return "in";
                 case LengthUnit.Foot: return "ft";
+                case LengthUnit.Centimeter: return "cm";
+                case LengthUnit.Meter: return "m";
                 default: throw new ArgumentOutOfRangeException(nameof(unit), unit, "Undeclared length unit.");
             }
         }
 
-        /// <summary>The unit of an exact token, compared ordinally: <c>MM</c> or <c>cm</c> are not units (P1.6).</summary>
+        /// <summary>The unit of an exact token, compared ordinally: <c>MM</c> is not a unit (P1.6); <c>cm</c> and <c>m</c> are since the Lote 26 (ADR-0080).</summary>
         public bool TryParseToken(string token, out LengthUnit unit)
         {
             switch (token)
@@ -83,6 +93,14 @@ namespace RackCad.Application.Units
 
                 case "ft":
                     unit = LengthUnit.Foot;
+                    return true;
+
+                case "cm":
+                    unit = LengthUnit.Centimeter;
+                    return true;
+
+                case "m":
+                    unit = LengthUnit.Meter;
                     return true;
 
                 default:
@@ -103,6 +121,8 @@ namespace RackCad.Application.Units
                 case LengthUnit.Inch: return value;
                 case LengthUnit.Foot: return value * InchesPerFoot;
                 case LengthUnit.Millimeter: return value / MillimetersPerInch;
+                case LengthUnit.Centimeter: return value * 10.0 / MillimetersPerInch;
+                case LengthUnit.Meter: return value * 1000.0 / MillimetersPerInch;
                 default: throw new ArgumentOutOfRangeException(nameof(unit), unit, "Undeclared length unit.");
             }
         }

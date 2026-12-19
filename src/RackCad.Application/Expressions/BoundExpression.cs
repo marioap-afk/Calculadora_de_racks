@@ -262,7 +262,7 @@ namespace RackCad.Application.Expressions
                 throw new ArgumentOutOfRangeException(nameof(value), value, "A bound number must be finite.");
             }
 
-            if (unit.HasValue && unit.Value != LengthUnit.Millimeter && unit.Value != LengthUnit.Inch && unit.Value != LengthUnit.Foot)
+            if (unit.HasValue && !LengthUnits.Authority.Units.Contains(unit.Value)) // the one table of the units (I-74 Lote 26: cm and m)
             {
                 throw new ArgumentOutOfRangeException(nameof(unit), unit, "Undeclared length unit.");
             }

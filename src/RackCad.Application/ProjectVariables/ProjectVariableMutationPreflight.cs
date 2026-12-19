@@ -616,7 +616,7 @@ namespace RackCad.Application.ProjectVariables
                 return Missing(variableId);
             }
 
-            if (target.VariableType != descriptor.VariableType)
+            if (!VariableTypes.Takes(descriptor.VariableType, target.VariableType)) // a number takes any number (I-74 Lote 26, ADR-0080)
             {
                 return VariableMutationPreflightResult.Failed(
                     "La propiedad '" + propertyId + "' exige una variable de tipo " + descriptor.VariableType +
