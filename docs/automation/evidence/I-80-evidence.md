@@ -1,0 +1,42 @@
+# I-80 — Evidencia
+
+Unidad `I-80`, workflow V2, arquetipo EXTENSION. Rama `feature/i80-gestion-multimonitor-rackcad`, base
+`a2be103d0e765eb881f5fb39a0b9e7e08a03fb48`.
+
+## 1. Reclamo
+
+Commit de reclamo `2d393fdaf210b90b652ee9384c0c62d28a8bbddc`, Claim-Id `ee74e7a0-05c9-4354-8a57-5be4d4cb0503`. Antes del reclamo no había rama, tag ni
+documento con I-80, ID78 o H175.
+
+## 2. Discovery Core
+
+| ID | Resultado |
+|---|---|
+| DC-01 | La ventana es un `PaletteSet` con un solo `AddVisual`. Flota al crearse (600×600 en 80,80) y admite acoplarse a izquierda y derecha. Al mostrarla, si flota, `KeepOnScreen` la devuelve al monitor principal cuando su franja superior de 32 no se ve al menos 120 en un monitor. No hay mover, maximizar, repartir, acoplar ni restablecer. Pruebas: `WorkspacePaletteHostSourceGuardTests`, `RackCadShortcutTests`. |
+| DC-02 | `WorkspacePaletteHost` es el único que nombra `PaletteSet`. `RackCadPalettePlacement` es dueño de la regla de colocación. La ventana es de I-64 ([ADR-0052](../../adr/0052-ventana-rackcad-y-editor-clasico.md)). |
+| DC-03 | RackCad no guarda la geometría. La guarda AutoCAD en su perfil, por el GUID de la paleta. Nada en el DWG ni en la configuración de RackCad. |
+| DC-04 | `RACKCAD`, `RK` o `RACKPANEL` → `WorkspacePanelCommand` → `WorkspacePaletteHost.Show()` → `Visible` y `KeepOnScreen()`. |
+| DC-05 | Llaman al anfitrión solo `WorkspacePanelCommand` y él mismo. Los accesos de tabla y tabla de precios preguntan `IsCreated`. Ningún otro lector de la geometría. |
+| DC-06 | Las guardas fijan una clase, un `PaletteSet`, tres suscripciones, la superficie pública (`GetOrCreate`, `IsCreated`, `Show`), dónde se escribe la geometría, que `Location` no se lee y que no hay temporizadores, hilos, P/Invoke, registro ni cambios de variables del sistema. Huecos: ninguna prueba ejecuta el `PaletteSet` real, y las pruebas de `KeepOnScreen` fijaban el defecto de H175. |
+| DC-07 | Ramas activas vistas: I-78-L05, I-79, I-64 Largueros e I-74-L25 y L26. Ninguna toca el anfitrión, la colocación ni la cabecera de la ventana. Choque textual probable solo en filas de ROADMAP. |
+| DC-08 | Se consumen la ventana RackCad y sus puertos, comprobados en la base contra el código y las pruebas citadas. |
+| DC-09 | M-01: no, la colocación sigue teniendo un dueño. M-02: no, nada persistido. M-03: no, lo observable que cambia es lo pedido (H175 está en el encargo). M-04: no. M-05: no, sin consumidores en otros sistemas. M-06: no, el puerto nuevo es interno de la ventana. M-07: no. M-08: no, ADR-0052 se conserva. Arquetipo: **EXTENSION**. |
+
+Expansiones: EXP-01, 02, 03, 04, 06, 07 y 09, negativas. EXP-05 se atiende probando las operaciones reales de la paleta en AutoCAD antes del Freeze
+(§4). EXP-08 es H175 (§3).
+
+## 3. H175, reproducido
+
+Con la regla real de `a2be103d0` (`RackCadPalettePlacement.KeepOnScreen` compilada sin cambios):
+
+| Caso | Visible | Resultado |
+|---|---|---|
+| Un monitor 1920×1032, paleta 900×900, asoman 120 de ancho | 13.3 % | se queda |
+| Igual, asoman 32 de alto | 3.6 % | se queda |
+| Igual, asoma una esquina de 120×32 | 0.5 % | se queda |
+| Igual, asoman 119 de ancho | 13.2 % | pasa a 80,80 |
+| Dos monitores, a caballo 450 y 450 | 100 % | se queda (correcto) |
+| Dos monitores, a caballo, 2400 de ancho | 100 % | **se mueve y se recorta** (defecto inverso) |
+
+La regla supone que el asa es una franja horizontal arriba. La barra de título de una paleta de AutoCAD es vertical, a la izquierda o a la derecha
+(`PaletteSetTitleBarLocation` solo tiene esos dos valores). Necesita corrección.
