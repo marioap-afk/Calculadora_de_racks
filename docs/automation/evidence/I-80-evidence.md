@@ -49,7 +49,7 @@ cambió. `LOCKUI` volvió a 0.
 
 | Medición | Resultado |
 |---|---|
-| DPI del proceso | Consciente de DPI **de sistema**. El secundario se ve como 1536×864, con área útil 1536×816. |
+| DPI del proceso | Consciente de DPI **de sistema**. El secundario se ve en -1920,0 como 1536×864, con área útil 1536×816: acaba en -384, aunque en la mesa toca al principal. |
 | `Size` y luego `Location`, flotando | Exacto e inmediato en los dos monitores, con coordenadas negativas y a caballo. Igual desde una orden y en contexto de aplicación. |
 | `Size` | Es el marco exterior: contenido, 6 de borde por lado y una barra de título **vertical** de 19. |
 | Mínimo y máximo | AutoCAD sube 200×200 a 325×326 y baja 2000 de alto a 1100. |
