@@ -59,6 +59,7 @@ cambió. `LOCKUI` volvió a 0.
 | Acoplar una ventana grande | Toma el ancho que tenía flotando: 1515 sobre un marco de 1920. |
 | Acoplar con «Auto-hide» | Queda **anclada**: `Anchored`, `Dock = None`, tamaño 0×0 y enrollada. La recuperación de hoy la mandaría a 80,80. |
 | Enrollada | La esquina del contenido es falsa (3,3). Salir con `Dock = None`, `RolledUp = false`, `Size` y `Location` da la geometría pedida. |
+| Desenrollar y leer | Tras `RolledUp = false`, el tamaño, la esquina y el contenido cuadran en el mismo instante (641×786, contenido 610×774). Sin desenrollar, la esquina sigue siendo falsa aunque el tamaño cuadre (640×620 pedido en 600,250 y leído en -300,-53). |
 | `LOCKUI` de 1 a 15 | No frena a la API: la paleta se mueve, se acopla y se desacopla igual. |
 | `DockEnabled = None` | Tampoco frena a `Dock`. |
 | `RolledUp` sin «Auto-hide» | No hace nada. |
