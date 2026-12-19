@@ -88,6 +88,26 @@ namespace RackCad.Domain.Systems.Mezzanine
         Bottom = 3,
     }
 
+    /// <summary>What the railing is made of.</summary>
+    public enum MezzanineRailingKind
+    {
+        /// <summary>Only the posts that rise over the last floor.</summary>
+        Posts = 0,
+
+        /// <summary>Rails from post to post on every floor: separators across the ends of the aisles and largueros along the lines.</summary>
+        Rails = 1,
+    }
+
+    /// <summary>The separator the railing has across the end of an aisle.</summary>
+    public enum MezzanineSeparator
+    {
+        /// <summary>The one of the formed cabeceras.</summary>
+        Formed = 0,
+
+        /// <summary>The one of the structural cabeceras.</summary>
+        Structural = 1,
+    }
+
     /// <summary>The face of a line: <see cref="Up"/> gives to the aisle before it (the front one of its cabeceras), <see cref="Down"/> to the one after it.</summary>
     public enum MezzanineFace
     {
@@ -146,19 +166,50 @@ namespace RackCad.Domain.Systems.Mezzanine
     /// What is before a line (and after the last one): the aisles are one more than the lines, and the first and the last are the edges of the
     /// mezzanine, whose floors say where the edge gives to another structure with floor. <see cref="Floors"/>: by cell, one answer per floor.
     /// </summary>
-    public sealed record MezzanineAisle(double Width, MezzanineAisleUse Use, MezzanineAisleSupport Support, int JoistsPerCell, IReadOnlyList<IReadOnlyList<bool>> Floors);
+    public sealed record MezzanineAisle(double Width, MezzanineAisleUse Use, MezzanineAisleSupport Support, int JoistsPerCell, IReadOnlyList<IReadOnlyList<bool>> Floors)
+    {
+        /// <summary>Whether the railing closes its left end; false where the aisle goes on to another structure.</summary>
+        public bool RailLeft { get; init; } = true;
+
+        /// <summary>Whether the railing closes its right end.</summary>
+        public bool RailRight { get; init; } = true;
+    }
 
     /// <summary>A larguero of a floor chosen by hand, at one face of one front.</summary>
     public sealed record MezzanineBeamOverride(int LineId, int Cell, int Floor, MezzanineFace Face, MezzanineBeam Beam);
 
-    /// <summary>The railing: how far the post rises above its cabecera, on the long faces with no floor in front and at the ends of the lines.</summary>
-    public sealed record MezzanineRailing(double Rise, bool LongFaces, bool Ends);
+    /// <summary>
+    /// The railing: how far the post rises above its cabecera over the last floor, and whether it goes on the long faces with no floor in front and at the
+    /// ends of the lines and of the aisles. The other measures are the ones of its rails, in a railing that has them.
+    /// </summary>
+    public sealed record MezzanineRailing(double Rise, bool LongFaces, bool Ends)
+    {
+        public MezzanineRailingKind Kind { get; init; }
+
+        /// <summary>How many rails go one over another: the lowest as close to the floor as it can be, the highest at <see cref="Top"/> and the others evenly between them.</summary>
+        public int Rails { get; init; } = 3;
+
+        /// <summary>How far over the floor the upper edge of the highest rail is.</summary>
+        public double Top { get; init; } = 48;
+
+        /// <summary>The rails across the end of an aisle.</summary>
+        public MezzanineSeparator Separator { get; init; }
+
+        /// <summary>The rails along a line.</summary>
+        public MezzanineBeam Beam { get; init; }
+
+        public double BeamPeralte { get; init; } = 3;
+    }
 
     /// <summary>
-    /// A stair or a pallet gate. <see cref="At"/> is the line it is next to (at the left and the right) or the cell (at the top and the bottom), from 0.
-    /// <see cref="From"/> and <see cref="To"/> are floors, 0 the ground; a gate only has <see cref="To"/>.
+    /// A stair or a pallet gate. <see cref="At"/> is the line it is next to (at the left and the right; with <see cref="InAisle"/>, the aisle it gives to) or
+    /// the cell (at the top and the bottom), from 0. <see cref="From"/> and <see cref="To"/> are floors, 0 the ground; a gate only has <see cref="To"/>.
     /// </summary>
-    public sealed record MezzanineAccess(string Id, MezzanineAccessKind Kind, string Name, MezzanineSide Side, int At, int From, int To, double Width);
+    public sealed record MezzanineAccess(string Id, MezzanineAccessKind Kind, string Name, MezzanineSide Side, int At, int From, int To, double Width)
+    {
+        /// <summary>Whether an access at the left or the right is at the end of an aisle, which it leaves open.</summary>
+        public bool InAisle { get; init; }
+    }
 
     /// <summary>The parrilla of the levels that carry one: its front and how many go per level.</summary>
     public sealed record MezzanineGrating(double Front, int PerLevel);

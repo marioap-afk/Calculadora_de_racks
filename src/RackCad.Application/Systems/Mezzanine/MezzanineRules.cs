@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.Selective;
 
@@ -21,9 +22,13 @@ namespace RackCad.Application.Systems.Mezzanine
             var hole = catalog?.ConnectionLayout.FindConnectionLayout(postId, SelectiveRackDefaults.PostBeamPoint, SelectiveRackDefaults.View);
             var start = catalog?.ConnectionLayout.FindConnectionLayout(MezzanineCatalog.StepBeamId, SelectiveRackDefaults.BeamProfileStartPoint, SelectiveRackDefaults.View);
             var peralte = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = rack?.PostPeralte ?? 0.0 };
+            var separator = catalog?.ConnectionLayout.FindConnectionLayout(postId, DynamicRackDefaults.SeparatorPostPoint, SelectiveLateralBuilder.LateralView);
             var gap = 2.0 * (SelectivePostGeometry.Resolve(hole, peralte).X + SelectivePostGeometry.Resolve(start, peralte).X);
-            return new MezzanineGrid(hole?.LocalY ?? SelectiveRackDefaults.TroquelPaso, SelectiveRackDefaults.TroquelPaso, start?.LocalY ?? 0.0, gap);
+            return new MezzanineGrid(hole?.LocalY ?? SelectiveRackDefaults.TroquelPaso, SelectiveRackDefaults.TroquelPaso, start?.LocalY ?? 0.0, gap) { SeparatorBase = separator?.LocalY ?? SelectiveRackDefaults.TroquelPaso };
         }
+
+        /// <summary>The height of the first hole of the post a separator takes; its pitch is <see cref="Pitch"/> too.</summary>
+        public double SeparatorBase { get; init; }
 
         /// <summary>The troquel closest to a height.</summary>
         public double Nearest(double height) => Base + Math.Max(0.0, Math.Round((height - Base) / Pitch, MidpointRounding.AwayFromZero)) * Pitch;
@@ -32,8 +37,11 @@ namespace RackCad.Application.Systems.Mezzanine
         public double Step(double separation) => Math.Max(Pitch, Math.Ceiling(separation / Pitch - 1e-9) * Pitch);
     }
 
-    /// <summary>One row of the stack of a front, from the ground up: a load level, or a floor.</summary>
-    public sealed record MezzanineStackRow(bool IsFloor, int Section, int Index, double Y, double Clear, bool Fits);
+    /// <summary>One row of the stack of a front, from the ground up: a load level, or a floor. A front that is put together also has the rails of its railing, over the floor of their section.</summary>
+    public sealed record MezzanineStackRow(bool IsFloor, int Section, int Index, double Y, double Clear, bool Fits)
+    {
+        public bool IsRail { get; init; }
+    }
 
     /// <summary>
     /// I-78 (Lote 5, ADR-0077): the rules of a modular mezzanine, the only place that answers them; the drawing, the BOM and the page read them
@@ -57,6 +65,9 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>What must be left between the larguero of a floor and the last level under it, besides its peralte.</summary>
         private const double RoomUnderFloor = 2.0;
+
+        /// <summary>How thick the cover of a floor is.</summary>
+        public const double DeckThickness = 1.5;
 
         // ------------------------------------------------------------------ what is where
 
@@ -141,6 +152,9 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>The height of the larguero of a floor: the troquel closest to the one typed.</summary>
         public static double FloorY(MezzanineRack rack, MezzanineGrid grid, int floor) => grid.Nearest(rack.Floors[floor].Height);
+
+        /// <summary>The height of what is walked on at a floor: its cover, over what its larguero carries.</summary>
+        public static double WalkedY(MezzanineRack rack, MezzanineGrid grid, int floor) => FloorY(rack, grid, floor) + grid.BeamRise + DeckThickness;
 
         /// <summary>The levels and the floors of a type, from the ground up, each at its troquel.</summary>
         public static IReadOnlyList<MezzanineStackRow> StackOf(MezzanineRack rack, MezzanineGrid grid, MezzanineFrontType type)
@@ -237,7 +251,8 @@ namespace RackCad.Application.Systems.Mezzanine
         /// Whether the post of a face rises as railing (in a line of posts, its only one, asked at <see cref="MezzanineFace.Up"/>). At an end of the
         /// line the whole cabecera rises, where the line says so; on the long faces, the post of the face with no floor in front of the last floor, on
         /// either of its fronts. Only where someone walks: at a front with the last floor, inside it or at one of its sides. The floor inside the rack at the
-        /// other side of a separator goes on from this one, so nothing rises between them.
+        /// other side of a separator goes on from this one, so nothing rises between them. A post that carries rails over the last floor rises too
+        /// (<see cref="MezzanineRails"/>).
         /// </summary>
         public static bool HasRailing(MezzanineRack rack, int line, int post, MezzanineFace face)
         {
@@ -247,6 +262,7 @@ namespace RackCad.Application.Systems.Mezzanine
             if (isPost && face == MezzanineFace.Down) return false;
             var top = rack.FloorCount - 1;
             if (rack.Railing.Ends && ((one.RailLeft && !Has(rack, line, post - 1) && IsWalked(post)) || (one.RailRight && !Has(rack, line, post) && IsWalked(post - 1)))) return true;
+            if (MezzanineRails.NeedsPost(rack, line, post, face)) return true;
             if (!rack.Railing.LongFaces) return false;
 
             for (var cell = post - 1; cell <= post; cell++)
@@ -305,6 +321,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 if (rack.Aisles[aisle].Width <= 0.0)
                     errors.Add((rack.Aisles[aisle].Use == MezzanineAisleUse.Separator ? "Al separador entre " : "Al pasillo entre ") + rack.Lines[aisle - 1].Name + " y " + rack.Lines[aisle].Name + " le falta su ancho.");
             if (!rack.Lines.Any(line => line.Cells.Any(cell => cell != null))) errors.Add("Ninguna línea tiene frentes.");
+            if (errors.Count == 0) errors.AddRange(MezzanineRails.ErrorsOf(rack, grid)); // over floors and cabeceras that are right
             return errors;
         }
 
@@ -360,6 +377,9 @@ namespace RackCad.Application.Systems.Mezzanine
         public static IReadOnlyList<(int First, int Last)> RunsOf(MezzanineRack rack, int line) =>
             RunsOf(Enumerable.Range(0, rack.CellCount).Where(cell => Has(rack, line, cell)));
 
+        /// <summary>Whether an access is at the left or the right of the mezzanine: beside a line, or at the end of an aisle.</summary>
+        public static bool IsAtSide(MezzanineAccess access) => access.Side == MezzanineSide.Left || access.Side == MezzanineSide.Right;
+
         /// <summary>Whether the mezzanine is whole and can be read, whatever its measures say: what a saved one must be.</summary>
         public static bool IsWhole(MezzanineRack rack) => rack != null && StructureProblem(rack) == null;
 
@@ -414,9 +434,11 @@ namespace RackCad.Application.Systems.Mezzanine
             if (rack.Overrides.Any(one => one == null || one.Cell < 0 || one.Cell >= cells || one.Floor < 0 || one.Floor >= floors || rack.Lines.All(line => line.Id != one.LineId)))
                 return "Un larguero elegido a mano no tiene su lugar.";
             if (rack.Accesses.Any(one => one == null || one.At < 0 || one.To < 1 || one.To > floors || one.From < 0 || one.From >= one.To || !Positive(one.Width)
-                || one.At >= (one.Side == MezzanineSide.Left || one.Side == MezzanineSide.Right ? rack.Lines.Count : cells)))
+                || (one.InAisle ? !IsAtSide(one) || one.At < 1 || one.At >= rack.Lines.Count : one.At >= (IsAtSide(one) ? rack.Lines.Count : cells))))
                 return "Una escalera o puerta no tiene su lugar.";
             if (rack.Railing == null || !NotNegative(rack.Railing.Rise)) return "Falta el barandal.";
+            if (rack.Railing.Rails < 1 || rack.Railing.Rails > MezzanineRails.MaxRails || !Positive(rack.Railing.Top) || !Positive(rack.Railing.BeamPeralte) || rack.Railing.Beam == MezzanineBeam.None)
+                return "Al barandal le falta una medida.";
             if (rack.Grating == null || !NotNegative(rack.Grating.Front) || rack.Grating.PerLevel < 0 || rack.SeparatorsPerFrame < 0) return "Falta la parrilla o el número de separadores.";
             return null;
         }

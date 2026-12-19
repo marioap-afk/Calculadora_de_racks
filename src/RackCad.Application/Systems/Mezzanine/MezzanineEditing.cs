@@ -38,7 +38,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 Aisles = rack.Aisles.Select(aisle => aisle with { Floors = Resized(aisle.Floors) }).ToArray(),
                 Overrides = rack.Overrides.Where(one => one.Cell < cells)
                     .Concat(Enumerable.Range(old, Math.Max(0, cells - old)).SelectMany(cell => rack.Overrides.Where(one => one.Cell == old - 1).Select(one => one with { Cell = cell }))).ToArray(),
-                Accesses = rack.Accesses.Select(one => IsAcross(one.Side) ? one : one with { At = Math.Min(one.At, cells - 1) }).ToArray(),
+                Accesses = rack.Accesses.Select(one => MezzanineRules.IsAtSide(one) ? one : one with { At = Math.Min(one.At, cells - 1) }).ToArray(),
             };
         }
 
@@ -112,23 +112,28 @@ namespace RackCad.Application.Systems.Mezzanine
         public static MezzanineRack RemoveLine(MezzanineRack rack, int line)
         {
             if (rack.Lines.Count < 2) return rack;
+            var (aisle, last) = (Math.Max(1, line), rack.Lines.Count - 2);
+            MezzanineAccess Moved(MezzanineAccess one) => !MezzanineRules.IsAtSide(one) ? one
+                : !one.InAisle ? one with { At = Math.Min(one.At > line ? one.At - 1 : one.At, last) }
+                : last == 0 ? one with { At = 0, InAisle = false } // a single line has no aisles
+                : one with { At = Math.Min(one.At > aisle ? one.At - 1 : one.At, last) };
             return rack with
             {
                 Lines = rack.Lines.Where((_, at) => at != line).ToArray(),
-                Aisles = rack.Aisles.Where((_, at) => at != Math.Max(1, line)).ToArray(),
+                Aisles = rack.Aisles.Where((_, at) => at != aisle).ToArray(),
                 Overrides = rack.Overrides.Where(one => one.LineId != rack.Lines[line].Id).ToArray(),
-                Accesses = rack.Accesses.Select(one => !IsAcross(one.Side) ? one : one with { At = Math.Min(one.At > line ? one.At - 1 : one.At, rack.Lines.Count - 2) }).ToArray(),
+                Accesses = rack.Accesses.Select(Moved).ToArray(),
             };
         }
 
-        /// <summary>A line before the one that was before it, with the stairs and gates beside each one; the aisles stay.</summary>
+        /// <summary>A line before the one that was before it, with the stairs and gates beside each one; the aisles stay, with theirs.</summary>
         public static MezzanineRack MoveLineUp(MezzanineRack rack, int line)
         {
             if (line <= 0) return rack;
             var lines = rack.Lines.ToArray();
             (lines[line - 1], lines[line]) = (lines[line], lines[line - 1]);
             int Moved(int at) => at == line ? line - 1 : at == line - 1 ? line : at;
-            return rack with { Lines = lines, Accesses = rack.Accesses.Select(one => IsAcross(one.Side) ? one with { At = Moved(one.At) } : one).ToArray() };
+            return rack with { Lines = lines, Accesses = rack.Accesses.Select(one => MezzanineRules.IsAtSide(one) && !one.InAisle ? one with { At = Moved(one.At) } : one).ToArray() };
         }
 
         // ------------------------------------------------------------------ the fronts of the matrix
@@ -354,28 +359,33 @@ namespace RackCad.Application.Systems.Mezzanine
 
         // ------------------------------------------------------------------ stairs and gates
 
+        /// <summary>A stair or a gate from the ground to Floor 1 at the left end of the first aisle, or beside the first line where there are none.</summary>
         public static MezzanineRack AddAccess(MezzanineRack rack, MezzanineAccessKind kind)
         {
             var stair = kind == MezzanineAccessKind.Stair;
+            var aisle = Enumerable.Range(1, rack.Lines.Count - 1).FirstOrDefault(at => rack.Aisles[at].Use == MezzanineAisleUse.Aisle);
             var name = stair ? "Escalera " : "Puerta de tarima ";
             var number = Enumerable.Range(1, rack.Accesses.Count + 1).First(at => rack.Accesses.All(one => !Same(one.Name, name + at.ToString(CultureInfo.InvariantCulture))));
             return rack with
             {
                 Accesses = rack.Accesses.Append(new MezzanineAccess(NewId("e", rack.Accesses.Select(one => one.Id)), kind,
-                    name + number.ToString(CultureInfo.InvariantCulture), MezzanineSide.Left, 0, 0, 1, stair ? 40 : 60)).ToArray(),
+                    name + number.ToString(CultureInfo.InvariantCulture), MezzanineSide.Left, aisle, 0, 1, stair ? 40 : 60) { InAisle = aisle > 0 }).ToArray(),
             };
         }
 
         public static MezzanineRack RemoveAccess(MezzanineRack rack, string id) => rack with { Accesses = rack.Accesses.Where(one => one.Id != id).ToArray() };
 
-        /// <summary>Changes an access; another side starts at its first line or cell, and the floor it leaves from is always under the one it arrives at.</summary>
+        /// <summary>
+        /// Changes an access; from the left or the right to the top or the bottom, or back, it starts at the first line or cell, and the floor it leaves from is
+        /// always under the one it arrives at.
+        /// </summary>
         public static MezzanineRack WithAccess(MezzanineRack rack, string id, Func<MezzanineAccess, MezzanineAccess> change) => rack with
         {
             Accesses = rack.Accesses.Select(old =>
             {
                 if (old.Id != id) return old;
                 var one = change(old);
-                if (one.Side != old.Side) one = one with { At = 0 };
+                if (MezzanineRules.IsAtSide(one) != MezzanineRules.IsAtSide(old)) one = one with { At = 0, InAisle = false };
                 if (one.From != old.From && one.To <= one.From) one = one with { To = one.From + 1 };
                 return Placed(one);
             }).ToArray(),
@@ -388,8 +398,6 @@ namespace RackCad.Application.Systems.Mezzanine
         }
 
         // ------------------------------------------------------------------ helpers
-
-        private static bool IsAcross(MezzanineSide side) => side == MezzanineSide.Left || side == MezzanineSide.Right;
 
         private static string EmptyCellOf(MezzanineRack rack, MezzanineLineKind kind) => kind == MezzanineLineKind.Posts ? MezzanineRack.PostCell : rack.Types[0].Id;
 

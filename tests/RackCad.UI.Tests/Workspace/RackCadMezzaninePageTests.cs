@@ -227,7 +227,8 @@ namespace RackCad.UI.Tests
             Assert.Equal((false, MezzaninePageViewModel.NotInsertedText), (page.CanUpdate, page.UpdateTip));
             Assert.Equal(new[] { "Mezzanine", "Matriz", "Frentes y niveles", "Pisos y pasillos", "Postes y cabeceras", "Extremos y accesos", "BOM" }, page.Tabs.Buttons.Select(tab => tab.Text).ToArray());
             Assert.Equal(new[] { "Planta general", "Planta del Piso 1", "Planta del Piso 2", "Planta del Piso 3", "Corte por la celda 1" },
-                page.ViewGroups[0].Views.Where(view => view.IsChecked).Select(view => view.Text).ToArray());
+                page.ViewGroups.SelectMany(group => group.Views).Where(view => view.IsChecked).Select(view => view.Text).ToArray());
+            Assert.Equal(new[] { "Plantas", "Cortes", "Línea P1", "Línea A" }, page.ViewGroups.Take(4).Select(group => group.Title).ToArray());
             Assert.NotNull(page.BuildPreview());
         }
 
@@ -319,10 +320,59 @@ namespace RackCad.UI.Tests
             Assert.Equal((false, 360), (page.Rack.Frames[0].AutoHeight, page.Rack.Frames[0].Height));
 
             page.Tab = MezzanineTab.Ends;
-            Box(page, "Altura del barandal").Text = "48";
+            Box(page, "Cuánto suben los postes").Text = "72";
             Check(page, "Extremo izquierdo de la línea A").IsChecked = false;
+            Check(page, "Extremo derecho del pasillo entre B y C").IsChecked = false;
             Press(page, "Agregar escalera");
-            Assert.Equal((48, false, 3), (page.Rack.Railing.Rise, page.Rack.Lines[1].RailLeft, page.Rack.Accesses.Count));
+            Assert.Equal((72, false, (true, false), 3), (page.Rack.Railing.Rise, page.Rack.Lines[1].RailLeft, (page.Rack.Aisles[3].RailLeft, page.Rack.Aisles[3].RailRight), page.Rack.Accesses.Count));
+        }
+
+        [Fact]
+        public void TheRailingSaysHowManyHowHighAndOfWhat()
+        {
+            var page = new Rig().Page;
+            page.Tab = MezzanineTab.Ends;
+            string[] Row(string name) => page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).Single(row => row.Cells[0] is MezzanineText text && text.Text == name).Cells.Skip(1).Cast<MezzanineText>().Select(cell => cell.Text).ToArray();
+            Assert.Equal(new[] { "4.2 in", "26.2 in", "48.2 in" }, Row("Separadores"));
+            Assert.Equal(new[] { "6.5 in", "28.5 in", "48.5 in" }, Row("Largueros"));
+
+            Choose(List(page, "Separador del barandal"), "Estructural");
+            Assert.Equal(new[] { "6.1 in", "28.1 in", "48.1 in" }, Row("Separadores"));
+            Box(page, "Cuántos van en el barandal").Text = "4";
+            Box(page, "Altura del barandal").Text = "60";
+            Assert.Equal(4, Row("Separadores").Length);
+            Assert.Equal("60.1 in", Row("Separadores")[3]);
+            Assert.False(page.IsValid); // the posts of the last floor are short for it, and the page says how much
+            Box(page, "Cuánto suben los postes").Text = "72";
+            Assert.True(page.IsValid);
+            Choose(List(page, "Larguero del barandal"), "Tubo 1.9\"");
+            Assert.False(List(page, "Peralte del larguero del barandal").IsEnabled); // the tube has one
+            Assert.Equal((4, 60, MezzanineSeparator.Structural, MezzanineBeam.Tube), (page.Rack.Railing.Rails, page.Rack.Railing.Top, page.Rack.Railing.Separator, page.Rack.Railing.Beam));
+            Assert.DoesNotContain("Ninguno", List(page, "Larguero del barandal").Options.Select(option => option.Label));
+
+            // With posts only there is nothing to say of the rails, nor of the ends of the aisles.
+            Choose(List(page, "Tipo de barandal"), "Solo los postes");
+            Assert.Equal(MezzanineRailingKind.Posts, page.Rack.Railing.Kind);
+            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Cuántos van en el barandal" || cell.Name == "Extremo izquierdo del pasillo entre A y B");
+            page.Undo();
+            Assert.Equal(4, page.Rack.Railing.Rails);
+            Assert.Contains(Cells(page), cell => cell.Name == "Extremo izquierdo del pasillo entre A y B");
+        }
+
+        [Fact]
+        public void AStairIsAtTheEndOfAnAisleOrBesideALine()
+        {
+            var page = new Rig().Page;
+            page.Tab = MezzanineTab.Ends;
+            var place = List(page, "Junto a de Escalera 1");
+            Assert.Equal("Pasillo entre A y B", place.Selected?.Label);
+            Choose(place, "Línea C");
+            Assert.Equal((3, false), (page.Rack.Accesses[0].At, page.Rack.Accesses[0].InAisle));
+            Choose(List(page, "Junto a de Escalera 1"), "Pasillo entre D y E");
+            Assert.Equal((5, true), (page.Rack.Accesses[0].At, page.Rack.Accesses[0].InAisle));
+            Choose(List(page, "Lado de Escalera 1"), "Arriba");
+            Assert.Equal("Celda 1", List(page, "Junto a de Escalera 1").Selected?.Label);
+            Assert.True(page.IsValid);
         }
 
         [Fact]
@@ -552,7 +602,7 @@ namespace RackCad.UI.Tests
             // While a write waits, its answer is about the mezzanine of the page: another one does not take its place.
             rig.Page.Reset();
             rig.Page.IsViewsOpen = true;
-            rig.Page.ViewGroups[0].Views[0].IsChecked = true;
+            rig.Page.ViewGroups[0].Views[0].IsChecked = true; // the general plan
             rig.Page.Insert();
             Assert.Equal((true, false), (rig.Page.IsWaiting, rig.Page.CanUndo));
             rig.Page.Undo();
@@ -636,10 +686,46 @@ namespace RackCad.UI.Tests
             var page = new Rig().Page;
             MezzanineViewKey Cut(int cell) => new(MezzanineViewKind.Section, cell);
             Choose((MezzanineList)PreviewFields(page, () => Press(page.PreviewBar, "Dibujo: Corte")).Single(cell => cell.Name == "Celda del corte"), "Por la celda 4");
-            page.ViewGroups[0].Views.Single(view => view.Key == Cut(4)).IsChecked = true;
+            Assert.Equal("Cortes", page.ViewGroups[1].Title);
+            page.ViewGroups[1].Views.Single(view => view.Key == Cut(4)).IsChecked = true;
             Choose((MezzanineList)page.PreviewBar.Fields.Single(cell => cell.Name == "Celda del corte"), "Por la celda 7");
-            Assert.Equal(new[] { 1, 4, 7 }, page.ViewGroups[0].Views.Where(view => view.Key.Kind == MezzanineViewKind.Section).Select(view => view.Key.Number));
+            Assert.Equal(new[] { 1, 4, 7 }, page.ViewGroups[1].Views.Select(view => view.Key.Number));
             Assert.Equal(new[] { 1, 4 }, page.ChosenViews.Where(key => key.Kind == MezzanineViewKind.Section).Select(key => key.Number));
+        }
+
+        [Fact]
+        public void ManyViewsAreMarkedAtOnce()
+        {
+            var page = new Rig().Page;
+            void Mark(string name) => page.ViewMarks.Buttons.Single(button => button.Text == name).Press();
+            int[] Cuts() => page.ChosenViews.Where(key => key.Kind == MezzanineViewKind.Section).Select(key => key.Number).ToArray();
+            int Count(params MezzanineViewKind[] kinds) => page.ChosenViews.Count(key => kinds.Contains(key.Kind));
+
+            Mark("Todos los cortes");
+            Assert.Equal(Enumerable.Range(1, 12), Cuts());
+            Assert.Equal(4, Count(MezzanineViewKind.Plan)); // the others keep their marks
+
+            // Of the equal ones, the first, which says the ones it stands for.
+            Mark("Solo los cortes distintos");
+            Assert.Equal(new[] { 1, 2, 3, 4, 5, 6, 12 }, Cuts());
+            Assert.Equal(new[] { "Corte por la celda 3", "Corte por la celda 4 (igual en la 7 a 9, 11)" }, page.ViewGroups[1].Views.Skip(2).Take(2).Select(view => view.Text).ToArray());
+            page.ViewGroups[1].Views[0].IsChecked = false;
+            Assert.Equal(6, Cuts().Length);
+
+            Mark("Todas las frontales");
+            Assert.Equal(1 + 2 * 5, Count(MezzanineViewKind.FrontUp, MezzanineViewKind.FrontDown)); // a line of posts has one
+            Mark("Todas las laterales");
+            Assert.Equal(5, Count(MezzanineViewKind.Lateral));
+            Assert.Equal((6, 4), (Cuts().Length, Count(MezzanineViewKind.Plan)));
+
+            // With another change in the mezzanine the equal ones may be others: the marks stay, and nothing is said of them.
+            page.Change(rack => MezzanineEditing.WithAisleFloor(rack, new[] { (3, 7) }, 1, false));
+            Assert.Equal(6, Cuts().Length);
+            Assert.DoesNotContain(page.ViewGroups[1].Views, view => view.Text.Contains("igual"));
+
+            Mark("Ninguna");
+            Assert.Empty(page.ChosenViews);
+            Assert.False(page.CanInsert);
         }
 
         private static void Press(MezzanineFields bar, string name) => bar.Fields.OfType<MezzanineButtons>().SelectMany(buttons => buttons.Buttons).Single(button => button.Name == name).Press();
@@ -700,6 +786,34 @@ namespace RackCad.UI.Tests
             Choose(List(page, "Niveles tomados de"), "Definidos aquí");
             Assert.Null(page.Rack.Types[0].Source);
             Assert.Equal(16.0, page.Rack.Types[0].Sections[0].Single().Separation);
+        }
+
+        // The fronts of a Selectivo that are equal are one row of the list, also for a type linked to one that is not the first.
+        [Fact]
+        public void TheEqualFrontsOfASelectivoAreOneRow()
+        {
+            var rig = new Rig();
+            var page = rig.Page;
+            page.Tab = MezzanineTab.Fronts;
+            var grid = MezzanineGrid.Of(page.Rack, LoadedCatalog.Value);
+            MezzanineLevelSet Set(string name, double first, params int[] fronts) => new(new MezzanineLevelSource(MezzanineSourceKind.Selective, "S1", fronts[0], name),
+                new[] { new MezzanineSourceLevel(grid.Base + first, MezzanineBeam.Step, 4, MezzanineSurface.None) }) { Fronts = fronts };
+            void Read(params MezzanineLevelSet[] sets)
+            {
+                Press(page, "Leer los niveles del dibujo");
+                rig.Door.Read(new MezzanineDesignRead(rig.Door.Reads.Last().RequestId, null, false, null, null, null, sets));
+            }
+
+            page.Change(rack => MezzanineEditing.WithSource(rack, grid, "m1", Set("Selectivo «Uno», frente 3", 10, 3)));
+            Read(Set("Selectivo «Uno», frentes 1 a 3", 10, 1, 2, 3), Set("Selectivo «Uno», frente 4", 20, 4));
+            Assert.Equal(new[] { "Definidos aquí", "Selectivo «Uno», frentes 1 a 3", "Selectivo «Uno», frente 4" }, List(page, "Niveles tomados de").Options.Select(option => option.Label).ToArray());
+            Assert.Equal("Selectivo «Uno», frentes 1 a 3", List(page, "Niveles tomados de").Selected?.Label);
+            Assert.Equal((3, 10.0), (page.Rack.Types[0].Source.Front, page.Rack.Types[0].Sections[0].Single().Separation));
+
+            // The day front 3 is not like the others, the type goes on with front 3.
+            Read(Set("Selectivo «Uno», frentes 1 a 2", 10, 1, 2), Set("Selectivo «Uno», frentes 3 a 4", 20, 3, 4));
+            Assert.Equal((3, 20.0), (page.Rack.Types[0].Source.Front, page.Rack.Types[0].Sections[0].Single().Separation));
+            Assert.Equal("Selectivo «Uno», frentes 3 a 4", List(page, "Niveles tomados de").Selected?.Label);
         }
 
         [Fact]

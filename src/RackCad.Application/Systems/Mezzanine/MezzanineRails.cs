@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Domain.Systems.Mezzanine;
+
+namespace RackCad.Application.Systems.Mezzanine
+{
+    /// <summary>
+    /// I-78 (Lote 5, ADR-0077): the rails of the railing, the only place that says where they go and how high. They close every floor where someone could fall:
+    /// separators from post to post across the end of an aisle, and largueros along a line, at a face with floor on one side and nothing on the other.
+    /// Lines, aisles, cells, posts and floors are counted from 0.
+    /// </summary>
+    public static class MezzanineRails
+    {
+        public const int MaxRails = 12;
+
+        // How far under and over the hole it hangs from each piece reaches (inches), measured on the blocks of the library. A larguero reaches down with its
+        // mensula; its upper edge is what it carries (MezzanineGrid.BeamRise).
+        private const double BeamBelow = 1.0625;
+
+        private static (double Below, double Above) ReachOf(MezzanineSeparator separator) => separator == MezzanineSeparator.Structural ? (1.0, 5.0) : (0.6875, 3.0835);
+
+        // ------------------------------------------------------------------ where
+
+        /// <summary>
+        /// The posts where the end of an aisle is closed at a floor: the ones where its floor starts or ends and both lines have a post. The marks of the aisle rule
+        /// its first and its last one; a hole in the middle is always closed. A stair or a gate at an end leaves it open.
+        /// </summary>
+        public static IReadOnlyList<int> AislePosts(MezzanineRack rack, int aisle, int floor)
+        {
+            if (!Has(rack) || !rack.Railing.Ends || aisle < 1 || aisle >= rack.Lines.Count) return Array.Empty<int>();
+            var runs = MezzanineRules.RunsOf(Enumerable.Range(0, rack.CellCount).Where(cell => MezzanineRules.HasFloor(rack, aisle, cell, floor)));
+            var posts = new List<int>();
+            for (var run = 0; run < runs.Count; run++)
+            {
+                if (run > 0 || (rack.Aisles[aisle].RailLeft && !IsOpen(MezzanineSide.Left))) posts.Add(runs[run].First);
+                if (run < runs.Count - 1 || (rack.Aisles[aisle].RailRight && !IsOpen(MezzanineSide.Right))) posts.Add(runs[run].Last + 1);
+            }
+
+            return posts.Where(post => MezzanineRules.HasPost(rack, aisle - 1, post) && MezzanineRules.HasPost(rack, aisle, post)).ToList();
+
+            bool IsOpen(MezzanineSide side) => rack.Accesses.Any(access => access.InAisle && access.Side == side && access.At == aisle && Reaches(access, floor));
+        }
+
+        /// <summary>
+        /// Whether the face of a front has rails at a floor: someone walks at one of its sides and at the other there is nothing to walk on nor to stop at. Load levels
+        /// over the floor close it, and so do the ones of the rack at the other side of a separator. In a line of posts, its only face is
+        /// <see cref="MezzanineFace.Up"/>. A stair or a gate over or under the cell leaves the face it gives to open.
+        /// </summary>
+        public static bool IsAlong(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face)
+        {
+            if (!Has(rack) || !rack.Railing.LongFaces || floor < 0 || floor >= rack.FloorCount || !MezzanineRules.Has(rack, line, cell)) return false;
+            var isPosts = rack.Lines[line].Kind == MezzanineLineKind.Posts;
+            if (isPosts && face == MezzanineFace.Down) return false;
+            var one = isPosts || face == MezzanineFace.Up ? Beyond(rack, line, line - 1, cell, floor) : Beyond(rack, line + 1, line + 1, cell, floor);
+            var other = isPosts ? Beyond(rack, line + 1, line + 1, cell, floor) : Inside(rack, line, cell, floor);
+            return ((one == Side.Walked && other == Side.Nothing) || (one == Side.Nothing && other == Side.Walked)) && !rack.Accesses.Any(Opens);
+
+            bool Opens(MezzanineAccess access)
+            {
+                if (access.At != cell || !Reaches(access, floor) || (access.Side != MezzanineSide.Top && access.Side != MezzanineSide.Bottom)) return false;
+                var lines = Enumerable.Range(0, rack.Lines.Count).Where(at => MezzanineRules.Has(rack, at, cell));
+                return access.Side == MezzanineSide.Top ? lines.First() == line && face == MezzanineFace.Up : lines.Last() == line && (isPosts || face == MezzanineFace.Down);
+            }
+        }
+
+        /// <summary>Whether the post of a face carries rails over the last floor, so it has to rise. In a line of posts, its only one is asked at <see cref="MezzanineFace.Up"/>.</summary>
+        internal static bool NeedsPost(MezzanineRack rack, int line, int post, MezzanineFace face)
+        {
+            if (!Has(rack)) return false;
+            var top = rack.FloorCount - 1;
+            return HoldsAlong(rack, line, post, top, face) || HoldsAcross(rack, line, post, top, face);
+        }
+
+        private static bool HoldsAlong(MezzanineRack rack, int line, int post, int floor, MezzanineFace face) => IsAlong(rack, line, post - 1, floor, face) || IsAlong(rack, line, post, floor, face);
+
+        private static bool HoldsAcross(MezzanineRack rack, int line, int post, int floor, MezzanineFace face)
+        {
+            var isPosts = rack.Lines[line].Kind == MezzanineLineKind.Posts;
+            return ((isPosts || face == MezzanineFace.Up) && AislePosts(rack, line, floor).Contains(post))
+                || ((isPosts || face == MezzanineFace.Down) && AislePosts(rack, line + 1, floor).Contains(post));
+        }
+
+        private static bool Has(MezzanineRack rack) => rack.Railing.Kind == MezzanineRailingKind.Rails && rack.Railing.Rails > 0;
+
+        private static bool Reaches(MezzanineAccess access, int floor) => access.To == floor + 1 || (access.Kind == MezzanineAccessKind.Stair && access.From == floor + 1);
+
+        private enum Side
+        {
+            Nothing,
+            Walked,
+            Closed,
+        }
+
+        // Inside a front of a rack; where the line has none, nothing.
+        private static Side Inside(MezzanineRack rack, int line, int cell, int floor)
+        {
+            var type = MezzanineRules.TypeAt(rack, line, cell);
+            return type == null ? Side.Nothing : MezzanineRules.HasInside(type, floor) ? Side.Walked : type.Sections[floor + 1].Count > 0 ? Side.Closed : Side.Nothing;
+        }
+
+        // At the other side of a face: the floor of the aisle, or what the rack across a separator has.
+        private static Side Beyond(MezzanineRack rack, int aisle, int next, int cell, int floor) => MezzanineRules.HasFloor(rack, aisle, cell, floor) ? Side.Walked
+            : !MezzanineRules.IsEdge(rack, aisle) && rack.Aisles[aisle].Use == MezzanineAisleUse.Separator ? Inside(rack, next, cell, floor) : Side.Nothing;
+
+        // ------------------------------------------------------------------ how high
+
+        /// <summary>The holes of the separators over a floor, from the lowest up.</summary>
+        public static IReadOnlyList<double> SeparatorYs(MezzanineRack rack, MezzanineGrid grid, int floor)
+        {
+            var (below, above) = ReachOf(rack.Railing.Separator);
+            return Levels(rack, MezzanineRules.WalkedY(rack, grid, floor), grid.SeparatorBase, grid.Pitch, below, above);
+        }
+
+        /// <summary>The holes of the rail largueros over a floor, from the lowest up.</summary>
+        public static IReadOnlyList<double> BeamYs(MezzanineRack rack, MezzanineGrid grid, int floor) =>
+            Levels(rack, MezzanineRules.WalkedY(rack, grid, floor), grid.Base, grid.Pitch, BeamBelow, grid.BeamRise);
+
+        /// <summary>How far over the floor the upper edge of each rail is, from the lowest up: the separators, and the largueros. It is the same on every floor.</summary>
+        public static (IReadOnlyList<double> Separators, IReadOnlyList<double> Beams) EdgesOf(MezzanineRack rack, MezzanineGrid grid)
+        {
+            var floor = MezzanineRules.WalkedY(rack, grid, 0);
+            return (SeparatorYs(rack, grid, 0).Select(y => y + ReachOf(rack.Railing.Separator).Above - floor).ToList(), BeamYs(rack, grid, 0).Select(y => y + grid.BeamRise - floor).ToList());
+        }
+
+        // The lowest hole whose piece clears the floor, the one whose upper edge is closest to the top asked, and the ones closest to an even split between them.
+        private static IReadOnlyList<double> Levels(MezzanineRack rack, double walked, double first, double pitch, double below, double above)
+        {
+            var count = rack.Railing.Rails;
+            var lowest = first + Math.Max(0.0, Math.Ceiling((walked + below - first) / pitch - 1e-9)) * pitch;
+            double Closest(double y) => first + Math.Round((y - first) / pitch, MidpointRounding.AwayFromZero) * pitch;
+            var highest = Math.Max(lowest, Closest(walked + rack.Railing.Top - above));
+            return count == 1 ? new[] { highest } : Enumerable.Range(0, count).Select(rail => Closest(lowest + (highest - lowest) * rail / (count - 1))).ToList();
+        }
+
+        // ------------------------------------------------------------------ what is wrong
+
+        /// <summary>What keeps the rails from being drawn: they do not fit one over another, they reach the next floor, or the posts of the last one are too short.</summary>
+        internal static IEnumerable<string> ErrorsOf(MezzanineRack rack, MezzanineGrid grid)
+        {
+            if (!Has(rack)) yield break;
+            var (below, above) = ReachOf(rack.Railing.Separator);
+            var automatic = MezzanineRules.AutomaticHeight(rack, grid);
+            var top = rack.FloorCount - 1;
+            foreach (var (name, height, reach, ys, floors) in new (string, double, double, Func<int, IReadOnlyList<double>>, IReadOnlyList<int>)[]
+                     {
+                         ("separadores", below + above, above, floor => SeparatorYs(rack, grid, floor), Floors(floor => Enumerable.Range(1, rack.Lines.Count).Any(aisle => AislePosts(rack, aisle, floor).Count > 0))),
+                         ("largueros", BeamBelow + grid.BeamRise, grid.BeamRise, floor => BeamYs(rack, grid, floor), Floors(floor => AlongAt(rack, floor).Any())),
+                     })
+            {
+                if (floors.Count == 0) continue;
+                var first = ys(floors[0]);
+                if (first.Zip(first.Skip(1), (one, next) => next - one).Any(apart => apart < height - 1e-6))
+                {
+                    yield return "Barandal: no caben " + rack.Railing.Rails + " " + name + " hasta " + MezzanineNumbers.Plain(rack.Railing.Top) + " in del piso. Pon menos o súbelo.";
+                    continue;
+                }
+
+                foreach (var floor in floors.Where(floor => floor < top))
+                    if (ys(floor).Last() + reach > MezzanineRules.FloorY(rack, grid, floor + 1) + grid.BeamRise - rack.Floors[floor + 1].BeamPeralte)
+                        yield return "Barandal del Piso " + (floor + 1) + ": los " + name + " llegan hasta el larguero del Piso " + (floor + 2) + ". Baja la altura del barandal.";
+            }
+
+            // Over the last floor the rails hang from what the posts rise.
+            var needed = 0.0;
+            for (var line = 0; line < rack.Lines.Count; line++)
+                for (var post = 0; post <= rack.CellCount; post++)
+                    foreach (var face in MezzanineRules.FacesOf(rack.Lines[line].Kind))
+                    {
+                        if (!MezzanineRules.HasPost(rack, line, post)) continue;
+                        var highest = Math.Max(HoldsAlong(rack, line, post, top, face) ? BeamYs(rack, grid, top).Last() + grid.BeamRise : 0.0,
+                            HoldsAcross(rack, line, post, top, face) ? SeparatorYs(rack, grid, top).Last() + above : 0.0);
+                        needed = Math.Max(needed, highest - MezzanineRules.HeightOf(MezzanineRules.FrameAt(rack, line, post), automatic));
+                    }
+
+            if (needed > rack.Railing.Rise + 1e-6)
+                yield return "Barandal: en el último piso los postes deben subir al menos " + MezzanineNumbers.Plain(Math.Ceiling(needed)) + " in sobre la cabecera para llevar el barandal de " + MezzanineNumbers.Plain(rack.Railing.Top) + " in.";
+
+            IReadOnlyList<int> Floors(Func<int, bool> has) => Enumerable.Range(0, rack.FloorCount).Where(has).ToList();
+        }
+
+        /// <summary>Every front and face with rails at a floor.</summary>
+        internal static IEnumerable<(int Line, int Cell, MezzanineFace Face)> AlongAt(MezzanineRack rack, int floor)
+        {
+            for (var line = 0; line < rack.Lines.Count; line++)
+                foreach (var face in MezzanineRules.FacesOf(rack.Lines[line].Kind))
+                    for (var cell = 0; cell < rack.CellCount; cell++)
+                        if (IsAlong(rack, line, cell, floor, face)) yield return (line, cell, face);
+        }
+    }
+}

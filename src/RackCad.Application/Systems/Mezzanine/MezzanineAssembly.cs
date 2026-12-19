@@ -13,14 +13,15 @@ using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Mezzanine
 {
-    /// <summary>Which largueros of a line a run carries: all of them, only the ones of the load levels, or only the ones of one floor.</summary>
+    /// <summary>Which largueros of a line a run carries: all of them, only the ones of the load levels, only the ones of the floors or of one floor, or only the rails.</summary>
     public static class MezzanineParts
     {
         public static readonly Func<MezzanineStackRow, bool> All = _ => true;
-        public static readonly Func<MezzanineStackRow, bool> Loads = row => !row.IsFloor;
+        public static readonly Func<MezzanineStackRow, bool> Loads = row => !row.IsFloor && !row.IsRail;
         public static readonly Func<MezzanineStackRow, bool> Floors = row => row.IsFloor;
+        public static readonly Func<MezzanineStackRow, bool> Rails = row => row.IsRail;
 
-        public static Func<MezzanineStackRow, bool> LoadsOf(int section) => row => !row.IsFloor && row.Section == section;
+        public static Func<MezzanineStackRow, bool> LoadsOf(int section) => row => !row.IsFloor && !row.IsRail && row.Section == section;
 
         public static Func<MezzanineStackRow, bool> FloorAt(int floor) => row => row.IsFloor && row.Section == floor;
     }
@@ -36,7 +37,7 @@ namespace RackCad.Application.Systems.Mezzanine
     public sealed class MezzanineAssembly
     {
         /// <summary>How thick the cover of a floor is.</summary>
-        public const double DeckThickness = 1.5;
+        public const double DeckThickness = MezzanineRules.DeckThickness;
 
         private readonly Dictionary<(MezzanineFrame Frame, double Depth), RackFrameConfiguration> cabeceras = new();
         private readonly string gratingId;
@@ -81,14 +82,20 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>How high the cabeceras of automatic height are.</summary>
         public double Height { get; }
 
-        /// <summary>Where each post of a line stands along the cells: one more than the cells, the same in every line.</summary>
+        /// <summary>Where the middle of each post of a line stands along the cells: one more than the cells, the same in every line.</summary>
         public IReadOnlyList<double> PostXs { get; }
 
         /// <summary>How far down the upper face of each line is, from the one of the first line.</summary>
         public IReadOnlyList<double> LineYs { get; }
 
-        /// <summary>From the first post to the last one, with its peralte.</summary>
-        public double Length => PostXs[PostXs.Count - 1] + Rack.PostPeralte;
+        /// <summary>The left side of the first post: each one has its middle at its place.</summary>
+        public double Left => -Rack.PostPeralte / 2;
+
+        /// <summary>The right side of the last post.</summary>
+        public double Right => PostXs[PostXs.Count - 1] + Rack.PostPeralte / 2;
+
+        /// <summary>From one side of the mezzanine to the other, with its posts.</summary>
+        public double Length => Right - Left;
 
         /// <summary>From the upper face of the first line to the lower one of the last.</summary>
         public double Width { get; }
@@ -104,7 +111,7 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>How far a stair rises: from what is walked on at the floor it starts at (0 is the ground) to what is walked on at the one it arrives at.</summary>
         public double RiseOf(MezzanineAccess access)
         {
-            double Walked(int floor) => floor == 0 ? 0.0 : SurfaceOver(FloorY(floor - 1)) + DeckThickness;
+            double Walked(int floor) => floor == 0 ? 0.0 : MezzanineRules.WalkedY(Rack, Grid, floor - 1);
             return Walked(access.To) - Walked(access.From);
         }
 
@@ -180,15 +187,26 @@ namespace RackCad.Application.Systems.Mezzanine
             return system;
         }
 
+        // The rails of a front along its line, each at the face it closes.
+        private IEnumerable<(MezzanineStackRow Row, MezzanineFace Face)> RailsOf(int line, int cell)
+        {
+            for (var floor = 0; floor < Rack.FloorCount; floor++)
+                foreach (var face in MezzanineRules.FacesOf(Rack.Lines[line].Kind))
+                    if (MezzanineRails.IsAlong(Rack, line, cell, floor, face))
+                        foreach (var y in MezzanineRails.BeamYs(Rack, Grid, floor))
+                            yield return (new MezzanineStackRow(false, floor, -1, y, 0.0, true) { IsRail = true }, face);
+        }
+
         private SelectiveBay BayOf(int line, int cell, Func<MezzanineStackRow, bool> keep, int front, ICollection<SelectiveGridCell> off, ref bool gratings)
         {
             var single = Rack.Lines[line].Kind == MezzanineLineKind.Posts;
             var type = MezzanineRules.TypeAt(Rack, line, cell);
             var bay = new SelectiveBay { Height = Height, BeamLength = LengthOf(cell) };
-            foreach (var row in MezzanineRules.StackOf(Rack, Grid, type))
+            foreach (var (row, face) in MezzanineRules.StackOf(Rack, Grid, type).Select(row => (Row: row, Face: MezzanineFace.Up)).Concat(RailsOf(line, cell)).OrderBy(one => one.Row.Y))
             {
                 if (!keep(row)) continue;
-                if (row.IsFloor)
+                if (row.IsRail) Add(Rack.Railing.Beam, Rack.Railing.BeamPeralte, row.Y, face == MezzanineFace.Up ? SelectiveBeamSides.Front : SelectiveBeamSides.Back, false);
+                else if (row.IsFloor)
                 {
                     var peralte = Rack.Floors[row.Section].BeamPeralte;
                     var up = MezzanineRules.BeamAt(Rack, line, cell, row.Section, MezzanineFace.Up);

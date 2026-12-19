@@ -39,7 +39,13 @@ namespace RackCad.Tests
             rack = MezzanineEditing.WithFloor(rack, 1, floor => floor with { Deck = MezzanineDeck.Grating, BeamPeralte = 5.5 });
             rack = MezzanineEditing.WithFrame(rack, "c2", frame => frame with { AutoHeight = false, Height = 360 });
             rack = MezzanineTestKit.Line(rack, 3, line => line with { RailLeft = false, OtherPosts = new[] { 1, 13 }, Depth = 42 });
-            return rack with { Name = "Mezzanine Norte", Net = true, LastLineId = 9, SeparatorsPerFrame = 4, Grating = new MezzanineGrating(40, 3), Railing = new MezzanineRailing(48, false, true) };
+            rack = MezzanineEditing.WithAisle(rack, 4, aisle => aisle with { RailLeft = false });
+            rack = MezzanineEditing.WithAisle(rack, 5, aisle => aisle with { RailRight = false });
+            return rack with
+            {
+                Name = "Mezzanine Norte", Net = true, LastLineId = 9, SeparatorsPerFrame = 4, Grating = new MezzanineGrating(40, 3),
+                Railing = new MezzanineRailing(72, false, true) { Kind = MezzanineRailingKind.Rails, Rails = 4, Top = 60, Separator = MezzanineSeparator.Structural, Beam = MezzanineBeam.Tube, BeamPeralte = 4 },
+            };
         }
 
         // A record with lists is not equal to another by value: their texts are.
@@ -131,13 +137,33 @@ namespace RackCad.Tests
         [Fact]
         public void ARequiredFieldMissingIsNeverAMezzanineOfZeros()
         {
-            var optional = new[] { "Name", "SchemaVersion", "ExtensionData" };
+            var optional = new[] { "Name", "SchemaVersion", "ExtensionData", "RailingKind" };
             foreach (var property in typeof(MezzanineDocument).GetProperties().Where(property => !optional.Contains(property.Name)))
             {
                 var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
                 Assert.True(json["Mezzanine"]!.AsObject().Remove(property.Name), property.Name);
                 Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
             }
+        }
+
+        // One saved before the railing had rails goes on as it was: posts, the marks of every end, and its stairs beside a line.
+        [Fact]
+        public void AMezzanineSavedBeforeTheRailsIsTheSame()
+        {
+            var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
+            var mezzanine = json["Mezzanine"]!.AsObject();
+            foreach (var field in new[] { "RailingKind", "RailingRails", "RailingTop", "RailingSeparator", "RailingBeam", "RailingBeamPeralte" }) Assert.True(mezzanine.Remove(field), field);
+            foreach (var aisle in mezzanine["Aisles"]!.AsArray()) Assert.True(aisle!.AsObject().Remove("RailLeft") && aisle.AsObject().Remove("RailRight"));
+            Assert.Equal(1, mezzanine["Accesses"]!.AsArray().Count(access => access!.AsObject().Remove("InAisle"))); // only who is in an aisle says it
+
+            var (full, read) = (Full(), MezzanineDesign.Read(json.ToJsonString()).Mezzanine);
+            Assert.Equal(MezzanineRailingKind.Posts, read.Railing.Kind);
+            Assert.Equal(Text(full with
+            {
+                Railing = new MezzanineRailing(full.Railing.Rise, full.Railing.LongFaces, full.Railing.Ends),
+                Aisles = full.Aisles.Select(aisle => aisle with { RailLeft = true, RailRight = true }).ToArray(),
+                Accesses = full.Accesses.Select(access => access with { InAisle = false }).ToArray(),
+            }), Text(read));
         }
 
         [Fact]

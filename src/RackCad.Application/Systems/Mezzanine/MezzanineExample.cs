@@ -68,10 +68,10 @@ namespace RackCad.Application.Systems.Mezzanine
                     Line(6, "E", MezzanineLineKind.Rack, With(second, (0, null), (1, null), (5, "co"))),
                 },
                 Aisles = new[] { Aisle(true), Aisle(false), Aisle(false), Aisle(false), Aisle(false, 0), Aisle(false, 0, 1), Aisle(true) },
-                Railing = new MezzanineRailing(60, true, true),
+                Railing = new MezzanineRailing(60, true, true) { Kind = MezzanineRailingKind.Rails },
                 Accesses = new[]
                 {
-                    new MezzanineAccess("e1", MezzanineAccessKind.Stair, "Escalera 1", MezzanineSide.Left, 2, 0, 1, 40),
+                    new MezzanineAccess("e1", MezzanineAccessKind.Stair, "Escalera 1", MezzanineSide.Left, 2, 0, 1, 40) { InAisle = true },
                     new MezzanineAccess("e2", MezzanineAccessKind.PalletGate, "Puerta de tarima 1", MezzanineSide.Top, 5, 0, 2, 60),
                 },
                 Grating = new MezzanineGrating(42, 2),

@@ -59,6 +59,19 @@ namespace RackCad.Application.Persistence
 
         public bool? RailingEnds { get; set; }
 
+        /// <summary>Absent in a mezzanine saved before its railing had rails: it goes on with its posts only. With it, the fields of the rails are required.</summary>
+        public MezzanineRailingKind? RailingKind { get; set; }
+
+        public int? RailingRails { get; set; }
+
+        public double? RailingTop { get; set; }
+
+        public MezzanineSeparator? RailingSeparator { get; set; }
+
+        public MezzanineBeam? RailingBeam { get; set; }
+
+        public double? RailingBeamPeralte { get; set; }
+
         public List<MezzanineAccessDocument> Accesses { get; set; }
 
         public double? GratingFront { get; set; }
@@ -97,6 +110,12 @@ namespace RackCad.Application.Persistence
                 RailingRise = rack.Railing.Rise,
                 RailingLongFaces = rack.Railing.LongFaces,
                 RailingEnds = rack.Railing.Ends,
+                RailingKind = rack.Railing.Kind,
+                RailingRails = rack.Railing.Rails,
+                RailingTop = rack.Railing.Top,
+                RailingSeparator = rack.Railing.Separator,
+                RailingBeam = rack.Railing.Beam,
+                RailingBeamPeralte = rack.Railing.BeamPeralte,
                 Accesses = rack.Accesses.Select(MezzanineAccessDocument.FromDomain).ToList(),
                 GratingFront = rack.Grating.Front,
                 GratingPerLevel = rack.Grating.PerLevel,
@@ -124,12 +143,22 @@ namespace RackCad.Application.Persistence
             Overrides = Each(Overrides, nameof(Overrides), (one, where) => new MezzanineBeamOverride(one.Line ?? throw Missing(where + nameof(one.Line)),
                 one.Cell ?? throw Missing(where + nameof(one.Cell)), one.Floor ?? throw Missing(where + nameof(one.Floor)),
                 Known(one.Face, where + nameof(one.Face)), Known(one.Beam, where + nameof(one.Beam)))),
-            Railing = new MezzanineRailing(RailingRise ?? throw Missing(nameof(RailingRise)), RailingLongFaces ?? throw Missing(nameof(RailingLongFaces)),
-                RailingEnds ?? throw Missing(nameof(RailingEnds))),
+            Railing = RailingToDomain(new MezzanineRailing(RailingRise ?? throw Missing(nameof(RailingRise)), RailingLongFaces ?? throw Missing(nameof(RailingLongFaces)),
+                RailingEnds ?? throw Missing(nameof(RailingEnds)))),
             Accesses = Each(Accesses, nameof(Accesses), (access, where) => access.ToDomain(where)),
             Grating = new MezzanineGrating(GratingFront ?? throw Missing(nameof(GratingFront)), GratingPerLevel ?? throw Missing(nameof(GratingPerLevel))),
             SeparatorsPerFrame = SeparatorsPerFrame ?? throw Missing(nameof(SeparatorsPerFrame)),
             Net = Net ?? throw Missing(nameof(Net)),
+        };
+
+        private MezzanineRailing RailingToDomain(MezzanineRailing posts) => RailingKind == null ? posts : posts with
+        {
+            Kind = Known(RailingKind, nameof(RailingKind)),
+            Rails = RailingRails ?? throw Missing(nameof(RailingRails)),
+            Top = RailingTop ?? throw Missing(nameof(RailingTop)),
+            Separator = Known(RailingSeparator, nameof(RailingSeparator)),
+            Beam = Known(RailingBeam, nameof(RailingBeam)),
+            BeamPeralte = RailingBeamPeralte ?? throw Missing(nameof(RailingBeamPeralte)),
         };
 
         internal static IReadOnlyList<TOut> Each<TIn, TOut>(IReadOnlyList<TIn> items, string name, Func<TIn, string, TOut> read) where TIn : class
@@ -355,6 +384,11 @@ namespace RackCad.Application.Persistence
 
         public List<string> Floors { get; set; }
 
+        /// <summary>Absent in a mezzanine saved before its railing had rails: both ends have their marks.</summary>
+        public bool? RailLeft { get; set; }
+
+        public bool? RailRight { get; set; }
+
         internal static MezzanineAisleDocument FromDomain(MezzanineAisle aisle) => new MezzanineAisleDocument
         {
             Width = aisle.Width,
@@ -362,6 +396,8 @@ namespace RackCad.Application.Persistence
             Support = aisle.Support,
             JoistsPerCell = aisle.JoistsPerCell,
             Floors = Enumerable.Range(0, aisle.Floors[0].Count).Select(floor => new string(aisle.Floors.Select(cell => cell[floor] ? '1' : '0').ToArray())).ToList(),
+            RailLeft = aisle.RailLeft,
+            RailRight = aisle.RailRight,
         };
 
         internal MezzanineAisle ToDomain(string where, int cells)
@@ -370,7 +406,10 @@ namespace RackCad.Application.Persistence
                 text.Length == cells && text.All(one => one == '0' || one == '1') ? text : throw MezzanineDocument.Missing(at.TrimEnd('.')));
             return new MezzanineAisle(Width ?? throw MezzanineDocument.Missing(where + nameof(Width)), MezzanineDocument.Known(Use, where + nameof(Use)),
                 MezzanineDocument.Known(Support, where + nameof(Support)), JoistsPerCell ?? throw MezzanineDocument.Missing(where + nameof(JoistsPerCell)),
-                Enumerable.Range(0, cells).Select(cell => (IReadOnlyList<bool>)floors.Select(text => text[cell] == '1').ToArray()).ToArray());
+                Enumerable.Range(0, cells).Select(cell => (IReadOnlyList<bool>)floors.Select(text => text[cell] == '1').ToArray()).ToArray())
+            {
+                RailLeft = RailLeft ?? true, RailRight = RailRight ?? true,
+            };
         }
     }
 
@@ -407,14 +446,18 @@ namespace RackCad.Application.Persistence
 
         public double? Width { get; set; }
 
+        /// <summary>Absent in an access beside a line or a cell.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? InAisle { get; set; }
+
         internal static MezzanineAccessDocument FromDomain(MezzanineAccess access) => new MezzanineAccessDocument
         {
-            Id = access.Id, Kind = access.Kind, Name = access.Name, Side = access.Side, At = access.At, From = access.From, To = access.To, Width = access.Width,
+            Id = access.Id, Kind = access.Kind, Name = access.Name, Side = access.Side, At = access.At, From = access.From, To = access.To, Width = access.Width, InAisle = access.InAisle ? true : null,
         };
 
         internal MezzanineAccess ToDomain(string where) => new MezzanineAccess(Id ?? throw MezzanineDocument.Missing(where + nameof(Id)), MezzanineDocument.Known(Kind, where + nameof(Kind)),
             Name ?? string.Empty, MezzanineDocument.Known(Side, where + nameof(Side)), At ?? throw MezzanineDocument.Missing(where + nameof(At)),
             From ?? throw MezzanineDocument.Missing(where + nameof(From)), To ?? throw MezzanineDocument.Missing(where + nameof(To)),
-            Width ?? throw MezzanineDocument.Missing(where + nameof(Width)));
+            Width ?? throw MezzanineDocument.Missing(where + nameof(Width))) { InAisle = InAisle ?? false };
     }
 }

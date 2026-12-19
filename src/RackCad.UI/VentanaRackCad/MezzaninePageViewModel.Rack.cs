@@ -56,6 +56,8 @@ namespace RackCad.UI.VentanaRackCad
         private HashSet<MezzanineViewKey> _checkedViews; // null: the ones the mezzanine starts with
         private string _viewsShape;
         private bool _isViewsOpen;
+        private MezzanineButtons _viewMarks;
+        private (MezzanineRack Of, IReadOnlyList<IReadOnlyList<int>> Cells) _sameCuts; // which cuts are equal, when they were asked, and of what
 
         /// <summary>What «Deshacer» brings back: the mezzanine, and, where another one took its place, which one was opened and how it was written.</summary>
         private sealed record PastMezzanine(MezzanineRack Rack, bool WasReplaced = false, OpenedMezzanine Opened = null, MezzanineRack Clean = null);
@@ -400,6 +402,31 @@ namespace RackCad.UI.VentanaRackCad
 
         public IReadOnlyList<MezzanineViewGroup> ViewGroups { get; private set; } = Array.Empty<MezzanineViewGroup>();
 
+        /// <summary>What marks several views at once.</summary>
+        public MezzanineButtons ViewMarks => _viewMarks ??= new MezzanineButtons(
+            new MezzanineButton("Marcar todos los cortes", "Todos los cortes", () => Mark(Cuts(Enumerable.Range(0, _rack.CellCount)), MezzanineViewKind.Section)),
+            new MezzanineButton("Marcar solo los cortes distintos", "Solo los cortes distintos", () =>
+            {
+                _sameCuts = (_rack, MezzanineViews.CutsOf(_rack));
+                Mark(Cuts(_sameCuts.Cells.Select(cells => cells[0])), MezzanineViewKind.Section);
+            }),
+            new MezzanineButton("Marcar todas las frontales", "Todas las frontales", () => Mark(OfLines(MezzanineViewKind.FrontUp, MezzanineViewKind.FrontDown), MezzanineViewKind.FrontUp, MezzanineViewKind.FrontDown)),
+            new MezzanineButton("Marcar todas las laterales", "Todas las laterales", () => Mark(OfLines(MezzanineViewKind.Lateral), MezzanineViewKind.Lateral)),
+            new MezzanineButton("Quitar todas las marcas", "Ninguna", () => Mark(Enumerable.Empty<MezzanineViewKey>(), Enum.GetValues<MezzanineViewKind>())));
+
+        private static IEnumerable<MezzanineViewKey> Cuts(IEnumerable<int> cells) => cells.Select(cell => new MezzanineViewKey(MezzanineViewKind.Section, cell + 1));
+
+        private IEnumerable<MezzanineViewKey> OfLines(params MezzanineViewKind[] kinds) => _rack.Lines.SelectMany(line => kinds.Select(kind => new MezzanineViewKey(kind, line.Id)));
+
+        // The marks of those kinds are exactly the ones given; the others stay.
+        private void Mark(IEnumerable<MezzanineViewKey> views, params MezzanineViewKind[] kinds)
+        {
+            _checkedViews.RemoveWhere(key => kinds.Contains(key.Kind));
+            _checkedViews.UnionWith(views.Where(key => MezzanineViews.Has(_rack, key)));
+            _viewsShape = null;
+            ViewsChanged();
+        }
+
         internal IReadOnlyList<MezzanineViewKey> ChosenViews => ViewGroups.SelectMany(group => group.Views).Where(view => view.IsChecked).Select(view => view.Key).ToList();
 
         // With the views inserted the panel closes, and the next time it starts with none.
@@ -413,6 +440,12 @@ namespace RackCad.UI.VentanaRackCad
 
         private void ViewsChanged()
         {
+            if (_sameCuts.Cells != null && !ReferenceEquals(_sameCuts.Of, _rack))
+            {
+                _sameCuts = default; // another mezzanine: they are asked again
+                _viewsShape = null;
+            }
+
             var shape = string.Join("|", _rack.FloorCount, _viewCell, IsEditing) + LinesShape + string.Join("|", _rack.Lines.Select(line => line.Cells.Any(cell => cell != null)))
                 + MezzanineViews.Has(_rack, new MezzanineViewKey(MezzanineViewKind.Section, _viewCell + 1));
             if (shape == _viewsShape && _checkedViews != null) return;
@@ -429,8 +462,14 @@ namespace RackCad.UI.VentanaRackCad
 
             // The cut of the cell shown, and the ones already marked of other cells.
             var cuts = _checkedViews.Where(key => key.Kind == MezzanineViewKind.Section).Append(new MezzanineViewKey(MezzanineViewKind.Section, _viewCell + 1)).Distinct().OrderBy(key => key.Number);
-            var whole = Enumerable.Range(0, _rack.FloorCount + 1).Select(floor => new MezzanineViewKey(MezzanineViewKind.Plan, floor)).Concat(cuts);
-            ViewGroups = new[] { Group("Todo el mezzanine", whole.Select(key => (key, MezzanineViews.CaptionOf(_rack, key)))) }
+            string CutText(MezzanineViewKey key)
+            {
+                var same = _sameCuts.Cells?.FirstOrDefault(cells => cells[0] == key.Number - 1);
+                return MezzanineViews.CaptionOf(_rack, key) + (same?.Count > 1 ? " (igual en la " + MezzanineRules.CellsText(same.Skip(1).ToList()) + ")" : string.Empty);
+            }
+
+            var plans = Enumerable.Range(0, _rack.FloorCount + 1).Select(floor => new MezzanineViewKey(MezzanineViewKind.Plan, floor));
+            ViewGroups = new[] { Group("Plantas", plans.Select(key => (key, MezzanineViews.CaptionOf(_rack, key)))), Group("Cortes", cuts.Select(key => (key, CutText(key)))) }
                 .Concat(_rack.Lines.Select(line => Group("Línea " + line.Name, MezzanineViews.KindsOf(line.Kind).Select(kind => (new MezzanineViewKey(kind, line.Id), kind switch
                 {
                     MezzanineViewKind.FrontUp => line.Kind == MezzanineLineKind.Posts ? "Frontal" : "Frontal, cara de arriba",

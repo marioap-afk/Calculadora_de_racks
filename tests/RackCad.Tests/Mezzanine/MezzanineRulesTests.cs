@@ -18,6 +18,9 @@ namespace RackCad.Tests
 
         internal static MezzanineRack Example() => MezzanineExample.Create(Catalog);
 
+        /// <summary>The same mezzanine with a railing of posts only: nothing hangs between them.</summary>
+        internal static MezzanineRack PostsOnly(MezzanineRack rack) => rack with { Railing = rack.Railing with { Kind = MezzanineRailingKind.Posts } };
+
         internal static MezzanineGrid Grid(MezzanineRack rack) => MezzanineGrid.Of(rack, Catalog);
 
         /// <summary>Changes one line of a mezzanine.</summary>
@@ -204,9 +207,11 @@ namespace RackCad.Tests
             Assert.True(MezzanineRules.HasRailing(rack, 5, 6, Down));
             Assert.False(MezzanineRules.HasRailing(rack, 5, 6, Up));
 
-            // Where the end gives to another structure, nothing rises there.
+            // Where the end gives to another structure, nothing rises there, unless it carries the separators that close an aisle beside it.
             var open = MezzanineTestKit.Line(rack, 1, line => line with { RailLeft = false });
-            Assert.False(MezzanineRules.HasRailing(open, 1, 0, Up));
+            Assert.True(MezzanineRules.HasRailing(open, 1, 0, Up));
+            Assert.False(MezzanineRules.HasRailing(MezzanineTestKit.PostsOnly(open), 1, 0, Up));
+            Assert.False(MezzanineRules.HasRailing(MezzanineEditing.WithAisle(open, 1, aisle => aisle with { RailLeft = false }), 1, 0, Up));
             Assert.False(MezzanineRules.HasRailing(rack with { Railing = new MezzanineRailing(0, true, true) }, 5, 6, Down));
         }
 

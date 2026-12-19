@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
@@ -12,8 +11,12 @@ using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Mezzanine
 {
-    /// <summary>A front of a Selectivo, or a front template, that a type of front can take its levels from.</summary>
-    public sealed record MezzanineLevelSet(MezzanineLevelSource Source, IReadOnlyList<MezzanineSourceLevel> Levels);
+    /// <summary>The fronts of a Selectivo that have the same levels, or a front template, that a type of front can take its levels from.</summary>
+    public sealed record MezzanineLevelSet(MezzanineLevelSource Source, IReadOnlyList<MezzanineSourceLevel> Levels)
+    {
+        /// <summary>All the fronts of the Selectivo with these levels (1-based); <see cref="Source"/> says the first. Empty in a template.</summary>
+        public IReadOnlyList<int> Fronts { get; init; } = Array.Empty<int>();
+    }
 
     /// <summary>
     /// I-78 (Lote 5, ADR-0077): the levels a type of front takes from the drawing. They are COPIED into the type with the link they came from, so
@@ -21,19 +24,24 @@ namespace RackCad.Application.Systems.Mezzanine
     /// </summary>
     public static class MezzanineSources
     {
-        /// <summary>The fronts of a resolved Selectivo that have levels, one set each.</summary>
+        /// <summary>The fronts of a resolved Selectivo that have levels: one set for the ones that have the same.</summary>
         public static IReadOnlyList<MezzanineLevelSet> OfSelective(string rackId, string name, SelectiveRackSystem system, RackCatalog catalog)
         {
-            var sets = new List<MezzanineLevelSet>();
+            var sets = new List<(IReadOnlyList<MezzanineSourceLevel> Levels, List<int> Fronts)>();
             for (var front = 0; front < (system?.Bays.Count ?? 0); front++)
             {
                 var levels = LevelsOf(system, front, catalog);
-                if (levels.Count > 0)
-                    sets.Add(new MezzanineLevelSet(new MezzanineLevelSource(MezzanineSourceKind.Selective, rackId, front + 1,
-                        "Selectivo «" + name + "», frente " + (front + 1).ToString(CultureInfo.InvariantCulture)), levels));
+                if (levels.Count == 0) continue;
+                var same = sets.FindIndex(set => set.Levels.SequenceEqual(levels));
+                if (same < 0) sets.Add((levels, new List<int> { front }));
+                else sets[same].Fronts.Add(front);
             }
 
-            return sets;
+            return sets.Select(set => new MezzanineLevelSet(new MezzanineLevelSource(MezzanineSourceKind.Selective, rackId, set.Fronts[0] + 1,
+                "Selectivo «" + name + "», frente" + (set.Fronts.Count == 1 ? " " : "s ") + MezzanineRules.CellsText(set.Fronts)), set.Levels)
+            {
+                Fronts = set.Fronts.Select(front => front + 1).ToArray(),
+            }).ToList();
         }
 
         /// <summary>A front template of the drawing; null when it has no levels. Its heights are the ones of a Selectivo of one front that uses it.</summary>
@@ -54,15 +62,21 @@ namespace RackCad.Application.Systems.Mezzanine
         }
 
         /// <summary>
-        /// What a drawing offers: its front templates and then the fronts of its Selectivos, with the value in force of their linked properties. A Selectivo that
-        /// cannot be read, or whose variables are missing, offers nothing: it is said where it is edited, not here.
+        /// What a drawing offers: its front templates, the ones its Selectivos bring that the drawing does not have, and then the fronts of its Selectivos, with the
+        /// value in force of their linked properties. A Selectivo that cannot be read, or whose variables are missing, offers nothing: it is said where it is
+        /// edited, not here.
         /// </summary>
         public static IReadOnlyList<MezzanineLevelSet> OfDrawing(IReadOnlyList<RackEmbedDocument> racks, ProjectVariablesDocument variables, DrawingTemplatesRegister templates, RackCatalog catalog)
         {
-            var sets = new List<MezzanineLevelSet>();
-            foreach (var template in templates?.Systems ?? Array.Empty<DrawingSystemTemplate>())
-                if (OfTemplate(template, catalog) is MezzanineLevelSet set) sets.Add(set);
+            var (sets, fronts) = (new List<MezzanineLevelSet>(), new List<MezzanineLevelSet>());
+            var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void AddTemplates(IEnumerable<DrawingSystemTemplate> ones)
+            {
+                foreach (var template in ones.Where(one => !string.IsNullOrWhiteSpace(one?.Id) && known.Add(one.Id.Trim())))
+                    if (OfTemplate(template, catalog) is MezzanineLevelSet set) sets.Add(set);
+            }
 
+            AddTemplates(templates?.Systems ?? Array.Empty<DrawingSystemTemplate>());
             foreach (var rack in racks.Where(rack => string.Equals(rack?.Kind, RackEmbedDocument.KindSelective, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(rack.Id))
                          .GroupBy(rack => rack.Id.Trim(), StringComparer.OrdinalIgnoreCase).Select(views => views.First()).OrderBy(rack => rack.Name, StringComparer.OrdinalIgnoreCase))
             {
@@ -70,14 +84,16 @@ namespace RackCad.Application.Systems.Mezzanine
                 {
                     var authored = new SelectivePalletDesignStore().Deserialize(rack.Design);
                     var resolution = authored == null ? null : new SelectiveEffectiveDesignResolver().Resolve(authored, variables, SelectiveLinkedContext.Of(catalog));
-                    if (resolution?.IsSuccess == true)
-                        sets.AddRange(OfSelective(rack.Id.Trim(), rack.Name, new SelectiveGeometryResolver().Resolve(resolution.Design, catalog), catalog));
+                    if (resolution?.IsSuccess != true) continue;
+                    fronts.AddRange(OfSelective(rack.Id.Trim(), rack.Name, new SelectiveGeometryResolver().Resolve(resolution.Design, catalog), catalog));
+                    AddTemplates(resolution.Design.SystemTemplates ?? Enumerable.Empty<DrawingSystemTemplate>());
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is System.Text.Json.JsonException)
                 {
                 }
             }
 
+            sets.AddRange(fronts);
             return sets;
         }
 
@@ -95,9 +111,13 @@ namespace RackCad.Application.Systems.Mezzanine
             }
         }
 
-        /// <summary>The set a link points to; null when the drawing no longer has it.</summary>
-        public static MezzanineLevelSet Find(IEnumerable<MezzanineLevelSet> sets, MezzanineLevelSource source) => source == null ? null
-            : sets?.FirstOrDefault(set => set.Source.Kind == source.Kind && set.Source.Front == source.Front && string.Equals(set.Source.Id, source.Id, StringComparison.OrdinalIgnoreCase));
+        /// <summary>The set a link points to, with the front the link says; null when the drawing no longer has it.</summary>
+        public static MezzanineLevelSet Find(IEnumerable<MezzanineLevelSet> sets, MezzanineLevelSource source) =>
+            Offered(sets, source) is MezzanineLevelSet set ? set.Source.Front == source.Front ? set : set with { Source = set.Source with { Front = source.Front } } : null;
+
+        /// <summary>The set of the list that has the front a link points to, as it is offered; null when none has.</summary>
+        public static MezzanineLevelSet Offered(IEnumerable<MezzanineLevelSet> sets, MezzanineLevelSource source) => source == null ? null
+            : sets?.FirstOrDefault(set => set.Source.Kind == source.Kind && (set.Source.Front == source.Front || set.Fronts.Contains(source.Front)) && string.Equals(set.Source.Id, source.Id, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
         /// The sections of a type of front with the levels of a source. A source that fits under the first floor is repeated in every section but the one above

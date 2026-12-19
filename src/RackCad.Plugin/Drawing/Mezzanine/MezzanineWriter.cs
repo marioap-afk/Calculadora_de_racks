@@ -75,7 +75,7 @@ namespace RackCad.Plugin.Drawing.Mezzanine
                         outcomes.Add(block.Outcome);
                         AppendShapes(database, transaction, block.DefinitionId, view);
                         RackBlockData.Write(transaction, block.DefinitionId, MezzanineDesign.PayloadOf(plan.DesignJson, rackId, plan.Name, view.Key, joined));
-                        Place(database, transaction, block.DefinitionId, point + new Vector3d(placed[i].OffsetX, 0.0, 0.0));
+                        Place(database, transaction, block.DefinitionId, point + new Vector3d(placed[i].OffsetX, placed[i].OffsetY, 0.0));
                     }
 
                     transaction.Commit();

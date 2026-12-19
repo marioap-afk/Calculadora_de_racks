@@ -148,12 +148,19 @@ namespace RackCad.Tests
             var rack = Example() with { Aisles = Example().Aisles.Select((aisle, at) => aisle with { Width = at * 10 }).ToArray() };
             Assert.Equal(new[] { 0.0, 10, 30, 40, 50, 60 }, Whole(MezzanineEditing.RemoveLine(rack, 2)).Aisles.Select(aisle => aisle.Width).ToArray());
             Assert.Equal(new[] { 0.0, 20, 30, 40, 50, 60 }, Whole(MezzanineEditing.RemoveLine(rack, 0)).Aisles.Select(aisle => aisle.Width).ToArray());
-            Assert.Equal(1, MezzanineEditing.RemoveLine(rack, 0).Accesses[0].At); // the stair was next to B and stays next to it
+            Assert.Equal((1, true), Stair(MezzanineEditing.RemoveLine(rack, 0))); // the stair was between A and B and stays there
+            Assert.Equal((0, false), Stair(Enumerable.Range(0, 5).Aggregate(rack, (one, _) => MezzanineEditing.RemoveLine(one, 1)))); // a single line has no aisles
 
             var moved = Whole(MezzanineEditing.MoveLineUp(rack, 2));
             Assert.Equal(new[] { "P1", "B", "A", "C" }, moved.Lines.Take(4).Select(line => line.Name).ToArray());
             Assert.Same(rack, MezzanineEditing.MoveLineUp(rack, 0));
-            Assert.Equal(new[] { 1, 3, 2 }, new[] { 2, 3, 4 }.Select(line => MezzanineEditing.MoveLineUp(rack, line).Accesses[0].At).ToArray()); // the stair goes with B
+            Assert.Equal((2, true), Stair(moved)); // the aisle stays, with its stair
+
+            var beside = Whole(rack with { Accesses = new[] { rack.Accesses[0] with { InAisle = false } } });
+            Assert.Equal((1, false), Stair(MezzanineEditing.RemoveLine(beside, 0)));
+            Assert.Equal(new[] { 1, 3, 2 }, new[] { 2, 3, 4 }.Select(line => Stair(MezzanineEditing.MoveLineUp(beside, line)).At).ToArray()); // the stair goes with B
+
+            static (int At, bool InAisle) Stair(MezzanineRack one) => (Whole(one).Accesses[0].At, one.Accesses[0].InAisle);
         }
 
         [Fact]
@@ -292,7 +299,18 @@ namespace RackCad.Tests
             var third = MezzanineEditing.WithAccess(rack, id, one => one with { From = 2 });
             Assert.Equal((2, 3), FromTo(third));
             Assert.Equal((0, 1), FromTo(MezzanineEditing.WithAccess(third, id, one => one with { To = 1 })));
-            Assert.Equal(0, MezzanineEditing.WithAccess(MezzanineEditing.WithAccess(rack, id, one => one with { At = 4 }), id, one => one with { Side = MezzanineSide.Top }).Accesses[2].At);
+
+            // It starts at an aisle; at the other end it is still there, and over the mezzanine it starts at the first cell.
+            var moved = MezzanineEditing.WithAccess(rack, id, one => one with { At = 4 });
+            Assert.Equal((4, true), (moved.Accesses[2].At, moved.Accesses[2].InAisle));
+            foreach (var (side, at, inAisle) in new[] { (MezzanineSide.Right, 4, true), (MezzanineSide.Top, 0, false) })
+            {
+                var other = Whole(MezzanineEditing.WithAccess(moved, id, one => one with { Side = side })).Accesses[2];
+                Assert.Equal((at, inAisle), (other.At, other.InAisle));
+            }
+
+            var racks = MezzanineEditing.WithAisle(Example(), 1, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 });
+            Assert.Equal(2, MezzanineEditing.AddAccess(racks, MezzanineAccessKind.Stair).Accesses[2].At); // between two racks back to back nobody walks
 
             static (int, int) FromTo(MezzanineRack one) => (one.Accesses[2].From, one.Accesses[2].To);
         }
@@ -389,16 +407,24 @@ namespace RackCad.Tests
         public void AFrontOfASelectivoGivesBackItsLevels()
         {
             // The run of a line of the mezzanine is a Selectivo: read as a source, it gives the levels it was made from.
-            var rack = Example();
+            var rack = MezzanineTestKit.PostsOnly(Example());
             var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
             var sets = MezzanineSources.OfSelective("R7", "Rack 7", assembly.SystemOf(3, 0, 4, MezzanineParts.All), MezzanineTestKit.Catalog);
-            Assert.Equal(5, sets.Count);
-            Assert.Equal("Selectivo «Rack 7», frente 1", sets[0].Source.Name);
+            Assert.Equal(new[] { "Selectivo «Rack 7», frentes 1 a 4", "Selectivo «Rack 7», frente 5" }, sets.Select(set => set.Source.Name).ToArray()); // one row for the fronts that are equal
             Assert.Equal(15, sets[0].Levels.Count); // 12 of load and 3 of floor
             var sections = MezzanineSources.SectionsOf(rack, assembly.Grid, sets[0].Levels);
             Assert.Equal(new[] { 4, 4, 4, 0 }, sections.Select(section => section.Count).ToArray());
             Assert.Equal(rack.Types[1].Sections.SelectMany(section => section), sections.SelectMany(section => section));
-            Assert.Same(sets[2], MezzanineSources.Find(sets, sets[2].Source with { Name = "otro" }));
+            Assert.Same(sets[1], MezzanineSources.Find(sets, sets[1].Source with { Name = "otro" }));
+
+            // A link to a front of the group is still to that front, so it goes on with it the day it is not like the others.
+            var third = sets[0].Source with { Front = 3 };
+            Assert.Same(sets[0], MezzanineSources.Offered(sets, third));
+            var found = MezzanineSources.Find(sets, third);
+            Assert.Equal(third, found.Source);
+            Assert.Same(sets[0].Levels, found.Levels);
+            Assert.Null(MezzanineSources.Find(sets, third with { Front = 9 }));
+            Assert.Null(MezzanineSources.Offered(sets, third with { Id = "R8" }));
         }
 
         [Fact]

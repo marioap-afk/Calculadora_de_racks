@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using RackCad.Application.Bom;
 using RackCad.Application.Drawing;
 using RackCad.Application.Systems.Mezzanine;
@@ -115,10 +116,78 @@ namespace RackCad.Tests
                     Assert.InRange(piece.Insertion.Y, view.MinY, view.MaxY);
                 }
 
-            // Laid out from left to right, none over another.
-            var placed = MezzanineViews.Arrange(views);
-            for (var i = 1; i < placed.Count; i++)
-                Assert.Equal(MezzanineViews.Gap, placed[i].OffsetX + placed[i].View.MinX - (placed[i - 1].OffsetX + placed[i - 1].View.MaxX), 6);
+        }
+
+        [Fact]
+        public void TheViewsAreLaidOutAsASheet()
+        {
+            var rack = MezzanineEditing.WithSpan(Example(), 5, 0, 0); // a line with no views leaves no room
+            var assembly = Assembly(rack);
+            var keys = MezzanineViews.DefaultKeys(rack).Concat(new[] { 3, 5 }.Select(cut => Key(MezzanineViewKind.Section, cut)))
+                .Concat(rack.Lines.SelectMany(line => MezzanineViews.KindsOf(line.Kind).Select(kind => Key(kind, line.Id)))).Where(key => MezzanineViews.Has(rack, key)).ToList();
+            var placed = MezzanineViews.Arrange(keys.Select(key => MezzanineViews.Build(assembly, key)));
+            Assert.Equal(keys, placed.Select(one => one.View.Key).ToList());
+            Assert.Equal((0, 0), (placed[0].OffsetX, placed[0].OffsetY));
+
+            double Left(MezzaninePlacedView one) => one.OffsetX + one.View.MinX;
+            double Right(MezzaninePlacedView one) => one.OffsetX + one.View.MaxX;
+            double Bottom(MezzaninePlacedView one) => one.OffsetY + one.View.MinY;
+            double Top(MezzaninePlacedView one) => one.OffsetY + one.View.MaxY;
+            foreach (var one in placed)
+                foreach (var other in placed.Where(other => !ReferenceEquals(other, one)))
+                    Assert.True(Right(one) + MezzanineViews.Gap <= Left(other) + 1e-6 || Right(other) + MezzanineViews.Gap <= Left(one) + 1e-6
+                        || Top(one) + MezzanineViews.Gap <= Bottom(other) + 1e-6 || Top(other) + MezzanineViews.Gap <= Bottom(one) + 1e-6, one.View.Caption + " / " + other.View.Caption);
+
+            var plans = placed.Where(one => one.View.Key.Kind == MezzanineViewKind.Plan).ToList();
+            var cuts = placed.Where(one => one.View.Key.Kind == MezzanineViewKind.Section).ToList();
+            var lines = placed.Where(one => one.View.Key.IsOfLine).ToList();
+            Assert.All(plans, one => Assert.Equal(0, one.OffsetY)); // one row, with one ground
+            Assert.Single(cuts.Select(one => Math.Round(one.OffsetX, 6)).Distinct()); // one column
+            Assert.True(cuts.Concat(lines).Max(Top) < plans.Min(Bottom) && cuts.Max(Right) < lines.Min(Left));
+            foreach (var kind in lines.GroupBy(one => one.View.Key.Kind)) Assert.Single(kind.Select(one => Math.Round(one.OffsetX, 6)).Distinct());
+            foreach (var line in lines.GroupBy(one => one.View.Key.Number)) Assert.Single(line.Select(one => Math.Round(one.OffsetY, 6)).Distinct());
+
+            // One alone, whatever it is, is at the point; and nothing is nothing.
+            foreach (var one in placed) Assert.Equal((0, 0), (MezzanineViews.Arrange(new[] { one.View })[0].OffsetX, MezzanineViews.Arrange(new[] { one.View })[0].OffsetY));
+            Assert.Empty(MezzanineViews.Arrange(Array.Empty<MezzanineView>()));
+            Assert.Empty(MezzanineViews.Arrange(null));
+        }
+
+        // Two cuts said to be equal are equal, piece by piece, whatever is changed in the mezzanine; and in these, two said to be different are different.
+        [Fact]
+        public void TheEqualCutsAreFound()
+        {
+            Assert.Equal(new[] { "1", "2", "3", "4, 7 a 9, 11", "5, 10", "6", "12" }, MezzanineViews.CutsOf(Example()).Select(cells => MezzanineRules.CellsText(cells)).ToArray());
+            var example = Example();
+            foreach (var rack in new[]
+                     {
+                         example,
+                         MezzanineTestKit.PostsOnly(example),
+                         MezzanineEditing.WithCellLength(example, new[] { 7 }, 60),
+                         MezzanineEditing.WithBeam(example, new[] { (2, 7) }, 1, MezzanineFace.Down, MezzanineBeam.Tube),
+                         MezzanineEditing.WithAisleFloor(example, new[] { (3, 8) }, 2, false),
+                         MezzanineEditing.WithAisleFloor(example, new[] { (0, 3), (6, 3) }, 1, true),
+                         MezzanineEditing.WithAisle(example, 2, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 }),
+                         MezzanineEditing.WithAisle(example, 3, aisle => aisle with { RailLeft = false, RailRight = false }),
+                         MezzanineTestKit.Line(example, 3, line => line with { OtherPosts = new[] { 8 }, RailRight = false }),
+                         MezzanineEditing.WithSpan(example, 1, 0, 4),
+                         example with { Railing = example.Railing with { LongFaces = false, Separator = MezzanineSeparator.Structural } },
+                         example with { Railing = example.Railing with { Ends = false } },
+                     })
+            {
+                var assembly = Assembly(rack);
+                string Drawn(int cell)
+                {
+                    var view = MezzanineViews.Build(assembly, Key(MezzanineViewKind.Section, cell + 1));
+                    return string.Join("|", view.Plan.Flatten().Instances.Where(piece => piece.Role != HeaderBlockRole.Annotation)
+                        .Select(piece => string.Join(",", piece.Role, piece.BlockName, Math.Round(piece.Insertion.X, 4), Math.Round(piece.Insertion.Y, 4), Math.Round(piece.RotationRadians, 4), piece.MirroredX, piece.MirroredY,
+                            string.Join(";", piece.DynamicParameters.OrderBy(one => one.Key, StringComparer.Ordinal).Select(one => one.Key + "=" + Math.Round(one.Value, 4)))))
+                        .Concat(view.Shapes.Select(shape => JsonSerializer.Serialize(shape))).OrderBy(text => text, StringComparer.Ordinal));
+                }
+
+                var drawn = Enumerable.Range(0, rack.CellCount).GroupBy(Drawn).Select(cells => MezzanineRules.CellsText(cells.ToList())).OrderBy(text => text, StringComparer.Ordinal).ToArray();
+                Assert.Equal(drawn, MezzanineViews.CutsOf(rack).Select(cells => MezzanineRules.CellsText(cells)).OrderBy(text => text, StringComparer.Ordinal).ToArray());
+            }
         }
 
         [Fact]
@@ -202,7 +271,7 @@ namespace RackCad.Tests
             var cut = Pieces(rack, Key(MezzanineViewKind.Section, 3)); // cell 3: every line has a front
             Assert.Equal(1 + 2 * 5, cut.Count(piece => piece.Role == HeaderBlockRole.BasePlate));
             Assert.Equal(new[] { 0.0, 3, 0 }, cut.Where(piece => piece.Role == HeaderBlockRole.Post && piece.Insertion.X < 10).Select(piece => piece.Insertion.X).ToArray()); // the post, its reinforcement and its railing
-            Assert.Equal(3, cut.Count(piece => piece.Role == HeaderBlockRole.Beam && piece.Insertion.X < 10)); // one larguero per floor
+            Assert.Equal(3 * 4, cut.Count(piece => piece.Role == HeaderBlockRole.Beam && piece.Insertion.X < 10)); // one larguero per floor, and the three of its railing
             Assert.DoesNotContain(cut, piece => piece.Insertion.X > 4 && piece.Insertion.X < assembly.LineYs[1] - 3 && piece.Role != HeaderBlockRole.Dimension && piece.Role != HeaderBlockRole.Annotation);
         }
 
@@ -223,7 +292,7 @@ namespace RackCad.Tests
         public void TheFrontOfALineShowsTheFaceAsked()
         {
             // Line E has no floor after it: from below its fronts with levels have no larguero of floor at Floor 1.
-            var rack = Example();
+            var rack = MezzanineTestKit.PostsOnly(Example());
             int Beams(MezzanineViewKind kind) => Count(Pieces(rack, Key(kind, 6)), HeaderBlockRole.Beam);
             var levels = rack.Lines[5].Cells.Count(cell => cell == "m2");
             Assert.Equal(2 * levels, Beams(MezzanineViewKind.FrontUp) - Beams(MezzanineViewKind.FrontDown)); // Floors 1 and 2
@@ -233,14 +302,14 @@ namespace RackCad.Tests
         [Fact]
         public void TwoRacksBackToBackShareSeparators()
         {
-            var rack = MezzanineEditing.WithAisle(Example(), 2, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 });
+            var rack = MezzanineTestKit.PostsOnly(MezzanineEditing.WithAisle(Example(), 2, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 }));
             Assert.Equal(13, Count(Pieces(rack, Key(MezzanineViewKind.Plan, 1)), HeaderBlockRole.Separator));
             Assert.Equal(3, Count(Pieces(rack, Key(MezzanineViewKind.Section, 1)), HeaderBlockRole.Separator));
             var bom = MezzanineBom.Build(rack, MezzanineTestKit.Catalog);
             Assert.Equal(39, bom.Components.Where(one => one.Category == SelectiveBomBuilder.Separador).Sum(one => one.Quantity));
 
             // As many as are drawn: cabeceras that hold fewer are counted with fewer.
-            var low = Example() with
+            var low = MezzanineTestKit.PostsOnly(Example()) with
             {
                 SeparatorsPerFrame = 60,
                 Floors = new[] { new MezzanineFloor(60, 4.5, MezzanineDeck.Chipboard) },
@@ -276,7 +345,7 @@ namespace RackCad.Tests
         [Fact]
         public void TheBomCountsEveryPartOfTheExample()
         {
-            var rack = Example();
+            var rack = MezzanineTestKit.PostsOnly(Example()); // the rails have their own count: MezzanineRailsTests
             var bom = MezzanineBom.Build(rack, MezzanineTestKit.Catalog);
             int Sum(string category) => bom.Components.Where(one => one.Category == category).Sum(one => one.Quantity);
 

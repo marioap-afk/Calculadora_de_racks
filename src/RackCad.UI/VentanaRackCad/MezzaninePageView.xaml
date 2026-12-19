@@ -326,7 +326,8 @@
                             <TextBlock Text="{Binding InsertReason}" Style="{StaticResource UtOptional}" VerticalAlignment="Center" />
                         </WrapPanel>
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource UtText}"
-                                   Text="Marca las vistas. AutoCAD pide un punto y las coloca de izquierda a derecha. Si el mezzanine ya está en el dibujo, también actualiza las que tiene." />
+                                   Text="Marca las vistas. AutoCAD pide un punto y las acomoda: las plantas en un renglón, los cortes debajo en columna y, a su derecha, un renglón por línea. Si el mezzanine ya está en el dibujo, también actualiza las que tiene." />
+                        <ContentControl x:Name="MezzanineViewMarks" DockPanel.Dock="Top" Margin="0,0,0,8" Focusable="False" Content="{Binding ViewMarks}" AutomationProperties.Name="Marcar varias vistas" />
                         <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                             <ItemsControl ItemsSource="{Binding ViewGroups}" Focusable="False">
                                 <ItemsControl.ItemsPanel>

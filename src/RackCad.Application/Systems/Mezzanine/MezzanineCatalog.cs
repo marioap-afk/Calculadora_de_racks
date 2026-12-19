@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.RackFrames;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Mezzanine;
 
 namespace RackCad.Application.Systems.Mezzanine
@@ -39,6 +41,11 @@ namespace RackCad.Application.Systems.Mezzanine
             _ => null,
         };
 
+        public static IReadOnlyList<MezzanineSeparator> Separators { get; } = new[] { MezzanineSeparator.Formed, MezzanineSeparator.Structural };
+
+        /// <summary>The id of a separator.</summary>
+        public static string IdOf(MezzanineSeparator separator) => separator == MezzanineSeparator.Structural ? StructuralCabeceraIds.Separator : DynamicRackDefaults.SeparatorCatalogId;
+
         /// <summary>The larguero an id of the catalog is for the mezzanine; a larguero it has no name for counts as a plain escalón.</summary>
         public static MezzanineBeam BeamOf(string id)
         {
@@ -57,6 +64,10 @@ namespace RackCad.Application.Systems.Mezzanine
             MezzanineBeam.Tube => "Tubo 1.9\"",
             _ => "Ninguno",
         };
+
+        public static string LabelOf(MezzanineSeparator separator) => separator == MezzanineSeparator.Structural ? "Estructural" : "Formado";
+
+        public static string LabelOf(MezzanineRailingKind kind) => kind == MezzanineRailingKind.Rails ? "Separadores y largueros" : "Solo los postes";
 
         public static string LabelOf(MezzanineSurface surface) => surface switch
         {
