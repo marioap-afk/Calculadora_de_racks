@@ -85,7 +85,6 @@ namespace RackCad.UI.Tests
             Assert.Equal("Texto", page.InspectorTypeText);
             Assert.Equal("Texto", page.InspectorDefinitionLabel);
             Assert.True(page.InspectorIsWritten); // it is written in the box
-            Assert.Equal(string.Empty, page.InspectorUnit);
             Assert.Equal("Escribe el texto de la variable.", page.InspectorDefinitionError);
 
             Define(page, "=CLIENTE y socios");

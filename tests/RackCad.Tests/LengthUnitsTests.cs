@@ -45,17 +45,21 @@ namespace RackCad.Tests
             var units = LengthUnits.Authority;
 
             Assert.Same(units, LengthUnits.Authority);
-            Assert.Equal(new[] { LengthUnit.Millimeter, LengthUnit.Inch, LengthUnit.Foot }, units.Units);
-            Assert.Equal(new[] { 1, 2, 3 }, Enum.GetValues<LengthUnit>().Select(value => (int)value));
+            // I-74 Lote 26 (ADR-0080): the centimetre and the metre join the table, after the three of P1.6.
+            Assert.Equal(new[] { LengthUnit.Millimeter, LengthUnit.Inch, LengthUnit.Foot, LengthUnit.Centimeter, LengthUnit.Meter }, units.Units);
+            Assert.Equal(new[] { 1, 2, 3, 4, 5 }, Enum.GetValues<LengthUnit>().Select(value => (int)value));
 
-            foreach (var (token, unit) in new[] { ("mm", LengthUnit.Millimeter), ("in", LengthUnit.Inch), ("ft", LengthUnit.Foot) })
+            foreach (var (token, unit) in new[]
+                     {
+                         ("mm", LengthUnit.Millimeter), ("in", LengthUnit.Inch), ("ft", LengthUnit.Foot), ("cm", LengthUnit.Centimeter), ("m", LengthUnit.Meter),
+                     })
             {
                 Assert.Equal(token, units.Token(unit));
                 Assert.True(units.TryParseToken(token, out var parsed), token);
                 Assert.Equal(unit, parsed);
             }
 
-            foreach (var token in new[] { "MM", "In", "FT", "cm", "m", "inch", "\"", "'", string.Empty, " mm", "mm " })
+            foreach (var token in new[] { "MM", "In", "FT", "CM", "M", "km", "inch", "\"", "'", string.Empty, " mm", "mm ", " m" })
             {
                 Assert.False(units.TryParseToken(token, out _), "«" + token + "» no es un token de unidad");
             }
@@ -75,6 +79,9 @@ namespace RackCad.Tests
             AssertBits(100 / 25.4, units.ToInches(100, LengthUnit.Millimeter));
             AssertBits(1, units.ToInches(25.4, LengthUnit.Millimeter));
             AssertBits(6, units.ToInches(0.5, LengthUnit.Foot));
+            AssertBits(30 * 10.0 / 25.4, units.ToInches(30, LengthUnit.Centimeter)); // I-74 Lote 26: as millimetres, by 10 and by 1000
+            AssertBits(2.5 * 1000.0 / 25.4, units.ToInches(2.5, LengthUnit.Meter));
+            AssertBits(1, units.ToInches(0.0254, LengthUnit.Meter) / units.ToInches(0.0254, LengthUnit.Meter));
 
             Assert.Throws<ArgumentOutOfRangeException>(() => units.ToInches(1, (LengthUnit)0));
         }

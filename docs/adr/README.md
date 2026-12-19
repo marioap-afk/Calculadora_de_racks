@@ -108,6 +108,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0070](0070-variables-en-la-tabla-de-las-plantillas.md) | Las variables de una plantilla de frente o de nivel se escriben en su tabla: «=» en los números, «Variable…» en las listas y un renglón «Todos» | aceptado |
 | [0071](0071-larguero-de-un-solo-lado-por-celda.md) | El larguero de una celda del Selectivo puede ir de un solo lado, y cada fondo tiene una frontal por lado | aceptado |
 | [0078](0078-peralte-de-los-postes-en-la-plantilla-de-cabecera.md) | El peralte de los postes en una plantilla de cabecera: «El de cada rack» (lo de siempre, con variable del rack) o «El de la plantilla» (con número o variable en la plantilla) | aceptado |
+| [0080](0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md) | Un solo tipo de variable de número, en pulgadas en una medida y sin unidad en una cantidad, y unidades entre corchetes, también [cm] y [m] | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -382,3 +383,10 @@ según el rack o según la plantilla, como en el alto, y si está según el rack
 peralte de sus postes, y toda plantilla guardada queda en «El de cada rack». Modifica ADR-0061 (el peralte ya no es siempre de cada lugar) y la lista
 `OfThePlace` de ADR-0066; no reemplaza a ninguno. Los números 0072 a 0077 están tomados en las ramas de I-78 e I-79. Registro en
 [`docs/automation/decisions/I-74-L25.md`](../automation/decisions/I-74-L25.md).
+
+**ADR-0080 nació `aceptado` el 2026-12-18** con el Lote 26 de I-74, por la misma delegación, a pedido del Owner («Hay que unificar, tomar
+predeterminadamente in para campos que requieran unidades y nada para los que sean adimensionales, con la opción de colocar, por ejemplo [m]»): las
+variables de longitud y de número son una sola clase, una medida la toma en pulgadas y una cantidad sin unidad, y se suman `[cm]` y `[m]`. Modifica
+ADR-0060 §1 y §2 y la lista de unidades de ADR-0040 D3; no reemplaza a ninguno. Los números 0072 a 0077 están
+tomados en ramas de I-78 e I-79, y el 0079 quedó libre. I-79 usa además el 0078 y el 0080 para otras decisiones: al integrarse, cambia los suyos. Registro en
+[`docs/automation/decisions/I-74-L26.md`](../automation/decisions/I-74-L26.md).

@@ -136,7 +136,8 @@ namespace RackCad.Application.VentanaRackCad
             {
                 if (string.IsNullOrWhiteSpace(pair.Value) || !PropertyId.TryParse(pair.Key, out var property) || at(property) is not var (row, value)) continue;
 
-                var authored = new LinkedPropertyExpressionAuthoring(LinkedPropertyAuthoringContext.For(row, registry)).Run(pair.Value);
+                // A formula the template saved: the rule of the Lote 26 that a count has no unit does not drop it (ADR-0080).
+                var authored = new LinkedPropertyExpressionAuthoring(LinkedPropertyAuthoringContext.For(row, registry), judgesUnits: false).Run(pair.Value);
                 if (!authored.Succeeded)
                 {
                     missing.Add((property, WhyText(pair.Value, authored.Diagnostics, row.Domain, value, NamesAnotherType(pair.Value, row.VariableType, registry))));
