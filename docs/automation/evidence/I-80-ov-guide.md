@@ -61,7 +61,7 @@ vuelve el tuyo.
 
 ## Caso 7. Cerrar y volver a abrir AutoCAD
 
-1. Con el menú, deja la ventana en el segundo monitor.
+1. Descarta el borrador del caso 6: con cambios sin escribir, RackCad no deja cerrar el dibujo. Con el menú, deja la ventana en el segundo monitor.
 2. Cierra AutoCAD con su X, **con un dibujo abierto**. Ábrelo, carga el DLL y escribe `RACKCAD`.
 
 **Debe verse:** aparece en el segundo monitor, entera y en el mismo sitio.
