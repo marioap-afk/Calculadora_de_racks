@@ -7,37 +7,46 @@ Fecha: 2026-12-18. Workflow V2, con el proceso corto (CD-L03-05). La escribe la 
 
 ## 1. Órdenes del Owner
 
-Literales en [decisiones](../decisions/I-78.md) §8. La que abre el desarrollo: «Está excelente ahora, solo la zona de HSS/IPR no la desarrolles».
+Literales en [decisiones](../decisions/I-78.md) §8. La que abre el desarrollo: «Está excelente ahora, solo la zona de HSS/IPR no la desarrolles». La que pide el
+barandal y los arreglos: «Arregla lo que sea necesario, además, en los finales de pasillo deben de ir separadores […]».
 
 ## 2. El Candidato
 
-- `FINAL_CANDIDATE_SHA`: `fecb565b50b189035cd3ecf745358be467278d34`.
-- **CI de push:** ejecución `50411604737` sobre ese SHA, los cuatro trabajos en verde. Core: 23 417 pruebas = 23 014 correctas, 0 fallos, 403 omitidas. UI:
-  4 547 = 4 499 correctas, 0 fallos, 48 omitidas.
-- **Core Full en local**, sin filtro, sobre ese SHA con árbol limpio: 23 417 pruebas = 23 014 correctas, 0 fallos, 403 omitidas (13 min, `D:\i78-l05-ov`, SDK 8.0.423).
-- **UI en local:** las pruebas de la página y las de las plantillas, 43 de 43. **UI Full en local: no se corrió** (§5).
-- **Build Debug** de la solución sobre ese SHA: 0 errores. DLL `D:\i78-l05-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, SHA-256 `E3655B6D8FF35986723902C45376AFF999AB043DBEBF08A94281A75D57B9E2DA`.
+- `FINAL_CANDIDATE_SHA`: `37587e8deb842c59f53365ae7e41b2d615bf2bdc`. Reemplaza a `fecb565b5`, que el Owner no validó: pidió el barandal con separadores y largueros.
+- **CI de push:** ejecución `50430363956` sobre ese SHA, los cuatro trabajos en verde. Core: 23 437 pruebas = 23 034 correctas, 0 fallos, 403 omitidas.
+  UI: 4 551 = 4 503 correctas, 0 fallos, 48 omitidas.
+- **Core Full en local**, sin filtro, sobre ese SHA con árbol limpio: 23 437 pruebas = 23 034 correctas, 0 fallos, 403 omitidas
+  (17 min, `D:\i78-l05b-ov`, SDK 8.0.423).
+- **UI en local:** las pruebas de la página, 35 de 35. **UI Full en local: no se corrió** (§5).
+- **Build Debug** del Plugin sobre ese SHA: 0 errores, 0 advertencias. DLL `D:\i78-l05b-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, SHA-256 `1AF622F1AD1BFEC117C9646B5E88F7CB41454DDA709EFEF4810165595A1D438D`.
+- **El Candidato anterior** (`fecb565b5`, CI `50411604737` en verde, Core Full local 23 014 correctas y 0 fallos): su DLL sigue en `D:\i78-l05-ov`, sin tocar.
 
 ## 3. Sin pantalla, con ese DLL
 
 En `accoreconsole` aislado, con la biblioteca de bloques de siempre y un dibujo nuevo:
 
-- 246 comprobaciones, 0 fallos. Inserta las 26 vistas del ejemplo, actualiza quitando un piso y una línea (redibuja 21, borra 5, agrega 1), cambia de nombre
-  el mezzanine y sus bloques, dibuja la red y los entrepaños, deshace cada escritura con un solo «U», cuenta el BOM, copia con el sello de RACKDUPLICAR y, con
-  una capa bloqueada, no deja nada a medias. No cubre la ventana, el punto en pantalla ni un UCS girado.
-- **Un mezzanine muy grande** (46 celdas por 29 líneas, 18 vistas, unas 31 000 piezas; medido con el código de las correcciones): 28.6 s insertar y 28.5 s
-  actualizar. RackCad usa unos 2 s de cada uno; el resto es AutoCAD al guardar y regenerar. El BOM tarda 1.4 s.
-- **Un cierre no explicado.** La primera corrida grande del 2026-12-18, con el código anterior, terminó a los 17 minutos con un error interno de Windows en
-  `accoreconsole`. Siete corridas posteriores no lo repitieron: cinco terminaron, una pasó el límite de tiempo con el equipo cargado y otra se cortó al
-  suspenderse la computadora. La causa queda sin conocer.
+- **303 comprobaciones, 0 fallos**, y AUDIT sin errores. Inserta 27 vistas del ejemplo, actualiza quitando un piso y una línea (redibuja 22, borra 5, agrega 1), cambia de
+  nombre el mezzanine y sus bloques, deshace cada escritura con un solo «U», cuenta el BOM, copia con el sello de RACKDUPLICAR y, con una capa bloqueada, no
+  deja nada a medias. No cubre la ventana, el punto en pantalla ni un UCS girado.
+- **Las alturas del barandal, medidas en los bloques ya dibujados:** la orilla de arriba de los separadores queda a 4.2, 26.2 y 48.2 in del piso terminado en los tres
+  pisos, que es lo que dice la página. La de los largueros, que se mide con su ménsula, a un octavo de pulgada de lo que dice.
+- **Un mezzanine real del mismo tipo, fuera del repositorio** (48 líneas por 29 celdas): la página lo describe con 0 diferencias de piezas y de posiciones contra el plano
+  que se dibujó rack por rack; con el barandal nuevo no marca errores. «Niveles tomados de» baja de 1 104 renglones a 99, con las plantillas que antes no salían. Las 127
+  vistas (4 plantas, 29 cortes y la frontal y la lateral de cada línea) entran sin encimarse en 80 s, medido con el código de `ac85148cc` y otras tareas a la vez; solo
+  10 de los 29 cortes son distintos.
+- **Un cierre no explicado, del Candidato anterior.** La primera corrida grande terminó a los 17 minutos con un error interno de Windows en `accoreconsole`. No se ha
+  repetido en ninguna corrida posterior. La causa queda sin conocer.
 
-## 4. Las dos revisiones independientes
+## 4. Las revisiones independientes
 
-Sobre `378294d0b`, en un worktree aparte: una de reglas y datos, otra de la página y AutoCAD. Ningún hallazgo alto.
+- **Sobre `378294d0b`**, dos, en un worktree aparte: reglas y datos (9 medios y 10 bajos), y la página y AutoCAD (6 medios y 7 bajos). Ningún hallazgo alto. Corregidos en
+  `4c6e7f16d`, menos uno de dibujo que quedó anotado. Sin prueba automática quedan tres: lo escrito que se entrega al picar en AutoCAD, el catálogo que se vuelve a leer y
+  el punto con un UCS girado.
+- **Sobre `ac85148cc`**, una, del barandal, los grupos, las marcas y el acomodo, con 600 mezzanines al azar. 14 hallazgos: 12 corregidos en `942c36ca8`, cada uno con su
+  prueba, y 2 anotados (el extremo de cada rack en el último piso, que es pregunta al Owner, y un separador que no sale en ningún corte). Siete de las correcciones se
+  quitaron una por una: en todas falló su prueba.
 
-Reglas y datos: 9 medios y 10 bajos. Página y AutoCAD: 6 medios y 7 bajos. Corregidos en `4c6e7f16d`, menos uno de dibujo que quedó anotado.
-Casi todos llevan su prueba. Sin prueba automática quedan tres de la página y AutoCAD: lo escrito que se entrega al picar en AutoCAD, el catálogo que se vuelve a
-leer y el punto con un UCS girado (este solo se revisa en el código). El detalle está en las [decisiones](../decisions/I-78.md) §8.2.
+El detalle está en las [decisiones](../decisions/I-78.md) §8.2.
 
 ## 5. Desviaciones
 
@@ -51,12 +60,12 @@ leer y el punto con un UCS girado (este solo se revisa en el código). El detall
 | --- | --- |
 | Arquetipo inicial / final y disparadores | FEATURE / FEATURE; M-01, M-02, M-03, M-04 y M-08 |
 | Rondas de Discovery y EXP | 0 con el formato DC; tres bocetos con el Owner, el último aprobado. Sin EXP |
-| Rondas Architect y modo | 0. Dos revisiones independientes (§4) |
+| Rondas Architect y modo | 0. Tres revisiones independientes (§4) |
 | Gates totales / verificables | Sin gates intermedios (proceso corto) |
-| Full locales | Core: 2, sobre el código anterior a las revisiones y sobre el Candidato. UI: 0 |
-| Intentos de Candidato e invalidaciones | 2: `4c6e7f16d` (CI rojo: las pruebas nuevas no compilaban; el programa sí) y `fecb565b5` |
-| Intentos de CI y rojos no leídos | 3 corridas de push con código, 1 roja (`4c6e7f16d`), leída y corregida |
-| Rondas del Owner | 3 de producto sobre el boceto |
+| Full locales | Core: 3, la última sobre el Candidato. UI: 0 |
+| Intentos de Candidato e invalidaciones | 3: `4c6e7f16d` (CI rojo: las pruebas nuevas no compilaban; el programa sí), `fecb565b5` (el Owner pidió más antes de validar) y `37587e8de` |
+| Intentos de CI y rojos no leídos | 7 corridas de push con código, 1 roja (`4c6e7f16d`), leída y corregida |
+| Rondas del Owner | 3 de producto sobre el boceto y 1 sobre un mezzanine real hecho con la página |
 | Desviaciones | Las de §5 |
 | Invalidaciones de Freeze | No aplica: no hay Freeze |
 | Hallazgos escapados después del merge | No aplica todavía |
