@@ -139,6 +139,6 @@ La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, t
 
 ## 8. Resultado
 
-**READY FOR OWNER VALIDATION** (2026-12-18). La página, el dibujo, el guardado y el BOM están hechos como se describe en §3, sin las zonas HSS/IPR. El
+**READY FOR OWNER VALIDATION** (2026-12-19). La página, el dibujo, el guardado y el BOM están hechos como se describe en §3, sin las zonas HSS/IPR. El
 Candidato, su DLL, las pruebas y lo que el proceso corto omite están en la [evidencia](../automation/evidence/I-78-L05-evidence.md); las revisiones
 independientes, en las decisiones §8.2. Nada está en `main`: la integración la ordena el Owner.
