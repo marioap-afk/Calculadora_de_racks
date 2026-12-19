@@ -23,6 +23,17 @@ Candidato `8f623bf4d`, CI verde. La Owner Validation y la integración quedan re
 [Contrato](initiatives/I-74-L26-un-solo-tipo-de-numero-con-unidades.md), [decisiones](automation/decisions/I-74-L26.md) y
 [guía de la validación](automation/evidence/I-74-L26-ov-guide.md).
 
+**I-74, Lote 25 — el peralte de los postes en la plantilla de cabecera — READY FOR OWNER VALIDATION** desde el **2026-12-18**, por un reporte del Owner («nos quedamos
+sin variable para el peralte»). Rama `feature/i74-l25-peralte-en-plantilla-de-cabecera`, desde `main` `a2be103d0`
+([ADR-0078](adr/0078-peralte-de-los-postes-en-la-plantilla-de-cabecera.md)):
+- **arreglo:** un Selectivo abierto ofrece las variables creadas después de abrirlo; era la causa del reporte, confirmada en el AutoCAD del Owner;
+- **opción nueva** «Peralte de los postes» en la plantilla de cabecera: «El de cada rack» (lo de siempre, y el rack lo puede dar con una variable) o
+  «El de la plantilla» (un número o una variable en la plantilla);
+- toda plantilla guardada queda en «El de cada rack»: los dibujos de antes no cambian.
+
+Candidato `125c27e4a`, CI verde. DLL en `D:\fix-peralte-ov` y [guía de seis casos](automation/evidence/I-74-L25-ov-guide.md). La Owner Validation y
+la integración son del Owner. [Contrato](initiatives/I-74-L25-peralte-en-plantilla-de-cabecera.md) y [decisiones](automation/decisions/I-74-L25.md).
+
 **I-78 — larguero de un solo lado en el Selectivo — INTEGRADA** el **2026-12-18**, por orden del Owner («quisiera que eso se integrara a main y apartir
 de ahí ya trabajamos con el mezzanine»). En la matriz del Selectivo ([ADR-0071](adr/0071-larguero-de-un-solo-lado-por-celda.md)):
 - las listas «Larguero» y «Larguero trasero» tienen «Ninguno»: ese lado de la celda va sin larguero. La matriz dice «solo izq.» o «solo der.»;

@@ -37,8 +37,40 @@ namespace RackCad.Application.RackFrames
             if (template == null) return null;
             var cabecera = new RackFrameProjectStore().DeepCopy(template.Cabecera);
             cabecera?.ValueLinks.Clear();
-            return new DrawingCabeceraTemplate { Id = template.Id, Name = template.Name, EachPostHeight = template.EachPostHeight, Cabecera = cabecera };
+            return new DrawingCabeceraTemplate
+            {
+                Id = template.Id, Name = template.Name, EachPostHeight = template.EachPostHeight, OwnPostPeralte = template.OwnPostPeralte, Cabecera = cabecera,
+            };
         }
+
+        /// <summary>
+        /// I-74 Lote 25 (ADR-0078): whether the template can have a peralte of its own: a formed cabecera. In a structural one the peralte is
+        /// the channel, and the post is the one each rack has (<see cref="StructuralPostRule"/>).
+        /// </summary>
+        public static bool CanOwnPostPeralte(DrawingCabeceraTemplate template)
+            => template?.Cabecera != null && HeaderConstructionRules.For(template.Cabecera.Construction).TemplateGivesPostPeralte;
+
+        /// <summary>
+        /// I-74 Lote 25 (ADR-0078): the peralte a recipe has when it is taken as its own: the one it says, or, when it says 0 («the width of its
+        /// post», <see cref="RackFrameConfiguration.PostPeralte"/>), the width of its post in the catalog; the peralte of RackCad without it.
+        /// </summary>
+        public static double PeralteOfRecipe(RackFrameConfiguration cabecera, RackCatalog catalog)
+        {
+            if (cabecera == null) return 0.0;
+            if (cabecera.PostPeralte > 0.0 && !double.IsInfinity(cabecera.PostPeralte)) return cabecera.PostPeralte;
+            var post = cabecera.LeftPost?.PostCatalogId ?? cabecera.RightPost?.PostCatalogId;
+            var width = catalog?.PostProfiles?.FirstOrDefault(p => p != null && SameId(p.Id, post))?.Width ?? 0.0;
+            return width > 0.0 ? width : RackCad.Domain.Systems.Dynamic.DynamicRackDefaults.DefaultPostPeralte;
+        }
+
+        /// <summary>
+        /// I-74 Lote 25 (ADR-0078): the peralte the template gives every post that uses it: the one of its recipe when it says so; null when
+        /// each rack gives it (the default), in a structural cabecera, or in a template that cannot be used.
+        /// </summary>
+        public static double? GivenPostPeralte(DrawingCabeceraTemplate template)
+            => IsUsable(template) && template.OwnPostPeralte && CanOwnPostPeralte(template) && template.Cabecera.PostPeralte > 0.0 && !double.IsInfinity(template.Cabecera.PostPeralte)
+                ? template.Cabecera.PostPeralte
+                : (double?)null;
 
         /// <summary>
         /// Whether two cabeceras are the same recipe: what is persisted of them but the name, the depth and the peralte (those two are of each
@@ -47,9 +79,14 @@ namespace RackCad.Application.RackFrames
         public static bool SameRecipe(RackFrameConfiguration first, RackFrameConfiguration second)
             => first != null && second != null && string.Equals(RecipeKey(first), RecipeKey(second), StringComparison.Ordinal);
 
-        /// <summary>Whether two versions of a template give every post the same cabecera (its name is not of the version).</summary>
+        /// <summary>
+        /// Whether two versions of a template give every post the same cabecera (its name is not of the version). I-74 Lote 25: with a peralte
+        /// of its own, that peralte too.
+        /// </summary>
         public static bool SameVersion(DrawingCabeceraTemplate first, DrawingCabeceraTemplate second)
-            => first != null && second != null && first.EachPostHeight == second.EachPostHeight && SameRecipe(first.Cabecera, second.Cabecera);
+            => first != null && second != null && first.EachPostHeight == second.EachPostHeight && first.OwnPostPeralte == second.OwnPostPeralte
+               && SameRecipe(first.Cabecera, second.Cabecera)
+               && (!first.OwnPostPeralte || Math.Abs(first.Cabecera.PostPeralte - second.Cabecera.PostPeralte) < 1e-9);
 
         private static string RecipeKey(RackFrameConfiguration cabecera)
         {
@@ -61,7 +98,8 @@ namespace RackCad.Application.RackFrames
         }
 
         /// <summary>
-        /// The cabecera a template gives a place: the recipe with the depth of the fondo and the peralte of the post (a template owns neither),
+        /// The cabecera a template gives a place: the recipe with the depth of the fondo and the peralte of the post (a template owns neither;
+        /// I-74 Lote 25: a peralte of its own goes instead of <paramref name="peralte"/>, <see cref="GivenPostPeralte"/>),
         /// fitted to the height of the post when the template says so (<see cref="CabeceraHeightFit"/>). In a structural cabecera the peralte
         /// IS the channel, so the post is the one the rack has there (<paramref name="structuralPost"/>; a formed one ignores it), with
         /// the celosía it takes (<see cref="StructuralPostRule"/>): otherwise the template would change the width of the fronts of the rack.
@@ -73,7 +111,7 @@ namespace RackCad.Application.RackFrames
                 ? CabeceraHeightFit.At(template.Cabecera, postHeight, catalog)
                 : new RackFrameProjectStore().DeepCopy(template.Cabecera);
             StructuralPostRule.PutPost(copy, structuralPost, catalog);
-            copy.PostPeralte = peralte;
+            copy.PostPeralte = GivenPostPeralte(template) ?? peralte;
             SelectiveCabeceraAuthority.ImposeFondoDepth(copy, depth);
             return copy;
         }

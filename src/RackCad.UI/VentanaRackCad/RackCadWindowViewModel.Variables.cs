@@ -152,6 +152,13 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var pair in _camaDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
             foreach (var pair in _cabeceraDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
 
+            // I-74 Lote 25: and the Selectivos, the ones of the drawing and the new ones, which kept the variables of the moment they opened.
+            foreach (var pair in _selectiveDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.TakeVariables(registry);
+            foreach (var entry in _draftEntries.Where(e => e.Session == session).ToList())
+            {
+                if (entry.Editor is SelectiveEditorViewModel selective && !_selectiveDrafts.Values.Any(d => ReferenceEquals(d.Editor, selective))) selective.TakeVariables(registry);
+            }
+
             // I-77-L02: and the items of their BOM, after the numbers of each draft, so they are counted with those. Those of a Selectivo go with its tabs.
             foreach (var pair in _dynamicDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry);
             foreach (var pair in _pushBackDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry);

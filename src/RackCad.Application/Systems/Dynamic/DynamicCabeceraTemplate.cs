@@ -31,6 +31,14 @@ namespace RackCad.Application.Systems.Dynamic
             => DrawingCabeceraTemplates.IsUsable(template) && !template.EachPostHeight ? template.Cabecera.Height : manualHeight;
 
         /// <summary>
+        /// I-74 Lote 25 (ADR-0078): the peralte every post of the rack has whatever the rack says: the one of a template with a peralte of its
+        /// own (<see cref="DrawingCabeceraTemplates.GivenPostPeralte"/>), in a formed rack; null = the peralte of the rack. A structural rack
+        /// has the channel of its post.
+        /// </summary>
+        public static double? PeralteOverride(DrawingCabeceraTemplate template, FrameConstruction construction)
+            => HeaderConstructionRules.For(construction).TemplateGivesPostPeralte ? DrawingCabeceraTemplates.GivenPostPeralte(template) : null;
+
+        /// <summary>
         /// The cabecera the template of the rack gives a calculated cabecera of <paramref name="module"/> where the rack is
         /// <paramref name="height"/> tall (a template of fixed height ignores it); null when the rack has no template. In a structural rack,
         /// <paramref name="structuralPostId"/> is the post the rack has, which the template takes (<see cref="DrawingCabeceraTemplates.ForPlace"/>).

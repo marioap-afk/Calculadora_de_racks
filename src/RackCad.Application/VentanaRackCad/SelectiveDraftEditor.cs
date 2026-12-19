@@ -1542,6 +1542,12 @@ namespace RackCad.Application.VentanaRackCad
                 return false;
             }
 
+            if (PeralteLineConflict() is string conflict) // I-74 Lote 25 (ADR-0078)
+            {
+                LastError = conflict;
+                return false;
+            }
+
             // I-74 (Proposal V5 §4, I-17): while a source governs the peralte, the peralte of the rack is the effective it gives, exactly.
             // A write that went round the writers of the draft fails closed here, as a linked holgura does.
             if (IsLinked(Peralte) && _linkedEffective.TryGetValue(Peralte, out var governed) && PostPeralte != governed)

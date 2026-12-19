@@ -697,6 +697,7 @@ namespace RackCad.Tests
                 s => s.CabeceraTemplate = SelectiveTemplateFixtures.Template("t-rico", "Plantilla rica", 264.0),
                 s => s.CabeceraTemplate.Name += "~",
                 s => s.CabeceraTemplate.EachPostHeight = !s.CabeceraTemplate.EachPostHeight,
+                s => s.CabeceraTemplate.OwnPostPeralte = !s.CabeceraTemplate.OwnPostPeralte, // I-74 Lote 25
                 s => s.CabeceraTemplate = null,
             };
             var told = changes.All(change =>

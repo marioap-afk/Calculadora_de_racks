@@ -19,10 +19,18 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The hint of «Peralte de poste» in «Lo esencial» when no cabecera has a base plate with a peralte of its own.</summary>
         internal const string PostPeralteHint = "Para todos los postes, también los de las cabeceras personalizadas.";
 
+        // I-74 Lote 25 (ADR-0078): the peralte a template of the rack with a peralte of its own gives every post; null = the one of the rack.
+        private double? TemplatePeralte()
+            => RackCad.Application.Systems.Dynamic.DynamicCabeceraTemplate.PeralteOverride(_editor.CabeceraTemplate, _editor.HeaderConstruction);
+
+        // A template with a peralte of its own gives it, and it is not written apart. A variable of before stays, without effect while the
+        // template gives it, as the number by hand does; its field says so and can be unlinked (as the height, I-74 Lote 16).
         private DynamicFieldItem PostPeralteEssential() =>
             _editor.HeaderConstruction == RackCad.Domain.RackFrames.FrameConstruction.StructuralBolted
                 ? new DynamicFieldItem("peralte", "Peralte de poste", "in", Num(_editor.PostPeralte), "Lo da el poste seleccionado.",
                     null, isReadOnly: true)
+                : TemplatePeralte() is double given
+                ? new DynamicFieldItem("peralte", "Peralte de poste", "in", Num(given), "Lo da la plantilla «" + _editor.CabeceraTemplate.Name + "».", null, isReadOnly: true)
                 : new DynamicFieldItem("peralte", "Peralte de poste", "in", Num(_editor.PostPeralte), PostPeralteHintNow(), text =>
             {
                 if (!UiSupport.TryNum(text, out var value) || !(value > 0.0)) return "El peralte de poste debe ser un número mayor que cero.";
