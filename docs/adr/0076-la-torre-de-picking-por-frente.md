@@ -32,6 +32,8 @@ Un solo corte no puede decir nada de eso: un pasillo, un túnel transversal o un
    fondos escritos sobre el túnel cambian su ancho real.
 4. **Los túneles transversales** son de un lado y van de un frente a otro. Lo que está arriba de un túnel, central o transversal, se apoya en
    el alto de su viga. La viga todavía no se dibuja ni se cuenta: el Owner la dejó para después.
+   *([ADR-0078](0078-la-torre-de-picking-se-edita-como-los-demas-racks.md), punto 4: cada tipo de túnel tiene el alto de su viga, y los postes
+   llegan a su larguero.)*
 5. **Nada se dibuja con geometría propia.** Los motores del Dinámico y del Push Back de RackCad arman las cabeceras, los separadores, los
    largueros y las camas; la torre los llama con su fila de módulos y acomoda el resultado. El BOM sale de los mismos motores.
 6. **Lo guardado pasa al esquema 2.0**, en el mismo lugar (`RackProjectDocument.PickTower`), con la misma envoltura (`picktower`) y las mismas

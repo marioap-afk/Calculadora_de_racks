@@ -90,7 +90,9 @@ corte para todos los frentes. La decisión de fondo está en [ADR-0076](../adr/0
 
 ## 5. Resultado
 
-**READY FOR OWNER VALIDATION.** La Owner Validation y la integración en main son del Owner.
+**Reemplazado para la Owner Validation por el [Lote 8](I-79-L08-la-torre-como-los-demas-editores.md).** El Owner usó este DLL el 2026-12-18 en una
+revisión rápida y encontró cinco puntos; el Lote 8 los corrige y trae todo lo de este lote. Esa revisión no es una Owner Validation, que sigue
+pendiente, igual que la integración en main: las dos son del Owner. Lo de abajo es el resultado con el que se entregó.
 
 - **Candidato:** `8fd1c1601192bdf4b8d834effe019236dacf9afd`, el código tras la revisión independiente, con `main` (`a2be103d0`) mezclado.
 - **DLL Debug:** `D:\i79-l07-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, con SHA-256
