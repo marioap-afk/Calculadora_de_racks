@@ -69,6 +69,9 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>The nylon net around the mezzanine.</summary>
         Net = 7,
+
+        /// <summary>What there is at the end of an aisle in place of the railing: a door, an elevator, another mezzanine or a wall.</summary>
+        AisleEnd = 8,
     }
 
     /// <summary>A piece the library has no block for: the outline of a rectangle between two corners, or the line between two points.</summary>
@@ -107,6 +110,8 @@ namespace RackCad.Application.Systems.Mezzanine
         private const double StairStep = 12;
         private const double ShelfThickness = 0.6;
         private const double NetGap = 3;
+        private const double WallDepth = 6;
+        private const double DoorDepth = 3;
 
         /// <summary>The views a new mezzanine is offered with: the plans of the ground and of every floor and a cut by its first cell with a front.</summary>
         public static IReadOnlyList<MezzanineViewKey> DefaultKeys(MezzanineRack rack)
@@ -292,6 +297,7 @@ namespace RackCad.Application.Systems.Mezzanine
             {
                 AddPlanFloor(sheet, assembly, floor);
                 AddPlanRails(sheet, assembly, floor);
+                AddPlanEnds(sheet, assembly, floor);
             }
 
             if (floor >= 0 && floor == rack.FloorCount - 1) AddPlanRailing(sheet, assembly);
@@ -480,6 +486,26 @@ namespace RackCad.Application.Systems.Mezzanine
                         var (x, y) = (assembly.PostXs[post], face == MezzanineFace.Up ? -assembly.LineYs[line] : -BackOf(assembly, line) + MezzanineRules.PostDepth);
                         sheet.Area(MezzanineShapeKind.Railing, x - rack.PostPeralte / 2 - 1, y - MezzanineRules.PostDepth - 1, x + rack.PostPeralte / 2 + 1, y + 1);
                     }
+        }
+
+        // What an aisle ends at when it is not the railing, with its name: a wall and a door, thin across the aisle; an elevator and another mezzanine, a box. Where a
+        // stair or a gate arrives, the stair or the gate.
+        private static void AddPlanEnds(Sheet sheet, MezzanineAssembly assembly, int floor)
+        {
+            for (var aisle = 1; aisle < assembly.Rack.Lines.Count; aisle++)
+                foreach (var side in new[] { MezzanineSide.Left, MezzanineSide.Right })
+                {
+                    if (!(MezzanineRails.EndAt(assembly.Rack, aisle, side, floor) is (MezzanineEnd end, int post)) || end is MezzanineEnd.Railing or MezzanineEnd.Other
+                        || MezzanineRails.HasAccess(assembly.Rack, aisle, side, floor)) continue;
+                    var name = MezzanineCatalog.LabelOf(end);
+                    var (outward, room) = (side == MezzanineSide.Left ? -1 : 1, TextHeight * (name.Length + 2));
+                    var (face, top, bottom) = (assembly.PostXs[post] + outward * assembly.Rack.PostPeralte / 2, -BackOf(assembly, aisle - 1), -assembly.LineYs[aisle]);
+                    var depth = end == MezzanineEnd.Wall ? WallDepth : end == MezzanineEnd.Door ? DoorDepth : room;
+                    var (before, inset) = depth < room ? (depth, 0.0) : (0.0, TextHeight / 2); // a box leaves clear the names of the lines beside it
+                    sheet.Area(MezzanineShapeKind.AisleEnd, face, bottom + inset, face + outward * depth, top - inset);
+                    sheet.Text(name, PlanView, face + outward * (before + room / 2), (top + bottom) / 2, TextHeight);
+                    sheet.Reach(face + outward * (before + room), (top + bottom) / 2);
+                }
         }
 
         // The box of an access and, in a stair, its steps: beside its line or its aisle at the left or the right, or over or under its cell.
@@ -781,10 +807,17 @@ namespace RackCad.Application.Systems.Mezzanine
             private void Add(MezzanineShape shape)
             {
                 shapes.Add(shape);
-                MinX = Math.Min(MinX, Math.Min(shape.X1, shape.X2));
-                MinY = Math.Min(MinY, Math.Min(shape.Y1, shape.Y2));
-                MaxX = Math.Max(MaxX, Math.Max(shape.X1, shape.X2));
-                MaxY = Math.Max(MaxY, Math.Max(shape.Y1, shape.Y2));
+                Reach(shape.X1, shape.Y1);
+                Reach(shape.X2, shape.Y2);
+            }
+
+            /// <summary>What is measured around the view leaves room up to there.</summary>
+            public void Reach(double x, double y)
+            {
+                MinX = Math.Min(MinX, x);
+                MinY = Math.Min(MinY, y);
+                MaxX = Math.Max(MaxX, x);
+                MaxY = Math.Max(MaxY, y);
             }
 
             // The cabeceras of different lines that are equal are one block placed in all of them.

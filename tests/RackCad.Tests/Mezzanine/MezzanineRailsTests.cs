@@ -26,6 +26,8 @@ namespace RackCad.Tests
 
         private static MezzanineRack Aisle(MezzanineRack rack, int aisle, Func<MezzanineAisle, MezzanineAisle> change) => MezzanineEditing.WithAisle(rack, aisle, change);
 
+        private static MezzanineRack Ends(MezzanineRack rack, int aisle, MezzanineEnd left, MezzanineEnd right) => MezzanineTestKit.Ends(rack, aisle, left, right);
+
         private static string Along(MezzanineRack rack, int line, int floor, MezzanineFace face) =>
             string.Concat(Enumerable.Range(0, rack.CellCount).Select(cell => MezzanineRails.IsAlong(rack, line, cell, floor, face) ? 'b' : '-'));
 
@@ -86,11 +88,11 @@ namespace RackCad.Tests
                 Assert.Equal(new[] { "0,12", "0,12", "0,12", "1,12", "2,12" }, Enumerable.Range(1, 5).Select(aisle => string.Join(",", MezzanineRails.AislePosts(rack, aisle, floor))).ToArray());
             Assert.All(new[] { 0, 6 }, edge => Assert.Empty(MezzanineRails.AislePosts(rack, edge, 0)));
 
-            // An end that gives to another structure is open; a hole in the middle never is.
-            var open = MezzanineEditing.WithAisleFloor(Aisle(rack, 1, aisle => aisle with { RailLeft = false, RailRight = false }), new[] { (1, 5), (1, 6) }, 1, false);
+            // An end with something else has no railing; a hole in the middle always does.
+            var open = MezzanineEditing.WithAisleFloor(Ends(rack, 1, MezzanineEnd.Other, MezzanineEnd.Wall), new[] { (1, 5), (1, 6) }, 1, false);
             Assert.Empty(MezzanineRails.AislePosts(open, 1, 0));
             Assert.Equal(new[] { 5, 7 }, MezzanineRails.AislePosts(open, 1, 1));
-            Assert.Equal(new[] { 0, 5, 7, 12 }, MezzanineRails.AislePosts(Aisle(open, 1, aisle => aisle with { RailLeft = true, RailRight = true }), 1, 1));
+            Assert.Equal(new[] { 0, 5, 7, 12 }, MezzanineRails.AislePosts(Ends(open, 1, MezzanineEnd.Railing, MezzanineEnd.Railing), 1, 1));
 
             // Where a line has no post there is nothing to hang it from.
             Assert.Equal(new[] { 12 }, MezzanineRails.AislePosts(MezzanineEditing.WithSpan(rack, 1, 2, 10), 1, 0));
@@ -149,13 +151,73 @@ namespace RackCad.Tests
         public void AHoleAtTheEndOfAnAisleIsClosedWhateverItsEndSays()
         {
             var rack = Example();
-            var hole = MezzanineEditing.WithAisleFloor(Aisle(rack, 2, aisle => aisle with { RailLeft = false, RailRight = false }), new[] { (2, 0), (2, 1), (2, 11) }, 0, false);
+            var hole = MezzanineEditing.WithAisleFloor(Ends(rack, 2, MezzanineEnd.Elevator, MezzanineEnd.Mezzanine), new[] { (2, 0), (2, 1), (2, 11) }, 0, false);
             Assert.Equal(new[] { 2, 11 }, MezzanineRails.AislePosts(hole, 2, 0)); // with a stair at its left
             Assert.Empty(MezzanineRails.AislePosts(hole, 2, 1));
 
             // D starts at cell 2: that is the end of its aisle with C.
             Assert.Equal(new[] { 1, 12 }, MezzanineRails.AislePosts(rack, 4, 0));
-            Assert.Equal(new[] { 12 }, MezzanineRails.AislePosts(Aisle(rack, 4, aisle => aisle with { RailLeft = false }), 4, 0));
+            Assert.Equal(new[] { 12 }, MezzanineRails.AislePosts(Ends(rack, 4, MezzanineEnd.Door, MezzanineEnd.Railing), 4, 0));
+        }
+
+        // Each floor says what there is at each end of an aisle: the railing is only where it says so.
+        [Fact]
+        public void EachEndOfAnAisleSaysWhatItHasFloorByFloor()
+        {
+            var rack = Example() with { Accesses = Array.Empty<MezzanineAccess>() };
+            foreach (var end in MezzanineCatalog.Ends)
+            {
+                var one = MezzanineEditing.WithAisleEnds(rack, new[] { 2, 3 }, MezzanineSide.Left, new[] { 0, 2 }, end);
+                var open = end == MezzanineEnd.Railing ? "0,12" : "12";
+                foreach (var aisle in new[] { 2, 3 })
+                    Assert.Equal(new[] { open, "0,12", open }, Enumerable.Range(0, 3).Select(floor => string.Join(",", MezzanineRails.AislePosts(one, aisle, floor))).ToArray());
+                Assert.Equal(new[] { 0, 12 }, MezzanineRails.AislePosts(one, 1, 0));
+                Assert.Equal(((end, 0), (MezzanineEnd.Railing, 0), (MezzanineEnd.Railing, 12)),
+                    (MezzanineRails.EndAt(one, 2, MezzanineSide.Left, 0).Value, MezzanineRails.EndAt(one, 2, MezzanineSide.Left, 1).Value, MezzanineRails.EndAt(one, 2, MezzanineSide.Right, 0).Value));
+            }
+
+            // Where the floor does not get to the end there is nothing to say, nor at the edges or between racks joined by separators.
+            var shorter = MezzanineEditing.WithAisleFloor(rack, new[] { (2, 0), (3, 11) }, 1, false);
+            Assert.Equal((null, true), (MezzanineRails.EndAt(shorter, 2, MezzanineSide.Left, 1), MezzanineRails.EndAt(shorter, 2, MezzanineSide.Left, 0).HasValue));
+            Assert.Equal((null, true), (MezzanineRails.EndAt(shorter, 3, MezzanineSide.Right, 1), MezzanineRails.EndAt(shorter, 3, MezzanineSide.Left, 1).HasValue));
+            Assert.All(new[] { 0, 6 }, edge => Assert.Null(MezzanineRails.EndAt(rack, edge, MezzanineSide.Left, 0)));
+            Assert.Null(MezzanineRails.EndAt(Aisle(rack, 2, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 }), 2, MezzanineSide.Left, 0));
+        }
+
+        // With a wall or another mezzanine behind, at both sides, nobody falls from the end of a line: its posts do not rise.
+        [Fact]
+        public void TheEndOfALineWithAWallBehindDoesNotRise()
+        {
+            var rack = Example() with { Accesses = Array.Empty<MezzanineAccess>() };
+            bool Rises(MezzanineRack one, int line, int post) => MezzanineRules.HasRailing(one, line, post, Down);
+            foreach (var (above, below, rises) in new[]
+                     {
+                         (MezzanineEnd.Wall, MezzanineEnd.Wall, false), (MezzanineEnd.Wall, MezzanineEnd.Mezzanine, false), (MezzanineEnd.Wall, MezzanineEnd.Railing, true),
+                         (MezzanineEnd.Door, MezzanineEnd.Elevator, true), (MezzanineEnd.Wall, MezzanineEnd.Door, true), (MezzanineEnd.Other, MezzanineEnd.Other, true),
+                     })
+            {
+                var one = Ends(Ends(rack, 2, above, MezzanineEnd.Railing), 3, below, MezzanineEnd.Railing);
+                Assert.Equal((above, below, rises, true), (above, below, Rises(one, 2, 0), Rises(one, 2, 12)));
+                Assert.Equal(rises, Rises(MezzanineTestKit.PostsOnly(one), 2, 0));
+            }
+
+            // Only the last floor counts, and only the aisles that end where the line does: D starts after C.
+            Assert.True(Rises(MezzanineEditing.WithAisleEnds(rack, new[] { 2, 3 }, MezzanineSide.Left, new[] { 0, 1 }, MezzanineEnd.Wall), 2, 0));
+            Assert.True(Rises(Ends(rack, 4, MezzanineEnd.Wall, MezzanineEnd.Railing), 3, 0));
+            Assert.Equal((true, false), (MezzanineRules.HasRailing(rack, 3, 0, Up), MezzanineRules.HasRailing(Ends(rack, 3, MezzanineEnd.Wall, MezzanineEnd.Railing), 3, 0, Up)));
+            Assert.Equal((false, true), (MezzanineRails.IsBacked(Ends(rack, 3, MezzanineEnd.Wall, MezzanineEnd.Wall), 2, 0, MezzanineSide.Left), MezzanineRails.IsBacked(Ends(Ends(rack, 3, MezzanineEnd.Wall, MezzanineEnd.Wall), 2, MezzanineEnd.Wall, MezzanineEnd.Wall), 2, 12, MezzanineSide.Right)));
+        }
+
+        [Fact]
+        public void AStairThatArrivesAtAWallIsSaid()
+        {
+            var rack = Example(); // the stair arrives at the left of the aisle between A and B, at Floor 1
+            string[] Notices(MezzanineEnd end) => MezzanineRules.NoticesOf(Ends(rack, 2, end, MezzanineEnd.Wall)).ToArray();
+            Assert.Equal(new[] { "«Escalera 1» llega al extremo izquierdo del pasillo entre A y B, donde el Piso 1 dice «Pared». Ahí solo se dibuja «Escalera 1»." }, Notices(MezzanineEnd.Wall));
+            Assert.Single(Notices(MezzanineEnd.Elevator));
+            Assert.Empty(Notices(MezzanineEnd.Railing));
+            Assert.Empty(Notices(MezzanineEnd.Other));
+            Assert.Empty(MezzanineRules.NoticesOf(MezzanineEditing.WithAisleEnds(rack, new[] { 2 }, MezzanineSide.Left, new[] { 1, 2 }, MezzanineEnd.Wall)));
         }
 
         // Between the levels there is no room for them, even where the type says that there is floor inside.

@@ -31,7 +31,10 @@ namespace RackCad.Application.Systems.Mezzanine
                 new MezzanineLine(id, name, kind, cells, kind == MezzanineLineKind.Posts ? "p1" : "c1", 32.68, true, true, Array.Empty<int>(), kind == MezzanineLineKind.Posts ? "p1" : "c2");
 
             MezzanineAisle Aisle(bool edge, params int[] without) => new MezzanineAisle(edge ? 0 : 38.4, MezzanineAisleUse.Aisle, MezzanineAisleSupport.Joists, 4,
-                Enumerable.Range(0, Cells).Select(cell => (IReadOnlyList<bool>)Enumerable.Repeat(!edge && !without.Contains(cell), 3).ToArray()).ToArray());
+                Enumerable.Range(0, Cells).Select(cell => (IReadOnlyList<bool>)Enumerable.Repeat(!edge && !without.Contains(cell), 3).ToArray()).ToArray())
+            {
+                Left = Enumerable.Repeat(MezzanineEnd.Railing, 3).ToArray(), Right = Enumerable.Repeat(MezzanineEnd.Railing, 3).ToArray(),
+            };
 
             return new MezzanineRack
             {

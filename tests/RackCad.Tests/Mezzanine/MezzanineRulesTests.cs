@@ -25,6 +25,13 @@ namespace RackCad.Tests
 
         /// <summary>Changes one line of a mezzanine.</summary>
         internal static MezzanineRack Line(MezzanineRack rack, int line, Func<MezzanineLine, MezzanineLine> change) => MezzanineEditing.WithLine(rack, line, change);
+
+        /// <summary>What there is at the two ends of an aisle, on every floor.</summary>
+        internal static MezzanineRack Ends(MezzanineRack rack, int aisle, MezzanineEnd left, MezzanineEnd right)
+        {
+            var floors = Enumerable.Range(0, rack.FloorCount).ToList();
+            return MezzanineEditing.WithAisleEnds(MezzanineEditing.WithAisleEnds(rack, new[] { aisle }, MezzanineSide.Left, floors, left), new[] { aisle }, MezzanineSide.Right, floors, right);
+        }
     }
 
     /// <summary>
@@ -211,7 +218,7 @@ namespace RackCad.Tests
             var open = MezzanineTestKit.Line(rack, 1, line => line with { RailLeft = false });
             Assert.True(MezzanineRules.HasRailing(open, 1, 0, Up));
             Assert.False(MezzanineRules.HasRailing(MezzanineTestKit.PostsOnly(open), 1, 0, Up));
-            Assert.False(MezzanineRules.HasRailing(MezzanineEditing.WithAisle(open, 1, aisle => aisle with { RailLeft = false }), 1, 0, Up));
+            Assert.False(MezzanineRules.HasRailing(MezzanineTestKit.Ends(open, 1, MezzanineEnd.Other, MezzanineEnd.Railing), 1, 0, Up));
             Assert.False(MezzanineRules.HasRailing(rack with { Railing = new MezzanineRailing(0, true, true) }, 5, 6, Down));
         }
 

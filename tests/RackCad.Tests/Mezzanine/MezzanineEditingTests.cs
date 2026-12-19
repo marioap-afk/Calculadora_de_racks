@@ -36,7 +36,7 @@ namespace RackCad.Tests
                     var type = rack.Types[random.Next(rack.Types.Count)].Id;
                     var section = random.Next(rack.FloorCount + 1);
                     var fronts = new[] { (line, cell), (random.Next(rack.Lines.Count), random.Next(rack.CellCount)) };
-                    rack = Whole(random.Next(24) switch
+                    rack = Whole(random.Next(25) switch
                     {
                         0 => MezzanineEditing.WithCells(rack, random.Next(1, 20)),
                         1 => MezzanineEditing.WithSpan(rack, line, cell, random.Next(0, 14)),
@@ -61,6 +61,7 @@ namespace RackCad.Tests
                         20 => rack.Accesses.Count == 0 ? rack : MezzanineEditing.WithAccess(rack, rack.Accesses[0].Id, one => one with { Side = (MezzanineSide)random.Next(4), From = floor }),
                         21 => MezzanineEditing.WithAisleFloor(rack, new[] { (random.Next(rack.Aisles.Count), cell) }, floor, random.Next(2) == 0),
                         22 => rack.Accesses.Count == 0 ? rack : MezzanineEditing.RemoveAccess(rack, rack.Accesses[0].Id),
+                        23 => MezzanineEditing.WithAisleEnds(rack, new[] { random.Next(rack.Aisles.Count) }, (MezzanineSide)random.Next(2), new[] { floor }, (MezzanineEnd)random.Next(6)),
                         _ => MezzanineEditing.WithCellLength(rack, new[] { cell }, random.Next(48, 140)),
                     });
                 }
@@ -188,6 +189,25 @@ namespace RackCad.Tests
             Assert.False(MezzanineRules.HasFloor(rack, 4, 0, 3)); // the aisle had no Floor 3 in cell 1
             Assert.True(MezzanineRules.HasFloor(rack, 4, 1, 3));
             Assert.Empty(MezzanineRules.ErrorsOf(rack, MezzanineTestKit.Catalog));
+        }
+
+        // What there is at the ends of an aisle goes with its floors, and a new aisle has the same as the last one.
+        [Fact]
+        public void TheEndsOfTheAislesGoWithTheFloors()
+        {
+            var rack = MezzanineEditing.WithAisleEnds(Example(), new[] { 5 }, MezzanineSide.Left, new[] { 1 }, MezzanineEnd.Door);
+            rack = MezzanineEditing.WithAisleEnds(rack, new[] { 5 }, MezzanineSide.Right, new[] { 2 }, MezzanineEnd.Elevator);
+            var (rail, door, elevator) = (MezzanineEnd.Railing, MezzanineEnd.Door, MezzanineEnd.Elevator);
+            void Are(MezzanineRack one, int aisle, MezzanineEnd[] left, MezzanineEnd[] right) => Assert.Equal((string.Join(",", left), string.Join(",", right)), (string.Join(",", Whole(one).Aisles[aisle].Left), string.Join(",", one.Aisles[aisle].Right)));
+            Are(MezzanineEditing.AddFloor(rack), 5, new[] { rail, door, rail, rail }, new[] { rail, rail, elevator, elevator });
+            Are(MezzanineEditing.RemoveFloor(rack, 0), 5, new[] { door, rail }, new[] { rail, elevator });
+            Are(MezzanineEditing.RemoveFloor(rack, 1), 5, new[] { rail, rail }, new[] { rail, elevator });
+            Are(MezzanineEditing.AddLine(rack, MezzanineLineKind.Rack), 6, new[] { rail, door, rail }, new[] { rail, rail, elevator });
+            Are(rack, 4, new[] { rail, rail, rail }, new[] { rail, rail, rail });
+
+            // After racks joined by separators, as any new one.
+            var joined = MezzanineEditing.WithAisle(rack, 5, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 });
+            Are(MezzanineEditing.AddLine(joined, MezzanineLineKind.Rack), 6, new[] { rail, rail, rail }, new[] { rail, rail, rail });
         }
 
         [Fact]

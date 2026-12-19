@@ -28,8 +28,8 @@ namespace RackCad.Application.Systems.Mezzanine
         // ------------------------------------------------------------------ where
 
         /// <summary>
-        /// The posts where an aisle is closed at a floor: the ones where its floor starts or ends and both lines have a post. The marks of the aisle, and a stair or a
-        /// gate there, open the ones of its ends (<see cref="EndsOf"/>); the side of a hole is always closed.
+        /// The posts where an aisle is closed at a floor: the ones where its floor starts or ends and both lines have a post. At its ends (<see cref="EndsOf"/>) only
+        /// where it says railing and no stair nor gate arrives; the side of a hole is always closed.
         /// </summary>
         public static IReadOnlyList<int> AislePosts(MezzanineRack rack, int aisle, int floor)
         {
@@ -39,13 +39,36 @@ namespace RackCad.Application.Systems.Mezzanine
             var posts = new List<int>();
             for (var run = 0; run < runs.Count; run++)
             {
-                if (run > 0 || runs[run].First > first || (rack.Aisles[aisle].RailLeft && !IsOpen(MezzanineSide.Left))) posts.Add(runs[run].First);
-                if (run < runs.Count - 1 || runs[run].Last < last || (rack.Aisles[aisle].RailRight && !IsOpen(MezzanineSide.Right))) posts.Add(runs[run].Last + 1);
+                if (run > 0 || runs[run].First > first || (rack.Aisles[aisle].Left[floor] == MezzanineEnd.Railing && !HasAccess(rack, aisle, MezzanineSide.Left, floor))) posts.Add(runs[run].First);
+                if (run < runs.Count - 1 || runs[run].Last < last || (rack.Aisles[aisle].Right[floor] == MezzanineEnd.Railing && !HasAccess(rack, aisle, MezzanineSide.Right, floor))) posts.Add(runs[run].Last + 1);
             }
 
             return posts.Where(post => MezzanineRules.HasPost(rack, aisle - 1, post) && MezzanineRules.HasPost(rack, aisle, post)).ToList();
+        }
 
-            bool IsOpen(MezzanineSide side) => rack.Accesses.Any(access => access.InAisle && access.Side == side && access.At == aisle && Reaches(access, floor));
+        /// <summary>What there is at an end of an aisle at a floor, and its post; null where that floor does not get to the end, or between racks joined by separators.</summary>
+        public static (MezzanineEnd End, int Post)? EndAt(MezzanineRack rack, int aisle, MezzanineSide side, int floor)
+        {
+            if (MezzanineRules.IsEdge(rack, aisle)) return null;
+            var cells = Enumerable.Range(0, rack.CellCount).Where(cell => MezzanineRules.HasFloor(rack, aisle, cell, floor)).ToList();
+            if (cells.Count == 0) return null;
+            var ((first, last), one) = (EndsOf(rack, aisle), rack.Aisles[aisle]);
+            return side == MezzanineSide.Left ? cells[0] <= first ? (one.Left[floor], cells[0]) : null
+                : cells[cells.Count - 1] >= last ? (one.Right[floor], cells[cells.Count - 1] + 1) : null;
+        }
+
+        /// <summary>Whether a stair or a gate arrives at an end of an aisle at a floor.</summary>
+        internal static bool HasAccess(MezzanineRack rack, int aisle, MezzanineSide side, int floor) =>
+            rack.Accesses.Any(access => access.InAisle && access.Side == side && access.At == aisle && Reaches(access, floor));
+
+        /// <summary>
+        /// Whether the end of a line at a post has a wall or another mezzanine behind it at the last floor: the aisles that end there, at its sides, all give to one.
+        /// Nobody can fall from it, so its posts do not rise.
+        /// </summary>
+        public static bool IsBacked(MezzanineRack rack, int line, int post, MezzanineSide side)
+        {
+            var ends = new[] { line, line + 1 }.Select(aisle => EndAt(rack, aisle, side, rack.FloorCount - 1)).Where(end => end?.Post == post).ToList();
+            return ends.Count > 0 && ends.All(end => end.Value.End is MezzanineEnd.Wall or MezzanineEnd.Mezzanine);
         }
 
         /// <summary>The first and the last cell of an aisle: the ones that both its lines have; all of them where the lines share none.</summary>
@@ -128,7 +151,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
         private static bool Has(MezzanineRack rack) => rack.Railing.Kind == MezzanineRailingKind.Rails && rack.Railing.Rails > 0;
 
-        private static bool Reaches(MezzanineAccess access, int floor) => access.To == floor + 1 || (access.Kind == MezzanineAccessKind.Stair && access.From == floor + 1);
+        internal static bool Reaches(MezzanineAccess access, int floor) => access.To == floor + 1 || (access.Kind == MezzanineAccessKind.Stair && access.From == floor + 1);
 
         private enum Side
         {

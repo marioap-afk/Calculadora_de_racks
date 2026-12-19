@@ -256,7 +256,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>
         /// Whether the post of a face rises as railing (in a line of posts, its only one, asked at <see cref="MezzanineFace.Up"/>). At an end of the
-        /// line the whole cabecera rises, where the line says so; on the long faces, the post of the face with no floor in front of the last floor, on
+        /// line the whole cabecera rises, where the line says so and it has neither a wall nor another mezzanine behind; on the long faces, the post of the face with no floor in front of the last floor, on
         /// either of its fronts. Only where someone walks: at a front with the last floor, inside it or at one of its sides. The floor inside the rack at the
         /// other side of a separator goes on from this one, so nothing rises between them. A post that carries rails over the last floor rises too
         /// (<see cref="MezzanineRails"/>).
@@ -268,7 +268,8 @@ namespace RackCad.Application.Systems.Mezzanine
             var isPost = one.Kind == MezzanineLineKind.Posts;
             if (isPost && face == MezzanineFace.Down) return false;
             var top = rack.FloorCount - 1;
-            if (rack.Railing.Ends && ((one.RailLeft && !Has(rack, line, post - 1) && IsWalked(post)) || (one.RailRight && !Has(rack, line, post) && IsWalked(post - 1)))) return true;
+            if (rack.Railing.Ends && ((one.RailLeft && !Has(rack, line, post - 1) && IsWalked(post) && !MezzanineRails.IsBacked(rack, line, post, MezzanineSide.Left))
+                || (one.RailRight && !Has(rack, line, post) && IsWalked(post - 1) && !MezzanineRails.IsBacked(rack, line, post, MezzanineSide.Right)))) return true;
             if (MezzanineRails.NeedsPost(rack, line, post, face)) return true;
             if (!rack.Railing.LongFaces) return false;
 
@@ -347,6 +348,12 @@ namespace RackCad.Application.Systems.Mezzanine
                 if (alone.Count > 0)
                     notices.Add("Pasillo entre " + rack.Lines[aisle - 1].Name + " y " + rack.Lines[aisle].Name + ", celda " + CellsText(alone) + ": el piso solo tiene apoyo de un lado." + (rack.Railing.Kind == MezzanineRailingKind.Rails ? " Donde falta la línea no lleva barandal." : string.Empty));
             }
+
+            foreach (var access in rack.Accesses.Where(one => one.InAisle))
+                foreach (var floor in Enumerable.Range(0, rack.FloorCount).Where(floor => MezzanineRails.Reaches(access, floor)))
+                    if (MezzanineRails.EndAt(rack, access.At, access.Side, floor)?.End is MezzanineEnd end && end != MezzanineEnd.Railing && end != MezzanineEnd.Other)
+                        notices.Add("«" + access.Name + "» llega al extremo " + (access.Side == MezzanineSide.Left ? "izquierdo" : "derecho") + " del pasillo entre " + rack.Lines[access.At - 1].Name + " y " + rack.Lines[access.At].Name
+                            + ", donde el Piso " + (floor + 1) + " dice «" + MezzanineCatalog.LabelOf(end) + "». Ahí solo se dibuja «" + access.Name + "».");
 
             for (var line = 0; line < rack.Lines.Count; line++)
                 for (var floor = 0; floor < rack.FloorCount; floor++)
@@ -443,7 +450,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
             if (rack.Aisles.Count != rack.Lines.Count + 1) return "Los pasillos no corresponden a las líneas.";
             if (rack.Aisles.Any(aisle => aisle == null || !NotNegative(aisle.Width) || aisle.JoistsPerCell < 0 || aisle.Floors.Count != cells
-                || aisle.Floors.Any(one => one == null || one.Count != floors)))
+                || aisle.Floors.Any(one => one == null || one.Count != floors) || aisle.Left.Count != floors || aisle.Right.Count != floors))
                 return "A un pasillo le faltan datos.";
             if (rack.Overrides.Any(one => one == null || one.Cell < 0 || one.Cell >= cells || one.Floor < 0 || one.Floor >= floors || rack.Lines.All(line => line.Id != one.LineId)))
                 return "Un larguero elegido a mano no tiene su lugar.";

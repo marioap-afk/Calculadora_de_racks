@@ -133,6 +133,46 @@ namespace RackCad.Tests
             }
         }
 
+        // What is at the end of an aisle goes in the plan of its floor, at the post where the aisle ends, across it and with its name.
+        [Fact]
+        public void WhatThereIsAtTheEndOfAnAisleIsInThePlanOfItsFloor()
+        {
+            var rack = MezzanineTestKit.Ends(MezzanineTestKit.Ends(Example(), 1, MezzanineEnd.Wall, MezzanineEnd.Door), 4, MezzanineEnd.Elevator, MezzanineEnd.Other);
+            rack = MezzanineEditing.WithAisleEnds(rack, new[] { 3 }, MezzanineSide.Right, new[] { 1 }, MezzanineEnd.Mezzanine);
+            var assembly = Assembly(rack);
+            (List<MezzanineShape> Shapes, string Names, MezzanineView View) Of(int floor)
+            {
+                var view = MezzanineViews.Build(assembly, Key(MezzanineViewKind.Plan, floor));
+                var names = view.Plan.Flatten().Instances.Select(piece => piece.Text).Where(text => MezzanineCatalog.Ends.Any(end => MezzanineCatalog.LabelOf(end) == text));
+                return (view.Shapes.Where(shape => shape.Kind == MezzanineShapeKind.AisleEnd).ToList(), string.Join(", ", names.OrderBy(name => name, StringComparer.Ordinal)), view);
+            }
+
+            Assert.Equal((string.Empty, "Elevador, Pared, Puerta", "Elevador, Otro mezzanine, Pared, Puerta", "Elevador, Pared, Puerta"), (Of(0).Names, Of(1).Names, Of(2).Names, Of(3).Names));
+            Assert.Equal(new[] { 0, 3, 4, 3 }, Enumerable.Range(0, 4).Select(floor => Of(floor).Shapes.Count).ToArray());
+
+            var (shapes, _, plan) = Of(2);
+            var half = rack.PostPeralte / 2;
+            void Is(MezzanineShape shape, double face, int outward, int aisle, double depth, double inset = 0)
+            {
+                Assert.Equal((Math.Round(face, 4), Math.Round(face + outward * depth, 4)), (Math.Round(shape.X1, 4), Math.Round(shape.X2, 4)));
+                Assert.Equal((Math.Round(inset - assembly.LineYs[aisle], 4), Math.Round(rack.Aisles[aisle].Width - 2 * inset, 4)), (Math.Round(shape.Y1, 4), Math.Round(shape.Y2 - shape.Y1, 4)));
+            }
+
+            Is(shapes[0], assembly.PostXs[0] - half, -1, 1, 6); // the wall
+            Is(shapes[1], assembly.PostXs[12] + half, 1, 1, 3); // the door
+            Is(shapes[2], assembly.PostXs[12] + half, 1, 3, 96, 3); // the other mezzanine, with its name inside
+            Is(shapes[3], assembly.PostXs[1] - half, -1, 4, 60, 3); // the elevator: D starts at cell 2
+            Assert.All(shapes, shape => Assert.True(Math.Min(shape.X1, shape.X2) > plan.MinX && Math.Max(shape.X1, shape.X2) < plan.MaxX));
+
+            // A stair that arrives there is what is drawn, only at its floors.
+            var stair = MezzanineTestKit.Ends(Example(), 2, MezzanineEnd.Wall, MezzanineEnd.Railing);
+            Assert.Equal((0, 1), (Ends(stair, 1), Ends(stair, 2)));
+            static int Ends(MezzanineRack one, int floor) => MezzanineViews.Build(Assembly(one), Key(MezzanineViewKind.Plan, floor)).Shapes.Count(shape => shape.Kind == MezzanineShapeKind.AisleEnd);
+
+            // With posts only, what there is there is the same.
+            Assert.Equal(3, Ends(MezzanineTestKit.PostsOnly(rack), 1));
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -191,7 +231,8 @@ namespace RackCad.Tests
                          MezzanineEditing.WithAisleFloor(example, new[] { (3, 8) }, 2, false),
                          MezzanineEditing.WithAisleFloor(example, new[] { (0, 3), (6, 3) }, 1, true),
                          MezzanineEditing.WithAisle(example, 2, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 }),
-                         MezzanineEditing.WithAisle(example, 3, aisle => aisle with { RailLeft = false, RailRight = false }),
+                         MezzanineTestKit.Ends(example, 3, MezzanineEnd.Other, MezzanineEnd.Other),
+                         MezzanineTestKit.Ends(MezzanineTestKit.Ends(example, 1, MezzanineEnd.Wall, MezzanineEnd.Door), 2, MezzanineEnd.Mezzanine, MezzanineEnd.Elevator),
                          MezzanineTestKit.Line(example, 3, line => line with { OtherPosts = new[] { 8 }, RailRight = false }),
                          MezzanineEditing.WithSpan(example, 1, 0, 4),
                          example with { Railing = example.Railing with { LongFaces = false, Separator = MezzanineSeparator.Structural } },
@@ -338,7 +379,7 @@ namespace RackCad.Tests
                 Floors = new[] { new MezzanineFloor(60, 4.5, MezzanineDeck.Chipboard) },
                 Types = rack.Types.Select(type => type with { Sections = new IReadOnlyList<MezzanineLevel>[] { Array.Empty<MezzanineLevel>(), Array.Empty<MezzanineLevel>() }, Inside = new[] { MezzanineInside.Yes } }).ToArray(),
                 Accesses = Array.Empty<MezzanineAccess>(),
-                Aisles = rack.Aisles.Select(aisle => aisle with { Floors = aisle.Floors.Select(_ => (IReadOnlyList<bool>)new[] { true }).ToArray() }).ToArray(),
+                Aisles = rack.Aisles.Select(aisle => aisle with { Floors = aisle.Floors.Select(_ => (IReadOnlyList<bool>)new[] { true }).ToArray(), Left = aisle.Left.Take(1).ToArray(), Right = aisle.Right.Take(1).ToArray() }).ToArray(),
             };
             var drawn = Count(Pieces(low, Key(MezzanineViewKind.Section, 1)), HeaderBlockRole.Separator);
             Assert.InRange(drawn, 1, 59);

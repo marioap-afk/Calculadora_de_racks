@@ -101,7 +101,10 @@ namespace RackCad.Application.Systems.Mezzanine
             if (rack.Lines.Count >= MezzanineRules.MaxLines) return rack;
             var last = rack.Lines.Count > 1 ? rack.Aisles[rack.Lines.Count - 1] : null;
             var floors = Enumerable.Range(0, rack.CellCount).Select(_ => (IReadOnlyList<bool>)Enumerable.Repeat(true, rack.FloorCount).ToArray()).ToArray();
-            var aisle = last is { Use: MezzanineAisleUse.Aisle } ? last with { Floors = floors } : new MezzanineAisle(DefaultAisle, MezzanineAisleUse.Aisle, MezzanineAisleSupport.Joists, DefaultJoists, floors);
+            var aisle = last is { Use: MezzanineAisleUse.Aisle } ? last with { Floors = floors } : new MezzanineAisle(DefaultAisle, MezzanineAisleUse.Aisle, MezzanineAisleSupport.Joists, DefaultJoists, floors)
+            {
+                Left = Enumerable.Repeat(MezzanineEnd.Railing, rack.FloorCount).ToArray(), Right = Enumerable.Repeat(MezzanineEnd.Railing, rack.FloorCount).ToArray(),
+            };
             return rack with { Lines = rack.Lines.Append(line).ToArray(), LastLineId = Math.Max(rack.LastLineId, line.Id), Aisles = rack.Aisles.Take(rack.Lines.Count).Append(aisle).Append(rack.Aisles[rack.Lines.Count]).ToArray() };
         }
 
@@ -159,7 +162,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>
         /// One more floor over the last, as far from it as that one from the one below. The types take under it the levels they had above the last floor or, with
-        /// none there, the ones under it; every aisle takes the floor where it has the last one.
+        /// none there, the ones under it; every aisle takes the floor where it has the last one, with the same at its ends.
         /// </summary>
         public static MezzanineRack AddFloor(MezzanineRack rack)
         {
@@ -175,7 +178,11 @@ namespace RackCad.Application.Systems.Mezzanine
                         .Append(Array.Empty<MezzanineLevel>()).ToArray(),
                     Inside = type.Inside.Append(MezzanineInside.Automatic).ToArray(),
                 }).ToArray(),
-                Aisles = rack.Aisles.Select(aisle => aisle with { Floors = aisle.Floors.Select(cell => (IReadOnlyList<bool>)cell.Append(cell[last]).ToArray()).ToArray() }).ToArray(),
+                Aisles = rack.Aisles.Select(aisle => aisle with
+                {
+                    Floors = aisle.Floors.Select(cell => (IReadOnlyList<bool>)cell.Append(cell[last]).ToArray()).ToArray(),
+                    Left = aisle.Left.Append(aisle.Left[last]).ToArray(), Right = aisle.Right.Append(aisle.Right[last]).ToArray(),
+                }).ToArray(),
             };
         }
 
@@ -189,7 +196,7 @@ namespace RackCad.Application.Systems.Mezzanine
             {
                 Floors = Without(rack.Floors),
                 Types = rack.Types.Select(type => type with { Sections = Without(type.Sections), Inside = Without(type.Inside) }).ToArray(),
-                Aisles = rack.Aisles.Select(aisle => aisle with { Floors = aisle.Floors.Select(Without).ToArray() }).ToArray(),
+                Aisles = rack.Aisles.Select(aisle => aisle with { Floors = aisle.Floors.Select(Without).ToArray(), Left = Without(aisle.Left), Right = Without(aisle.Right) }).ToArray(),
                 Overrides = rack.Overrides.Where(one => one.Floor != floor).Select(one => one.Floor > floor ? one with { Floor = one.Floor - 1 } : one).ToArray(),
                 Accesses = rack.Accesses.Select(one => Placed(one with { From = Moved(one.From), To = Moved(one.To) })).ToArray(),
             };
@@ -198,6 +205,16 @@ namespace RackCad.Application.Systems.Mezzanine
         public static MezzanineRack WithFloor(MezzanineRack rack, int floor, Func<MezzanineFloor, MezzanineFloor> change) => rack with { Floors = At(rack.Floors, floor, change) };
 
         public static MezzanineRack WithAisle(MezzanineRack rack, int aisle, Func<MezzanineAisle, MezzanineAisle> change) => rack with { Aisles = At(rack.Aisles, aisle, change) };
+
+        /// <summary>What there is at the left or the right end of some aisles, at some floors.</summary>
+        public static MezzanineRack WithAisleEnds(MezzanineRack rack, IReadOnlyCollection<int> aisles, MezzanineSide side, IReadOnlyCollection<int> floors, MezzanineEnd end)
+        {
+            IReadOnlyList<MezzanineEnd> Changed(IReadOnlyList<MezzanineEnd> ends) => ends.Select((old, floor) => floors.Contains(floor) ? end : old).ToArray();
+            return rack with
+            {
+                Aisles = rack.Aisles.Select((aisle, at) => !aisles.Contains(at) ? aisle : side == MezzanineSide.Left ? aisle with { Left = Changed(aisle.Left) } : aisle with { Right = Changed(aisle.Right) }).ToArray(),
+            };
+        }
 
         /// <summary>Puts or takes a floor of some cells of the aisles.</summary>
         public static MezzanineRack WithAisleFloor(MezzanineRack rack, IReadOnlyCollection<(int Aisle, int Cell)> cells, int floor, bool on) => rack with

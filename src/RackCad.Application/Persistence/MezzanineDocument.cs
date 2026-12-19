@@ -18,12 +18,13 @@ namespace RackCad.Application.Persistence
     /// mezzanine of zeros; only the name, the source of a type of front and the recipe of a cabecera may be missing. The unknown fields of the
     /// mezzanine itself survive a load and save; the ones deeper inside do not, as in the other racks (I-11 is not recursive): a later version that
     /// adds one there has to raise the MAJOR, and <see cref="SchemaGuard"/> refuses a higher one. 2.0 added the railing with rails (the marks of the aisles and
-    /// the stairs that give to one); a 1.0 reads as it was drawn, with the posts alone.</para>
+    /// the stairs that give to one); a 1.0 reads as it was drawn, with the posts alone. 3.0 says what there is at each end of an aisle, floor by floor, where 2.0 had
+    /// one mark for all of them.</para>
     /// </summary>
     public sealed class MezzanineDocument
     {
         /// <summary>Schema version this build writes; a file with a higher MAJOR is rejected (see <see cref="SchemaGuard"/>).</summary>
-        public const string CurrentSchemaVersion = "2.0";
+        public const string CurrentSchemaVersion = "3.0";
 
         public string SchemaVersion { get; set; }
 
@@ -385,9 +386,16 @@ namespace RackCad.Application.Persistence
 
         public List<string> Floors { get; set; }
 
-        /// <summary>Absent in a mezzanine saved before its railing had rails: both ends have their marks.</summary>
+        /// <summary>What there is at each end, one per floor. Absent before 3.0: <see cref="RailLeft"/> and <see cref="RailRight"/> say it.</summary>
+        public List<MezzanineEnd> Left { get; set; }
+
+        public List<MezzanineEnd> Right { get; set; }
+
+        /// <summary>Only read, in a 2.0: whether the railing closed the end on every floor. A 1.0 has neither: it did.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? RailLeft { get; set; }
 
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? RailRight { get; set; }
 
         internal static MezzanineAisleDocument FromDomain(MezzanineAisle aisle) => new MezzanineAisleDocument
@@ -397,8 +405,8 @@ namespace RackCad.Application.Persistence
             Support = aisle.Support,
             JoistsPerCell = aisle.JoistsPerCell,
             Floors = Enumerable.Range(0, aisle.Floors[0].Count).Select(floor => new string(aisle.Floors.Select(cell => cell[floor] ? '1' : '0').ToArray())).ToList(),
-            RailLeft = aisle.RailLeft,
-            RailRight = aisle.RailRight,
+            Left = aisle.Left.ToList(),
+            Right = aisle.Right.ToList(),
         };
 
         internal MezzanineAisle ToDomain(string where, int cells)
@@ -409,8 +417,11 @@ namespace RackCad.Application.Persistence
                 MezzanineDocument.Known(Support, where + nameof(Support)), JoistsPerCell ?? throw MezzanineDocument.Missing(where + nameof(JoistsPerCell)),
                 Enumerable.Range(0, cells).Select(cell => (IReadOnlyList<bool>)floors.Select(text => text[cell] == '1').ToArray()).ToArray())
             {
-                RailLeft = RailLeft ?? true, RailRight = RailRight ?? true,
+                Left = EndsOf(Left, RailLeft, nameof(Left)), Right = EndsOf(Right, RailRight, nameof(Right)),
             };
+
+            IReadOnlyList<MezzanineEnd> EndsOf(List<MezzanineEnd> ends, bool? rail, string name) => ends?.Select(one => MezzanineDocument.Known<MezzanineEnd>(one, where + name)).ToArray()
+                ?? Enumerable.Repeat(rail == false ? MezzanineEnd.Other : MezzanineEnd.Railing, floors.Count).ToArray();
         }
     }
 

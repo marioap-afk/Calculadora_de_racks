@@ -92,7 +92,7 @@ namespace RackCad.UI.VentanaRackCad
                     MezzanineShapeKind.Floor or MezzanineShapeKind.NextFloor => (Cover, 1.0),
                     MezzanineShapeKind.Joist => (Joist, 1.0),
                     MezzanineShapeKind.AisleBeam => (AisleBeam, 1.4),
-                    MezzanineShapeKind.Access => (Yellow, 1.2),
+                    MezzanineShapeKind.Access or MezzanineShapeKind.AisleEnd => (Yellow, 1.2),
                     MezzanineShapeKind.Shelf => (Shelf, 1.0),
                     MezzanineShapeKind.Net => (Net, 1.2),
                     _ => (Yellow, 2.4),

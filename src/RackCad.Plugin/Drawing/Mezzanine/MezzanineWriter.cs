@@ -164,6 +164,7 @@ namespace RackCad.Plugin.Drawing.Mezzanine
             MezzanineShapeKind.Joist => ("RACKCAD_MEZZANINE_CARGADORES", 9),
             MezzanineShapeKind.AisleBeam => ("RACKCAD_MEZZANINE_VIGAS", 30),
             MezzanineShapeKind.Access => ("RACKCAD_MEZZANINE_ACCESOS", 6),
+            MezzanineShapeKind.AisleEnd => ("RACKCAD_MEZZANINE_FINAL_DE_PASILLO", 140),
             MezzanineShapeKind.Shelf => ("RACKCAD_MEZZANINE_ENTREPANOS", 33),
             MezzanineShapeKind.Net => ("RACKCAD_MEZZANINE_RED", 3),
             _ => ("RACKCAD_MEZZANINE_BARANDAL", 40),

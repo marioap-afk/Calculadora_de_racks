@@ -102,8 +102,11 @@ Dos tipos: **separadores y largueros**, que es el de fábrica, y **solo los post
 
 - **Cuántos y a qué altura.** Tres de fábrica: el primero en el troquel más bajo que libra la cubierta, el último con su orilla de arriba a 48" del piso y el
   otro a la mitad. Se elige cuántos (1 a 12), la altura del último, el separador (formado o estructural) y el larguero con su peralte.
-- **Separadores** de poste a poste en los extremos de cada pasillo y en las orillas de un hueco, en cada piso. Cada extremo se quita con su marca, donde da a otra
-  estructura; la orilla de un hueco se cierra siempre. Hace falta un poste en las dos líneas: donde falta una, la página lo avisa.
+- **Separadores** de poste a poste en los finales de pasillo que dicen «Barandal» y en las orillas de un hueco, en cada piso. Hace falta un poste en las dos líneas:
+  donde falta una, la página lo avisa.
+- **Qué hay al final de cada pasillo** se elige de cada lado, en todos los pisos o en uno: barandal, puerta, elevador, otro mezzanine, pared u otro. Lo que no es
+  barandal se dibuja en la planta de su piso con su nombre y no se cuenta en el BOM. Si ahí llega una escalera o una puerta de tarima, la página lo avisa y dibuja esa.
+  En el último piso, los postes del extremo de una línea no suben donde sus pasillos terminan en pared o en otro mezzanine.
 - **Largueros** en la cara de un frente donde de un lado se camina y del otro no hay nada. Los niveles de carga arriba del piso ya cierran su cara, aunque el tipo
   lleve piso dentro; si quedan más bajos que el barandal y del otro lado no hay nada, la página lo avisa.
 - **Escaleras y puertas** dejan abierto el lugar al que llegan: el extremo de su pasillo o, arriba y abajo, la cara donde empieza el piso. Una escalera no puede quedar
@@ -128,7 +131,7 @@ conteo contra un proyecto real del mismo tipo. Suites completas Core y UI, y CI 
 
 ## 7. Validación del Owner
 
-La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, tiene 12 casos. No la ejecuta ni la aprueba la sesión.
+La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, tiene 13 casos. No la ejecuta ni la aprueba la sesión.
 
 ## 8. Resultado
 

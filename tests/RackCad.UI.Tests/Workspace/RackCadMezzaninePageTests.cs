@@ -322,9 +322,66 @@ namespace RackCad.UI.Tests
             page.Tab = MezzanineTab.Ends;
             Box(page, "Cuánto suben los postes").Text = "72";
             Check(page, "Extremo izquierdo de la línea A").IsChecked = false;
-            Check(page, "Extremo derecho del pasillo entre B y C").IsChecked = false;
+            Choose(List(page, "Extremo derecho del pasillo entre B y C"), "Pared");
             Press(page, "Agregar escalera");
-            Assert.Equal((72, false, (true, false), 3), (page.Rack.Railing.Rise, page.Rack.Lines[1].RailLeft, (page.Rack.Aisles[3].RailLeft, page.Rack.Aisles[3].RailRight), page.Rack.Accesses.Count));
+            Assert.Equal((72, false, (MezzanineEnd.Railing, MezzanineEnd.Wall), 3), (page.Rack.Railing.Rise, page.Rack.Lines[1].RailLeft, (page.Rack.Aisles[3].Left[0], page.Rack.Aisles[3].Right[0]), page.Rack.Accesses.Count));
+        }
+
+        // Each end of an aisle says what it has, on all the floors or on one, and the first row says it for all the aisles at once.
+        [Fact]
+        public void TheEndsOfTheAislesSayWhatTheyHave()
+        {
+            var page = new Rig().Page;
+            page.Tab = MezzanineTab.Ends;
+            string Ends(int aisle, bool isLeft) => string.Join(",", isLeft ? page.Rack.Aisles[aisle].Left : page.Rack.Aisles[aisle].Right);
+            var all = List(page, "Extremo izquierdo de todos los pasillos");
+            var one = List(page, "Extremo izquierdo del pasillo entre A y B");
+            Assert.Equal(new[] { "Barandal", "Puerta", "Elevador", "Otro mezzanine", "Pared", "Otro, sin barandal" }, one.Options.Select(option => option.Label).ToArray());
+            Assert.Equal(("Barandal", "Barandal"), (all.Selected.Label, one.Selected.Label));
+
+            Choose(one, "Elevador");
+            Assert.Equal(("Elevator,Elevator,Elevator", "Railing,Railing,Railing"), (Ends(2, true), Ends(2, false)));
+            Assert.Equal((null, "varía"), (all.Selected, all.Hint));
+
+            // Only one floor: the others stay, and the lists say what that floor has.
+            Choose(List(page, "Pisos de los finales de pasillo"), "Solo el Piso 2");
+            Choose(List(page, "Extremo izquierdo del pasillo entre A y B"), "Puerta");
+            Assert.Equal("Elevator,Door,Elevator", Ends(2, true));
+            Choose(List(page, "Extremo derecho de todos los pasillos"), "Pared");
+            Assert.All(Enumerable.Range(1, 5), aisle => Assert.Equal("Railing,Wall,Railing", Ends(aisle, false)));
+            Assert.Equal("Railing,Railing,Railing", Ends(0, false)); // an edge is no aisle
+            Choose(List(page, "Pisos de los finales de pasillo"), "Todos los pisos");
+            Assert.Equal("varía", List(page, "Extremo izquierdo del pasillo entre A y B").Hint);
+
+            page.Undo();
+            Assert.Equal(("Railing,Railing,Railing", "Elevator,Door,Elevator"), (Ends(2, false), Ends(2, true)));
+
+            // Without the floor it was showing, it shows them all.
+            Choose(List(page, "Pisos de los finales de pasillo"), "Solo el Piso 3");
+            page.Tab = MezzanineTab.Floors;
+            Press(page, "Quitar el Piso 3");
+            page.Tab = MezzanineTab.Ends;
+            Assert.Equal("Todos los pisos", List(page, "Pisos de los finales de pasillo").Selected.Label);
+            Choose(List(page, "Extremo izquierdo de todos los pasillos"), "Pared");
+            Assert.All(Enumerable.Range(1, 5), aisle => Assert.Equal("Wall,Wall", Ends(aisle, true)));
+        }
+
+        // With walls at the end of all its aisles, no line rises there: its mark says so and cannot be written.
+        [Fact]
+        public void TheEndsOfTheLinesAreMarkedAllAtOnceAndNotWhereThereIsAWall()
+        {
+            var page = new Rig().Page;
+            page.Tab = MezzanineTab.Ends;
+            Check(page, "Extremo derecho de todas las líneas").IsChecked = false;
+            Assert.All(page.Rack.Lines, line => Assert.Equal((true, false), (line.RailLeft, line.RailRight)));
+
+            Choose(List(page, "Extremo izquierdo del pasillo entre A y B"), "Pared");
+            Assert.Equal((true, true), (Check(page, "Extremo izquierdo de la línea A").IsChecked, Check(page, "Extremo izquierdo de la línea A").IsEnabled)); // at its other side there is railing
+            Choose(List(page, "Extremo izquierdo de todos los pasillos"), "Pared");
+            Assert.Equal((false, false), (Check(page, "Extremo izquierdo de la línea A").IsChecked, Check(page, "Extremo izquierdo de la línea A").IsEnabled));
+            Assert.True(page.Rack.Lines[1].RailLeft); // it comes back with the railing
+            page.Undo();
+            Assert.Equal((true, true), (Check(page, "Extremo izquierdo de la línea A").IsChecked, Check(page, "Extremo izquierdo de la línea A").IsEnabled));
         }
 
         [Fact]
@@ -350,10 +407,11 @@ namespace RackCad.UI.Tests
             Assert.Equal((4, 60, MezzanineSeparator.Structural, MezzanineBeam.Tube), (page.Rack.Railing.Rails, page.Rack.Railing.Top, page.Rack.Railing.Separator, page.Rack.Railing.Beam));
             Assert.DoesNotContain("Ninguno", List(page, "Larguero del barandal").Options.Select(option => option.Label));
 
-            // With posts only there is nothing to say of the rails, nor of the ends of the aisles.
+            // With posts only there is nothing to say of the rails; what there is at the ends of the aisles is still there.
             Choose(List(page, "Tipo de barandal"), "Solo los postes");
             Assert.Equal(MezzanineRailingKind.Posts, page.Rack.Railing.Kind);
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Cuántos van en el barandal" || cell.Name == "Extremo izquierdo del pasillo entre A y B");
+            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Cuántos van en el barandal");
+            Assert.Contains(Cells(page), cell => cell.Name == "Extremo izquierdo del pasillo entre A y B");
             page.Undo();
             Assert.Equal(4, page.Rack.Railing.Rails);
             Assert.Contains(Cells(page), cell => cell.Name == "Extremo izquierdo del pasillo entre A y B");

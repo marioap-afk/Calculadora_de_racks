@@ -88,6 +88,25 @@ namespace RackCad.Domain.Systems.Mezzanine
         Bottom = 3,
     }
 
+    /// <summary>What there is where an aisle ends.</summary>
+    public enum MezzanineEnd
+    {
+        /// <summary>The railing of the mezzanine closes it.</summary>
+        Railing = 0,
+
+        Door = 1,
+
+        Elevator = 2,
+
+        /// <summary>Another mezzanine, on which the aisle goes on.</summary>
+        Mezzanine = 3,
+
+        Wall = 4,
+
+        /// <summary>Anything else: no railing, and nothing drawn.</summary>
+        Other = 5,
+    }
+
     /// <summary>What the railing is made of.</summary>
     public enum MezzanineRailingKind
     {
@@ -168,11 +187,11 @@ namespace RackCad.Domain.Systems.Mezzanine
     /// </summary>
     public sealed record MezzanineAisle(double Width, MezzanineAisleUse Use, MezzanineAisleSupport Support, int JoistsPerCell, IReadOnlyList<IReadOnlyList<bool>> Floors)
     {
-        /// <summary>Whether the railing closes its left end; false where the aisle goes on to another structure.</summary>
-        public bool RailLeft { get; init; } = true;
+        /// <summary>What there is at its left end, one answer per floor.</summary>
+        public IReadOnlyList<MezzanineEnd> Left { get; init; } = Array.Empty<MezzanineEnd>();
 
-        /// <summary>Whether the railing closes its right end.</summary>
-        public bool RailRight { get; init; } = true;
+        /// <summary>What there is at its right end, one answer per floor.</summary>
+        public IReadOnlyList<MezzanineEnd> Right { get; init; } = Array.Empty<MezzanineEnd>();
     }
 
     /// <summary>A larguero of a floor chosen by hand, at one face of one front.</summary>
