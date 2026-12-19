@@ -152,6 +152,7 @@ namespace RackCad.Tests
         {
             var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
             var mezzanine = json["Mezzanine"]!.AsObject();
+            mezzanine["SchemaVersion"] = "1.0";
             foreach (var field in new[] { "RailingKind", "RailingRails", "RailingTop", "RailingSeparator", "RailingBeam", "RailingBeamPeralte" }) Assert.True(mezzanine.Remove(field), field);
             foreach (var aisle in mezzanine["Aisles"]!.AsArray()) Assert.True(aisle!.AsObject().Remove("Left") && aisle.AsObject().Remove("Right"));
             Assert.Equal(1, mezzanine["Accesses"]!.AsArray().Count(access => access!.AsObject().Remove("InAisle"))); // only who is in an aisle says it
@@ -186,12 +187,17 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void EndsThatAreNotOfItsFloorsOrNotKnownAreRefused()
+        public void EndsThatAreNotOfItsFloorsOrNotKnownOrMissingAreRefused()
         {
-            foreach (var change in new Action<JsonArray>[] { ends => ends.RemoveAt(0), ends => ends.Add(0), ends => ends[0] = 6 })
+            foreach (var change in new Action<JsonObject>[]
+                     {
+                         aisle => aisle["Left"]!.AsArray().RemoveAt(0), aisle => aisle["Left"]!.AsArray().Add(0), aisle => aisle["Left"]![0] = 6, aisle => aisle.Remove("Left"), aisle => aisle.Remove("Right"),
+                         aisle => aisle["Right"] = null, aisle => (aisle["Left"], aisle["RailLeft"]) = (null, true),
+                     })
             {
                 var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
-                change(json["Mezzanine"]!["Aisles"]![4]!["Left"]!.AsArray());
+                Assert.Equal("3.0", (string)json["Mezzanine"]!["SchemaVersion"]);
+                change(json["Mezzanine"]!["Aisles"]![4]!.AsObject());
                 Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
             }
         }

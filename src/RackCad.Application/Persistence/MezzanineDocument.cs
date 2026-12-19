@@ -141,7 +141,7 @@ namespace RackCad.Application.Persistence
             Posts = Each(Posts, nameof(Posts), (post, where) => post.ToDomain(where)),
             Lines = Each(Lines, nameof(Lines), (line, where) => line.ToDomain(where)),
             LastLineId = LastLineId ?? throw Missing(nameof(LastLineId)),
-            Aisles = Each(Aisles, nameof(Aisles), (aisle, where) => aisle.ToDomain(where, CellLengths.Count)),
+            Aisles = Each(Aisles, nameof(Aisles), (aisle, where) => aisle.ToDomain(where, CellLengths.Count, sayItsEnds: SchemaVersionPolicy.MajorOf(SchemaVersion) >= 3)),
             Overrides = Each(Overrides, nameof(Overrides), (one, where) => new MezzanineBeamOverride(one.Line ?? throw Missing(where + nameof(one.Line)),
                 one.Cell ?? throw Missing(where + nameof(one.Cell)), one.Floor ?? throw Missing(where + nameof(one.Floor)),
                 Known(one.Face, where + nameof(one.Face)), Known(one.Beam, where + nameof(one.Beam)))),
@@ -409,7 +409,7 @@ namespace RackCad.Application.Persistence
             Right = aisle.Right.ToList(),
         };
 
-        internal MezzanineAisle ToDomain(string where, int cells)
+        internal MezzanineAisle ToDomain(string where, int cells, bool sayItsEnds)
         {
             var floors = MezzanineDocument.Each(Floors, where + nameof(Floors), (text, at) =>
                 text.Length == cells && text.All(one => one == '0' || one == '1') ? text : throw MezzanineDocument.Missing(at.TrimEnd('.')));
@@ -421,7 +421,7 @@ namespace RackCad.Application.Persistence
             };
 
             IReadOnlyList<MezzanineEnd> EndsOf(List<MezzanineEnd> ends, bool? rail, string name) => ends?.Select(one => MezzanineDocument.Known<MezzanineEnd>(one, where + name)).ToArray()
-                ?? Enumerable.Repeat(rail == false ? MezzanineEnd.Other : MezzanineEnd.Railing, floors.Count).ToArray();
+                ?? (sayItsEnds ? throw MezzanineDocument.Missing(where + name) : Enumerable.Repeat(rail == false ? MezzanineEnd.Other : MezzanineEnd.Railing, floors.Count).ToArray());
         }
     }
 

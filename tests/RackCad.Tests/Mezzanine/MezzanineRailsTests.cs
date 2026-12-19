@@ -206,6 +206,26 @@ namespace RackCad.Tests
             Assert.True(Rises(Ends(rack, 4, MezzanineEnd.Wall, MezzanineEnd.Railing), 3, 0));
             Assert.Equal((true, false), (MezzanineRules.HasRailing(rack, 3, 0, Up), MezzanineRules.HasRailing(Ends(rack, 3, MezzanineEnd.Wall, MezzanineEnd.Railing), 3, 0, Up)));
             Assert.Equal((false, true), (MezzanineRails.IsBacked(Ends(rack, 3, MezzanineEnd.Wall, MezzanineEnd.Wall), 2, 0, MezzanineSide.Left), MezzanineRails.IsBacked(Ends(Ends(rack, 3, MezzanineEnd.Wall, MezzanineEnd.Wall), 2, MezzanineEnd.Wall, MezzanineEnd.Wall), 2, 12, MezzanineSide.Right)));
+
+            // Where a stair or a gate arrives at the last floor there is no wall, whatever the aisle says: the posts beside it rise.
+            var walls = MezzanineEditing.WithAisleEnds(rack, new[] { 1, 2, 3, 4, 5 }, MezzanineSide.Left, new[] { 0, 1, 2 }, MezzanineEnd.Wall);
+            foreach (var to in new[] { 2, 3 })
+            {
+                var stair = walls with { Accesses = new[] { Example().Accesses[0] with { From = to - 1, To = to } } }; // beside the aisle between A and B
+                Assert.Equal((to, to == 3, to == 3, false), (to, Rises(stair, 1, 0), Rises(stair, 2, 0), MezzanineRules.HasRailing(stair, 3, 0, Up)));
+                Assert.Equal((to, to == 3, false), (to, MezzanineRails.CanRise(stair, 1, MezzanineSide.Left), MezzanineRails.CanRise(stair, 3, MezzanineSide.Left)));
+            }
+        }
+
+        // A line with a hole in the middle starts twice: its mark goes on deciding where it starts again, with no wall beside it.
+        [Fact]
+        public void TheMarkOfALineInTwoStretchesDecidesWhileOneOfThemCanRise()
+        {
+            var rack = MezzanineEditing.WithFronts(Example() with { Accesses = Array.Empty<MezzanineAccess>() }, new[] { (1, 5), (1, 6) }, null);
+            rack = MezzanineEditing.WithAisleEnds(rack, new[] { 1, 2, 3, 4, 5 }, MezzanineSide.Left, new[] { 0, 1, 2 }, MezzanineEnd.Wall);
+            MezzanineRack Marked(bool isOn) => MezzanineTestKit.Line(rack, 1, line => line with { RailLeft = isOn });
+            Assert.Equal((false, true, false), (MezzanineRules.HasRailing(Marked(true), 1, 0, Down), MezzanineRules.HasRailing(Marked(true), 1, 7, Down), MezzanineRules.HasRailing(Marked(false), 1, 7, Down)));
+            Assert.Equal((true, true, false), (MezzanineRails.CanRise(rack, 1, MezzanineSide.Left), MezzanineRails.CanRise(rack, 1, MezzanineSide.Right), MezzanineRails.CanRise(rack, 2, MezzanineSide.Left)));
         }
 
         [Fact]

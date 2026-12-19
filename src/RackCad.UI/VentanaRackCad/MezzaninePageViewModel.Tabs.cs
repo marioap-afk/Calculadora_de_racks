@@ -480,11 +480,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             // Whether the posts rise at the ends of the lines; with a wall or another mezzanine behind they do not, whatever the mark says.
-            bool CanRise(int id, MezzanineSide side)
-            {
-                var cells = Enumerable.Range(0, _rack.CellCount).Where(cell => Line(id).Cells[cell] != null).ToList();
-                return HasEnds() && cells.Count > 0 && !MezzanineRails.IsBacked(_rack, LineAt(id), side == MezzanineSide.Left ? cells[0] : cells[cells.Count - 1] + 1, side);
-            }
+            bool CanRise(int id, MezzanineSide side) => HasEnds() && MezzanineRails.CanRise(_rack, LineAt(id), side);
 
             MezzanineTableRow LineEnds(string text, string name, IReadOnlyList<int> ids, bool isAll = false)
             {
@@ -549,7 +545,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 blocks.Add(new MezzanineTitle("Qué hay al final de cada pasillo"));
                 blocks.Add(new MezzanineNote((hasRails ? "El barandal solo va donde dice «Barandal». " : "Con «Solo los postes», ningún final de pasillo se cierra. ")
-                    + "Lo demás se dibuja en la planta con su nombre y no se cuenta en el BOM." + (hasRails ? " La orilla de un hueco siempre lleva barandal." : string.Empty)));
+                    + "Lo demás, menos «Otro», se dibuja en la planta con su nombre, y no se cuenta en el BOM." + (hasRails ? " La orilla de un hueco siempre lleva barandal." : string.Empty)));
                 if (_rack.FloorCount > 1)
                     blocks.Add(new MezzanineFields(MezzanineList.Of("Pisos de los finales de pasillo", Enumerable.Range(0, _rack.FloorCount).Select(floor => (floor, "Solo el Piso " + (floor + 1))).Prepend((-1, "Todos los pisos")),
                         () => new[] { _endsFloor is int one && one < _rack.FloorCount ? one : -1 }, floor =>
@@ -564,7 +560,7 @@ namespace RackCad.UI.VentanaRackCad
             blocks.AddRange(new MezzanineBlock[]
             {
                 new MezzanineTitle("Extremos de las líneas"),
-                new MezzanineNote("Con la marca, en el último piso suben los postes de ese extremo. Donde sus pasillos terminan en pared o en otro mezzanine no suben."),
+                new MezzanineNote("Con la marca, en el último piso suben los postes de ese extremo. Donde sus pasillos terminan en pared o en otro mezzanine no suben, salvo el que lleva el barandal de una cara larga."),
                 new MezzanineTable(new[] { ("", 190.0), ("Extremo izquierdo", 130), ("Extremo derecho", 130) }, _rack.Lines.Select(line => LineEnds("Línea " + line.Name, "de la línea " + line.Name, new[] { line.Id }))
                     .Prepend(LineEnds("Todas las líneas", "de todas las líneas", _rack.Lines.Select(line => line.Id).ToList(), isAll: true))),
                 new MezzanineTitle("Escaleras y puertas de tarima"),

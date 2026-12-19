@@ -364,6 +364,12 @@ namespace RackCad.UI.Tests
             Assert.Equal("Todos los pisos", List(page, "Pisos de los finales de pasillo").Selected.Label);
             Choose(List(page, "Extremo izquierdo de todos los pasillos"), "Pared");
             Assert.All(Enumerable.Range(1, 5), aisle => Assert.Equal("Wall,Wall", Ends(aisle, true)));
+
+            // Another mezzanine starts with all its floors.
+            Choose(List(page, "Pisos de los finales de pasillo"), "Solo el Piso 2");
+            page.Reset();
+            page.Tab = MezzanineTab.Ends;
+            Assert.Equal("Todos los pisos", List(page, "Pisos de los finales de pasillo").Selected.Label);
         }
 
         // With walls at the end of all its aisles, no line rises there: its mark says so and cannot be written.
@@ -381,6 +387,11 @@ namespace RackCad.UI.Tests
             Assert.Equal((false, false), (Check(page, "Extremo izquierdo de la línea A").IsChecked, Check(page, "Extremo izquierdo de la línea A").IsEnabled));
             Assert.True(page.Rack.Lines[1].RailLeft); // it comes back with the railing
             page.Undo();
+            Assert.Equal((true, true), (Check(page, "Extremo izquierdo de la línea A").IsChecked, Check(page, "Extremo izquierdo de la línea A").IsEnabled));
+
+            // In two stretches, the mark still decides where the second one starts.
+            Choose(List(page, "Extremo izquierdo de todos los pasillos"), "Pared");
+            page.Change(rack => MezzanineEditing.WithFronts(rack, new[] { (1, 5), (1, 6) }, null));
             Assert.Equal((true, true), (Check(page, "Extremo izquierdo de la línea A").IsChecked, Check(page, "Extremo izquierdo de la línea A").IsEnabled));
         }
 

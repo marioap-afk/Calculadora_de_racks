@@ -63,13 +63,18 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>
         /// Whether the end of a line at a post has a wall or another mezzanine behind it at the last floor: the aisles that end there, at its sides, all give to one.
-        /// Nobody can fall from it, so its posts do not rise.
+        /// Nobody can fall from it, so its posts do not rise. Where a stair or a gate arrives there is no wall.
         /// </summary>
         public static bool IsBacked(MezzanineRack rack, int line, int post, MezzanineSide side)
         {
-            var ends = new[] { line, line + 1 }.Select(aisle => EndAt(rack, aisle, side, rack.FloorCount - 1)).Where(end => end?.Post == post).ToList();
-            return ends.Count > 0 && ends.All(end => end.Value.End is MezzanineEnd.Wall or MezzanineEnd.Mezzanine);
+            var top = rack.FloorCount - 1;
+            var ends = new[] { line, line + 1 }.Select(aisle => (Aisle: aisle, End: EndAt(rack, aisle, side, top))).Where(one => one.End?.Post == post).ToList();
+            return ends.Count > 0 && ends.All(one => one.End.Value.End is MezzanineEnd.Wall or MezzanineEnd.Mezzanine && !HasAccess(rack, one.Aisle, side, top));
         }
+
+        /// <summary>Whether the mark of an end of a line has something to decide: one of its stretches starts or ends at that side with no wall behind (<see cref="IsBacked"/>).</summary>
+        public static bool CanRise(MezzanineRack rack, int line, MezzanineSide side) =>
+            MezzanineRules.RunsOf(rack, line).Any(run => !IsBacked(rack, line, side == MezzanineSide.Left ? run.First : run.Last + 1, side));
 
         /// <summary>The first and the last cell of an aisle: the ones that both its lines have; all of them where the lines share none.</summary>
         internal static (int First, int Last) EndsOf(MezzanineRack rack, int aisle)

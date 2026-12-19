@@ -106,7 +106,8 @@ Dos tipos: **separadores y largueros**, que es el de fábrica, y **solo los post
   donde falta una, la página lo avisa.
 - **Qué hay al final de cada pasillo** se elige de cada lado, en todos los pisos o en uno: barandal, puerta, elevador, otro mezzanine, pared u otro. Lo que no es
   barandal se dibuja en la planta de su piso con su nombre y no se cuenta en el BOM. Si ahí llega una escalera o una puerta de tarima, la página lo avisa y dibuja esa.
-  En el último piso, los postes del extremo de una línea no suben donde sus pasillos terminan en pared o en otro mezzanine.
+  En el último piso, los postes del extremo de una línea no suben donde sus pasillos terminan en pared o en otro mezzanine, salvo
+  el que lleva el barandal de una cara larga.
 - **Largueros** en la cara de un frente donde de un lado se camina y del otro no hay nada. Los niveles de carga arriba del piso ya cierran su cara, aunque el tipo
   lleve piso dentro; si quedan más bajos que el barandal y del otro lado no hay nada, la página lo avisa.
 - **Escaleras y puertas** dejan abierto el lugar al que llegan: el extremo de su pasillo o, arriba y abajo, la cara donde empieza el piso. Una escalera no puede quedar
