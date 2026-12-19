@@ -85,6 +85,7 @@ namespace RackCad.Application.Systems.PickTower
             {
                 Levels = rack.Levels.Where((_, i) => i != level - 1).ToList(),
                 Fronts = rack.Fronts.Select(front => front with { Cells = Sized(front, count).Cells.Where((_, i) => i != level).ToList() }).ToList(),
+                Safety = PickTowerSafetyRules.WithLevelRemoved(rack.Safety, level),
             };
         }
 

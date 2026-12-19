@@ -22,9 +22,9 @@ namespace RackCad.Application.Systems.PickTower
 {
     /// <summary>
     /// A bed of the tower as the engines of RackCad build it: its kind, the side it is loaded at, how many modules it takes from that side (all
-    /// of them when it crosses the tower), the elevation of its lower end, its pallets and the width of its front.
+    /// of them when it crosses the tower), the elevation of its lower end, its pallets, the width of its front and its entrance guides.
     /// </summary>
-    internal readonly record struct PickTowerBedKey(PickTowerBedKind Kind, PickTowerSide LoadedAt, int Modules, double Elevation, int Pallets, double Width);
+    internal readonly record struct PickTowerBedKey(PickTowerBedKind Kind, PickTowerSide LoadedAt, int Modules, double Elevation, int Pallets, double Width, bool Guided = false);
 
     /// <summary>
     /// I-79 (Lote 7, ADR-0076): the views of a tower made of the pieces RackCad already has. It computes no geometry of a header, a separator, a
@@ -45,6 +45,7 @@ namespace RackCad.Application.Systems.PickTower
         private readonly Dictionary<PickTowerBedKey, Bed> _beds = new Dictionary<PickTowerBedKey, Bed>();
         private readonly Dictionary<(bool, bool), HeaderRunPlan> _cuts = new Dictionary<(bool, bool), HeaderRunPlan>();
         private IReadOnlyList<double> _lines;
+        private PickTowerSafetyPlan _safety;
 
         public PickTowerPlans(PickTowerRack rack, RackCatalog catalog)
         {
@@ -58,6 +59,9 @@ namespace RackCad.Application.Systems.PickTower
         public PickTowerLayout Layout { get; }
 
         internal RackCatalog Catalog => _catalog;
+
+        /// <summary>The safety pieces of the tower.</summary>
+        internal PickTowerSafetyPlan Safety => _safety ??= new PickTowerSafetyPlan(this);
 
         // ------------------------------------------------------------------ the structure
 
@@ -159,7 +163,8 @@ namespace RackCad.Application.Systems.PickTower
             var through = PickTowerLayout.EffectiveThrough(Rack, front, level);
             if (through != null)
             {
-                yield return new PickTowerBedKey(PickTowerBedKind.Dynamic, through.LoadedAtB ? PickTowerSide.B : PickTowerSide.A, Layout.Modules.Count, elevation, through.Pallets, width);
+                yield return new PickTowerBedKey(PickTowerBedKind.Dynamic, through.LoadedAtB ? PickTowerSide.B : PickTowerSide.A, Layout.Modules.Count, elevation, through.Pallets, width,
+                    Safety.IsGuided(front, level));
                 yield break;
             }
 
@@ -167,7 +172,8 @@ namespace RackCad.Application.Systems.PickTower
             {
                 var bed = PickTowerLayout.EffectiveBed(Rack, front, level, side);
                 if (bed.Kind != PickTowerBedKind.PushBack && bed.Kind != PickTowerBedKind.Dynamic) continue;
-                yield return new PickTowerBedKey(bed.Kind, side, Layout.ReachOf(front, level, side, bed).Modules, elevation, bed.Pallets, width);
+                yield return new PickTowerBedKey(bed.Kind, side, Layout.ReachOf(front, level, side, bed).Modules, elevation, bed.Pallets, width,
+                    bed.Kind == PickTowerBedKind.Dynamic && Safety.IsGuided(front, level));
             }
         }
 
@@ -211,6 +217,7 @@ namespace RackCad.Application.Systems.PickTower
             var design = BedDesign(key, reversed, Layout.Modules.Count - key.Modules + 1);
             var front = design.Fronts[0];
             front.BrakeEveryRollers = BrakeEvery(key.Pallets, design, front);
+            if (key.Guided) design.SafetySelections.Add(new SelectiveSafetySelection { ElementId = Safety.Guide.ElementId, Quantity = 1, Side = SafetySide.None });
             var system = Resolve(design);
             var front0 = system.Fronts[0];
             var axis = DynamicFlowBedGeometry.Resolve(system, _catalog, front0)
@@ -356,10 +363,11 @@ namespace RackCad.Application.Systems.PickTower
                 || instance.Role == HeaderBlockRole.Diagonal || instance.Role == HeaderBlockRole.ClosingHorizontal || instance.Role == HeaderBlockRole.LatticePlate
                 || instance.Role == HeaderBlockRole.Separator);
 
-        /// <summary>A piece of a bed: its beams, its stops, its rail, its rollers and its brakes.</summary>
+        /// <summary>A piece of a bed: its beams, its stops, its rail, its rollers, its brakes and its entrance guides.</summary>
         internal static bool IsContent(HeaderBlockInstance instance) => instance != null
             && (instance.Role == HeaderBlockRole.Beam || instance.Role == HeaderBlockRole.Tope || instance.Role == HeaderBlockRole.Rail
-                || instance.Role == HeaderBlockRole.Roller || instance.Role == HeaderBlockRole.Stop || instance.Role == HeaderBlockRole.Brake);
+                || instance.Role == HeaderBlockRole.Roller || instance.Role == HeaderBlockRole.Stop || instance.Role == HeaderBlockRole.Brake
+                || instance.Role == HeaderBlockRole.Safety);
 
         private static IReadOnlyList<HeaderBlockInstance> Content(HeaderRunPlan plan) => Content(plan.Flatten().Instances);
 
@@ -405,6 +413,7 @@ namespace RackCad.Application.Systems.PickTower
                 : Cut(PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.B));
             var groups = cut.Headers.ToList();
             var loose = cut.LooseInstances.ToList();
+            if (loose.Count > 0 || groups.Count > 0) loose.AddRange(Safety.Lateral(line));
             for (var level = 0; level < Rack.LevelCount; level++)
             {
                 foreach (var key in BedsAt(front, level))
@@ -453,6 +462,7 @@ namespace RackCad.Application.Systems.PickTower
                         pieces.Add(Moved(instance, 0, lift));
                 }
 
+            pieces.AddRange(Safety.Frontal(side));
             var block = _catalog.Blocks.FindBlock(SelectiveRackDefaults.PalletPieceId, PushBackTarimaPlacement.FrontalView)?.BlockName;
             for (var front = 1; front <= Rack.Fronts.Count; front++)
             {
@@ -511,6 +521,7 @@ namespace RackCad.Application.Systems.PickTower
                 foreach (var key in BedsAt(front, level))
                     pieces.AddRange(BedOf(key).Plan.Select(instance => Moved(instance, 0, Lines[front - 1])));
 
+            pieces.AddRange(Safety.Plan(level));
             var loose = HeaderInstanceGrouper.Group(pieces, "TORRE_PLANTA");
             return new HeaderRunPlan(groups.Concat(loose.Headers).ToList(), loose.LooseInstances);
 

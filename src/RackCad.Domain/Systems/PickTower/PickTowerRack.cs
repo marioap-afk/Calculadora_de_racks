@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Domain.Systems.PickTower
 {
@@ -167,6 +168,12 @@ namespace RackCad.Domain.Systems.PickTower
         public IReadOnlyList<PickTowerFront> Fronts { get; init; } = Array.Empty<PickTowerFront>();
 
         public IReadOnlyList<PickTowerCrossTunnel> CrossTunnels { get; init; } = Array.Empty<PickTowerCrossTunnel>();
+
+        /// <summary>
+        /// Lote 9: the safety elements, one selection per family, as those of a Dinámico: its exit is side A and its entrance is side B, and its
+        /// posts are the lines of posts of the tower. They belong to the tower: whoever changes one puts another list in its place.
+        /// </summary>
+        public IReadOnlyList<SelectiveSafetySelection> Safety { get; init; } = Array.Empty<SelectiveSafetySelection>();
 
         /// <summary>Whether the views draw the pallets (a visual reference; never in the BOM).</summary>
         public bool DrawPallets { get; init; } = true;

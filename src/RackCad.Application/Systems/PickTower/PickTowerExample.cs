@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using RackCad.Application.Catalogs;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
 
@@ -14,6 +15,9 @@ namespace RackCad.Application.Systems.PickTower
         public const string Name = "Torre 1";
 
         private static readonly int[] FloorFronts = { 1, 3, 4, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34 };
+
+        /// <summary>The same tower with the safety of a new rack (Lote 9).</summary>
+        public static PickTowerRack Create(RackCatalog catalog) => Create() with { Safety = PickTowerSafetyRules.Defaults(catalog) };
 
         public static PickTowerRack Create()
         {

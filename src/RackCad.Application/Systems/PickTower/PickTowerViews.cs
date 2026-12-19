@@ -108,7 +108,7 @@ namespace RackCad.Application.Systems.PickTower
         {
             if (rack.FrontAt(front).Use == PickTowerFrontUse.Blank) return null;
             var line = PickTowerLayout.CutLineOf(rack, front);
-            var text = new StringBuilder();
+            var text = new StringBuilder(PickTowerSafetyRules.CutSignature(rack, PickTowerLayout.Of(rack), front, line));
             foreach (var side in new[] { PickTowerSide.A, PickTowerSide.B })
                 text.Append(PickTowerLayout.IsLineRaised(rack, line, side) ? '1' : '0').Append(rack.TunnelAt(side, front) != null ? '1' : '0');
             for (var level = 0; level < rack.LevelCount; level++)

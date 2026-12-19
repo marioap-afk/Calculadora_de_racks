@@ -98,6 +98,13 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, SelectivePropertyValueDocument> PropertyValues { get; set; }
 
+        /// <summary>
+        /// Lote 9 (ADR-0080): the safety elements, in the shape every rack writes them. Written only when there is one: a tower saved before has
+        /// none, and opens and draws as it was.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<SafetySelectionDocument> SafetySelections { get; set; }
+
         internal bool CarriesLinks() => PropertyValues is { Count: > 0 };
 
         /// <summary>JSON fields this build does not know about, preserved verbatim across a load/save (I-11, D3).</summary>
@@ -139,6 +146,9 @@ namespace RackCad.Application.Persistence
                 DrawPallets = rack.DrawPallets,
                 CabeceraTemplate = DrawingCabeceraTemplateDocument.From(rack.CabeceraTemplate),
                 PropertyValues = ValueLinksJson.ToDocument(rack.ValueLinks),
+                SafetySelections = rack.Safety?.Any(selection => selection != null) == true
+                    ? rack.Safety.Where(selection => selection != null).Select(SafetySelectionDocument.From).ToList()
+                    : null,
             };
         }
 
@@ -177,6 +187,8 @@ namespace RackCad.Application.Persistence
                 DrawPallets = DrawPallets ?? true,
                 CabeceraTemplate = CabeceraTemplate?.ToDomain(admitsStructural: true),
                 ValueLinks = LinksOf(PropertyValues),
+                Safety = (SafetySelections ?? new List<SafetySelectionDocument>()).Where(selection => selection != null)
+                    .Select(selection => selection.ToDomain()).ToList(),
             };
         }
 

@@ -488,16 +488,25 @@ namespace RackCad.Application.Systems.Dynamic
                                                     instance,
                                                     catalog,
                                                     SelectiveSafetyDefaults.GuiaType)))
-                .Select(instance => new
-                {
-                    Instance = instance,
-                    DrawnLength = instance.DynamicParameters.TryGetValue(SelectiveRackDefaults.LengthParam, out var value)
+                .Select(instance => (
+                    instance.PieceId,
+                    DrawnLength: instance.DynamicParameters.TryGetValue(SelectiveRackDefaults.LengthParam, out var value)
                         ? value
-                        : 0.0
-                })
-                .GroupBy(item => (item.Instance.PieceId, Length: System.Math.Round(item.DrawnLength, 4)));
+                        : 0.0));
 
-            foreach (var group in drawn)
+            foreach (var component in SafetyComponents(drawn, catalog))
+            {
+                components.Add(component);
+            }
+        }
+
+        /// <summary>
+        /// The safety pieces as lines of a BOM: one per piece and drawn length; a lateral guard is made longer than it is drawn. Shared with
+        /// the picking tower (I-79), which places its own.
+        /// </summary>
+        internal static IEnumerable<BomComponent> SafetyComponents(IEnumerable<(string PieceId, double DrawnLength)> pieces, RackCatalog catalog)
+        {
+            foreach (var group in pieces.GroupBy(item => (item.PieceId, Length: System.Math.Round(item.DrawnLength, 4))))
             {
                 var element = catalog?.SafetyElements?.FirstOrDefault(entry => string.Equals(
                     entry?.Id,
@@ -511,7 +520,7 @@ namespace RackCad.Application.Systems.Dynamic
                 }
 
                 var label = element?.Label ?? group.Key.PieceId;
-                components.Add(new BomComponent
+                yield return new BomComponent
                 {
                     Category = SelectiveBomBuilder.Safety,
                     ProfileId = group.Key.PieceId,
@@ -529,7 +538,7 @@ namespace RackCad.Application.Systems.Dynamic
                             Quantity = 1
                         }
                     }
-                });
+                };
             }
         }
 

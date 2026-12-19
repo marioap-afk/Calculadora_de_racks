@@ -71,10 +71,10 @@ namespace RackCad.Tests
             DrawPallets = false,
         };
 
-        /// <summary><see cref="Full"/> with what a tower has only sometimes (Lote 8): a cabecera template of the drawing and a field of a variable.</summary>
+        /// <summary><see cref="Full"/> with what a tower has only sometimes (Lotes 8 and 9): a cabecera template of the drawing, a field of a variable and safety elements.</summary>
         internal static PickTowerRack Everything()
         {
-            var rack = Full() with { CabeceraTemplate = Template(FrameConstruction.Formed, eachPostHeight: true) };
+            var rack = Full() with { CabeceraTemplate = Template(FrameConstruction.Formed, eachPostHeight: true), Safety = PickTowerSafetyRules.Defaults(Catalog) };
             var draft = new PickTowerDraftEditor(rack);
             Assert.True(VariableId.TryParse(G8ContractTestSupport.IdA, out var variable));
             Assert.Null(draft.Run(() => draft.SetSource(new[] { PickTowerLinkedProperties.FrontWidth }, LinkedPropertyEditState.Reference(1.0, variable), 50, "V")));
@@ -101,6 +101,9 @@ namespace RackCad.Tests
                 Assert.True(DrawingCabeceraTemplates.SameVersion(expected.CabeceraTemplate, actual.CabeceraTemplate));
             }
 
+            Assert.Equal(System.Text.Json.JsonSerializer.Serialize(expected.Safety.Select(SafetySelectionDocument.From)),
+                System.Text.Json.JsonSerializer.Serialize(actual.Safety.Select(SafetySelectionDocument.From)));
+
             // The lists first, by value; then the rest of the record, every property of it.
             Assert.Equal(expected.ModuleDepths, actual.ModuleDepths);
             Assert.Equal(expected.Levels, actual.Levels);
@@ -109,7 +112,7 @@ namespace RackCad.Tests
             Assert.Equal(expected, actual with
             {
                 ModuleDepths = expected.ModuleDepths, Levels = expected.Levels, Fronts = expected.Fronts, CrossTunnels = expected.CrossTunnels,
-                ValueLinks = expected.ValueLinks, CabeceraTemplate = expected.CabeceraTemplate,
+                ValueLinks = expected.ValueLinks, CabeceraTemplate = expected.CabeceraTemplate, Safety = expected.Safety,
             });
         }
     }
@@ -183,8 +186,8 @@ namespace RackCad.Tests
             static string[] Settable(Type type) => type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(property => property.SetMethod != null).Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
-            // The links have on disk the name they have in every system.
-            Assert.Equal(Settable(typeof(PickTowerRack)).Select(name => name == "ValueLinks" ? "PropertyValues" : name).Concat(new[] { "ExtensionData", "SchemaVersion" }).OrderBy(n => n, StringComparer.Ordinal),
+            // The links and the safety have on disk the name they have in every system.
+            Assert.Equal(Settable(typeof(PickTowerRack)).Select(name => name == "ValueLinks" ? "PropertyValues" : name == "Safety" ? "SafetySelections" : name).Concat(new[] { "ExtensionData", "SchemaVersion" }).OrderBy(n => n, StringComparer.Ordinal),
                 Settable(typeof(PickTowerDocument)));
             Assert.Equal(Settable(typeof(PickTowerModuleDepth)), Settable(typeof(PickTowerModuleDepthDocument)));
             Assert.Equal(Settable(typeof(PickTowerCrossTunnel)), Settable(typeof(PickTowerCrossTunnelDocument)));
@@ -210,7 +213,7 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "SchemaVersion", "Name", "Construction", "Height", "IsHeightCalculated", "HeadersA", "HeadersB", "HeaderDepth", "SeparatorDepth", "HasTunnel",
                 "TunnelWidth", "TunnelClear", "TunnelBeam", "CrossTunnelBeam", "UpperHeaderDepth", "ModuleDepths", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth", "Levels", "Fronts",
                 "CrossTunnels", "DrawPallets" }, Keys(tower));
-            Assert.Equal(new[] { "CabeceraTemplate", "PropertyValues" }, Keys(Wrapper(PickTowerDesign.JsonOf(PickTowerTestKit.Everything()))["PickTower"]!).Except(Keys(tower)));
+            Assert.Equal(new[] { "CabeceraTemplate", "PropertyValues", "SafetySelections" }, Keys(Wrapper(PickTowerDesign.JsonOf(PickTowerTestKit.Everything()))["PickTower"]!).Except(Keys(tower)));
             Assert.Equal("2.0", (string)tower["SchemaVersion"]!);
             Assert.Equal("Formed", (string)tower["Construction"]!);
             Assert.Equal(new[] { "Index", "Depth" }, Keys(tower["ModuleDepths"]![0]!));

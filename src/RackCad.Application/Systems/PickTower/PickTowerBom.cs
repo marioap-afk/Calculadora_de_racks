@@ -7,6 +7,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
+using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.PickTower;
 using RackCad.Domain.Systems.Selective;
@@ -16,7 +17,8 @@ namespace RackCad.Application.Systems.PickTower
     /// <summary>
     /// I-79 (Lote 7, ADR-0076): the BOM of a tower, with the components the BOM of RackCad already has. The headers, the separators and the loose
     /// posts are counted line of posts by line of posts, each with the height it is drawn with; the beams and the beds come from the BOM of the
-    /// Dinámico and of the Push Back, one bed at a time. The tunnel beams are not drawn and not counted. Pallets never are.
+    /// Dinámico and of the Push Back, one bed at a time; the safety elements (Lote 9) are the pieces the
+    /// views draw. The tunnel beams are not drawn and not counted. Pallets never are.
     /// </summary>
     public static class PickTowerBom
     {
@@ -24,6 +26,7 @@ namespace RackCad.Application.Systems.PickTower
         private static readonly HashSet<string> BedCategories = new HashSet<string>(StringComparer.Ordinal)
         {
             SystemBomBuilder.InOutBeam, SystemBomBuilder.IntermediateBeam, SystemBomBuilder.Cama, PushBackBomBuilder.HighEndBeam, PushBackBomBuilder.RearTope,
+            SelectiveBomBuilder.Safety, // its entrance guides
         };
 
         /// <summary>The BOM of a tower; one with errors throws <see cref="ArgumentException"/>, as it has no views either.</summary>
@@ -35,12 +38,13 @@ namespace RackCad.Application.Systems.PickTower
         }
 
         internal static BillOfMaterials Build(PickTowerPlans plans) =>
-            new BillOfMaterials(Merged(Structure(plans).Concat(Beds(plans))));
+            new BillOfMaterials(Merged(Structure(plans).Concat(Beds(plans)).Concat(Safety(plans))));
 
         /// <summary>The heads of the table of the pieces of the structure.</summary>
         internal static IReadOnlyList<string> Heads { get; } = new[] { "Pieza", "Descripción", "Medida", "Cantidad" };
 
-        internal static IReadOnlyList<IReadOnlyList<string>> StructureRows(PickTowerPlans plans) => Merged(Structure(plans))
+        internal static IReadOnlyList<IReadOnlyList<string>> StructureRows(PickTowerPlans plans) => Merged(Structure(plans).Concat(Safety(plans))
+                .Concat(Beds(plans).Where(component => component.Category == SelectiveBomBuilder.Safety)))
             .Select(component => (IReadOnlyList<string>)new[]
             {
                 component.Category, component.Description ?? string.Empty, component.Length > 0 ? PickTowerNumbers.Inches(component.Length) : string.Empty,
@@ -69,6 +73,10 @@ namespace RackCad.Application.Systems.PickTower
                     yield return Single(SystemBomBuilder.Separator, group.Key.PieceId, plans.Catalog, group.Key.Length, group.Count() * count);
             }
         }
+
+        // The botas, the lateral guards, the deflectors and the defenses: the same pieces the views draw.
+        private static IEnumerable<BomComponent> Safety(PickTowerPlans plans) =>
+            SystemBomBuilder.SafetyComponents(plans.Safety.Pieces.Select(piece => (piece.ElementId, piece.Length)), plans.Catalog);
 
         private static IEnumerable<BomComponent> Beds(PickTowerPlans plans)
         {
