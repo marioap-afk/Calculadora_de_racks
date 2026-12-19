@@ -393,8 +393,8 @@ namespace RackCad.Application.Systems.Mezzanine
                     AddPlanSeparator(sheet, assembly, aisle - 1, post, MezzanineSeparator.Formed, assembly.SeparatorAcross(MezzanineSeparator.Formed, aisle, post));
         }
 
-        // The ones at a post of a line, one over another, are one line in the plan.
-        private static void AddPlanSeparator(Sheet sheet, MezzanineAssembly assembly, int line, int post, MezzanineSeparator separator, (double Start, double Length) place)
+        // The ones at a post of a line, one over another, are one line in the plan. Inside a cabecera, the formed one bolts to the other side of the same hole.
+        private static void AddPlanSeparator(Sheet sheet, MezzanineAssembly assembly, int line, int post, MezzanineSeparator separator, (double Start, double Length) place, bool inside = false)
         {
             var catalog = assembly.Catalog;
             var id = MezzanineCatalog.IdOf(separator);
@@ -411,7 +411,10 @@ namespace RackCad.Application.Systems.Mezzanine
             var hole = SelectivePostGeometry.Resolve(catalog.ConnectionLayout.FindConnectionLayout(
                     MezzanineRules.FrameAt(assembly.Rack, line, post).PostId, DynamicRackDefaults.SeparatorPostPoint, PlanView),
                 new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = assembly.Rack.PostPeralte });
-            sheet.Piece(Turned(SelectiveSeparadorPlacement.Separador(block, PlanView, new Point2D(place.Start, assembly.PostXs[post] + hole.Y), CatalogLookup.Local(catalog, id, DynamicRackDefaults.SeparatorMatePoint, PlanView), place.Length), 0, 0));
+            var (mate, side) = (CatalogLookup.Local(catalog, id, DynamicRackDefaults.SeparatorMatePoint, PlanView), inside ? -1 : 1);
+            var formed = SelectiveSeparadorPlacement.Separador(block, PlanView, new Point2D(place.Start, assembly.PostXs[post] + side * hole.Y), new Point2D(mate.X, side * mate.Y), place.Length);
+            formed.MirroredY = inside;
+            sheet.Piece(Turned(formed, 0, 0));
         }
 
         // The structural separator starts at the face of the post, with its holes on the ones of the post; the formed one goes in to them.
@@ -475,9 +478,9 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var line = 0; floor == rack.FloorCount - 1 && line < rack.Lines.Count; line++)
                 for (var post = 0; post <= rack.CellCount; post++)
                 {
-                    if (MezzanineRails.FrameYs(rack, assembly.Grid, line, post).Count == 0) continue;
+                    if (MezzanineRails.FrameYs(assembly, line, post).Count == 0) continue;
                     var (start, length) = assembly.SeparatorInside(rack.Railing.Separator, line, post);
-                    AddPlanSeparator(sheet, assembly, line, post, rack.Railing.Separator, (assembly.LineYs[line] + start, length));
+                    AddPlanSeparator(sheet, assembly, line, post, rack.Railing.Separator, (assembly.LineYs[line] + start, length), inside: true);
                 }
 
             foreach (var (line, cell, face) in MezzanineRails.AlongAt(rack, floor))
@@ -616,12 +619,12 @@ namespace RackCad.Application.Systems.Mezzanine
             foreach (var piece in cabecera.Concat(cut.Largueros))
                 if (!posts || IsFrontPost(piece)) sheet.Piece(Moved(piece, at, 0));
             AddShelves(sheet, assembly, line, cell, at, at + assembly.DepthOf(line));
-            var (rack, kind) = (assembly.Rack, assembly.Rack.Railing.Separator);
+            var kind = assembly.Rack.Railing.Separator;
             var drawn = new HashSet<double>(); // the ones at both sides are one behind the other
             foreach (var post in new[] { cell, cell + 1 })
             {
                 var (start, length) = assembly.SeparatorInside(kind, line, post);
-                AddCutSeparators(sheet, assembly, kind, (at + start, length), MezzanineRails.FrameYs(rack, assembly.Grid, line, post).Where(drawn.Add).ToList());
+                AddCutSeparators(sheet, assembly, kind, (at + start, length), MezzanineRails.FrameYs(assembly, line, post).Where(drawn.Add).ToList());
             }
 
             if (system.PostFrontExtensions[0] > 0 || system.PostBackExtensions[0] > 0) sheet.Railing = true;

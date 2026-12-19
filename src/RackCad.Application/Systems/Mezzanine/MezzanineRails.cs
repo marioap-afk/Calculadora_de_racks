@@ -212,13 +212,16 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>
         /// The holes of the separators between the two posts of a cabecera, over the last floor; none where it is not closed (<see cref="IsFrameClosed"/>). A cabecera
-        /// higher than the floor closes by itself as far as it goes: only the ones over it are left.
+        /// higher than the floor closes by itself up to the highest horizontal of its celosía, which is under the end of its posts: only the ones over it are left.
         /// </summary>
-        public static IReadOnlyList<double> FrameYs(MezzanineRack rack, MezzanineGrid grid, int line, int post)
+        public static IReadOnlyList<double> FrameYs(MezzanineAssembly assembly, int line, int post)
         {
+            var rack = assembly.Rack;
             if (!IsFrameClosed(rack, line, post)) return Array.Empty<double>();
-            var height = MezzanineRules.HeightOf(MezzanineRules.FrameAt(rack, line, post), MezzanineRules.AutomaticHeight(rack, grid));
-            return SeparatorYs(rack, grid, rack.FloorCount - 1).Where(y => y > height).ToList();
+            var ys = SeparatorYs(rack, assembly.Grid, rack.FloorCount - 1);
+            if (ys[0] > MezzanineRules.HeightOf(MezzanineRules.FrameAt(rack, line, post), assembly.Height)) return ys;
+            var closed = assembly.CabeceraAt(line, post).Horizontals.Select(horizontal => horizontal.Elevation).DefaultIfEmpty(0.0).Max();
+            return ys.Where(y => y > closed).ToList();
         }
 
         /// <summary>The holes of the rail largueros over a floor, from the lowest up.</summary>
@@ -245,16 +248,16 @@ namespace RackCad.Application.Systems.Mezzanine
         // ------------------------------------------------------------------ what is wrong
 
         /// <summary>What keeps the rails from being drawn: they do not fit one over another, they reach the next floor, or the posts of the last one are too short.</summary>
-        internal static IEnumerable<string> ErrorsOf(MezzanineRack rack, MezzanineGrid grid)
+        internal static IEnumerable<string> ErrorsOf(MezzanineAssembly assembly)
         {
+            var (rack, grid) = (assembly.Rack, assembly.Grid);
             if (!Has(rack)) yield break;
             var (below, above) = ReachOf(rack.Railing.Separator);
-            var automatic = MezzanineRules.AutomaticHeight(rack, grid);
             var top = rack.FloorCount - 1;
             foreach (var (name, height, reach, ys, floors) in new (string, double, double, Func<int, IReadOnlyList<double>>, IReadOnlyList<int>)[]
                      {
                          ("separadores", below + above, above, floor => SeparatorYs(rack, grid, floor), Floors(floor => Enumerable.Range(1, rack.Lines.Count).Any(aisle => AislePosts(rack, aisle, floor).Count > 0)
-                             || (floor == top && Enumerable.Range(0, rack.Lines.Count).Any(line => Enumerable.Range(0, rack.CellCount + 1).Any(post => FrameYs(rack, grid, line, post).Count > 0))))),
+                             || (floor == top && Enumerable.Range(0, rack.Lines.Count).Any(line => Enumerable.Range(0, rack.CellCount + 1).Any(post => FrameYs(assembly, line, post).Count > 0))))),
                          ("largueros", BeamBelow + BeamAbove, BeamAbove, floor => BeamYs(rack, grid, floor), Floors(floor => AlongAt(rack, floor).Any())),
                      })
             {
@@ -279,8 +282,8 @@ namespace RackCad.Application.Systems.Mezzanine
                     {
                         if (!MezzanineRules.HasPost(rack, line, post)) continue;
                         var highest = Math.Max(HoldsAlong(rack, line, post, top, face) ? BeamYs(rack, grid, top).Last() + BeamAbove : 0.0,
-                            HoldsAcross(rack, line, post, top, face) || IsFrameClosed(rack, line, post) ? SeparatorYs(rack, grid, top).Last() + above : 0.0);
-                        needed = Math.Max(needed, highest - MezzanineRules.HeightOf(MezzanineRules.FrameAt(rack, line, post), automatic));
+                            HoldsAcross(rack, line, post, top, face) || FrameYs(assembly, line, post).Count > 0 ? SeparatorYs(rack, grid, top).Last() + above : 0.0);
+                        needed = Math.Max(needed, highest - MezzanineRules.HeightOf(MezzanineRules.FrameAt(rack, line, post), assembly.Height));
                     }
 
             if (needed > rack.Railing.Rise + 1e-6)

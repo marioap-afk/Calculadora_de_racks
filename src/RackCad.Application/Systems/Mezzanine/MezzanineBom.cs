@@ -158,7 +158,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
             for (var line = 0; line < rack.Lines.Count; line++)
                 for (var post = 0; post <= rack.CellCount; post++)
-                    if (MezzanineRails.FrameYs(rack, assembly.Grid, line, post).Count is > 0 and var inside)
+                    if (MezzanineRails.FrameYs(assembly, line, post).Count is > 0 and var inside)
                         yield return Separator(assembly, rack.Railing.Separator, assembly.SeparatorInside(rack.Railing.Separator, line, post).Length, inside);
         }
 

@@ -565,7 +565,7 @@ namespace RackCad.UI.VentanaRackCad
                 new MezzanineTable(new[] { ("", 190.0), ("Extremo izquierdo", 130), ("Extremo derecho", 130) }, _rack.Lines.Select(line => LineEnds("Línea " + line.Name, "de la línea " + line.Name, new[] { line.Id }))
                     .Prepend(LineEnds("Todas las líneas", "de todas las líneas", _rack.Lines.Select(line => line.Id).ToList(), isAll: true))),
                 new MezzanineTitle("Escaleras y puertas de tarima"),
-                new MezzanineNote((hasRails ? "Donde una llega a un pasillo o al extremo de una línea, el barandal se abre solo en ese piso. " : string.Empty) + "Estas sí se cuentan en el BOM."),
+                new MezzanineNote((hasRails ? "Donde una llega a un pasillo, el barandal se abre solo en ese piso. Junto a un rack, solo se abre si llega al último piso: en los demás está su celosía. " : string.Empty) + "Estas sí se cuentan en el BOM."),
             });
             if (_rack.Accesses.Count > 0)
                 blocks.Add(new MezzanineTable(new[] { ("Nombre", 160.0), ("Qué es", 130), ("Lado", 100), ("Junto a", 150), ("Desde", 84), ("Hasta", 84), ("Ancho (in)", 76), ("", 80) }, _rack.Accesses.Select(Access)));

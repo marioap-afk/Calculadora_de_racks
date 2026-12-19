@@ -136,7 +136,10 @@ namespace RackCad.Application.Systems.Mezzanine
         public (double Start, double Length) SeparatorAcross(MezzanineSeparator separator, int aisle, int post) =>
             (LineYs[aisle - 1] + DepthOf(aisle - 1) - (separator == MezzanineSeparator.Structural ? 0.0 : SeparatorHole(aisle - 1, post)), Rack.Aisles[aisle].Width);
 
-        /// <summary>The same between the two posts of a cabecera, from the front of its line: the pieces are the ones across an aisle, so their length is measured alike.</summary>
+        /// <summary>
+        /// The same between the two posts of a cabecera, from the front of its line: the pieces are the ones across an aisle, so their length is measured alike. The formed
+        /// one takes half of the width of its posts: inside, the half that the ones across the aisles leave.
+        /// </summary>
         public (double Start, double Length) SeparatorInside(MezzanineSeparator separator, int line, int post)
         {
             var (start, beyond) = separator == MezzanineSeparator.Structural ? (MezzanineRules.PostDepth, 0.0) : (SeparatorHole(line, post), SeparatorHole(line, post));

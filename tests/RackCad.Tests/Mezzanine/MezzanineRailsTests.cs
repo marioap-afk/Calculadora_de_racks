@@ -276,17 +276,43 @@ namespace RackCad.Tests
                 rack = rack with { Frames = rack.Frames.Select(frame => frame with { AutoHeight = height <= 0, Height = Math.Max(1, height) }).ToArray() };
                 Assert.Empty(Errors(rack));
                 var all = MezzanineRails.SeparatorYs(rack, grid, 2);
-                var ys = MezzanineRails.FrameYs(rack, grid, 2, 0);
+                var ys = MezzanineRails.FrameYs(new MezzanineAssembly(rack, MezzanineTestKit.Catalog), 2, 0);
                 Assert.Equal(all.Skip(3 - ys.Count), ys);
                 var drawn = Pieces(rack, MezzanineViewKind.Plan, 3, HeaderBlockRole.Separator).Count;
                 return new[] { ys.Count, drawn };
             }
 
             Assert.Equal(new[] { 3, 20 }, Over(0)); // the ten ends of the aisles, and the ten of the racks
+            Assert.Equal(new[] { 3, 20 }, Over(Math.Ceiling(walked) + 2)); // the posts pass the lowest one, but not the celosía, which ends under the floor
             Assert.Equal(new[] { 2, 20 }, Over(Math.Ceiling(walked) + 10));
             Assert.Equal(new[] { 1, 20 }, Over(Math.Ceiling(walked) + 30));
             Assert.Equal(new[] { 0, 10 }, Over(Math.Ceiling(walked) + 60));
-            Assert.Empty(MezzanineRails.FrameYs(Example(), grid, 2, 5));
+            Assert.Empty(MezzanineRails.FrameYs(new MezzanineAssembly(Example(), MezzanineTestKit.Catalog), 2, 5));
+
+            // With none left over it, nothing asks its posts to rise; the one the celosía leaves over it, as it passes the end of the post, does.
+            var tall = Railed(Enumerable.Range(1, 5).Aggregate(Example(), (rack, aisle) => Ends(rack, aisle, MezzanineEnd.Other, MezzanineEnd.Other)), one => one with { LongFaces = false, Rise = 0, Separator = MezzanineSeparator.Structural });
+            IReadOnlyList<string> At(double height) => Errors(tall with { Frames = tall.Frames.Select(frame => frame with { AutoHeight = false, Height = height }).ToArray() });
+            Assert.Empty(At(389));
+            Assert.Contains("los postes deben subir al menos 2 in", Assert.Single(At(388)));
+        }
+
+        // A post holds the separator of the aisle and the one inside its cabecera by the same hole, each at one side of it: neither goes through the other.
+        [Fact]
+        public void TheSeparatorInsideACabeceraTakesTheOtherHalfOfItsPosts()
+        {
+            var rack = Example();
+            var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
+            var pieces = Pieces(rack, MezzanineViewKind.Plan, 3, HeaderBlockRole.Separator).ToLookup(piece => piece.MirroredY);
+            Assert.Equal((10, 10), (pieces[false].Count(), pieces[true].Count()));
+            foreach (var (mirrored, side) in new[] { (false, -1), (true, 1) })
+                Assert.All(pieces[mirrored], piece =>
+                {
+                    var post = assembly.PostXs.OrderBy(x => Math.Abs(x - piece.ConnectionAnchor.X)).First();
+                    Assert.Equal(side * 1.5, piece.ConnectionAnchor.X - post, 6); // the posts are 3 in wide
+                    Assert.Equal(side * 0.0747, piece.Insertion.X - piece.ConnectionAnchor.X, 6);
+                });
+            var shared = pieces[false].Select(piece => (X: Math.Round(piece.ConnectionAnchor.X + 1.5, 3), Y: Math.Round(piece.ConnectionAnchor.Y, 3))).ToHashSet();
+            Assert.Contains(pieces[true], piece => shared.Contains((Math.Round(piece.ConnectionAnchor.X - 1.5, 3), Math.Round(piece.ConnectionAnchor.Y - (32.68 - 2 * 0.875), 3))));
         }
 
         // A line with a hole in the middle starts twice: its mark goes on deciding where it starts again, with no wall beside it.

@@ -330,7 +330,7 @@ namespace RackCad.Application.Systems.Mezzanine
             foreach (var access in rack.Accesses.Where(one => one.InAisle && rack.Aisles[one.At].Use == MezzanineAisleUse.Separator))
                 errors.Add("«" + access.Name + "» está entre " + rack.Lines[access.At - 1].Name + " y " + rack.Lines[access.At].Name + ", que van unidas con separadores: ahí no hay pasillo. Elige otro lugar en «Junto a».");
             if (!rack.Lines.Any(line => line.Cells.Any(cell => cell != null))) errors.Add("Ninguna línea tiene frentes.");
-            if (errors.Count == 0) errors.AddRange(MezzanineRails.ErrorsOf(rack, grid)); // over floors and cabeceras that are right
+            if (errors.Count == 0) errors.AddRange(MezzanineRails.ErrorsOf(new MezzanineAssembly(rack, catalog))); // over floors and cabeceras that are right
             return errors;
         }
 
