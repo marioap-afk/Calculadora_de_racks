@@ -329,7 +329,17 @@ namespace RackCad.UI.Tests
                 Pump();
                 Assert.Same(view.PlacementButton, Keyboard.FocusedElement);
 
-                surface.Stubborn = false;
+                Click(view.PlacementButton);
+                Pump();
+                surface.NoReading = true; // and with no entry left, the button has it
+                Click(Entry(view, "Maximizar"));
+                Pump();
+                Assert.Empty(Entries(view));
+                Assert.True(IsOpen(view));
+                Assert.Same(view.PlacementButton, Keyboard.FocusedElement);
+                Click(view.PlacementButton);
+
+                surface.NoReading = surface.Stubborn = false;
                 Click(view.PlacementButton);
                 Pump();
                 Click(Entry(view, "Maximizar"));

@@ -162,7 +162,8 @@ namespace RackCad.Plugin.Workspace
         // so monitors with different scaling compare alike. Null when there is nothing to trust: a window not on a screen yet, or rolled up.
         // T6 smoke (2026-11-27): the getter of PaletteSet.Location of AutoCAD 2025 gives the RIGHT edge as its Y (a floating palette at
         // 60,60-1350,920 read {X=60,Y=1350}), so every RACKCAD sent a palette that was on the screen to 80,80 and the position the user left
-        // was lost on the next session. The corner is therefore read where WPF shows the RackCad window; Location is only written.
+        // was lost on the next session. The corner is therefore read where WPF shows the RackCad window; Location is only written. The getter of
+        // DockEnabled gives Top whatever it was set to (I-80), so nothing is asked to it.
         private RackCadPaletteReading ReadPalette()
         {
             var target = System.Windows.PresentationSource.FromVisual(_root)?.CompositionTarget;
@@ -181,7 +182,6 @@ namespace RackCad.Plugin.Workspace
             var monitors = new System.Collections.Generic.List<RackCadMonitor>();
             foreach (var screen in System.Windows.Forms.Screen.AllScreens)
                 monitors.Add(new RackCadMonitor(screen.DeviceName, RectOf(screen.Bounds), RectOf(screen.WorkingArea), screen.Primary));
-            var sides = _palette.DockEnabled;
             return new RackCadPaletteReading
             {
                 Rect = rect,
@@ -190,8 +190,6 @@ namespace RackCad.Plugin.Workspace
                 Monitors = monitors,
                 Scale = scale,
                 LockUi = ReadLockUi(),
-                CanDockLeft = (sides & DockSides.Left) != DockSides.None,
-                CanDockRight = (sides & DockSides.Right) != DockSides.None,
             };
         }
 

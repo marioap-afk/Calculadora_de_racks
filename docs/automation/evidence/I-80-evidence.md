@@ -73,6 +73,7 @@ Cada RED del Freeze §6 se provocó de verdad, en una copia aparte de los tres a
 - Ronda correctiva (§6): 19 cambios sobre la versión corregida. A la primera, 17 dieron rojo y 2 quedaron en verde: ninguna prueba miraba que una
   maximizada arrastrada siguiera siéndolo al moverla o centrarla, ni que volver a la normal gastara lo guardado. Se añadieron las dos pruebas y los
   19 dan rojo.
+- Segunda vuelta (§6.1): 20 cambios sobre la versión corregida, cinco de ellos por R-3, R-4 y C-6. Los 20 dan rojo y el control, verde (100 casos).
 
 El CI de `2c90fea0f` (corrida 50439796193) falló en 17 pruebas de la ventana que no eran del menú: hasta que el anfitrión le da su colocación, el menú
 heredaba el contexto de la ventana y sus enlaces fallaban. Corregido con un contexto propio y vacío desde el principio, y con su prueba.
@@ -91,3 +92,34 @@ cinco RECOMMENDED. Se atendieron los siete:
 | C-3 Empate entre monitores solapados | Gana el principal (A-1 §3.2). Es una deducción, no hay un equipo así para medirlo |
 | C-4 La recuperación dependía de leer `LOCKUI` | Si no se puede leer, el menú no mueve nada y lo dice; la recuperación sigue |
 | C-5 Salir a mano del acoplamiento con otro tamaño | A-1 §3.1, punto 6 |
+
+### 6.1 Segunda vuelta
+
+Sobre `aa41941c4`, el revisor confirmó cerrados C-1 a C-5 y volvió a dar **NO CONFORME**: buscó en todas las secuencias de hasta cinco pasos (menú,
+arrastres y acoplar o soltar a mano, sin cambiar el tamaño) y encontró otros dos caminos que perdían el tamaño del usuario. El Architect señaló el
+primero por separado (CC-1).
+
+| Hallazgo | Corrección |
+|---|---|
+| R-3 / CC-1 Centrar una mitad, o arrastrar una recortada y moverla, olvidaba que el tamaño lo dio RackCad | La marca dura mientras la ventana tenga ese tamaño, en su sitio o no |
+| R-4 Acoplar desde un monitor donde el tamaño normal no cabe lo destruía al soltarla | Lo que se coloca recortado antes de acoplar lleva la marca |
+| C-6 Si AutoCAD no suelta la ventana, su tamaño acoplado podía pisar el normal | No se escribe ningún tamaño y se dice; con prueba |
+| C-7 Sin ninguna opción activa, el teclado salía del panel | Se queda en el botón, y Esc lo cierra; con prueba |
+| N-1 La guía debía decir con qué tamaño centra | [A-2](../../initiatives/I-80-A-2.md) §3, punto 2 |
+| N-2 Restaurar tras llevarla a mano a otro monitor | Se queda en ese monitor, como dice A-1 §3.1, punto 3; con prueba |
+
+La búsqueda del revisor queda como prueba de la suite (`NoSequenceThatDoesNotResizeByHandLosesTheSizeOfTheUser`): todas las secuencias de hasta cuatro
+pasos con tres tamaños.
+
+## 7. «Allow Docking»: lo que AutoCAD 2025 deja leer
+
+Medido el 2026-12-18 en el smoke técnico, sobre la paleta real de RackCad y en un AutoCAD abierto para esto. Tras escribir `PaletteSet.DockEnabled`
+con cada valor, se leyó en el acto:
+
+| Escrito | Leído |
+|---|---|
+| `None`, `Left`, `Right`, `Top`, `Bottom`, `Left, Right` y los cuatro | `Top` (8192), siempre |
+
+Con la regla del Freeze, «Acoplar a la izquierda» y «Acoplar a la derecha» salían apagadas siempre, con el motivo «Esta ventana tiene apagado
+«Allow Docking» en AutoCAD.», que era falso. Ninguna prueba automatizada podía verlo: la lectura solo existe dentro de AutoCAD. Se corrige con la
+enmienda [A-2](../../initiatives/I-80-A-2.md).

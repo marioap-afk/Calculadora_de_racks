@@ -34,8 +34,14 @@ namespace RackCad.UI.VentanaRackCad
         private void OnPlacementItemChosen(RackCadPlacementMenuItem item) => Contained(() =>
         {
             _placement.Run(item);
-            if (_placement.IsOpen) PlacementMenu.FocusFirst();
+            if (_placement.IsOpen) FocusPlacement();
         });
+
+        // Without an entry to use (AutoCAD gave no reading), the button keeps the keyboard, so Esc still closes the menu.
+        private void FocusPlacement()
+        {
+            if (!PlacementMenu.FocusFirst()) PlacementButton.Focus();
+        }
 
         private void OnPlacementChanged(object sender, PropertyChangedEventArgs e)
         {
@@ -43,7 +49,7 @@ namespace RackCad.UI.VentanaRackCad
             if (_placement.IsOpen)
             {
                 PlacementMenu.Visibility = Visibility.Visible;
-                PlacementMenu.FocusFirst();
+                FocusPlacement();
                 return;
             }
 

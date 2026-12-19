@@ -12,11 +12,11 @@ namespace RackCad.UI.VentanaRackCad
 
         public event Action<RackCadPlacementMenuItem> ItemChosen;
 
-        /// <summary>The keyboard goes to the first entry that can be used; the entries are made before, so they exist.</summary>
-        public void FocusFirst()
+        /// <summary>The keyboard goes to the first entry that can be used; the entries are made before, so they exist. False when there is none.</summary>
+        public bool FocusFirst()
         {
             UpdateLayout();
-            MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            return MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         }
 
         private void OnItemClick(object sender, RoutedEventArgs e)
