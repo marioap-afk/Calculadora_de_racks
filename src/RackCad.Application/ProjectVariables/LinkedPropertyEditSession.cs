@@ -369,7 +369,7 @@ namespace RackCad.Application.ProjectVariables
                     if (!authored.Succeeded)
                     {
                         error = authored.Diagnostics[0].Code == LinkedPropertyEditDiagnosticCode.NoUnit
-                            ? NoUnitMessage // I-74 Lote 26: in words also in the classic window
+                            ? NoUnitMessage // I-74 Lote 26: in words, not with the name of its code
                             : "La fórmula no es válida: " + authored.Diagnostics[0].Code + ".";
                         if (Draft == LinkedPropertyDraftKind.DraftReferenceQuery &&
                             authored.Diagnostics[0].Code == LinkedPropertyEditDiagnosticCode.UnknownSymbol)

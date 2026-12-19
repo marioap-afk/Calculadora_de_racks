@@ -248,7 +248,7 @@ namespace RackCad.Tests
             scale.Type("=3[m]");
             Assert.False(scale.TryCommitByEnter(out error));
             Assert.Equal(LinkedPropertyEditDiagnosticCode.NoUnit, Assert.Single(scale.Diagnostics).Code);
-            Assert.Equal(LinkedPropertyEditSession.NoUnitMessage, error); // in words, also in the classic window (review)
+            Assert.Equal(LinkedPropertyEditSession.NoUnitMessage, error); // in words, not with the name of its code (review)
             scale.Type("=-3[m]");
             Assert.False(scale.TryCommitByEnter(out error));
             Assert.Equal(LinkedPropertyEditSession.NoUnitMessage, error);
@@ -293,6 +293,43 @@ namespace RackCad.Tests
                 LinkedPropertyAuthoringContext.For(Row(token), registry)).Run("=3[ft]").Diagnostics).Code);
         }
 
+        /// <summary>The whole way of a template of the library: it opens with its formula, gives its number, and is saved again with the same text.</summary>
+        [Fact]
+        public void ASelectivoOfTheLibraryKeepsACountWithAUnitWhenItIsOpenedAndSavedAgain()
+        {
+            var token = SelectiveNumberProperties.TextScale.Value;
+            var scale = PropertyId.Parse(token);
+            var formulas = new Dictionary<string, string> { [token] = "=3[ft]" };
+            var template = SelectiveLibraryExport.FromEffective(SelectiveDraftEditor.CreateNew(Catalog).Design, "plantilla", "Plantilla");
+            template.TemplateFormulas = formulas;
+
+            var plan = SelectiveTemplateFormulas.Plan(template, Guid.NewGuid().ToString(), null, Read(Register()), Context);
+            Assert.True(plan.Document != null, plan.Notice);
+            Assert.Equal(36.0, plan.Read.EffectiveDesign().AnnotationScale);
+            Assert.Equal(new[] { token }, plan.Document.PropertyValues.Keys);
+
+            var (finals, _) = SelectiveTemplateFormulas.Typed(formulas, Usable(Register()),
+                property => property.Equals(scale) ? (Row(token), 1.0) : ((LinkedPropertyRow, double)?)null);
+            var again = SelectiveTemplateFormulas.Capture(finals, property => LinkedPropertyOptions.ForProperty(property, Read(Register()), Context));
+            Assert.Equal(formulas, again.Formulas);
+        }
+
+        [Fact]
+        public void ADinamicoOfTheLibraryKeepsACountWithAUnitWhenItIsOpenedAndSavedAgain()
+        {
+            var formulas = new Dictionary<string, string> { [DynamicLinkedProperties.TextScale.Value] = "=3[ft]" };
+
+            var plan = DynamicTemplateFormulas.Plan(DynamicLinkedPropertyTests.Draft().Design, formulas, Read(Register()), Catalog);
+            Assert.True(plan.Read != null, plan.Notice);
+            Assert.Equal((36.0, 1), (plan.Read.Design.AnnotationScale, plan.Read.Design.ValueLinks.Count));
+
+            var draft = new DynamicDraftEditor(Catalog);
+            draft.LoadFrom(plan.Read.Design, string.Empty);
+            var options = LinkedPropertyOptions.ForDynamic(Read(Register()), out var unreadable);
+            Assert.Null(unreadable);
+            Assert.Equal(formulas, LinkedTemplateFormulas.Capture(draft, element => options[element]).Formulas);
+        }
+
         [Fact]
         public void ANumberTooLargeForItsInchesIsRefusedAndNeverThrows()
         {
@@ -306,6 +343,9 @@ namespace RackCad.Tests
             field.Type(huge);
             Assert.False(field.TryCommitByEnter(out var error));
             Assert.Equal("El número es demasiado grande.", error);
+            Assert.Equal(4.0, field.Committed.CommittedLiteral);
+            field.Type("=" + huge);
+            Assert.False(field.TryCommitByEnter(out _));
             Assert.Equal(4.0, field.Committed.CommittedLiteral);
 
             var refused = Batch(Register(), new ProjectVariableDraftRow("nueva", true, "ENORME", huge));
