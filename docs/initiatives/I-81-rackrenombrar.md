@@ -7,7 +7,7 @@ status: claimed
 workflow: V2
 conceptual_initiative: I-81
 delivery_unit: I-81 (una sola unidad funcional; ID80 del Excel del Owner)
-archetype: EXTENSION (preliminar, por confirmar en el Discovery)
+archetype: EXTENSION
 materiality: []
 branch: feature/i81-rackrenombrar
 base_branch: main
@@ -18,14 +18,14 @@ conflicts_with: []
 hot_files: [docs/ROADMAP.md]
 coordination_strategy: rama propia desde main; código nuevo en archivos nuevos; las intersecciones con I-74, I-78, I-79 e I-80 se miden en el Discovery y otra vez en READY-04
 context_packs: [autocad-plugin, persistence, ui-editors, architecture-kernel, delivery-validation]
-consumes: []
+consumes: [Rack Identity, View Identity, Authored vs Effective, Custom Properties, Expressions]
 extends: []
 introduces: []
 discovery_ref: docs/automation/evidence/I-81-evidence.md §2
-freeze_ref:
+freeze_ref: docs/initiatives/I-81-freeze.md
 freeze_delta_ref:
 amendment_refs: []
-ov_assignment_ref:
+ov_assignment_ref: docs/initiatives/I-81-freeze.md §7
 decision_refs: [docs/automation/decisions/I-81.md]
 evidence_ref: docs/automation/evidence/I-81-evidence.md
 automation_state_path:
@@ -65,7 +65,7 @@ por fondo; orden en serpentina o por grupos; resaltado entre tabla y dibujo; el 
 ## 5. Discovery, decisiones y Freeze
 
 - Discovery: [evidencia](../automation/evidence/I-81-evidence.md) §2
-- Freeze: pendiente
+- Freeze: [I-81-freeze.md](I-81-freeze.md)
 - Decisiones: [decisions/I-81.md](../automation/decisions/I-81.md)
 
 ## 6. Dependencias, archivos calientes y coordinación
@@ -75,7 +75,8 @@ añade la fila propia.
 
 ## 7. Gate funcional
 
-Uno solo: la orden completa, con su motor, su plan, su escritura y sus pruebas.
+Uno solo: la orden completa, de la selección a la confirmación en una sola transacción, con las obligaciones N-1 a N-28 del Freeze, Core Full y la
+matriz de Owner Validation preparada.
 
 ## 8. Owner Validation
 
