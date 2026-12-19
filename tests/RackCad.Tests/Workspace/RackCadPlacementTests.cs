@@ -47,7 +47,7 @@ public class RackCadPlacementTests
 
         public double Scale { get; set; } = 1;
 
-        public int LockUi { get; set; }
+        public int? LockUi { get; set; } = 0;
 
         public bool AllowDocking { get; set; } = true;
 
@@ -57,6 +57,9 @@ public class RackCadPlacementTests
 
         /// <summary>Where AutoCAD leaves the palette the next time it is placed, instead of where it was asked.</summary>
         public (int Left, int Top)? LandsAt { get; set; }
+
+        /// <summary>The size it had when the user docked it by hand.</summary>
+        public ScreenRect? FloatedWith { get; set; }
 
         /// <summary>The tallest palette AutoCAD lets be.</summary>
         public int Tallest { get; set; } = int.MaxValue;
@@ -81,7 +84,9 @@ public class RackCadPlacementTests
         {
             Gestures.Add("float");
             Docked = Anchored = false;
-            Rect = new ScreenRect(0, 100, Rect.Width, Rect.Height); // the size comes back, the position does not
+            var size = FloatedWith ?? Rect;
+            FloatedWith = null;
+            Rect = new ScreenRect(0, 100, size.Width, size.Height); // the size comes back, the position does not
         }
 
         public void Place(ScreenRect rect)
@@ -154,6 +159,17 @@ public class RackCadPlacementTests
     // ------------------------------------------------------------------ 1: one monitor
 
     [Fact]
+    public void WhenTwoMonitorsHoldTheSameOfAWindowItIsInTheMainOne()
+    {
+        // The main one at 125 % and another at 100 % at its left: for AutoCAD the second reaches over the first (worked out, not measured).
+        var wide = Monitor("WIDE", -1920, 0, 2400, 1350);
+        var (palette, menu) = At(new ScreenRect(20, 100, 400, 600), Main, wide);
+        Assert.Equal("Flotando en Monitor 2 (principal)", menu.Describe().Where);
+        Does(menu, RackCadPlacementAction.Maximize);
+        Assert.Equal(Main.WorkArea, palette.Rect);
+    }
+
+    [Fact]
     public void WithOneMonitorOnlyMovingBetweenMonitorsIsOffAndItSaysWhy()
     {
         var (palette, menu) = Desk(Main);
@@ -200,6 +216,91 @@ public class RackCadPlacementTests
         var (small, menuSmall) = At(new ScreenRect(100, 0, 1700, 1000), Main, Left);
         Does(menuSmall, RackCadPlacementAction.MoveToMonitor, "LEFT"); // smaller in both
         Assert.Equal(Left.WorkArea, small.Rect);
+    }
+
+    private static readonly ScreenRect Large = new(100, 20, 1700, 1000); // it fits in the main monitor and not in the one at its left
+
+    [Fact]
+    public void AWindowCutToASmallerMonitorIsNotMaximizedAndComesBackWholeToItsOwn()
+    {
+        var (palette, menu) = At(Large, Main, Left);
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Assert.Equal(Left.WorkArea, palette.Rect); // cut, and as large as that monitor
+        Assert.Equal("Flotando en Monitor 1 (a la izquierda)", menu.Describe().Where);
+        Assert.Equal(RackCadPlacementController.DoesNotFitText, Entry(menu, RackCadPlacementAction.Restore).BlockedReason);
+        Does(menu, RackCadPlacementAction.Center);
+        Assert.Equal(Left.WorkArea, palette.Rect);
+
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Assert.Equal(Large, palette.Rect);
+        Assert.Equal(RackCadPlacementController.AlreadyNormalText, Entry(menu, RackCadPlacementAction.Restore).BlockedReason);
+    }
+
+    [Fact]
+    public void AWindowCutToASmallerMonitorAndMaximizedOrDockedThereStillHasItsSize()
+    {
+        var (palette, menu) = At(Large, Main, Left);
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Does(menu, RackCadPlacementAction.Maximize);
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Assert.Equal(Main.WorkArea, palette.Rect);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal(Large, palette.Rect);
+
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Does(menu, RackCadPlacementAction.DockRight);
+        Does(menu, RackCadPlacementAction.Undock);
+        Assert.Equal(Large, palette.Rect);
+    }
+
+    [Theory]
+    [InlineData(900, 900)] // taller than the monitor at the left
+    [InlineData(1700, 1000)] // and wider
+    public void GoingMaximizedThroughASmallerMonitorDoesNotCutTheNormalSize(int width, int height)
+    {
+        var normal = new ScreenRect(100, 20, width, height);
+        var (palette, menu) = At(normal, Main, Left);
+        Does(menu, RackCadPlacementAction.Maximize);
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal(normal, palette.Rect);
+    }
+
+    [Fact]
+    public void RestoringWhereTheNormalSizeDoesNotFitSaysItAndLosesNothing()
+    {
+        var (palette, menu) = At(Large, Main, Left);
+        Does(menu, RackCadPlacementAction.Maximize);
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Assert.Equal(RackCadPlacementController.DoesNotFitText, menu.Run(RackCadPlacementAction.Restore).Message);
+        Assert.Equal(Left.WorkArea, palette.Rect);
+        Does(menu, RackCadPlacementAction.NextMonitor);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal(Large, palette.Rect);
+    }
+
+    [Fact]
+    public void AMoveAutoCadDoesNotDoLeavesTheNormalGeometryWhereItWas()
+    {
+        var (palette, menu) = Desk(Main, Left);
+        Does(menu, RackCadPlacementAction.Maximize);
+        palette.Stubborn = true;
+        Assert.False(menu.Run(RackCadPlacementAction.NextMonitor).Done);
+        palette.Stubborn = false;
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal(Normal, palette.Rect);
+    }
+
+    [Fact]
+    public void AWindowLargerThanItsMonitorIsCutWhenCenteredAndCanBeRestored()
+    {
+        var across = new ScreenRect(-1000, 60, 2300, 700); // the user shares it between the two
+        var (palette, menu) = At(across, Main, Left);
+        Does(menu, RackCadPlacementAction.Center);
+        Assert.Equal(new ScreenRect(0, 166, 1920, 700), palette.Rect);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal(across, palette.Rect);
     }
 
     [Fact]
@@ -281,6 +382,48 @@ public class RackCadPlacementTests
         Does(menu, RackCadPlacementAction.Maximize);
         Does(menu, RackCadPlacementAction.Restore);
         Assert.Equal(new ScreenRect(40, 60, 800, 640), palette.Rect);
+    }
+
+    [Fact]
+    public void AMaximizedWindowTheUserDraggedKeepsItsNormalSizeInMemory()
+    {
+        var (palette, menu) = Desk(Main, Left);
+        Does(menu, RackCadPlacementAction.Maximize);
+        palette.Rect = new ScreenRect(-1700, 40, 1920, 1032); // dragged to the smaller monitor, with the size of the other one
+        Assert.Equal("Flotando en Monitor 1 (a la izquierda)", menu.Describe().Where);
+        Does(menu, RackCadPlacementAction.Maximize);
+        Assert.Equal(Left.WorkArea, palette.Rect);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal((700, 700), (palette.Rect.Width, palette.Rect.Height));
+        Assert.True(RackCadPaletteLayout.Contains(Left.WorkArea, palette.Rect), palette.Rect.ToString());
+    }
+
+    [Fact]
+    public void AMaximizedWindowTheUserDraggedIsStillMaximizedForMovingAndCentering()
+    {
+        var (palette, menu) = Desk(Main, Left, Portrait);
+        Does(menu, RackCadPlacementAction.Maximize);
+        palette.Rect = palette.Rect with { Left = 10, Top = 10 };
+        Does(menu, RackCadPlacementAction.MoveToMonitor, "PORTRAIT");
+        Assert.Equal(Portrait.WorkArea, palette.Rect);
+
+        palette.Rect = palette.Rect with { Left = palette.Rect.Left - 10 };
+        Does(menu, RackCadPlacementAction.Center);
+        Assert.Equal((700, 700), (palette.Rect.Width, palette.Rect.Height));
+    }
+
+    [Theory]
+    [InlineData(RackCadPlacementAction.Maximize)]
+    [InlineData(RackCadPlacementAction.LeftHalf)]
+    public void AnArrangedWindowTheUserDraggedTakesItsNormalWidthWhenDocked(RackCadPlacementAction action)
+    {
+        var (palette, menu) = Desk(Main, Left);
+        Does(menu, action);
+        palette.Rect = palette.Rect with { Left = 10, Top = 10 };
+        Does(menu, RackCadPlacementAction.DockRight);
+        Assert.Equal(700, palette.Rect.Width);
+        Does(menu, RackCadPlacementAction.Undock);
+        Assert.Equal(Normal, palette.Rect);
     }
 
     [Fact]
@@ -423,11 +566,29 @@ public class RackCadPlacementTests
         var (palette, menu) = Desk(Main, Left);
         Does(menu, RackCadPlacementAction.Maximize);
         Does(menu, RackCadPlacementAction.Restore);
-        palette.Rect = new ScreenRect(-1500, 100, 640, 520); // the user drags it to the other monitor and docks it by hand
+        palette.Rect = palette.Rect with { Left = 40, Top = 60 }; // the user drags it: that is its place now
+        Assert.Equal(RackCadPlacementController.AlreadyNormalText, Entry(menu, RackCadPlacementAction.Restore).BlockedReason);
+        palette.Rect = new ScreenRect(-1500, 100, 640, 520); // then to the other monitor, and docks it by hand
         palette.Docked = true;
         Does(menu, RackCadPlacementAction.Undock);
         Assert.Equal((640, 520), (palette.Rect.Width, palette.Rect.Height));
         Assert.NotEqual((Normal.Left, Normal.Top), (palette.Rect.Left, palette.Rect.Top));
+    }
+
+    [Fact]
+    public void AWindowUndockedResizedAndDockedAgainByHandFloatsWithItsNewSize()
+    {
+        var (palette, menu) = Desk(Main, Left);
+        Does(menu, RackCadPlacementAction.DockRight); // the menu remembers 700 × 700
+        palette.FloatedWith = new ScreenRect(-1500, 100, 640, 520);
+        Does(menu, RackCadPlacementAction.Undock);
+        Assert.Equal((640, 520), (palette.Rect.Width, palette.Rect.Height));
+
+        Does(menu, RackCadPlacementAction.Maximize);
+        palette.FloatedWith = palette.Rect; // docked by hand while maximized: that is not a size of the user
+        palette.Docked = true;
+        Does(menu, RackCadPlacementAction.Undock);
+        Assert.Equal((640, 520), (palette.Rect.Width, palette.Rect.Height));
     }
 
     [Fact]
@@ -513,6 +674,20 @@ public class RackCadPlacementTests
             Assert.Equal(RackCadPlacementController.LockedText, menu.Run(RackCadPlacementAction.Center).Message);
             Assert.Empty(palette.Gestures);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhenAutoCadDoesNotGiveItsLockNothingMovesAndItIsSaid(bool docked)
+    {
+        var (palette, menu) = Desk(Main, Left);
+        palette.LockUi = null;
+        palette.Docked = docked;
+        Assert.Equal(RackCadPlacementController.NoLockText, menu.Describe().Notice);
+        Assert.DoesNotContain(menu.Describe().Options, o => o.IsEnabled);
+        Assert.Equal(RackCadPlacementController.NoLockText, menu.Run(RackCadPlacementAction.Maximize).Message);
+        Assert.Empty(palette.Gestures);
     }
 
     [Fact]

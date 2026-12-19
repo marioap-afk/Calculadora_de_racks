@@ -10,6 +10,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using RackCad.Application.VentanaRackCad;
 using RackCad.UI.VentanaRackCad;
 using Xunit;
@@ -20,6 +21,7 @@ namespace RackCad.UI.Tests
     /// I-80 (ID78): the button and the menu «Posición y tamaño» in the RackCad window, without AutoCAD. What each action does to the palette is
     /// in RackCadPlacementTests; here, what the user sees and that the rest of the window is left as it was.
     /// </summary>
+    [Collection(RealFocusWindowCollection.Name)] // one of them puts the keyboard in a window: nothing else runs meanwhile
     public class RackCadPlacementMenuTests
     {
         private static readonly RackCadMonitor Main = new("MAIN", new ScreenRect(0, 0, 1920, 1080), new ScreenRect(0, 0, 1920, 1032), true);
@@ -294,6 +296,52 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void TheKeyboardIsInTheMenuWhenItOpensAndAfterAnActionThatIsNotDoneAndGoesBackToTheButton()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var surface = new SurfaceDouble { Stubborn = true };
+                var view = new RackCadWindowView(new DraftRig().Window);
+                view.UsePlacement(new RackCadPlacementController(surface));
+
+                // A window of its own, out of every screen and never activated.
+                using var source = new HwndSource(new HwndSourceParameters("I80", 900, 900)
+                {
+                    PositionX = -30000, PositionY = -30000, WindowStyle = unchecked((int)0x90000000), ExtendedWindowStyle = 0x08000080,
+                });
+                source.RootVisual = view;
+                Pump();
+                view.PlacementButton.Focus();
+                Click(view.PlacementButton);
+                Pump();
+                Assert.True(view.PlacementMenu.IsKeyboardFocusWithin);
+
+                Entry(view, "Mitad izquierda").Focus();
+                Click(Entry(view, "Mitad izquierda"));
+                Pump(); // the entry that had the keyboard is gone
+                Assert.Equal(RackCadPlacementController.ElsewhereText, view.PlacementMenu.MessageText.Text);
+                Assert.True(view.PlacementMenu.IsKeyboardFocusWithin);
+
+                var escape = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent };
+                ((UIElement)Keyboard.FocusedElement).RaiseEvent(escape);
+                Assert.True(escape.Handled);
+                Assert.False(IsOpen(view));
+                Pump();
+                Assert.Same(view.PlacementButton, Keyboard.FocusedElement);
+
+                surface.Stubborn = false;
+                Click(view.PlacementButton);
+                Pump();
+                Click(Entry(view, "Maximizar"));
+                Pump();
+                Assert.False(IsOpen(view));
+                Assert.Same(view.PlacementButton, Keyboard.FocusedElement);
+            });
+
+            static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+        }
+
+        [Fact]
         public void MovingAndDockingLeavesTheOpenDraftItsEditorAndTheWindowAsTheyWere()
         {
             StaTestRunner.Run(() =>
@@ -325,6 +373,21 @@ namespace RackCad.UI.Tests
                 Assert.Same(shown, view.NewSelectiveRackHost.Content);
                 Assert.Equal(before, (editor.NumberLevels, editor.IsDirty, editor.SelectedTab, rig.Window.Page, rig.Window.Drafts.Count, view.RackPageHost.Content));
             });
+        }
+
+        [Fact]
+        public void BeforeItsPlacementTheWindowHasNoBindingErrorOfTheMenu()
+        {
+            StaTestRunner.Run(() => WithBindingErrors(errors =>
+            {
+                var view = new RackCadWindowView(new DraftRig().Window);
+                Lay(view);
+                Assert.Null(view.PlacementMenu.DataContext); // never the one of the window, which has none of what the menu shows
+                view.UsePlacement(new RackCadPlacementController(new SurfaceDouble()));
+                Lay(view);
+                Open(view);
+                Assert.Empty(errors.Messages);
+            }));
         }
 
         [Fact]

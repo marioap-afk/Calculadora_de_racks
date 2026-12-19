@@ -189,10 +189,24 @@ namespace RackCad.Plugin.Workspace
                 TitleAtLeft = titleAtLeft,
                 Monitors = monitors,
                 Scale = scale,
-                LockUi = System.Convert.ToInt32(Autodesk.AutoCAD.ApplicationServices.Core.Application.GetSystemVariable("LOCKUI"), System.Globalization.CultureInfo.InvariantCulture),
+                LockUi = ReadLockUi(),
                 CanDockLeft = (sides & DockSides.Left) != DockSides.None,
                 CanDockRight = (sides & DockSides.Right) != DockSides.None,
             };
+        }
+
+        // Null when AutoCAD does not give it: then the menu moves nothing, and the recovery on the screen, which does not depend on it, still works.
+        private static int? ReadLockUi()
+        {
+            try
+            {
+                return System.Convert.ToInt32(Autodesk.AutoCAD.ApplicationServices.Core.Application.GetSystemVariable("LOCKUI"), System.Globalization.CultureInfo.InvariantCulture);
+            }
+            catch (System.Exception ex)
+            {
+                LogFault("WorkspacePaletteHost.ReadLockUi", ex);
+                return null;
+            }
         }
 
         // The size and then the corner: in that order AutoCAD 2025 leaves the palette exactly there, also at negative coordinates.

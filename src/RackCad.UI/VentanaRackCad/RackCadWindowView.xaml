@@ -136,8 +136,9 @@
             </DockPanel>
         </Border>
 
-        <!-- I-80: the menu of that button, over the page and under the header. -->
-        <local:RackCadPlacementMenu x:Name="PlacementMenu" Grid.Row="1" Panel.ZIndex="1" Visibility="Collapsed" KeyDown="OnPlacementKeyDown"
+        <!-- I-80: the menu of that button, over the page and under the header. Its context is its own and empty until UsePlacement: the one of
+             the window has none of what it shows. -->
+        <local:RackCadPlacementMenu x:Name="PlacementMenu" DataContext="{x:Null}" Grid.Row="1" Panel.ZIndex="1" Visibility="Collapsed" KeyDown="OnPlacementKeyDown"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" MinWidth="240" MaxWidth="300" Margin="8,4,8,8" />
 
         <Grid Grid.Row="1">

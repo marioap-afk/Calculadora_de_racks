@@ -63,3 +63,31 @@ cambió. `LOCKUI` volvió a 0.
 | `LOCKUI` de 1 a 15 | No frena a la API: la paleta se mueve, se acopla y se desacopla igual. |
 | `DockEnabled = None` | Tampoco frena a `Dock`. |
 | `RolledUp` sin «Auto-hide» | No hace nada. |
+
+## 5. Sensibilidad de las pruebas
+
+Cada RED del Freeze §6 se provocó de verdad, en una copia aparte de los tres archivos puros y de `RackCadPlacementTests`:
+
+- 25 cambios sobre `2c90fea0f`, uno por regla: los 25 dan rojo, cada uno en la prueba de su regla, y el control queda en verde. Con la regla de
+  `a2be103d0` fallan nueve casos de H175.
+- Ronda correctiva (§6): 19 cambios sobre la versión corregida. A la primera, 17 dieron rojo y 2 quedaron en verde: ninguna prueba miraba que una
+  maximizada arrastrada siguiera siéndolo al moverla o centrarla, ni que volver a la normal gastara lo guardado. Se añadieron las dos pruebas y los
+  19 dan rojo.
+
+El CI de `2c90fea0f` (corrida 50439796193) falló en 17 pruebas de la ventana que no eran del menú: hasta que el anfitrión le da su colocación, el menú
+heredaba el contexto de la ventana y sus enlaces fallaban. Corregido con un contexto propio y vacío desde el principio, y con su prueba.
+
+## 6. Revisión independiente del código
+
+Un agente que no escribió el código revisó `2c90fea0f` contra la base, el Freeze y las mediciones de §4. Veredicto: **NO CONFORME**, con dos REQUIRED y
+cinco RECOMMENDED. Se atendieron los siete:
+
+| Hallazgo | Corrección |
+|---|---|
+| R-1 Mover una ventana grande a un monitor más chico destruía su tamaño anterior | Enmienda [A-1](../../initiatives/I-80-A-1.md) §3.1, puntos 1, 3, 4 y 5 |
+| R-2 Arrastrar a mano una maximizada la hacía pasar por la normal | A-1 §3.1, punto 2 |
+| C-1 Tras una acción no cumplida, el teclado salía del panel | El foco se pone después de ejecutar, con prueba en una ventana real fuera de pantalla |
+| C-2 Manejadores sin contener | Todos pasan por el contenedor de errores de la ventana |
+| C-3 Empate entre monitores solapados | Gana el principal (A-1 §3.2). Es una deducción, no hay un equipo así para medirlo |
+| C-4 La recuperación dependía de leer `LOCKUI` | Si no se puede leer, el menú no mueve nada y lo dice; la recuperación sigue |
+| C-5 Salir a mano del acoplamiento con otro tamaño | A-1 §3.1, punto 6 |

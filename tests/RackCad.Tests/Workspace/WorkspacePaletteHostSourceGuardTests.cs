@@ -890,6 +890,10 @@ public class WorkspacePaletteHostSourceGuardTests
         // The lock of AutoCAD is read and never written; no other variable is read.
         Assert.Equal(1, Src.Count(code, @"GetSystemVariable\s*\("));
         Assert.Equal(1, Src.Count(code, @"GetSystemVariable\s*\(\s*""LOCKUI""\s*\)"));
+
+        // Without it the menu moves nothing, and the recovery on the screen still works: its reading never fails for it.
+        var lockUi = Src.BodyOf(code, @"private\s+static\s+int\?\s+ReadLockUi\s*\(\s*\)");
+        InOrderIn(lockUi, "try", "GetSystemVariable(", "catch (System.Exception ex)", "LogFault(", "return null;");
         Assert.DoesNotMatch(new Regex(@"SetSystemVariable|DisplaySettingsChanged|SystemEvents"), code);
     }
 

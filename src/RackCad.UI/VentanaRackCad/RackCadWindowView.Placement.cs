@@ -23,27 +23,29 @@ namespace RackCad.UI.VentanaRackCad
             _placement = new RackCadPlacementMenuViewModel(controller);
             _placement.PropertyChanged += OnPlacementChanged;
             PlacementMenu.DataContext = _placement;
+            PlacementMenu.ItemChosen += OnPlacementItemChosen;
             PlacementButton.Visibility = Visibility.Visible;
             PreviewMouseDown += OnWindowMouseDown;
         }
 
         private void OnPlacementClick(object sender, RoutedEventArgs e) => Contained(() => _placement.Toggle());
 
+        // An action that is not done leaves the menu open with its entries made again: the one that had the keyboard is gone.
+        private void OnPlacementItemChosen(RackCadPlacementMenuItem item) => Contained(() =>
+        {
+            _placement.Run(item);
+            if (_placement.IsOpen) PlacementMenu.FocusFirst();
+        });
+
         private void OnPlacementChanged(object sender, PropertyChangedEventArgs e)
         {
-            var opened = e.PropertyName == nameof(RackCadPlacementMenuViewModel.IsOpen);
-            if (!opened && e.PropertyName != nameof(RackCadPlacementMenuViewModel.Groups)) return;
+            if (e.PropertyName != nameof(RackCadPlacementMenuViewModel.IsOpen)) return;
             if (_placement.IsOpen)
             {
-                // Opened, or with its entries made again after an action that failed: they exist before the keyboard goes to the first one that
-                // can be used.
                 PlacementMenu.Visibility = Visibility.Visible;
-                PlacementMenu.UpdateLayout();
-                PlacementMenu.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                PlacementMenu.FocusFirst();
                 return;
             }
-
-            if (!opened) return;
 
             var hadKeyboard = PlacementMenu.IsKeyboardFocusWithin;
             PlacementMenu.Visibility = Visibility.Collapsed;
@@ -54,14 +56,14 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (e.Key != Key.Escape || _placement is not { IsOpen: true }) return;
             e.Handled = true;
-            _placement.Close();
+            Contained(_placement.Close);
         }
 
         // A click on the rest of the window closes the menu and still does what it does: it is not handled here.
         private void OnWindowMouseDown(object sender, MouseButtonEventArgs e)
         {
             if (!_placement.IsOpen || IsInside(PlacementMenu, e.OriginalSource) || IsInside(PlacementButton, e.OriginalSource)) return;
-            _placement.Close();
+            Contained(_placement.Close);
         }
 
         private static bool IsInside(Visual part, object source)

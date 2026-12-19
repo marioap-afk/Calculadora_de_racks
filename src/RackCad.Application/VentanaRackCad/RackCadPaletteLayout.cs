@@ -43,7 +43,10 @@ namespace RackCad.Application.VentanaRackCad
                 .Where(m => m.WorkArea.Width > 0 && m.WorkArea.Height > 0)
                 .OrderBy(m => m.Bounds.Left).ThenBy(m => m.Bounds.Top).ToList();
 
-        /// <summary>The monitor that holds most of a rectangle; when it touches none, the closest one. -1 without monitors.</summary>
+        /// <summary>
+        /// The monitor that holds most of a rectangle, and the main one when two hold the same (scaled, two monitors may overlap for AutoCAD); when
+        /// it touches none, the closest one. -1 without monitors.
+        /// </summary>
         public static int IndexOf(ScreenRect rect, IReadOnlyList<RackCadMonitor> monitors)
         {
             var best = -1;
@@ -51,7 +54,7 @@ namespace RackCad.Application.VentanaRackCad
             for (var i = 0; i < monitors.Count; i++)
             {
                 var overlap = Overlap(rect, monitors[i].Bounds);
-                if (overlap <= bestOverlap) continue;
+                if (overlap == 0 || overlap < bestOverlap || overlap == bestOverlap && !monitors[i].IsPrimary) continue;
                 bestOverlap = overlap;
                 best = i;
             }

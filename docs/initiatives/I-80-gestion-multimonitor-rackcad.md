@@ -24,8 +24,8 @@ introduces: []
 discovery_ref: docs/automation/evidence/I-80-evidence.md §2
 freeze_ref: docs/initiatives/I-80-freeze.md
 freeze_delta_ref:
-amendment_refs: []
-ov_assignment_ref: docs/initiatives/I-80-freeze.md
+amendment_refs: [docs/initiatives/I-80-A-1.md]
+ov_assignment_ref: docs/initiatives/I-80-A-1.md
 decision_refs: [docs/automation/decisions/I-80.md]
 evidence_ref: docs/automation/evidence/I-80-evidence.md
 automation_state_path:
@@ -78,7 +78,7 @@ Introduces: —
 
 - Discovery: [evidencia](../automation/evidence/I-80-evidence.md) §2 y §3
 - Freeze: [I-80-freeze.md](I-80-freeze.md)
-- Freeze delta y A-n: ninguno
+- Freeze delta: ninguno. Enmiendas: [A-1](I-80-A-1.md), el tamaño del usuario y la matriz de Owner Validation
 - Decisiones: [decisions/I-80.md](../automation/decisions/I-80.md)
 
 ## 7. Dependencias, archivos calientes y coordinación
@@ -92,7 +92,7 @@ Uno solo: el menú completo, la corrección de H175 y sus pruebas.
 
 ## 9. Owner Validation
 
-- Asignación OV: [Freeze](I-80-freeze.md)
+- Asignación OV: [enmienda A-1](I-80-A-1.md) §3.3
 - Requiere AutoCAD: sí, las operaciones reales de la paleta.
 - Requiere Owner Validation: sí, es comportamiento visible.
 
