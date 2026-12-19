@@ -365,6 +365,25 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>The variables were read again (I-74 Lote 15): the field offers the ones of now, and a text that was not confirmed stays.</summary>
+        /// <summary>
+        /// I-74 Lote 25: <see cref="TakeOptions"/>, unless the new options would leave the committed link without the value it gives now (its
+        /// variable is gone, or its formula no longer evaluates). Then the field keeps the options it has, so «Desvincular» still leaves the number it
+        /// shows (CD-L03-O1, the way to go on when «Duplicar» refuses a variable that is gone). False when it kept them.
+        /// </summary>
+        internal bool TakeOptionsKeepingTheValue(LinkedPropertyOptionsResult options)
+        {
+            if (options?.IsUsable != true) return false;
+            var committed = _session.Committed;
+            if (committed.Source.Kind != LinkedPropertySourceKind.Literal && _session.TryGetEffectiveValue(out _)
+                && !new LinkedPropertyEditSession(committed, options.Options, options.AuthoringContext).TryGetEffectiveValue(out _))
+            {
+                return false;
+            }
+
+            TakeOptions(options);
+            return true;
+        }
+
         internal void TakeOptions(LinkedPropertyOptionsResult options)
         {
             if (options?.IsUsable != true) return;
