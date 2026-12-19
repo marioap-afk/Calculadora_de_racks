@@ -82,6 +82,11 @@ namespace RackCad.Tests
             var emptied = rack with { Fronts = rack.Fronts.Select((front, i) => i == 0 ? front with { Use = PickTowerFrontUse.Blank } : front).ToList() };
             Assert.Equal((34.0, 3.0), (Measures(emptied)["Frentes"], Measures(emptied)["FrentesVacios"]));
 
+            // So is one whose cells say «nothing» with a number of pallets left (review of Lote 9).
+            var none = new PickTowerCell(new PickTowerBed(PickTowerBedKind.None, 4), new PickTowerBed(PickTowerBedKind.None, 4), null);
+            var left = rack with { Fronts = rack.Fronts.Select((front, i) => i == 0 ? front with { Cells = front.Cells.Select(_ => none).ToList() } : front).ToList() };
+            Assert.Equal((34.0, 3.0), (Measures(left)["Frentes"], Measures(left)["FrentesVacios"]));
+
             // One that cannot be drawn cannot be counted either.
             Assert.False(Source(rack with { HeaderDepth = 1 }).CanBeCounted);
         }

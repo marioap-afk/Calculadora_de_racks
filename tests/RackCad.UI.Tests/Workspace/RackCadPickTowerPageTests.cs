@@ -939,6 +939,8 @@ namespace RackCad.UI.Tests
             view.Measure(new Size(width, 1600));
             view.Arrange(new Rect(0, 0, width, 1600));
             view.UpdateLayout();
+            view.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded); // a template just applied binds in its own turn (review of Lote 9)
+            view.UpdateLayout();
         }
 
         // Lote 9: one tab of the page at a time is in sight.

@@ -390,6 +390,72 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void ATowerInsertedWithoutLookingAtItsTabsTakesItemsAndPropertiesLater()
+        {
+            var rig = new Rig();
+            var page = rig.New();
+            page.Insert();
+            var insert = rig.Door.Inserts.Single();
+            Assert.Equal(((RackBomItemsWrite?)null, (RackPropertiesWrite?)null), (insert.BomItems, insert.Properties));
+            rig.Door.AnswerInsert(new PickTowerInserted(insert.RequestId, true, false, "ok", RackName: "Torre 1") { RackId = "TOR-9", Properties = Properties() });
+            Assert.Equal((false, "Limpio"), (page.IsDirty, page.StateText));
+
+            Assert.Equal("68", AddItem(page, "=Rack.Frentes*2").Quantity);
+            AddProperty(page, "Zona", "A");
+            Assert.True(page.CanUpdate, page.UpdateReason);
+            page.UpdateTower();
+            var update = rig.Door.Updates.Single();
+            Assert.Equal((Spacer, "Zona", "fp"), (Assert.Single(update.BomItems!.Items).PieceId, Assert.Single(update.Properties!.Entries).Name, update.Properties.Fingerprint));
+        }
+
+        // Review of Lote 9: the tab kept the ids of the drawing that was closed, and the insertion in another one left the properties out.
+        [Theory]
+        [InlineData("closed")]
+        [InlineData("closed while a tower of another drawing is read")]
+        [InlineData("gone")]
+        public void ATowerThatLosesItsDrawingKeepsItsItemsAndPropertiesAsItsOwn(string how)
+        {
+            var item = new Rig().New();
+            AddItem(item, "=Rack.Niveles");
+            var rig = new Rig();
+            var page = OpenWith(rig, Properties(("Zona", "A"), ("Nave", "2")), item.ItemsTab.Draft().Single());
+            void Read()
+            {
+                rig.Window.OpenRack("TOR-1");
+                rig.Window.EditPickTowerHere();
+                Assert.True(page.IsWaiting);
+            }
+
+            void Refuse() => rig.Door.AnswerRead(PickTowerDesignRead.Refused(rig.Door.TowerReads.Last().RequestId, "TOR-1", "Torre 3", PickTowerEditRules.GoneText));
+            if (how == "gone")
+            {
+                Read();
+                Refuse();
+            }
+            else
+            {
+                rig.Present(8);
+                if (how != "closed") Read();
+                rig.Summary.Dead.Add(Session);
+                rig.Window.Refresh();
+                if (how != "closed") Refuse(); // the one of the other drawing
+            }
+
+            Assert.False(page.IsWaiting);
+            Assert.Equal((true, "Nueva · modificada", 1, 2), (page.IsNewTower, page.StateText, page.ItemsTab.Items.Count, page.PropertiesTab.Properties.Count));
+            Assert.True(page.ItemsTab.CanEditItems && page.PropertiesTab.CanEditProperties);
+            AddProperty(page, "Cliente", "X");
+            if (rig.Window.IsWaitingForAutoCad) rig.Door.RefuseTemplates(); // the ones of the other drawing
+            Assert.True(page.CanInsert, page.InsertReason);
+            page.Insert();
+            var insert = rig.Door.Inserts.Single();
+            Assert.Single(insert.BomItems!.Items);
+            Assert.Equal(new[] { "Zona", "Nave", "Cliente" }, insert.Properties!.Entries.Select(entry => entry.Name));
+            Assert.All(insert.Properties.Entries, entry => Assert.Null(entry.Id));
+            Assert.NotEqual("fp", insert.Properties.Fingerprint);
+        }
+
+        [Fact]
         public void TheOnesOfATowerOfTheDrawingAreEditedWithItAndDiscarded()
         {
             var item = new Rig().New();

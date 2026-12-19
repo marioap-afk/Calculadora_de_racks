@@ -202,8 +202,8 @@ namespace RackCad.Application.BomItems
         {
             var positions = PickTowerPositions.Of(rack);
             var loaded = Enumerable.Range(1, rack.Fronts.Count).Count(front => Enumerable.Range(0, rack.LevelCount).Any(level =>
-                PickTowerLayout.EffectiveThrough(rack, front, level) != null || PickTowerLayout.EffectiveBed(rack, front, level, PickTowerSide.A) != PickTowerBed.Empty
-                || PickTowerLayout.EffectiveBed(rack, front, level, PickTowerSide.B) != PickTowerBed.Empty));
+                PickTowerLayout.EffectiveThrough(rack, front, level) != null || !PickTowerLayout.EffectiveBed(rack, front, level, PickTowerSide.A).IsEmpty
+                || !PickTowerLayout.EffectiveBed(rack, front, level, PickTowerSide.B).IsEmpty));
             return OfFlow(drawn, rack.Fronts.Count, rack.Fronts.Count - loaded, new[] { rack.LevelCount }, (int)Math.Min(int.MaxValue, positions.Sum(group => group.Total)));
         }
 

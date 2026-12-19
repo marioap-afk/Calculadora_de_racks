@@ -618,6 +618,8 @@ namespace RackCad.UI.Tests
             view.Measure(new Size(1100, 1800));
             view.Arrange(new Rect(0, 0, 1100, 1800));
             view.UpdateLayout();
+            view.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded); // a template just applied binds in its own turn (review of Lote 9)
+            view.UpdateLayout();
         }
 
         // «…debería de indicar que es en in la que se introduce»: each box of a measure has its «in», and the linked ones are the ones of the other editors.

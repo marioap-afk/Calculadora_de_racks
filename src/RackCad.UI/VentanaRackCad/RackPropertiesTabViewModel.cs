@@ -287,6 +287,14 @@ namespace RackCad.UI.VentanaRackCad
             AddNew(rows);
         }
 
+        /// <summary>The rack of this tab is no longer in its drawing: the tab goes on as the one of a new rack, with the rows it shows; also while a request waits.</summary>
+        internal void GoOnAsNew(RackPropertiesRead read)
+        {
+            var rows = CopiedRows();
+            Load(read);
+            if (rows.Count > 0) AddNew(rows);
+        }
+
         internal void Lock(bool locked)
         {
             if (_locked == locked) return;

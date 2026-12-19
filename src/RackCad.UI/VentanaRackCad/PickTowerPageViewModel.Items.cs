@@ -84,14 +84,11 @@ namespace RackCad.UI.VentanaRackCad
             _propertiesTab?.Reset();
         }
 
-        // «Copiar como nueva»: the copy keeps the rows of both, as rows of its own that are not in the drawing.
+        // «Copiar como nueva», or its drawing was closed: the tower keeps the rows of both, as rows of its own that are not in the drawing.
         private void CopyTabs()
         {
             _itemsTab?.Take(_itemsTab.Photo(), _variables);
-            if (_propertiesTab == null) return;
-            var rows = _propertiesTab.CopiedRows();
-            _propertiesTab.Load(NewProperties());
-            _propertiesTab.TakeRows(rows);
+            _propertiesTab?.GoOnAsNew(NewProperties());
         }
 
         // The variables of the drawing were read: the formulas are counted with them, and the properties offer the ones of text.

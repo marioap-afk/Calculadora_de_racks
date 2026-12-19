@@ -397,4 +397,4 @@ número 0077 lo usa una rama que todavía no está en main.
 
 **ADR-0080 nació `aceptado` el 2026-12-18** con el Lote 9 de I-79, por la misma delegación y a pedido del Owner («está separado por pestañas», «hacen falta
 los elementos de seguridad»). No reemplaza a ninguno. Registro en [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §13. El número
-0079 queda libre: otra rama que todavía no está en main usa también el 0078, y alguno de los dos tendrá que cambiar al integrarse.
+0079 queda libre. Otras ramas que todavía no están en main usan también el 0078 y el 0080: de cada par, el que se integre después cambia de número.

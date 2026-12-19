@@ -181,8 +181,7 @@ namespace RackCad.UI.VentanaRackCad
             if (!CanCopy) return;
             var name = _openedName;
             CloseQuestions();
-            LetGo();
-            CopyTabs();
+            LetGoAsNew();
             ShowName(string.Empty);
             SetStatus("Es una torre nueva, copia de «" + name + "»: todavía no está en el dibujo. Si no le pones nombre, toma el automático al insertarla.", failed: false);
         }
@@ -405,6 +404,14 @@ namespace RackCad.UI.VentanaRackCad
             RaiseHead();
         }
 
+        /// <summary>The page stays with what it shows as a new tower: its items and its properties too, as rows of its own (review of Lote 9).</summary>
+        private void LetGoAsNew()
+        {
+            LetGo();
+            CopyTabs();
+            RaiseHead();
+        }
+
         /// <summary>What the page and the window say while the one request of the page waits.</summary>
         internal string WaitingText =>
             _operation == PickTowerOperation.Read ? PickTowerEditRules.ReadingText
@@ -433,7 +440,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             CloseQuestions();
-            LetGo();
+            LetGoAsNew();
             SetStatus("Se cerró el dibujo de la torre que estaba abierta: la página sigue con ella, como una torre nueva.", failed: false);
         }
 
@@ -499,12 +506,13 @@ namespace RackCad.UI.VentanaRackCad
             _taken = false;
             if (answer.Inserted && !string.IsNullOrWhiteSpace(answer.RackId))
             {
-                var wasNew = !IsEditingTower;
+                // Both tabs are made while it is still new, if nobody looked at them: from here on they are the ones of a tower of the drawing.
+                var (_, properties) = IsNewTower ? (ItemsTab, PropertiesTab) : default;
                 _openedRackId = answer.RackId;
                 _openedSession = session;
                 SetInsertOpen(false);
                 TakeAsWritten(answer.RackName);
-                if (wasNew) _propertiesTab?.Answered(answer.AsWritten());
+                properties?.Answered(answer.AsWritten());
             }
 
             if (answer.StaleDraft) OfferReopen();
@@ -564,7 +572,7 @@ namespace RackCad.UI.VentanaRackCad
                 // Review of Lote 5: the tower opened is no longer a tower of the drawing: the page lets it go (what it shows stays, not written).
                 if (IsEditingTower && string.Equals(read.RackId, _openedRackId, StringComparison.OrdinalIgnoreCase) && session == _openedSession
                     && (read.Reason == PickTowerEditRules.GoneText || read.Reason == PickTowerEditRules.NotATowerText))
-                    LetGo();
+                    LetGoAsNew();
                 SetStatus(read.Reason ?? string.Empty, failed: true);
             }
 
