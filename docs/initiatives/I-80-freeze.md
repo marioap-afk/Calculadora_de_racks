@@ -1,6 +1,6 @@
 # I-80 — Freeze: posición, tamaño y monitores de la ventana RackCad
 
-Frozen: NO (versión 2, en revisión)
+Frozen: YES (versión 2)
 
 Unit: `I-80`. Workflow: V2. Archetype: EXTENSION. Rama `feature/i80-gestion-multimonitor-rackcad`, base `a2be103d0`.
 Contrato: [I-80-gestion-multimonitor-rackcad.md](I-80-gestion-multimonitor-rackcad.md). Decisiones: [decisions/I-80.md](../automation/decisions/I-80.md).
