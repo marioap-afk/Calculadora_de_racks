@@ -1,6 +1,6 @@
 # I-74 Lote 26: guía de la Owner Validation
 
-- **Candidato:** `<<CANDIDATO>>` (CI verde, ejecución <<CI>>).
+- **Candidato:** `8f623bf4d64694cd7a2bae88beb5d0b2eb549b08` (CI verde, ejecución 50463191055).
 - **Qué se prueba:**
   - que las variables de longitud y de número son una sola clase, «Número», con un solo botón;
   - que una medida toma cualquier variable de número en pulgadas, y una cantidad sin unidad;
@@ -17,8 +17,8 @@
 2. `NETLOAD`, elige este archivo y, si pregunta, «Load Once»:
 
 ```text
-<<DLL>>
-SHA-256  <<SHA>>
+D:\i74-l26-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+SHA-256  2E97D1E83AB37A75182F05175F5A0D6F95D602D7608912AEA40A91829C66B2B1
 ```
 
 3. Escribe `RACKCAD`: se abre la ventana.
@@ -27,7 +27,7 @@ SHA-256  <<SHA>>
 
 ### OV-01. Un solo botón, y todo dice «Número»
 
-1. Ve a «Variables». Mira los botones de arriba.
+1. Ve a «Variables». Mira los botones que empiezan con «Nueva variable».
 2. «Nueva variable»: nombre `NIV`, valor `5`. Pulsa Enter.
 
 **Debe verse:**
@@ -64,7 +64,7 @@ SHA-256  <<SHA>>
 
 1. En «Variables», cambia `NIV` a `2.5`. Pulsa Enter.
 
-**Debe verse:** la página dice que el Selectivo no admite ese valor en «Niveles», porque pide un entero, y «Actualizar» no lo escribe.
+**Debe verse:** la página dice que el Selectivo «no se podría redibujar con este borrador», porque los niveles deben ser un entero, y «Actualizar» no lo escribe.
 
 2. Vuelve a poner `NIV` en `5`.
 
