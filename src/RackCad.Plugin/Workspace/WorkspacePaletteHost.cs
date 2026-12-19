@@ -207,11 +207,13 @@ namespace RackCad.Plugin.Workspace
             }
         }
 
-        // The size and then the corner: in that order AutoCAD 2025 leaves the palette exactly there, also at negative coordinates.
+        // The corner and then the size, which always changes: AutoCAD 2025 leaves the palette exactly there, also at negative coordinates, but it
+        // only remembers the corner for its next session when the size changes after it (I-80). Hence the pixel more, for a move that keeps it.
         private void PlacePalette(ScreenRect rect)
         {
-            _palette.Size = new System.Drawing.Size(rect.Width, rect.Height);
             _palette.Location = new System.Drawing.Point(rect.Left, rect.Top);
+            _palette.Size = new System.Drawing.Size(rect.Width, rect.Height + 1);
+            _palette.Size = new System.Drawing.Size(rect.Width, rect.Height);
         }
 
         RackCadPaletteReading IRackCadPaletteSurface.Read()

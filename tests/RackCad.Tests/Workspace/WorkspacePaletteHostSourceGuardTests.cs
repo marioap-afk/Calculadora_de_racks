@@ -731,7 +731,7 @@ public class WorkspacePaletteHostSourceGuardTests
         (@"\bDeviceIndependentSize\b", new[] { (PlacementSignature, 1) }),
         (@"\bDeviceIndependentMinimumSize\b", new[] { (PlacementSignature, 1) }),
         (@"\bDeviceIndependentLocation\b", Array.Empty<(string, int)>()),
-        (@"\.Size\s*=(?!=)", new[] { (PlacePaletteSignature, 1) }),
+        (@"\.Size\s*=(?!=)", new[] { (PlacePaletteSignature, 2) }),
         (@"\.MinimumSize\s*=(?!=)", Array.Empty<(string, int)>()),
         (@"_palette\.Location\b", new[] { (PlacePaletteSignature, 1) }),
         (@"\.Location\s*=(?!=)", new[] { (PlacePaletteSignature, 1) }),
@@ -851,9 +851,11 @@ public class WorkspacePaletteHostSourceGuardTests
         Assert.Equal(1, Src.Count(code, @"\bDockEnabled\b")); // only set, once: its getter never gives what was set (measured)
 
         // T6 smoke (2026-11-27): AutoCAD 2025 reads the RIGHT edge as the Y of PaletteSet.Location ({X=60,Y=1350} for a palette at
-        // 60,60-1350,920), which sent every shown palette to 80,80. The host only WRITES Location, after Size; it never reads it, nor its X or Y.
+        // 60,60-1350,920), which sent every shown palette to 80,80. The host only WRITES Location; it never reads it, nor its X or Y.
+        // I-80: the size goes after the corner and always changes, or AutoCAD forgets the corner when it closes.
         var placing = Src.BodyOf(code, PlacePaletteSignature);
-        InOrderIn(placing, "_palette.Size = new System.Drawing.Size(rect.Width, rect.Height);", "_palette.Location = new System.Drawing.Point(rect.Left, rect.Top);");
+        InOrderIn(placing, "_palette.Location = new System.Drawing.Point(rect.Left, rect.Top);",
+            "_palette.Size = new System.Drawing.Size(rect.Width, rect.Height + 1);", "_palette.Size = new System.Drawing.Size(rect.Width, rect.Height);");
         Assert.DoesNotMatch(new Regex(@"\bLocation\.(?:X|Y)\b|\blocation\b"), code);
     }
 

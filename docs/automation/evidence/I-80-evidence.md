@@ -131,7 +131,13 @@ declaró el código **NON-CONFORMING** por CC-2 y CC-3. El revisor cerró R-3, R
 
 La búsqueda ampliada del revisor (cambios de tamaño a mano, restablecer, y quitar y poner el monitor) da 0 fallos en 52 316 estados. Quedan dos
 clases de caso, aceptadas: un tamaño propio idéntico al de una mitad o al del monitor, soltado a mano justo en ese sitio, que no se distingue; y un
-AutoCAD que no obedece a la colocación previa a acoplar, que no se ha visto nunca.
+AutoCAD que no obedece a una colocación, que no se ha visto nunca.
+
+### 6.3 Después de la tercera vuelta
+
+Sobre `f3fb708b1`, el Architect dio **CONFORMING** y el revisor **CONFORME**, sin nada exigido. Al seguir el smoke, el reinicio de AutoCAD encontró
+otro fallo que ninguna prueba automatizada podía ver, y ese SHA no llegó a ser Candidato: la ventana volvía donde estaba antes de usar el menú
+(§7.3).
 
 ## 7. «Allow Docking»: lo que AutoCAD 2025 deja leer
 
@@ -163,3 +169,22 @@ Con una paleta de 700×650, acoplada con «Auto-hide» (anclada y enrollada):
 
 El anfitrión usaba el primer camino, y la regla de A-1 §3.1, punto 6, tomaba ese tamaño por uno elegido por el usuario: «Desacoplar» la devolvía en
 701×786. Ahora la abre antes de soltarla, y la guarda del anfitrión fija ese orden.
+
+### 7.3 Lo que AutoCAD recuerda para su siguiente sesión
+
+Medido el 2026-12-19 con 22 paletas de prueba: cada una se colocó de una forma, se cerró AutoCAD y se leyó lo que guardó en su perfil.
+
+| Forma de colocarla | ¿Guarda la esquina? |
+|---|---|
+| `Size` y después `Location` (la de la base) | No: guarda el tamaño nuevo con la esquina anterior |
+| `Location` sola, o `Location` y el mismo `Size` | No |
+| `FloatControl(Point)` | La primera vez; la segunda, con el mismo tamaño, no |
+| `FloatControl(Rect)` | Sí, pero la ventana queda 21 px más ancha y 2 más alta |
+| `Location` y después un `Size` distinto | Sí |
+| `Location`, un píxel más de alto y el `Size` pedido | Sí, con la esquina y el tamaño exactos |
+
+La guarda cuando cambia el tamaño. Por eso `PlacePalette` pone la esquina, después un píxel más de alto y por último el tamaño pedido. La base colocaba
+la ventana solo para rescatarla (H175); con el menú pasa a ser lo normal, y por eso cuenta ahora. La guarda del anfitrión fija los tres pasos.
+
+Límite observado dos veces: si se cierra el último dibujo y después el programa, AutoCAD no guarda nada de la paleta en esa sesión. RackCad no
+escribe ese perfil.
