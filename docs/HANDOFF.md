@@ -12,7 +12,7 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
-**I-74, Lote 25 — el peralte de los postes en la plantilla de cabecera — EN CURSO** desde el **2026-12-18**, por un reporte del Owner («nos quedamos
+**I-74, Lote 25 — el peralte de los postes en la plantilla de cabecera — READY FOR OWNER VALIDATION** desde el **2026-12-18**, por un reporte del Owner («nos quedamos
 sin variable para el peralte»). Rama `feature/i74-l25-peralte-en-plantilla-de-cabecera`, desde `main` `a2be103d0`
 ([ADR-0078](adr/0078-peralte-de-los-postes-en-la-plantilla-de-cabecera.md)):
 - **arreglo:** un Selectivo abierto ofrece las variables creadas después de abrirlo; era la causa del reporte, confirmada en el AutoCAD del Owner;
@@ -20,7 +20,8 @@ sin variable para el peralte»). Rama `feature/i74-l25-peralte-en-plantilla-de-c
   «El de la plantilla» (un número o una variable en la plantilla);
 - toda plantilla guardada queda en «El de cada rack»: los dibujos de antes no cambian.
 
-[Contrato](initiatives/I-74-L25-peralte-en-plantilla-de-cabecera.md) y [decisiones](automation/decisions/I-74-L25.md).
+Candidato `125c27e4a`, CI verde. DLL en `D:\fix-peralte-ov` y [guía de seis casos](automation/evidence/I-74-L25-ov-guide.md). La Owner Validation y
+la integración son del Owner. [Contrato](initiatives/I-74-L25-peralte-en-plantilla-de-cabecera.md) y [decisiones](automation/decisions/I-74-L25.md).
 
 **I-78 — larguero de un solo lado en el Selectivo — INTEGRADA** el **2026-12-18**, por orden del Owner («quisiera que eso se integrara a main y apartir
 de ahí ya trabajamos con el mezzanine»). En la matriz del Selectivo ([ADR-0071](adr/0071-larguero-de-un-solo-lado-por-celda.md)):

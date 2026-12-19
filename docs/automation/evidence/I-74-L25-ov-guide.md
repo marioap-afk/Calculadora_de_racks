@@ -1,6 +1,6 @@
 # I-74 Lote 25: guía de la Owner Validation
 
-- **Candidato:** `@@SHA@@` (@@CI@@).
+- **Candidato:** `125c27e4a7c281a97ed53246c21c23e391d28ecc` (CI verde, ejecución 50425263823).
 - **Qué se prueba:**
   - que un Selectivo abierto ofrece las variables creadas después de abrirlo;
   - que la plantilla de cabecera elige el peralte de sus postes, «El de cada rack» o «El de la plantilla», y que los dos tienen variable.
@@ -16,8 +16,8 @@
 2. `NETLOAD`, elige este archivo y, si pregunta, «Load Once»:
 
 ```text
-@@DLL@@
-SHA-256  @@HASH@@
+D:\fix-peralte-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll
+SHA-256  D17BF0EA0BB162A627CEEB73D1BBFFB5D9A8422D1B451C521606973C13D47087
 ```
 
 3. Escribe `RACKCAD`: se abre la ventana.

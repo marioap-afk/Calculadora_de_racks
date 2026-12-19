@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-74-L25
 title: Ampliación del sistema paramétrico — Lote 25, el peralte de los postes en la plantilla de cabecera, y el Selectivo abierto toma las variables
 type: feature
-status: in_progress
+status: claimed
 workflow: V2
 conceptual_initiative: I-74
 delivery_unit: I-74-L25 (Lote 25; la plantilla de cabecera elige el peralte de sus postes, «El de cada rack» o «El de la plantilla», y un Selectivo abierto ofrece las variables creadas después de abrirlo)
@@ -104,4 +104,22 @@ Con el DLL Debug del Candidato, compilado en un worktree aparte, y una guía cor
 
 ## 8. Resultado
 
-Pendiente.
+- **Estado: READY FOR OWNER VALIDATION** (2026-12-18). La Owner Validation y la integración quedan reservadas al Owner.
+- **Candidato:** `125c27e4a`, CI verde (ejecución 50425263823): Core, UI completa, la UI compilada y el Plugin sin AutoCAD.
+- **DLL de la validación:**
+  - `D:\fix-peralte-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, compilado del Candidato en un worktree aparte;
+  - versión `1.0.0+125c27e4a`;
+  - SHA-256 `D17BF0EA0BB162A627CEEB73D1BBFFB5D9A8422D1B451C521606973C13D47087`.
+- **Guía:** [seis casos](../automation/evidence/I-74-L25-ov-guide.md).
+- **Pruebas:**
+  - **suite Core completa en local, sin filtro,** sobre el árbol de `125c27e4a`: 23 322 pruebas = 22 919 correctas, 0 fallos y 403 omitidas, las de
+    siempre;
+  - **suite UI completa:** en el CI. En local solo las pruebas de la página y de los editores que no abren ventanas, porque la suite completa quita el
+    foco en la máquina del Owner.
+- **Sensibilidad:** sin cada arreglo, fallan sus pruebas.
+  - Sin el resolvedor del Selectivo y del Dinámico: 5 de 13.
+  - Sin los arreglos de la revisión: las 5 nuevas.
+  - Sin el reparto de variables al Selectivo: la prueba de la ventana.
+- **Revisión independiente:** dos bloqueos, dos menores y dos notas. Todos corregidos, salvo una nota que queda como límite. El mismo revisor
+  verificó los arreglos ([decisiones](../automation/decisions/I-74-L25.md) §7).
+- **Lo guardado de antes no cambia:** una plantilla sin el dato nuevo se lee y se escribe igual, byte por byte. La compara una prueba.
