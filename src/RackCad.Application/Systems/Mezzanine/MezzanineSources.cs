@@ -62,7 +62,7 @@ namespace RackCad.Application.Systems.Mezzanine
         }
 
         /// <summary>
-        /// What a drawing offers: its front templates, the ones its Selectivos bring that the drawing does not have, and then the fronts of its Selectivos, with the
+        /// What a drawing offers: its front templates, the ones its Selectivos bring that the drawing does not have, by name, and then the fronts of its Selectivos, with the
         /// value in force of their linked properties. Of a template that two Selectivos bring different, the one of the first by id: a new name changes nothing. A Selectivo that cannot be read, or whose variables are missing, offers nothing: it is said where it is
         /// edited, not here.
         /// </summary>
@@ -94,7 +94,9 @@ namespace RackCad.Application.Systems.Mezzanine
                 }
             }
 
+            var own = sets.Count;
             AddTemplates(brought.OrderBy(one => one.RackId, StringComparer.OrdinalIgnoreCase).Select(one => one.Template));
+            sets.Sort(own, sets.Count - own, Comparer<MezzanineLevelSet>.Create((one, other) => string.Compare(one.Source.Name, other.Source.Name, StringComparison.OrdinalIgnoreCase)));
             sets.AddRange(fronts);
             return sets;
         }

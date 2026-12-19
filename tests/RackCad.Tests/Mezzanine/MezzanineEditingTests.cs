@@ -496,6 +496,11 @@ namespace RackCad.Tests
                 Assert.Equal(new[] { first, second }.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).Select(name => "Selectivo «" + name + "», frente 1"), sets.Skip(1).Select(set => set.Source.Name));
             }
 
+            // The ones that the racks bring go by name, after the ones of the drawing.
+            var several = MezzanineSources.OfDrawing(new[] { Rack("R1", "Norte", Template("T1", "Zona", 1)), Rack("R2", "Sur", Template("T2", "Andén", 2)) }, null,
+                DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithSystems(new[] { Template("T3", "Picking", 3) })), MezzanineTestKit.Catalog);
+            Assert.Equal(new[] { 3, 2, 1 }, several.Take(3).Select(set => set.Levels.Count).ToArray());
+
             // The one of the drawing comes first, and it is the only one with its id.
             Assert.Equal(new[] { 1, 3, 2 }, Offered("Norte", "Sur", Template("T1", "Picking", 1)).Select(set => set.Levels.Count).ToArray());
         }
