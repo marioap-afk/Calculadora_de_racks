@@ -12,15 +12,15 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
-**I-74, Lote 26 — un solo tipo de variable de número, con unidades — OWNER VALIDATION APROBADA** el **2026-12-19**, sin integrar; por orden del Owner («Hay que unificar…»), en
-`feature/i74-l26-variables-numericas-con-unidades` (worktree `D:/i74-l26`), desde `main` `a2be103d0` ([ADR-0080](adr/0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md)):
+**I-74, Lote 26 — un solo tipo de variable de número, con unidades — INTEGRADO** el **2026-12-19**, por orden del Owner («Sí, intégralos»). Lo pidió él: «Hay
+que unificar…» ([ADR-0080](adr/0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md)):
 - las variables de longitud y de número son una sola clase, «Número», con un solo botón;
 - una medida toma el número en pulgadas, y una cantidad o una escala, sin unidad;
 - otra unidad va entre corchetes, `[mm]`, `[cm]`, `[m]`, `[in]` o `[ft]`, también sin «=».
 
-Candidato `8f623bf4d`, CI verde. El Owner lo validó con el DLL único de los Lotes 25 y 26 (`D:\i74-ov-l25-l26`, `53fe208fb`). La integración es del Owner.
-[Contrato](initiatives/I-74-L26-un-solo-tipo-de-numero-con-unidades.md), [decisiones](automation/decisions/I-74-L26.md) y
-[guía de la validación](automation/evidence/I-74-L26-ov-guide.md).
+Nada guardado se reescribe. Un RackCad anterior no abre un rack cuya cantidad sigue a una variable nueva, ni las variables de un dibujo si una usa `[cm]` o
+`[m]`: los bloquea, sin dañarlos. [Contrato](initiatives/I-74-L26-un-solo-tipo-de-numero-con-unidades.md), [decisiones](automation/decisions/I-74-L26.md) y
+[evidencia](automation/evidence/I-74-L26-evidence.md).
 
 **I-74, Lote 25 — el peralte de los postes en la plantilla de cabecera — INTEGRADO** el **2026-12-19**, por orden del Owner («Sí, intégralos»). Salió de un
 reporte suyo: «nos quedamos sin variable para el peralte» ([ADR-0078](adr/0078-peralte-de-los-postes-en-la-plantilla-de-cabecera.md)):
@@ -2358,12 +2358,11 @@ El larguero de un solo lado está en `main`. Lo siguiente, por orden del Owner, 
 rack, con HSS o IPR solo en ciertas zonas. Va en un lote propio desde `main`. Los Lotes 2, 3 y 4 de I-78 (ramas `feature/i78-l02-mezzanine`,
 `feature/i78-l03-mezzanine-guardado` y `feature/i78-l04-mezzanine-sistema`) **no se integran**: el Owner los rechazó el 2026-12-18, porque no eran eso.
 
-### I-74: los Lotes 02 a 25 están en `main`; sigue el Lote 26
+### Sin trabajo activo de I-74 (Lotes 02 a 26) ni de I-77
 
-El Lote 26 (un solo tipo de número, con unidades) tiene su Owner Validation y la orden de integrarse justo después del 25. I-77 también está en `main`. Lo que
-dejaron fuera los Lotes 24 y 25 está en [ideas-futuras](ideas-futuras.md), en sus secciones «después del cierre». Las ramas de I-78 (mezzanine modulado), I-79
-(torres de picking) e I-80 (monitores) salieron de un `main` anterior: antes de integrarse toman el `main` de ese momento. I-79 usa el número ADR-0078 para
-otra decisión: cambia el suyo.
+Todo está en `main`. Lo que dejaron fuera los Lotes 24, 25 y 26 está en [ideas-futuras](ideas-futuras.md), en sus secciones «después del cierre». Las ramas de
+I-78 (mezzanine modulado), I-79 (torres de picking) e I-80 (monitores) salieron de un `main` anterior: antes de integrarse toman el `main` de ese momento. I-79
+usa los números ADR-0078 y ADR-0080 para otras decisiones: cambia los suyos, y sigue con sus variables sobre el tipo único.
 
 ### Sin trabajo activo de I-75 ni de I-76 (integradas el 2026-12-14)
 

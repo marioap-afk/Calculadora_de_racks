@@ -2620,6 +2620,13 @@ Lo que dejó el peralte de los postes en la plantilla de cabecera ([decisiones](
 - **«Editar cabecera…» en un poste cuyo peralte da la plantilla** deja como peralte propio el que se veía, y se pierde el que la plantilla ocultaba.
 - **Un Selectivo con cambios sin guardar** ofrece las variables nuevas, pero no toma los valores nuevos de las que ya sigue.
 
+## I-74 Lote 26 — después del cierre (2026-12-19)
+
+Lo que dejó el tipo único de número con unidades ([decisiones](automation/decisions/I-74-L26.md) §6 a §8). Nada de esto se hace sin orden del Owner.
+- **Una fórmula no comprueba dimensiones** (ADR-0060 §1): `=3[m]+1` en una escala se acepta y vale 119.11.
+- **La coma decimal con unidad,** `3,5[m]`, se rechaza con «Usa punto decimal…».
+- **Una variable nueva con un valor que no se lee** muestra «1», su valor provisional. Es de antes del lote y no cambia nada guardado.
+
 ## I-78 — después del cierre (2026-12-18)
 
 Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78.md) §4). Nada de esto se hace sin orden del Owner.

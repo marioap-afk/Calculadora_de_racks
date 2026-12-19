@@ -27,7 +27,7 @@ freeze_delta_ref:
 amendment_refs: []
 ov_assignment_ref: docs/initiatives/I-74-L26-un-solo-tipo-de-numero-con-unidades.md §7
 decision_refs: [docs/automation/decisions/I-74-L26.md, docs/automation/decisions/I-74-L15.md, docs/adr/0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md]
-evidence_ref: docs/automation/evidence/I-74-L26-ov-guide.md
+evidence_ref: docs/automation/evidence/I-74-L26-evidence.md
 automation_state_path:
 requires_ci: true
 requires_plugin_build: true
@@ -106,7 +106,8 @@ Con el DLL Debug del Candidato, compilado en un worktree aparte, y una guía cor
 ## 8. Resultado
 
 - **Estado: OWNER VALIDATION APROBADA** (2026-12-19, «Listo, funciona todo bien»; [decisiones](../automation/decisions/I-74-L26.md) §9), con el DLL
-  único de los Lotes 25 y 26. Sin integrar: la integración en `main` la decide el Owner.
+  único de los Lotes 25 y 26. **INTEGRADO** el 2026-12-19 por orden del Owner ([evidencia](../automation/evidence/I-74-L26-evidence.md)), sobre el Candidato
+  de la integración, que suma el Lote 25.
 - **Candidato:** `8f623bf4d`, CI verde (ejecución 50463191055): Core, UI completa, la UI compilada y el Plugin sin AutoCAD.
 - **DLL de la validación:**
   - `D:\i74-l26-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, compilado del Candidato en un worktree aparte;
