@@ -324,7 +324,7 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         public bool IsRackPostPeralte
         {
-            get => Selected != null && !Selected.OwnPostPeralte;
+            get => Selected != null && !DrawingCabeceraTemplates.GivenPostPeralte(Selected).HasValue;
             set
             {
                 if (value) SetOwnPostPeralte(false);
@@ -333,7 +333,9 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsOwnPostPeralte
         {
-            get => Selected?.OwnPostPeralte == true;
+            // I-74 Lote 25: what the template gives, as the racks take it; one that says its own with no peralte (a document edited by hand)
+            // gives the one of each rack, and says so.
+            get => Selected != null && DrawingCabeceraTemplates.GivenPostPeralte(Selected).HasValue;
             set
             {
                 if (value) SetOwnPostPeralte(true);
@@ -495,7 +497,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private void SetOwnPostPeralte(bool own)
         {
-            if (!CanEdit || Selected == null || Selected.OwnPostPeralte == own) return;
+            if (!CanEdit || Selected == null || IsOwnPostPeralte == own) return;
             if (own && !DrawingCabeceraTemplates.CanOwnPostPeralte(Selected))
             {
                 Say("Una plantilla estructural no tiene peralte propio: es el del canal que pone cada rack.", true);

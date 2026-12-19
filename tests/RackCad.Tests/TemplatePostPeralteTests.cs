@@ -6,6 +6,7 @@ using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
@@ -255,6 +256,94 @@ namespace RackCad.Tests
             var system = new RackCad.Application.Systems.PushBack.PushBackResolver(Catalog).Resolve(design);
 
             Assert.Equal(Own, system.Structure.PostPeralte, 6);
+        }
+
+        /// <summary>The review (B-1): two views of a rack whose template gives its peralte are the same rack; another mode is another rack.</summary>
+        [Theory]
+        [InlineData(RackEmbedDocument.KindDynamic)]
+        [InlineData(RackEmbedDocument.KindPushBack)]
+        public void TwoViewsOfARackWhoseTemplateGivesThePeralteAreTheSameRack(string kind)
+        {
+            string Json(DrawingCabeceraTemplate template)
+            {
+                var store = new RackProjectStore();
+                if (kind == RackEmbedDocument.KindDynamic) return store.Serialize(RackProject.ForDynamic(DynamicDesign(template)));
+                var draft = PushBackDraftEditor.CreateNew(Catalog);
+                var design = store.Deserialize(store.Serialize(RackProject.ForPushBack(draft.Design))).PushBackDesign;
+                design.Structure.CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(template);
+                return store.Serialize(RackProject.ForPushBack(design));
+            }
+
+            RackSiblingView View(string source, string view, string design) => new RackSiblingView(source, RackEmbedComposer.Compose(null, kind, "R1", "Rack", view, 0, design));
+
+            Assert.Matches("\"OwnPostPeralte\":\\s*true", Json(Template()));
+            var same = RackSiblingDesigns.Compare("R1", new[] { View("A", "FRONTAL", Json(Template())), View("B", "PLANTA", Json(Template())) });
+            var other = RackSiblingDesigns.Compare("R1", new[] { View("A", "FRONTAL", Json(Template())), View("B", "PLANTA", Json(Template(own: false))) });
+
+            Assert.Equal(RackSiblingDesignsOutcome.Same, same.Outcome);
+            Assert.Equal(RackSiblingDesignsOutcome.Divergent, other.Outcome);
+        }
+
+        /// <summary>The review (B-2): a Dinámico opened again keeps its own peralte, the one it has again without the template.</summary>
+        [Fact]
+        public void ADinamicoOpenedAgainKeepsItsOwnPeralteUnderTheTemplate()
+        {
+            var design = DynamicDesign(Template());
+            var rack = design.PostPeralte;
+            Assert.NotEqual(Own, rack, 6);
+            var draft = new DynamicDraftEditor(Catalog);
+            draft.LoadFrom(design, "DIN 1");
+
+            Assert.Equal(rack, draft.PostPeralte, 6);
+            Assert.Equal(Own, draft.System.PostPeralte, 6);
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Equal(rack, draft.Design.PostPeralte, 6);
+
+            // Leaving the template (its own copy, «el dibujo no cambia») keeps the peralte it gave; removing it gives back the one of the rack.
+            var kept = new DynamicDraftEditor(Catalog);
+            kept.LoadFrom(design, "DIN 1");
+            Assert.Null(kept.ReleaseCabeceraTemplate("t1"));
+            Assert.True(kept.Recompose(), kept.LastError);
+            Assert.Equal((Own, Own), (kept.System.PostPeralte, kept.Design.PostPeralte));
+
+            draft.CabeceraTemplate = null;
+            Assert.True(draft.Recompose(), draft.LastError);
+            Assert.Equal(rack, draft.System.PostPeralte, 6);
+        }
+
+        /// <summary>The review (M-3): two templates of one line that follow one variable change together.</summary>
+        [Fact]
+        public void TwoTemplatesOfALineThatChangeTogetherAreTakenTogether()
+        {
+            var editor = Editor(TwoFondos(Template(), Template("t2", "Otra"), firstPosts: new[] { "t1", null, null, null }));
+            Assert.Equal(Own, editor.System.PostPeraltes[0], 6);
+
+            Assert.False(editor.UpdateTemplate(Template(peralte: 5.0)).Refused);
+            Assert.False(editor.Recompose()); // only one of the two yet
+            Assert.Contains("una línea de postes tiene un solo peralte en todos los fondos", editor.LastError);
+
+            Assert.False(editor.UpdateTemplate(Template("t2", "Otra", peralte: 5.0)).Refused);
+            Assert.True(editor.Recompose(), editor.LastError);
+            Assert.Equal(5.0, editor.System.PostPeraltes[0], 6);
+        }
+
+        /// <summary>The review (M-4): a front more in a fondo that brings a template with another peralte to a line is refused at the recomposition.</summary>
+        [Fact]
+        public void MoreFrontsThatBringAnotherPeralteToALineAreRefused()
+        {
+            var design = TwoFondos(Template(), Template("t2", "Ligera", peralte: 5.0));
+            design.Bays.RemoveAt(design.Bays.Count - 1); // the first fondo, two fronts: its P4 does not exist
+            design.PostCabeceraTemplateIds[0] = new List<string> { "t1", "t1", "t1" };
+            design.PostCabeceraTemplateIds[1] = new List<string> { null, null, null, "t2" };
+            var editor = Editor(design);
+            Assert.Equal(5.0, editor.System.PostPeraltes[3], 6);
+
+            editor.SetFondoScope(0);
+            Assert.False(editor.SetFrontCount(3).Refused);
+
+            Assert.False(editor.Recompose());
+            Assert.Contains("una línea de postes tiene un solo peralte en todos los fondos", editor.LastError);
+            Assert.Equal(5.0, editor.System.PostPeraltes[3], 6); // the system of before stays
         }
 
         // ------------------------------------------------------------------ the words of the page

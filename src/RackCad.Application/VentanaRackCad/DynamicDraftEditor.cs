@@ -283,7 +283,11 @@ namespace RackCad.Application.VentanaRackCad
 
             PalletDepth = System.Pallet.Depth;
             _palletsDeepTotal = System.PalletsDeep;
-            PostPeralte = System.PostPeralte > 0.0 ? System.PostPeralte : DynamicFrontGeometry.PostPeralte(System, Catalog);
+            // I-74 Lote 25 (ADR-0078): with a template that gives the peralte, the system has the one of the template; the rack keeps its own,
+            // the one it has again when it leaves the template (and the one its variable gives).
+            PostPeralte = DynamicCabeceraTemplate.PeralteOverride(loaded.CabeceraTemplate, loaded.HeaderConstruction).HasValue && loaded.PostPeralte > 0.0
+                ? loaded.PostPeralte
+                : System.PostPeralte > 0.0 ? System.PostPeralte : DynamicFrontGeometry.PostPeralte(System, Catalog);
             HeaderConstruction = System.HeaderConstruction;
             CabeceraTemplate = DrawingCabeceraTemplates.CopyOf(System.CabeceraTemplate);
             Matrix.RestoreFromResolved(System.Fronts);

@@ -41,6 +41,11 @@ namespace RackCad.Application.VentanaRackCad
         /// post that uses it.
         /// </summary>
         public SelectiveDraftEdit UseTemplate(IReadOnlyList<SelectiveHeaderAddress> posts, DrawingCabeceraTemplate template)
+            => UseTemplate(posts, template, linesAtRecompose: false);
+
+        // I-74 Lote 25: a template of the drawing that changed may change together with another one of the same post line (both follow one
+        // variable), so its peralte is checked against the others when the rack recomposes, with all of them in (PeralteLineConflict).
+        private SelectiveDraftEdit UseTemplate(IReadOnlyList<SelectiveHeaderAddress> posts, DrawingCabeceraTemplate template, bool linesAtRecompose)
         {
             var chosen = (posts ?? Array.Empty<SelectiveHeaderAddress>()).Distinct().ToList();
             if (chosen.Count == 0) return SelectiveDraftEdit.Refuse("Elige al menos un poste.");
@@ -49,7 +54,7 @@ namespace RackCad.Application.VentanaRackCad
             Commit();
             if (template != null)
             {
-                var refusal = TakeTemplate(template, chosen.Concat(PostsOfTemplate(template.Id)).Distinct().ToList());
+                var refusal = TakeTemplate(template, chosen.Concat(PostsOfTemplate(template.Id)).Distinct().ToList(), linesAtRecompose);
                 if (refusal != null) return SelectiveDraftEdit.Refuse(refusal);
             }
 
@@ -67,7 +72,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             var posts = PostsOfTemplate(template?.Id);
             if (posts.Count == 0) return SelectiveDraftEdit.Refuse("Ningún poste del rack usa esa plantilla.");
-            return UseTemplate(posts, template);
+            return UseTemplate(posts, template, linesAtRecompose: true);
         }
 
         /// <summary>The template goes from the rack and its posts use <paramref name="other"/> (null = the calculated cabecera).</summary>
@@ -216,6 +221,41 @@ namespace RackCad.Application.VentanaRackCad
             return null;
         }
 
+        /// <summary>
+        /// I-74 Lote 25 (ADR-0078): two templates that give different peraltes to one post line, in two fondos, said as it is; null when every
+        /// line has one peralte. <see cref="Recompose"/> refuses it: some changes reach a line without a template being chosen there (more fronts
+        /// in a fondo, two templates of the drawing that change together), and a line has one peralte in every fondo.
+        /// </summary>
+        public string PeralteLineConflict()
+        {
+            if (!HeaderConstructionRules.For(HeaderConstruction).TemplateGivesPostPeralte) return null;
+            var lines = Enumerable.Range(0, FondoCount).Select(FrontCount).DefaultIfEmpty(0).Max();
+            for (var post = 0; post <= lines; post++)
+            {
+                DrawingCabeceraTemplate first = null;
+                var firstFondo = 0;
+                var firstPeralte = 0.0;
+                for (var k = 0; k < FondoCount; k++)
+                {
+                    if (post > FrontCount(k)) continue;
+                    var template = CabeceraTemplateAt(k, post);
+                    if (!(DrawingCabeceraTemplates.GivenPostPeralte(template) is double peralte)) continue;
+                    if (first == null)
+                    {
+                        (first, firstFondo, firstPeralte) = (template, k, peralte);
+                        continue;
+                    }
+
+                    if (Math.Abs(peralte - firstPeralte) > 1e-6)
+                        return "En " + CabeceraWhere(firstFondo, post) + " la plantilla «" + first.Name + "» pone a los postes un peralte de " + Num(firstPeralte)
+                               + " in, y en " + CabeceraWhere(k, post) + " la plantilla «" + template.Name + "» pone " + Num(peralte)
+                               + " in: una línea de postes tiene un solo peralte en todos los fondos.";
+                }
+            }
+
+            return null;
+        }
+
         private IEnumerable<SelectiveHeaderAddress> AllPosts()
         {
             for (var k = 0; k < FondoCount; k++)
@@ -225,7 +265,7 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         // The version of the rack of a template becomes the one given, checked at every post that will use it. Why not, or null.
-        private string TakeTemplate(DrawingCabeceraTemplate template, IReadOnlyList<SelectiveHeaderAddress> posts)
+        private string TakeTemplate(DrawingCabeceraTemplate template, IReadOnlyList<SelectiveHeaderAddress> posts, bool linesAtRecompose)
         {
             if (!DrawingCabeceraTemplates.IsUsable(template)) return DrawingTemplatesText.NotUsable;
             if (template.Cabecera.Construction != HeaderConstruction) return DrawingTemplatesText.WrongType(template, HeaderConstruction);
@@ -239,7 +279,7 @@ namespace RackCad.Application.VentanaRackCad
                        + string.Join(", ", places) + more + ".";
             }
 
-            if (PeralteConflict(template, posts) is string conflict) return conflict; // I-74 Lote 25
+            if (!linesAtRecompose && PeralteConflict(template, posts) is string conflict) return conflict; // I-74 Lote 25
 
             _state.CabeceraTemplates.RemoveAll(t => DrawingCabeceraTemplates.SameId(t.Id, template.Id));
             _state.CabeceraTemplates.Add(DrawingCabeceraTemplates.CopyOf(template));
