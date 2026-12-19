@@ -12,14 +12,14 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
-**I-74, Lote 26 — un solo tipo de variable de número, con unidades — READY FOR OWNER VALIDATION** desde el **2026-12-19**, por orden del Owner («Hay que unificar…»), en
+**I-74, Lote 26 — un solo tipo de variable de número, con unidades — OWNER VALIDATION APROBADA** el **2026-12-19**, sin integrar; por orden del Owner («Hay que unificar…»), en
 `feature/i74-l26-variables-numericas-con-unidades` (worktree `D:/i74-l26`), desde `main` `a2be103d0` ([ADR-0080](adr/0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md)):
 - las variables de longitud y de número son una sola clase, «Número», con un solo botón;
 - una medida toma el número en pulgadas, y una cantidad o una escala, sin unidad;
 - otra unidad va entre corchetes, `[mm]`, `[cm]`, `[m]`, `[in]` o `[ft]`, también sin «=».
 
 ADR-0078 está repetido entre I-79-L08 e I-74-L25, que no están en `main`: el que entre segundo cambia su número al 0079.
-Candidato `8f623bf4d`, CI verde. La Owner Validation y la integración quedan reservadas al Owner.
+Candidato `8f623bf4d`, CI verde. El Owner lo validó con el DLL único de los Lotes 25 y 26 (`D:\i74-ov-l25-l26`, `53fe208fb`). La integración es del Owner.
 [Contrato](initiatives/I-74-L26-un-solo-tipo-de-numero-con-unidades.md), [decisiones](automation/decisions/I-74-L26.md) y
 [guía de la validación](automation/evidence/I-74-L26-ov-guide.md).
 

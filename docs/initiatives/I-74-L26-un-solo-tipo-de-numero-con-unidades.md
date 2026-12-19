@@ -105,7 +105,8 @@ Con el DLL Debug del Candidato, compilado en un worktree aparte, y una guía cor
 
 ## 8. Resultado
 
-- **Estado: READY FOR OWNER VALIDATION** (2026-12-19). La Owner Validation y la integración quedan reservadas al Owner.
+- **Estado: OWNER VALIDATION APROBADA** (2026-12-19, «Listo, funciona todo bien»; [decisiones](../automation/decisions/I-74-L26.md) §9), con el DLL
+  único de los Lotes 25 y 26. Sin integrar: la integración en `main` la decide el Owner.
 - **Candidato:** `8f623bf4d`, CI verde (ejecución 50463191055): Core, UI completa, la UI compilada y el Plugin sin AutoCAD.
 - **DLL de la validación:**
   - `D:\i74-l26-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, compilado del Candidato en un worktree aparte;
@@ -120,4 +121,4 @@ Con el DLL Debug del Candidato, compilado en un worktree aparte, y una guía cor
 - **Sensibilidad:** nueve piezas deshechas, una a la vez, y en las nueve falló su prueba ([decisiones](../automation/decisions/I-74-L26.md) §6 y §8).
 - **Revisión independiente:** un hallazgo medio y dos bajos ([decisiones](../automation/decisions/I-74-L26.md) §7). El mismo
   revisor leyó los arreglos y los dio por resueltos (§8).
-- **No hecho:** nadie ha probado este DLL dentro de AutoCAD.
+- **En AutoCAD:** lo probó el Owner, con el DLL único. La sesión no hizo una prueba propia.
