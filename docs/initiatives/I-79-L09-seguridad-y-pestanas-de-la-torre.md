@@ -83,4 +83,29 @@ Una torre guardada antes abre sin seguridad y se dibuja igual; cada familia se a
 
 ## 5. Resultado
 
-En curso.
+**READY FOR OWNER VALIDATION.** La Owner Validation y la integración en main son del Owner y siguen pendientes. Reemplaza al Lote 8 para esa validación.
+
+- **Candidato:** `2a18730b343fbbe0a338d116dd73d5ab43d044cd`, el código tras la revisión independiente.
+- **DLL Debug:** `D:\i79-l09-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, con SHA-256
+  `345875BB65E737BE8D3DF014BE4AFE235A79AF394235E3BCD16673BA7A7688C9`. Está en un worktree separado, detached en el Candidato. Los DLL de los Lotes 7 y 8 no se tocaron.
+- **Guía:** [I-79-L09-ov-guide.md](../automation/evidence/I-79-L09-ov-guide.md), trece casos: doce en un dibujo nuevo y uno en una copia de un dibujo
+  del Owner.
+- **Decisiones:** D-79 a D-93 ([decisiones](../automation/decisions/I-79.md) §13; D-92 y D-93 son lo que encontraron la revisión y el recorrido de la
+  guía), aceptadas por delegación. [ADR-0080](../adr/0080-seguridad-y-pestanas-de-la-torre-de-picking.md).
+
+| Prueba | Resultado |
+|---|---|
+| Core de la torre, en local | 121 correctas |
+| Página de la torre (`RackCadPickTower…`), en local | 87 correctas |
+| CI del Candidato (ejecución 50446740233) | Correcta en los 4 trabajos: Core completa, 23,024 correctas, 0 fallos y 403 omitidas; UI completa, 4,554 correctas, 0 fallos y 48 omitidas |
+| Compilación Release | 0 advertencias y 0 errores |
+| Dibujo real: AutoCAD en modo consola, con la biblioteca de bloques de verdad y el DLL que se entrega | Correcto, sin bloques faltantes. Insertar la torre estructural tardó 4.9 segundos y la formada 6.4, catorce vistas cada una, con la computadora compartida. Las piezas de seguridad dibujadas son las del BOM: 58 botas, 4 protectores laterales, 264 desviadores, 62 defensas y 64 guías de entrada. La torre sin seguridad se dibuja igual que la que la lleva, menos esas piezas, y sobre los túneles transversales no hay nada en el piso. «Insertar vista…» sobre una torre anterior, con seguridad y una partida: de 5 a 14 vistas, una sola identidad y un solo diseño. «Actualizar» sin defensas, con desviadores solo en el lado A y dos partidas: 14 vistas redibujadas en 7.1 segundos, un solo diseño y sin avisos |
+| Sensibilidad | 47 errores puestos a propósito, uno a la vez, sobre el código del Candidato: 46 detectados. Tres se escaparon al principio (el larguero que manda al desviador entre dos camas distintas, el inicio de otro rango con `Mayús`, y las partidas en «Actualizar todo»); sus pruebas se reforzaron y ya los detectan. El que queda no cambia ningún resultado: marcar la guía en un Push Back, cuyo motor no la lee |
+| Revisión independiente | Sin daño a dibujos guardados ni a los demás sistemas: 1 mayor y 2 menores, todos resueltos y con su prueba (D-92 y D-93). El recorrido de la guía encontró uno más, también resuelto (D-93) |
+
+**Lo que el proceso corto omite:** la suite Core completa corrió en la CI, no en esta computadora, que comparten varias sesiones; las pruebas que
+abren ventanas también corren solo en la CI; y hubo una sola revisión, cuyas correcciones no se volvieron a revisar aparte (las cubren sus
+pruebas, la CI, los errores a propósito y el dibujo real).
+
+**Sin prueba de humo en la pantalla.** El dibujo se comprobó en AutoCAD sin ventana, y la página, con sus pruebas y con su modelo, paso por paso, en
+los casos 1 a 6, 8, 9 y 12 de la guía. La Owner Validation es la primera vez que alguien usa la página nueva dentro de AutoCAD.

@@ -152,6 +152,13 @@ namespace RackCad.UI.Tests
             Assert.Equal(6, Enumerable.Range(1, 34).Sum(front => Enumerable.Range(0, 4).Count(level => page.MatrixCell(front, level).IsSelected)));
             Assert.True(page.MatrixCell(3, 2).IsSelected && !page.MatrixCell(5, 1).IsSelected && !page.MatrixCell(3, 3).IsSelected);
 
+            // Another «Mayús+clic» starts from the same first cell, also when the range went back from it.
+            page.ChooseCell(4, 2, extend: false);
+            page.ChooseCellRange(2, 1);
+            page.ChooseCellRange(5, 3);
+            Assert.Equal(4, Enumerable.Range(1, 34).Sum(front => Enumerable.Range(0, 4).Count(level => page.MatrixCell(front, level).IsSelected)));
+            Assert.True(page.MatrixCell(4, 2).IsSelected && page.MatrixCell(5, 3).IsSelected);
+
             page.ChooseFront(3, extend: false);
             page.ChooseFrontRange(5);
             Assert.True(page.MatrixCell(4, 0).IsSelected && page.MatrixCell(5, 3).IsSelected && !page.MatrixCell(6, 3).IsSelected && !page.MatrixCell(2, 3).IsSelected);
@@ -528,6 +535,12 @@ namespace RackCad.UI.Tests
             page.Insert();
             var insert = rig.Door.Inserts.Single();
             Assert.Equal((1, 2, (string?)null), (insert.BomItems!.Items.Count, insert.Properties!.Entries.Count, insert.RackId));
+
+            // With a change in its items, «Actualizar todo» writes them too.
+            var changed = new Rig();
+            AddItem(OpenWith(changed, Properties(), stored), "=Rack.Niveles");
+            changed.Window.RequestUpdateAll();
+            Assert.Equal(2, Assert.Single(changed.Door.UpdateAlls.Single().Items).PickTower.BomItems!.Items.Count);
         }
 
         [Fact]

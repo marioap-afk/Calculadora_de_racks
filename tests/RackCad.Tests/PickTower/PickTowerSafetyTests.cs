@@ -195,6 +195,12 @@ namespace RackCad.Tests
             var onlyA = Only(rack, Deflector, one => one.Side = SafetySide.Left);
             Assert.Equal(pieces.Count(piece => piece.Side == A), Pieces(onlyA, Deflector).Count);
             Assert.All(Pieces(onlyA, Deflector), piece => Assert.Equal(A, piece.Side));
+
+            // Where a Push Back and a Dinámico share a post, the lowest of their beams rules.
+            var mixed = Pieces(PickTowerEditing.WithLoad(Only(Example(), Deflector), new[] { 3, 4 }.Select(front => new PickTowerCellKey(front, 1, A)), PickTowerLoad.Dynamic), Deflector);
+            double At(int line) => mixed.Single(piece => piece.Line == line && piece.Side == A && piece.Level == 1).Elevation;
+            Assert.True(At(3) > At(1));
+            Assert.Equal((At(1), At(1)), (At(2), At(4)));
         }
 
         [Fact]
