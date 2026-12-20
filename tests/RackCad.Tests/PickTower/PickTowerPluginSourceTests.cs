@@ -262,7 +262,10 @@ namespace RackCad.Tests
         {
             // A change of the variables of the drawing: the pieces come in before the transaction of the plan, and each view is redrawn inside it.
             var executor = WorkspaceHostSource.Code("src/RackCad.Plugin/ProjectVariableMutationExecutor.cs");
-            InOrder(executor, "rack.Output.PickTower != null ? PreparePickTower(document, rack, catalog, prepared, erasing)", ": PreparePushBack(");
+            InOrder(executor, "rack.Output.PickTower != null ? PreparePickTower(document, rack, catalog, prepared, erasing)", ": PreparePushBack(",
+                // Lote 10: the equal pieces of its views are configured once, as in its «Actualizar»; a plan with no tower is written as always.
+                "using (plan.LinkedMutations.Any(rack => rack.Output?.PickTower != null) ? RackUpdateAllScope.ReusePieces() : null)", "StartTransaction()",
+                "foreach (var destination in prepared)", "transaction.Commit();", "SystemBlockWriter.PurgeAfterCommit(database, stale);");
             var prepare = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/ProjectVariableMutationExecutor.PickTower.cs"), @"private static string PreparePickTower\(");
             InOrder(prepare, "MutationDestinationBinding.Bind(rack.RackId, rack.Destinations, present);", "if (!binding.IsBound) return binding.Error;",
                 "PickTowerEditRules.PlanUpdate(rack.RackId, rack.Output.PickTower with { Name = rack.Name },", "if (!plan.CanWrite) return plan.Reason;",

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application.Catalogs;
@@ -314,6 +315,8 @@ namespace RackCad.Plugin
                     var registryWritten = false;
                     var swept = new Dictionary<string, ObjectId>(StringComparer.Ordinal);
 
+                    // A picking tower draws a dozen views with hundreds of equal pieces: each is configured once, as in its «Actualizar» (I-79, Lote 10).
+                    using (plan.LinkedMutations.Any(rack => rack.Output?.PickTower != null) ? RackUpdateAllScope.ReusePieces() : null)
                     using (var transaction = database.TransactionManager.StartTransaction())
                     {
                         // Application decides whether the commit needs the re-read: a register change, semantic reads, or a rack
