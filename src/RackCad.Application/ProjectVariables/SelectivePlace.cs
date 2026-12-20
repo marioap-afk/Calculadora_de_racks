@@ -241,7 +241,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.TowerCell => "F" + N(A) + " · " + TowerRow + (C == 0 ? " del lado A" : " del lado B"),
             SelectivePlaceKind.TowerBed => "F" + N(A) + " · " + TowerRow,
             SelectivePlaceKind.TowerPostLevel => "P" + N(A) + " · " + TowerRow,
-            SelectivePlaceKind.TowerHeader => "P" + N(A) + " · cabecera " + N(C) + (B == 0 ? " del lado A" : B == 1 ? " del lado B" : " sobre el túnel"),
+            SelectivePlaceKind.TowerHeader => "P" + N(A) + " · cabecera " + N(C) + (B == 0 ? " desde el lado A" : B == 1 ? " desde el lado B" : " sobre el túnel"),
             _ => "el fondo " + N(A),
         };
 

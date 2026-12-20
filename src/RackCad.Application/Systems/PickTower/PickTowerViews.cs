@@ -124,7 +124,7 @@ namespace RackCad.Application.Systems.PickTower
         private static string CutSignature(PickTowerRack rack, PickTowerLayout layout, int front)
         {
             if (rack.FrontAt(front).Use == PickTowerFrontUse.Blank) return null;
-            var line = PickTowerLayout.CutLineOf(rack, front);
+            var line = layout.CutLineOf(front);
             var text = new StringBuilder(PickTowerSafetyRules.CutSignature(rack, layout, front, line)).Append(layout.LineOf(line).Key);
             // The floor of an aisle goes where its two lines have a post.
             if (Enumerable.Range(1, rack.LevelCount).Where(level => rack.HasFloorAt(front, level)).ToList() is { Count: > 0 } floors)
@@ -232,7 +232,7 @@ namespace RackCad.Application.Systems.PickTower
             var loose = drawn.LooseInstances.ToList();
             var total = layout.TotalDepth;
             var fronts = CutsOf(rack).FirstOrDefault(group => group.Contains(key.Number)) ?? new[] { key.Number };
-            var line = layout.LineOf(PickTowerLayout.CutLineOf(rack, key.Number));
+            var line = layout.LineOf(layout.CutLineOf(key.Number));
             var top = line.Top;
             loose.Add(Text(NameOf(rack) + ": corte, " + Lower(PickTowerRules.FrontsText(fronts)), view, total / 2, top + 34, TitleHeight));
             loose.Add(Text("A", view, -24, top + 14, TitleHeight));

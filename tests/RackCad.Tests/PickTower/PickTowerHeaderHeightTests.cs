@@ -109,6 +109,117 @@ namespace RackCad.Tests
             Assert.Empty(Errors(PickTowerEditing.WithHeaderHeight(gap, new[] { A(7, 1) }, 150)));
         }
 
+        // Eight fronts, the seventh an aisle, and nothing across: the last line is P9.
+        private static PickTowerRack Short() => PickTowerEditing.WithFrontCount(Example() with { CrossTunnels = Array.Empty<PickTowerCrossTunnel>() }, 8);
+
+        private static int[] CutLines(PickTowerRack rack) => Enumerable.Range(1, rack.Fronts.Count).Select(PickTowerLayout.Of(rack).CutLineOf).ToArray();
+
+        private static string[] Warnings(PickTowerRack rack) => PickTowerRules.Check(rack).Select(issue => issue.Text).Where(text => text.Contains("ningún corte", StringComparison.Ordinal)).ToArray();
+
+        // The own heights the headers of the cuts go up to, and the ones the BOM counts.
+        private static void SeesWhatItCounts(PickTowerRack rack, params double[] heights)
+        {
+            var plans = Plans(rack);
+            var layout = PickTowerLayout.Of(rack);
+            var cuts = PickTowerViews.CutsOf(rack).Select(fronts => PickTowerViews.Build(plans, new PickTowerViewKey(PickTowerViewKind.Section, fronts[0])));
+            var drawn = cuts.SelectMany(cut => cut.Plan.Flatten().Instances).Where(piece => piece.Role == HeaderBlockRole.Post && piece.Insertion.Y < 1)
+                .Select(piece => piece.DynamicParameters.TryGetValue("LONGITUD", out var length) ? length : 0);
+            var counted = PickTowerBom.Build(plans).Components.Where(one => one.Category == BomBuilder.Cabecera).Select(one => one.Length);
+            double[] Over(IEnumerable<double> all) => all.Where(height => height > 324.5).Distinct().OrderBy(height => height).ToArray();
+            Assert.Equal(heights, Over(drawn));
+            Assert.Equal(heights, Over(counted));
+        }
+
+        [Fact]
+        public void AHeightNoOtherCutShowsTurnsTheCutOfItsFront()
+        {
+            // With no heights of their own, each cut draws the line before its front, as always.
+            Assert.Equal(Enumerable.Range(0, 8), CutLines(Short()));
+
+            // The last line of the tower was in no cut, and neither was the one before a blank front: what is counted is drawn.
+            var last = PickTowerEditing.WithHeaderHeight(Short(), new[] { A(8, 2) }, 400);
+            Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6, 8 }, CutLines(last));
+            Assert.Contains(PickTowerViews.CutsOf(last), fronts => fronts.SequenceEqual(new[] { 8 }));
+            SeesWhatItCounts(last, 400);
+            var blank = PickTowerEditing.WithHeaderHeight(PickTowerEditing.WithUse(Short(), new[] { 4 }, PickTowerFrontUse.Blank), new[] { A(3, 2) }, 400);
+            Assert.Equal(3, CutLines(blank)[2]);
+            SeesWhatItCounts(blank, 400);
+
+            // Two lines in a row: the cut of the front before turns too, and both are seen.
+            var two = PickTowerEditing.WithHeaderHeight(last, new[] { A(7, 2) }, 372);
+            Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 7, 8 }, CutLines(two));
+            SeesWhatItCounts(two, 372, 400);
+            Assert.All(new[] { last, blank, two }, rack => Assert.Empty(Warnings(rack)));
+
+            // Nine lines of nine heights do not go in eight cuts: the one left out is said.
+            var all = Enumerable.Range(0, 9).Aggregate(Short(), (rack, line) => PickTowerEditing.WithHeaderHeight(rack, new[] { A(line, 2) }, 330 + 6 * line));
+            var hidden = Assert.Single(PickTowerLayout.Of(all).LinesInNoCut);
+            Assert.Equal("Avanzado: ningún corte muestra las alturas de P" + (hidden + 1) + ", porque cada corte dibuja una sola de las dos líneas de su frente. El BOM sí las cuenta.", Assert.Single(Warnings(all)));
+            Assert.Equal(8, CutLines(all).Distinct().Count());
+
+            // Over a tunnel across from end to end, the cuts show the posts on its beam, and the lines at its ends have nothing else to show.
+            var across = PickTowerEditing.WithFrontCount(Short(), 3) with { CrossTunnels = new[] { new PickTowerCrossTunnel(PickTowerSide.A, 1, 3) } };
+            var over = PickTowerEditing.WithHeaderHeight(across, new[] { B(1, 1) }, 372);
+            Assert.Equal(new[] { 1, 1, 2 }, CutLines(over));
+            Assert.Empty(Warnings(over));
+        }
+
+        [Fact]
+        public void ABlockOfAnotherHeightHasAnotherName()
+        {
+            static string[] Names(PickTowerPlans plans, int front) => plans.Section(front).Headers.Select(group => group.Name).Where(name => !name.StartsWith("TORRE CAMA", StringComparison.Ordinal)).Distinct().ToArray();
+            var plans = Plans(TallAisles());
+            Assert.Contains(Names(plans, 7), name => name.EndsWith(" H372", StringComparison.Ordinal));
+            Assert.DoesNotContain(Names(plans, 1), name => name.Contains(" H", StringComparison.Ordinal));
+            Assert.Empty(Names(plans, 7).Intersect(Names(plans, 1)));
+        }
+
+        [Fact]
+        public void AHeightGoesAndStaysWithItsHeader()
+        {
+            var rack = PickTowerEditing.WithHeaderHeight(Short(), new[] { A(8, 3), B(8, 1) }, 372);
+            Assert.Equal(new[] { B(8, 1) }, PickTowerEditing.WithStructure(rack, old => old with { HeadersA = 2 }).HeaderHeights.Select(own => own.Header));
+            Assert.Empty(PickTowerEditing.WithFrontCount(rack, 7).HeaderHeights);
+            Assert.Equal(2, PickTowerEditing.WithFrontCount(rack, 8).HeaderHeights.Count);
+
+            // Between blank fronts there are no posts, but what was written there comes back with them, as what their cells carry.
+            var blank = PickTowerEditing.WithUse(rack, new[] { 8 }, PickTowerFrontUse.Blank);
+            Assert.False(PickTowerLayout.LineExists(blank, 8));
+            Assert.Equal(rack.HeaderHeights, PickTowerEditing.WithUse(blank, new[] { 8 }, PickTowerFrontUse.Loaded).HeaderHeights);
+        }
+
+        [Fact]
+        public void AHeightItsTemplateDoesNotGoInIsSaidBeforeInserting()
+        {
+            // A recipe that starts at 48 went in every header when it was chosen; then one over the tunnel is cut short.
+            var template = PickTowerTestKit.Template(FrameConstruction.StructuralBolted, eachPostHeight: true);
+            template.Cabecera.Horizontals[0].Elevation = 48;
+            var rack = PickTowerEditing.WithUse(Example(), new[] { 7, 8 }, PickTowerFrontUse.Aisle) with { Floors = PickTowerFloors.Off };
+            Assert.Null(PickTowerCabeceraTemplate.Refusal(template, rack, PickTowerTestKit.Catalog));
+            rack = PickTowerCabeceraTemplate.With(rack, template);
+            Assert.Empty(Plans(rack).Issues);
+
+            var cut = PickTowerEditing.WithHeaderHeight(rack, new[] { T(7, 1) }, 150);
+            Assert.Empty(PickTowerRules.Check(cut).Where(issue => issue.IsError));
+            var said = Assert.Single(Plans(cut).Issues);
+            Assert.True(said.IsError);
+            Assert.StartsWith("La plantilla «" + template.Name + "» no queda en una cabecera de ", said.Text, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void ThePlanOfALevelHasTheHeadersThatReachIt()
+        {
+            var rack = PickTowerEditing.WithUse(Example(), new[] { 7, 8 }, PickTowerFrontUse.Aisle) with { Floors = PickTowerFloors.Off };
+            var low = PickTowerEditing.WithHeaderHeight(rack, new[] { A(7, 1) }, 200);
+            int Posts(PickTowerRack of, int level)
+            {
+                var plans = Plans(of);
+                return plans.PlanOf(level).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post && Math.Abs(piece.Insertion.Y - plans.Lines[7]) < 3);
+            }
+
+            Assert.Equal((Posts(rack, 2), Posts(rack, 3) - 2), (Posts(low, 2), Posts(low, 3)));
+        }
+
         [Fact]
         public void ATemplateGivesItsCabeceraAtEachHeight()
         {

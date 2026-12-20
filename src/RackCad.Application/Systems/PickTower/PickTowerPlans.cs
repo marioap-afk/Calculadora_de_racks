@@ -71,9 +71,25 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The square meters someone walks on in the aisles; 0 with no floors.</summary>
         public double FloorArea => Floors.Area;
 
-        /// <summary>What is wrong in the tower, or is worth saying, that only the catalog tells: its post and its floors (Lote 11).</summary>
-        public IReadOnlyList<PickTowerIssue> Issues => _issues ??= (PickTowerPosts.Refusal(Rack, _catalog) is { } post
-            ? new[] { new PickTowerIssue(PickTowerIssueSeverity.Error, null, post) } : Array.Empty<PickTowerIssue>()).Concat(Floors.Issues).ToList();
+        /// <summary>What is wrong in the tower, or is worth saying, that only the catalog tells: its post, its template and its floors (Lote 11).</summary>
+        public IReadOnlyList<PickTowerIssue> Issues => _issues ??= Refusals().Select(text => new PickTowerIssue(PickTowerIssueSeverity.Error, null, text))
+            .Concat(Floors.Issues).Concat(PitchNotice()).ToList();
+
+        // A template is tried when it is chosen; a height written after it, or one a variable gives, may be one it does not go in.
+        private IEnumerable<string> Refusals() => new[] { PickTowerPosts.Refusal(Rack, _catalog), PickTowerCabeceraTemplate.Misfit(Rack, _catalog) }.Where(text => text != null);
+
+        // The beds are the ones of the Dinámico and the Push Back, which hang from a post by the pitch of its construction. Until they read its troquel, the
+        // ones of a formed post with round holes are said (ADR-0082).
+        private IEnumerable<PickTowerIssue> PitchNotice()
+        {
+            var post = PickTowerPosts.Of(Rack, _catalog);
+            var pitch = RackTroqueles.PitchOf(RackTroqueles.OfPost(_catalog, post?.Id));
+            var ofBeds = HeaderConstructionRules.For(Rack.Construction).PostPitch;
+            if (post == null || Math.Abs(pitch - ofBeds) < 1e-9 || !Enumerable.Range(1, Rack.Fronts.Count).Any(front => Enumerable.Range(0, Rack.LevelCount).Any(level => BedsAt(front, level).Any())))
+                yield break;
+            yield return new PickTowerIssue(PickTowerIssueSeverity.Warning, null, "Poste: los troqueles de «" + post.Label + "» van cada " + PickTowerNumbers.Inches(pitch)
+                + ", y las camas todavía se cuelgan cada " + PickTowerNumbers.Inches(ofBeds) + ": revisa la altura de sus largueros antes de fabricar. Los pisos de los pasillos sí siguen el troquel.");
+        }
 
         /// <summary>Stops a view or a count of a tower that cannot be made with the pieces of the catalog, with its reason.</summary>
         internal void Require()
@@ -423,7 +439,7 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The cut of a front, 1-based: its line of posts, its beds and its pallets.</summary>
         public HeaderRunPlan Section(int front)
         {
-            var line = PickTowerLayout.CutLineOf(Rack, front);
+            var line = Layout.CutLineOf(front);
             var blank = Rack.FrontAt(front)?.Use == PickTowerFrontUse.Blank;
             var cut = blank && !PickTowerLayout.LineExists(Rack, line)
                 ? new HeaderRunPlan(Array.Empty<HeaderGroup>(), Array.Empty<HeaderBlockInstance>())
@@ -516,8 +532,11 @@ namespace RackCad.Application.Systems.PickTower
             var whole = new DynamicSystemPlantaBuilder().BuildPlan(Whole(Rack.Height), _catalog);
             var under = Layout.IsUnderTunnel(level);
             var elevation = level == 0 ? 0 : Layout.ElevationOf(level);
+            // A floor of an aisle may be lower than the beds of its level, and the posts it hangs from are there.
+            double Needed(int line) => Floors.Stretches.Where(one => one.Level == level && (one.Front == line || one.Front == line + 1))
+                .Select(one => one.Elevation).Append(elevation).Min();
             bool Stands(int line, PickTowerModule module) => PickTowerLayout.LineExists(Rack, line)
-                && Layout.LineOf(line).Spans[module.Index] is var span && span.Top > elevation && (!under || !span.IsRaised);
+                && Layout.LineOf(line).Spans[module.Index] is var span && span.Top > Needed(line) && (!under || !span.IsRaised);
             foreach (var group in whole.Headers)
             {
                 if (group.Instances.Any(i => i.Role == HeaderBlockRole.Post) && group.Placements.All(p => HeaderAt(p) != null) && group.Instances.All(IsFramePiece)

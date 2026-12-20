@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
@@ -92,7 +93,7 @@ namespace RackCad.UI.Tests
 
             page.ChooseHeader(AisleLine, 0, extend: false);
             var key = page.AdvancedView.Key;
-            Assert.Equal((PickTowerViewKind.Section, AisleLine), (key.Kind, PickTowerLayout.CutLineOf(page.Rack!, key.Number)));
+            Assert.Equal((PickTowerViewKind.Section, AisleLine), (key.Kind, PickTowerLayout.Of(page.Rack!).CutLineOf(key.Number)));
             Assert.StartsWith("Corte del frente " + key.Number, page.AdvancedCaption, StringComparison.Ordinal);
             Assert.Equal(1, page.SectionView.Key.Number); // the one of «Matriz» stays
 
@@ -101,6 +102,27 @@ namespace RackCad.UI.Tests
             var before = Tallest();
             Put(page.HeaderHeight, "372");
             Assert.Equal(48, Tallest() - before, 3);
+
+            // The last line is in no cut while it is as the others; with a height of its own, the cut of the last front turns to show it.
+            page.ChooseHeader(34, 1, extend: false);
+            Assert.Equal(before, Tallest(), 3);
+            Assert.DoesNotContain("Ningún corte", page.AdvancedCaption, StringComparison.Ordinal);
+            Put(page.HeaderHeight, "400");
+            Assert.StartsWith("Corte del frente 34", page.AdvancedCaption, StringComparison.Ordinal);
+            Assert.Equal(76, Tallest() - before, 3);
+
+            // With two fronts and three lines of three heights, one is left out, and it says which.
+            Put(page.FrontCount, "2");
+            foreach (var line in new[] { 0, 1, 2 })
+            {
+                page.ChooseHeader(line, 1, extend: false);
+                Put(page.HeaderHeight, (350 + 10 * line).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            var hidden = Assert.Single(PickTowerLayout.Of(page.Rack!).LinesInNoCut);
+            page.ChooseHeader(hidden, 1, extend: false);
+            Assert.EndsWith(" Ningún corte muestra P" + (hidden + 1) + ".", page.AdvancedCaption, StringComparison.Ordinal);
+            Assert.Contains(page.Warnings, text => text.Contains("ningún corte muestra las alturas de P" + (hidden + 1), StringComparison.Ordinal));
         }
 
         [Fact]
@@ -142,9 +164,14 @@ namespace RackCad.UI.Tests
             Assert.Matches("^1[0-9]{2}(\\.[0-9])? m²$", page.Calculated.Single(item => item.Label == "Piso de los pasillos").Value);
 
             // «Automático» says which one it takes, and when the catalog still has none of that shape for the troquel of the post.
+            // The pieces of round troquel of docs/guias/piezas-troquel-redondo.md change it by themselves the day they are in the catalog.
+            var catalog = Catalog.Value;
+            var round = RackTroqueles.BeamsFor(catalog, RackTroquel.Redondo).Select(beam => beam.Label).ToList();
+            var hasAngle = RackTroqueles.BeamFor(catalog, RackTroquel.Redondo, RackLargueroShape.EscalonConAngulo) != null;
             var inner = ListOf(page.FloorChoices, "Larguero de en medio");
-            Assert.Equal(new[] { "Automático", "Larguero escalon troquel redondo" }, inner.Options.Select(option => option.Label));
-            Assert.Contains("el catálogo todavía no tiene el larguero escalón con ángulo de troquel redondo", inner.Hint, StringComparison.Ordinal);
+            Assert.Contains("Larguero escalon troquel redondo", round);
+            Assert.Equal(round.Prepend("Automático"), inner.Options.Select(option => option.Label));
+            Assert.Equal(!hasAngle, inner.Hint.Contains("el catálogo todavía no tiene el larguero escalón con ángulo de troquel redondo", StringComparison.Ordinal));
             Assert.DoesNotContain("todavía", ListOf(page.FloorChoices, "Larguero de las orillas").Hint, StringComparison.Ordinal);
 
             Put(page.FloorPeralte, "5");

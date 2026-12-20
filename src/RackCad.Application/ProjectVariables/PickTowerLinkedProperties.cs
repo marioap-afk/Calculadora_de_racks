@@ -225,7 +225,9 @@ namespace RackCad.Application.ProjectVariables
                 Noun("Altura de la cabecera", "altura de la cabecera", true, 22),
                 (rack, at) => rack.HeaderHeights.LastOrDefault(own => own.Header == HeaderOf(at))?.Height ?? Empty,
                 (rack, at, value) => PickTowerEditing.WithHeaderHeight(rack, new[] { HeaderOf(at) }, value == Empty ? null : value),
-                (rack, at) => PickTowerLayout.LineExists(rack, at.A) && PickTowerLayout.Of(rack).HeaderOf(HeaderOf(at)) != null, automatic: Empty),
+                // Between blank fronts there are no posts, but the height written there stays, and its variable with it.
+                (rack, at) => PickTowerLayout.Of(rack).HeaderOf(HeaderOf(at)) != null && (PickTowerLayout.LineExists(rack, at.A) || rack.HeaderHeights.Any(own => own.Header == HeaderOf(at))),
+                automatic: Empty),
             YesNo(HasFloors, rack => rack.Floors.IsOn, (rack, value) => PickTowerEditing.WithFloors(rack, floors => floors with { IsOn = value }), "Piso en los pasillos",
                 "llevar piso en los pasillos", 23),
             new PickTowerLinkedProperty(FloorElevation, VariableType.Length, LinkedPropertyDomain.Positive, SelectivePlaceKind.TowerLevel, Measure,

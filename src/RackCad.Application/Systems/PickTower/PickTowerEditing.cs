@@ -43,7 +43,7 @@ namespace RackCad.Application.Systems.PickTower
             var model = (rack.Fronts ?? Array.Empty<PickTowerFront>()).LastOrDefault(front => front.Use == PickTowerFrontUse.Loaded)
                         ?? new PickTowerFront(PickTowerFrontUse.Loaded, null, EmptyCells(rack.LevelCount));
             for (var i = 0; fronts.Count < count; i++) fronts.Add(spare != null && i < spare.Count ? Sized(spare[i], rack.LevelCount) : model);
-            return rack with { Fronts = fronts };
+            return WithoutLostHeights(rack with { Fronts = fronts });
         }
 
         /// <summary>The same with no front to bring back: what a variable does.</summary>
@@ -226,7 +226,17 @@ namespace RackCad.Application.Systems.PickTower
                 kept.Add(new PickTowerModuleDepth(there.Index, module.Depth));
             }
 
-            return changed with { ModuleDepths = kept.OrderBy(depth => depth.Index).ToList() };
+            return WithoutLostHeights(changed with { ModuleDepths = kept.OrderBy(depth => depth.Index).ToList() });
+        }
+
+        // The height of a header the tower has no more goes with it, and so does its variable: left behind, it would come back as a number nobody wrote. The
+        // ones of a line with no posts because its fronts are blank stay, as what its cells carry does.
+        private static PickTowerRack WithoutLostHeights(PickTowerRack rack)
+        {
+            if (!(rack.HeaderHeights?.Count > 0)) return rack;
+            var layout = PickTowerLayout.Of(rack);
+            var kept = rack.HeaderHeights.Where(own => layout.HeaderOf(own.Header) != null).ToList();
+            return kept.Count == rack.HeaderHeights.Count ? rack : rack with { HeaderHeights = kept };
         }
 
         /// <summary>The place of a module in its zone, from the face of its side.</summary>

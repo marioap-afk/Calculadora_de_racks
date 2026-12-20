@@ -167,17 +167,25 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the cut under the table
 
-        // The front whose cut draws the line of the first header chosen; the one of «Matriz» when none is chosen, or when no cut draws it.
+        // The front whose cut draws the line of the first header chosen, or one just like it; the one of «Matriz» when none is chosen, or when no cut does.
         private int AdvancedFront
         {
             get
             {
                 if (_headers.Count == 0) return _chosen[0].Front;
                 var line = _headers[0].Line;
-                bool Draws(int front) => front >= 1 && front <= MatrixFronts && Draft.FrontAt(front).Use != PickTowerFrontUse.Blank && PickTowerLayout.CutLineOf(Draft, front) == line;
-                return Draws(_chosen[0].Front) ? _chosen[0].Front : Draws(line + 1) ? line + 1 : Draws(line) ? line : _chosen[0].Front;
+                bool Draws(int front) => front >= 1 && front <= MatrixFronts && Draft.FrontAt(front).Use != PickTowerFrontUse.Blank && _layout.CutLineOf(front) == line;
+                bool Alike(int front) => Draft.FrontAt(front).Use != PickTowerFrontUse.Blank && _layout.LineOf(_layout.CutLineOf(front)).Key == _layout.LineOf(line).Key;
+                if (Draws(_chosen[0].Front)) return _chosen[0].Front;
+                foreach (var front in new[] { line + 1, line })
+                    if (Draws(front)) return front;
+                return Enumerable.Range(1, MatrixFronts).Where(Alike).DefaultIfEmpty(_chosen[0].Front).First();
             }
         }
+
+        // The line of the first header chosen is in no cut: the one under the table is of another.
+        private string NotShown => _headers.Count > 0 && _layout.LinesInNoCut.Contains(_headers[0].Line)
+            ? " Ningún corte muestra " + PickTowerRules.LinesText(new[] { _headers[0].Line }) + "." : string.Empty;
 
         /// <summary>The cut «Avanzado» shows: the one of the line of the first header chosen.</summary>
         public PickTowerView AdvancedView
@@ -195,7 +203,7 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        public string AdvancedCaption => CaptionOfCut(AdvancedFront);
+        public string AdvancedCaption => CaptionOfCut(AdvancedFront) + NotShown;
 
         private void StaleAdvanced()
         {

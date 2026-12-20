@@ -29,35 +29,25 @@ namespace RackCad.Tests
 
         // The catalog of the repository with the rows the Owner will add: the post, with the points of the one of today but its first round hole, and the
         // larguero with an angle, with the ones of the escalón of round troquel.
-        private static RackCatalog WithTheNewPieces(string perforacion, string postId = RoundOmega)
+        private static RackCatalog WithTheNewPieces(string perforacion, string postId = RoundOmega) => PickTowerTestKit.Load(folder =>
         {
-            var folder = Path.Combine(Path.GetTempPath(), "rackcad-i79-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(folder);
-            try
-            {
-                foreach (var file in Directory.EnumerateFiles(CatalogDirectory.Resolve())) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
-                string Path_(string name) => Path.Combine(folder, name);
-                void Add(string name, params string[] rows) => File.AppendAllText(Path_(name), "\r\n" + string.Join("\r\n", rows) + "\r\n", Encoding.Latin1);
-                string[] Like(string name, string id, string other, Func<string, string> change = null) => File.ReadAllLines(Path_(name), Encoding.Latin1)
-                    .Where(row => row.StartsWith(id + ",", StringComparison.Ordinal)).Select(row => (change ?? (one => one))(row.Replace(id, other, StringComparison.Ordinal))).ToArray();
+            string Path_(string name) => Path.Combine(folder, name);
+            string[] Found() => CatalogValidator.ValidateDirectory(folder).Issues.Select(issue => issue.ToString()).ToArray();
+            var before = Found();
+            void Add(string name, params string[] rows) => File.AppendAllText(Path_(name), "\r\n" + string.Join("\r\n", rows) + "\r\n", Encoding.Latin1);
+            string[] Like(string name, string id, string other, Func<string, string> change = null) => File.ReadAllLines(Path_(name), Encoding.Latin1)
+                .Where(row => row.StartsWith(id + ",", StringComparison.Ordinal)).Select(row => (change ?? (one => one))(row.Replace(id, other, StringComparison.Ordinal))).ToArray();
 
-                Add("secciones.csv",
-                    "POSTE," + postId + ",Poste omega atornillable con troquel redondo,,OMEGA,,,3,,0.0747,in,14,,,,,,,,,,,," + perforacion + ",,",
-                    "LARGUERO," + RoundAngle + ",Larguero escalón con ángulo troquel redondo,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,");
-                foreach (var (id, other) in new[] { (Omega, postId), (RoundEscalon, RoundAngle) }) Add("blocks.csv", Like("blocks.csv", id, other));
-                Add("connection-layout.csv", Like("connection-layout.csv", Omega, postId, row => row.Contains("TROQUEL_LARGUERO,FRONTAL", StringComparison.Ordinal) ? row.Replace("0.6053", "0.875", StringComparison.Ordinal) : row));
-                Add("connection-layout.csv", Like("connection-layout.csv", RoundEscalon, RoundAngle));
+            Add("secciones.csv",
+                "POSTE," + postId + ",Poste omega atornillable con troquel redondo,,OMEGA,,,3,,0.0747,in,14,,,,,,,,,,,," + perforacion + ",,",
+                "LARGUERO," + RoundAngle + ",Larguero escalón con ángulo troquel redondo,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,");
+            foreach (var (id, other) in new[] { (Omega, postId), (RoundEscalon, RoundAngle) }) Add("blocks.csv", Like("blocks.csv", id, other));
+            Add("connection-layout.csv", Like("connection-layout.csv", Omega, postId, row => row.Contains("TROQUEL_LARGUERO,FRONTAL", StringComparison.Ordinal) ? row.Replace("0.6053", "0.875", StringComparison.Ordinal) : row));
+            Add("connection-layout.csv", Like("connection-layout.csv", RoundEscalon, RoundAngle));
 
-                // The validator of the catalog finds nothing in the new rows that it did not find before.
-                string[] Found(string directory) => CatalogValidator.ValidateDirectory(directory).Issues.Select(issue => issue.ToString()).ToArray();
-                Assert.Empty(Found(folder).Except(Found(CatalogDirectory.Resolve())));
-                return new JsonRackCatalogProvider(folder).Load();
-            }
-            finally
-            {
-                Directory.Delete(folder, recursive: true);
-            }
-        }
+            // The validator of the catalog finds nothing in the new rows that it did not find before.
+            Assert.Empty(Found().Except(before));
+        });
 
         [Fact]
         public void EachPostAndEachLargueroOfTheCatalogSaysItsTroquel()
@@ -113,7 +103,7 @@ namespace RackCad.Tests
             Assert.Contains(PickTowerPosts.For(formed, catalog), post => post.Id == RoundOmega);
             var rack = PickTowerEditing.WithPost(formed, RoundOmega);
             var plans = new PickTowerPlans(rack, catalog);
-            Assert.Empty(plans.Issues);
+            Assert.DoesNotContain(plans.Issues, issue => issue.IsError);
             Assert.Equal((RoundOmega, RackTroquel.Redondo, RoundEscalon, RoundAngle), (plans.Floors.PostId, plans.Floors.Troquel, plans.Floors.Edge.Id, plans.Floors.Inner.Id));
             Assert.Equal(0.875 + 27 * 4, plans.Floors.Stretches[0].Elevation, 6);
             var posts = PickTowerBom.Build(plans).Components.SelectMany(one => one.Pieces).Select(line => line.ProfileId).ToHashSet();
@@ -121,6 +111,12 @@ namespace RackCad.Tests
             Assert.DoesNotContain(Omega, posts);
             Assert.Contains(PickTowerViews.Build(plans, new PickTowerViewKey(PickTowerViewKind.Section, 7)).Plan.Flatten().Instances, piece => piece.BlockName == RoundOmega + "_LATERAL");
             Assert.Contains(PickTowerViews.Build(plans, new PickTowerViewKey(PickTowerViewKind.Section, 7)).Plan.Flatten().Instances, piece => piece.BlockName == RoundAngle + "_LATERAL");
+
+            // Its beds still hang every 2 in, as the ones of the engines of the other systems, and the tower says so; one with no beds has nothing to say.
+            Assert.Equal("Poste: los troqueles de «Poste omega atornillable con troquel redondo» van cada 4\", y las camas todavía se cuelgan cada 2\": revisa la altura de sus largueros antes de "
+                + "fabricar. Los pisos de los pasillos sí siguen el troquel.", Assert.Single(plans.Issues).Text);
+            var aisles = PickTowerEditing.WithUse(rack, Enumerable.Range(1, rack.Fronts.Count), PickTowerFrontUse.Aisle) with { CrossTunnels = Array.Empty<PickTowerCrossTunnel>() };
+            Assert.Empty(new PickTowerPlans(aisles, catalog).Issues);
 
             // A structural tower takes the new larguero too, and a formed one that did not choose the new post stays with the one it had.
             Assert.Equal(RoundAngle, new PickTowerPlans(PickTowerExample.Create(), catalog).Floors.Inner.Id);

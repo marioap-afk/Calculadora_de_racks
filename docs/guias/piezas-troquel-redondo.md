@@ -87,7 +87,7 @@ LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO,INICIO_IZQUIERDO,LATERAL,<x>,0,,<y>,
 LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO,INICIO_DERECHO,LATERAL,<x>,0,,<y>,0,
 ```
 
-Si la ménsula es la misma que la del escalón de troquel redondo, sus valores sirven tal cual:
+Los escalones llevan la misma ménsula que el escalón de troquel redondo, así que sus valores sirven tal cual:
 
 | Punto | Vista | x | y |
 |---|---|---|---|
@@ -95,6 +95,9 @@ Si la ménsula es la misma que la del escalón de troquel redondo, sus valores s
 | `INICIO_PERFIL` | PLANTA | 0.0375 | 0.98 |
 | `INICIO_IZQUIERDO` | LATERAL | 0.1549 | 6.8125 |
 | `INICIO_DERECHO` | LATERAL | 1.447 | 6.8125 |
+
+**El tubo no**: su perfil es más bajo y va centrado de otra manera. En los de 3 remaches, el escalón empieza a 4.9375 de alto y el tubo a 3.1897. Mide los dos
+puntos del tubo en su bloque. Si en un piso eliges un escalón y un tubo, la página avisa de que la cubierta no se apoya en los dos.
 
 ## Paso 5. Comprobar
 
@@ -104,9 +107,15 @@ Si la ménsula es la misma que la del escalón de troquel redondo, sus valores s
 3. Con ese poste, los pisos de los pasillos usan los largueros de troquel redondo. Un larguero de 3 remaches que estuviera elegido a mano vuelve a «Automático», y
    la página lo dice.
 4. Inserta la torre. Si un bloque no está en la librería, RackCad lo nombra.
+5. Al subir las filas a `assets/catalogs/`, la CI las revisa con las demás pruebas. Las de la torre no cambian con estas piezas: usan el catálogo sin ellas y las
+   agregan aparte.
 
-## Cuidado: los demás racks todavía no revisan el troquel
+## Cuidado: lo que todavía no revisa el troquel
 
-Esta regla vale hoy en la **torre de picking**. Un poste nuevo del catálogo se ofrece también en el Selectivo, el Dinámico, el Push Back y la cabecera, y ahí un
+**Las camas de la torre.** Los pisos de los pasillos siguen el troquel del poste; las camas, no. Las arman el Dinámico y el Push Back, que en un poste formado
+cuelgan sus largueros cada 2 in. Con el omega de troquel redondo, que va cada 4, un larguero de cama puede quedar entre dos troqueles. La página lo avisa mientras
+la torre tenga ese poste y alguna cama: revisa esas alturas antes de fabricar.
+
+**Los demás racks.** Un poste nuevo del catálogo se ofrece también en el Selectivo, el Dinámico, el Push Back y la cabecera, y ahí un
 poste **formado** sigue trabajando como de gota de agua: largueros de 3 remaches y alturas cada 2 in. Hasta que esos editores lean el troquel del poste, no uses el
 omega de troquel redondo en ellos.

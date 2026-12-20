@@ -123,6 +123,90 @@ namespace RackCad.Tests
             Assert.Equal(2, first.Count);
             Assert.Equal((0.0, low.Layout.TotalDepth), (first[0].From, first[1].To));
             Assert.True(first[1].From - first[0].To >= Example().TunnelWidth - 1e-6);
+
+            // A larguero needs its two posts. Over a tunnel across that ends in the aisle, the posts of one of its lines do not come down and those of the
+            // other one do: there is no floor there either.
+            var ends = Plans(PickTowerEditing.WithFloorElevation(Example() with { CrossTunnels = new[] { new PickTowerCrossTunnel(PickTowerSide.A, 6, 7) } }, 1, 90));
+            Assert.Equal((true, false), (ends.Layout.PostsOf(6).First().Span.IsRaised, ends.Layout.PostsOf(7).First().Span.IsRaised));
+            var rest = Assert.Single(ends.Floors.Stretches, one => one.Front == 7 && one.Level == 1);
+            Assert.Equal((first[1].From, ends.Layout.TotalDepth), (rest.From, rest.To));
+        }
+
+        [Fact]
+        public void AFloorLowerThanTheTunnelsStaysOutOfTheOneAcross()
+        {
+            // A tunnel across of one front has no post in the air: its two lines go down to the ground, and the floor would cross it.
+            PickTowerPlans At(double elevation, params PickTowerCrossTunnel[] tunnels) => Plans(PickTowerEditing.WithFloorElevation(Example() with { CrossTunnels = tunnels }, 1, elevation));
+            var b = new PickTowerCrossTunnel(PickTowerSide.B, 7, 7);
+            static PickTowerFloorStretch[] First(PickTowerPlans plans, int front) => plans.Floors.Stretches.Where(one => one.Front == front && one.Level == 1).ToArray();
+            var low = At(60, b);
+            var end = low.Layout.Modules.Last(module => module.Zone == PickTowerZone.SideA).End;
+            Assert.Equal(new[] { (0.0, end) }, First(low, 7).Select(one => (one.From, one.To)));
+            Assert.DoesNotContain(low.Floors.Beams, beam => beam.Front == 7 && beam.Level == 1 && beam.Position > end + 1e-6);
+            Assert.Equal(2, First(low, 21).Length); // the other aisle has no tunnel across
+            Assert.Empty(low.Issues);
+
+            // Over its free height the floor goes from face to face.
+            Assert.Equal((0.0, low.Layout.TotalDepth), (Assert.Single(First(At(110, b), 7)).From, First(At(110, b), 7)[0].To));
+
+            // With one on each side nothing is left of it, and it is not for want of a header.
+            Assert.Equal("Frente 7, nivel 1: el piso del pasillo queda dentro de un túnel, y no se dibuja. Súbelo, o quítaselo en «Matriz».",
+                Assert.Single(At(60, b, b with { Side = PickTowerSide.A }).Issues).Text);
+        }
+
+        [Fact]
+        public void TwoFloorsDoNotShareAPlace()
+        {
+            PickTowerRack At(double first, double second) => PickTowerEditing.WithFloorElevation(PickTowerEditing.WithFloorElevation(Example(FrameConstruction.Formed), 1, first), 2, second);
+
+            // Written apart, they go to the same hole.
+            var same = Plans(At(110, 111));
+            Assert.Equal((PickTowerIssueSeverity.Error, "Frentes 7 y 21, nivel 2: el piso del pasillo se encima con el del nivel 1. Súbelo, o quítale el piso a uno de los dos."),
+                (Assert.Single(same.Issues).Severity, same.Issues[0].Text));
+
+            // The railing of the one below ends under the larguero of the one over it.
+            var close = Plans(At(110, 140));
+            Assert.Equal("Frentes 7 y 21, nivel 1: el barandal del pasillo llega al piso del nivel 2: se dibujan solo los travesaños que caben. Baja su altura, o separa los dos pisos.",
+                Assert.Single(close.Issues).Text);
+            var above = close.Floors.Stretches.First(one => one.Level == 2);
+            var rails = close.Floors.Beams.Where(beam => beam.IsRail && beam.Level == 1).ToList();
+            Assert.NotEmpty(rails);
+            Assert.All(rails, rail => Assert.True(rail.Elevation + 4.9375 <= above.Under - 4 + 1e-6));
+            Assert.Equal(2 * 2 * 3, close.Floors.Beams.Count(beam => beam.IsRail && beam.Level == 2)); // the one above keeps its three
+            Assert.Empty(Plans(At(110, 189)).Issues);
+        }
+
+        [Fact]
+        public void TwoLarguerosThatRiseAnotherHeightAreSaidAndTheCoverGoesOverBoth()
+        {
+            var plans = Plans(With(Example(FrameConstruction.Formed), floors => floors with { EdgeBeamId = "LARGUERO_TUBO_1_9_3_REMACHES" }));
+            Assert.Contains(plans.Issues, issue => !issue.IsError && issue.Text == "Piso de los pasillos: el larguero de en medio queda 1.75\" más arriba que el de las orillas, y la cubierta no se apoya en los dos. "
+                + "Elige dos que queden a la misma altura, o «Automático».");
+            Assert.All(plans.Floors.Stretches, one => Assert.Equal(4.9375, one.Under - one.Elevation, 6));
+        }
+
+        [Fact]
+        public void ThePlanOfALevelHasThePostsItsFloorHangsFrom()
+        {
+            // The floor of level 2 is under its beds, and the headers between the two aisles only go up to it.
+            var rack = PickTowerEditing.WithFloorElevation(PickTowerEditing.WithUse(Example(), new[] { 6 }, PickTowerFrontUse.Aisle), 2, 150);
+            var layout = PickTowerLayout.Of(rack);
+            rack = PickTowerEditing.WithFloorAt(PickTowerEditing.WithHeaderHeight(rack, layout.Modules.Where(module => module.IsHeader).Select(module => layout.KeyOf(6, module).Value), 190),
+                new[] { new PickTowerFloorCell(6, 3), new PickTowerFloorCell(7, 3) }, has: false);
+            rack = PickTowerEditing.WithLevel(rack, 2, 195);
+            var plans = Plans(rack);
+            var all = plans.PlanOf(2).Flatten().Instances;
+            int PostsAt(int line) => all.Count(piece => piece.Role == HeaderBlockRole.Post && Math.Abs(piece.Insertion.Y - plans.Lines[line]) < 3);
+            Assert.Contains(plans.Floors.Beams, beam => beam.Front == 7 && beam.Level == 2);
+            Assert.Equal(PostsAt(5), PostsAt(6));
+            Assert.NotEqual(0, PostsAt(6));
+        }
+
+        [Fact]
+        public void WithNoCoverSomeoneWalksOnTheLargueros()
+        {
+            Assert.All(Plans(Example()).Floors.Stretches, one => Assert.Equal(1.5, one.Walked - one.Under, 6));
+            Assert.All(Plans(With(Example(), floors => floors with { Deck = PickTowerDeck.None })).Floors.Stretches, one => Assert.Equal(one.Under, one.Walked));
         }
 
         [Fact]

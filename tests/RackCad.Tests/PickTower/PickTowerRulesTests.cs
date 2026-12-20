@@ -100,7 +100,7 @@ namespace RackCad.Tests
             Assert.DoesNotContain(Enumerable.Range(0, 35), line => PickTowerLayout.IsLineRaised(rack, line, PickTowerSide.A));
 
             // The cut of a front of a tunnel shows a line inside it; the one of any other front, the line before it.
-            Assert.Equal(new[] { 0, 7, 9, 9, 12, 13 }, new[] { 1, 8, 9, 10, 13, 14 }.Select(front => PickTowerLayout.CutLineOf(rack, front)).ToArray());
+            Assert.Equal(new[] { 0, 7, 9, 9, 12, 13 }, new[] { 1, 8, 9, 10, 13, 14 }.Select(front => PickTowerLayout.Of(rack).CutLineOf(front)).ToArray());
 
             // Its floor is free on that side; what the cell has written stays there, and is not drawn or counted.
             var written = With(rack, 9, 0, new PickTowerCell(PickTowerTestKit.Floor(5), PickTowerTestKit.Floor(5), null));

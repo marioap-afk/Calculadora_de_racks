@@ -181,49 +181,90 @@ namespace RackCad.Application.Systems.PickTower
                     this.Say("Piso de los pasillos: el larguero «" + beam.Label + "» no se hace con peralte " + PickTowerNumbers.Inches(wanted) + ": va con "
                         + PickTowerNumbers.Inches(PeralteOf(beam, wanted)) + ".", isError: false);
 
-            var tooShort = new List<(int Front, int Level, double Needed, double Top)>();
-            var none = new List<(int Front, int Level)>();
-            foreach (var (front, level) in Cells())
-            {
-                var elevation = Hole(_floors.ElevationAt(level) ?? _plans.Layout.ElevationOf(level));
-                var under = elevation + RiseOf(Edge);
-                var walked = under + (_floors.Deck == PickTowerDeck.None ? 0 : DeckThickness);
-                var before = _plans.Layout.PostsOf(front - 1).ToList();
-                var after = _plans.Layout.PostsOf(front).ToList();
-                double TopAt(int post) => Math.Min(before[post].Span.Top, after[post].Span.Top);
-                bool Stands(int post) => elevation >= Math.Max(before[post].Span.Base, after[post].Span.Base) - Tolerance && under <= TopAt(post) + Tolerance;
+            var apart = RiseOf(Inner) - RiseOf(Edge);
+            if (Math.Abs(apart) > Tolerance)
+                this.Say("Piso de los pasillos: el larguero de en medio queda " + PickTowerNumbers.Inches(Math.Abs(apart)) + (apart > 0 ? " más arriba" : " más abajo")
+                    + " que el de las orillas, y la cubierta no se apoya en los dos. Elige dos que queden a la misma altura, o «Automático».", isError: false);
 
-                var any = false;
-                for (var first = 0; first < before.Count; first++)
+            var tooShort = new List<(int Front, int Level, double Needed, double Top)>();
+            var none = new List<(int Front, int Level, bool InTunnel)>();
+            var under = new List<(int Front, int Level, int Next)>();
+            var over = new List<(int Front, int Level, int Below)>();
+            foreach (var cells in Cells().GroupBy(cell => cell.Front))
+            {
+                var posts = _plans.Layout.PostsOf(cells.Key - 1).ToList();
+                var after = _plans.Layout.PostsOf(cells.Key).ToList();
+                var floors = cells.OrderBy(cell => cell.Level).Select(cell => Placed(cells.Key, cell.Level, posts, after)).ToList();
+                for (var n = 0; n < floors.Count; n++)
                 {
-                    if (!Stands(first)) continue;
-                    var last = first;
-                    while (last + 1 < before.Count && Stands(last + 1)) last++;
-                    if (last > first)
+                    var floor = floors[n];
+                    if (n > 0 && floor.Under - Math.Max(PeralteOf(Edge, _floors.BeamPeralte), PeralteOf(Inner, _floors.BeamPeralte)) < floors[n - 1].Walked - Tolerance)
+                        over.Add((floor.Front, floor.Level, floors[n - 1].Level));
+                    // A railing ends at the header or at the floor over it, where there is one.
+                    (double Room, int? Next) RoomAt(int post) => floors.Skip(n + 1).FirstOrDefault(one => one.Stands[post]) is { } next
+                        && next.Under - PeralteOf(Edge, _floors.BeamPeralte) is var bottom && bottom < TopAt(posts, after, post) ? (bottom, next.Level) : (TopAt(posts, after, post), null);
+
+                    var any = false;
+                    for (var first = 0; first < posts.Count; first++)
                     {
-                        any = true;
-                        Stretch(front, level, before, first, last, elevation, under, walked, tooShort, TopAt);
+                        if (!floor.Stands[first]) continue;
+                        var last = first;
+                        while (last + 1 < posts.Count && floor.Stands[last + 1]) last++;
+                        if (last > first)
+                        {
+                            any = true;
+                            Stretch(floor, posts, first, last, RoomAt, tooShort, under);
+                        }
+
+                        first = last;
                     }
 
-                    first = last;
+                    if (!any) none.Add((floor.Front, floor.Level, floor.InTunnel));
                 }
-
-                if (!any) none.Add((front, level));
             }
 
-            foreach (var group in none.GroupBy(one => one.Level))
-                Say(group.Key, group.Select(one => one.Front), "ningún poste llega al piso del pasillo, y no se dibuja. Sube las cabeceras de sus líneas en «Avanzado», o quítale el piso en «Matriz».");
+            foreach (var group in over.GroupBy(one => (one.Level, one.Below)))
+                Say(group.Key.Level, group.Select(one => one.Front), "el piso del pasillo se encima con el del " + PickTowerRules.LevelName(group.Key.Below).ToLowerInvariant()
+                    + ". Súbelo, o quítale el piso a uno de los dos.", isError: true);
+            foreach (var group in none.GroupBy(one => (one.Level, one.InTunnel)))
+                Say(group.Key.Level, group.Select(one => one.Front), group.Key.InTunnel ? "el piso del pasillo queda dentro de un túnel, y no se dibuja. Súbelo, o quítaselo en «Matriz»."
+                    : "ningún poste llega al piso del pasillo, y no se dibuja. Sube las cabeceras de sus líneas en «Avanzado», o quítale el piso en «Matriz».");
             foreach (var group in tooShort.GroupBy(one => one.Level))
                 Say(group.Key, group.Select(one => one.Front), "el barandal del pasillo necesita cabeceras de " + PickTowerNumbers.Inches(group.Max(one => one.Needed)) + " y llegan a " + PickTowerNumbers.Inches(group.Min(one => one.Top))
                     + ": se dibujan solo los travesaños que caben. Súbelas en «Avanzado».");
+            foreach (var group in under.Where(one => !over.Contains((one.Front, one.Next, one.Level))).GroupBy(one => (one.Level, one.Next)))
+                Say(group.Key.Level, group.Select(one => one.Front), "el barandal del pasillo llega al piso del " + PickTowerRules.LevelName(group.Key.Next).ToLowerInvariant()
+                    + ": se dibujan solo los travesaños que caben. Baja su altura, o separa los dos pisos.");
 
-            void Say(int level, IEnumerable<int> fronts, string text) => _issues.Add(new PickTowerIssue(PickTowerIssueSeverity.Warning, level,
+            void Say(int level, IEnumerable<int> fronts, string text, bool isError = false) => _issues.Add(new PickTowerIssue(isError ? PickTowerIssueSeverity.Error : PickTowerIssueSeverity.Warning, level,
                 PickTowerRules.FrontsText(fronts.Distinct().ToList()) + ", " + PickTowerRules.LevelName(level).ToLowerInvariant() + ": " + text));
         }
 
-        private void Stretch(int front, int level, IReadOnlyList<PickTowerPost> posts, int first, int last, double elevation, double under, double walked,
-            ICollection<(int, int, double, double)> tooShort, Func<int, double> topAt)
+        // The floor of a level of an aisle: where its largueros hang, what they hold and the posts they go on.
+        private sealed record FloorOf(int Front, int Level, double Elevation, double Under, double Walked, bool[] Stands, bool InTunnel);
+
+        private static double TopAt(IReadOnlyList<PickTowerPost> before, IReadOnlyList<PickTowerPost> after, int post) => Math.Min(before[post].Span.Top, after[post].Span.Top);
+
+        private FloorOf Placed(int front, int level, IReadOnlyList<PickTowerPost> before, IReadOnlyList<PickTowerPost> after)
         {
+            var wanted = _floors.ElevationAt(level) ?? _plans.Layout.ElevationOf(level);
+            var elevation = Hole(wanted);
+            var under = elevation + Math.Max(RiseOf(Edge), RiseOf(Inner));
+
+            // As the beds do, a floor lower than the free height of the tunnels stays out of the tunnel across of its front, also of one so narrow that its
+            // two lines of posts go down to the ground.
+            bool InTunnel(PickTowerZone zone) => wanted < _rack.TunnelClear - Tolerance
+                && ((zone == PickTowerZone.SideA && _rack.TunnelAt(PickTowerSide.A, front) != null) || (zone == PickTowerZone.SideB && _rack.TunnelAt(PickTowerSide.B, front) != null));
+            var inTunnel = before.Select(post => InTunnel(post.Module.Zone)).ToArray();
+            var stands = Enumerable.Range(0, before.Count).Select(post => !inTunnel[post] && elevation >= Math.Max(before[post].Span.Base, after[post].Span.Base) - Tolerance
+                && under <= TopAt(before, after, post) + Tolerance).ToArray();
+            return new FloorOf(front, level, elevation, under, under + (_floors.Deck == PickTowerDeck.None ? 0 : DeckThickness), stands, inTunnel.Any(one => one));
+        }
+
+        private void Stretch(FloorOf floor, IReadOnlyList<PickTowerPost> posts, int first, int last, Func<int, (double Room, int? Next)> roomAt,
+            ICollection<(int, int, double, double)> tooShort, ICollection<(int, int, int)> under)
+        {
+            var (front, level, elevation) = (floor.Front, floor.Level, floor.Elevation);
             var opening = _plans.Lines[front] - _plans.Lines[front - 1];
             double LengthOf(BeamProfileCatalogEntry beam) => opening - 2 * (_hole.X + CatalogLookup.Local(_catalog, beam.Id, SelectiveRackDefaults.BeamProfileStartPoint, FrontalView).X);
             for (var i = first; i <= last; i++)
@@ -234,15 +275,18 @@ namespace RackCad.Application.Systems.PickTower
                 _beams.Add(new PickTowerFloorBeam(front, level, posts[i].Position, posts[i].IsRight, elevation, beam.Id, LengthOf(beam), PeralteOf(beam, _floors.BeamPeralte), false));
             }
 
-            _stretches.Add(new PickTowerFloorStretch(front, level, posts.Skip(first).Take(last - first + 1).Select(post => post.Position).ToList(), elevation, under, walked));
-            var rails = Rails(walked);
+            _stretches.Add(new PickTowerFloorStretch(front, level, posts.Skip(first).Take(last - first + 1).Select(post => post.Position).ToList(), elevation, floor.Under, floor.Walked));
+            var rails = Rails(floor.Walked);
             if (rails.Count == 0) return;
             foreach (var i in new[] { first, last })
             {
-                foreach (var rail in rails.Where(rail => rail + RiseOf(Edge) <= topAt(i) + Tolerance))
+                var (room, next) = roomAt(i);
+                foreach (var rail in rails.Where(rail => rail + RiseOf(Edge) <= room + Tolerance))
                     _beams.Add(new PickTowerFloorBeam(front, level, posts[i].Position, posts[i].IsRight, rail, Edge.Id, LengthOf(Edge), PeralteOf(Edge, RailPeralte), true));
                 var needed = rails[rails.Count - 1] + RiseOf(Edge);
-                if (needed > topAt(i) + Tolerance) tooShort.Add((front, level, needed, topAt(i)));
+                if (needed <= room + Tolerance) continue;
+                if (next.HasValue) under.Add((front, level, next.Value));
+                else tooShort.Add((front, level, needed, room));
             }
         }
 

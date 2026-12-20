@@ -67,7 +67,14 @@ namespace RackCad.Application.Systems.PickTower
             if (PickTowerRules.Check(with).FirstOrDefault(issue => issue.IsError && !before.Contains(issue.Text)) is { } problem)
                 return "Con la plantilla «" + template.Name + "»: " + problem.Text;
 
-            foreach (var height in HeightsOf(with))
+            return Misfit(with, catalog);
+        }
+
+        /// <summary>Why the template of the tower does not go in one of its heights; null when it goes in all of them, or when the headers are calculated.</summary>
+        public static string Misfit(PickTowerRack rack, RackCatalog catalog)
+        {
+            if (Of(rack) is not { } template) return null;
+            foreach (var height in HeightsOf(rack))
             {
                 try
                 {

@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
@@ -22,9 +25,37 @@ namespace RackCad.Tests
     /// <summary>What the tests of a tower share: the catalog of the repository and a tower with every field away from its default.</summary>
     internal static class PickTowerTestKit
     {
-        private static readonly Lazy<RackCatalog> Loaded = new Lazy<RackCatalog>(() => JsonRackCatalogProvider.FromBaseDirectory().Load());
+        // The pieces of round troquel the Owner adds with docs/guias/piezas-troquel-redondo.md (Lote 11).
+        private static readonly Regex Coming = new Regex(
+            "(^|,)(POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO|LARGUERO_(ESCALON_CON_ANGULO|ESCALON_INVERTIDO|ESCALON_INVERTIDO_CON_ANGULO|TUBO_1_9)_TROQUEL_REDONDO),", RegexOptions.Compiled);
 
+        private static readonly Lazy<RackCatalog> Loaded = new Lazy<RackCatalog>(() => Load(_ => { }));
+
+        /// <summary>The catalog of the repository without those pieces, so that adding them changes no test.</summary>
         internal static RackCatalog Catalog => Loaded.Value;
+
+        /// <summary>The same catalog, from a copy of its files that <paramref name="change"/> may change first.</summary>
+        internal static RackCatalog Load(Action<string> change)
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "rackcad-i79-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(CatalogDirectory.Resolve())) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+                foreach (var name in new[] { "secciones.csv", "blocks.csv", "connection-layout.csv" })
+                {
+                    var rows = File.ReadAllLines(Path.Combine(folder, name), Encoding.Latin1);
+                    if (rows.Any(Coming.IsMatch)) File.WriteAllLines(Path.Combine(folder, name), rows.Where(row => !Coming.IsMatch(row)), Encoding.Latin1);
+                }
+
+                change(folder);
+                return new JsonRackCatalogProvider(folder).Load();
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
 
         internal static PickTowerBed PushBack(int pallets) => new PickTowerBed(PickTowerBedKind.PushBack, pallets);
 

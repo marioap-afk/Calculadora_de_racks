@@ -109,7 +109,7 @@ namespace RackCad.Tests
             Assert.Equal(("picktower.front.width@3", "Largo de larguero de F3"), Named(Width(3)));
             Assert.Equal(("picktower.cell.pallets@1.1.2", "Tarimas de fondo de F1 · piso del lado B"), Named(Pallets(1, 0, PickTowerSide.B)));
             Assert.Equal(("picktower.through.pallets@1.4", "Tarimas de la cama corrida de F1 · N3"), Named(Through(1, 3)));
-            Assert.Equal(("picktower.header.height@8.2.2", "Altura de la cabecera de P8 · cabecera 2 del lado B"), Named(Own(7, PickTowerHeaderZone.B, 2)));
+            Assert.Equal(("picktower.header.height@8.2.2", "Altura de la cabecera de P8 · cabecera 2 desde el lado B"), Named(Own(7, PickTowerHeaderZone.B, 2)));
             Assert.Equal(("picktower.level.floor@1", "Elevación del piso del pasillo del nivel 1"), Named(SelectivePlace.TowerLevel(1).Of(PickTowerLinkedProperties.FloorElevation)));
             static (string, string) Named(PropertyId property)
             {
@@ -374,6 +374,43 @@ namespace RackCad.Tests
             Assert.Null(draft.ChangeLoad(new[] { new PickTowerCellKey(1, 0, PickTowerSide.A) }, PickTowerLoad.Nothing));
             Assert.DoesNotContain(Pallets(1, 0).Value, draft.Rack.ValueLinks.Keys);
             Assert.Equal(draft.Rack.ValueLinks, RoundTrip(draft.Rack).ValueLinks);
+        }
+
+        [Fact]
+        public void AHeightAndItsVariableGoTogether()
+        {
+            var line = Tower().Fronts.Count; // the last one
+            var (a, b) = (Own(line, PickTowerHeaderZone.A, Tower().HeadersA), Own(line, PickTowerHeaderZone.B, 1));
+            var draft = Link(Link(Draft(), X, 372, a), X, 372, b);
+
+            // The front beside it goes blank and comes back: the number and the variable are still there.
+            Assert.Null(draft.Change(rack => PickTowerEditing.WithUse(rack, new[] { line }, PickTowerFrontUse.Blank)));
+            Assert.Equal(new[] { a.Value, b.Value }, draft.Rack.ValueLinks.Keys.OrderBy(id => id, StringComparer.Ordinal));
+            Assert.Null(draft.Change(rack => PickTowerEditing.WithUse(rack, new[] { line }, PickTowerFrontUse.Loaded)));
+            Assert.Equal((2, 2), (draft.Rack.ValueLinks.Count, draft.Rack.HeaderHeights.Count));
+            Assert.Equal(400, Resolve(draft.Rack, Lengths(400)).Design.HeaderHeights[0].Height);
+
+            // One header less, and the last front away: neither leaves a number behind.
+            Assert.Null(draft.Change(rack => PickTowerEditing.WithStructure(rack, old => old with { HeadersA = old.HeadersA - 1 })));
+            Assert.Equal((1, b.Value), (draft.Rack.HeaderHeights.Count, Assert.Single(draft.Rack.ValueLinks).Key));
+            Assert.Null(draft.Change(rack => PickTowerEditing.WithFrontCount(rack, line - 1)));
+            Assert.Equal((0, 0), (draft.Rack.HeaderHeights.Count, draft.Rack.ValueLinks.Count));
+        }
+
+        [Fact]
+        public void AnotherPostOrAFloorThatComesIsSaidToo()
+        {
+            var rack = Tower();
+            var off = PickTowerEditing.WithFloors(rack, floors => floors with { IsOn = false });
+            Assert.Null(PickTowerStructureCounts.Notice(rack, rack with { Name = "Otra" }));
+            Assert.Equal("Cambia su estructura: pierde el piso de los pasillos.", PickTowerStructureCounts.Notice(rack, off));
+            Assert.Equal("Cambia su estructura: lleva piso en los pasillos.", PickTowerStructureCounts.Notice(off, rack));
+            Assert.Equal("Cambia su estructura: el poste pasa a «OTRO».", PickTowerStructureCounts.Notice(rack, PickTowerEditing.WithPost(rack, "OTRO")));
+            Assert.Equal("Cambia su estructura: el poste pasa a ser el de siempre.", PickTowerStructureCounts.Notice(PickTowerEditing.WithPost(rack, "OTRO"), rack));
+
+            // With no aisle there is no floor to come or go.
+            static PickTowerRack Loaded(PickTowerRack of) => PickTowerEditing.WithUse(of, Enumerable.Range(1, of.Fronts.Count), PickTowerFrontUse.Loaded);
+            Assert.Null(PickTowerStructureCounts.Notice(Loaded(rack), Loaded(off)));
         }
 
         [Fact]

@@ -135,6 +135,7 @@ namespace RackCad.Application.Systems.PickTower
         private readonly Dictionary<int, PickTowerPostLine> _lines = new Dictionary<int, PickTowerPostLine>();
         private readonly Dictionary<PickTowerHeaderKey, double> _heights = new Dictionary<PickTowerHeaderKey, double>();
         private (PickTowerStand Central, PickTowerStand Across)? _stands;
+        private int[] _cutLines;
 
         private PickTowerLayout(PickTowerRack rack, IReadOnlyList<PickTowerModule> modules)
         {
@@ -316,6 +317,50 @@ namespace RackCad.Application.Systems.PickTower
                 yield return new PickTowerPost(position, module, spans[module.Index], !module.IsHeader, module.IsHeader && Math.Abs(position - module.End) < Math.Abs(position - module.Start));
         }
 
+        /// <summary>
+        /// The line of posts the cut of a front shows: the one inside its tunnel across when there is one, else the one before it. A cut draws one of the two
+        /// lines of its front, so the last line of the tower is in none; it goes in when it has a height no other cut shows (Lote 11).
+        /// </summary>
+        public int CutLineOf(int front) => (_cutLines ??= CutLines())[front - 1];
+
+        /// <summary>The lines of posts with other heights than every cut shows: each cut had to draw the other line of its front.</summary>
+        public IEnumerable<int> LinesInNoCut
+        {
+            get
+            {
+                var shown = new HashSet<string>(CutFronts.Select(front => TopsOf(CutLineOf(front))), StringComparer.Ordinal);
+                return _heights.Count == 0 ? Array.Empty<int>() : Lines.Select(line => line.Line).Where(line => !shown.Contains(TopsOf(line))).ToList();
+            }
+        }
+
+        // How high the modules of a line go, whatever they stand on.
+        private string TopsOf(int line) => string.Join("|", LineOf(line).Spans.Select(span => Math.Round(span.Top, 4).ToString(CultureInfo.InvariantCulture)));
+
+        private IEnumerable<int> CutFronts => Enumerable.Range(1, _rack.Fronts?.Count ?? 0).Where(front => _rack.FrontAt(front).Use != PickTowerFrontUse.Blank);
+
+        private int[] CutLines()
+        {
+            var lines = Enumerable.Range(1, _rack.Fronts?.Count ?? 0).Select(front => UsualCutLine(_rack, front)).ToArray();
+            if (_heights.Count == 0) return lines;
+            var fronts = CutFronts.ToList();
+            foreach (var front in fronts)
+                if (TopsOf(Other(front)) is var tops && fronts.All(one => TopsOf(lines[one - 1]) != tops)) Turn(front, new HashSet<int>());
+            return lines;
+
+            string Shown(int front) => LineOf(lines[front - 1]).Key;
+            int Other(int front) => lines[front - 1] == front ? front - 1 : front;
+
+            // The cut of a front shows its other line when the one it showed is in another cut, or goes in one that can turn too.
+            bool Turn(int front, ISet<int> asked)
+            {
+                if (!asked.Add(front)) return false;
+                var mine = Shown(front);
+                if (!fronts.Any(one => one != front && Shown(one) == mine) && !fronts.Any(one => one != front && LineOf(Other(one)).Key == mine && Turn(one, asked))) return false;
+                lines[front - 1] = Other(front);
+                return true;
+            }
+        }
+
         /// <summary>The lines of posts the tower has, with how they stand.</summary>
         public IEnumerable<PickTowerPostLine> Lines =>
             Enumerable.Range(0, (_rack.Fronts?.Count ?? 0) + 1).Where(line => LineExists(_rack, line)).Select(LineOf);
@@ -429,8 +474,8 @@ namespace RackCad.Application.Systems.PickTower
             return false;
         }
 
-        /// <summary>The line of posts the cut of a front shows: the one inside its tunnel across when there is one, else the one before it.</summary>
-        public static int CutLineOf(PickTowerRack rack, int front)
+        // The line the cut of a front shows when no header has a height of its own: the one inside its tunnel across when there is one, else the one before it.
+        private static int UsualCutLine(PickTowerRack rack, int front)
         {
             int Raised(int line) => (IsLineRaised(rack, line, PickTowerSide.A) ? 1 : 0) + (IsLineRaised(rack, line, PickTowerSide.B) ? 1 : 0);
             return LineExists(rack, front) && Raised(front) > Raised(front - 1) ? front : front - 1;

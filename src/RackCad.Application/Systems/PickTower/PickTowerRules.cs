@@ -238,6 +238,9 @@ namespace RackCad.Application.Systems.PickTower
                 }
 
             foreach (var (text, lines) in found) issues.Add(Error(text.Replace("{0}", " de " + LinesText(lines))));
+            var hidden = layout.LinesInNoCut.ToList();
+            if (hidden.Count > 0)
+                issues.Add(Warning("Avanzado: ningún corte muestra las alturas de " + LinesText(hidden) + ", porque cada corte dibuja una sola de las dos líneas de su frente. El BOM sí las cuenta."));
         }
 
         /// <summary>«Cabecera 3»: its number in the row, from side A to side B, as «Avanzado» counts them.</summary>
