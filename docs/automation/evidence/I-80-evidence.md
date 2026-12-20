@@ -357,3 +357,48 @@ simulación, muchas más secuencias que la prueba del repositorio, también con 
 - A-3 §4 habla de tapar «otro monitor de otra escala». En la simulación del revisor también se corre la ventana al tapar uno de la misma escala que el de
   AutoCAD, si el principal tiene otra. Solo simulado.
 - A-3 §5 dice «cualquier secuencia de cinco pasos». Son las que empiezan por una acción del menú.
+
+## 11. Final Candidate (2026-12-19)
+
+```text
+Candidate SHA:         07bbbbfe8076e77c64d4116b5f56c6e41b14ec02
+Arbol limpio:          SI (0 cambios antes de los builds y despues de cada suite)
+SDK resuelto:          8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Core Full local:       PASS  23093 superadas, 0 fallos, 403 omitidas, 23496 total (20:37:43-21:22:34 UTC-6, 42 m 55 s, con el equipo cargado por otras sesiones)
+UI Full local:         PASS  4485 superadas, 0 fallos, 48 omitidas, 4533 total (22:07:40-22:31:58 UTC-6, 23 m 40 s). Segundo intento, ver abajo
+Debug UI build:        PASS  0 errores, 0 avisos
+Debug Plugin build:    PASS  0 errores, 0 avisos
+CI exact SHA:          GREEN run 50570543574, event=push, head_sha=07bbbbfe8
+Owner validation:      required; pending
+```
+
+DLL de la validación: `D:\i80-ov2\RackCad.Plugin.dll`, `ProductVersion 1.0.0+07bbbbfe8076e77c64d4116b5f56c6e41b14ec02`, SHA-256
+`1DDA7F1A087D84840D04BD53B862B1D72943EA7E983F0D2288CAD30927DDB8AE`.
+
+El primer intento de la UI Full se quedó sin avanzar ni consumir CPU, sin ningún fallo anotado, mientras otra sesión corría pruebas de ventanas en el mismo
+escritorio. Se detuvo a los 40 minutos y se repitió sobre los mismos binarios, con el detector de atascos de `dotnet test`. No se sabe qué prueba se paró.
+La CI del mismo SHA pasó las cuatro tareas a la primera.
+
+| ID | Estado |
+|---|---|
+| READY-01 | cumplido: Freeze congelado en `ef943fbc1`, A-1, A-2 y A-3 versionadas; sin diferimientos |
+| READY-02 | cumplido: decisiones, enmiendas y documentos de producto versionados antes del Candidato |
+| READY-03 | cumplido: sin REQUIRED abierto del Architect ni del revisor independiente |
+| READY-04 | cumplido: `origin/main` sin commits nuevos respecto a la rama (fetch tras la UI Full) |
+| READY-05 | suites y CI cumplidos; falta la corrida en AutoCAD con dos monitores (§11.1). Resultados de arriba, sobre el SHA exacto |
+| READY-06 | cumplido: Architect `CONFORMING` y Coordinator `CONFORMING` sobre `07bbbbfe8`. El revisor independiente dio `CONFORME` sobre `1e4cd70a8`, con el mismo `src` y `tests` |
+| READY-07 | cumplido: árbol limpio y sin cambio de producto pendiente |
+| READY-08 | cumplido: OV-01 a OV-08 asignados a I-80 y preparados para este SHA, con OV-01 a OV-03 dos veces (A-3 §5); ninguno retirado |
+| READY-09 | cumplido: los blobs de Freeze, A-1, A-2 y A-3 son los acordados (`4609cfe9b`, `d877aedbe`, `5abc85893`, `8cf1e1489`) |
+
+Los commits posteriores de la rama solo tocan documentos.
+
+### 11.1 Smoke técnico en AutoCAD 2025 con ese DLL
+
+**Un monitor, la laptop al 125 % como única pantalla:** 42 comprobaciones, ninguna mal. Con AutoCAD maximizado y en ventana: maximizar, mitades y centrar en
+todos los órdenes, restaurar, acoplar y desacoplar. Con un borrador de Selectivo con cambios: el mismo borrador, con sus cambios, tras todas las acciones y
+tras cambiar de dibujo y volver. Con `LOCKUI` en 2 no acopla y sí maximiza; en 8 no hace ninguna, y lo dice.
+
+**Dos monitores: PENDIENTE.** El Owner tiene desconectado el segundo. Falta repetir con este DLL la corrida de §10.2, con las dos secuencias que pidió el
+Architect: maximizar, llevar AutoCAD al otro monitor, acoplar y desacoplar, devolviendo o no AutoCAD antes de desacoplar. **Hasta entonces este Candidato no
+está READY.**
