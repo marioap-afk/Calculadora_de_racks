@@ -384,8 +384,8 @@ La CI del mismo SHA pasó las cuatro tareas a la primera.
 | READY-01 | cumplido: Freeze congelado en `ef943fbc1`, A-1, A-2 y A-3 versionadas; sin diferimientos |
 | READY-02 | cumplido: decisiones, enmiendas y documentos de producto versionados antes del Candidato |
 | READY-03 | cumplido: sin REQUIRED abierto del Architect ni del revisor independiente |
-| READY-04 | cumplido: `origin/main` sin commits nuevos respecto a la rama (fetch tras la UI Full) |
-| READY-05 | suites y CI cumplidos; falta la corrida en AutoCAD con dos monitores (§11.1). Resultados de arriba, sobre el SHA exacto |
+| READY-04 | cumplido: `origin/main` sin commits nuevos respecto a la rama (fetch tras el smoke) |
+| READY-05 | cumplido: suites y CI de arriba y smoke de §11.1, sobre el SHA exacto |
 | READY-06 | cumplido: Architect `CONFORMING` y Coordinator `CONFORMING` sobre `07bbbbfe8`. El revisor independiente dio `CONFORME` sobre `1e4cd70a8`, con el mismo `src` y `tests` |
 | READY-07 | cumplido: árbol limpio y sin cambio de producto pendiente |
 | READY-08 | cumplido: OV-01 a OV-08 asignados a I-80 y preparados para este SHA, con OV-01 a OV-03 dos veces (A-3 §5); ninguno retirado |
@@ -399,6 +399,17 @@ Los commits posteriores de la rama solo tocan documentos.
 todos los órdenes, restaurar, acoplar y desacoplar. Con un borrador de Selectivo con cambios: el mismo borrador, con sus cambios, tras todas las acciones y
 tras cambiar de dibujo y volver. Con `LOCKUI` en 2 no acopla y sí maximiza; en 8 no hace ninguna, y lo dice.
 
-**Dos monitores: PENDIENTE.** El Owner tiene desconectado el segundo. Falta repetir con este DLL la corrida de §10.2, con las dos secuencias que pidió el
-Architect: maximizar, llevar AutoCAD al otro monitor, acoplar y desacoplar, devolviendo o no AutoCAD antes de desacoplar. **Hasta entonces este Candidato no
-está READY.**
+**Dos monitores, laptop al 125 % y principal al 100 %:** 248 comprobaciones, ninguna mal (23:02-23:07 UTC-6). La acción más lenta tardó 447 ms.
+
+- La corrida de §10.2 entera, con los mismos resultados: las parejas de maximizar, mitades y centrar con AutoCAD en el principal, en la laptop y maximizado
+  en la laptop; AutoCAD de un monitor al otro en los dos sentidos; «Auto-hide»; a caballo; y casi perdida.
+- El caso del fallo: con AutoCAD en el principal, «Maximizar» deja la ventana en la laptop en -1919,0 1919×1020, y el contenido se ve en 1888×1008 píxeles,
+  contados en la pantalla.
+- Las secuencias que pidió el Architect: maximizar, llevar AutoCAD al otro monitor, acoplar y desacoplar, devolviendo o no AutoCAD antes de desacoplar, y
+  saliendo de cada uno de los dos monitores. Las cuatro devuelven 700×650 en 610,191.
+- El borrador de Selectivo con cambios y `LOCKUI`, con los mismos resultados que con un monitor.
+
+Los reinicios de §10.2 no se repitieron con este DLL: la forma de escribir la posición y el tamaño en AutoCAD no ha cambiado desde `a6066d931`. El anfitrión
+solo añade desde entonces un dato a lo que lee.
+
+**FINAL_CANDIDATE_SHA: `07bbbbfe8076e77c64d4116b5f56c6e41b14ec02`, READY. Owner Validation: pending.**
