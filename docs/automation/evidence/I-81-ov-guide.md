@@ -13,7 +13,7 @@
 1. Cierra AutoCAD del todo y ábrelo con un dibujo nuevo en pulgadas (`INSUNITS` = 1).
 2. `NETLOAD` y elige el DLL del Candidato. Su ruta y su SHA-256 están en la [evidencia](I-81-evidence.md) §9. Si pregunta, «Load Once».
 3. `RACKCAD`. Con «Nuevo» inserta estos cinco racks **en escalera**: cada uno más a la derecha y más abajo que el anterior. En los Selectivos activa «Numerar
-   frentes» y «Colocar nombre de rack».
+   frentes» y «Colocar nombre de rack», y en el Dinámico «Colocar nombre de rack».
 
 | Rack | Sistema | Fondos | Vistas |
 |---|---|---|---|
@@ -24,6 +24,8 @@
 | E | Dinámico | — | Lateral |
 
 Coloca el lateral y la planta de B lejos de la escalera, para poder elegir la escalera sola.
+
+4. En la ventana RackCad pulsa «Volver a leer la lista». Deben salir los cinco racks.
 
 ## 2. Casos
 
@@ -40,7 +42,8 @@ Coloca el lateral y la planta de B lejos de la escalera, para poder elegir la es
 
 ### Caso 2. Con ventana y por direcciones (OV-02)
 
-1. Gira B con `ROTATE`, unos 30°. Refleja C con `MIRROR`, con un eje vertical por su centro, y borra el original.
+1. Gira el frontal de B con `ROTATE`, unos 30°, con el punto base en su centro. Refleja C con `MIRROR`, con un eje vertical por su centro, y borra el
+   original. Los cinco deben seguir en escalera.
 2. `RACKRENOMBRAR`, elige la escalera (A a E) con una sola ventana. Enter.
 3. En «Orden» prueba las cuatro direcciones. Mira la tabla después de cada una.
 
@@ -86,7 +89,7 @@ que los racks no comparten una misma clase de vista, porque E solo tiene lateral
 
 **Debe verse:** la frontal, el lateral y la planta de B dicen `VNA 1`. El número del frente 1 sigue siendo `1`.
 
-El mismo caso se repite sobre un dibujo anterior en el caso 10.
+El caso 10 lo repite sobre un dibujo anterior.
 
 ### Caso 6. Intercambiar nombres (OV-06)
 
@@ -112,11 +115,12 @@ El mismo caso se repite sobre un dibujo anterior en el caso 10.
 
 2. Escribe `U` **una** vez.
 
-**Debe verse:** vuelven los tres nombres anteriores en el dibujo. La lista de la ventana no se entera sola de un `U`: pulsa «Volver a leer la lista».
+**Debe verse:** vuelven los tres nombres anteriores en el dibujo.
 
-3. Escribe `REDO`.
+3. Justo después, escribe `REDO`.
 
-**Debe verse:** regresan los tres nombres nuevos en el dibujo.
+**Debe verse:** regresan los tres nombres nuevos en el dibujo. La lista de la ventana no se entera sola de un `U` ni de un `REDO`: después de probarlos, pulsa
+«Volver a leer la lista».
 
 ### Caso 8. Trabajo sin escribir (OV-08)
 
@@ -147,15 +151,20 @@ El mismo caso se repite sobre un dibujo anterior en el caso 10.
 
 1. Usa **copias** de dibujos hechos con una versión anterior que tengan, entre todas, los seis sistemas: Selectivo, Dinámico, Push Back, Cantilever,
    Cabecera y Cama. Si ninguno los tiene todos, repite el caso con varias copias. El Selectivo debe tener varias vistas y «Colocar nombre de rack».
-2. Saca el BOM de un rack y el total con `RACKBOMTOTAL`, y guárdalos.
-3. `RACKRENOMBRAR`. Elige **solo una vista** de cada rack, de los seis sistemas. Enter. Prefijo `OV `, «Aplicar».
+2. En una de las copias, usa un Selectivo con frontal, lateral y planta, frentes numerados y el nombre dibujado. Repite con él los dos pasos del caso 5.
 
-**Debe verse:** cambian todas las vistas de cada rack, también las que no elegiste, y sus etiquetas. Los números de los frentes siguen igual.
+**Debe verse:** lo mismo que en el caso 5. Las tres vistas dicen `VNA 1`, y el número del frente 1 sigue siendo `1`.
 
-4. Guarda, cierra y vuelve a abrir. Abre uno con `RACKEDITAR` y pulsa «Actualizar». Saca los dos BOM otra vez.
+3. Saca el BOM de un rack y el total con `RACKBOMTOTAL`, y guárdalos.
+4. `RACKRENOMBRAR`. Elige **solo una vista** de cada rack, de los seis sistemas. Enter. Prefijo `OV `, «Aplicar».
 
-**Debe verse:** los nombres nuevos siguen ahí, y los BOM tienen las mismas partidas y cantidades. En una Cabecera y en una Cama, el BOM usa el nombre del rack
-como descripción de la pieza, así que ahí sale el nombre nuevo.
+**Debe verse:** cambia el nombre de todas las vistas de cada rack, también de las que no elegiste, y la etiqueta de las que ya la tenían. Cantilever, Cabecera y
+Cama no dibujan el nombre: mira el suyo en la lista de la ventana. Los números de los frentes siguen igual.
+
+5. Guarda, cierra y vuelve a abrir. Abre con `RACKEDITAR` un Selectivo, un Dinámico o un Push Back y pulsa «Actualizar». Saca los dos BOM otra vez.
+
+**Debe verse:** los nombres nuevos siguen ahí, y los BOM tienen las mismas partidas y cantidades. El BOM usa el nombre de una Cabecera y de una Cama como
+descripción de la pieza, así que ahí, y en el total, puede salir el nombre nuevo.
 
 ## 3. Lo que no hace
 
