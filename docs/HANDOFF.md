@@ -2332,9 +2332,9 @@ veredicto.
 ### I-78: el mezzanine modulado espera la Owner Validation
 
 El larguero de un solo lado está en `main`. El mezzanine **modulado** (Lote 5, rama `feature/i78-l05-mezzanine-modulado`) está hecho sobre el boceto que el
-Owner aprobó, sin las zonas HSS/IPR: página «Nuevo › Mezzanine», vistas, guardado, BOM, barandal por nivel con celosía, postes solos reforzados y arriostrados, cargadores por frente o por distancia, y qué hay al final de cada pasillo ([contrato](initiatives/I-78-L05-mezzanine-modulado.md),
+Owner aprobó, sin las zonas HSS/IPR: página «Nuevo › Mezzanine», vistas, guardado, BOM, barandal por nivel con celosía, postes solos reforzados y arriostrados, cargadores por frente o por distancia, racks de varios fondos, qué hay al final de cada pasillo y en cada frente, y los metros cuadrados de piso ([contrato](initiatives/I-78-L05-mezzanine-modulado.md),
 [ADR-0077](adr/0077-el-mezzanine-es-racks.md), [evidencia](automation/evidence/I-78-L05-evidence.md)). Falta que el Owner lo pruebe con la
-[guía](automation/decisions/I-78.md) §8.1 y, si lo aprueba, ordene integrarlo. Después sigue el lote de variables de sus campos. I-79 agrega otro sistema en las
+[guía](automation/decisions/I-78.md) §8.1 y, si lo aprueba, ordene integrarlo. Después siguen los polines del piso, en cuanto el Owner mande su bloque, y el lote de variables de sus campos. I-79 agrega otro sistema en las
 mismas listas (clase 7; el mezzanine usa la 8): quien integre después las une. Los Lotes 2, 3 y 4 de I-78 (ramas `feature/i78-l02-mezzanine`,
 `feature/i78-l03-mezzanine-guardado` y `feature/i78-l04-mezzanine-sistema`) **no se integran**: el Owner los rechazó el 2026-12-18, porque no eran eso.
 

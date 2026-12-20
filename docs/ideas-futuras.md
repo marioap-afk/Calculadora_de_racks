@@ -2632,11 +2632,11 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
   Hace falta que la regla del poste sepa hasta dónde llega la celosía. Es raro: nadie ha pedido una cabecera así.
 - **Qué cortes son iguales:** con cabeceras muy altas, o dos cabeceras iguales con otro nombre, se marca un corte de más. Y dos cortes con las mismas piezas cuentan como iguales
   aunque las cotas de altura vayan en otro lugar (una celda con piso en la orilla y sin línea junto a él): «solo los distintos» dibuja uno de los dos.
-- **Los largueros de la planta baja, celda por celda.** En una línea de postes van en todas sus celdas. Para entrar por una de ellas hace falta poder quitarlos ahí, como ya
-  se hace con el larguero de piso en «Matriz».
 - **Postes de distinta altura en el último piso:** los largueros que dan estabilidad van a la misma altura en todas las líneas, hasta donde termina el poste más corto que los lleva.
-- **Una pared u otro elemento a lo largo de una orilla del mezzanine.** Al final de un pasillo ya se elige qué hay; en las orillas largas solo se puede quitar el barandal de
-  todas, o decir que dan a otra estructura con piso.
+- **El claro entre dos fondos, en el extremo del rack.** Son 12 in con piso entre dos cabeceras. Hoy no lleva barandal; falta que el Owner diga si se cierra.
+- **Los polines del piso** (los «entrepaños»). Van sobre el larguero, son de fondo fijo y encima llevan la cubierta. El Owner tiene el bloque y va a decir cómo van. Hoy el piso se apoya en
+  cargadores de lámina dibujados a la altura del larguero; con ellos cambia también la altura a la que se camina, y con ella la del barandal.
+- **El espesor de cada cubierta.** Todas se dibujan de 1.5 in; una losacero es más gruesa.
 - **Guardar un mezzanine en la biblioteca de diseños** y usarlo como punto de partida de otro. Hoy se copia con RACKDUPLICAR.
 - **Postes que el catálogo no tiene:** el omega calibre 12 y el poste CPS de troquel redondo, que además necesita sus largueros de piso (invertido y con ángulo).
 - **Bloques que faltan:** cargador de lámina, cubierta, escalera, puerta de tarima, red y viga de pasillo. Se dibujan con líneas en capas `RACKCAD_MEZZANINE_*`

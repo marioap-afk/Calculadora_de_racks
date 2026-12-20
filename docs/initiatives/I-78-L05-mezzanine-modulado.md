@@ -67,11 +67,13 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
 1. **Celdas y líneas.** Las celdas van a lo largo, todas con el mismo paso; cada una puede tener su largo de larguero. Las líneas van una detrás de otra,
    con un pasillo entre cada dos. Una línea es un **rack** (cabeceras) o una **línea de puros postes** (un poste por marco, con largueros entre ellos).
    Cada celda de una línea dice su tipo de frente, o queda vacía: una línea puede empezar en la celda 3 o tener un hueco.
+   **Un rack puede tener de 1 a 10 fondos:** cada uno es una línea, con sus niveles y su cabecera, unida a la anterior con separadores. El rack se sube y se repite con todos.
+   El piso sigue de un fondo al otro donde los dos lo llevan adentro, sin cargadores, y entra en la cubierta.
 2. **Tipos de frente.** Un tipo da los niveles de carga de cada tramo (debajo del Piso 1, entre pisos y arriba del último): separación, larguero, peralte
    y superficie. Un tipo sin niveles es un paso o una columna. Los niveles se escriben, o se toman de una plantilla de frente del dibujo o de un frente
    de un Selectivo dibujado. Tomados, son de solo lectura hasta elegir «Definidos aquí», y siguen a su origen: se ponen al día al abrir el mezzanine o con
    «Leer el dibujo».
-3. **Pisos.** Cada piso tiene su altura, su cubierta y el peralte de su larguero. El interior de un rack lleva piso cuando arriba de él no hay niveles
+3. **Pisos.** Cada piso tiene su altura, su cubierta (aglomerado, MDF, Resindek, rejilla, losacero o lámina) y el peralte de su larguero, y dice cuántos metros cuadrados tiene. El interior de un rack lleva piso cuando arriba de él no hay niveles
    de carga; un tipo puede decir que sí o que no. El pasillo lleva piso celda por celda y piso por piso.
 4. **El larguero de piso de cada cara sale solo** (§3.1) y se puede cambiar en una celda, incluso a «Ninguno».
 5. **Cabeceras y postes.** El mezzanine tiene una lista de cabeceras y una de postes sueltos; cada línea usa una, y puede usar otra en algunos postes. Su
@@ -107,15 +109,18 @@ Dos tipos: **separadores y largueros**, que es el de fábrica, y **solo los post
   del piso y el otro a la mitad. En cada piso se elige cuántos separadores (0 a 12), cuántos largueros (1 a 12, o ninguno) y la altura del último. Para todo el
   mezzanine: el separador (formado o estructural) y el larguero con su peralte.
 - **Para dar estabilidad.** Los largueros de un nivel también pueden ir repartidos hasta el piso de arriba (en el último, hasta la punta de sus postes), los menos que dejen un claro no mayor que el escrito. Así va la
-  **planta baja**, con 48" de fábrica: solo en las líneas de puros postes, en todas sus celdas, porque sin ellos nada las arriostra. No lleva separadores.
+  **planta baja**, con 48" de fábrica: solo en las líneas de puros postes, porque sin ellos nada las arriostra. No lleva separadores. Si un tramo de la línea se queda
+  sin ninguno, la página lo avisa.
 - **Separadores** de poste a poste en los finales de pasillo que dicen «Barandal» y en las orillas de un hueco, en cada piso. Hace falta un poste en las dos líneas:
   donde falta una, la página lo avisa.
 - **Arriba del último piso, entre los dos postes de una cabecera.** Donde suben los dos sigue su celosía, con su mismo claro, hasta 4" debajo de la punta. Donde sube uno,
   lo sostiene una diagonal desde la punta del otro. Con muy poca subida no caben. No va nada donde llega una escalera o una puerta puesta junto a la línea. Vale para los dos tipos de barandal.
-- **Qué hay al final de cada pasillo** se elige de cada lado, en todos los pisos o en uno: barandal, puerta, elevador, otro mezzanine, pared u otro. Lo que no es
+- **Qué hay al final de cada pasillo** se elige de cada lado, en todos los pisos o en uno: barandal, entrada, puerta, elevador, otro mezzanine, pared u otro. Lo que no es
   barandal se dibuja en la planta de su piso con su nombre y no se cuenta en el BOM. Si ahí llega una escalera o una puerta de tarima, la página lo avisa y dibuja esa.
   En el último piso, los postes del extremo de una línea no suben donde sus pasillos terminan en pared o en otro mezzanine, salvo
   el que lleva el barandal de una cara larga.
+- **Qué hay en cada frente** se elige igual en las caras largas donde puede ir barandal, frente por frente y nivel por nivel, con la planta baja de las líneas de postes.
+  Donde dice otra cosa no van largueros. Arriba del último piso, un poste no sube si a sus dos lados hay pared u otro mezzanine.
 - **Largueros** en la cara de un frente donde de un lado se camina y del otro no hay nada. Los niveles de carga arriba del piso ya cierran su cara, aunque el tipo
   lleve piso dentro; si quedan más bajos que el barandal y del otro lado no hay nada, la página lo avisa.
 - **Escaleras y puertas** dejan abierto el lugar al que llegan: el extremo de su pasillo o, arriba y abajo, la cara donde empieza el piso. Una escalera no puede quedar
@@ -140,7 +145,7 @@ conteo contra un proyecto real del mismo tipo. Suites completas Core y UI, y CI 
 
 ## 7. Validación del Owner
 
-La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, tiene 15 casos. No la ejecuta ni la aprueba la sesión.
+La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, tiene 18 casos. No la ejecuta ni la aprueba la sesión.
 
 ## 8. Resultado
 

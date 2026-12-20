@@ -9,29 +9,33 @@ Fecha: 2026-12-19. Workflow V2, con el proceso corto (CD-L03-05). La escribe la 
 
 Literales en [decisiones](../decisions/I-78.md) §8. La que abre el desarrollo: «Está excelente ahora, solo la zona de HSS/IPR no la desarrolles». La que pide el
 barandal y los arreglos: «Arregla lo que sea necesario, además, en los finales de pasillo deben de ir separadores […]». La que pide elegir qué hay: «no todos los
-finales de pasillo levan barandal ya que puede haber otro tipo de elementos como puertas, elevadores, mezzanines, paredes etc». Y la de este Candidato, el estándar completo:
+finales de pasillo levan barandal ya que puede haber otro tipo de elementos como puertas, elevadores, mezzanines, paredes etc». El estándar completo:
 «Hay que manejar el siguiente estándar, postes solos de igual manera todos reforzados […] los barandales también deberían de tener celosía a menos que solo sean de un lado, en
 ese caso un diagonal […] primer nivel de postes solos también lleva larguero de barandal […] agrega otra opción por distancia […] La sección de barandal me gusta pero
-considerala por nivel».
+considerala por nivel». Y las de este Candidato: «Existe alguna opción para elegir el frente en el que llevará barandal? De los postes, porque también puede haber entradas por ese
+sentido», «un mezzanine no tiene por qué ser una fila sencilla, pueden ser dos fondos o X fondos» y «algo que sería muy útil sería medir los m2 de piso».
 
 ## 2. El Candidato
 
-- `FINAL_CANDIDATE_SHA`: `7c17810725783e33cd7b3bb9e50379d05598580b`. Reemplaza a `466658009`, que el Owner no validó: pidió el estándar completo.
-- **CI de push:** ejecución `50571487818` sobre ese SHA, los cuatro trabajos en verde. Core: 23 463 pruebas = 23 060 correctas, 0 fallos, 403 omitidas.
-  UI: 4 554 = 4 506 correctas, 0 fallos, 48 omitidas.
-- **Core Full en local**, sin filtro, sobre ese SHA con árbol limpio: 23 463 pruebas = 23 060 correctas, 0 fallos, 403 omitidas
-  (33 min 13 s, con otra suite a la vez; `D:\i78-l05e-ov`, SDK 8.0.423).
-- **UI en local:** las pruebas de la página, 38 de 38. **UI Full en local: no se corrió** (§5).
-- **Build Debug** del Plugin sobre ese SHA: 0 errores, 0 advertencias. DLL `D:\i78-l05e-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, SHA-256 `0A54566A502AC866F6AF5135A1D70AD53C0FFD77FB61697E14800B52808FFA11`.
-- **Los Candidatos anteriores,** los cuatro con CI en verde y Core Full local sin fallos: `fecb565b5` (CI `50411604737`, 23 014 correctas, DLL en `D:\i78-l05-ov`), `37587e8de`
-  (CI `50430363956`, 23 034 correctas, DLL en `D:\i78-l05b-ov`), `b996099ce` (CI `50442913920`, 23 042 correctas, DLL en `D:\i78-l05c-ov`) y `466658009` (CI `50495785002`,
-  23 047 correctas, DLL en `D:\i78-l05d-ov`). Sus carpetas siguen sin tocar.
+- `FINAL_CANDIDATE_SHA`: `c93032153364ab30bb44b30157b95ecdd74c9fd7`. Reemplaza a `7c1781072`, que el Owner no validó: pidió elegir las entradas por el frente, varios fondos y los metros cuadrados.
+- **CI de push:** ejecución `50587357604` sobre ese SHA, los cuatro trabajos en verde. Core: 23 513 pruebas = 23 110 correctas, 0 fallos, 403 omitidas.
+  UI: 4 557 = 4 509 correctas, 0 fallos, 48 omitidas.
+- **Core Full en local**, sin filtro, sobre ese SHA con árbol limpio: 23 513 pruebas = 23 110 correctas, 0 fallos, 403 omitidas
+  (26 min 30 s, con otras suites a la vez; `D:\i78-l05f-ov`, SDK 8.0.423).
+- **UI en local:** las pruebas de la página, 41 de 41. **UI Full en local: no se corrió** (§5).
+- **Build Debug** del Plugin sobre ese SHA: 0 errores, 0 advertencias. DLL `D:\i78-l05f-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, SHA-256 `63E21E6FFC4620A04EB8EDE2D8B1B78D73793DA51B91C7F1012D733559048F14`.
+- **Los Candidatos anteriores,** los cinco con CI en verde y Core Full local sin fallos: `fecb565b5` (CI `50411604737`, 23 014 correctas, DLL en `D:\i78-l05-ov`), `37587e8de`
+  (CI `50430363956`, 23 034 correctas, DLL en `D:\i78-l05b-ov`), `b996099ce` (CI `50442913920`, 23 042 correctas, DLL en `D:\i78-l05c-ov`), `466658009` (CI `50495785002`,
+  23 047 correctas, DLL en `D:\i78-l05d-ov`) y `7c1781072` (CI `50571487818`, 23 060 correctas, DLL en `D:\i78-l05e-ov`). Sus carpetas siguen sin tocar.
 
 ## 3. Sin pantalla, con ese DLL
 
 En `accoreconsole` aislado, con la biblioteca de bloques de siempre y un dibujo nuevo:
 
-- **370 comprobaciones, 0 fallos**, con el separador formado y otra vez con el estructural, y AUDIT sin errores. Inserta 27 vistas del ejemplo, actualiza quitando un piso y una línea (redibuja 22, borra 5, agrega 1), cambia de
+- **Dos corridas, 0 fallos y AUDIT sin errores:** 381 comprobaciones con el separador formado y racks de un fondo, y 508 con el estructural y dos racks de varios fondos (uno de 3 y uno de 2, 39 vistas).
+  Las dos llevan además una entrada, paredes, un elevador, una puerta y otro mezzanine en frentes, y cubiertas de losacero y Resindek. Los metros cuadrados del título de cada planta son los de la regla.
+  La primera vez que se corrió la segunda dio cuatro fallos, todos de la comprobación y no del programa: esperaba siempre 27 vistas, y separadores en un piso donde ningún pasillo los lleva. Se corrigió
+  la comprobación y se repitieron las dos. La primera inserta 27 vistas del ejemplo, actualiza quitando un piso y una línea (redibuja 22, borra 5, agrega 1), cambia de
   nombre el mezzanine y sus bloques, deshace cada escritura con un solo «U», cuenta el BOM, copia con el sello de RACKDUPLICAR y, con una capa bloqueada, no
   deja nada a medias. Lleva un elevador, una puerta, una pared y otro mezzanine en finales de pasillo: cada uno sale en la planta de su piso, en su capa, en su lugar
   y con su nombre. No cubre la ventana, el punto en pantalla ni un UCS girado.
@@ -42,9 +46,9 @@ En `accoreconsole` aislado, con la biblioteca de bloques de siempre y un dibujo 
   diagonal sola o nada. Todo queda entre sus postes y debajo de su punta.
 - **Los postes solos, medidos en las cuatro plantas:** 13 postes de 3 in y, detrás de cada uno, su refuerzo de 3 in.
 - **Un mezzanine guardado por un Candidato anterior** (medido con el DLL de `b996099ce` y versión 2.0; no se repitió con este) se abre igual a como se guardó y se actualiza. Que
-  este lee las versiones 1.0, 2.0 y 3.0 lo prueban las pruebas automáticas.
-- **Un mezzanine real del mismo tipo, fuera del repositorio** (48 líneas por 29 celdas), medido con el Candidato anterior: la página lo describe con 0 diferencias de piezas y de posiciones contra el plano
-  que se dibujó rack por rack; con el barandal nuevo no marca errores, y con este Candidato cierra el extremo de 76 cabeceras en el último piso sin cambiar cuántos cortes son distintos. «Niveles tomados de» baja de 1 104 renglones a 99, con las plantillas que antes no salían. Las 127
+  este lee las versiones 1.0 a 4.0 lo prueban las pruebas automáticas.
+- **Un mezzanine real del mismo tipo, fuera del repositorio** (48 líneas por 29 celdas), medido con Candidatos anteriores: la página lo describe con 0 diferencias de piezas y de posiciones contra el plano
+  que se dibujó rack por rack; con el barandal nuevo no marca errores, y con `466658009` cerraba el extremo de 76 cabeceras en el último piso sin cambiar cuántos cortes son distintos. «Niveles tomados de» baja de 1 104 renglones a 99, con las plantillas que antes no salían. Las 127
   vistas (4 plantas, 29 cortes y la frontal y la lateral de cada línea) entran sin encimarse en 80 s, medido con el código de `ac85148cc` y otras tareas a la vez; solo
   10 de los 29 cortes son distintos.
 - **Un cierre no explicado, del Candidato anterior.** La primera corrida grande terminó a los 17 minutos con un error interno de Windows en `accoreconsole`. No se ha
@@ -69,6 +73,10 @@ En `accoreconsole` aislado, con la biblioteca de bloques de siempre y un dibujo 
   cambian ninguna pieza y una queda sin prueba (decisiones §8.2). El sondeo se repitió sobre lo corregido con otros 3 000: sin excepciones, y lo que todavía señala es lo que las decisiones dejan
   dicho.
 
+- **Sobre `fdae07ec2`**, una, de los frentes y los fondos: con 919 mezzanines al azar. Ningún hallazgo alto, 3 medios y 8 bajos; corregidos en `c93032153`, cada uno con su prueba, menos dos
+  detalles anotados. El cambio se alteró 51 veces y las correcciones, con los metros cuadrados, 33, una por una: todas las nota alguna prueba (unas diez, después de agregar la que faltaba), menos una
+  que no se pudo probar así.
+
 El detalle está en las [decisiones](../decisions/I-78.md) §8.2.
 
 ## 5. Desviaciones
@@ -83,12 +91,12 @@ El detalle está en las [decisiones](../decisions/I-78.md) §8.2.
 | --- | --- |
 | Arquetipo inicial / final y disparadores | FEATURE / FEATURE; M-01, M-02, M-03, M-04 y M-08 |
 | Rondas de Discovery y EXP | 0 con el formato DC; tres bocetos con el Owner, el último aprobado. Sin EXP |
-| Rondas Architect y modo | 0. Seis revisiones independientes (§4) |
+| Rondas Architect y modo | 0. Siete revisiones independientes (§4) |
 | Gates totales / verificables | Sin gates intermedios (proceso corto) |
-| Full locales | Core: 6, la última sobre el Candidato. UI: 0 |
-| Intentos de Candidato e invalidaciones | 6: `4c6e7f16d` (CI rojo: las pruebas nuevas no compilaban; el programa sí), `fecb565b5`, `37587e8de`, `b996099ce` y `466658009` (el Owner pidió más antes de validar) y `7c1781072` |
-| Intentos de CI y rojos no leídos | 15 corridas de push con código, 1 roja (`4c6e7f16d`), leída y corregida |
-| Rondas del Owner | 3 de producto sobre el boceto, 1 sobre un mezzanine real hecho con la página y 3 sobre el barandal |
+| Full locales | Core: 7, la última sobre el Candidato. UI: 0 |
+| Intentos de Candidato e invalidaciones | 7: `4c6e7f16d` (CI rojo: las pruebas nuevas no compilaban; el programa sí), `fecb565b5`, `37587e8de`, `b996099ce`, `466658009` y `7c1781072` (el Owner pidió más antes de validar) y `c93032153` |
+| Intentos de CI y rojos no leídos | 17 corridas de push con código, 1 roja (`4c6e7f16d`), leída y corregida |
+| Rondas del Owner | 3 de producto sobre el boceto, 1 sobre un mezzanine real hecho con la página, 3 sobre el barandal y 1 sobre entradas, fondos y piso |
 | Desviaciones | Las de §5 |
 | Invalidaciones de Freeze | No aplica: no hay Freeze |
 | Hallazgos escapados después del merge | No aplica todavía |

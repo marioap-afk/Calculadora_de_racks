@@ -43,10 +43,13 @@ Los Lotes 2 a 4 de I-78 modelaron otra cosa (una plataforma de columnas y vigas 
     planta baja como uno más: ahí solo lleva largueros, en las líneas de postes, para arriostrarlas. Es uno de varios tipos
     (`MezzanineRailingKind`): otro barandal agrega su valor y sus piezas. Los largueros se arman con el motor del Selectivo, como los de piso; los
     separadores son los bloques de siempre.
-12. **Qué hay al final de un pasillo es un dato del pasillo,** por lado y por piso (`MezzanineEnd`): barandal, puerta, elevador, otro mezzanine, pared u otro. No depende
-    del tipo de barandal, y lo que no es barandal se dibuja pero no se cuenta: no es del mezzanine.
+12. **Qué hay al final de un pasillo es un dato del pasillo,** por lado y por piso (`MezzanineEnd`): barandal, entrada, puerta, elevador, otro mezzanine, pared u otro. No depende
+    del tipo de barandal, y lo que no es barandal se dibuja pero no se cuenta: no es del mezzanine. **En la cara de un frente** es lo mismo, por línea, celda, nivel y cara; solo se
+    guarda donde no es barandal (`MezzanineRack.Openings`), porque lo normal es que lo sea.
 13. **Lo que amarra los postes que suben es parte de su cabecera.** Donde suben los dos, la cabecera lleva más horizontales y más paneles arriba de su altura, con su mismo
     claro; su altura y sus postes no cambian, así que el dibujo lateral y el BOM la toman como una sola. Donde sube uno, lleva una diagonal más, sin horizontales.
+14. **Un rack de varios fondos son varias líneas seguidas unidas con separadores,** no un dato nuevo: cada fondo ya necesita su corrida, sus niveles, su cabecera y sus vistas. Qué
+    líneas son un mismo rack se lee de los separadores (`MezzanineRules.RackOf`), y las operaciones de la página lo mueven, lo repiten y lo alargan entero.
 
 ## Alternativas consideradas
 
