@@ -87,6 +87,7 @@ no una regla geométrica defectuosa.
 | `RACKSELECTIVO` | Selectivo, matriz, fondos, vistas y seguridad. |
 | `RACKEDITAR` | Recuperación del diseño y redibujo en sitio. |
 | `RACKDUPLICAR` | Identidad independiente frente a COPY de AutoCAD; varios racks y vistas en un gesto (§5.7). |
+| `RACKRENOMBRAR` | Nombres en secuencia de varios racks: orden, todas sus vistas, etiquetas y bloques, en una sola transacción (§5.10). |
 | `RACKPROYECTAR` / `RPY` | Proyección de racks a otra clase de vista como vistas enlazadas del mismo rack, en una sola transacción (§5.9). |
 | `RACKLISTA` | Inventario de racks, vistas y copias. |
 | `RACKBOMTOTAL` | BOM consolidado sin duplicar vistas. |
@@ -422,6 +423,26 @@ matriz completa OV-ID19, OV-C16-06 y OV-UNNAMED vive en la guía de validación 
   mismos racks y el mismo BOM.
 - **Guardar y reabrir**: las vistas persisten y `RACKEDITAR` desde una vista proyectada actualiza todas las del
   rack.
+
+### 5.10 Nombres en secuencia con `RACKRENOMBRAR`
+
+`RACKRENOMBRAR` cambia el nombre de varios racks lógicos a la vez. Recorre lo que el alcance exija (la matriz completa OV-01 a OV-10 está en el
+[Freeze de I-81](../initiatives/I-81-freeze.md) §7):
+
+- **Orden**: de uno en uno, el de los clics; con ventana, de izquierda a derecha. Las cuatro direcciones siguen el SCP activo, también girado, y un
+  rack girado o reflejado cuenta por el centro de sus piezas.
+- **Un rack, un nombre**: elegir una vista renombra todas las del rack; dos vistas elegidas del mismo rack son una fila. Una copia de
+  `RACKDUPLICAR` es otro rack.
+- **Qué cambia**: el nombre del rack, la etiqueta de «Colocar nombre de rack» y los nombres de sus bloques. **Qué no**: posición, giro, capa,
+  geometría, números de frentes, propiedades, variables, plantillas y partidas del BOM.
+- **Bloqueos**: un rack con trabajo sin escribir en la ventana RackCad, con una etiqueta o una referencia en una capa bloqueada, con vistas que
+  divergen o con una variable rota, sale con su motivo y «Aplicar» queda cerrado hasta quitarlo.
+- **Dibujo que cambia con la tabla abierta**: si un rack elegido se borró, cambió de nombre o se movió de forma que cambia el orden, «Aplicar» no
+  escribe: enseña la tabla nueva y pide confirmarla.
+- **Repetidos**: avisa y deja aplicar.
+- **Una sola transacción**: un `U` devuelve todo y `REDO` lo repite. Cancelar, o aplicar los nombres que ya tienen, no escribe nada; AutoCAD puede
+  dejar un paso vacío: el primer `U` no cambia el dibujo y el siguiente sigue con lo que había antes.
+- **Guardar y reabrir**: `RACKLISTA`, `RACKBOMTOTAL`, la ventana RackCad y `RACKEDITAR` dicen el nombre nuevo.
 
 ## 6. Criterios de aprobación
 

@@ -43,6 +43,7 @@ namespace RackCad.UI
 
             new RackCommandInfo("Editar y copiar", "RACKEDITAR", "RED", "Reabrir el editor de un rack dibujado; al confirmar redibuja todas sus vistas y, si lo pides, inserta una o varias vistas nuevas ligadas al mismo rack."),
             new RackCommandInfo("Editar y copiar", "RACKDUPLICAR", "RD", "Copiar un rack como INDEPENDIENTE, estilo COPY: punto base → destinos (múltiple por defecto)."),
+            new RackCommandInfo("Editar y copiar", "RACKRENOMBRAR", "", "Renombrar varios racks en secuencia: se eligen en el orden en que deben numerarse (o por dirección), con números o letras, prefijo y sufijo, y la tabla enseña cada nombre nuevo antes de aplicar. Cambia todas las vistas de cada rack y se deshace con un solo U."),
             new RackCommandInfo("Editar y copiar", "RACKPROPIEDADES", "RPR", "Propiedades personalizadas estables (nombre y valor) de un rack o del Proyecto; lo que no se puede escribir se ve en solo lectura con su motivo, y las vistas de un rack que difieren se pueden unificar. RACKPROPIEDADES y RPR abren la pestaña «Propiedades» del rack en la ventana RackCad (con «Proyecto», «Propiedades del proyecto»); la ventana clásica sigue en el menú clásico (RACKMENU)."), // T6 rl
             // Cuarta tanda (va), VA-10, y (ut), UT-11: RACKVARIABLES (alias RVA) no estaba en la ayuda; en la ventana RackCad es la sección
             // «Variables». Las dos partes la añadieron: al integrarlas queda UNA entrada, con el texto de va.

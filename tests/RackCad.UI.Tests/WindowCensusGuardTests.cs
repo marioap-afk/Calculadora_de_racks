@@ -61,7 +61,11 @@ namespace RackCad.UI.Tests
 
             // I-55 G12: transaccion de seleccion pura. Ordena una cola tipada y devuelve aceptar/cancelar;
             // no abre una sesion de rack ni prepara o dibuja geometria.
-            "RackViewBatchDialog"
+            "RackViewBatchDialog",
+
+            // I-81: la ventana de RACKRENOMBRAR. Elige opciones sobre una tabla, acepta o cancela y entrega UN plan;
+            // no corre sesion de rack, no tiene preview de geometria y no escribe en el dibujo.
+            "RackRenameWindow"
         };
 
         /// <summary>D — utility window: navigation, consultation, help, lists or BOM, with no transactional editing
@@ -177,9 +181,9 @@ namespace RackCad.UI.Tests
 
             Assert.Equal(6, RichEditors.Length);
             Assert.Equal(6, BoundedEditors.Length);
-            Assert.Equal(13, ConfigurationDialogs.Length);
+            Assert.Equal(14, ConfigurationDialogs.Length);
             Assert.Equal(6, Utilities.Length);
-            Assert.Equal(31, product.Count);
+            Assert.Equal(32, product.Count);
             Assert.Equal(product.Count, ConcreteWindows().Count);
         }
 

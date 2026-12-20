@@ -2641,6 +2641,18 @@ orden del Owner.
 - **En el ancho mínimo, «Mostrar la lista» sale recortado.** Ya pasaba antes de I-80.
 - **ID79, diferido por el Owner:** ventana independiente, perfiles por monitor, barra de título nativa y Snap Layouts.
 
+## I-81 — vistos durante el renombrado secuencial (2026-12-19)
+
+Hallazgos laterales de `RACKRENOMBRAR` ([evidencia](automation/evidence/I-81-evidence.md), EXP-01 y EXP-08). Están fuera de su alcance y nada de esto se
+hace sin orden del Owner.
+- **Duplicar un rack que se llama como un número cambia también ese número.** `RackCloner`, que usan `RACKDUPLICAR` y `RACKLAYOUT`, cambia cualquier texto
+  del bloque igual al nombre del original: un rack «1» con los frentes numerados deja el frente 1 con el nombre de la copia. `RACKRENOMBRAR` ya distingue
+  la etiqueta (`RackRenameLabels`); la copia podría usar la misma regla.
+- **`RACKLISTA` no traduce Push Back.** `RackListBuilder.KindLabel` enseña el tipo interno, `pushback`.
+- **Después de un `U`, la lista de la ventana RackCad conserva el nombre deshecho** hasta pulsar «Volver a leer la lista».
+- **Mezzanine (I-78) y torre de picking (I-79)** salen bloqueados en `RACKRENOMBRAR` hasta que cada uno decida dónde guarda su nombre.
+- **FOUNDATIONS «Expressions»** dice que `Length` es el único tipo de variable; hoy hay también números y sí/no (ADR-0060, ADR-0080).
+
 ## I-78 — después del cierre (2026-12-18)
 
 Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78.md) §4). Nada de esto se hace sin orden del Owner.

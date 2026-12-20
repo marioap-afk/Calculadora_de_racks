@@ -44,6 +44,7 @@ Después ejecuta `RACKCAD`. El procedimiento completo y el formato de evidencia 
 | `RACKEDITAR` | Reabrir y actualizar un rack existente, o insertar una o varias vistas nuevas ligadas al mismo rack. |
 | `RACKVARIABLES` | Administrar variables del dibujo, literales o fórmulas; alias `RVA`. |
 | `RACKDUPLICAR` | Copiar uno o varios racks seleccionados como racks independientes (GUID nuevo), al estilo COPY. |
+| `RACKRENOMBRAR` | Renombrar varios racks en secuencia (números o letras, prefijo, sufijo, un identificador por fondo en el Selectivo), con vista previa. |
 | `RACKPROYECTAR` / `RPY` | Proyectar racks ya dibujados a otra clase de vista (Frontal, Lateral o Planta) como vistas enlazadas del mismo rack, no copias. |
 | `RACKPROPIEDADES` | Administrar propiedades personalizadas (nombre y valor) de un rack o del Proyecto; alias `RPR`. |
 | `RACKLISTA` | Listar racks, vistas y copias del dibujo. |

@@ -492,8 +492,8 @@ public class WorkspaceBrowserSummaryTests
         Assert.Equal(
             new[] { typeof(Func<SessionId, IReadOnlyList<BrowserRackFact>>), typeof(Func<SessionId, bool>) },
             constructor.GetParameters().Select(p => p.ParameterType).ToArray());
-        Assert.Equal(
-            new[] { "CachedRackCount", "EndSession", "HasListBeenRead", "IsCached", "IsListCached", "IsSessionEnded", "OnDrained", "Read", "ReadList" },
+        Assert.Equal( // I-81 (+1: Rename, the names that RACKRENOMBRAR already wrote; it reads nothing)
+            new[] { "CachedRackCount", "EndSession", "HasListBeenRead", "IsCached", "IsListCached", "IsSessionEnded", "OnDrained", "Read", "ReadList", "Rename" },
             typeof(BrowserRackSummaries).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
                 .Where(m => !m.IsSpecialName).Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
     }

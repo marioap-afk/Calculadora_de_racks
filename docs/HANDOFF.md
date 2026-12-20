@@ -12,6 +12,18 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-81 — `RACKRENOMBRAR`, renombrado secuencial de racks — INTEGRADA** el **2026-12-20**, por orden del Owner («Funciona bien […] intenta integrar en main»).
+Es el ID80 del Excel:
+- se eligen decenas o cientos de racks de los seis sistemas, por cualquiera de sus vistas, y una tabla enseña el nombre de hoy y el nuevo antes de escribir;
+- números o letras, con prefijo, sufijo, inicio, incremento y relleno; en el Selectivo, si se pide, un identificador por cada fondo;
+- el orden sale de la posición en el plano, en el SCP vigente, o del orden de los clics;
+- todo se escribe junto: una transacción, un solo `U`, todos o ninguno. El nombre cambia en todas las vistas, en la etiqueta, en las copias del diseño y en
+  los nombres de bloque;
+- se quedan bloqueados, con su motivo en la fila, un rack con vistas que no coinciden, con trabajo sin escribir en la ventana o de un tipo desconocido.
+
+Fuera siguen ID81, los nombres por fondo, las plantillas de nombres, `RACKDUPLICAR` y `RACKLAYOUT`. [Contrato](initiatives/I-81-rackrenombrar.md),
+[decisiones](automation/decisions/I-81.md) y [evidencia](automation/evidence/I-81-evidence.md).
+
 **I-80 — posición, tamaño y monitores de la ventana RackCad — INTEGRADA** el **2026-12-20**, por orden del Owner («Sí, intégralo»). Es el ID78 del Excel y
 corrige el hallazgo H175:
 - un botón en la cabecera de la ventana abre el menú «Posición y tamaño»: otro monitor, maximizar, media pantalla, centrar, restaurar, acoplar a AutoCAD,
@@ -1760,6 +1772,10 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-81 (2026-12-20) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Funciona bien», sobre la [guía](automation/evidence/I-81-ov-guide.md) de diez casos y
+sin detalle caso por caso. La hizo con el DLL de `68c665dd3`. El Candidato integrado une ese código con el `main` del día, que trae I-80 y el cálculo de Push
+Back; el Owner dejó al autor decidir qué repetir, y la validación no se repitió ([decisiones](automation/decisions/I-81.md) §24).
+
 **I-80 (2026-12-20) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Todo bien», sobre los ocho casos de la
 [guía](automation/evidence/I-80-ov-guide.md) y sin detalle caso por caso. La hizo con el DLL de `07bbbbfe8`. El Candidato integrado une ese código con el `main`
 del día, y el Owner aceptó esa validación sin repetirla ([decisiones](automation/decisions/I-80.md) §12). Un Candidato anterior no pasó: en su laptop,
@@ -2407,6 +2423,12 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-81 (integrada el 2026-12-20)
+
+Lo que dejó fuera está en [ideas-futuras](ideas-futuras.md), en su sección. **Para I-78 e I-79:** sus ramas chocan con `main` en las listas de órdenes, sobres y
+ayuda, y en una línea de `RackCadUtilities`; se juntan las dos listas. Cada una decide además dónde guarda su nombre el tipo nuevo (mezzanine, torre de
+picking): hasta entonces `RACKRENOMBRAR` lo enseña bloqueado.
 
 ### Sin trabajo activo de I-80 (integrada el 2026-12-20)
 
@@ -4380,6 +4402,10 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**I-81 — 2026-12-20:** las suites, los builds, la CI, la cobertura y la conformidad del Candidato están en su
+[evidencia](automation/evidence/I-81-evidence.md) §12; la prueba técnica en AutoCAD, del Candidato anterior, en §9. El cierre, el merge y su CI, en el tag
+`integration/I-81`.
 
 **I-80 — 2026-12-20:** las suites, los builds, la CI, la conformidad y la comprobación en AutoCAD del Candidato están en su
 [evidencia](automation/evidence/I-80-evidence.md) §13. El cierre, el merge y su CI, en el tag `integration/I-80`.

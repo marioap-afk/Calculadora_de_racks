@@ -83,6 +83,36 @@ public class WorkspaceBridgeSourceGuardTests
         "ObjectAppended", "ObjectErased", "ObjectModified", "ObjectUnappended", "ObjectReappended", "Idle",
     };
 
+    // I-81: ONE refinement of this guard, by EXACT FILE. RACKRENOMBRAR listens to its own GetSelection, because the set AutoCAD gives at the end
+    // has no order and the order of the clicks is what the user asked for: the two events of the selection, each hooked once and unhooked once
+    // in the finally of that same call, and no other event. It is not a subscriber of the workspace: nothing of it lives after the pick.
+    internal const string RenameCommandPath = "src/RackCad.Plugin/RackRenombrarCommands.cs";
+
+    private static readonly Regex HookupsOfOnePick = new(
+        @"editor\.SelectionAdded \+= Added;\s*editor\.SelectionRemoved \+= Removed;\s*try\s*\{[^{}]*editor\.GetSelection\([^;]*;\s*\}\s*"
+        + @"finally\s*\{\s*editor\.SelectionAdded -= Added;\s*editor\.SelectionRemoved -= Removed;\s*\}");
+
+    internal static bool OnlyListensToItsOwnPick(string path, string code) =>
+        string.Equals(path, RenameCommandPath, StringComparison.Ordinal) && HookupsOfOnePick.Matches(code).Count == 1 && AutoCadEventHookup.Matches(code).Count == 4;
+
+    [Fact]
+    public void RackRenombrarListensOnlyToItsOwnPickAndLetsGoOfItWhateverHappens()
+    {
+        var command = Assert.Single(AllProduct(), s => s.Path == RenameCommandPath);
+        Assert.True(OnlyListensToItsOwnPick(command.Path, command.Code));
+        Assert.False(OnlyListensToItsOwnPick("src/RackCad.Plugin/RackEditarCommands.cs", command.Code));
+        foreach (var (found, changed) in new[]
+                 {
+                     ("editor.SelectionRemoved -= Removed;", string.Empty),
+                     ("editor.SelectionAdded += Added;", "editor.SelectionAdded += Added; document.CommandEnded += h;"),
+                     ("finally", "catch (System.Exception)"),
+                 })
+        {
+            Assert.Contains(found, command.Code);
+            Assert.False(OnlyListensToItsOwnPick(command.Path, command.Code.Replace(found, changed)), found);
+        }
+    }
+
     [Fact]
     public void AutoCadEventHookupsExistOnlyUnderPluginWorkspace()
     {
@@ -91,7 +121,7 @@ public class WorkspaceBridgeSourceGuardTests
 
         var offenders = all
             .Where(s => !s.Path.StartsWith(PluginWorkspacePrefix, StringComparison.Ordinal))
-            .Where(s => AutoCadEventHookup.IsMatch(s.Code))
+            .Where(s => AutoCadEventHookup.IsMatch(s.Code) && !OnlyListensToItsOwnPick(s.Path, s.Code))
             .Select(s => s.Path)
             .ToList();
 
