@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Autodesk.AutoCAD.ApplicationServices;
 using RackCad.Application.Diagnostics;
+using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Plugin.Views;
 using AcApplication = Autodesk.AutoCAD.ApplicationServices.Application;
@@ -232,6 +234,25 @@ namespace RackCad.Plugin.Workspace
             }
 
             return null;
+        }
+
+        // The session of that document while it is the active one; null otherwise. RACKRENOMBRAR speaks to the window about its own drawing (I-81).
+        private SessionId? SessionOf(Document document) =>
+            document != null && _bridge.ActiveSession is { } id && _bridge.TryGetSession(id, out var session) && !session.IsDestroyed
+            && session.NativeInstanceId == document.UnmanagedObject.ToInt64()
+                ? id
+                : (SessionId?)null;
+
+        /// <summary>The question of RACKRENOMBRAR for the session of that document (I-81 §2.9); null without one.</summary>
+        internal RackCadRenameAsk RenameAskOf(Document document, IReadOnlyCollection<string> rackIds) =>
+            SessionOf(document) is { } session ? new RackCadRenameAsk(session, rackIds) : null;
+
+        /// <summary>Racks of that document have new names (I-81 §2.9): what the navigation remembers says them, and the drawing is not read.</summary>
+        internal RackCadRenamed Renamed(Document document, IReadOnlyDictionary<string, string> names)
+        {
+            if (!(SessionOf(document) is { } session)) return null;
+            _navigation?.Renamed(session, names);
+            return new RackCadRenamed(session, names);
         }
 
         // A command started or the document came back to rest (I-64 F1-T3-HOST-C2): the visual host only pulls a fresh

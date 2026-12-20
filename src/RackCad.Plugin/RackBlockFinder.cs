@@ -69,6 +69,26 @@ namespace RackCad.Plugin
         }
 
         /// <summary>
+        /// The definitions of this drawing that have an entry of RackCad, with its text as it is (empty when it is empty), in one pass over the same
+        /// definitions as <see cref="ScanEnvelopes"/> and without those of an external reference. <paramref name="blockNames"/> receives the name of
+        /// every block. For RACKRENOMBRAR (I-81 §2.4), which must tell the data it cannot read from the data that is not there.
+        /// </summary>
+        public static List<RackPayloadScan> ScanPayloads(Transaction transaction, Database database, ICollection<string> blockNames)
+        {
+            var results = new List<RackPayloadScan>();
+            var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
+            foreach (ObjectId id in blockTable)
+            {
+                var record = (BlockTableRecord)transaction.GetObject(id, OpenMode.ForRead);
+                blockNames.Add(record.Name);
+                if (record.IsLayout || record.IsAnonymous || record.IsFromExternalReference || record.IsDependent) continue;
+                if (RackBlockData.TryReadEntry(transaction, id, out var payload)) results.Add(new RackPayloadScan(id, record.Name, payload));
+            }
+
+            return results;
+        }
+
+        /// <summary>
         /// The envelopes of some definitions, read from the drawing exactly as <see cref="ScanEnvelopes"/> reads every one; a definition that
         /// was erased is not in the drawing. For «Actualizar todo», which already knows where the views of each rack are
         /// (<see cref="RackUpdateAllScope.ViewsOf"/>).
@@ -114,6 +134,9 @@ namespace RackCad.Plugin
             return true;
         }
     }
+
+    /// <summary>A definition of this drawing with an entry of RackCad, and the text of it as it is.</summary>
+    internal readonly record struct RackPayloadScan(ObjectId DefinitionId, string BlockName, string Payload);
 
     /// <summary>
     /// A plain snapshot of one scanned rack block definition (I-09 F3): its definition id, the deserialized envelope

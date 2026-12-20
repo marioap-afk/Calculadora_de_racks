@@ -61,7 +61,7 @@ namespace RackCad.Plugin.Workspace
         {
             _controller = WorkspaceController.GetOrCreate();
             _viewModel = new WorkspacePanelViewModel(_controller.Port, _controller.SetInstrumentationEnabled, _controller.Navigation, _controller.BrowserSummary, _controller.PilotEdit);
-            _window = new RackCadWindowViewModel(_viewModel, new RackCadClassicCommandPort(), null, new RackCadRackDoorPort(), modal: new RackCadModalPort());
+            _window = new RackCadWindowViewModel(_viewModel, new RackCadClassicCommandPort(), null, new RackCadRackDoorPort { RenameAskOf = _controller.RenameAskOf, RenamedIn = _controller.Renamed }, modal: new RackCadModalPort());
             // A drawing whose window has work not written does not close (decision 11 of the Owner on the prototype of Dinámico); since
             // Selectivo E1-B the work counts the drafts of Dinámico and of Selectivo.
             _controller.WindowCloseAdvisor.SetWindowWork(_window.UnwrittenWorkOf);

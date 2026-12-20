@@ -311,6 +311,50 @@ namespace RackCad.Tests
             Assert.False(plan.CanApply);
         }
 
+        // ---- N-13: names that end repeated ------------------------------------------------------------------------
+
+        [Theory]
+        [InlineData("otro de fuera")]
+        [InlineData("otro que se quita")]
+        [InlineData("entre dos nuevos")]
+        public void ARepeatedNameIsAllowedAndSaidWhoeverHasIt(string holder)
+        {
+            var drawing = new I81Drawing();
+            AddSelectivo(drawing, "a", 2);
+            var request = I81RenameKit.Request(I81RenameKit.Options(perFondo: true) with { Separator = string.Empty }, "a");
+            if (holder == "entre dos nuevos")
+            {
+                // «1» and «2» together are «12», which is also the twelfth identifier.
+                var others = Enumerable.Range(3, 10).Select(place => "r" + place).ToArray();
+                foreach (var id in others) AddSelectivo(drawing, id, 1);
+                request = I81RenameKit.Request(request.Options, others.Prepend("a").ToArray());
+            }
+            else
+            {
+                AddSelectivo(drawing, "z", 1, "12");
+                if (holder == "otro que se quita") request = request with { Entries = request.Entries.Append(new RackRenameEntry("z", false)).ToList() };
+            }
+
+            var plan = drawing.Plan(request);
+            Assert.Equal(("12", RackRenameRowState.Renamed, "Otro rack del dibujo se llama igual."), (plan.Rows[0].NewName, plan.Rows[0].State, plan.Rows[0].Message));
+            Assert.Equal(holder == "entre dos nuevos" ? 2 : 1, plan.Rows.Count(row => row.Message != null));
+            Assert.Contains(plan.Notices, notice => notice.Contains("otro rack del dibujo") && notice.Contains("Se puede aplicar"));
+            Assert.Empty(plan.Errors);
+            Assert.Equal(RackRenameOutcomeKind.Written, drawing.Apply(plan).Kind);
+            Assert.Equal(2, drawing.Names().Values.Count(name => name == "12"));
+        }
+
+        [Fact]
+        public void ANameThatItsHolderLeavesIsNotRepeated()
+        {
+            var drawing = new I81Drawing();
+            AddSelectivo(drawing, "a", 1, "1");
+            AddSelectivo(drawing, "b", 1, "2");
+            var plan = drawing.Plan(I81RenameKit.Options(), "b", "a"); // each one takes the name of the other
+            Assert.All(plan.Rows, row => Assert.Null(row.Message));
+            Assert.DoesNotContain(plan.Notices, notice => notice.Contains("otro rack del dibujo"));
+        }
+
         // Data that is there and cannot be read may be a view of any rack.
         public static TheoryData<string> Unreadable => new TheoryData<string>
         {

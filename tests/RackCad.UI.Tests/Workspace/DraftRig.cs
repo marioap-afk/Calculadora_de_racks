@@ -30,7 +30,7 @@ namespace RackCad.UI.Tests
         public DraftRig(Func<RackCatalog>? catalog = null, string? library = null)
         {
             Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
-            var summary = new WorkspaceBrowserSummaryPortDouble
+            Summary = new WorkspaceBrowserSummaryPortDouble
             {
                 ListResponder = (_, _) => BrowserRackList.Ready(new[]
                 {
@@ -42,7 +42,7 @@ namespace RackCad.UI.Tests
                     new BrowserRackListEntry("CAB-1", "CAB 1", RackEmbedDocument.KindCabecera, new[] { "lateral" }),
                 }),
             };
-            var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), summary, new WorkspacePilotEditPortDouble());
+            var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), Summary, Pilot);
             Window = new RackCadWindowViewModel(panel, null, library == null ? null : new LibraryFolder(library), Door, catalog ?? UiSupport.LoadCatalogSafe);
             Window.Refresh();
         }
@@ -50,6 +50,10 @@ namespace RackCad.UI.Tests
         public WorkspacePortDouble Host { get; }
 
         public DraftDoor Door { get; } = new();
+
+        public WorkspaceBrowserSummaryPortDouble Summary { get; }
+
+        public WorkspacePilotEditPortDouble Pilot { get; } = new();
 
         public RackCadWindowViewModel Window { get; }
 
@@ -167,8 +171,18 @@ namespace RackCad.UI.Tests
     }
 
     internal sealed class DraftDoor : IRackCadSelectiveDoorPort, IRackCadVariablesDoorPort, IRackCadUpdateAllDoorPort, IRackCadPushBackDoorPort,
-        IRackCadCamaDoorPort, IRackCadCantileverDoorPort, IRackCadCabeceraDoorPort, IRackCadShortcutPort
+        IRackCadCamaDoorPort, IRackCadCantileverDoorPort, IRackCadCabeceraDoorPort, IRackCadShortcutPort, IRackCadRenamePort
     {
+        public event Action<RackCadRenameAsk>? UnwrittenAsked;
+
+        public event Action<RackCadRenamed>? RacksRenamed;
+
+        /// <summary>RACKRENOMBRAR asks which racks have work without writing (I-81).</summary>
+        public void AskUnwritten(RackCadRenameAsk ask) => UnwrittenAsked?.Invoke(ask);
+
+        /// <summary>RACKRENOMBRAR wrote those names.</summary>
+        public void SayRenamed(RackCadRenamed renamed) => RacksRenamed?.Invoke(renamed);
+
         public event Action<RackCadShortcutAsk>? ShortcutAsked;
 
         public event Action<RackCadShortcutAsk>? ShortcutDone;

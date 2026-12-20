@@ -97,6 +97,26 @@ public class RackCadWindowListTests
         }
     }
 
+    /// <summary>I-81: RACKRENOMBRAR wrote those names, so what is remembered says them without reading the drawing again.</summary>
+    [Fact]
+    public void TheNamesThatWereWrittenAreRememberedWithoutReadingAndOnlyInTheirSession()
+    {
+        var rig = new Rig();
+        rig.Facts[S2] = new List<BrowserRackFact>(rig.Facts[S1]);
+        rig.Summaries.ReadList(S1);
+        rig.Summaries.ReadList(S2);
+        rig.Summaries.Read(S1, "R-1");
+        var reads = rig.Reads.Count;
+
+        rig.Summaries.Rename(S1, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["r-1"] = "VNA 1", ["R-9"] = "No está" });
+
+        Assert.Equal(new[] { "VNA 1", "Segundo", null }, rig.Summaries.ReadList(S1).Racks.Select(r => r.Name).ToArray());
+        Assert.Equal(new[] { "frontal", "lateral" }, rig.Summaries.ReadList(S1).Racks[0].Views);
+        Assert.Equal("VNA 1", rig.Summaries.Read(S1, "R-1").Name);
+        Assert.Equal("Rack uno", rig.Summaries.ReadList(S2).Racks[0].Name);
+        Assert.Equal(reads, rig.Reads.Count);
+    }
+
     [Fact]
     public void AnEmptyDrawingIsAReadyEmptyList()
     {

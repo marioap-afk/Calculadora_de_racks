@@ -198,6 +198,7 @@ namespace RackCad.Tests
         /// </summary>
         internal static readonly IReadOnlyList<ComposeCall> ExpectedComposeCensus = new[]
         {
+            new ComposeCall("src/RackCad.Application/Renaming/RackRenameSnapshot.cs", "Renamed", "source"),
             new ComposeCall("src/RackCad.Application/Systems/PushBack/Pilot/PushBackPilotUpdatePlan.cs", "ComposeMemberEnvelope", "source"),
             new ComposeCall("src/RackCad.Application/Views/Placement/RackProjectionEnvelopeName.cs", "WithLogicalName", "source"),
             new ComposeCall("src/RackCad.Application/Views/Preparation/RackInsertedViewSource.cs", "Edited", "source"),

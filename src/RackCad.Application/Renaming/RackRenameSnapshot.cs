@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
 using RackCad.Application.Persistence;
+using RackCad.Application.Systems.Shared;
 
 namespace RackCad.Application.Renaming
 {
@@ -43,6 +44,17 @@ namespace RackCad.Application.Renaming
             {
                 return null; // the stores say by throwing that they cannot read it; here it is an answer, and it stops the whole batch
             }
+        }
+
+        /// <summary>That envelope with another name, also in the copy of it that the design holds (I-81 §2.7). What the plan writes and what is tried before offering a rack.</summary>
+        public static RackEmbedDocument Renamed(RackEmbedDocument source, string name)
+            => RackEmbedComposer.Compose(source, source.Kind, source.Id, name, source.View, source.Section, RackDesignName.Write(source.Kind, source.Design, name));
+
+        /// <summary>The kind of view it draws, to order by it. One that is not recognized counts as a front: its rack is refused anyway.</summary>
+        public static DimensionViewKind ViewOf(RackEmbedDocument embed)
+        {
+            var view = RackViewCodec.Decode(embed.Kind, embed.View, embed.Section);
+            return view.HasAddress ? view.Address.Kind : DimensionViewKind.Frontal;
         }
 
         private static bool RepeatsAMember(string payload)

@@ -157,10 +157,8 @@ namespace RackCad.Application.Renaming
             {
                 foreach (var view in rack.Views)
                 {
-                    var source = view.Definition.Embed;
-                    var embed = RackEmbedComposer.Compose(source, source.Kind, source.Id, name, source.View, source.Section, RackDesignName.Write(source.Kind, source.Design, name));
                     var label = view.Label == null ? null : RackRenameLabels.Drawn(view.Address, name);
-                    writes.Add(new RackRenameWrite(view.Definition.Key, embed, _blockNames.TryGetValue(view.Definition.Key, out var blockName) ? blockName : null, view.Label?.Key, label));
+                    writes.Add(new RackRenameWrite(view.Definition.Key, RackRenameEnvelope.Renamed(view.Definition.Embed, name), _blockNames.TryGetValue(view.Definition.Key, out var blockName) ? blockName : null, view.Label?.Key, label));
                 }
             }
 

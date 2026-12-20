@@ -52,40 +52,47 @@ namespace RackCad.Plugin.Systems.Shared
         }
 
         public static string Read(Transaction transaction, ObjectId entityId)
+            => TryReadEntry(transaction, entityId, out var payload) && payload.Length > 0 ? payload : null;
+
+        /// <summary>
+        /// Whether the entity has the entry, and its text: an entry that is there and empty is true with an empty text. <see cref="Read"/> gives null
+        /// for both; whoever must not take data that was lost for data that never was asks here (I-81 §2.4).
+        /// </summary>
+        public static bool TryReadEntry(Transaction transaction, ObjectId entityId, out string payload)
         {
+            payload = null;
             if (transaction == null || entityId.IsNull)
             {
-                return null;
+                return false;
             }
 
             var entity = (DBObject)transaction.GetObject(entityId, OpenMode.ForRead);
             if (entity.ExtensionDictionary.IsNull)
             {
-                return null;
+                return false;
             }
 
             var dictionary = (DBDictionary)transaction.GetObject(entity.ExtensionDictionary, OpenMode.ForRead);
             if (!dictionary.Contains(DictKey))
             {
-                return null;
-            }
-
-            var xrecord = (Xrecord)transaction.GetObject(dictionary.GetAt(DictKey), OpenMode.ForRead);
-            if (xrecord?.Data == null)
-            {
-                return null;
+                return false;
             }
 
             var builder = new StringBuilder();
-            foreach (TypedValue value in xrecord.Data)
+            var xrecord = (Xrecord)transaction.GetObject(dictionary.GetAt(DictKey), OpenMode.ForRead);
+            if (xrecord?.Data != null)
             {
-                if (value.TypeCode == (int)DxfCode.Text)
+                foreach (TypedValue value in xrecord.Data)
                 {
-                    builder.Append(value.Value as string);
+                    if (value.TypeCode == (int)DxfCode.Text)
+                    {
+                        builder.Append(value.Value as string);
+                    }
                 }
             }
 
-            return builder.Length == 0 ? null : builder.ToString();
+            payload = builder.ToString();
+            return true;
         }
     }
 }

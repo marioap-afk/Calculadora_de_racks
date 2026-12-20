@@ -153,10 +153,9 @@ namespace RackCad.Application.Renaming
         {
             foreach (var definition in definitions)
             {
-                var embed = definition.Embed;
                 try
                 {
-                    RackEmbedComposer.Compose(embed, embed.Kind, embed.Id, embed.Name, embed.View, embed.Section, RackDesignName.Write(embed.Kind, embed.Design, "RACK"));
+                    RackRenameEnvelope.Renamed(definition.Embed, "RACK");
                 }
                 catch (Exception ex)
                 {
