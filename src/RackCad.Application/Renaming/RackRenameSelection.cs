@@ -87,7 +87,7 @@ namespace RackCad.Application.Renaming
         public IReadOnlyList<string> RackIds => Picks.Select(pick => pick.RackId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         /// <summary>The turn for what is picked after all of this.</summary>
-        public int NextTurn => Picks.Count == 0 ? 1 : Picks.Max(pick => pick.Turn) + 1;
+        public int NextTurn => _references.Count == 0 ? 1 : _references.Max(reference => reference.Pick.Turn) + 1; // also after the ones that do not count now: they may come back
 
         /// <summary>What was picked and left out, or null: nothing is ignored without saying so.</summary>
         public string Notice

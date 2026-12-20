@@ -34,8 +34,8 @@ namespace RackCad.Application.Renaming
         /// <summary>Two centres closer than this, in drawing units, are in the same row or column.</summary>
         public const double Tolerance = 0.01;
 
-        // A jump is compared with these decimals: a box moved or turned comes back with some noise in the last ones, and that decides nothing.
-        private const int Decimals = 6;
+        // A box that was moved or turned comes back with an error in the last bits of its coordinates, far below this: a jump of just the tolerance is one.
+        private const double Noise = 1e-9;
 
         private static readonly DimensionViewKind[] ViewPreference = { DimensionViewKind.Planta, DimensionViewKind.Frontal, DimensionViewKind.Lateral };
 
@@ -105,7 +105,7 @@ namespace RackCad.Application.Renaming
             var group = new List<RackRenamePick>();
             foreach (var pick in picks.OrderBy(value))
             {
-                if (group.Count > 0 && Math.Round(value(pick) - value(group[group.Count - 1]), Decimals) >= Tolerance)
+                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= Tolerance - Noise)
                 {
                     yield return group;
                     group = new List<RackRenamePick>();

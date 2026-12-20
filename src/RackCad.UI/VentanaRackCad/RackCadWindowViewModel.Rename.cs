@@ -21,7 +21,14 @@ namespace RackCad.UI.VentanaRackCad
         // It is not contained here: an answer that fails has to reach the command as no answer, and the door does not let it go further.
         private void OnUnwrittenAsked(RackCadRenameAsk ask)
         {
-            ask.Unwritten = RackList.UnwrittenWorkOf(ask.Session, ask.RackIds);
+            var unwritten = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var rackId in ask.RackIds)
+            {
+                var work = RackList.UnwrittenWorkOf(ask.Session, rackId);
+                if (work != null) unwritten[rackId] = work;
+            }
+
+            ask.Unwritten = unwritten;
         }
 
         private void OnRacksRenamed(RackCadRenamed renamed)

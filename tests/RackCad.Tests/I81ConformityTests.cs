@@ -4,6 +4,9 @@ using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Renaming;
+using RackCad.Application.VentanaRackCad;
+using RackCad.Application.Workspace;
+using RackCad.Application.Workspace.Drafts;
 using Xunit;
 
 namespace RackCad.Tests
@@ -133,6 +136,47 @@ namespace RackCad.Tests
             }
         }
 
+        /// <summary>The view of a rack taken out decides how the others are put in order, so what it changes has to be approved again.</summary>
+        [Fact]
+        public void AnOrderThatCannotUseTheSameViewAnyMoreIsApprovedAgain()
+        {
+            var drawing = new I81Drawing();
+            string Design(string name) => I81RenameKit.Design(I81RenameKit.Selective, name, label: false); // without a label there is nothing else to say
+            drawing.Add(I81RenameKit.Selective, "a", "R1", "planta", -1, Design("R1"));
+            var other = drawing.Add(I81RenameKit.Selective, "b", "R2", "planta", -1, Design("R2"));
+            var request = drawing.Request(Options, RackRenameOrder.LeftToRight, "a", "b");
+            request = request with { Entries = request.Entries.Select(entry => entry with { IsIncluded = entry.RackId == "a" }).ToList() };
+            var approved = drawing.Plan(request);
+            Assert.Empty(approved.Notices);
+
+            drawing.Change(other, view => view with { Payload = new RackEmbedStore().Serialize(I81RenameKit.Embed(I81RenameKit.Selective, "b", "R2", "frontal", 0, Design("R2"))) });
+            var outcome = drawing.Apply(approved);
+            Assert.Equal((RackRenameOutcomeKind.Changed, 0), (outcome.Kind, drawing.Writes));
+            Assert.Equal(RackRenameOrdering.Order(outcome.Plan.Request.Selection.Picks, RackRenameOrder.LeftToRight).Notice, Assert.Single(outcome.Plan.Notices));
+            Assert.Equal(RackRenameOutcomeKind.Written, drawing.Apply(outcome.Plan).Kind);
+
+            // By hand nothing is put in order, and there is nothing to say.
+            Assert.Empty(drawing.Plan(outcome.Plan.Request with { Order = RackRenameOrder.Manual }).Notices);
+        }
+
+        /// <summary>A click keeps its turn while its reference does not count: what is picked next goes behind it, also when it counts again.</summary>
+        [Fact]
+        public void WhatIsPickedLaterNeverSharesATurnWithWhatWasLost()
+        {
+            RackRenamePicked One(string reference, string rackId, double x) => new RackRenamePicked(reference, RackRenamePickedKind.Rack, rackId, X: x);
+            var turns = new RackRenameTurns(1);
+            foreach (var reference in new[] { "a1", "a2" }) turns.Added(new[] { reference }, isClick: true);
+            var picked = RackRenameSelection.Of(new[] { One("a1", "a", 500), One("a2", "a", 600) }, turns);
+
+            var without = picked.Now(new[] { One("a1", "a", 500), One("a2", "z", 600) }); // the second click draws another rack now
+            Assert.Equal((1, 3), (without.Picks.Count, without.NextTurn));
+            var later = new RackRenameTurns(without.NextTurn);
+            later.Added(new[] { "b" }, isClick: true);
+            var back = without.With(RackRenameSelection.Of(new[] { One("b", "b", 0) }, later)).Now(new[] { One("a2", "a", 600), One("b", "b", 0) });
+            Assert.Equal(new[] { 2, 3 }, back.Picks.Select(pick => pick.Turn));
+            Assert.Equal(new[] { "a", "b" }, RackRenameOrdering.Order(back.Picks, RackRenameOrder.Clicks).RackIds); // and not «b», which is at the left
+        }
+
         // ---- every system is read with its variables (N-4, N-8 and N-14) -------------------------------------------
 
         [Theory]
@@ -195,7 +239,61 @@ namespace RackCad.Tests
             Assert.Equal((RackRenameOutcomeKind.Changed, RackRenameRowState.Error), (outcome.Kind, outcome.Plan.Rows[0].State));
         }
 
+        /// <summary>
+        /// The panel keeps its work under the RackId as it was written when it was opened and looks for it minding the case. The window is asked also that
+        /// way, whatever the state of the work: one in conflict may have no change of its own, and then nothing says it is at risk.
+        /// </summary>
+        [Fact]
+        public void TheWindowIsAskedForTheWorkOfTheRackAsThePanelKeepsIt()
+        {
+            var rig = new WorkspaceHostRig().WithDocument(100);
+            rig.Host.OpenPanel();
+            var session = rig.ActiveSession;
+            Assert.Empty(rig.Host.DraftRackIdsOf(session));
+            var draft = DraftKit.Born(rig.Host.OpenDrafts, session, "ABC");
+            DraftKit.Born(rig.Host.OpenDrafts, session, "otro");
+            draft.ConfirmBase(DraftKit.Base(DraftKit.Mutable("D9")));
+            Assert.Equal((DraftStatus.Conflict, false), (draft.Status, draft.IsDirty));
+
+            var ask = new RackCadRenameAsk(session, new[] { "abc", "x" }, rig.Host.DraftRackIdsOf(session));
+            Assert.Equal(new[] { "abc", "x", "ABC" }, ask.RackIds);
+            Assert.Empty(rig.Host.DraftRackIdsOf(new SessionId(99)));
+            Assert.Equal(new[] { "ABC" }, new RackCadRenameAsk(session, new[] { "ABC" }, rig.Host.DraftRackIdsOf(session)).RackIds);
+        }
+
         // ---- the copy of the name inside (N-10 and N-17) -----------------------------------------------------------
+
+        /// <summary>One view says the name and another one says none: the design inside, the same in both, does not hide it.</summary>
+        [Fact]
+        public void ViewsOfWhichOnlyOneSaysTheNameAreSaidToDiffer()
+        {
+            var drawing = new I81Drawing();
+            var design = I81RenameKit.Design(I81RenameKit.Selective, "R");
+            var blank = drawing.Add(I81RenameKit.Selective, "a", string.Empty, "frontal", 0, design, "uno");
+            drawing.Add(I81RenameKit.Selective, "a", "R", "planta", -1, design, "dos", picked: false);
+            var plan = drawing.Plan(Options, "a");
+            Assert.Equal("R", plan.Rows[0].CurrentName);
+            Assert.Contains("Las vistas de un rack tienen nombres distintos entre sí. Al aplicar, todas quedan con el nuevo.", plan.Notices);
+            Assert.Equal(RackRenameOutcomeKind.Written, drawing.Apply(plan).Kind);
+            Assert.Equal("N 1", drawing.EmbedOf(blank).Name);
+            Assert.DoesNotContain(drawing.Plan(I81RenameKit.Options("M "), "a").Notices, notice => notice.Contains("distintos"));
+        }
+
+        /// <summary>The name changes and what is drawn does not: the text is not written, and the screen is not drawn again (A-2).</summary>
+        [Fact]
+        public void ALabelThatAlreadySaysItIsNotDrawnAgain()
+        {
+            var drawing = new I81Drawing();
+            var key = drawing.Add(I81RenameKit.Selective, "a", "R 1", "frontal", 0, block: "R 1", texts: drawing.Label("R 1", 9.0));
+            drawing.InsideAnotherBlock = key;
+            var outcome = drawing.Apply(drawing.Plan(I81RenameKit.Options(" R "), "a"));
+            Assert.Equal((RackRenameOutcomeKind.Written, false, 0, 1), (outcome.Kind, outcome.NeedsRegen, drawing.Refreshed, drawing.Writes));
+            Assert.Equal((" R 1", "R 1"), (drawing.EmbedOf(key).Name, drawing.Of(key).Texts[0].Value));
+
+            outcome = drawing.Apply(drawing.Plan(I81RenameKit.Options("S "), "a"));
+            Assert.Equal((true, 1, "S 1"), (outcome.NeedsRegen, drawing.Refreshed, drawing.Of(key).Texts[0].Value));
+        }
+
 
         [Theory]
         [InlineData("")]

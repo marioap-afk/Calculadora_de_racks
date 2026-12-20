@@ -11,15 +11,22 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public sealed class RackCadRenameAsk
     {
-        public RackCadRenameAsk(SessionId session, IReadOnlyCollection<string> rackIds)
+        /// <param name="drafts">
+        /// The racks of that drawing with work in memory, as the host keeps them: it looks for them minding the case, and the same RackId may be written
+        /// another way in the drawing. The ones of the batch are asked for also as they are kept.
+        /// </param>
+        public RackCadRenameAsk(SessionId session, IReadOnlyCollection<string> rackIds, IReadOnlyCollection<string> drafts)
         {
+            if (rackIds == null) throw new ArgumentNullException(nameof(rackIds));
+            if (drafts == null) throw new ArgumentNullException(nameof(drafts));
             Session = session;
-            RackIds = rackIds ?? throw new ArgumentNullException(nameof(rackIds));
+            RackIds = rackIds.Concat(drafts.Where(draft => rackIds.Contains(draft, StringComparer.OrdinalIgnoreCase))).Distinct(StringComparer.Ordinal).ToList();
         }
 
         /// <summary>The drawing of the command: the same RackId in another drawing is another rack.</summary>
         public SessionId Session { get; }
 
+        /// <summary>The racks asked for, in every way their RackId is written: the answer does not mind the case.</summary>
         public IReadOnlyCollection<string> RackIds { get; }
 
         /// <summary>Set by the window: the state of the work of each rack that has some, in its words. It stays null when nobody answered.</summary>

@@ -155,6 +155,8 @@ namespace RackCad.Application.Renaming
             if (errors.Count == 0 && named.Count == 0) errors.Add("No hay ningún rack incluido.");
             if (errors.Count == 0 && changes.Count == 0) errors.Add("Todos los racks incluidos ya tienen ese nombre: no hay nada que cambiar.");
 
+            // The order by hand has nothing to say. The others say what they could not do, and that is part of what is approved.
+            if (request.Order != RackRenameOrder.Manual && RackRenameOrdering.Order(request.Selection.Picks, request.Order).Notice is { } order) notices.Add(order);
             Repeated(reading, named, rows, notices);
             var blockNames = BlockNamesOf(reading, changes, notices);
             LabelsNotFound(changes, notices);
@@ -174,7 +176,10 @@ namespace RackCad.Application.Renaming
                 foreach (var view in rack.Views)
                 {
                     var label = view.Label == null ? null : RackRenameLabels.Drawn(view.Address, name);
-                    writes.Add(new RackRenameWrite(view.Definition.Key, RackRenameEnvelope.Renamed(view.Definition.Embed, name), _blockNames.TryGetValue(view.Definition.Key, out var blockName) ? blockName : null, view.Label?.Key, label));
+                    if (string.Equals(label, view.Label?.Text, StringComparison.Ordinal)) label = null; // it already says it: nothing to draw again
+                    writes.Add(new RackRenameWrite(
+                        view.Definition.Key, RackRenameEnvelope.Renamed(view.Definition.Embed, name), _blockNames.TryGetValue(view.Definition.Key, out var blockName) ? blockName : null,
+                        label == null ? null : view.Label.Key, label));
                 }
             }
 

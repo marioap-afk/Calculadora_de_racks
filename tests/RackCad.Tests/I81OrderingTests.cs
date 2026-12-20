@@ -55,6 +55,10 @@ namespace RackCad.Tests
                 Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + RackRenameOrdering.Tolerance + noise, 20)));
                 Assert.Equal("top bottom", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + 0.009 + noise, 20)));
 
+                // A real jump is not noise, however near it is of the tolerance.
+                Assert.Equal("top bottom", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + 0.0099996 + noise, 20)));
+                Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + 0.0100004 + noise, 20)));
+
                 // The same with the two references of one rack: they are in one column, so the one above counts, and it is over the other rack.
                 Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, At("a", at, 0), At("a", at + noise, 50), At("b", at, 25)));
             }

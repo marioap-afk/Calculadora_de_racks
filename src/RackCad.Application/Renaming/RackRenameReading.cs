@@ -65,7 +65,8 @@ namespace RackCad.Application.Renaming
 
         /// <summary>Whether its views, or a view and the design inside it, say different names; renaming it leaves them all with the same one.</summary>
         internal bool HasSeveralNames
-            => Views.SelectMany(view => new[] { view.Definition.Embed.Name, view.InnerName }).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.Ordinal).Skip(1).Any();
+            => Views.SelectMany(view => new[] { view.Definition.Embed.Name, view.InnerName }).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.Ordinal).Skip(1).Any()
+                || Views.Select(view => string.IsNullOrWhiteSpace(view.Definition.Embed.Name) ? string.Empty : view.Definition.Embed.Name).Distinct(StringComparer.Ordinal).Skip(1).Any(); // one says it and another does not
 
         internal bool IsNamed(string name)
             => Views.All(view => string.Equals(view.Definition.Embed.Name, name, StringComparison.Ordinal)

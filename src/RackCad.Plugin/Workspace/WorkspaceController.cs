@@ -245,7 +245,7 @@ namespace RackCad.Plugin.Workspace
 
         /// <summary>The question of RACKRENOMBRAR for the session of that document (I-81 §2.9); null without one.</summary>
         internal RackCadRenameAsk RenameAskOf(Document document, IReadOnlyCollection<string> rackIds) =>
-            SessionOf(document) is { } session ? new RackCadRenameAsk(session, rackIds) : null;
+            SessionOf(document) is { } session ? new RackCadRenameAsk(session, rackIds, _host.DraftRackIdsOf(session)) : null;
 
         /// <summary>Racks of that document have new names (I-81 §2.9): what the navigation remembers says them, and the drawing is not read.</summary>
         internal RackCadRenamed Renamed(Document document, IReadOnlyDictionary<string, string> names)

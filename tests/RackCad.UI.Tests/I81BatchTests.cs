@@ -257,7 +257,7 @@ namespace RackCad.UI.Tests
         {
             var rig = I81BatchRig.Of(1, 1);
             Assert.False(rig.Batch.Apply(_ => throw new ArgumentException("eLockViolation")));
-            Assert.Equal("No se cambió nada en el dibujo: AutoCAD no dejó escribir los nombres (eLockViolation). El detalle está en el registro de RackCad.", rig.Batch.Status.Text);
+            Assert.Equal("No se cambió nada en el dibujo: AutoCAD no dejó escribir los nombres. El detalle está en el registro de RackCad.", rig.Batch.Status.Text);
         }
 
         [Fact]

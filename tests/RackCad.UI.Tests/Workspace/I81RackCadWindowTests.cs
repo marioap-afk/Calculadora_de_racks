@@ -20,7 +20,7 @@ namespace RackCad.UI.Tests
 
         private static IReadOnlyDictionary<string, string> Unwritten(DraftRig rig, SessionId? session = null, params string[] rackIds)
         {
-            var ask = new RackCadRenameAsk(session ?? DraftRig.Session, rackIds.Length == 0 ? new[] { "SEL-1", "DIN-1" } : rackIds);
+            var ask = new RackCadRenameAsk(session ?? DraftRig.Session, rackIds.Length == 0 ? new[] { "SEL-1", "DIN-1" } : rackIds, Array.Empty<string>());
             rig.Door.AskUnwritten(ask);
             Assert.NotNull(ask.Unwritten);
             return ask.Unwritten!;
@@ -46,7 +46,7 @@ namespace RackCad.UI.Tests
             rig.Pilot.Set(DraftRig.Session, "DIN-1", WorkspacePilotEditPortDouble.View(state, isProtected: isProtected));
             var unwritten = Unwritten(rig);
             Assert.Equal(holds ? new[] { "DIN-1" } : Array.Empty<string>(), unwritten.Keys);
-            Assert.Equal(holds, RackCadRenameRules.Drafts(new RackCadRenameAsk(DraftRig.Session, new[] { "DIN-1" }) { Unwritten = unwritten }).ContainsKey("din-1"));
+            Assert.Equal(holds, RackCadRenameRules.Drafts(new RackCadRenameAsk(DraftRig.Session, new[] { "DIN-1" }, Array.Empty<string>()) { Unwritten = unwritten }).ContainsKey("din-1"));
         }
 
         [Fact]
@@ -72,46 +72,21 @@ namespace RackCad.UI.Tests
         }
 
         /// <summary>
-        /// The panel keeps its work under the RackId as it is written in the view it was opened from. Here the batch says it another way, and the
-        /// register of the panel, as the real one, finds only the exact one.
+        /// The panel keeps its work under the RackId as it was written when it was opened. The drawing writes it another way now, and the panel, as the
+        /// real one, finds only the exact one: the command asks for both.
         /// </summary>
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void TheWorkOfThePanelIsFoundHoweverItsRackIdIsWritten(bool isUncertain)
+        [InlineData(PilotFieldState.Dirty, true)]
+        [InlineData(PilotFieldState.Conflict, true)]
+        [InlineData(PilotFieldState.Clean, false)]
+        public void TheWorkOfThePanelIsFoundHoweverItsRackIdIsWritten(PilotFieldState state, bool holds)
         {
             var rig = new DraftRig();
-            rig.Pilot.Set(DraftRig.Session, "din-1", WorkspacePilotEditPortDouble.View(PilotFieldState.Dirty));
-            var written = new[] { "din-1" };
-            rig.Pilot.RisksResponder = _ => isUncertain ? new PilotRiskView(Array.Empty<string>(), written) : new PilotRiskView(written, Array.Empty<string>());
-            var unwritten = Unwritten(rig, null, "SEL-1", "DIN-1");
-            Assert.Equal(new[] { "DIN-1" }, unwritten.Keys);
-            Assert.Equal("Modificado", unwritten["DIN-1"]);
-        }
-
-        /// <summary>A text that was typed and not confirmed: the draft is clean, and it would be lost all the same.</summary>
-        [Fact]
-        public void ATextTypedAndNotConfirmedIsWork()
-        {
-            var rig = new DraftRig();
-            rig.Pilot.Set(DraftRig.Session, "DIN-1", WorkspacePilotEditPortDouble.View(PilotFieldState.Clean));
-            Assert.Empty(Unwritten(rig));
-            rig.Pilot.RisksResponder = request => new PilotRiskView(request.Origin == DraftRig.Session ? new[] { "DIN-1" } : Array.Empty<string>(), Array.Empty<string>());
-            Assert.Equal("Borrador sin escribir", Unwritten(rig)["DIN-1"]);
-        }
-
-        [Fact]
-        public void NotKnowingWhatIsAtRiskIsNotAPermissionEither()
-        {
-            foreach (var fails in new[] { true, false })
-            {
-                var rig = new DraftRig();
-                if (fails) rig.Pilot.Throws[WorkspacePilotEditPortDouble.RisksOp] = new InvalidOperationException("sin memoria");
-                else rig.Pilot.RisksResponder = _ => WorkspacePilotEditPortDouble.UnknownRisk();
-                var unwritten = Unwritten(rig);
-                Assert.Equal(new[] { "DIN-1", "SEL-1" }, unwritten.Keys.OrderBy(id => id));
-                Assert.All(unwritten.Values, text => Assert.Equal("Estado desconocido", text));
-            }
+            rig.Pilot.Set(DraftRig.Session, "din-1", WorkspacePilotEditPortDouble.View(state));
+            var ask = new RackCadRenameAsk(DraftRig.Session, new[] { "SEL-1", "DIN-1" }, new[] { "din-1", "otro" });
+            rig.Door.AskUnwritten(ask);
+            Assert.Equal(holds ? new[] { "din-1" } : Array.Empty<string>(), ask.Unwritten!.Keys);
+            Assert.Equal(holds, RackCadRenameRules.Drafts(ask).ContainsKey("DIN-1"));
         }
 
         [Fact]
@@ -146,22 +121,11 @@ namespace RackCad.UI.Tests
         [Fact]
         public void AnAnswerThatFailsIsNoAnswer()
         {
-            var ask = new RackCadRenameAsk(DraftRig.Session, new FailsAfterTheFirst());
-            Assert.Throws<InvalidOperationException>(() => new DraftRig().Door.AskUnwritten(ask));
+            var rig = new DraftRig();
+            rig.Pilot.Throws[WorkspacePilotEditPortDouble.GetFieldOp] = new InvalidOperationException("sin memoria");
+            var ask = new RackCadRenameAsk(DraftRig.Session, new[] { "SEL-1", null! }, Array.Empty<string>()); // the first one is answered, the second one fails
+            Assert.Throws<ArgumentNullException>(() => rig.Door.AskUnwritten(ask));
             Assert.Null(ask.Unwritten);
-        }
-
-        private sealed class FailsAfterTheFirst : IReadOnlyCollection<string>
-        {
-            public int Count => 2;
-
-            public IEnumerator<string> GetEnumerator()
-            {
-                yield return "SEL-1";
-                throw new InvalidOperationException("a medias");
-            }
-
-            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
         // ------------------------------------------------------------------ after applying

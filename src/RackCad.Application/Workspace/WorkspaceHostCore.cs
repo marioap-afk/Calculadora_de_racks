@@ -286,6 +286,12 @@ namespace RackCad.Application.Workspace
         /// <summary>The registry of drafts of the process, for the tests of this assembly. Nothing of the product reads it from outside.</summary>
         internal DraftRegistry OpenDrafts => _drafts;
 
+        /// <summary>
+        /// The racks of that session with work in memory, whatever its state, each RackId as it was written when its work was opened. From memory, and it
+        /// decides nothing: RACKRENOMBRAR asks about them however the drawing writes them now (I-81 §2.9).
+        /// </summary>
+        public IReadOnlyList<string> DraftRackIdsOf(SessionId session) => _drafts.RackIdsOf(session);
+
         /// <summary>The close policy over <see cref="OpenDrafts"/>. Until the lifecycle is wired nothing consults it.</summary>
         internal DraftClosePolicy ClosePolicy => _closePolicy;
 

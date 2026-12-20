@@ -83,7 +83,6 @@ namespace RackCad.UI
         private IReadOnlyDictionary<string, string> _drafts;
         private List<string> _rackIds = new List<string>();
         private RackRenameOrder _order = RackRenameOrder.LeftToRight;
-        private string _orderNotice;
         private RackNameOptions _options = new RackNameOptions();
         private RackRenamePlan _plan;
         private EditorStatusMessage _status = EditorStatusMessage.None;
@@ -169,7 +168,7 @@ namespace RackCad.UI
         public string ErrorsText => _rackIds.Count == 0 ? _reading?.Unreadable ?? string.Empty : string.Join("\n", _plan?.Errors ?? Array.Empty<string>());
 
         /// <summary>The warnings, one below another: none of them stops it.</summary>
-        public string NoticesText => string.Join("\n", new[] { Selection.Notice, _orderNotice }.Concat(_plan?.Notices ?? Array.Empty<string>()).Where(notice => notice != null));
+        public string NoticesText => string.Join("\n", new[] { Selection.Notice }.Concat(_plan?.Notices ?? Array.Empty<string>()).Where(notice => notice != null));
 
         /// <summary>What the last «Aplicar» did when it wrote nothing.</summary>
         public EditorStatusMessage Status { get => _status; private set => SetProperty(ref _status, value); }
@@ -231,7 +230,6 @@ namespace RackCad.UI
 
             if (!changed) return;
             _order = RackRenameOrder.Manual;
-            _orderNotice = null;
             OnPropertyChanged(nameof(Order));
             Recalculate();
         }
@@ -253,7 +251,7 @@ namespace RackCad.UI
             {
                 RackLog.Exception("RACKRENOMBRAR", ex);
                 Status = EditorStatusMessage.Error("No se cambió nada en el dibujo: "
-                    + (ex is InvalidOperationException ? ex.Message : "AutoCAD no dejó escribir los nombres (" + ex.Message + "). El detalle está en el registro de RackCad."));
+                    + (ex is InvalidOperationException ? ex.Message : "AutoCAD no dejó escribir los nombres. El detalle está en el registro de RackCad."));
                 return false;
             }
 
@@ -285,13 +283,10 @@ namespace RackCad.UI
                 var known = new HashSet<string>(_rackIds, StringComparer.OrdinalIgnoreCase);
                 var later = Selection.Picks.Where(pick => !known.Contains(pick.RackId)).ToList();
                 _rackIds = _rackIds.Concat(RackRenameOrdering.Order(later, RackRenameOrdering.Initial(later)).RackIds).ToList();
-                _orderNotice = null;
                 return;
             }
 
-            var ordered = RackRenameOrdering.Order(Selection.Picks, _order);
-            _rackIds = ordered.RackIds.ToList();
-            _orderNotice = ordered.Notice;
+            _rackIds = RackRenameOrdering.Order(Selection.Picks, _order).RackIds.ToList();
         }
 
         private void Recalculate()
