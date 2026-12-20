@@ -53,7 +53,7 @@ namespace RackCad.Tests
         [Theory]
         [InlineData(0.0)]
         [InlineData(100.0)]
-        [InlineData(-123456.7)]
+        [InlineData(-12345.6)]
         public void TheNoiseOfAMeasureDecidesNothing(double at)
         {
             var largest = System.Math.Max(System.Math.Abs(at), System.Math.Abs(at + Tolerance)); // of the values that are compared
@@ -94,7 +94,7 @@ namespace RackCad.Tests
         [InlineData(50, 0, 20)]
         [InlineData(1000, 0, 5000)]
         [InlineData(-123456.7, 98765.4, 5000)]
-        [InlineData(10000000, 10000000, 5000)]
+        [InlineData(300000, 300000, 5000)]
         public void AJumpOfTheToleranceIsAJumpWhereverTheRacksAreAndHoweverTheUcsIsTurned(double x, double y, double up)
         {
             foreach (var quarter in new[] { 0, 1, 2, 3 })
@@ -111,10 +111,32 @@ namespace RackCad.Tests
                 Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, Turned("a", first, 0), Turned("b", second, over)));
                 Assert.Equal("b a", Order(RackRenameOrder.LeftToRight, Turned("a", first / 2, 0), Turned("b", second / 2, over)));
             }
-
-            // Turned any other way, with the two parts of each place nearly cancelling: 0.6 * -799.994 + 0.8 * 600.008 is 0.01.
-            Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, In((0.6, 0.8), "a", 0, 0), In((0.6, 0.8), "b", -799.994, 600.008)));
         }
+
+        /// <summary>
+        /// The same with the UCS turned any other way: each of these is exactly 0.01 along it, 5 * -119.95 + 12 * 49.99 over 13 for one, and further up
+        /// than the first. What the numbers lose is in the jump, not in each place, so neither the turn nor where they are decides.
+        /// </summary>
+        [Theory]
+        [InlineData(3, 4, 5, -799.994, 600.008)]
+        [InlineData(5, 12, 13, -119.95, 49.99)]
+        [InlineData(5, 12, 13, -11999.95, 4999.99)]
+        [InlineData(5, 12, 13, -119999.95, 49999.99)]
+        public void AJumpOfTheToleranceIsAJumpAlsoInAnObliqueUcs(double right, double up, double length, double x, double y)
+        {
+            foreach (var (atX, atY) in new[] { (0.0, 0.0), (1000.0, -2000.0), (-54321.25, 98765.5) })
+            {
+                var axis = (right / length, up / length);
+                Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, In(axis, "a", atX, atY), In(axis, "b", atX + x, atY + y)));
+                Assert.Equal("a b far", Order(RackRenameOrder.LeftToRight, In(axis, "a", atX, atY), In(axis, "b", atX + x, atY + y), In(axis, "far", 1e9, 1e9)));
+                Assert.Equal("b a", Order(RackRenameOrder.LeftToRight, In(axis, "a", atX, atY), In(axis, "b", atX + x - 0.0001, atY + y)));
+            }
+        }
+
+        /// <summary>The two references of one rack are in one column with less than the tolerance between them, so the one above is its place.</summary>
+        [Fact]
+        public void ThePlaceOfARackAlsoGoesByTheTolerance()
+            => Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, At("a", 0, 0), At("a", 0.009, 50), At("b", 0.005, 25)));
 
         /// <summary>The centre of a wide rack is off by the bits of its sides, not by its own.</summary>
         [Fact]

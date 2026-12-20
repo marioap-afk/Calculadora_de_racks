@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using RackCad.Application.Systems.Shared;
 
@@ -31,21 +32,24 @@ namespace RackCad.Application.Renaming
     /// <summary>The order of a selection (I-81 §2.5). Pure and stable: the same picks always give the same order.</summary>
     public static class RackRenameOrdering
     {
-        /// <summary>Two centres closer than this, in drawing units, are in the same row or column.</summary>
+        /// <summary>
+        /// Two centres closer than this, in drawing units, are in the same row or column. The jump is measured to ten decimals (A-3): a drawing keeps 50.01
+        /// as 50.00999999999999801, and a centre that was moved or turned is off by its last bits too.
+        /// </summary>
         public const decimal Tolerance = 0.01m;
 
         private static readonly DimensionViewKind[] ViewPreference = { DimensionViewKind.Planta, DimensionViewKind.Frontal, DimensionViewKind.Lateral };
 
         /// <summary>
         /// How far a point of the drawing is along an axis of the UCS. Where that UCS has its origin does not count, because it moves them all alike. It is
-        /// added up in decimals: a centre that was moved or turned is off by its last bits, and 50.01 is 50.00999999999999801 to begin with, so with the
-        /// numbers as they come two racks a tolerance apart would be in one row or in two depending on where they are.
+        /// added up in decimals and with all the digits each number has, so it loses nothing however far from the origin the racks are.
         /// </summary>
         public static decimal Along((double X, double Y, double Z) point, (double X, double Y, double Z) axis)
         {
-            return Exact(point.X, 10) * Exact(axis.X, 15) + Exact(point.Y, 10) * Exact(axis.Y, 15) + Exact(point.Z, 10) * Exact(axis.Z, 15);
+            return Exact(point.X) * Exact(axis.X) + Exact(point.Y) * Exact(axis.Y) + Exact(point.Z) * Exact(axis.Z);
 
-            static decimal Exact(double value, int decimals) => Math.Round((decimal)Math.Clamp(value, -1e15, 1e15), decimals);
+            static decimal Exact(double value)
+                => decimal.Parse(Math.Clamp(value, -1e15, 1e15).ToString("G17", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
         }
 
         /// <summary>The order a selection opens with: the one of the clicks when every rack was picked by one, and from left to right otherwise.</summary>
@@ -122,7 +126,7 @@ namespace RackCad.Application.Renaming
             var group = new List<RackRenamePick>();
             foreach (var pick in picks.OrderBy(value))
             {
-                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= Tolerance)
+                if (group.Count > 0 && Math.Round(value(pick) - value(group[group.Count - 1]), 10) >= Tolerance)
                 {
                     yield return group;
                     group = new List<RackRenamePick>();
