@@ -358,6 +358,12 @@ namespace RackCad.Tests
             Assert.Contains("un valor que esta versión no conoce", Refused(wrapper => wrapper["PickTower"]!["Fronts"]![0]!["Cells"]![0]!["A"]!["Kind"] = 9), StringComparison.Ordinal);
             Refused(wrapper => wrapper["PickTower"]!["Fronts"]![0]!["Use"] = "Escalera");
 
+            // The header of a height of its own, and the cover of the floors (Lote 11).
+            Assert.Contains("«HeaderHeights[0].Zone»", Refused(wrapper => wrapper["PickTower"]!["HeaderHeights"]![0]!["Zone"] = 9), StringComparison.Ordinal);
+            Assert.Contains("«HeaderHeights[1].Zone»", Refused(wrapper => wrapper["PickTower"]!["HeaderHeights"]![1]!.AsObject().Remove("Zone")), StringComparison.Ordinal);
+            Assert.Contains("«HeaderHeights[0].Line»", Refused(wrapper => wrapper["PickTower"]!["HeaderHeights"]![0]!.AsObject().Remove("Line")), StringComparison.Ordinal);
+            Assert.Contains("«Floors.Deck»", Refused(wrapper => wrapper["PickTower"]!["Floors"]!["Deck"] = 99), StringComparison.Ordinal);
+
             // A tower the rules of the page refuse, a wrapper of another kind, the slot missing, and what is no document.
             Refused(wrapper => wrapper["PickTower"]!["HeadersA"] = 0);
             Refused(wrapper => wrapper["Kind"] = "Cama");

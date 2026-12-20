@@ -61,8 +61,8 @@ todas sus cabeceras a la misma altura.
 
 - **Los bloques y las filas del poste omega y de los largueros de troquel redondo**: los anexa el Owner.
 - **El polín del piso**: lo anexa el Owner. Va encima del larguero y reemplaza a los cargadores, a la vez que en el mezzanine (D-122).
-- **La regla del troquel en los demás racks.** El Selectivo, el Dinámico, el Push Back y la cabecera siguen tratando a todo poste formado como de gota de agua. Hace
-  falta cuando exista el otro, y es de cada iniciativa.
+- **La regla del troquel en los demás racks, y en las camas de la torre.** El Selectivo, el Dinámico, el Push Back y la cabecera siguen tratando a todo poste formado como
+  de gota de agua, y las camas de la torre son las de esos motores. Hace falta cuando exista el otro, y es de cada iniciativa. Mientras tanto, la torre lo avisa (D-126).
 - **Dibujar las vigas de los túneles**: siguen para después, como pidió el Owner.
 - El corte de las hojas de la cubierta, los accesos al piso, la cotización y la biblioteca de diseños de la torre.
 
