@@ -412,4 +412,29 @@ tras cambiar de dibujo y volver. Con `LOCKUI` en 2 no acopla y sí maximiza; en 
 Los reinicios de §10.2 no se repitieron con este DLL: la forma de escribir la posición y el tamaño en AutoCAD no ha cambiado desde `a6066d931`. El anfitrión
 solo añade desde entonces un dato a lo que lee.
 
-**FINAL_CANDIDATE_SHA: `07bbbbfe8076e77c64d4116b5f56c6e41b14ec02`, READY. Owner Validation: pending.**
+**FINAL_CANDIDATE_SHA: `07bbbbfe8076e77c64d4116b5f56c6e41b14ec02`, READY. Owner Validation: APROBADA (§12).**
+
+## 12. Owner Validation (2026-12-20)
+
+**APROBADA.** A la pregunta «¿Cómo salió la validación: todo bien, o algo falló?», el Owner respondió en el chat: «Todo bien».
+
+```text
+Fecha y zona:          2026-12-20, UTC-6 (registro a las 10:24)
+Validador:             el Owner
+Commit:                07bbbbfe8076e77c64d4116b5f56c6e41b14ec02
+DLL entregado:         D:\i80-ov2\RackCad.Plugin.dll
+SHA-256 del DLL:       1DDA7F1A087D84840D04BD53B862B1D72943EA7E983F0D2288CAD30927DDB8AE (igual al registrar)
+Version de AutoCAD:    2025 (R25.0.171.0.0)
+Biblioteca de bloques: D:\Base_de_datos_AutoCAD_V.0.dwg (override de settings.json)
+                       SHA-256 C16A2044E28CB14E3483AEEC9B594DA1B6FDE5DD34C74AA8F581C9C7CE11E4FD
+Guia:                  ocho casos, OV-01 a OV-08 (I-80-ov-guide.md)
+Resultado global:      aprobado, declarado en conjunto y sin detalle caso por caso
+Duracion activa:       UNKNOWN (no declarada)
+```
+
+- La biblioteca es la que había al registrar, con fecha 2026-12-19 17:38. Esta iniciativa no dibuja ni usa bloques.
+- El Owner no dijo si conectó un tercer monitor. Tres monitores, uno vertical, desconectar uno con AutoCAD abierto y las escalas de 150 y 200 % **siguen solo
+  simulados**.
+- La validación vale para `07bbbbfe8`. Al registrarla, `origin/main` ya iba por `036969902`, con cambios de Push Back, de la CI y de las pruebas Legacy. No comparte
+  ningún archivo con esta rama, y la mezcla de prueba sale sin conflictos. Integrar exige traer ese `main`, un Candidato nuevo con toda su evidencia, y que el
+  Owner decida si repite la validación (AGENTS.md, «Reutilización de evidencia»).
