@@ -305,9 +305,9 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnGuidePickClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.PickGuide);
 
-        private void OnGuideEverywhereClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.GuideEverywhere);
+        private void OnGuideEverywhereClick(object sender, RoutedEventArgs e) => _viewModel.Contained(() => _viewModel.GuideEverywhere());
 
-        private void OnGuideNowhereClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.GuideNowhere);
+        private void OnGuideNowhereClick(object sender, RoutedEventArgs e) => _viewModel.Contained(() => _viewModel.GuideNowhere());
 
         private void OnHomeClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.GoHome);
 

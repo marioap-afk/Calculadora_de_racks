@@ -542,6 +542,7 @@ namespace RackCad.UI.VentanaRackCad
             _request = null;
             _taken = false;
             _lastRead = read;
+            if (read.Opens) _catalog = null; // the variants of now: a variable may give one just added to the catalog (review of Lote 10)
             var values = read.Opens && read.Rack != null ? PickTowerEffectiveDesign.Resolve(read.Rack, read.Variables, PreviewCatalog) : null;
             var refusal = values == null ? null
                 : _edits != _editsAtRequest ? PickTowerEditRules.ChangedWhileReadingText // review of Lote 5: not over what was typed meanwhile

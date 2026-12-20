@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
@@ -239,6 +240,70 @@ namespace RackCad.UI.Tests
             Assert.False(page.StatusFailed, page.StatusText);
         }
 
+        [Fact]
+        public void WithAGuardOfAVariableTheTowerDoesNotGoBackToTheRuleOfTheEnds()
+        {
+            var page = SafetyPage(SelectiveSafetyDefaults.LateralType);
+            void Rule() => page.SafetyPanel.Inspector.Actions.Single(action => action.Key == "rule").Run();
+            var both = new Rig().New(SafetyRegister("SideBoth"));
+            both.SelectedTab = PickTowerPageViewModel.SafetyTabIndex;
+            both.SafetyPanel.Pick(SelectiveSafetyDefaults.LateralType);
+            Enter(SafetyField(both, "lateral:P1"), "=LADO"); // the same the rule gives
+            both.SafetyPanel.Inspector.Actions.Single(action => action.Key == "rule").Run();
+            Assert.Equal((true, false), (both.StatusFailed, PickTowerSafetyRules.GuardFollowsRule(Safety(both, SelectiveSafetyDefaults.LateralType))));
+            Assert.StartsWith("Lado del protector lateral de P1: lo gobierna la variable de proyecto «LADO».", both.StatusText);
+
+            page.SafetyPanel.Table[1].SideGuard.Choice!.SelectedValue = "B";
+            Rule();
+            Assert.True(PickTowerSafetyRules.GuardFollowsRule(Safety(page, SelectiveSafetyDefaults.LateralType)), page.StatusText);
+            SafetyField(both, "lateral:P1").Unlink();
+            both.SafetyPanel.Inspector.Actions.Single(action => action.Key == "rule").Run();
+            Assert.True(PickTowerSafetyRules.GuardFollowsRule(Safety(both, SelectiveSafetyDefaults.LateralType)), both.StatusText);
+        }
+
+        [Theory]
+        [InlineData(SelectiveSafetyDefaults.BotaType, 1, "bota:P1")]
+        [InlineData(SelectiveSafetyDefaults.LateralType, 1, "lateral:P1")]
+        [InlineData(SelectiveSafetyDefaults.DefensaType, 1, "defensa:P1.A")]
+        [InlineData(SelectiveSafetyDefaults.DesviadorType, 1, "desviador:P1 · N3")]
+        [InlineData(SelectiveSafetyDefaults.DefensaType, 11, "defensa:P11.B")]
+        public void WhatWasWrittenWhereAPostHasNothingNowIsDropped(string family, int post, string key)
+        {
+            var page = SafetyPage(family);
+            if (post > 1) page.RemoveTunnel(page.Tunnels[0]);
+            page.SafetyPanel.Pick(family);
+            AtPost(page, post);
+            var field = SafetyField(page, key);
+            field.Type("=LAR");
+            Assert.False(field.CommitByEnter());
+            Assert.False(page.CanInsert);
+
+            page.ChooseFront(1, extend: false);
+            if (post == 1) page.FrontUse = page.FrontUses.Single(option => option.Value == PickTowerFrontUse.Blank);
+            else
+            {
+                page.AddTunnel();
+                var tunnel = page.Tunnels.Last();
+                tunnel.Side = tunnel.Sides.Single(option => option.Value == B);
+                tunnel.To.Text = "13";
+                tunnel.From.Text = "9";
+            }
+
+            Assert.Contains("Se descartó lo escrito sin confirmar en «" + field.NamedLabel + "»", page.StatusText);
+            Assert.True(page.CanInsert, page.InsertReason);
+        }
+
+        [Fact]
+        public void TheBoxesByHandOfTheSafetyTakeTheirUnitToo()
+        {
+            var page = SafetyPage(SelectiveSafetyDefaults.DefensaType);
+            Write(page.SafetyPanel.Table[1].DefenseExit.Length, "0.5[m]");
+            Assert.Equal(19.685, Math.Round(PickTowerSafetyRules.DefenseAt(Safety(page, SelectiveSafetyDefaults.DefensaType), page.Rack!, 1, A), 3));
+            page.SafetyPanel.Table[1].DefenseExit.Length.Text = "-0.5[m]";
+            page.SafetyPanel.Table[1].DefenseExit.Length.Commit();
+            Assert.Contains("mayor que cero", page.SafetyPanel.Table[1].DefenseExit.Length.Error);
+        }
+
         // ------------------------------------------------------------------ the guide, in «Matriz»
 
         [Fact]
@@ -259,6 +324,17 @@ namespace RackCad.UI.Tests
             page.GuideEverywhere();
             Assert.Equal((true, true), (page.StatusFailed, page.StatusText.Contains("F2 · N3", StringComparison.Ordinal)));
             Assert.False(page.MatrixCell(2, 3).HasGuide);
+
+            // «En ninguna» in the inspector of the safety, with a variable that puts it: why it was not done, and not «en ninguna celda».
+            var put = new Rig().New(SafetyRegister(yes: true));
+            put.ChooseCell(2, 3, extend: false);
+            Enter(put.GuideLink!, "=LLEVA");
+            put.SelectedTab = PickTowerPageViewModel.SafetyTabIndex;
+            put.SafetyPanel.Pick(SelectiveSafetyDefaults.GuiaType);
+            put.SafetyPanel.Inspector.Actions.Single(action => action.Key == "none").Run();
+            Assert.True(put.StatusFailed && put.StatusText.Contains("gobierna la variable de proyecto «LLEVA»", StringComparison.Ordinal), put.StatusText);
+            Assert.True(put.MatrixCell(3, 3).HasGuide);
+
 
             // The whole level with one variable, and unlinked from there.
             page.ChooseLevel(3, extend: false);
@@ -321,6 +397,16 @@ namespace RackCad.UI.Tests
             Assert.Equal("picktower.safety.botaLado", Assert.Single(sent.ValueLinks).Key);
             rig.Door.AnswerUpdate();
             Assert.Equal("Limpio", page.StateText);
+
+            // The catalog is read again for each tower: a variable may give an element just added to it.
+            var current = new RackCatalog();
+            var late = new Rig(() => current);
+            Enter(SafetyField(made, "bota:variante"), "=BOTA");
+            var variant = made.Rack! with { Name = "Torre 3" };
+            late.Open(variant, SafetyRegister());
+            Assert.False(late.Page.IsEditingTower);
+            current = Catalog.Value;
+            Assert.True(late.Open(variant, SafetyRegister()).IsEditingTower, late.Window.ActionMessage);
 
             // A side its field does not have opens nothing, and it says where to repair it.
             var broken = new Rig();

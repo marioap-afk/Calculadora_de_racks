@@ -7,6 +7,7 @@ using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.VentanaRackCad
 {
@@ -102,6 +103,23 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
+        // ------------------------------------------------------------------ the safety (Lote 10)
+
+        /// <summary>
+        /// Whether a field of the safety by post has something to give there: nothing stands on the floor over a tunnel across, and no deflector goes
+        /// where nothing is loaded. One with a link has, so that it can be unlinked; and so has every other field.
+        /// </summary>
+        public bool OffersSafetyAt(PropertyId element)
+        {
+            if (IsLinked(element) || !PickTowerLinkedProperties.TryGet(element, out var row) || row.Safety == null || row.Place is not { } at) return true;
+            bool Stands(PickTowerSide side) => PickTowerSafetyRules.StandsOnFloor(Rack, at.A, side);
+            var measure = SelectivePlace.BaseOf(element);
+            return row.ElementKind == SelectivePlaceKind.TowerPostLevel ? PickTowerSafetyRules.TakesDeflector(Rack, at.A, at.B)
+                : row.ElementKind != SelectivePlaceKind.Post
+                || (!measure.Equals(PickTowerSafetyProperties.DefenseB) && Stands(PickTowerSide.A))
+                || (!measure.Equals(PickTowerSafetyProperties.DefenseA) && Stands(PickTowerSide.B));
+        }
+
         // ------------------------------------------------------------------ the cabecera template (I-76)
 
         /// <summary>Every header of the tower takes that template, or the calculated ones again with null; why not, and nothing changes.</summary>
@@ -139,7 +157,13 @@ namespace RackCad.Application.VentanaRackCad
 
         private protected override LinkedDraftEditor LinkProbe(IReadOnlyDictionary<PropertyId, string> names) => new PickTowerDraftEditor(this);
 
-        private protected override string StructuralLinkRefusal() => null;
+        // A tower whose guards a variable gives does not go back to the rule of the ends: its next change of fronts would be a change of that guard
+        // (review of Lote 10).
+        private protected override string StructuralLinkRefusal()
+            => LinkedElements.FirstOrDefault(element => SelectivePlace.BaseOf(element).Equals(PickTowerSafetyProperties.LateralPost)) is { Value: not null } guard
+               && TryGetLinked(guard, out var row) && Has(row)
+               && PickTowerSafetyRules.GuardFollowsRule(RackCadSafetyEdit.Selected(Rack.Safety, Catalog, SelectiveSafetyDefaults.LateralType))
+                ? LinkReasonOf(guard) : null;
 
         internal override bool ComposeLinks(out string error)
         {

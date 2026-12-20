@@ -150,7 +150,7 @@ namespace RackCad.UI.Tests
 
         private sealed class Rig
         {
-            public Rig()
+            public Rig(Func<RackCatalog>? catalog = null)
             {
                 Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
                 Summary = new WorkspaceBrowserSummaryPortDouble
@@ -158,7 +158,7 @@ namespace RackCad.UI.Tests
                     ListResponder = (_, _) => BrowserRackList.Ready(new[] { new BrowserRackListEntry("TOR-1", "Torre 3", "picktower", new[] { "corte" }) }),
                 };
                 var panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), Summary, new WorkspacePilotEditPortDouble());
-                Window = new RackCadWindowViewModel(panel, null, null, Door, () => Catalog.Value);
+                Window = new RackCadWindowViewModel(panel, null, null, Door, catalog ?? (() => Catalog.Value));
                 Window.Refresh();
             }
 

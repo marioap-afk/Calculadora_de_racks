@@ -180,12 +180,15 @@ namespace RackCad.UI.VentanaRackCad
         private void Drop(string field, string refusal)
             => _dropped.Add("Se descartó lo escrito sin confirmar en «" + field + "»" + (refusal.Length == 0 ? "." : ": " + refusal));
 
-        /// <summary>The fields whose key starts with <paramref name="prefix"/> and whose elements left the rack go with them, also the ones nothing shows now.</summary>
-        internal void DropGone(string prefix)
+        /// <summary>
+        /// The fields whose key starts with <paramref name="prefix"/> and whose elements left the rack go with them, also the ones nothing shows now; and
+        /// those <paramref name="offered"/> says are in the rack and cannot be written now (I-79 Lote 10).
+        /// </summary>
+        internal void DropGone(string prefix, Func<PropertyId, bool> offered = null)
         {
             foreach (var key in _items.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal)).ToList())
             {
-                if (_items[key] is not { } item || item.Elements.All(element => Draft.ValueOf(element).HasValue)) continue;
+                if (_items[key] is not { } item || item.Elements.All(element => Draft.ValueOf(element).HasValue && offered?.Invoke(element) != false)) continue;
                 _items.Remove(key);
                 if (item.Linked?.IsPending == true) Drop(item.Linked.NamedLabel, item.Error);
             }

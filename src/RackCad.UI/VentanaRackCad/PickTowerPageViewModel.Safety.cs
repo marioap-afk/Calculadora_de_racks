@@ -66,7 +66,7 @@ namespace RackCad.UI.VentanaRackCad
         private void StaleSafety()
         {
             _safetyTable = null;
-            _links.DropGone(SafetyKey); // Lote 10: a family, a post or a level that left takes its fields, also the ones the inspector does not show now
+            _links.DropGone(SafetyKey, _editor.OffersSafetyAt); // Lote 10: a family, a post or a level that left takes its fields, also the ones the inspector does not show now
             ShowSafety();
         }
 
@@ -156,24 +156,26 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        public void GuideEverywhere() => WriteGuide(guide => guide.GuiaEntradaOffCells.Clear());
+        /// <summary>Null, or why it was not done: the page has already said it.</summary>
+        public string GuideEverywhere() => WriteGuide(guide => guide.GuiaEntradaOffCells.Clear());
 
-        public void GuideNowhere() => WriteGuide(guide =>
+        public string GuideNowhere() => WriteGuide(guide =>
             PickTowerSafetyRules.SetGuide(guide, Enumerable.Range(1, MatrixFronts).SelectMany(front => Enumerable.Range(0, MatrixLevels).Select(level => (front, level))).ToList(), on: false));
 
         /// <summary>The head of the card of the guide: the inspector shows its family.</summary>
         public void PickGuide() => SafetyPanel.Pick(SelectiveSafetyDefaults.GuiaType);
 
         // A guide that a variable gives is not changed round it: it is said, and its box shows it again (Lote 10).
-        private void WriteGuide(Action<SelectiveSafetySelection> change)
+        private string WriteGuide(Action<SelectiveSafetySelection> change)
         {
-            if (Guide == null) return;
-            if (WriteSafety(copy =>
-                {
-                    change(RackCadSafetyEdit.Selected(copy, PreviewCatalog, SelectiveSafetyDefaults.GuiaType));
-                    return null;
-                }, null) is { } refusal)
-                Refused(refusal);
+            if (Guide == null) return null;
+            var refusal = WriteSafety(copy =>
+            {
+                change(RackCadSafetyEdit.Selected(copy, PreviewCatalog, SelectiveSafetyDefaults.GuiaType));
+                return null;
+            }, null);
+            if (refusal != null) Refused(refusal);
+            return refusal;
         }
 
         private void RaiseGuide()
@@ -227,9 +229,7 @@ namespace RackCad.UI.VentanaRackCad
         string IRackCadSafetyPanelHost.SetCellFamilyEverywhere(string type, bool on)
         {
             if (!SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.GuiaType)) return null;
-            if (on) GuideEverywhere();
-            else GuideNowhere();
-            return null;
+            return on ? GuideEverywhere() : GuideNowhere();
         }
 
         void IRackCadSafetyPanelHost.ShowMatrix() => SelectedTab = MatrixTabIndex;
@@ -265,36 +265,33 @@ namespace RackCad.UI.VentanaRackCad
                && !SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.GuiaType);
 
         // Only what the post has: nothing stands on the floor over a tunnel across, and no deflector goes where nothing is loaded. One with a link stays
-        // in sight, so that it can be unlinked.
+        // in sight, so that it can be unlinked. What was written and not confirmed where there is none now goes (review of Lote 10).
         IReadOnlyList<SelectiveLinkedFieldItem> IRackCadSafetyPanelHost.SafetyPostLinkedFields(string type, int post)
         {
             var name = "P" + (post + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
             var at = SelectivePlace.Post(post);
-            bool Stands(PickTowerSide side) => PickTowerSafetyRules.StandsOnFloor(Draft, post, side);
-            bool Shows(PropertyId measure, SelectivePlace place, bool has) => has || _editor.IsLinked(place.Of(measure));
-
             var fields = new List<(PropertyId Measure, string Key, string Label, string Unit, string Hint, SelectivePlace? At)>();
-            void Add(PropertyId measure, SelectivePlace place, bool has, string key, string label, string unit = null, string hint = null)
+            void Add(PropertyId measure, SelectivePlace place, string key, string label, string unit = null, string hint = null)
             {
-                if (Shows(measure, place, has)) fields.Add((measure, key, label, unit, hint, place));
+                if (_editor.OffersSafetyAt(place.Of(measure))) fields.Add((measure, key, label, unit, hint, place));
             }
 
             if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.BotaType))
-                Add(PickTowerSafetyProperties.BotaPost, at, Stands(PickTowerSide.A) || Stands(PickTowerSide.B), "bota:" + name, "Botas en " + name, hint: "«Automático» es el lado general.");
+                Add(PickTowerSafetyProperties.BotaPost, at, "bota:" + name, "Botas en " + name, hint: "«Automático» es el lado general.");
             else if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.LateralType))
-                Add(PickTowerSafetyProperties.LateralPost, at, Stands(PickTowerSide.A) || Stands(PickTowerSide.B), "lateral:" + name, "Protector lateral en " + name);
+                Add(PickTowerSafetyProperties.LateralPost, at, "lateral:" + name, "Protector lateral en " + name);
             else if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.DefensaType))
             {
                 const string Hint = "Vacía = automática; 0 = sin defensa.";
-                Add(PickTowerSafetyProperties.DefenseA, at, Stands(PickTowerSide.A), "defensa:" + name + ".A", "Defensa en el lado A de " + name, "in", Hint);
-                Add(PickTowerSafetyProperties.DefenseB, at, Stands(PickTowerSide.B), "defensa:" + name + ".B", "Defensa en el lado B de " + name, "in", Hint);
+                Add(PickTowerSafetyProperties.DefenseA, at, "defensa:" + name + ".A", "Defensa en el lado A de " + name, "in", Hint);
+                Add(PickTowerSafetyProperties.DefenseB, at, "defensa:" + name + ".B", "Defensa en el lado B de " + name, "in", Hint);
             }
             else if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.DesviadorType))
             {
                 for (var level = 0; level < Draft.LevelCount; level++)
                 {
                     var place = SelectivePlace.TowerPostLevel(post, level);
-                    Add(PickTowerSafetyProperties.DesviadorLevel, place, PickTowerSafetyRules.TakesDeflector(Draft, post, level), "desviador:" + place.Name, "Desviador en " + place.Name);
+                    Add(PickTowerSafetyProperties.DesviadorLevel, place, "desviador:" + place.Name, "Desviador en " + place.Name);
                 }
             }
 

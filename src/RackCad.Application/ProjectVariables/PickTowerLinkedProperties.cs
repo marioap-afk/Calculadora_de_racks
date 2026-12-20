@@ -92,7 +92,7 @@ namespace RackCad.Application.ProjectVariables
         internal string MissingIn(PickTowerRack rack)
             => Safety != null && HasPlace(rack) ? Safety.Missing
                 : Place is not { } at ? "la torre no tiene ese campo"
-                : Safety == null && ElementKind is SelectivePlaceKind.TowerCell or SelectivePlaceKind.TowerBed ? "la torre no lleva esa cama en " + at.Name : at.Missing;
+                : Safety == null && ElementKind is SelectivePlaceKind.TowerCell or SelectivePlaceKind.TowerBed ? "la torre no lleva esa cama en " + at.Name : "la torre no tiene " + at.Name;
 
         internal override double ReadDraft(LinkedDraftEditor draft) => Read(((PickTowerDraftEditor)draft).Rack, CatalogOf(draft));
 

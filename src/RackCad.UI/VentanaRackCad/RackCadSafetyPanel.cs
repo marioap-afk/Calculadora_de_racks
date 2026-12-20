@@ -548,7 +548,7 @@ namespace RackCad.UI.VentanaRackCad
                     double? value = null;
                     if (!string.IsNullOrWhiteSpace(text))
                     {
-                        if (!UiSupport.TryNum(text, out var number) || number <= 0.0) return "Debe ser un número mayor que cero, o vacía (automática).";
+                        if (!TryMeasure(text, out var number) || number <= 0.0) return "Debe ser un número mayor que cero, o vacía (automática).";
                         value = number;
                     }
 
@@ -959,9 +959,13 @@ namespace RackCad.UI.VentanaRackCad
         private DynamicFieldItem EvenField(string key, string label, double value, string hint, string error, bool edit, Action<List<SelectiveSafetySelection>, double> write)
             => new DynamicFieldItem(key, label, "in", Num(value), hint, text =>
             {
-                if (!UiSupport.TryNum(text, out var number) || !SelectiveDesviadorPlan.IsValidEvenAbove8(number)) return error;
+                if (!TryMeasure(text, out var number) || !SelectiveDesviadorPlan.IsValidEvenAbove8(number)) return error;
                 return _host.WriteSafety(copy => { write(copy, number); return null; }, null);
             }, !edit);
+
+        // In a tower every box of a measure takes its unit, «1[m]», also the ones no variable gives (I-79 Lote 10, D-96).
+        private bool TryMeasure(string text, out double number)
+            => UiSupport.TryNum(text, out number) || (IsTower && RackCad.Application.ProjectVariables.ProjectVariableUnits.TryNumberWithUnit(text, out _, out number));
 
         // ------------------------------------------------------------------ the variant (SG-01, SG-06)
 
