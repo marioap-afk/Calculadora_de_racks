@@ -52,7 +52,10 @@ namespace RackCad.Tests
 
         private static ProjectVariablesReadResult Registry(string json) => ProjectVariablesReadResult.Readable(G9ContractTestSupport.Registry(json));
 
-        private static ProjectVariablesReadResult Side(string text) => Registry(LinkedChoiceTests.ChoiceJson(X, "LADO", VariableType.ChoiceSide, text));
+        /// <summary>The tower with the side of its boots given by LADO, which is <see cref="Side"/>.</summary>
+        internal static PickTowerRack WithBootSideOfAVariable(PickTowerRack rack) => Link(Draft(rack), Code("SideLeft"), "picktower.safety.botaLado").Rack;
+
+        internal static ProjectVariablesReadResult Side(string text) => Registry(LinkedChoiceTests.ChoiceJson(X, "LADO", VariableType.ChoiceSide, text));
 
         private static ProjectVariablesReadResult Number(double value) => Registry(G9ContractTestSupport.Literal(X, "V", value));
 
@@ -287,7 +290,8 @@ namespace RackCad.Tests
         {
             var draft = Draft();
             Assert.Null(draft.Change(rack => PickTowerEditing.WithFrontCount(rack, 4)));
-            Link(draft, 0.0, "picktower.safetyPostLevel.desviador@2.1", "picktower.safetyPostLevel.desviador@2.3", "picktower.safetyPostLevel.desviador@2.4", "picktower.cell.guia@2.4");
+            Link(draft, 0.0, "picktower.safetyPostLevel.desviador@2.1", "picktower.safetyPostLevel.desviador@2.3", "picktower.safetyPostLevel.desviador@2.4", "picktower.safetyPostLevel.desviador@3.4", "picktower.cell.guia@2.4");
+            Assert.Null(draft.ValueOf(P("picktower.safetyPostLevel.desviador@2.5"))); // no level over the last one
             Link(draft, 1.0, "picktower.safetyPostLevel.desviador@5.2", "picktower.cell.guia@4.2");
             Link(draft, 30.0, "picktower.safetyPost.defensaA@5");
 
@@ -296,7 +300,7 @@ namespace RackCad.Tests
             Assert.Equal(new[]
                 {
                     "picktower.cell.guia@2.3", "picktower.cell.guia@4.2", "picktower.safetyPost.defensaA@5", "picktower.safetyPostLevel.desviador@2.1",
-                    "picktower.safetyPostLevel.desviador@2.3", "picktower.safetyPostLevel.desviador@5.2",
+                    "picktower.safetyPostLevel.desviador@2.3", "picktower.safetyPostLevel.desviador@3.3", "picktower.safetyPostLevel.desviador@5.2",
                 },
                 draft.Rack.ValueLinks.Keys.OrderBy(key => key, StringComparer.Ordinal));
             Assert.Equal((0.0, 0.0, 1.0), (draft.ValueOf(P("picktower.safetyPostLevel.desviador@2.3")), draft.ValueOf(P("picktower.cell.guia@2.3")),
@@ -304,7 +308,7 @@ namespace RackCad.Tests
 
             // The last front leaves with its post and its cells.
             Assert.Null(draft.Change(rack => PickTowerEditing.WithFrontCount(rack, 3)));
-            Assert.Equal(new[] { "picktower.cell.guia@2.3", "picktower.safetyPostLevel.desviador@2.1", "picktower.safetyPostLevel.desviador@2.3" },
+            Assert.Equal(new[] { "picktower.cell.guia@2.3", "picktower.safetyPostLevel.desviador@2.1", "picktower.safetyPostLevel.desviador@2.3", "picktower.safetyPostLevel.desviador@3.3" },
                 draft.Rack.ValueLinks.Keys.OrderBy(key => key, StringComparer.Ordinal));
         }
 
@@ -320,6 +324,7 @@ namespace RackCad.Tests
             Assert.Contains("Sin el catálogo", PickTowerEffectiveDesign.Resolve(side, Side("SideBoth"), null).Error);
 
             var draft = new PickTowerDraftEditor(side);
+            Assert.False(draft.IsLinked(P("picktower.safety.botaLado"))); // not read, so never with a value that nobody gave
             Assert.Null(draft.Change(rack => rack with { PalletFront = 41 }));
             Assert.Equal(side.ValueLinks, draft.Rack.ValueLinks);
         }
@@ -343,6 +348,11 @@ namespace RackCad.Tests
             // «Insertar» and «Actualizar» with the variable as it is now, and as it is not.
             Assert.Null(RackDoorRules.PickTowerWriteRefusal(rack, Side("SideLeft"), Catalog));
             Assert.Contains("ado general de las botas", RackDoorRules.PickTowerWriteRefusal(rack, Side("SideBoth"), Catalog));
+            PickTowerUpdatePlan Update(string side) => PickTowerEditRules.PlanWrite(G9ContractTestSupport.RackA, rack, null,
+                new[] { new RackEmbedDocument { Kind = RackEmbedDocument.KindPickTower, Id = G9ContractTestSupport.RackA, Name = "Torre A", View = "cara", Section = 0, Design = PickTowerDesign.JsonOf(rack) } },
+                Side(side), Catalog);
+            Assert.True(Update("SideLeft").CanWrite, Update("SideLeft").Reason);
+            Assert.Contains("ado general de las botas", Update("SideBoth").Reason);
         }
     }
 }

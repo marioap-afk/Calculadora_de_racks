@@ -117,6 +117,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(SafetySide.Left, RackCadSafetyEdit.BootGeneral(Safety(page, SelectiveSafetyDefaults.BotaType)));
             Assert.Equal(ListVariable.Value, side.SelectedValue);
             Assert.Equal("Lado A", side.Options.Single(option => option.Value == side.ValueInForce).Label);
+            Assert.Equal("Lado A", SafetyField(page, "bota:side").EffectiveText);
             Assert.Contains("el lado general no puede ser «Automático»", Refused(SafetyField(page, "bota:side"), "=AUTO"));
 
             Enter(SafetyField(page, "bota:variante"), "=BOTA");
@@ -216,9 +217,11 @@ namespace RackCad.UI.Tests
             Assert.Contains("P3 · N2", page.StatusText);
             Assert.Single(Safety(page, SelectiveSafetyDefaults.DesviadorType)!.DesviadorOffCells);
 
-            // The level under it leaves: its variable goes down with it, and what was written for the last one and not confirmed is said.
+            // The level under it leaves: its variable goes down with it, and what was written and not confirmed is said, also in a level that is another one now.
+            SafetyField(page, "desviador:P3 · N1").Type("=LLE");
             SafetyField(page, "desviador:P3 · N3").Type("=LLE");
             page.RemoveLevel(page.Levels[0]);
+            Assert.Contains("Se descartó lo escrito sin confirmar en «Desviador de P3 · N1»", page.StatusText);
             Assert.Equal(new[] { "picktower.safety.desviadorLongitud", "picktower.safetyPostLevel.desviador@3.2" }, Links(page));
             Assert.True(page.StatusText.Contains("Se descartó lo escrito sin confirmar en «Desviador de P3 · N3»", StringComparison.Ordinal), page.StatusText);
             Assert.DoesNotContain(SafetyFields(page).OfType<SelectiveLinkedFieldItem>(), field => field.IsPending);

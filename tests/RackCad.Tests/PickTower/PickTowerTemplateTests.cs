@@ -227,6 +227,25 @@ namespace RackCad.Tests
             Assert.Contains("Torre A", plan.Reason);
         }
 
+        /// <summary>Lote 10: a tower whose safety a variable gives is read with the catalog, so it is not left out of the uses of its template.</summary>
+        [Fact]
+        public void ATowerWithItsSafetyInAVariableIsOneOfTheRacksOfItsTemplate()
+        {
+            var tower = PickTowerHeights.Settled(PickTowerExample.Create(PickTowerTestKit.Catalog) with { Construction = FrameConstruction.Formed });
+            Assert.Null(Choose(ref tower, Template()));
+            var racks = new[] { Source("A", PickTowerSafetyLinkTests.WithBootSideOfAVariable(tower)) };
+            var (templates, both) = (Register(Template()), PickTowerSafetyLinkTests.Side("SideBoth"));
+
+            var snapshot = DrawingTemplatesRules.Read(templates, racks, both, PickTowerTestKit.Catalog);
+            Assert.Equal("A", Assert.Single(snapshot.Find("T-1").Uses).RackId);
+            var plan = DrawingTemplatesRules.PlanWrite(templates, racks, both, PickTowerTestKit.Catalog,
+                new TemplatesDoorWrite(7, new SessionId(1), snapshot.Fingerprint, Template(384), null, null, null));
+            Assert.True(plan.CanWrite, plan.Reason);
+            var written = Assert.Single(plan.Racks).PickTower.Rack;
+            Assert.Equal((384.0, "picktower.safety.botaLado"), (written.Height, Assert.Single(written.ValueLinks).Key));
+            Assert.Null(RackDoorRules.PickTowerWriteRefusal(written, both, PickTowerTestKit.Catalog)); // with what the variable gives now
+        }
+
         // «Dejar como está»: a tower has no headers of its own to keep them in.
         [Fact]
         public void ATowerCannotKeepTheHeadersOfATemplateAsItsOwn()
