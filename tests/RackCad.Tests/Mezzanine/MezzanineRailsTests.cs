@@ -665,9 +665,12 @@ namespace RackCad.Tests
             var (reinforced, other) = (rack with { Accesses = Array.Empty<MezzanineAccess>() }, rack.Posts[0] with { Id = "otro", Name = "Otro", WholeReinforcement = false });
             var last = MezzanineEditing.WithLine(reinforced with { Posts = new[] { rack.Posts[0], other } }, 0, line => line with { OtherPosts = new[] { 13 }, OtherFrameId = "otro" });
             Assert.Equal(("38.4:42 41.4:3", "38.4:36 41.4:9"), (Lengths(Pieces(reinforced, MezzanineViewKind.Section, 12, HeaderBlockRole.Separator)), Lengths(Pieces(last, MezzanineViewKind.Section, 12, HeaderBlockRole.Separator))));
-            var only = MezzanineEditing.WithLine(last, 0, line => line with { Cells = line.Cells.Select((id, cell) => cell is 9 or 11 ? id : null).ToArray() });
-            only = only with { Lines = only.Lines.Select((line, at) => at == 0 ? line : line with { Cells = only.Lines[1].Cells }).ToArray() };
-            Assert.DoesNotContain(MezzanineViews.CutsOf(only), same => same.Contains(9) && same.Contains(11));
+
+            // Two racks of one front: equal cuts with equal posts. With another post at the last side, its cut has the separators of both, each from its own post.
+            MezzanineRack Two(MezzanineRack one) => one with { Lines = one.Lines.Select((line, at) => line with { Cells = line.Cells.Select((_, cell) => cell is not (9 or 11) ? null : at == 0 ? MezzanineRack.PostCell : "m1").ToArray() }).ToArray() };
+            Assert.Equal("9,11", string.Join(" ", MezzanineViews.CutsOf(Two(reinforced)).Select(same => string.Join(",", same))));
+            Assert.Equal("9 11", string.Join(" ", MezzanineViews.CutsOf(Two(last)).Select(same => string.Join(",", same))));
+            Assert.Equal(("38.4:42 41.4:3", "38.4:42 41.4:9"), (Lengths(Pieces(Two(last), MezzanineViewKind.Section, 10, HeaderBlockRole.Separator)), Lengths(Pieces(Two(last), MezzanineViewKind.Section, 12, HeaderBlockRole.Separator))));
 
             static string Lengths(IReadOnlyList<HeaderBlockInstance> pieces) => string.Join(" ", pieces.GroupBy(piece => Math.Round(piece.DynamicParameters[SelectiveRackDefaults.LengthParam], 3)).OrderBy(same => same.Key).Select(same => same.Key + ":" + same.Count()));
         }

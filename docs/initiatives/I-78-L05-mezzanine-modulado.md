@@ -106,12 +106,12 @@ Dos tipos: **separadores y largueros**, que es el de fábrica, y **solo los post
 - **Cuántos y a qué altura, por nivel.** Tres de fábrica en cada piso: el primero en el troquel más bajo que libra la cubierta, el último con su orilla de arriba a 48"
   del piso y el otro a la mitad. En cada piso se elige cuántos separadores (0 a 12), cuántos largueros (1 a 12, o ninguno) y la altura del último. Para todo el
   mezzanine: el separador (formado o estructural) y el larguero con su peralte.
-- **Para dar estabilidad.** Los largueros de un nivel también pueden ir repartidos hasta el piso de arriba, los menos que dejen un claro no mayor que el escrito. Así va la
+- **Para dar estabilidad.** Los largueros de un nivel también pueden ir repartidos hasta el piso de arriba (en el último, hasta la punta de sus postes), los menos que dejen un claro no mayor que el escrito. Así va la
   **planta baja**, con 48" de fábrica: solo en las líneas de puros postes, en todas sus celdas, porque sin ellos nada las arriostra. No lleva separadores.
 - **Separadores** de poste a poste en los finales de pasillo que dicen «Barandal» y en las orillas de un hueco, en cada piso. Hace falta un poste en las dos líneas:
   donde falta una, la página lo avisa.
 - **Arriba del último piso, entre los dos postes de una cabecera.** Donde suben los dos sigue su celosía, con su mismo claro, hasta 4" debajo de la punta. Donde sube uno,
-  lo sostiene una diagonal desde la punta del otro. No va nada donde llega una escalera o una puerta puesta junto a la línea. Vale para los dos tipos de barandal.
+  lo sostiene una diagonal desde la punta del otro. Con muy poca subida no caben. No va nada donde llega una escalera o una puerta puesta junto a la línea. Vale para los dos tipos de barandal.
 - **Qué hay al final de cada pasillo** se elige de cada lado, en todos los pisos o en uno: barandal, puerta, elevador, otro mezzanine, pared u otro. Lo que no es
   barandal se dibuja en la planta de su piso con su nombre y no se cuenta en el BOM. Si ahí llega una escalera o una puerta de tarima, la página lo avisa y dibuja esa.
   En el último piso, los postes del extremo de una línea no suben donde sus pasillos terminan en pared o en otro mezzanine, salvo
