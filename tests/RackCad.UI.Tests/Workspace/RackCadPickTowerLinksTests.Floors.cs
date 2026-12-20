@@ -77,6 +77,18 @@ namespace RackCad.UI.Tests
             page.ResetHeights();
             Assert.Equal((0, false), (page.Rack!.HeaderHeights.Count, page.HasOwnHeights));
 
+            // «3» by mistake in «Frentes», and «34» again: the heights come back with their lines, as the rest of each front.
+            page.ChooseAisleHeaders();
+            Put(page.HeaderHeight, "372");
+            var written = page.Rack!.HeaderHeights;
+            Put(page.FrontCount, "3");
+            Assert.Empty(page.Rack!.HeaderHeights);
+            Put(page.FrontCount, "10");
+            Assert.Equal(new[] { AisleLine, AisleLine + 1 }, page.Rack!.HeaderHeights.Select(own => own.Header.Line).Distinct());
+            Put(page.FrontCount, "34");
+            Assert.Equal(written, page.Rack!.HeaderHeights);
+            page.ResetHeights();
+
             // Another tunnel, and so other headers: the ones that are not there are not chosen.
             page.ChooseHeader(AisleLine, 3, extend: false);
             page.HasTunnel = false;

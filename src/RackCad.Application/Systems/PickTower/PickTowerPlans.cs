@@ -73,7 +73,7 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>What is wrong in the tower, or is worth saying, that only the catalog tells: its post, its template and its floors (Lote 11).</summary>
         public IReadOnlyList<PickTowerIssue> Issues => _issues ??= Refusals().Select(text => new PickTowerIssue(PickTowerIssueSeverity.Error, null, text))
-            .Concat(Floors.Issues).Concat(PitchNotice()).ToList();
+            .Concat(Floors.Issues).Concat(PitchNotice()).Concat(HiddenSafety()).ToList();
 
         // A template is tried when it is chosen; a height written after it, or one a variable gives, may be one it does not go in.
         private IEnumerable<string> Refusals() => new[] { PickTowerPosts.Refusal(Rack, _catalog), PickTowerCabeceraTemplate.Misfit(Rack, _catalog) }.Where(text => text != null);
@@ -89,6 +89,20 @@ namespace RackCad.Application.Systems.PickTower
                 yield break;
             yield return new PickTowerIssue(PickTowerIssueSeverity.Warning, null, "Poste: los troqueles de «" + post.Label + "» van cada " + PickTowerNumbers.Inches(pitch)
                 + ", y las camas todavía se cuelgan cada " + PickTowerNumbers.Inches(ofBeds) + ": revisa la altura de sus largueros antes de fabricar. Los pisos de los pasillos sí siguen el troquel.");
+        }
+
+        // A cut that turned to show a height of its own may have been the only one with some safety piece.
+        private IEnumerable<PickTowerIssue> HiddenSafety()
+        {
+            var away = Layout.LinesTurnedAway.ToList();
+            if (away.Count == 0) yield break;
+            static PickTowerSafetyPiece Alike(PickTowerSafetyPiece piece) => piece with { Line = 0, LooksAfter = false };
+            var shown = Layout.CutLinesShown.ToHashSet();
+            var seen = Safety.Pieces.Where(piece => shown.Contains(piece.Line)).Select(Alike).ToHashSet();
+            var lines = Safety.Pieces.Where(piece => away.Contains(piece.Line) && !seen.Contains(Alike(piece))).Select(piece => piece.Line).Distinct().OrderBy(line => line).ToList();
+            if (lines.Count > 0)
+                yield return new PickTowerIssue(PickTowerIssueSeverity.Warning, null, "Avanzado: para enseñar las alturas propias, ningún corte muestra la seguridad de " + PickTowerRules.LinesText(lines)
+                    + ". La planta y el BOM sí la llevan.");
         }
 
         /// <summary>Stops a view or a count of a tower that cannot be made with the pieces of the catalog, with its reason.</summary>

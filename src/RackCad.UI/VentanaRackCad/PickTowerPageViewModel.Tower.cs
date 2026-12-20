@@ -29,6 +29,7 @@ namespace RackCad.UI.VentanaRackCad
         private PickTowerRack _shown;
         private PickTowerLayout _layout;
         private IReadOnlyList<PickTowerFront> _spare = Array.Empty<PickTowerFront>();
+        private IReadOnlyList<PickTowerHeaderHeight> _spareHeights = Array.Empty<PickTowerHeaderHeight>(); // the ones of the lines that went with them
 
         private bool _isReadable;
         private bool _isValid;
@@ -218,8 +219,10 @@ namespace RackCad.UI.VentanaRackCad
         {
             var had = Draft.Fronts.Count;
             if (count < had) _spare = Draft.Fronts.Skip(count).Concat(_spare).ToList();
-            _editor.Put(rack => PickTowerEditing.WithFrontCount(rack, count, _spare));
+            var heights = Draft.HeaderHeights.Concat(_spareHeights).ToList();
+            _editor.Put(rack => PickTowerEditing.WithFrontCount(rack, count, _spare, _spareHeights));
             if (count > had) _spare = _spare.Skip(count - had).ToList();
+            _spareHeights = heights.Where(own => own.Header.Line > count).ToList();
         }
 
         // ------------------------------------------------------------------ the headers and the tunnels
@@ -917,6 +920,7 @@ namespace RackCad.UI.VentanaRackCad
             _editor = DraftOf(rack, variables);
             ForgetLinks();
             _spare = Array.Empty<PickTowerFront>();
+            _spareHeights = Array.Empty<PickTowerHeaderHeight>();
             Tunnels.Clear();
             Levels.Clear();
             Modules.Clear();
@@ -951,9 +955,9 @@ namespace RackCad.UI.VentanaRackCad
         // The fronts taken away go back with the tower when a change is refused.
         private string Keeping(Func<string> change)
         {
-            var spare = _spare;
+            var (spare, heights) = (_spare, _spareHeights);
             var refusal = change();
-            if (refusal != null) _spare = spare;
+            if (refusal != null) (_spare, _spareHeights) = (spare, heights);
             return refusal;
         }
 

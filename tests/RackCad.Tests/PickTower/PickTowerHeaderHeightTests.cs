@@ -6,6 +6,7 @@ using RackCad.Application.Drawing;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
+using RackCad.Domain.Systems.Selective;
 using Xunit;
 
 namespace RackCad.Tests
@@ -165,6 +166,28 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void ACutThatTurnsLosesNoSafetyWhenAnotherCutCanTurnWithIt()
+        {
+            static PickTowerRack Guarded(PickTowerRack rack) => rack with { Safety = PickTowerSafetyRules.Defaults(PickTowerTestKit.Catalog) };
+            static string[] Hidden(PickTowerRack rack) => Plans(rack).Issues.Select(issue => issue.Text).Where(text => text.Contains("seguridad", StringComparison.Ordinal)).ToArray();
+
+            // A defense of its own in P8: the cut of front 7 turns to keep it, and the one of front 8 shows P9.
+            var rack = Guarded(Short());
+            var defense = rack.Safety.First(selection => selection.ElementId == Plans(rack).Safety.Of(SelectiveSafetyDefaults.DefensaType).ElementId);
+            defense.DefensaPosts.Add(new SafetyPostDefense { PostIndex = 7, ExitLength = 96, EntranceAuto = true });
+            var turned = PickTowerEditing.WithHeaderHeight(rack, new[] { A(8, 2) }, 400);
+            Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 7, 8 }, CutLines(turned));
+            Assert.Empty(Hidden(turned));
+
+            // With two fronts there is no other cut: the height is seen, and what is not is said.
+            var two = PickTowerEditing.WithHeaderHeight(Guarded(PickTowerEditing.WithFrontCount(Short(), 2)), new[] { A(2, 2) }, 400);
+            Assert.Equal(new[] { 0, 2 }, CutLines(two));
+            Assert.Equal("Avanzado: para enseñar las alturas propias, ningún corte muestra la seguridad de P2. La planta y el BOM sí la llevan.", Assert.Single(Hidden(two)));
+            Assert.Empty(Hidden(two with { Safety = Array.Empty<SelectiveSafetySelection>() }));
+            Assert.Empty(Hidden(Guarded(PickTowerEditing.WithFrontCount(Short(), 2))));
+        }
+
+        [Fact]
         public void ABlockOfAnotherHeightHasAnotherName()
         {
             static string[] Names(PickTowerPlans plans, int front) => plans.Section(front).Headers.Select(group => group.Name).Where(name => !name.StartsWith("TORRE CAMA", StringComparison.Ordinal)).Distinct().ToArray();
@@ -181,6 +204,11 @@ namespace RackCad.Tests
             Assert.Equal(new[] { B(8, 1) }, PickTowerEditing.WithStructure(rack, old => old with { HeadersA = 2 }).HeaderHeights.Select(own => own.Header));
             Assert.Empty(PickTowerEditing.WithFrontCount(rack, 7).HeaderHeights);
             Assert.Equal(2, PickTowerEditing.WithFrontCount(rack, 8).HeaderHeights.Count);
+
+            // The fronts taken away that come back bring them, without touching what is written there meanwhile.
+            var three = PickTowerEditing.WithFrontCount(rack, 3);
+            Assert.Equal(rack.HeaderHeights, PickTowerEditing.WithFrontCount(three, 8, null, rack.HeaderHeights).HeaderHeights);
+            Assert.Empty(PickTowerEditing.WithFrontCount(three, 7, null, rack.HeaderHeights).HeaderHeights);
 
             // Between blank fronts there are no posts, but what was written there comes back with them, as what their cells carry.
             var blank = PickTowerEditing.WithUse(rack, new[] { 8 }, PickTowerFrontUse.Blank);

@@ -198,8 +198,9 @@ namespace RackCad.Application.Systems.PickTower
                 for (var n = 0; n < floors.Count; n++)
                 {
                     var floor = floors[n];
-                    if (n > 0 && floor.Under - Math.Max(PeralteOf(Edge, _floors.BeamPeralte), PeralteOf(Inner, _floors.BeamPeralte)) < floors[n - 1].Walked - Tolerance)
-                        over.Add((floor.Front, floor.Level, floors[n - 1].Level));
+                    // Two floors drawn at some post: the larguero of this one needs its place over the cover of the one below.
+                    if (floors.Take(n).LastOrDefault(one => one.Stands.Zip(floor.Stands, (a, b) => a && b).Any(both => both)) is { } below && floor.Under - Deepest < below.Walked - Tolerance)
+                        over.Add((floor.Front, floor.Level, below.Level));
                     // A railing ends at the header or at the floor over it, where there is one.
                     (double Room, int? Next) RoomAt(int post) => floors.Skip(n + 1).FirstOrDefault(one => one.Stands[post]) is { } next
                         && next.Under - PeralteOf(Edge, _floors.BeamPeralte) is var bottom && bottom < TopAt(posts, after, post) ? (bottom, next.Level) : (TopAt(posts, after, post), null);
@@ -243,17 +244,19 @@ namespace RackCad.Application.Systems.PickTower
         // The floor of a level of an aisle: where its largueros hang, what they hold and the posts they go on.
         private sealed record FloorOf(int Front, int Level, double Elevation, double Under, double Walked, bool[] Stands, bool InTunnel);
 
+        // The larguero of the floor that goes down the most.
+        private double Deepest => Math.Max(PeralteOf(Edge, _floors.BeamPeralte), PeralteOf(Inner, _floors.BeamPeralte));
+
         private static double TopAt(IReadOnlyList<PickTowerPost> before, IReadOnlyList<PickTowerPost> after, int post) => Math.Min(before[post].Span.Top, after[post].Span.Top);
 
         private FloorOf Placed(int front, int level, IReadOnlyList<PickTowerPost> before, IReadOnlyList<PickTowerPost> after)
         {
-            var wanted = _floors.ElevationAt(level) ?? _plans.Layout.ElevationOf(level);
-            var elevation = Hole(wanted);
+            var elevation = Hole(_floors.ElevationAt(level) ?? _plans.Layout.ElevationOf(level));
             var under = elevation + Math.Max(RiseOf(Edge), RiseOf(Inner));
 
-            // As the beds do, a floor lower than the free height of the tunnels stays out of the tunnel across of its front, also of one so narrow that its
-            // two lines of posts go down to the ground.
-            bool InTunnel(PickTowerZone zone) => wanted < _rack.TunnelClear - Tolerance
+            // As the beds do, a floor with something under the free height of the tunnels stays out of the tunnel across of its front, also of one so narrow
+            // that its two lines of posts go down to the ground.
+            bool InTunnel(PickTowerZone zone) => under - Deepest < _rack.TunnelClear - Tolerance
                 && ((zone == PickTowerZone.SideA && _rack.TunnelAt(PickTowerSide.A, front) != null) || (zone == PickTowerZone.SideB && _rack.TunnelAt(PickTowerSide.B, front) != null));
             var inTunnel = before.Select(post => InTunnel(post.Module.Zone)).ToArray();
             var stands = Enumerable.Range(0, before.Count).Select(post => !inTunnel[post] && elevation >= Math.Max(before[post].Span.Base, after[post].Span.Base) - Tolerance

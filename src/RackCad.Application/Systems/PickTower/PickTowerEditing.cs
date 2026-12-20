@@ -35,15 +35,18 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>
         /// The tower with another number of fronts. The new ones come from <paramref name="spare"/> (the fronts taken away before, in their
-        /// order) and then are like the last one that carries pallets.
+        /// order) and then are like the last one that carries pallets. The heights of <paramref name="spareHeights"/> come back with their lines.
         /// </summary>
-        public static PickTowerRack WithFrontCount(PickTowerRack rack, int count, IReadOnlyList<PickTowerFront> spare = null)
+        public static PickTowerRack WithFrontCount(PickTowerRack rack, int count, IReadOnlyList<PickTowerFront> spare = null, IReadOnlyList<PickTowerHeaderHeight> spareHeights = null)
         {
             var fronts = (rack.Fronts ?? Array.Empty<PickTowerFront>()).Take(Math.Max(0, count)).ToList();
             var model = (rack.Fronts ?? Array.Empty<PickTowerFront>()).LastOrDefault(front => front.Use == PickTowerFrontUse.Loaded)
                         ?? new PickTowerFront(PickTowerFrontUse.Loaded, null, EmptyCells(rack.LevelCount));
             for (var i = 0; fronts.Count < count; i++) fronts.Add(spare != null && i < spare.Count ? Sized(spare[i], rack.LevelCount) : model);
-            return WithoutLostHeights(rack with { Fronts = fronts });
+            var changed = rack with { Fronts = fronts };
+            foreach (var own in spareHeights ?? Array.Empty<PickTowerHeaderHeight>())
+                if (changed.HeaderHeights.All(one => one.Header != own.Header)) changed = WithHeaderHeight(changed, new[] { own.Header }, own.Height);
+            return WithoutLostHeights(changed);
         }
 
         /// <summary>The same with no front to bring back: what a variable does.</summary>

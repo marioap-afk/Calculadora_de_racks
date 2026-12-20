@@ -45,6 +45,10 @@ cabecera**, y un omega de troquel redondo es una cabecera formada.
 - Cuando el Owner agregue el poste y los largueros de troquel redondo, la torre los ofrece y los elige sola. Hay una prueba que lo hace con una copia del catálogo.
 - `RackTroqueles` es de todos los racks, pero hoy lo usa la torre. El mezzanine y los demás editores pueden tomarlo; mientras no lo hagan, en ellos un poste
   formado sigue siendo de gota de agua.
+- **Las camas de la torre también esperan esa regla**: las arman los motores del Dinámico y del Push Back, que en un poste formado cuelgan cada 2 in. Con un omega de
+  troquel redondo, la página lo avisa en lugar de callarlo (D-126).
+- Cada corte dibuja una de las dos líneas de postes de su frente. Con alturas propias, el corte cambia de línea cuando ninguno mostraría una de ellas (D-124); sin
+  alturas propias, los cortes son los de antes.
 - La torre de ejemplo, que es la que aparece al abrir la página, ahora trae piso en sus pasillos.
 
 ## Costos aceptados

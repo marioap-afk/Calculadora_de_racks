@@ -140,6 +140,16 @@ namespace RackCad.Application.Systems.PickTower
         internal static string CutSignature(PickTowerRack rack, PickTowerLayout layout, int front, int line)
         {
             if (rack.Safety == null || rack.Safety.Count == 0) return string.Empty;
+            var text = new StringBuilder(LineSignature(rack, layout, line));
+            foreach (var selection in rack.Safety.Where(selection => selection != null))
+                for (var level = 0; level < rack.LevelCount; level++) text.Append(selection.GuiaEntradaAt(front - 1, level) ? '1' : '0');
+            return text.ToString();
+        }
+
+        /// <summary>The part of it that a line of posts has, whichever of its two fronts the cut is of.</summary>
+        internal static string LineSignature(PickTowerRack rack, PickTowerLayout layout, int line)
+        {
+            if (rack.Safety == null || rack.Safety.Count == 0) return string.Empty;
             var text = new StringBuilder("|S").Append(IsEnd(rack, line) ? 'E' : 'I');
             foreach (var selection in rack.Safety.Where(selection => selection != null))
             {
@@ -147,7 +157,7 @@ namespace RackCad.Application.Systems.PickTower
                 var own = selection.DefensaPosts.FirstOrDefault(post => post != null && post.PostIndex == line);
                 text.Append(';').Append(selection.ElementId).Append(boots.Near ? '1' : '0').Append(boots.Far ? '1' : '0').Append((int)selection.SideForPost(line));
                 if (own != null) text.Append('d').Append(own.ExitAuto ? "a" : Number(own.ExitLength)).Append('/').Append(own.EntranceAuto ? "a" : Number(own.EntranceLength));
-                for (var level = 0; level < rack.LevelCount; level++) text.Append(selection.DesviadorAt(line, level) ? '1' : '0').Append(selection.GuiaEntradaAt(front - 1, level) ? '1' : '0');
+                for (var level = 0; level < rack.LevelCount; level++) text.Append(selection.DesviadorAt(line, level) ? '1' : '0');
             }
 
             for (var level = 0; level < rack.LevelCount; level++)

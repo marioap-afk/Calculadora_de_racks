@@ -343,23 +343,32 @@ namespace RackCad.Application.Systems.PickTower
             var lines = Enumerable.Range(1, _rack.Fronts?.Count ?? 0).Select(front => UsualCutLine(_rack, front)).ToArray();
             if (_heights.Count == 0) return lines;
             var fronts = CutFronts.ToList();
-            foreach (var front in fronts)
-                if (TopsOf(Other(front)) is var tops && fronts.All(one => TopsOf(lines[one - 1]) != tops)) Turn(front, new HashSet<int>());
+            var whole = Lines.ToDictionary(line => line.Line, line => line.Key + PickTowerSafetyRules.LineSignature(_rack, this, line.Line));
+            // First the cuts that can turn and lose nothing; then the ones that lose only the safety of their line, which the plan shows too.
+            foreach (Func<int, string> lookOf in new Func<int, string>[] { line => whole[line], line => LineOf(line).Key })
+                foreach (var front in fronts)
+                    if (TopsOf(Other(front)) is var tops && fronts.All(one => TopsOf(lines[one - 1]) != tops)) Turn(front, new HashSet<int>(), lookOf);
             return lines;
 
-            string Shown(int front) => LineOf(lines[front - 1]).Key;
             int Other(int front) => lines[front - 1] == front ? front - 1 : front;
 
             // The cut of a front shows its other line when the one it showed is in another cut, or goes in one that can turn too.
-            bool Turn(int front, ISet<int> asked)
+            bool Turn(int front, ISet<int> asked, Func<int, string> lookOf)
             {
                 if (!asked.Add(front)) return false;
-                var mine = Shown(front);
-                if (!fronts.Any(one => one != front && Shown(one) == mine) && !fronts.Any(one => one != front && LineOf(Other(one)).Key == mine && Turn(one, asked))) return false;
+                var mine = lookOf(lines[front - 1]);
+                if (!fronts.Any(one => one != front && lookOf(lines[one - 1]) == mine) && !fronts.Any(one => one != front && lookOf(Other(one)) == mine && Turn(one, asked, lookOf))) return false;
                 lines[front - 1] = Other(front);
                 return true;
             }
         }
+
+        /// <summary>The lines of posts that had a cut and lost it to show the height of another one.</summary>
+        internal IEnumerable<int> LinesTurnedAway =>
+            _heights.Count == 0 ? Array.Empty<int>() : CutFronts.Select(front => UsualCutLine(_rack, front)).Distinct().Except(CutFronts.Select(CutLineOf));
+
+        /// <summary>The lines the cuts show.</summary>
+        internal IEnumerable<int> CutLinesShown => CutFronts.Select(CutLineOf).Distinct();
 
         /// <summary>The lines of posts the tower has, with how they stand.</summary>
         public IEnumerable<PickTowerPostLine> Lines =>

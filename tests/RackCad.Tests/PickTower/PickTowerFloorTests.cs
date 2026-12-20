@@ -149,9 +149,19 @@ namespace RackCad.Tests
             // Over its free height the floor goes from face to face.
             Assert.Equal((0.0, low.Layout.TotalDepth), (Assert.Single(First(At(110, b), 7)).From, First(At(110, b), 7)[0].To));
 
-            // With one on each side nothing is left of it, and it is not for want of a header.
-            Assert.Equal("Frente 7, nivel 1: el piso del pasillo queda dentro de un túnel, y no se dibuja. Súbelo, o quítaselo en «Matriz».",
-                Assert.Single(At(60, b, b with { Side = PickTowerSide.A }).Issues).Text);
+            // What counts is the larguero, not the number written: hung in the hole under it, it would be in the way.
+            var clear = Example().TunnelClear;
+            var close = At(clear, b);
+            Assert.True(First(close, 7)[0].Elevation < clear);
+            Assert.Equal(end, First(close, 7)[0].To);
+
+            // With one on each side nothing is left of it, and it is not for want of a header. Two that are not drawn are not one over the other.
+            const string Inside = "el piso del pasillo queda dentro de un túnel, y no se dibuja. Súbelo, o quítaselo en «Matriz».";
+            var both = new[] { b, b with { Side = PickTowerSide.A } };
+            Assert.Equal("Frente 7, nivel 1: " + Inside, Assert.Single(At(60, both).Issues).Text);
+            var pair = Plans(PickTowerEditing.WithFloorAt(PickTowerEditing.WithFloorElevation(PickTowerEditing.WithFloorElevation(Example() with { CrossTunnels = both }, 1, 60), 2, 64),
+                new[] { new PickTowerFloorCell(21, 2) }, has: false));
+            Assert.Equal(new[] { "Frente 7, nivel 1: " + Inside, "Frente 7, nivel 2: " + Inside }, pair.Issues.Select(issue => issue.Text));
         }
 
         [Fact]

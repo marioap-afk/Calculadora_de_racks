@@ -307,6 +307,17 @@ namespace RackCad.UI.Tests
             rig.Page.HeaderDepth.Text = "42";
             Assert.Equal(42, rig.Page.Rack!.HeaderDepth);
 
+            // A floor may have no joists, a tower not zero fronts: the plain boxes have the limits of the linked ones.
+            rig.Page.FloorJoists.Text = "0";
+            Assert.Equal((0, false), (rig.Page.Rack!.Floors.Joists, rig.Page.FloorJoists.HasProblem));
+            rig.Page.FloorJoists.Text = "21";
+            Assert.Equal("escribe un número entero de 0 a 20.", rig.Page.FloorJoists.Problem);
+            rig.Page.FloorJoists.Text = "3";
+            var fronts = rig.Page.FrontCount.Text;
+            rig.Page.FrontCount.Text = "0";
+            Assert.StartsWith("escribe un número entero de 1 a ", rig.Page.FrontCount.Problem, StringComparison.Ordinal);
+            rig.Page.FrontCount.Text = fronts;
+
             // It is not asked over and over (the templates are asked next), only when the page is shown again.
             rig.Window.Refresh();
             rig.Door.AnswerTemplates();
