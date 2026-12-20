@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using RackCad.Application.Systems.Shared;
 
 namespace RackCad.Application.Renaming
@@ -23,7 +24,7 @@ namespace RackCad.Application.Renaming
     /// it was selected (<see cref="RackRenameOrdering.Along"/>), so neither the insertion point nor a mirror of the block counts. <see cref="Turn"/> is the moment it was picked: every click has its own, and
     /// what one window picked shares one. <see cref="Created"/> is the place of the reference among those of the drawing, in the order they were made.
     /// </summary>
-    public sealed record RackRenamePick(string RackId, DimensionViewKind View, decimal X, decimal Y, int Turn, bool IsClick, long Created);
+    public sealed record RackRenamePick(string RackId, DimensionViewKind View, BigInteger X, BigInteger Y, int Turn, bool IsClick, long Created);
 
     /// <summary>The racks in order, and what has to be said about how they were ordered (null when nothing).</summary>
     public sealed record RackRenameOrdered(IReadOnlyList<string> RackIds, string Notice);
@@ -31,29 +32,41 @@ namespace RackCad.Application.Renaming
     /// <summary>The order of a selection (I-81 §2.5). Pure and stable: the same picks always give the same order.</summary>
     public static class RackRenameOrdering
     {
-        /// <summary>
-        /// Two centres closer than this, in drawing units, are in the same row or column. The jump is measured to ten decimals (A-3): a drawing keeps 50.01
-        /// as 50.00999999999999801, and a centre that was moved or turned is off by its last bits too.
-        /// </summary>
-        public const decimal Tolerance = 0.01m;
+        /// <summary>Two centres closer than this, in drawing units, are in the same row or column. The jump is measured to ten decimals (A-3).</summary>
+        public const double Tolerance = 0.01;
+
+        private const int PlaceBits = 2148; // a place is a whole number of parts of 2^-2148: the smallest two numbers of a drawing can make multiplied
+
+        // What rounds to the tolerance with ten decimals, or to more: from 0.00999999995 up. Twice ten thousand million of it is a whole number.
+        private const long Doubled = 20000000000;
+        private static readonly BigInteger Jump = ((BigInteger)(Tolerance * Doubled) - 1) << PlaceBits;
 
         private static readonly DimensionViewKind[] ViewPreference = { DimensionViewKind.Planta, DimensionViewKind.Frontal, DimensionViewKind.Lateral };
 
         /// <summary>
         /// How far a point of the drawing is along an axis of the UCS. Where that UCS has its origin does not count, because it moves them all alike. It is
-        /// added up in decimals and with all the digits each number has, so it loses nothing however far from the origin the racks are.
+        /// exact: a drawing keeps 50.01 as 50.00999999999999801, so with anything lost on the way two racks a tolerance apart would be in one column or in
+        /// two depending on where they are and on how the UCS is turned.
         /// </summary>
-        public static decimal Along((double X, double Y, double Z) point, (double X, double Y, double Z) axis)
+        public static BigInteger Along((double X, double Y, double Z) point, (double X, double Y, double Z) axis)
         {
-            return Exact(point.X) * Exact(axis.X) + Exact(point.Y) * Exact(axis.Y) + Exact(point.Z) * Exact(axis.Z);
+            return Product(point.X, axis.X) + Product(point.Y, axis.Y) + Product(point.Z, axis.Z);
 
-            // A cast to decimal keeps 15 digits, and writing it with 17 is not what is stored either: the part after the point goes in as a whole number.
-            static decimal Exact(double value)
+            static BigInteger Product(double one, double other)
             {
-                const long Parts = 1L << 62;
-                value = Math.Clamp(value, -1e15, 1e15);
-                var whole = (long)value;
-                return whole + (decimal)(long)((value - whole) * Parts) / Parts;
+                var (first, firstPower) = Parts(one);
+                var (second, secondPower) = Parts(other);
+                return first * second << firstPower + secondPower;
+            }
+
+            // Every number of a drawing is a whole one times a power of two: 2^-1074 at least, the one that counts as none here.
+            static (BigInteger Whole, int Power) Parts(double value)
+            {
+                var bits = BitConverter.DoubleToInt64Bits(value);
+                var power = (int)(bits >> 52) & 0x7FF;
+                var whole = bits & 0xFFFFFFFFFFFFF;
+                if (power > 0) whole |= 1L << 52;
+                return (bits < 0 ? -whole : whole, Math.Max(power, 1) - 1);
             }
         }
 
@@ -104,8 +117,8 @@ namespace RackCad.Application.Renaming
         {
             var horizontal = order == RackRenameOrder.LeftToRight || order == RackRenameOrder.RightToLeft;
             var sign = order == RackRenameOrder.RightToLeft || order == RackRenameOrder.TopToBottom ? -1 : 1;
-            decimal Forward(RackRenamePick pick) => sign * (horizontal ? pick.X : pick.Y);
-            decimal Across(RackRenamePick pick) => horizontal ? -pick.Y : pick.X; // ties read naturally: downwards, or to the right
+            BigInteger Forward(RackRenamePick pick) => sign * (horizontal ? pick.X : pick.Y);
+            BigInteger Across(RackRenamePick pick) => horizontal ? -pick.Y : pick.X; // ties read naturally: downwards, or to the right
 
             var racks = ByRack(picks);
             var places = racks
@@ -126,12 +139,12 @@ namespace RackCad.Application.Renaming
         }
 
         /// <summary>Ordered by that value and split where it jumps that much, so rows do not depend on which rack is looked at first.</summary>
-        private static IEnumerable<IReadOnlyList<RackRenamePick>> Grouped(IReadOnlyList<RackRenamePick> picks, Func<RackRenamePick, decimal> value)
+        private static IEnumerable<IReadOnlyList<RackRenamePick>> Grouped(IReadOnlyList<RackRenamePick> picks, Func<RackRenamePick, BigInteger> value)
         {
             var group = new List<RackRenamePick>();
             foreach (var pick in picks.OrderBy(value))
             {
-                if (group.Count > 0 && Math.Round(value(pick) - value(group[group.Count - 1]), 10) >= Tolerance)
+                if (group.Count > 0 && (value(pick) - value(group[group.Count - 1])) * Doubled >= Jump)
                 {
                     yield return group;
                     group = new List<RackRenamePick>();

@@ -15,7 +15,7 @@ namespace RackCad.Tests
         private const DimensionViewKind Planta = DimensionViewKind.Planta;
         private const DimensionViewKind Frontal = DimensionViewKind.Frontal;
         private const DimensionViewKind Lateral = DimensionViewKind.Lateral;
-        private const double Tolerance = (double)RackRenameOrdering.Tolerance;
+        private const double Tolerance = RackRenameOrdering.Tolerance;
 
         private static RackRenamePick At(string id, double x, double y, int turn = 1, bool click = false, DimensionViewKind view = Planta, long created = 0)
             => new RackRenamePick(id, view, RackRenameOrdering.Along((x, y, 0), (1, 0, 0)), RackRenameOrdering.Along((x, y, 0), (0, 1, 0)), turn, click, created);
@@ -78,7 +78,6 @@ namespace RackCad.Tests
         {
             var length = System.Math.Sqrt(5000.0 * 5000.0 + 1.0);
             var axis = (5000.0 / length, 1.0 / length);
-            Assert.InRange(In(axis, "top", 0, 50).X, 0.00999999m, 0.0099999999m);
             Assert.Equal("top bottom", Order(RackRenameOrder.LeftToRight, In(axis, "bottom", 0, 0), In(axis, "top", 0, 50)));
             Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, In(axis, "bottom", 0, 0), In(axis, "top", 0, 50.001)));
             foreach (var far in new[] { 200000.0, 1e6, 1e9 }) // and a third one, however far, changes nothing between those two
@@ -148,20 +147,32 @@ namespace RackCad.Tests
             Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, At("a", first, 0), At("b", second + 0.0001, 5000)));
         }
 
-        /// <summary>A number goes into the sum with every digit it has, also the ones it is not written with.</summary>
+        /// <summary>
+        /// The jump of the first pair is 0.00999999995000518 along an axis of 10000 to 1, and that of the second is 0.01 with one of them five hundred
+        /// million units up: both are 0.01 with ten decimals (A-3), and losing the eighteenth of one part of the axis would make them less.
+        /// </summary>
         [Theory]
-        [InlineData(0.1)]
-        [InlineData(-10000000.1)]
-        [InlineData(50.01)]
-        [InlineData(123456789.0625)]
-        [InlineData(6.123233995736766E-17)]
-        public void ANumberIsNotRoundedOnItsWay(double value)
+        [InlineData(10000, 1, 100, 0, 95.01, 50000)]
+        [InlineData(1000000, 3, 0, 0, -1499.99, 500000000)]
+        public void NothingIsLostInThePartsOfTheAxis(double right, double up, double x, double y, double otherX, double otherY)
         {
-            var exact = RackRenameOrdering.Along((value, 0, 0), (1, 0, 0));
-            var bits = System.BitConverter.DoubleToInt64Bits(System.Math.Abs(value));
-            var mantissa = new System.Numerics.BigInteger((bits & ((1L << 52) - 1)) | (1L << 52)); // value = mantissa * 2^(exponent - 1075)
-            var wanted = mantissa * System.Numerics.BigInteger.Pow(10, 18) / System.Numerics.BigInteger.Pow(2, 1075 - (int)(bits >> 52));
-            Assert.Equal((decimal)wanted / 1000000000000000000m, System.Math.Round(System.Math.Abs(exact), 18, System.MidpointRounding.ToZero));
+            var length = System.Math.Sqrt(right * right + up * up);
+            var axis = (right / length, up / length);
+            Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, In(axis, "a", x, y), In(axis, "b", otherX, otherY)));
+            Assert.Equal("b a", Order(RackRenameOrder.LeftToRight, In(axis, "a", x, y), In(axis, "b", otherX - 0.0001, otherY)));
+        }
+
+        /// <summary>However far all of it is moved, what the drawing still keeps apart stays apart.</summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1e15)]
+        [InlineData(-1e18)]
+        [InlineData(1e300)]
+        public void NoPlaceIsTooFar(double far)
+        {
+            var step = System.Math.Max(5000, 4 * (System.Math.BitIncrement(System.Math.Abs(far)) - System.Math.Abs(far)));
+            Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, At("a", far, 0), At("b", far + step, 5000)));
+            Assert.Equal("b a", Order(RackRenameOrder.RightToLeft, At("a", far, 5000), At("b", far + step, 0)));
         }
 
         /// <summary>The two references of one rack are in one column with less than the tolerance between them, so the one above is its place.</summary>
@@ -280,7 +291,7 @@ namespace RackCad.Tests
 
         // ---- What was picked, and when ----------------------------------------------------------------------------
 
-        private static RackRenamePicked Rack(string reference, string id, decimal x = 0) => new RackRenamePicked(reference, RackRenamePickedKind.Rack, id, Planta, x);
+        private static RackRenamePicked Rack(string reference, string id, double x = 0) => new RackRenamePicked(reference, RackRenamePickedKind.Rack, id, Planta, I81RenameKit.At(x));
 
         private static string Clicks(RackRenameSelection selection) => string.Join(" ", RackRenameOrdering.Order(selection.Picks, RackRenameOrder.Clicks).RackIds);
 

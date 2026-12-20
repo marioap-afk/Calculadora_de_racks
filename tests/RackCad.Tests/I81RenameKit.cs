@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.Renaming;
@@ -16,6 +17,9 @@ namespace RackCad.Tests
     /// </summary>
     internal static class I81RenameKit
     {
+        /// <summary>That far along an axis of the drawing.</summary>
+        public static BigInteger At(double value) => RackRenameOrdering.Along((value, 0, 0), (1, 0, 0));
+
         public const string Selective = RackEmbedDocument.KindSelective;
         public const string Dynamic = RackEmbedDocument.KindDynamic;
         public const string PushBack = RackEmbedDocument.KindPushBack;
@@ -235,7 +239,7 @@ namespace RackCad.Tests
                 var place = Places.TryGetValue(key, out var given) ? given : (X: i * 100.0, Y: 0.0);
                 found.Add(string.IsNullOrWhiteSpace(embed?.Id)
                     ? new RackRenamePicked(reference, RackRenamePickedKind.WithoutIdentity)
-                    : new RackRenamePicked(reference, RackRenamePickedKind.Rack, embed.Id, RackRenameEnvelope.ViewOf(embed), (decimal)place.X, (decimal)place.Y, i, key));
+                    : new RackRenamePicked(reference, RackRenamePickedKind.Rack, embed.Id, RackRenameEnvelope.ViewOf(embed), I81RenameKit.At(place.X), I81RenameKit.At(place.Y), i, key));
             }
 
             return found;

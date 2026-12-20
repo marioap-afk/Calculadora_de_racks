@@ -78,7 +78,7 @@ namespace RackCad.UI.Tests
         public HashSet<string> WithoutReference { get; } = new();
 
         private RackRenamePicked Picked(string id)
-            => new("ref-" + id, RackRenamePickedKind.Rack, id, DimensionViewKind.Frontal, (decimal)(Moved.TryGetValue(id, out var x) ? x : PlaceOf(id) * 100.0), 0m, PlaceOf(id), "def-" + PlaceOf(id));
+            => new("ref-" + id, RackRenamePickedKind.Rack, id, DimensionViewKind.Frontal, RackRenameOrdering.Along((Moved.TryGetValue(id, out var x) ? x : PlaceOf(id) * 100.0, 0, 0), (1, 0, 0)), 0, PlaceOf(id), "def-" + PlaceOf(id));
 
         private List<RackRenamePicked> Found(RackRenameSelection selection)
             => selection.ReferenceKeys.Select(key => key.Substring("ref-".Length)).Where(id => !WithoutReference.Contains(id)).Select(Picked).ToList();

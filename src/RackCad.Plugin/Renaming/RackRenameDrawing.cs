@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
@@ -88,7 +89,7 @@ namespace RackCad.Plugin.Renaming
                     key, RackRenamePickedKind.Rack, rack.Embed.Id, RackRenameEnvelope.ViewOf(rack.Embed), Along(_ucs.Xaxis), Along(_ucs.Yaxis), entity.Handle.Value,
                     KeyOf(definition.ObjectId));
 
-                decimal Along(Vector3d axis) => RackRenameOrdering.Along((centre.X, centre.Y, centre.Z), (axis.X, axis.Y, axis.Z));
+                BigInteger Along(Vector3d axis) => RackRenameOrdering.Along((centre.X, centre.Y, centre.Z), (axis.X, axis.Y, axis.Z));
             }
         }
 
