@@ -46,6 +46,24 @@ namespace RackCad.Tests
             Assert.Contains(Sources, source => OtherNameWriters.IsMatch(source.Value)); // they are still called like that where they belong
         }
 
+        /// <summary>
+        /// What this command does not change — duplicating, the layout, the editors, the classic one, the allocator — does not know it either. That none of
+        /// those files changed against the base is checked with git for the Candidate (evidence): a list of hashes here would stop whoever comes after.
+        /// </summary>
+        [Fact]
+        public void NothingElseOfTheProductUsesTheRenaming()
+        {
+            var mine = new[]
+            {
+                Engine, Adapter, Command, "src/RackCad.UI/RackRename", "src/RackCad.Application/VentanaRackCad/RackCadRename.cs", "src/RackCad.Plugin/VentanaRackCad/RackCadRackDoorPort.Rename.cs",
+                "src/RackCad.UI/VentanaRackCad/RackCadWindowViewModel.Rename.cs",
+                "src/RackCad.Plugin/Workspace/WorkspaceController.cs", // gives the question and the notice to the session of the drawing
+            };
+            var uses = new Regex(@"\bRackCad\.Application\.Renaming\b|\bRackRename\w+|\bRackCadRename\w*");
+            Assert.All(mine, place => Assert.Contains(Sources, source => source.Key.StartsWith(place, StringComparison.Ordinal) && uses.IsMatch(source.Value)));
+            Assert.Empty(Sources.Where(source => uses.IsMatch(source.Value) && !mine.Any(place => source.Key.StartsWith(place, StringComparison.Ordinal))).Select(source => source.Key));
+        }
+
         [Fact]
         public void EverythingIsWrittenInOneTransactionThatIsConfirmedOnceAndOnlyWhenItWrote()
         {

@@ -205,6 +205,62 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void RacksThatChangedOfPlaceAreShownInTheirNewOrderAndAskedAgain()
+        {
+            var rig = I81BatchRig.Of(1, 1, 1);
+            rig.SelectWithAWindow("A", "B", "C");
+            Assert.Equal(RackRenameOrder.LeftToRight, rig.Batch.Order);
+            rig.Moved["A"] = 5000;
+            Assert.False(rig.Batch.Apply(rig.Apply));
+            Assert.Equal(new[] { "B", "C", "A" }, rig.RackIds);
+            Assert.Equal(new[] { "1", "2", "3" }, rig.NewNames);
+            rig.Batch.Prefix = "VNA "; // and it stays like that for what comes next
+            Assert.Equal(new[] { "B", "C", "A" }, rig.RackIds);
+            Assert.Null(rig.Batch.ApplyBlockedReason);
+            Assert.True(rig.Batch.Apply(rig.Apply));
+        }
+
+        [Fact]
+        public void ARackWhoseReferenceWasErasedIsSaidUntilItIsPickedAgain()
+        {
+            var rig = I81BatchRig.Of(1, 1);
+            rig.WithoutReference.Add("B");
+            Assert.False(rig.Batch.Apply(rig.Apply));
+            Assert.Equal("Error", rig.Batch.Items[1].StateKind);
+            Assert.Contains("Lo que elegiste ya no dibuja este rack", rig.Batch.Items[1].StateText);
+            rig.Batch.Order = RackRenameOrder.RightToLeft; // the same selection again: it is still the one of now
+            Assert.NotNull(rig.Batch.ApplyBlockedReason);
+            rig.Batch.RemoveWithErrors();
+            Assert.True(rig.Batch.Apply(rig.Apply));
+
+            rig.WithoutReference.Clear();
+            rig.Select("A", "B");
+            Assert.Null(rig.Batch.ApplyBlockedReason);
+        }
+
+        /// <summary>Only things without identity were picked, and a block of the drawing cannot be read: no other selection would help.</summary>
+        [Fact]
+        public void ABlockNobodyCanReadIsSaidAlsoWithoutRacks()
+        {
+            var rig = new I81BatchRig { Unreadable = "ROTO" };
+            rig.Select();
+            Assert.Empty(rig.Batch.Items);
+            Assert.Contains("«ROTO»", rig.Batch.ErrorsText);
+            Assert.Contains("«ROTO»", rig.Batch.ApplyBlockedReason);
+            rig.Unreadable = null;
+            rig.Select();
+            Assert.Equal(string.Empty, rig.Batch.ErrorsText);
+        }
+
+        [Fact]
+        public void WhatAutoCadSaysIsNotTheWholeMessage()
+        {
+            var rig = I81BatchRig.Of(1, 1);
+            Assert.False(rig.Batch.Apply(_ => throw new ArgumentException("eLockViolation")));
+            Assert.Equal("No se cambió nada en el dibujo: AutoCAD no dejó escribir los nombres (eLockViolation). El detalle está en el registro de RackCad.", rig.Batch.Status.Text);
+        }
+
+        [Fact]
         public void AWriteThatFailsIsSaidAndTheWindowStays()
         {
             var rig = I81BatchRig.Of(1, 1);

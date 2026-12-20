@@ -22,9 +22,11 @@ namespace RackCad.Application.Renaming
         public static RackRenameText Of(RackRenameDefinition definition, DecodedRackView address, RackRenameFacts facts, string innerName)
         {
             if (!facts.DrawsName) return null;
-            var expected = new[] { definition.Embed.Name, innerName }.Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => Drawn(address, name)).ToList();
+            var name = string.IsNullOrWhiteSpace(definition.Embed.Name) ? innerName : definition.Embed.Name; // an envelope without it was drawn with the one inside
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            var expected = Drawn(address, name);
             var found = definition.Texts
-                .Where(text => text.Text != null && expected.Contains(text.Text.Trim(), StringComparer.Ordinal))
+                .Where(text => text.Text != null && string.Equals(text.Text.Trim(), expected, StringComparison.Ordinal))
                 .Where(text => !CouldBeANumber(text.Text) || Math.Abs(text.Height - facts.NameHeight) <= facts.NameHeight * HeightTolerance)
                 .Take(2)
                 .ToList();

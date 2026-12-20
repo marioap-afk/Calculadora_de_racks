@@ -10,8 +10,24 @@ namespace RackCad.Application.Renaming
     /// <summary>One rack of the batch, in its place, and whether it takes part.</summary>
     public sealed record RackRenameEntry(string RackId, bool IsIncluded);
 
-    /// <summary>What the user asks for: the racks in order, how they are named, and the racks with changes the window has not written, each with its reason.</summary>
-    public sealed record RackRenameRequest(IReadOnlyList<RackRenameEntry> Entries, RackNameOptions Options, IReadOnlyDictionary<string, string> Drafts);
+    /// <summary>
+    /// What the user asks for: what was picked, the order it is named in and the racks in that order, how they are named, and the racks with work the
+    /// window has not written, each with its reason.
+    /// </summary>
+    public sealed record RackRenameRequest(
+        RackRenameSelection Selection, RackRenameOrder Order, IReadOnlyList<RackRenameEntry> Entries, RackNameOptions Options, IReadOnlyDictionary<string, string> Drafts)
+    {
+        /// <summary>
+        /// The same on what the drawing has now of what was picked: a direction is followed from where each rack is, and what the user put by hand stays.
+        /// </summary>
+        public RackRenameRequest Now(IReadOnlyList<RackRenamePicked> found)
+        {
+            var selection = Selection.Now(found);
+            if (Order == RackRenameOrder.Manual) return this with { Selection = selection };
+            var entries = Entries.ToDictionary(entry => entry.RackId, StringComparer.OrdinalIgnoreCase);
+            return this with { Selection = selection, Entries = RackRenameOrdering.Order(selection.Picks, Order).RackIds.Select(rackId => entries[rackId]).ToList() };
+        }
+    }
 
     public enum RackRenameRowState
     {
@@ -168,6 +184,7 @@ namespace RackCad.Application.Renaming
         private static string ErrorOf(RackRenameRack rack, RackRenameEntry entry, RackRenameRequest request)
         {
             if (rack == null) return "Ya no está en el dibujo.";
+            if (request.Selection.IsLost(entry.RackId)) return "Lo que elegiste ya no dibuja este rack. Quítalo, o vuelve a seleccionar los racks.";
             if (rack.Error != null) return rack.Error;
             return request.Drafts != null && request.Drafts.TryGetValue(entry.RackId, out var draft) ? draft : null;
         }
@@ -199,10 +216,10 @@ namespace RackCad.Application.Renaming
                 .SelectMany(change => change.Rack.Views.Select(view => new RackRenameBlock(view.Definition.Key, view.Definition.BlockName, RackRenameBlockNames.Of(view, change.Name))))
                 .ToList();
             var given = RackRenameBlockNames.Resolve(wanted, reading.Snapshot.BlockNames);
-            var kept = wanted.Where(block => !given.ContainsKey(block.Key) && !string.Equals(block.Current, block.Wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+            var kept = wanted.Where(block => !given.ContainsKey(block.Key) && !string.Equals(block.Current, block.Wanted, StringComparison.Ordinal)).ToList();
             if (kept.Count > 0)
                 notices.Add((kept.Count == 1 ? "El bloque «" + kept[0].Current + "» conserva" : kept.Count.ToString(CultureInfo.InvariantCulture) + " bloques conservan")
-                    + " su nombre de AutoCAD, porque el nuevo lo tiene otro bloque o no es válido. El nombre del rack cambia igual.");
+                    + " su nombre de AutoCAD, porque el nuevo lo tiene otro bloque, solo cambia mayúsculas o no es válido. El nombre del rack cambia igual.");
             return given;
         }
 
@@ -228,10 +245,11 @@ namespace RackCad.Application.Renaming
             void Add(string part) => text.Append(part?.Length.ToString(CultureInfo.InvariantCulture) ?? "-").Append(':').Append(part).Append('|');
             Add(_reading.Snapshot.Drawing);
             Add(Request.Options.ToString());
-            foreach (var selected in _reading.Snapshot.Selected.OrderBy(selected => selected.ReferenceKey, StringComparer.Ordinal))
+            var drawn = _reading.Snapshot.Selected.ToDictionary(one => one.ReferenceKey, one => one.DefinitionKey, StringComparer.Ordinal);
+            foreach (var key in Request.Selection.ReferenceKeys.OrderBy(key => key, StringComparer.Ordinal)) // what was picked and is not a rack does not count
             {
-                Add(selected.ReferenceKey);
-                Add(selected.DefinitionKey);
+                Add(key);
+                Add(drawn.TryGetValue(key, out var definition) ? definition : null);
             }
 
             foreach (var row in Rows)

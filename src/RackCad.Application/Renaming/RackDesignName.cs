@@ -26,6 +26,9 @@ namespace RackCad.Application.Renaming
         /// <summary>Whether a rack of that kind has decided where its name is; a kind that is not here cannot be renamed yet.</summary>
         public static bool Knows(string kind) => PathsOf(kind) != null;
 
+        /// <summary>Whether the designs of that kind keep a copy of the name inside, also when this one lacks it.</summary>
+        internal static bool KeepsACopy(string kind) => PathsOf(kind)?.Count > 0;
+
         /// <summary>The name the design keeps inside, or null when its kind keeps none or it has none. Throws what its store throws when it cannot be read.</summary>
         public static string Read(string kind, string designJson)
         {

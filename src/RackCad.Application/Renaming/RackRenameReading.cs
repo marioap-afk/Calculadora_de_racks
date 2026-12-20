@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text.Json;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -67,7 +68,8 @@ namespace RackCad.Application.Renaming
             => Views.SelectMany(view => new[] { view.Definition.Embed.Name, view.InnerName }).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.Ordinal).Skip(1).Any();
 
         internal bool IsNamed(string name)
-            => Views.All(view => string.Equals(view.Definition.Embed.Name, name, StringComparison.Ordinal) && (view.InnerName == null || string.Equals(view.InnerName, name, StringComparison.Ordinal)));
+            => Views.All(view => string.Equals(view.Definition.Embed.Name, name, StringComparison.Ordinal)
+                && (string.Equals(view.InnerName, name, StringComparison.Ordinal) || !RackDesignName.KeepsACopy(Kind))); // a copy that is missing is still to be written
     }
 
     /// <summary>
@@ -77,16 +79,21 @@ namespace RackCad.Application.Renaming
     public sealed class RackRenameReading
     {
         private RackRenameReading(
-            RackRenameSnapshot snapshot, IReadOnlyDictionary<string, RackRenameRack> racks, IReadOnlyList<(string RackId, string Name)> allNames, string unreadable)
+            RackRenameSnapshot snapshot, IReadOnlyDictionary<string, RackRenameRack> racks, IReadOnlyList<string> writtenIds, IReadOnlyList<(string RackId, string Name)> allNames,
+            string unreadable)
         {
             Snapshot = snapshot;
             Racks = racks;
+            WrittenIds = writtenIds;
             AllNames = allNames;
             Unreadable = unreadable;
         }
 
         /// <summary>The racks asked for, by RackId without looking at the case. One that is not in the drawing is not here.</summary>
         public IReadOnlyDictionary<string, RackRenameRack> Racks { get; }
+
+        /// <summary>The RackIds asked for, as every view of them writes it: who looks for a rack without ignoring the case has to look for all of these.</summary>
+        public IReadOnlyCollection<string> WrittenIds { get; }
 
         /// <summary>Why nothing of this drawing can be renamed: it has data of RackCad that cannot be read, and that may be a view of any rack. Null when there is none.</summary>
         public string Unreadable { get; }
@@ -104,17 +111,20 @@ namespace RackCad.Application.Renaming
             if (systemName == null) throw new ArgumentNullException(nameof(systemName));
 
             var groups = snapshot.Definitions.Where(definition => !string.IsNullOrWhiteSpace(definition.Embed?.Id))
-                .GroupBy(definition => definition.Embed.Id.Trim(), StringComparer.OrdinalIgnoreCase)
+                .GroupBy(definition => definition.Embed.Id, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => (IReadOnlyList<RackRenameDefinition>)group.ToList(), StringComparer.OrdinalIgnoreCase);
 
             var designs = new DesignReader(snapshot.Variables, catalog);
             var racks = new Dictionary<string, RackRenameRack>(StringComparer.OrdinalIgnoreCase);
+            var written = new List<string>();
             foreach (var rackId in rackIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                if (groups.TryGetValue(rackId, out var definitions)) racks[rackId] = ReadRack(rackId, definitions, designs, systemName);
+                if (!groups.TryGetValue(rackId, out var definitions)) continue;
+                racks[rackId] = ReadRack(rackId, definitions, designs, systemName);
+                written.AddRange(definitions.Select(definition => definition.Embed.Id).Distinct(StringComparer.Ordinal));
             }
 
-            return new RackRenameReading(snapshot, racks, groups.Select(group => (group.Key, NameOf(group.Value))).ToList(), UnreadableOf(snapshot.Definitions));
+            return new RackRenameReading(snapshot, racks, written, groups.Select(group => (group.Key, NameOf(group.Value))).ToList(), UnreadableOf(snapshot.Definitions));
         }
 
         private static RackRenameRack ReadRack(string rackId, IReadOnlyList<RackRenameDefinition> definitions, DesignReader designs, Func<string, string> systemName)
@@ -153,18 +163,23 @@ namespace RackCad.Application.Renaming
         {
             foreach (var definition in definitions)
             {
+                if (definition.HoldsOtherData) return "El bloque «" + definition.BlockName + "» guarda otros valores junto a los datos del rack, y se perderían al escribirlos.";
                 try
                 {
                     RackRenameEnvelope.Renamed(definition.Embed, "RACK");
                 }
                 catch (Exception ex)
                 {
-                    return "El nombre guardado en el bloque «" + definition.BlockName + "» no se puede cambiar: " + ex.Message;
+                    return "El nombre guardado en el bloque «" + definition.BlockName + "» no se puede cambiar: " + ReasonOf(ex);
                 }
             }
 
             return null;
         }
+
+        /// <summary>What a store says when it cannot read, without the text of the JSON reader, which is for a log and not for the user.</summary>
+        private static string ReasonOf(Exception ex)
+            => ex is InvalidOperationException && !(ex.InnerException is JsonException) ? ex.Message : "sus datos no tienen el formato esperado.";
 
         private static string LockedOf(IReadOnlyList<RackRenameView> views)
         {
@@ -217,7 +232,7 @@ namespace RackCad.Application.Renaming
                     }
                     catch (Exception ex)
                     {
-                        read = (null, null, ex.Message); // a store says why it cannot read by throwing; a rack that cannot be read is only refused
+                        read = (null, null, ReasonOf(ex)); // a store says why it cannot read by throwing; a rack that cannot be read is only refused
                     }
 
                     _read[key] = read;
@@ -232,7 +247,7 @@ namespace RackCad.Application.Renaming
                 }
                 catch (Exception ex)
                 {
-                    error = ex.Message; // the same: a design whose structure cannot be worked out is one that cannot be read
+                    error = ReasonOf(ex); // the same: a design whose structure cannot be worked out is one that cannot be read
                 }
 
                 return error == null;
@@ -269,9 +284,14 @@ namespace RackCad.Application.Renaming
                     case RackEmbedDocument.KindCantilever:
                         var cantilever = CantileverEffectiveDesign.Resolve(Required(LinkedRackDesign.Read(kind, design)?.Cantilever), _variables);
                         return cantilever.IsSuccess ? (WithoutLabel(new CantileverViewAvailabilityFacts(cantilever.Design.StationCount)), inner, null) : (null, null, cantilever.Error);
+                    case RackEmbedDocument.KindCabecera:
+                        var cabecera = CabeceraEffectiveDesign.Resolve(Required(LinkedRackDesign.Read(kind, design)?.Cabecera), _variables, _catalog);
+                        return cabecera.IsSuccess ? (WithoutLabel(new CabeceraViewAvailabilityFacts()), inner, null) : (null, null, cabecera.Error);
+                    case RackEmbedDocument.KindCama:
+                        var cama = CamaEffectiveDesign.Resolve(Required(LinkedRackDesign.Read(kind, design)?.Cama), _variables, _catalog);
+                        return cama.IsSuccess ? (WithoutLabel(new CamaViewAvailabilityFacts()), inner, null) : (null, null, cama.Error);
                     default:
-                        Required(LinkedRackDesign.Read(kind, design));
-                        return (WithoutLabel(kind == RackEmbedDocument.KindCabecera ? new CabeceraViewAvailabilityFacts() : new CamaViewAvailabilityFacts()), inner, null);
+                        throw new InvalidOperationException("no es de un tipo de rack que esta versión sepa leer."); // «Knows» has already refused it
                 }
             }
 

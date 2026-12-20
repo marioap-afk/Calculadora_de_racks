@@ -38,6 +38,8 @@ namespace RackCad.UI.Tests
         [InlineData(PilotFieldState.Applying, false, true)]
         [InlineData(PilotFieldState.Unknown, false, true)]
         [InlineData(PilotFieldState.Error, false, true)]
+        [InlineData(PilotFieldState.Undecidable, false, true)]
+        [InlineData(PilotFieldState.NotOpen, false, false)]
         public void TheEditorOfThePanelSaysWhetherItHasWork(PilotFieldState state, bool isProtected, bool holds)
         {
             var rig = new DraftRig();
@@ -57,6 +59,59 @@ namespace RackCad.UI.Tests
             editor.Name = "Otro nombre";
             Assert.True(editor.IsDirty);
             Assert.Equal("Modificado (editor de la ventana)", Unwritten(rig)["SEL-1"]);
+        }
+
+        [Fact]
+        public void AnEditorThatAutoCadIsWritingHasWork()
+        {
+            var rig = new DraftRig();
+            var editor = Open(rig);
+            editor.BeginWriting();
+            Assert.Equal((true, false), (editor.IsWriting, editor.IsDirty));
+            Assert.Equal(new[] { "SEL-1" }, Unwritten(rig).Keys);
+        }
+
+        /// <summary>
+        /// The panel keeps its work under the RackId as it is written in the view it was opened from. Here the batch says it another way, and the
+        /// register of the panel, as the real one, finds only the exact one.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheWorkOfThePanelIsFoundHoweverItsRackIdIsWritten(bool isUncertain)
+        {
+            var rig = new DraftRig();
+            rig.Pilot.Set(DraftRig.Session, "din-1", WorkspacePilotEditPortDouble.View(PilotFieldState.Dirty));
+            var written = new[] { "din-1" };
+            rig.Pilot.RisksResponder = _ => isUncertain ? new PilotRiskView(Array.Empty<string>(), written) : new PilotRiskView(written, Array.Empty<string>());
+            var unwritten = Unwritten(rig, null, "SEL-1", "DIN-1");
+            Assert.Equal(new[] { "DIN-1" }, unwritten.Keys);
+            Assert.Equal("Modificado", unwritten["DIN-1"]);
+        }
+
+        /// <summary>A text that was typed and not confirmed: the draft is clean, and it would be lost all the same.</summary>
+        [Fact]
+        public void ATextTypedAndNotConfirmedIsWork()
+        {
+            var rig = new DraftRig();
+            rig.Pilot.Set(DraftRig.Session, "DIN-1", WorkspacePilotEditPortDouble.View(PilotFieldState.Clean));
+            Assert.Empty(Unwritten(rig));
+            rig.Pilot.RisksResponder = request => new PilotRiskView(request.Origin == DraftRig.Session ? new[] { "DIN-1" } : Array.Empty<string>(), Array.Empty<string>());
+            Assert.Equal("Borrador sin escribir", Unwritten(rig)["DIN-1"]);
+        }
+
+        [Fact]
+        public void NotKnowingWhatIsAtRiskIsNotAPermissionEither()
+        {
+            foreach (var fails in new[] { true, false })
+            {
+                var rig = new DraftRig();
+                if (fails) rig.Pilot.Throws[WorkspacePilotEditPortDouble.RisksOp] = new InvalidOperationException("sin memoria");
+                else rig.Pilot.RisksResponder = _ => WorkspacePilotEditPortDouble.UnknownRisk();
+                var unwritten = Unwritten(rig);
+                Assert.Equal(new[] { "DIN-1", "SEL-1" }, unwritten.Keys.OrderBy(id => id));
+                Assert.All(unwritten.Values, text => Assert.Equal("Estado desconocido", text));
+            }
         }
 
         [Fact]

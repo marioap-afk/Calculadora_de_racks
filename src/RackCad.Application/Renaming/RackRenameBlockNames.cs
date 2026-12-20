@@ -64,7 +64,7 @@ namespace RackCad.Application.Renaming
                         : RackViewBaseName.LinkedPushBackCut(name, variant.PushBackEnd, variant.PushBackSide, view.Facts.IsComposite);
                 case RackSystemKind.Cantilever:
                     return BlockNaming.SanitizeBlockName(RackViewBaseName.CantileverViewLabel(
-                        name, kind == DimensionViewKind.Planta ? CantileverViewKind.Planta : kind == DimensionViewKind.Lateral ? CantileverViewKind.Lateral : CantileverViewKind.Frontal, variant.Index));
+                        name.Trim(), kind == DimensionViewKind.Planta ? CantileverViewKind.Planta : kind == DimensionViewKind.Lateral ? CantileverViewKind.Lateral : CantileverViewKind.Frontal, variant.Index));
                 default:
                     return kind == DimensionViewKind.Planta ? RackViewBaseName.LinkedPlanta(name) : RackViewBaseName.LinkedBase(name);
             }

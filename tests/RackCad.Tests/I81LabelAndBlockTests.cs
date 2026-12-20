@@ -47,14 +47,14 @@ namespace RackCad.Tests
         public void TheDrawingIsOnlyRegeneratedForAViewThatIsInsideAnotherBlock()
         {
             var drawing = new I81Drawing();
-            var alone = drawing.Add(I81RenameKit.Selective, "a", "Uno", texts: new[] { drawing.Label("Uno", NameHeight) });
-            var inside = drawing.Add(I81RenameKit.Selective, "b", "Dos", texts: new[] { drawing.Label("Dos", NameHeight) });
+            var inside = drawing.Add(I81RenameKit.Selective, "a", "Uno", texts: new[] { drawing.Label("Uno", NameHeight) });
+            var alone = drawing.Add(I81RenameKit.Selective, "b", "Dos", texts: new[] { drawing.Label("Dos", NameHeight) });
             Assert.False(drawing.Apply(drawing.Plan(I81RenameKit.Options("N "), "a", "b")).NeedsRegen); // confirming drew both again
 
             drawing.InsideAnotherBlock = inside;
-            Assert.False(drawing.Apply(drawing.Plan(I81RenameKit.Options("M "), "a")).NeedsRegen);
-            Assert.True(drawing.Apply(drawing.Plan(I81RenameKit.Options("L "), "a", "b")).NeedsRegen);
-            Assert.Equal(("L 1", "L 2"), (Texts(drawing, alone), Texts(drawing, inside)));
+            Assert.False(drawing.Apply(drawing.Plan(I81RenameKit.Options("M "), "b")).NeedsRegen);
+            Assert.True(drawing.Apply(drawing.Plan(I81RenameKit.Options("L "), "a", "b")).NeedsRegen); // whichever it is, also the first one
+            Assert.Equal(("L 1", "L 2"), (Texts(drawing, inside), Texts(drawing, alone)));
         }
 
         [Theory]

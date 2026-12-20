@@ -34,6 +34,9 @@ namespace RackCad.Application.Renaming
         /// <summary>Two centres closer than this, in drawing units, are in the same row or column.</summary>
         public const double Tolerance = 0.01;
 
+        // A jump is compared with these decimals: a box moved or turned comes back with some noise in the last ones, and that decides nothing.
+        private const int Decimals = 6;
+
         private static readonly DimensionViewKind[] ViewPreference = { DimensionViewKind.Planta, DimensionViewKind.Frontal, DimensionViewKind.Lateral };
 
         /// <summary>The order a selection opens with: the one of the clicks when every rack was picked by one, and from left to right otherwise.</summary>
@@ -83,13 +86,15 @@ namespace RackCad.Application.Renaming
                 .Select(rack =>
                 {
                     var view = common ?? ViewPreference.First(candidate => rack.Any(pick => pick.View == candidate));
-                    return rack.Where(pick => pick.View == view).OrderBy(Along).ThenBy(Across).ThenBy(pick => pick.Turn).ThenBy(pick => pick.Created).First();
+                    return Level(rack.Where(pick => pick.View == view).ToList()).First();
                 })
                 .ToList();
 
             // What is still level goes by the moment it was picked and, inside one window, by its age: never by the order AutoCAD lists it.
-            var ordered = Grouped(places, Along).SelectMany(row => Grouped(row, Across).SelectMany(same => same.OrderBy(pick => pick.Turn).ThenBy(pick => pick.Created)));
-            return new RackRenameOrdered(ordered.Select(pick => pick.RackId).ToList(), common == null && racks.Count > 1
+            IEnumerable<RackRenamePick> Level(IReadOnlyList<RackRenamePick> some)
+                => Grouped(some, Along).SelectMany(row => Grouped(row, Across).SelectMany(same => same.OrderBy(pick => pick.Turn).ThenBy(pick => pick.Created)));
+
+            return new RackRenameOrdered(Level(places).Select(pick => pick.RackId).ToList(), common == null && racks.Count > 1
                 ? "Los racks elegidos no comparten una misma clase de vista: cada uno se ordena por la suya (planta, frontal o lateral)."
                 : null);
         }
@@ -100,7 +105,7 @@ namespace RackCad.Application.Renaming
             var group = new List<RackRenamePick>();
             foreach (var pick in picks.OrderBy(value))
             {
-                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= Tolerance)
+                if (group.Count > 0 && Math.Round(value(pick) - value(group[group.Count - 1]), Decimals) >= Tolerance)
                 {
                     yield return group;
                     group = new List<RackRenamePick>();

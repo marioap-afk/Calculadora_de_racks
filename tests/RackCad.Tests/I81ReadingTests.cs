@@ -146,6 +146,7 @@ namespace RackCad.Tests
 
             var bad = drawing.Names()["bad"];
             var rest = drawing.Plan(new RackRenameRequest(
+                RackRenameSelection.Empty, RackRenameOrder.Manual,
                 new[] { new RackRenameEntry("bad", false), new RackRenameEntry("sano", true) }, I81RenameKit.Options("N "), new Dictionary<string, string>()));
             Assert.True(rest.CanApply, string.Join(" ", rest.Errors));
             Assert.Equal(RackRenameOutcomeKind.Written, drawing.Apply(rest).Kind);
@@ -227,6 +228,17 @@ namespace RackCad.Tests
                 drawing.Add(kind, "bad", "R", "lateral", 0, Other(kind, design), "R - lateral 1");
                 Refuses(drawing, "mismo diseño");
             }
+        }
+
+        /// <summary>AUTH-13 has nothing to compare two camas with, not even equal ones, and RackCad never makes a second one: it is not decided here.</summary>
+        [Fact]
+        public void ASecondBlockOfACamaStopsTheRack()
+        {
+            var drawing = new I81Drawing();
+            var design = I81RenameKit.Design(I81RenameKit.Cama, "R");
+            drawing.Add(I81RenameKit.Cama, "bad", "R", design: design, block: "R");
+            drawing.Add(I81RenameKit.Cama, "bad", "R", design: design, block: "R copia");
+            Refuses(drawing, "No se pudo comprobar");
         }
 
         private static string Other(string kind, string design)

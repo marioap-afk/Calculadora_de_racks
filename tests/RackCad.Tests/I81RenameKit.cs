@@ -90,8 +90,10 @@ namespace RackCad.Tests
         public static RackNameOptions Options(string prefix = "", string start = "1", bool perFondo = false, RackNameNumbering numbering = RackNameNumbering.Numeric)
             => new RackNameOptions { Prefix = prefix, Start = start, PerFondo = perFondo, Numbering = numbering };
 
+        /// <summary>Those racks in that order, put by hand. Nothing picked is behind them: <see cref="I81Drawing.Request"/> has it.</summary>
         public static RackRenameRequest Request(RackNameOptions options, params string[] rackIds)
-            => new RackRenameRequest(rackIds.Select(id => new RackRenameEntry(id, true)).ToList(), options, new Dictionary<string, string>());
+            => new RackRenameRequest(
+                RackRenameSelection.Empty, RackRenameOrder.Manual, rackIds.Select(id => new RackRenameEntry(id, true)).ToList(), options, new Dictionary<string, string>());
 
         public static RackRenameReading Read(RackRenameSnapshot snapshot, IReadOnlyCollection<string> rackIds) => RackRenameReading.Of(snapshot, rackIds, Catalog, SystemName);
     }
@@ -115,14 +117,19 @@ namespace RackCad.Tests
     {
         internal sealed record Text(string Key, string Value, double Height, string Layer);
 
-        internal sealed record Definition(string Key, string BlockName, string Payload, bool IsExternal, IReadOnlyList<string> ReferenceLayers, IReadOnlyList<Text> Texts);
+        internal sealed record Definition(
+            string Key, string BlockName, string Payload, bool IsExternal, IReadOnlyList<string> ReferenceLayers, IReadOnlyList<Text> Texts, bool HoldsOtherData = false);
 
         private readonly List<(string Reference, string Definition)> _selected = new();
+        private readonly HashSet<string> _erased = new(StringComparer.Ordinal);
         private List<Definition> _definitions = new();
         private List<string> _blocks = new() { "*Model_Space", "*Paper_Space" };
         private int _next = 0x2A0;
 
         public string Identity { get; set; } = "dibujo-1";
+
+        /// <summary>Where the reference picked of each definition is; the others are one after another, to the right.</summary>
+        public Dictionary<string, (double X, double Y)> Places { get; } = new(StringComparer.Ordinal);
 
         public ProjectVariablesReadResult Variables { get; set; } = ProjectVariablesReadResult.Absent();
 
@@ -180,6 +187,9 @@ namespace RackCad.Tests
             _definitions = _definitions.Where(definition => definition.Key != key).ToList();
         }
 
+        /// <summary>The reference picked of that definition is not in the drawing any more; the definition stays.</summary>
+        public void EraseReference(string key) => _erased.Add(_selected.Single(picked => picked.Definition == key).Reference);
+
         /// <summary>The reference picked of that definition draws another one now.</summary>
         public void Repoint(string from, string to)
         {
@@ -206,8 +216,26 @@ namespace RackCad.Tests
         {
             Reads++;
             return new RackRenameSnapshot(
-                Identity, _definitions.Where(definition => !definition.IsExternal).Select(Snapshot).ToList(), _blocks.ToList(), Variables,
-                _selected.Select(picked => new RackRenameSelected(picked.Reference, _definitions.Any(definition => definition.Key == picked.Definition) ? picked.Definition : null)).ToList());
+                Identity, _definitions.Where(definition => !definition.IsExternal).Select(Snapshot).ToList(), _blocks.ToList(), Variables, Picked());
+        }
+
+        /// <summary>The references that were picked and are in the drawing, as the adapter says them.</summary>
+        private List<RackRenamePicked> Picked()
+        {
+            var found = new List<RackRenamePicked>();
+            for (var i = 0; i < _selected.Count; i++)
+            {
+                var (reference, key) = _selected[i];
+                var definition = _definitions.FirstOrDefault(candidate => candidate.Key == key);
+                if (definition == null || _erased.Contains(reference)) continue;
+                var embed = RackRenameEnvelope.Read(definition.Payload);
+                var place = Places.TryGetValue(key, out var given) ? given : (X: i * 100.0, Y: 0.0);
+                found.Add(string.IsNullOrWhiteSpace(embed?.Id)
+                    ? new RackRenamePicked(reference, RackRenamePickedKind.WithoutIdentity)
+                    : new RackRenamePicked(reference, RackRenamePickedKind.Rack, embed.Id, RackRenameEnvelope.ViewOf(embed), place.X, place.Y, i, key));
+            }
+
+            return found;
         }
 
         public RackRenameDefinition ReadBack(string definitionKey) => Snapshot(Of(definitionKey));
@@ -262,7 +290,21 @@ namespace RackCad.Tests
         }
 
         /// <summary>The plan of those racks on the drawing as it is.</summary>
-        public RackRenamePlan Plan(RackNameOptions options, params string[] rackIds) => Plan(I81RenameKit.Request(options, rackIds));
+        public RackRenamePlan Plan(RackNameOptions options, params string[] rackIds) => Plan(Request(options, RackRenameOrder.Manual, rackIds));
+
+        /// <summary>
+        /// What the window asks for when the references picked of those racks are clicked one by one; with «manual», in the order given, and otherwise in
+        /// the one of the criterion.
+        /// </summary>
+        public RackRenameRequest Request(RackNameOptions options, RackRenameOrder order, params string[] rackIds)
+        {
+            var picked = Picked().Where(one => rackIds.Contains(one.RackId, StringComparer.OrdinalIgnoreCase)).ToList();
+            var turns = new RackRenameTurns(1);
+            foreach (var one in picked) turns.Added(new[] { one.ReferenceKey }, isClick: true);
+            var selection = RackRenameSelection.Of(picked, turns);
+            var ordered = order == RackRenameOrder.Manual ? rackIds : RackRenameOrdering.Order(selection.Picks, order).RackIds.ToArray();
+            return I81RenameKit.Request(options, ordered) with { Selection = selection, Order = order };
+        }
 
         public RackRenamePlan Plan(RackRenameRequest request)
         {
@@ -273,7 +315,8 @@ namespace RackCad.Tests
         private RackRenameDefinition Snapshot(Definition definition)
             => new RackRenameDefinition(
                 definition.Key, definition.BlockName, RackRenameEnvelope.Read(definition.Payload), definition.ReferenceLayers.Count, definition.ReferenceLayers.FirstOrDefault(LockedLayers.Contains),
-                definition.Texts.Select(text => new RackRenameText(text.Key, text.Value, text.Height, LockedLayers.Contains(text.Layer) ? text.Layer : null)).ToList());
+                definition.Texts.Select(text => new RackRenameText(text.Key, text.Value, text.Height, LockedLayers.Contains(text.Layer) ? text.Layer : null)).ToList(),
+                definition.HoldsOtherData);
 
         private void Written()
         {

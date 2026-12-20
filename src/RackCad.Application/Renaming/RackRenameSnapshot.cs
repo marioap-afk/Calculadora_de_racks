@@ -12,22 +12,21 @@ namespace RackCad.Application.Renaming
 
     /// <summary>
     /// One block definition with RackCad data, as the drawing holds it. <see cref="Embed"/> is null when the data is there and this version cannot
-    /// read it. <see cref="LockedLayer"/> is the locked layer of one of its references, or null. The references and the texts are looked at only for
-    /// the racks that are renamed.
+    /// read it. <see cref="LockedLayer"/> is the locked layer of one of its references, or null. <see cref="HoldsOtherData"/> says that its entry has
+    /// something besides the text of the envelope, which writing it would lose. The references and the texts are looked at only for the racks that
+    /// are renamed.
     /// </summary>
     public sealed record RackRenameDefinition(
-        string Key, string BlockName, RackEmbedDocument Embed, int ReferenceCount, string LockedLayer, IReadOnlyList<RackRenameText> Texts);
-
-    /// <summary>One reference the user picked, and the definition it draws now; null when it is not in the drawing any more.</summary>
-    public sealed record RackRenameSelected(string ReferenceKey, string DefinitionKey);
+        string Key, string BlockName, RackEmbedDocument Embed, int ReferenceCount, string LockedLayer, IReadOnlyList<RackRenameText> Texts, bool HoldsOtherData = false);
 
     /// <summary>
     /// What a renaming needs of the drawing, read once and in one go (I-81 §1): which drawing it is, its own definitions with data in the order they
-    /// were made, every block name, the variables, and the references picked. What belongs to an external reference is not here.
+    /// were made, every block name, the variables, and the references picked as they are now; one that was erased is not here, nor is what belongs to
+    /// an external reference.
     /// </summary>
     public sealed record RackRenameSnapshot(
         string Drawing, IReadOnlyList<RackRenameDefinition> Definitions, IReadOnlyCollection<string> BlockNames, ProjectVariablesReadResult Variables,
-        IReadOnlyList<RackRenameSelected> Selected);
+        IReadOnlyList<RackRenamePicked> Selected);
 
     /// <summary>How the data of a definition is read to rename it: strictly, because what is not understood may be a view of any rack (I-81 §2.4).</summary>
     public static class RackRenameEnvelope

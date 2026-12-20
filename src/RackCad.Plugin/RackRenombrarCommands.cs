@@ -5,6 +5,7 @@ using System.Linq;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
+using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Renaming;
@@ -31,15 +32,16 @@ namespace RackCad.Plugin
                 if (document == null) return;
 
                 var batch = new RackRenameBatch();
-                if (!Pick(document, batch, isAddition: false, useImplied: true)) return;
+                var ucs = document.Editor.CurrentUserCoordinateSystem;
+                if (!Pick(document, batch, isAddition: false, useImplied: true, ref ucs)) return;
 
                 RackRenameOutcome applied = null;
                 while (true)
                 {
-                    var window = new RackRenameWindow(batch, plan => applied = RackRenameExecutor.Apply(document, plan, batch.Selection.ReferenceKeys));
+                    var window = new RackRenameWindow(batch, plan => applied = RackRenameExecutor.Apply(document, plan, ucs));
                     AcApplication.ShowModalWindow(window);
                     if (window.Asked == RackRenameAsked.Nothing) break;
-                    Pick(document, batch, isAddition: window.Asked == RackRenameAsked.Add, useImplied: false);
+                    Pick(document, batch, isAddition: window.Asked == RackRenameAsked.Add, useImplied: false, ref ucs);
                 }
 
                 if (applied?.Kind == RackRenameOutcomeKind.Written) ShowWritten(document, applied);
@@ -51,13 +53,14 @@ namespace RackCad.Plugin
         }
 
         /// <summary>Picks, reads once and gives it to the table. False when the user cancelled: then nothing changed.</summary>
-        private static bool Pick(Document document, RackRenameBatch batch, bool isAddition, bool useImplied)
+        private static bool Pick(Document document, RackRenameBatch batch, bool isAddition, bool useImplied, ref Matrix3d ucs)
         {
             var before = isAddition ? batch.Selection : RackRenameSelection.Empty;
             var turns = new RackRenameTurns(before.NextTurn);
             if (!TryPick(document.Editor, turns, useImplied, out var picked)) return false;
-            var (selection, reading) = RackRenameExecutor.ReadSelection(document, picked, turns, before);
-            batch.Show(selection, reading, RackCadRackDoorPort.UnwrittenOf(document, selection.RackIds), isAddition);
+            ucs = document.Editor.CurrentUserCoordinateSystem;
+            var (selection, reading) = RackRenameExecutor.ReadSelection(document, picked, turns, before, ucs);
+            batch.Show(selection, reading, RackCadRackDoorPort.UnwrittenOf(document, reading.WrittenIds), isAddition);
             return true;
         }
 

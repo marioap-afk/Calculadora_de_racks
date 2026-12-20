@@ -35,6 +35,7 @@ namespace RackCad.UI.Tests
         private static void Shown(RackRenameBatch batch, Func<RackRenamePlan, RackRenameOutcome> apply, Action<RackRenameWindow> body)
             => StaTestRunner.Run(() =>
             {
+                _unexpected = 0;
                 var errors = new BindingErrors();
                 PresentationTraceSources.Refresh();
                 var source = PresentationTraceSources.DataBindingSource;
@@ -56,13 +57,22 @@ namespace RackCad.UI.Tests
                 }
 
                 Assert.Empty(errors.Messages);
+                Assert.Equal(0, _unexpected);
             });
 
         private static T Named<T>(RackRenameWindow window, string name) where T : class => Assert.IsType<T>(window.FindName(name));
 
         private static void Click(RackRenameWindow window, string button) => Named<Button>(window, button).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
-        private static RackRenameOutcome Unexpected(RackRenamePlan plan) => throw new InvalidOperationException("Nadie pidió aplicar.");
+        // The batch takes what fails while it applies as a write that failed and says it: throwing here would be seen by nobody. Shown looks at it.
+        private static RackRenameOutcome Unexpected(RackRenamePlan plan)
+        {
+            _unexpected++;
+            throw new InvalidOperationException("Nadie pidió aplicar.");
+        }
+
+        [ThreadStatic]
+        private static int _unexpected;
 
         private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
         {
@@ -194,6 +204,51 @@ namespace RackCad.UI.Tests
             });
             Assert.Equal(asked, shown!.Asked);
             Assert.Equal(1, rig.Reads);
+            Assert.True(rig.Batch.Status.IsEmpty); // and nothing was tried: an application that fails is said here
+        }
+
+        /// <summary>The key itself and the X of the window, with a plan that could be applied.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void EscapeAndTheXCloseWithoutApplying(bool isEscape)
+        {
+            var rig = I81BatchRig.Of(1, 1);
+            RackRenameWindow? shown = null;
+            Shown(rig.Batch, Unexpected, window =>
+            {
+                shown = window;
+                Assert.True(Named<Button>(window, "ApplyButton").IsEnabled);
+                if (isEscape) AccessKeyManager.ProcessKey(PresentationSource.FromVisual(window), "\x001B", false); // it answers whether more buttons have that key
+                else window.Close();
+                Assert.False(window.IsVisible);
+            });
+            Assert.Equal(RackRenameAsked.Nothing, shown!.Asked);
+            Assert.Equal((1, true), (rig.Reads, rig.Batch.Status.IsEmpty));
+        }
+
+        /// <summary>Enter presses the default button of a window; here there is none, so it applies nothing.</summary>
+        [Fact]
+        public void EnterPressesNothing()
+        {
+            Shown(I81BatchRig.Of(1, 1).Batch, Unexpected, window =>
+            {
+                Assert.False(AccessKeyManager.IsKeyRegistered(PresentationSource.FromVisual(window), "\x000D"));
+                Assert.True(window.IsVisible);
+            });
+        }
+
+        [Fact]
+        public void ANameThatIsCutCanBeReadWhole()
+        {
+            var rig = I81BatchRig.Of(1);
+            rig.Batch.Prefix = new string('W', 200) + " ";
+            Shown(rig.Batch, Unexpected, window =>
+            {
+                var cells = Descendants<TextBlock>(Named<DataGrid>(window, "RacksGrid")).ToList();
+                Assert.Equal(rig.NewNames[0], cells.Single(text => text.Text == rig.NewNames[0]).ToolTip);
+                Assert.Equal("Viejo A", cells.Single(text => text.Text == "Viejo A").ToolTip);
+            });
         }
 
         [Fact]

@@ -52,15 +52,17 @@ namespace RackCad.Plugin.Systems.Shared
         }
 
         public static string Read(Transaction transaction, ObjectId entityId)
-            => TryReadEntry(transaction, entityId, out var payload) && payload.Length > 0 ? payload : null;
+            => TryReadEntry(transaction, entityId, out var payload, out _) && payload.Length > 0 ? payload : null;
 
         /// <summary>
         /// Whether the entity has the entry, and its text: an entry that is there and empty is true with an empty text. <see cref="Read"/> gives null
-        /// for both; whoever must not take data that was lost for data that never was asks here (I-81 §2.4).
+        /// for both; whoever must not take data that was lost for data that never was asks here (I-81 §2.4). <paramref name="holdsOtherData"/> says
+        /// that the entry has values that are not that text: <see cref="Write"/> puts the text in the place of everything.
         /// </summary>
-        public static bool TryReadEntry(Transaction transaction, ObjectId entityId, out string payload)
+        public static bool TryReadEntry(Transaction transaction, ObjectId entityId, out string payload, out bool holdsOtherData)
         {
             payload = null;
+            holdsOtherData = false;
             if (transaction == null || entityId.IsNull)
             {
                 return false;
@@ -87,6 +89,10 @@ namespace RackCad.Plugin.Systems.Shared
                     if (value.TypeCode == (int)DxfCode.Text)
                     {
                         builder.Append(value.Value as string);
+                    }
+                    else
+                    {
+                        holdsOtherData = true;
                     }
                 }
             }

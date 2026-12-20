@@ -65,28 +65,43 @@ namespace RackCad.UI.Tests
             var turns = new RackRenameTurns(before.NextTurn);
             if (asClicks) foreach (var id in ids) turns.Added(new[] { "ref-" + id }, isClick: true);
             else turns.Added(ids.Select(id => "ref-" + id).ToList(), isClick: false);
-            var picked = ids.Select(id => new RackRenamePicked("ref-" + id, RackRenamePickedKind.Rack, id, DimensionViewKind.Frontal, PlaceOf(id) * 100.0, 0.0, PlaceOf(id))).ToList();
-            var selection = before.With(RackRenameSelection.Of(picked, turns));
+            var selection = before.With(RackRenameSelection.Of(ids.Select(Picked).ToList(), turns));
             Batch.Show(selection, Read(selection), Drafts, isAddition);
         }
 
         private int PlaceOf(string id) => _racks.FindIndex(rack => rack.Id == id);
 
+        /// <summary>Where that rack is now, from left to right; the place it has in the drawing when nobody moved it.</summary>
+        public Dictionary<string, double> Moved { get; } = new();
+
+        /// <summary>The reference picked of that rack is erased; the rack stays, with other views.</summary>
+        public HashSet<string> WithoutReference { get; } = new();
+
+        private RackRenamePicked Picked(string id)
+            => new("ref-" + id, RackRenamePickedKind.Rack, id, DimensionViewKind.Frontal, Moved.TryGetValue(id, out var x) ? x : PlaceOf(id) * 100.0, 0.0, PlaceOf(id), "def-" + PlaceOf(id));
+
+        private List<RackRenamePicked> Found(RackRenameSelection selection)
+            => selection.ReferenceKeys.Select(key => key.Substring("ref-".Length)).Where(id => !WithoutReference.Contains(id)).Select(Picked).ToList();
+
+        /// <summary>A block of the drawing with data of RackCad nobody can read.</summary>
+        public string? Unreadable { get; set; }
+
         public RackRenameReading Read(RackRenameSelection selection)
         {
             Reads++;
             var definitions = _racks.Select((rack, place) => new RackRenameDefinition("def-" + place, rack.Name, EnvelopeOf(rack.Id, rack.Name, rack.Fondos), 1, rack.LockedLayer, Array.Empty<RackRenameText>())).ToList();
+            if (Unreadable != null) definitions.Add(new RackRenameDefinition("roto", Unreadable, null, 0, null, Array.Empty<RackRenameText>()));
             var snapshot = new RackRenameSnapshot(
                 "dibujo", definitions, definitions.Select(definition => definition.BlockName).ToList(), ProjectVariablesReadResult.Absent(),
-                selection.ReferenceKeys.Select(key => new RackRenameSelected(key, "def-" + PlaceOf(key.Substring("ref-".Length)))).ToList());
+                Found(selection));
             return RackRenameReading.Of(snapshot, selection.RackIds, UiSupport.LoadCatalogSafe(), kind => kind == RackEmbedDocument.KindSelective ? "Selectivo" : null);
         }
 
         /// <summary>«Aplicar» on that drawing as it is now, with the rule of the product: the same plan or none.</summary>
         public RackRenameOutcome Apply(RackRenamePlan approved)
         {
-            var reading = Read(Batch.Selection);
-            var plan = RackRenamePlan.Of(reading, approved.Request with { Drafts = new Dictionary<string, string>(Drafts, StringComparer.OrdinalIgnoreCase) });
+            var reading = Read(approved.Request.Selection);
+            var plan = RackRenamePlan.Of(reading, approved.Request.Now(Found(approved.Request.Selection)) with { Drafts = new Dictionary<string, string>(Drafts, StringComparer.OrdinalIgnoreCase) });
             return new RackRenameOutcome(plan.Signature == approved.Signature ? RackRenameOutcomeKind.Written : RackRenameOutcomeKind.Changed, plan, reading, false);
         }
 

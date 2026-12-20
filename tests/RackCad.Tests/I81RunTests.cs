@@ -237,10 +237,7 @@ namespace RackCad.Tests
         {
             foreach (var kind in I81RenameKit.Kinds)
             {
-                var drawing = new I81Drawing();
-                var design = I81RenameKit.Design(kind, "R");
-                var view = kind == I81RenameKit.Cama ? null : "planta";
-                var keys = new[] { drawing.Add(kind, "A-Id", "R", view, -1, design, "R - planta"), drawing.Add(kind, "a-ID", "R", view, -1, design, "otra", picked: false) };
+                var (drawing, keys) = Sisters(kind);
                 foreach (var key in keys)
                 {
                     Envelope(drawing, key, embed =>
@@ -253,28 +250,74 @@ namespace RackCad.Tests
                     });
                 }
 
-                var before = keys.Select(key => JsonNode.Parse(drawing.Of(key).Payload).AsObject()).ToList();
-                var plan = drawing.Plan(Options, "a-id");
-
-                // AUTH-13 does not take as one design two views with data it does not know: that rack is refused, and its data stay (A-04).
-                if (!plan.CanApply)
+                // AUTH-13 does not take as one design two views with data it does not know, in the systems whose design it compares typed: that rack
+                // is refused with its data as they were (A-04), and the first view alone is renamed.
+                if (RefusesUnknownData.Contains(kind))
                 {
-                    Assert.Contains("No se pudo comprobar", plan.Rows[0].Message);
-                    drawing.Erase(keys[1]);
-                    before.RemoveAt(1);
+                    var untouched = drawing.Everything();
+                    Assert.Contains("No se pudo comprobar", drawing.Plan(Options, "a-id").Rows[0].Message);
+                    Assert.Equal(untouched, drawing.Everything());
+                    foreach (var key in keys.Skip(1)) drawing.Erase(key);
                     keys = keys.Take(1).ToArray();
-                    plan = drawing.Plan(Options, "a-id");
                 }
 
-                Assert.Equal(RackRenameOutcomeKind.Written, drawing.Apply(plan).Kind);
-                for (var i = 0; i < keys.Length; i++)
-                {
-                    before[i]["SchemaVersion"] = expected;
-                    before[i]["Name"] = "N 1";
-                    before[i]["Design"] = RackDesignName.Write(kind, design, "N 1");
-                    Assert.True(JsonNode.DeepEquals(before[i], JsonNode.Parse(drawing.Of(keys[i]).Payload)), kind + "\n" + before[i].ToJsonString() + "\n" + drawing.Of(keys[i]).Payload);
-                }
+                OnlyTheNameChanges(drawing, kind, keys, expected);
             }
+        }
+
+        /// <summary>The same with data every system can compare: no sister keeps the former name, and each one keeps its own view and section.</summary>
+        [Fact]
+        public void EverySisterIsWrittenWithItsOwnViewAndSection()
+        {
+            foreach (var kind in I81RenameKit.Kinds)
+            {
+                var (drawing, keys) = Sisters(kind);
+                foreach (var key in keys) Envelope(drawing, key, embed => embed["CustomProperties"] = JsonNode.Parse("{\"SchemaVersion\":\"1.0\",\"Values\":[{\"Id\":\"x\",\"Name\":\"Zona\",\"Value\":\"A-3\"}]}"));
+                OnlyTheNameChanges(drawing, kind, keys, "1.0");
+            }
+        }
+
+        private static readonly string[] RefusesUnknownData = { I81RenameKit.Dynamic, I81RenameKit.PushBack, I81RenameKit.Cabecera, I81RenameKit.Cantilever };
+
+        /// <summary>A rack with a view that has a section, and the others it can have; a cama has only one.</summary>
+        private static (I81Drawing Drawing, string[] Keys) Sisters(string kind)
+        {
+            var drawing = new I81Drawing();
+            var design = I81RenameKit.Design(kind, "R");
+            var views = kind switch
+            {
+                I81RenameKit.Cama => new[] { ((string)null, -1) },
+                I81RenameKit.Cabecera => new[] { ("lateral", -1), ("planta", -1) },
+                I81RenameKit.Dynamic => new[] { ("lateral", 1), ("frontal", 1), ("planta", -1) },
+                I81RenameKit.PushBack => new[] { ("lateral", 1), ("frontal", 1), ("planta", -1) },
+                I81RenameKit.Cantilever => new[] { ("lateral", 1), ("frontal", -1), ("planta", -1) },
+                _ => new[] { ("lateral", 2), ("frontal", 0), ("planta", -1) },
+            };
+            return (drawing, views.Select((view, i) => drawing.Add(kind, i % 2 == 0 ? "A-Id" : "a-ID", "R", view.Item1, view.Item2, design, "vista " + i, picked: i == 0)).ToArray());
+        }
+
+        // What is expected is written here from what there was, and never with the writer of the product.
+        private static void OnlyTheNameChanges(I81Drawing drawing, string kind, string[] keys, string version)
+        {
+            const string Former = "\"Name\":\"R\"";
+            var keepsIt = kind == I81RenameKit.Selective || kind == I81RenameKit.Cabecera || kind == I81RenameKit.Cantilever;
+            var expected = keys.Select(key =>
+            {
+                var embed = JsonNode.Parse(drawing.Of(key).Payload).AsObject();
+                var design = (string)embed["Design"];
+                var spaced = design.Replace("\"Name\": \"R\"", Former);
+                Assert.Equal((kind, keepsIt ? 1 : 0), (kind, spaced.Split(Former).Length - 1));
+                embed["SchemaVersion"] = version;
+                embed["Name"] = "N 1";
+                embed["Design"] = design.Replace(Former, "\"Name\":\"N 1\"").Replace("\"Name\": \"R\"", "\"Name\": \"N 1\"");
+                return embed;
+            }).ToList();
+
+            var plan = drawing.Plan(Options, "a-id");
+            Assert.True(plan.CanApply, kind + ": " + plan.Rows[0].Message);
+            Assert.Equal(RackRenameOutcomeKind.Written, drawing.Apply(plan).Kind);
+            for (var i = 0; i < keys.Length; i++)
+                Assert.True(JsonNode.DeepEquals(expected[i], JsonNode.Parse(drawing.Of(keys[i]).Payload)), kind + "\n" + expected[i].ToJsonString() + "\n" + drawing.Of(keys[i]).Payload);
         }
 
         [Fact]

@@ -435,10 +435,13 @@ matriz completa OV-ID19, OV-C16-06 y OV-UNNAMED vive en la guía de validación 
   `RACKDUPLICAR` es otro rack.
 - **Qué cambia**: el nombre del rack, la etiqueta de «Colocar nombre de rack» y los nombres de sus bloques. **Qué no**: posición, giro, capa,
   geometría, números de frentes, propiedades, variables, plantillas y partidas del BOM.
-- **Bloqueos**: un rack con trabajo sin escribir en la ventana RackCad, con una etiqueta o una referencia en una capa bloqueada, o con vistas que
-  divergen, sale con su motivo y «Aplicar» queda cerrado hasta quitarlo.
+- **Bloqueos**: un rack con trabajo sin escribir en la ventana RackCad, con una etiqueta o una referencia en una capa bloqueada, con vistas que
+  divergen o con una variable rota, sale con su motivo y «Aplicar» queda cerrado hasta quitarlo.
+- **Dibujo que cambia con la tabla abierta**: si un rack elegido se movió, se borró o cambió de nombre, «Aplicar» no escribe: enseña la tabla nueva
+  y pide confirmarla.
 - **Repetidos**: avisa y deja aplicar.
-- **Una sola transacción**: un `U` devuelve todo y `REDO` lo repite; cancelar no cambia nada ni deja un paso de `U`.
+- **Una sola transacción**: un `U` devuelve todo y `REDO` lo repite. Cancelar, o aplicar los nombres que ya tienen, no escribe nada; AutoCAD puede
+  dejar un paso vacío: el primer `U` no cambia el dibujo y el siguiente sigue con lo que había antes.
 - **Guardar y reabrir**: `RACKLISTA`, `RACKBOMTOTAL`, la ventana RackCad y `RACKEDITAR` dicen el nombre nuevo.
 
 ## 6. Criterios de aprobación

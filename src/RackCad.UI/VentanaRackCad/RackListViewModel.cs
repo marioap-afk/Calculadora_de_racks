@@ -521,6 +521,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private const string UnknownKind = "Desconocido";
+        private const string UnknownText = "Estado desconocido";
 
         // The draft of the editor of the panel, for the rack of that session.
         private (string Text, string Kind, bool Changed) PanelStateOf(SessionId session, string rackId)
@@ -534,7 +535,7 @@ namespace RackCad.UI.VentanaRackCad
             }
             catch (Exception)
             {
-                return ("Estado desconocido", UnknownKind, false);
+                return (UnknownText, UnknownKind, false);
             }
 
             if (!view.Exists || view.State == PilotFieldState.NotOpen) return ("Sin borrador", "Limpio", false);

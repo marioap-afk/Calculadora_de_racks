@@ -158,15 +158,15 @@ namespace RackCad.UI
         // ---------------------------------------------------------------- what the window says
 
         /// <summary>Why «Aplicar» cannot be pressed, or null when it can.</summary>
-        public string ApplyBlockedReason => _plan == null || _rackIds.Count == 0 ? "Elige en el dibujo los racks que quieres renombrar." : _plan.Errors.FirstOrDefault();
+        public string ApplyBlockedReason => _plan == null || _rackIds.Count == 0 ? _reading?.Unreadable ?? "Elige en el dibujo los racks que quieres renombrar." : _plan.Errors.FirstOrDefault();
 
         public string SummaryText => _plan == null || _rackIds.Count == 0
             ? "Ningún rack elegido."
             : Counted(_plan.IncludedCount, "rack incluido", "racks incluidos") + " · " + Counted(_plan.IdentifierCount, "identificador usado", "identificadores usados")
               + " · " + Counted(_plan.UnchangedCount, "sin cambios", "sin cambios");
 
-        /// <summary>The errors, one below another: each one stops the batch.</summary>
-        public string ErrorsText => _rackIds.Count == 0 ? string.Empty : string.Join("\n", _plan?.Errors ?? Array.Empty<string>());
+        /// <summary>The errors, one below another: each one stops the batch. Without racks, only what stops any rack of the drawing.</summary>
+        public string ErrorsText => _rackIds.Count == 0 ? _reading?.Unreadable ?? string.Empty : string.Join("\n", _plan?.Errors ?? Array.Empty<string>());
 
         /// <summary>The warnings, one below another: none of them stops it.</summary>
         public string NoticesText => string.Join("\n", new[] { Selection.Notice, _orderNotice }.Concat(_plan?.Notices ?? Array.Empty<string>()).Where(notice => notice != null));
@@ -252,13 +252,16 @@ namespace RackCad.UI
             catch (Exception ex)
             {
                 RackLog.Exception("RACKRENOMBRAR", ex);
-                Status = EditorStatusMessage.Error("No se cambió nada en el dibujo: " + ex.Message);
+                Status = EditorStatusMessage.Error("No se cambió nada en el dibujo: "
+                    + (ex is InvalidOperationException ? ex.Message : "AutoCAD no dejó escribir los nombres (" + ex.Message + "). El detalle está en el registro de RackCad."));
                 return false;
             }
 
             if (outcome.Kind != RackRenameOutcomeKind.Changed) return true;
             _reading = outcome.Reading;
             _drafts = outcome.Plan.Request.Drafts;
+            Selection = outcome.Plan.Request.Selection;
+            Arrange(); // a rack may be somewhere else now
             Recalculate();
             Status = EditorStatusMessage.Warning("El dibujo cambió desde que se calculó la tabla, así que no se escribió nada. Revísala y vuelve a aplicar.");
             return false;
@@ -294,7 +297,7 @@ namespace RackCad.UI
         private void Recalculate()
         {
             if (_reading == null) return;
-            _plan = RackRenamePlan.Of(_reading, new RackRenameRequest(_rackIds.Select(rackId => new RackRenameEntry(rackId, !_excluded.Contains(rackId))).ToList(), _options, _drafts));
+            _plan = RackRenamePlan.Of(_reading, new RackRenameRequest(Selection, _order, _rackIds.Select(rackId => new RackRenameEntry(rackId, !_excluded.Contains(rackId))).ToList(), _options, _drafts));
             ShowRows(_plan.Rows);
             Status = EditorStatusMessage.None;
             foreach (var property in new[] { nameof(Plan), nameof(ApplyBlockedReason), nameof(SummaryText), nameof(ErrorsText), nameof(NoticesText), nameof(HasErrorRows) }) OnPropertyChanged(property);

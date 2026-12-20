@@ -82,7 +82,7 @@ namespace RackCad.Plugin
                 var record = (BlockTableRecord)transaction.GetObject(id, OpenMode.ForRead);
                 blockNames.Add(record.Name);
                 if (record.IsLayout || record.IsAnonymous || record.IsFromExternalReference || record.IsDependent) continue;
-                if (RackBlockData.TryReadEntry(transaction, id, out var payload)) results.Add(new RackPayloadScan(id, record.Name, payload));
+                if (RackBlockData.TryReadEntry(transaction, id, out var payload, out var holdsOtherData)) results.Add(new RackPayloadScan(id, record.Name, payload, holdsOtherData));
             }
 
             return results;
@@ -135,8 +135,8 @@ namespace RackCad.Plugin
         }
     }
 
-    /// <summary>A definition of this drawing with an entry of RackCad, and the text of it as it is.</summary>
-    internal readonly record struct RackPayloadScan(ObjectId DefinitionId, string BlockName, string Payload);
+    /// <summary>A definition of this drawing with an entry of RackCad, the text of it as it is, and whether it has something else besides.</summary>
+    internal readonly record struct RackPayloadScan(ObjectId DefinitionId, string BlockName, string Payload, bool HoldsOtherData);
 
     /// <summary>
     /// A plain snapshot of one scanned rack block definition (I-09 F3): its definition id, the deserialized envelope

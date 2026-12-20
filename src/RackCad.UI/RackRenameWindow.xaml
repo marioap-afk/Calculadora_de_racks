@@ -96,7 +96,11 @@
                 <Style x:Key="CellText" TargetType="TextBlock">
                     <Setter Property="Margin" Value="6,3" />
                     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                    <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
                     <Style.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter Property="ToolTip" Value="{x:Null}" />
+                        </Trigger>
                         <DataTrigger Binding="{Binding StateKind}" Value="Excluded">
                             <Setter Property="Opacity" Value="0.5" />
                         </DataTrigger>

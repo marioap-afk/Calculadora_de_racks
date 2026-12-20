@@ -23,13 +23,17 @@ namespace RackCad.Plugin.Renaming
         private readonly IReadOnlyList<string> _referenceKeys;
         private readonly Dictionary<ObjectId, string> _lockedLayers = new Dictionary<ObjectId, string>();
         private readonly List<string> _blockNames = new List<string>();
-        private readonly Dictionary<(ObjectId, double, double, double, double, double, double, double), Extents3d?> _boxes
-            = new Dictionary<(ObjectId, double, double, double, double, double, double, double), Extents3d?>();
+        private readonly Dictionary<(ObjectId, double, double, double, double, double, double, double), Extents3d> _boxes
+            = new Dictionary<(ObjectId, double, double, double, double, double, double, double), Extents3d>();
+        private readonly Matrix3d _toUcs;
         private IReadOnlyList<RackPayloadScan> _definitions;
+        private IReadOnlyList<RackRenamePicked> _picked;
 
-        /// <param name="referenceKeys">The references the plan was made of: the drawing says which definition each one draws now.</param>
-        public RackRenameDrawing(Document document, Transaction transaction, IReadOnlyList<string> referenceKeys)
+        /// <param name="referenceKeys">The references that were picked: the drawing says what each one draws now, and where.</param>
+        /// <param name="ucs">The UCS that was active when they were picked (I-81 §2.5), so «from left to right» means the same when the plan is applied.</param>
+        public RackRenameDrawing(Document document, Transaction transaction, IReadOnlyList<string> referenceKeys, Matrix3d ucs)
         {
+            _toUcs = ucs.Inverse();
             _document = document ?? throw new ArgumentNullException(nameof(document));
             _database = document.Database;
             _transaction = transaction ?? throw new ArgumentNullException(nameof(transaction));
@@ -40,9 +44,7 @@ namespace RackCad.Plugin.Renaming
 
         private IReadOnlyList<RackPayloadScan> Definitions => _definitions ??= RackBlockFinder.ScanPayloads(_transaction, _database, _blockNames);
 
-        public RackRenameSnapshot Read(IReadOnlyCollection<string> rackIds) => Read(rackIds, _referenceKeys);
-
-        public RackRenameSnapshot Read(IReadOnlyCollection<string> rackIds, IReadOnlyList<string> referenceKeys)
+        public RackRenameSnapshot Read(IReadOnlyCollection<string> rackIds)
         {
             var wanted = new HashSet<string>(rackIds, StringComparer.OrdinalIgnoreCase);
             var definitions = Definitions
@@ -50,24 +52,25 @@ namespace RackCad.Plugin.Renaming
                 .Select(definition =>
                 {
                     var embed = RackRenameEnvelope.Read(definition.Payload);
-                    return embed?.Id != null && wanted.Contains(embed.Id.Trim())
-                        ? Detailed(definition.DefinitionId, definition.BlockName, embed)
+                    return embed?.Id != null && wanted.Contains(embed.Id)
+                        ? Detailed(definition.DefinitionId, definition.BlockName, embed, definition.HoldsOtherData)
                         : new RackRenameDefinition(KeyOf(definition.DefinitionId), definition.BlockName, embed, 0, null, Array.Empty<RackRenameText>());
                 })
                 .ToList();
             return new RackRenameSnapshot(
                 _document.UnmanagedObject.ToInt64().ToString(CultureInfo.InvariantCulture), definitions, _blockNames, ProjectVariablesRegistry.Read(_transaction, _database),
-                referenceKeys.Select(key => new RackRenameSelected(key, DefinitionOf(key))).ToList());
+                Picked);
         }
 
-        /// <summary>What the user picked, each thing with its view and its place in the UCS that is active now (I-81 §2.5).</summary>
-        public IReadOnlyList<RackRenamePicked> Picked(IReadOnlyList<ObjectId> ids)
+        /// <summary>What was picked and is in the drawing, each thing with its view and its place (I-81 §2.5).</summary>
+        public IReadOnlyList<RackRenamePicked> Picked => _picked ??= ReadPicked();
+
+        private IReadOnlyList<RackRenamePicked> ReadPicked()
         {
             var payloads = Definitions.ToDictionary(definition => definition.DefinitionId, definition => definition.Payload);
             var modelSpace = SymbolUtilityServices.GetBlockModelSpaceId(_database);
-            var toUcs = _document.Editor.CurrentUserCoordinateSystem.Inverse();
             var known = new Dictionary<ObjectId, (RackEmbedDocument Embed, Point3d Centre)>();
-            return ids.Select(id => PickedOf((Entity)_transaction.GetObject(id, OpenMode.ForRead))).ToList();
+            return _referenceKeys.Select(IdOf).Where(id => !id.IsNull).Select(id => PickedOf((Entity)_transaction.GetObject(id, OpenMode.ForRead))).ToList();
 
             RackRenamePicked PickedOf(Entity entity)
             {
@@ -80,17 +83,17 @@ namespace RackCad.Plugin.Renaming
                 if (!known.TryGetValue(definition.ObjectId, out var rack)) known[definition.ObjectId] = rack = (RackRenameEnvelope.Read(payload), CentreOf(definition));
                 if (string.IsNullOrWhiteSpace(rack.Embed?.Id)) return new RackRenamePicked(key, RackRenamePickedKind.WithoutIdentity);
 
-                var place = rack.Centre.TransformBy(reference.BlockTransform).TransformBy(toUcs);
+                var place = rack.Centre.TransformBy(reference.BlockTransform).TransformBy(_toUcs);
                 return new RackRenamePicked(
-                    key, RackRenamePickedKind.Rack, rack.Embed.Id.Trim(), RackRenameEnvelope.ViewOf(rack.Embed), place.X, place.Y, entity.Handle.Value);
+                    key, RackRenamePickedKind.Rack, rack.Embed.Id, RackRenameEnvelope.ViewOf(rack.Embed), place.X, place.Y, entity.Handle.Value, KeyOf(definition.ObjectId));
             }
         }
 
         public RackRenameDefinition ReadBack(string definitionKey)
         {
             var id = IdOf(definitionKey);
-            return !id.IsNull && RackBlockData.TryReadEntry(_transaction, id, out var payload)
-                ? Detailed(id, ((BlockTableRecord)_transaction.GetObject(id, OpenMode.ForRead)).Name, RackRenameEnvelope.Read(payload))
+            return !id.IsNull && RackBlockData.TryReadEntry(_transaction, id, out var payload, out var holdsOtherData)
+                ? Detailed(id, ((BlockTableRecord)_transaction.GetObject(id, OpenMode.ForRead)).Name, RackRenameEnvelope.Read(payload), holdsOtherData)
                 : null;
         }
 
@@ -121,7 +124,7 @@ namespace RackCad.Plugin.Renaming
             return isShown;
         }
 
-        private RackRenameDefinition Detailed(ObjectId id, string name, RackEmbedDocument embed)
+        private RackRenameDefinition Detailed(ObjectId id, string name, RackEmbedDocument embed, bool holdsOtherData)
         {
             var record = (BlockTableRecord)_transaction.GetObject(id, OpenMode.ForRead);
             var references = ReferencesOf(record, OpenMode.ForRead).ToList();
@@ -132,7 +135,7 @@ namespace RackCad.Plugin.Renaming
                     texts.Add(new RackRenameText(KeyOf(text.ObjectId), text.TextString, text.Height, LockedLayerOf(text)));
             }
 
-            return new RackRenameDefinition(KeyOf(id), name, embed, references.Count, references.Select(LockedLayerOf).FirstOrDefault(layer => layer != null), texts);
+            return new RackRenameDefinition(KeyOf(id), name, embed, references.Count, references.Select(LockedLayerOf).FirstOrDefault(layer => layer != null), texts, holdsOtherData);
         }
 
         // The centre of the pieces of the definition, in its own coordinates. Its texts and its dimensions only count when there is nothing else.
@@ -165,8 +168,10 @@ namespace RackCad.Plugin.Renaming
             if (piece.AttributeCollection.Count > 0) return ExtentsOf(piece);
             var at = piece.Position.GetAsVector();
             var key = (piece.BlockTableRecord, piece.Rotation, piece.ScaleFactors.X, piece.ScaleFactors.Y, piece.ScaleFactors.Z, piece.Normal.X, piece.Normal.Y, piece.Normal.Z);
-            if (!_boxes.TryGetValue(key, out var box)) _boxes[key] = box = ExtentsOf(piece) is { } found ? new Extents3d(found.MinPoint - at, found.MaxPoint - at) : (Extents3d?)null;
-            return box is { } own ? new Extents3d(own.MinPoint + at, own.MaxPoint + at) : (Extents3d?)null;
+            if (_boxes.TryGetValue(key, out var own)) return new Extents3d(own.MinPoint + at, own.MaxPoint + at);
+            var box = ExtentsOf(piece);
+            if (box is { } found) _boxes[key] = new Extents3d(found.MinPoint - at, found.MaxPoint - at); // one that has none is asked again: it says nothing of the others
+            return box;
         }
 
         private static Extents3d? ExtentsOf(Entity entity)
@@ -202,12 +207,6 @@ namespace RackCad.Plugin.Renaming
             if (_lockedLayers.TryGetValue(entity.LayerId, out var name)) return name;
             var layer = (LayerTableRecord)_transaction.GetObject(entity.LayerId, OpenMode.ForRead);
             return _lockedLayers[entity.LayerId] = layer.IsLocked ? layer.Name : null;
-        }
-
-        private string DefinitionOf(string referenceKey)
-        {
-            var id = IdOf(referenceKey);
-            return id.IsNull ? null : KeyOf(((BlockReference)_transaction.GetObject(id, OpenMode.ForRead)).BlockTableRecord);
         }
 
         // Null when that object is not in the drawing any more.

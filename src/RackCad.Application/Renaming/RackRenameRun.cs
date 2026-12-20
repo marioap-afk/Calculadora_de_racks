@@ -12,7 +12,7 @@ namespace RackCad.Application.Renaming
     /// </summary>
     public interface IRackRenameDrawing
     {
-        /// <summary>The drawing as it is now, with the references and the texts of the views of those racks.</summary>
+        /// <summary>The drawing as it is now: the references and the texts of the views of those racks, and where each reference picked is.</summary>
         RackRenameSnapshot Read(IReadOnlyCollection<string> rackIds);
 
         /// <summary>One definition as it is now, after writing it; null when it is not there.</summary>
@@ -51,7 +51,7 @@ namespace RackCad.Application.Renaming
     /// </summary>
     public static class RackRenameRun
     {
-        /// <param name="drafts">The racks with work the RackCad window has not written, each with its reason, asked now and not when the window opened.</param>
+        /// <param name="drafts">Of those RackIds, the ones with work the RackCad window has not written, each with its reason: asked now and not when the window opened.</param>
         public static RackRenameOutcome Apply(
             IRackRenameDrawing drawing, RackRenamePlan approved, Func<IReadOnlyCollection<string>, IReadOnlyDictionary<string, string>> drafts,
             Func<RackRenameSnapshot, IReadOnlyCollection<string>, RackRenameReading> read)
@@ -64,7 +64,7 @@ namespace RackCad.Application.Renaming
             var rackIds = approved.Request.Entries.Select(entry => entry.RackId).ToList();
             var snapshot = drawing.Read(rackIds);
             var reading = read(snapshot, rackIds);
-            var plan = RackRenamePlan.Of(reading, approved.Request with { Drafts = drafts(rackIds) });
+            var plan = RackRenamePlan.Of(reading, approved.Request.Now(snapshot.Selected) with { Drafts = drafts(reading.WrittenIds) });
             if (!string.Equals(plan.Signature, approved.Signature, StringComparison.Ordinal)) return new RackRenameOutcome(RackRenameOutcomeKind.Changed, plan, reading, false);
             if (plan.ChangeCount == 0) return new RackRenameOutcome(RackRenameOutcomeKind.NothingToDo, plan, reading, false);
 

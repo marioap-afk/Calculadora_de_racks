@@ -43,6 +43,23 @@ namespace RackCad.Tests
             Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", 0.0, 0), At("top", RackRenameOrdering.Tolerance, 20)));
         }
 
+        /// <summary>A box that was moved or turned comes back with some noise in its last decimals: it neither makes a row nor breaks one.</summary>
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(100.0)]
+        [InlineData(-123456.7)]
+        public void TheNoiseOfAMeasureDecidesNothing(double at)
+        {
+            foreach (var noise in new[] { -4e-11, -4e-15, 0.0, 4e-15, 4e-11 })
+            {
+                Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + RackRenameOrdering.Tolerance + noise, 20)));
+                Assert.Equal("top bottom", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + 0.009 + noise, 20)));
+
+                // The same with the two references of one rack: they are in one column, so the one above counts, and it is over the other rack.
+                Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, At("a", at, 0), At("a", at + noise, 50), At("b", at, 25)));
+            }
+        }
+
         [Fact]
         public void WhatIsInTheSamePlaceGoesByItsTurnAndThenByItsAge()
         {
