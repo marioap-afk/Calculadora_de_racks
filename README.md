@@ -33,7 +33,7 @@ Después ejecuta `RACKCAD`. El procedimiento completo y el formato de evidencia 
 
 | Comando | Uso |
 |---|---|
-| `RACKCAD` / `RK` | Abre la ventana RackCad, que no bloquea AutoCAD: las secciones (Nuevo, Variables, BOM y lista de racks, Biblioteca de diseños, Configuración) y la lista de los racks del dibujo, con buscador y filtros. `RACKPANEL` abre la misma ventana. |
+| `RACKCAD` / `RK` | Abre la ventana RackCad, que no bloquea AutoCAD: las secciones (Nuevo, Variables, BOM y lista de racks, Biblioteca de diseños, Configuración) y la lista de los racks del dibujo, con buscador y filtros. El botón «Posición y tamaño de la ventana», en su cabecera, la mueve entre monitores, la maximiza, la pone a media pantalla o la acopla. `RACKPANEL` abre la misma ventana. |
 | `RACKMENU` | El menú clásico de RackCad (modal), mientras las secciones de la ventana se migran. |
 | `RACKNUEVO` | Abre el editor de un sistema nuevo por su palabra clave (Selectivo, PushBack, Dinamico, Cantilever, Cabecera, Cama, Larguero), por la misma ruta del menú; lo usa «Nuevo» de la ventana. |
 | `RACKBIBLIOTECA` | Abre la biblioteca de diseños y el editor del diseño elegido, por la misma ruta del menú. |

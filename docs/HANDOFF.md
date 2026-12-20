@@ -12,6 +12,18 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-80 — posición, tamaño y monitores de la ventana RackCad — INTEGRADA** el **2026-12-20**, por orden del Owner («Sí, intégralo»). Es el ID78 del Excel y
+corrige el hallazgo H175:
+- un botón en la cabecera de la ventana abre el menú «Posición y tamaño»: otro monitor, maximizar, media pantalla, centrar, restaurar, acoplar a AutoCAD,
+  desacoplar y restablecer;
+- funciona aunque los monitores tengan escalas distintas, como una laptop al 125 % junto a un monitor al 100 %;
+- `RACKCAD` ya no mueve una ventana repartida entre dos monitores, y trae de vuelta la que casi no se ve;
+- no cierra editores ni pierde borradores, y conserva la paleta de AutoCAD y lo que AutoCAD recuerda de ella.
+
+**Sin probar en AutoCAD, solo en simulación:** tres monitores, uno vertical, desconectar uno con AutoCAD abierto y pantallas al 150 o al 200 %. La ventana
+independiente (ID79) sigue diferida. [Contrato](initiatives/I-80-gestion-multimonitor-rackcad.md), [decisiones](automation/decisions/I-80.md) y
+[evidencia](automation/evidence/I-80-evidence.md).
+
 **Las pruebas del editor clásico ya no son obligatorias — INTEGRADO** el **2026-12-20**, por orden del Owner («Sí, quitalas, si se rompe el editor clásico
 se usa el nuevo»; «Integra en main»). Rama `fix/pruebas-del-clasico-no-obligatorias`, [ADR-0084](adr/0084-las-pruebas-del-editor-clasico-no-son-obligatorias.md);
 no cambia RackCad ni las pruebas:
@@ -1748,6 +1760,11 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-80 (2026-12-20) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Todo bien», sobre los ocho casos de la
+[guía](automation/evidence/I-80-ov-guide.md) y sin detalle caso por caso. La hizo con el DLL de `07bbbbfe8`. El Candidato integrado une ese código con el `main`
+del día, y el Owner aceptó esa validación sin repetirla ([decisiones](automation/decisions/I-80.md) §12). Un Candidato anterior no pasó: en su laptop,
+«Maximizar» no llenaba la pantalla.
+
 **I-74, Lotes 25 y 26 (2026-12-19) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Listo, funciona todo bien». La hizo con un solo DLL que une los dos
 lotes, y no detalló los trece casos de la guía ni señaló ningún fallo ([evidencia del Lote 25](automation/evidence/I-74-L25-evidence.md) §4).
 
@@ -2391,6 +2408,11 @@ veredicto.
 
 ## 4. Siguiente acción
 
+### Sin trabajo activo de I-80 (integrada el 2026-12-20)
+
+Lo que dejó fuera está en [ideas-futuras](ideas-futuras.md), «I-80 — después del cierre». La ventana independiente y los perfiles por monitor (ID79) siguen
+diferidos por el Owner.
+
 ### I-78: sigue el mezzanine modulado
 
 El larguero de un solo lado está en `main`. Lo siguiente, por orden del Owner, es el mezzanine **modulado**: filas hechas con cabeceras y largueros de
@@ -2400,7 +2422,7 @@ rack, con HSS o IPR solo en ciertas zonas. Va en un lote propio desde `main`. Lo
 ### Sin trabajo activo de I-74 (Lotes 02 a 26) ni de I-77
 
 Todo está en `main`. Lo que dejaron fuera los Lotes 24, 25 y 26 está en [ideas-futuras](ideas-futuras.md), en sus secciones «después del cierre». Las ramas de
-I-78 (mezzanine modulado), I-79 (torres de picking) e I-80 (monitores) salieron de un `main` anterior: antes de integrarse toman el `main` de ese momento. I-79
+I-78 (mezzanine modulado) e I-79 (torres de picking) salieron de un `main` anterior: antes de integrarse toman el `main` de ese momento. I-79
 usa los números ADR-0078 y ADR-0080 para otras decisiones: cambia los suyos, y sigue con sus variables sobre el tipo único.
 
 ### Sin trabajo activo de I-75 ni de I-76 (integradas el 2026-12-14)
@@ -4358,6 +4380,9 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**I-80 — 2026-12-20:** las suites, los builds, la CI, la conformidad y la comprobación en AutoCAD del Candidato están en su
+[evidencia](automation/evidence/I-80-evidence.md) §13. El cierre, el merge y su CI, en el tag `integration/I-80`.
 
 **Pruebas del clásico no obligatorias (`fix/pruebas-del-clasico-no-obligatorias`) — 2026-12-20:** sobre el Candidato `35166dc66`:
 - Core Full en local, sobre ese SHA exacto y con el árbol limpio: 23 343 = 22 940/0/403; build Debug de la solución, con UI y Plugin, con 0 errores;
