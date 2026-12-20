@@ -44,7 +44,7 @@ dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj --filter "Category!=L
 # LEGACY — solo las pruebas del editor clasico
 dotnet test tests/RackCad.Tests/RackCad.Tests.csproj    --filter "Category=Legacy"
 dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj --filter "Category=Legacy"    # solo Windows
-# FULL — sin filtro: Habitual + Legacy. Es lo que significa «Full» en los gates de abajo y lo que corre el CI.
+# FULL — sin filtro: Habitual + Legacy. Es lo que significa «Full» en los gates de abajo. El CI corre lo mismo, con la suite UI repartida (abajo).
 dotnet test tests/RackCad.Tests/RackCad.Tests.csproj
 dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj                                # solo Windows
 ```
@@ -58,6 +58,10 @@ Domain, Application, calculo, geometria, BOM, catalogos, persistencia, servicios
 cualquier resultado funcional cuyo frontend clasico es solo el arnes de la prueba, se queda en Habitual. Instanciar una ventana clasica
 no basta; ante la duda, Habitual. La anotacion va por metodo (o por clase solo si cada prueba de la clase es Legacy). Legacy es una
 categoria, nunca un `Skip`.
+
+**El CI tambien corre las dos suites ENTERAS, Legacy incluido.** La Core va sin filtro. La suite UI va repartida en dos maquinas, con dos
+filtros contrarios que juntos suman la suite completa; el job requerido `ui-tests` solo queda en `success` si las dos partes pasan y entre
+las dos corrieron cada prueba una sola vez. Ese reparto es solo del CI: en local, Full sigue siendo SIN filtro.
 
 **Hay DOS suites automatizadas y ambas son canonicas.** No existe un unico comando de pruebas: cuando
 un gate exige la validacion automatizada completa, exige **las dos** (ver «Pruebas — definicion de
