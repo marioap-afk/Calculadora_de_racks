@@ -1,6 +1,6 @@
 # Project Handoff
 
-> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-18**.
+> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-20**.
 > La arquitectura se consulta en [ARCHITECTURE.md](ARCHITECTURE.md), el proceso en
 > [WORKFLOW.md](WORKFLOW.md), el plan en [ROADMAP.md](ROADMAP.md), los procedimientos en
 > [guias/](guias/) y la historia anterior en
@@ -11,6 +11,45 @@
 RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar racks industriales
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
+
+**Las pruebas del editor clásico ya no son obligatorias — INTEGRADO** el **2026-12-20**, por orden del Owner («Sí, quitalas, si se rompe el editor clásico
+se usa el nuevo»; «Integra en main»). Rama `fix/pruebas-del-clasico-no-obligatorias`, [ADR-0084](adr/0084-las-pruebas-del-editor-clasico-no-son-obligatorias.md);
+no cambia RackCad ni las pruebas:
+- las Legacy, 451 de la suite de ventanas y 35 de Core, salen de la CI y de lo que «Full» exige. Siguen en el código y se corren a mano;
+- un fallo suyo no detiene nada: si algo del clásico se rompe, se usa la ventana RackCad;
+- las pruebas que abren el clásico para comprobar cálculo, BOM, guardado o código compartido siguen siendo obligatorias.
+
+El ahorro es pequeño: de 3 a 5 minutos por corrida local de ventanas y menos de medio minuto en la CI.
+
+**Arreglo — pruebas más cortas y sin repeticiones — INTEGRADO** el **2026-12-20**, por orden del Owner («Sí, hay que integrar las 3, luego revisamos la
+suite de ventanas»). Son tres ramas en un solo merge, el de `fix/calculo-push-back`:
+- **`fix/calculo-push-back`:** recalcular un Push Back repetía trabajo. Buscaba en el catálogo la misma arista por cada altura posible del larguero
+  posterior; al abrir un rack generaba dos veces el BOM y los dibujos para tirarlos; y para leer sus variables lo dibujaba entero. El rack y sus dibujos
+  son los mismos. `PushBackRecomposeCostTests` lo cuida contando lecturas del catálogo y comparando los dos caminos;
+- **`fix/regla-cierre-documental`:** el commit de cierre que solo toca documentos se acredita con la CI de su SHA, sin repetir las suites en local
+  ([ADR-0083](adr/0083-el-cierre-documental-se-acredita-con-su-ci.md), aceptado). El Candidato no cambia;
+- **`docs/agents-suite-de-ventanas-en-dos-partes`:** `AGENTS.md` dice que la CI corre las dos suites enteras, con la de ventanas repartida en dos máquinas.
+
+El trabajo Core con cobertura pasa de entre 6.5 y 12.5 minutos a entre 5 y 8, según la máquina que toque.
+
+**Arreglo — la suite de ventanas de la CI tardaba demasiado — INTEGRADO** el **2026-12-19**, por orden del Owner («Integra las dos ramas
+de CI en main»). Rama `fix/ci-pruebas-de-ventanas`; no cambia RackCad ni las pruebas, solo la CI:
+- **causa:** casi todas esas pruebas pasan por un solo hilo, que está ocupado el 99 % de la corrida. No hay una prueba lenta que arreglar;
+- la suite corre repartida en dos máquinas a la vez. En una sola, las pruebas que usan el foco real se lo quitarían entre ellas;
+- el trabajo obligatorio conserva su nombre, y queda en verde solo si las dos partes pasan y entre las dos hicieron la suite entera.
+
+Esas pruebas pasan de una mediana de 7.3 minutos a unos 5.5, con más tiempo de máquina. [Evidencia](automation/evidence/fix-ci-pruebas-de-ventanas.md).
+
+**Arreglo — la CI con cobertura se cortaba por tiempo — INTEGRADO** el **2026-12-19**, por orden del Owner («Sí, integra en main»). Rama
+`fix/ci-tiempo-de-cobertura`; no cambia RackCad, solo la CI y el orden en que corren las pruebas:
+- **causa:** `PushBackLinkedPropertyTests` reunía tres recorridos del catálogo entero. xUnit corre en fila los casos de una clase, y esa sola clase marcaba
+  la duración del trabajo Core. Tres corridas se cortaron a los 20 minutos y pasaron al repetirlas;
+- cada recorrido va en su clase anidada, para que corran a la vez: los mismos casos y las mismas comprobaciones;
+- el trabajo Core tiene 40 minutos de límite, y su comentario dice de dónde sale;
+- el Plugin se compila sin esperar a las pruebas; los cuatro trabajos siguen siendo obligatorios;
+- la cobertura usa `SingleHit`: las líneas y ramas cubiertas son las mismas, y `hits` dice si una línea se ejecutó, no cuántas veces.
+
+Una corrida con cobertura pasó de unos 17 minutos a entre 8 y 12.
 
 **I-74, Lote 26 — un solo tipo de variable de número, con unidades — INTEGRADO** el **2026-12-19**, por orden del Owner («Sí, intégralos»). Lo pidió él: «Hay
 que unificar…» ([ADR-0080](adr/0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md)):
@@ -164,8 +203,8 @@ Workflow V2, EXTENSION, por mandato directo del Owner). Cumple el punto 3 de
 [ADR-0052](adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md):
 - **Las pruebas:** las que solo verifican la pantalla del editor clásico llevan `[Trait("Category", "Legacy")]` y salen de la suite habitual. Ninguna se
   borra ni se omite.
-- **Tres comandos:** Habitual, Legacy y Full, definidos una sola vez en `AGENTS.md` («Comandos canonicos»). Full, el del Candidato, el del cierre y el del CI,
-  sigue sin filtro.
+- **Tres comandos:** Habitual, Legacy y Full, definidos una sola vez en `AGENTS.md` («Comandos canonicos»). Desde el 2026-12-20
+  (ADR-0084) Full y la CI tampoco corren las Legacy, y Habitual y Full son el mismo comando.
 - **El aviso:** las órdenes que abren una superficie clásica (RACKMENU, RACKNUEVO, RACKBIBLIOTECA, RACKBIBLIOTECAABRIR, RACKSELECTIVO, RACKPUSHBACK,
   RACKCANTILEVER y RACKEDITAR) escriben una línea en la línea de comandos: el editor es Legacy y la edición soportada está en la ventana RACKCAD. El aviso no es
   modal y no redirige.
@@ -2413,8 +2452,8 @@ Los tres editores con cotas (Selectivo, Dinámico y Push Back) ofrecen ya «Most
 
 ### Sin trabajo activo de I-70 (integrada el 2026-11-28)
 
-El seguimiento «Separar las pruebas del clásico legacy» de I-64 queda hecho. Para el día a día, la suite Habitual
-(`--filter "Category!=Legacy"`). Para el Candidato, el cierre y el CI, Full sin filtro. Una prueba nueva solo es Legacy si su único valor es la pantalla del
+El seguimiento «Separar las pruebas del clásico legacy» de I-64 queda hecho. Para el día a día, el Candidato y la CI,
+`--filter "Category!=Legacy"` (ADR-0084). Una prueba nueva solo es Legacy si su único valor es la pantalla del
 clásico (AGENTS.md, «Habitual, Legacy y Full»). Seguimientos, en [ideas-futuras](ideas-futuras.md) («I-70 — después del cierre (2026-11-28)»):
 - **Seis pruebas de la ventana RackCad fallaron una vez** por errores de binding ajenos en una UI Full local, y no se reprodujeron: hay que hacer robusta su
   captura.
@@ -4319,6 +4358,40 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**Pruebas del clásico no obligatorias (`fix/pruebas-del-clasico-no-obligatorias`) — 2026-12-20:** sobre el Candidato `35166dc66`:
+- Core Full en local, sobre ese SHA exacto y con el árbol limpio: 23 343 = 22 940/0/403; build Debug de la solución, con UI y Plugin, con 0 errores;
+- CI de push 50644251758 en verde y cobertura 50644258143: corrieron 4 072 pruebas de ventanas y 23 343 de Core, ninguna Legacy, y las líneas y ramas
+  cubiertas suman lo mismo que en `main` `8d278dfce`;
+- **UI Full en local: no se repitió sobre ese SHA.** El Owner dio por buena la de ese mismo día sobre `8d278dfce`, entonces todavía con las Legacy:
+  4 523 = 4 475/0/48. La rama no toca `src/`, `tests/` ni `assets/`.
+
+`main` no avanzó desde la base de la rama. El commit de cierre, solo documental, se acredita con su propia CI (ADR-0083). No lleva fila en ROADMAP ni tag de
+integración. No hay validación en AutoCAD porque no cambia el producto.
+
+**Pruebas más cortas y sin repeticiones (`fix/calculo-push-back`) — 2026-12-20:** sobre el Candidato `93004391b`, que reúne las tres ramas:
+- Core Full en local, sobre ese SHA exacto y con el árbol limpio: 23 378 = 22 975/0/403;
+- build Debug de la solución, con UI y Plugin, con 0 errores;
+- CI de push 50632819231 en verde y cobertura 50632821235: 86 724 de 93 715 líneas y 42 110 de 52 445 ramas; trabajo Core con cobertura, de 4.9 a 8.1 minutos en cuatro muestras, tres de ellas sobre `c91f93377`;
+- **UI Full en local:** el Owner la dejó para después de integrar. Se corrió ese mismo día sobre el merge `8d278dfce`: 4 523 = 4 475/0/48;
+- **sin validación en AutoCAD:** el cambio no altera lo que se dibuja, y el Owner ordenó integrar sabiéndolo.
+
+`main` no avanzó desde la base de las ramas. El commit de cierre, solo documental, se acredita con su propia CI (ADR-0083). Como los arreglos puntuales
+anteriores, no lleva fila en ROADMAP ni tag de integración.
+
+**Arreglo de la suite de ventanas de la CI (`fix/ci-pruebas-de-ventanas`) — 2026-12-19:** el Candidato y sus corridas están en su
+[evidencia](automation/evidence/fix-ci-pruebas-de-ventanas.md). La suite de ventanas no se corrió en local porque quita el foco; cuenta la de la CI.
+
+**Arreglo de los tiempos de la CI (`fix/ci-tiempo-de-cobertura`) — 2026-12-19:** sobre el Candidato `d668e7c5`, la punta con el cambio completo:
+- las dos suites Full en local, sobre ese SHA exacto y con el árbol limpio (Core 23 342 = 22 939/0/403; UI 4 523 = 4 475/0/48);
+- build Debug de la solución, con UI y Plugin, con 0 errores;
+- CI de push 50577091012 en verde, 4 de 4, y cobertura 50577114431, 50577118475 y 50577122698: 86 718 de 93 708 líneas y 42 107 de 52 443 ramas, sin una
+  distinta de las de `main` `f765cdad3` (50553926871);
+- trabajo Core con cobertura: de 7.9 a 12.5 minutos en nueve muestras; antes, de 12.1 a 17.9 en las que terminaban.
+
+`main` no avanzó desde la base de la rama, así que no hubo rebase. No hay Owner Validation en AutoCAD porque no cambia el producto. El commit de cierre, solo
+documental, lleva su propio CI y sus dos suites Full en local. Como los arreglos puntuales anteriores, no lleva fila en ROADMAP ni tag de integración: la CI posterior al merge se lee en
+la corrida de `push` del merge en `main`.
 
 **Cierre de I-75 e I-76 — 2026-12-14:** sobre el Candidato `a0c0cae0`, el último commit de producto de la rama:
 - las dos suites Full en local, sobre ese SHA exacto y con el árbol limpio (Core 21 452 = 21 049/0/403; UI 3 684 = 3 636/0/48);

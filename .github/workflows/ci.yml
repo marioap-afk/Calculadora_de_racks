@@ -30,16 +30,24 @@ on:
 # En un push el input llega vacío, la propiedad queda vacía y el comportamiento es el de siempre.
 env:
   SourceRevisionId: ${{ inputs.candidate_sha }}
+  # Las pruebas que solo miran la pantalla del editor clasico no corren en el CI (ADR-0084). Es el filtro de «Full» en
+  # AGENTS.md, y va aqui una sola vez: lo usan la suite Core, las dos partes de la de ventanas y la lista que las comprueba.
+  SIN_LEGACY: Category!=Legacy
 
 jobs:
   tests:
     name: Tests (Domain + Application)
     runs-on: ubuntu-latest
-    # Fusible contra cuelgues (I-45 G2), no un SLA. El maximo observado de este job es ~2.5 min, asi
-    # que 20 deja ~8x de holgura: absorbe la variacion del runner sin volver roja una corrida lenta
-    # legitima, y corta un hang real. Es la red EXTERIOR: --blame-hang (5 min) dispara antes y deja
-    # diagnostico; este timeout solo actua si el propio blame se queda encallado.
-    timeout-minutes: 20
+    # Fusible contra cuelgues (I-45 G2), no un SLA. Es la red EXTERIOR: --blame-hang (5 min sin actividad)
+    # dispara antes y deja diagnostico; este timeout solo actua si el propio blame se queda encallado.
+    #
+    # Se mide sobre el camino MAS LENTO, que es el de cobertura, y la misma suite varia casi 2x segun el
+    # runner. Con 20 min tres corridas del 2026-12-18 y 19 se cortaron y pasaron al repetirlas, sin cambiar
+    # nada. Medido el 2026-12-19 tras repartir los recorridos de PushBackLinkedPropertyTests: de 5 a 7 min
+    # sin cobertura; con ella, de 8 a 13 con SingleHit y hasta 18 sin el. 40 deja ~2.2x sobre ese peor caso.
+    # Si las corridas con cobertura pasan de ~25 min, lo que toca es mirar en el TRX que clase crecio, no
+    # volver a subir esto.
+    timeout-minutes: 40
     steps:
       # I-45 G6-C1. Decide UNA vez la cadencia de cobertura de ADR-0033 §9 y la deja escrita en el log,
       # que es lo que la vuelve auditable. Se calcula en shell y no en una expresion porque el SHA
@@ -121,21 +129,25 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
-      # I-45 G2: se anaden el logger TRX y --blame-hang. La poblacion de pruebas NO cambia (sin
-      # --filter) y el --results-directory es el mismo.
+      # I-45 G2: logger TRX y --blame-hang. La poblacion es la suite Full de AGENTS.md: todo menos Legacy.
       #
       # I-45 G6-C1: los dos fragmentos de cobertura son condicionales, y son los UNICOS condicionales:
-      # la suite sigue siendo completa en todos los caminos. Se mantiene UN solo comando en vez de dos
+      # la suite es la misma en todos los caminos. Se mantiene UN solo comando en vez de dos
       # pasos alternativos para que las banderas de diagnostico no puedan divergir entre ellos. El
       # idioma `cond && 'x' || ''` es seguro aqui porque el operando verdadero nunca es vacio.
+      #
+      # SingleHit: cada punto del codigo se anota una vez, no cada vez que se ejecuta. Las lineas y ramas
+      # cubiertas son las mismas (comparado el 2026-12-19 contra la corrida 50553926871, sin una distinta);
+      # `hits` solo dice si se ejecuto y deja de ser un conteo. Evita que los hilos se disputen los contadores.
       - name: dotnet test Core (TRX + blame-hang; Cobertura solo en Candidato y trunk)
         run: >
           dotnet test tests/RackCad.Tests/RackCad.Tests.csproj -c Debug -v:minimal
+          --filter "$SIN_LEGACY"
           ${{ steps.cadence.outputs.collect == 'true' && '--collect:"XPlat Code Coverage"' || '' }}
           --logger "trx;LogFileName=core.trx"
           --results-directory artifacts/TestResults
           --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type mini
-          ${{ steps.cadence.outputs.collect == 'true' && '-- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura' || '' }}
+          ${{ steps.cadence.outputs.collect == 'true' && '-- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.SingleHit=true' || '' }}
       - name: Normalize coverage path
         if: steps.cadence.outputs.collect == 'true'
         shell: pwsh
@@ -210,16 +222,27 @@ jobs:
       - name: dotnet build UI
         run: dotnet build src/RackCad.UI/RackCad.UI.csproj -c Debug -v:minimal
 
-  ui-tests:
-    name: UI Tests (WPF controls, net8.0-windows)
+  ui-tests-partes:
+    name: UI Tests, parte ${{ matrix.parte }} de 2
     # The reusable controls (I-14) are born with tests; WPF needs a Windows runner and STA, so this is
     # a dedicated job (the Domain/Application suite stays on ubuntu). It does not gate the Plugin build.
     runs-on: windows-latest
-    # Fusible (I-45 G2). Es el job mas largo: maximo observado ~4.5 min, asi que 25 deja ~5.5x de
-    # holgura sobre el peor caso medido. Importa especialmente aqui: la suite de UI marshala la mayor
-    # parte de sus pruebas sobre UN hilo STA compartido cuyo dialogo por defecto es un MessageBox
-    # modal REAL, de modo que un cuelgue seria indefinido y hasta hoy este job no tenia ninguna red.
+    # La suite va repartida en DOS MAQUINAS. Casi todas sus pruebas pasan por UN hilo STA compartido (WPF admite
+    # una sola Application por proceso), y ese hilo esta ocupado el 99 % de la corrida: la suite dura lo que dura
+    # el, da igual cuantos nucleos haya o cuanto paralelice xUnit. Dos hilos exigen dos procesos, y van en maquinas
+    # distintas porque en la misma se quitarian el foco, que algunas pruebas usan de verdad.
+    #
+    # Fusible (I-45 G2). Medido el 2026-12-19: la suite en un solo trabajo tardaba una mediana de 7.3 min y un maximo
+    # de 9.2; con este reparto cada parte tarda de 2.8 a 4.8, segun la maquina que toque. 25 deja ~5x sobre el peor
+    # caso. Importa especialmente aqui: el dialogo por defecto de ese hilo es un MessageBox modal REAL, de modo que un
+    # cuelgue seria indefinido. Si una parte crece mucho mas que la otra, lo que toca es mover una familia en la lista
+    # de abajo, no subir esto.
     timeout-minutes: 25
+    strategy:
+      # Las dos acaban siempre: con una en rojo, el diagnostico de la otra sigue sirviendo.
+      fail-fast: false
+      matrix:
+        parte: [1, 2]
     steps:
       # Mismo SHA objetivo que el job `tests`: en un dispatch de Candidato TODOS los jobs corren sobre
       # el commit pedido, no sobre la punta de la rama. En un push el input llega vacio —el contexto
@@ -232,29 +255,95 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
-      # I-45 G2: TRX propio, directorio de resultados propio y blame-hang. La poblacion de pruebas NO
-      # cambia (sin --filter) y la configuracion sigue siendo Debug. --blame-hang NO resuelve la
-      # carrera de estado global que Discovery documento: solo hace DIAGNOSTICABLE su manifestacion,
-      # nombrando la prueba que dejo de progresar en vez de morir muda.
-      - name: dotnet test UI controls (TRX + blame-hang)
-        run: >
-          dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj -c Debug -v:minimal
-          --logger "trx;LogFileName=ui.trx"
-          --results-directory artifacts/UiTestResults
-          --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type mini
-      - name: Upload UI test diagnostics (TRX + blame)
+      # I-45 G2: TRX propio, directorio de resultados propio y blame-hang. La configuracion sigue siendo Debug.
+      # --blame-hang NO resuelve la carrera de estado global que Discovery documento: solo hace DIAGNOSTICABLE su
+      # manifestacion, nombrando la prueba que dejo de progresar en vez de morir muda.
+      #
+      # El reparto sale de UNA lista: la parte 1 corre esas familias y la parte 2 corre TODO lo demas, con el filtro
+      # contrario. Una clase nueva cae sola en una de las dos; ninguna puede quedar fuera ni correr dos veces, y
+      # `ui-tests` lo comprueba en cada corrida. Las seis familias son la mitad del trabajo del hilo STA.
+      - name: dotnet test UI controls, parte ${{ matrix.parte }} (TRX + blame-hang)
+        shell: pwsh
+        env:
+          PARTE: ${{ matrix.parte }}
+        run: |
+          $familias = 'PushBackB', 'PushBackC', 'PushBackDe', 'PushBackE', 'PushBackS', 'PushBackW' |
+            ForEach-Object { "RackCad.UI.Tests.$_" }
+          $filtro = if ($env:PARTE -eq '1') {
+            '(' + (($familias | ForEach-Object { "FullyQualifiedName~$_" }) -join '|') + ')'
+          } else {
+            ($familias | ForEach-Object { "FullyQualifiedName!~$_" }) -join '&'
+          }
+          $filtro = "$filtro&$env:SIN_LEGACY"
+          "filtro: $filtro"
+          dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj -c Debug -v:minimal `
+            --filter $filtro `
+            --logger "trx;LogFileName=ui-parte-$env:PARTE.trx" `
+            --results-directory artifacts/UiTestResults `
+            --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type mini
+      # La lista completa que declara el ensamblado, sin las Legacy y sin repartir: es contra lo que `ui-tests` compara
+      # las dos partes. Solo lista, no corre nada.
+      - name: Lista completa de la suite
+        if: matrix.parte == 1
+        shell: pwsh
+        run: |
+          dotnet vstest tests/RackCad.UI.Tests/bin/Debug/net8.0-windows/RackCad.UI.Tests.dll `
+            --ListFullyQualifiedTests "--ListTestsTargetPath:$env:GITHUB_WORKSPACE/artifacts/UiTestResults/lista-completa.txt" `
+            "--TestCaseFilter:$env:SIN_LEGACY"
+      # De paso entre trabajos: el diagnostico que se conserva es el de `ui-tests`, que las junta.
+      - name: Upload UI test results of this part
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-parte-${{ matrix.parte }}
+          path: artifacts/UiTestResults
+          if-no-files-found: warn
+          retention-days: 1
+
+  # El trabajo REQUERIDO de la suite de ventanas (AGENTS.md y WORKFLOW 4.5.6 lo nombran): queda en verde solo si las
+  # dos partes pasaron y entre las dos hicieron la suite entera.
+  ui-tests:
+    name: UI Tests (WPF controls, net8.0-windows)
+    needs: ui-tests-partes
+    # Sin esto, una parte en rojo dejaria este trabajo OMITIDO en vez de en rojo.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ui-parte-*
+          path: artifacts/UiTestResults
+          merge-multiple: true
+      # Antes de comprobar nada, para no perder el diagnostico justo cuando hace falta.
+      - name: Upload UI test diagnostics (TRX + blame)
         uses: actions/upload-artifact@v4
         with:
           name: rackcad-ui-test-diagnostics
           path: artifacts/UiTestResults
           if-no-files-found: warn
           retention-days: 14
+      - name: Las dos partes en verde
+        env:
+          RESULTADO: ${{ needs.ui-tests-partes.result }}
+        run: |
+          if [ "$RESULTADO" != "success" ]; then
+            echo "::error::las partes de la suite de ventanas terminaron en '$RESULTADO'; mira que prueba fallo en su trabajo."
+            exit 1
+          fi
+      - name: Las dos partes hacen la suite entera
+        shell: pwsh
+        run: ./eng/ci/verify-ui-test-partes.ps1 -ResultsDirectory artifacts/UiTestResults -Parts 2
 
   build-plugin:
     name: Build Plugin without AutoCAD
+    # No espera a `tests`: compilar no depende de que las pruebas pasen, y esperarlas alargaba casi todas las
+    # corridas. La compuerta no cambia, porque exige los cuatro trabajos en verde. Si espera a `build-ui`, que
+    # dura un minuto y descarta antes un cambio que no compila.
     needs:
-      - tests
       - build-ui
     runs-on: windows-latest
     timeout-minutes: 30

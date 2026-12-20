@@ -109,6 +109,8 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0071](0071-larguero-de-un-solo-lado-por-celda.md) | El larguero de una celda del Selectivo puede ir de un solo lado, y cada fondo tiene una frontal por lado | aceptado |
 | [0078](0078-peralte-de-los-postes-en-la-plantilla-de-cabecera.md) | El peralte de los postes en una plantilla de cabecera: «El de cada rack» (lo de siempre, con variable del rack) o «El de la plantilla» (con número o variable en la plantilla) | aceptado |
 | [0080](0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md) | Un solo tipo de variable de número, en pulgadas en una medida y sin unidad en una cantidad, y unidades entre corchetes, también [cm] y [m] | aceptado |
+| [0083](0083-el-cierre-documental-se-acredita-con-su-ci.md) | El cierre documental se acredita con la CI de su propio SHA | aceptado |
+| [0084](0084-las-pruebas-del-editor-clasico-no-son-obligatorias.md) | Las pruebas del editor clásico no son obligatorias | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -390,3 +392,9 @@ variables de longitud y de número son una sola clase, una medida la toma en pul
 ADR-0060 §1 y §2 y la lista de unidades de ADR-0040 D3; no reemplaza a ninguno. Los números 0072 a 0077 están
 tomados en ramas de I-78 e I-79, y el 0079 quedó libre. I-79 usa además el 0078 y el 0080 para otras decisiones: al integrarse, cambia los suyos. Registro en
 [`docs/automation/decisions/I-74-L26.md`](../automation/decisions/I-74-L26.md).
+
+**ADR-0083 fue `aceptado` por el Owner el 2026-12-20**, a su pedido («me agradaría reducir tiempos de prueba de suite o cuando se corre la suite de
+forma innecesaria»), al ordenar su integración. Precisa AGENTS.md y WORKFLOW §§4.5 y 5; no reemplaza a ninguno. Los números 0072 a 0082 están tomados en `main` o en ramas de I-78 e I-79.
+
+**ADR-0084 nació `aceptado` el 2026-12-20**, por decisión directa del Owner en el chat («Sí, quitalas, si se rompe el editor clásico se usa el nuevo»): las
+pruebas Legacy salen de la CI y de «Full». Modifica el punto 3 de ADR-0052; no reemplaza a ninguno.

@@ -20,9 +20,22 @@ namespace RackCad.Application.Systems.PushBack.Draft
         public static PushBackEditorComputation Pass(
             PushBackEditableState state, PushBackEditorDesignAssembler assembler,
             PushBackCompositeEditorAssembler compositeAssembler, PushBackSide frontalSide)
+            => Pass(state, assembler, compositeAssembler, design => assembler.BuildFrom(design, frontalSide));
+
+        /// <summary>
+        /// The same pass when nobody reads its computation, only the state it leaves: the BOM and the drawings are not built, which is most of what a
+        /// pass costs. The two passes of the new window before a design is loaded are of this kind.
+        /// </summary>
+        internal static PushBackEditorComputation PassOfTheState(
+            PushBackEditableState state, PushBackEditorDesignAssembler assembler, PushBackCompositeEditorAssembler compositeAssembler)
+            => Pass(state, assembler, compositeAssembler, assembler.ResolveFrom);
+
+        private static PushBackEditorComputation Pass(
+            PushBackEditableState state, PushBackEditorDesignAssembler assembler,
+            PushBackCompositeEditorAssembler compositeAssembler, Func<PushBackDesign, PushBackEditorComputation> build)
         {
             PushBackEditorComputation computation;
-            try { computation = assembler.BuildFrom(compositeAssembler.BuildDesign(state.Editor, state.BuildInputs(assembler)), frontalSide); }
+            try { computation = build(compositeAssembler.BuildDesign(state.Editor, state.BuildInputs(assembler))); }
             catch (Exception) { return null; }
             if (!computation.IsValid) return computation;
             assembler.AcceptComputation(state.Editor.SideA, computation);
@@ -45,9 +58,9 @@ namespace RackCad.Application.Systems.PushBack.Draft
             var assembler = new PushBackEditorDesignAssembler(catalog);
             var compositeAssembler = new PushBackCompositeEditorAssembler(catalog);
             state.LoadNew(catalog);
-            Pass(state, assembler, compositeAssembler, PushBackSide.A);
+            PassOfTheState(state, assembler, compositeAssembler);
             state.SeedDefaultSafety(catalog);
-            Pass(state, assembler, compositeAssembler, PushBackSide.A);
+            PassOfTheState(state, assembler, compositeAssembler);
             state.LoadDesign(design, rackName, assembler.Resolver);
             Pass(state, assembler, compositeAssembler, PushBackSide.A);
             return state;

@@ -148,17 +148,28 @@ namespace RackCad.Application.VentanaRackCad
         /// opens it from a drawing.
         /// </summary>
         public bool LoadFrom(PushBackDesign design, string name, IReadOnlyDictionary<PropertyId, string> variables = null)
+            => Load(design, name, variables, state => PushBackEditableStateSeat.Pass(state, _assembler, _composite, PushBackSide.A));
+
+        /// <summary>
+        /// The same load for who only asks the fields of the rack for their numbers: the state, the design and its links are those of
+        /// <see cref="LoadFrom"/>, and <see cref="Computation"/> has neither the BOM nor the drawings until the next <see cref="Recompose"/>.
+        /// </summary>
+        internal bool LoadToRead(PushBackDesign design)
+            => Load(design, null, null, state => PushBackEditableStateSeat.PassOfTheState(state, _assembler, _composite));
+
+        private bool Load(
+            PushBackDesign design, string name, IReadOnlyDictionary<PropertyId, string> variables, Func<PushBackEditableState, PushBackEditorComputation> lastPass)
         {
             if (design == null) throw new ArgumentNullException(nameof(design));
 
             // The sequence of LoadExisting, which keeps the computation of its last pass (the Seat gives the state only). A test ties the two.
             var state = new PushBackEditableState();
             state.LoadNew(Catalog);
-            PushBackEditableStateSeat.Pass(state, _assembler, _composite, PushBackSide.A);
+            PushBackEditableStateSeat.PassOfTheState(state, _assembler, _composite);
             state.SeedDefaultSafety(Catalog);
-            PushBackEditableStateSeat.Pass(state, _assembler, _composite, PushBackSide.A);
+            PushBackEditableStateSeat.PassOfTheState(state, _assembler, _composite);
             state.LoadDesign(design, name, _assembler.Resolver);
-            var computation = PushBackEditableStateSeat.Pass(state, _assembler, _composite, PushBackSide.A);
+            var computation = lastPass(state);
             State = state;
             Computation = null;
             LoadLinks(design.ValueLinks, variables); // once everything is in its place: each link keeps the number its field has now
