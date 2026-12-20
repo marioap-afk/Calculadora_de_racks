@@ -17,7 +17,7 @@ using static RackCad.Domain.Systems.PickTower.PickTowerSide;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-79 (Lote 9, ADR-0080): the safety elements of a tower, with the catalog of the repository. Each piece goes where the engine of the Dinámico puts its own, at the two
+    /// I-79 (Lote 9, ADR-0081): the safety elements of a tower, with the catalog of the repository. Each piece goes where the engine of the Dinámico puts its own, at the two
     /// faces; where a post stands on a tunnel there is nothing on the floor; and the views, the cuts and the BOM say the same.
     /// </summary>
     public class PickTowerSafetyTests

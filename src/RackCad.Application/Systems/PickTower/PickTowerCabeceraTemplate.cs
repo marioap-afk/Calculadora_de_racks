@@ -12,7 +12,7 @@ using RackCad.Domain.Systems.PickTower;
 namespace RackCad.Application.Systems.PickTower
 {
     /// <summary>
-    /// I-79 (Lote 8, ADR-0078): the cabecera template of the drawing (I-76) in a picking tower, with the rule of a Dinámico and a Push Back: one
+    /// I-79 (Lote 8, ADR-0079): the cabecera template of the drawing (I-76) in a picking tower, with the rule of a Dinámico and a Push Back: one
     /// choice for the whole tower, the calculated headers or a template that every header takes with its own depth. The headers over a tunnel stand
     /// on its beam, so they take the recipe at the height that is left for them, also when the template has a fixed height, which is the one of the
     /// headers that stand on the floor.

@@ -1,4 +1,4 @@
-# ADR-0078: La torre de picking se edita como los demás racks: altura calculada, variables, plantillas y «Actualizar»
+# ADR-0079: La torre de picking se edita como los demás racks: altura calculada, variables, plantillas y «Actualizar»
 
 - **Estado:** aceptado por delegación (decisión 14 de las «Quince decisiones»; los cinco puntos los pidió el Owner el 2026-12-18 en una revisión
   rápida, citada en las [decisiones de I-79](../automation/decisions/I-79.md) §12). El Owner puede corregirlo.

@@ -78,7 +78,7 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>I-74 Lote 21 (ADR-0066): a level of a frente or level template of the drawing, from below. It is of no rack.</summary>
         TemplateLevel,
 
-        // I-79 Lote 8 (ADR-0078): a picking tower has its fronts as a Dinámico; its levels are of the whole tower, and a cell has its two sides.
+        // I-79 Lote 8 (ADR-0079): a picking tower has its fronts as a Dinámico; its levels are of the whole tower, and a cell has its two sides.
 
         /// <summary>A level of a picking tower over the floor, from below.</summary>
         TowerLevel,

@@ -23,7 +23,7 @@ namespace RackCad.UI.Tests
     /// <summary>
     /// I-79 (Lote 1; Lote 7, front by front): «Nuevo › Torre de picking» of the RackCad window: the card and RACKTORRE open the page; the page
     /// edits a tower with its boxes, its matrix of fronts by levels and «Avanzado», says what is wrong, counts the positions and previews the
-    /// views; «Insertar en el dibujo…» is a request of the door with the rules of «Perfil estructural» (RACKTORREINSERTAR). Lote 8 (ADR-0078): its
+    /// views; «Insertar en el dibujo…» is a request of the door with the rules of «Perfil estructural» (RACKTORREINSERTAR). Lote 8 (ADR-0079): its
     /// head is the one of the editors of the other systems; its variables and templates are in <see cref="RackCadPickTowerLinksTests"/>.
     /// </summary>
     public class RackCadPickTowerPageTests

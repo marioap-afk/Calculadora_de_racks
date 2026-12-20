@@ -8,7 +8,7 @@ using RackCad.Application.VentanaRackCad;
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// I-79 (Lote 9, ADR-0080): «Partidas del BOM» (I-77, ADR-0063) and «Propiedades» (I-64 A-14) of the page «Torre de picking», the last two tabs, as in
+    /// I-79 (Lote 9, ADR-0081): «Partidas del BOM» (I-77, ADR-0063) and «Propiedades» (I-64 A-14) of the page «Torre de picking», the last two tabs, as in
     /// the editors of the other systems: drafts beside the tower, which make the page «Modificado», and that «Descartar» drops. The items go in the
     /// document of the tower with every write; the properties, after the redraw of «Actualizar» or after the insertion of a new tower.
     /// </summary>

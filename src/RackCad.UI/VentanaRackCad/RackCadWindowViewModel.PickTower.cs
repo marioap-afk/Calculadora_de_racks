@@ -22,7 +22,7 @@ namespace RackCad.UI.VentanaRackCad
     /// counts the tower and says it cannot write the drawing. Lote 5 (D-37, D-38): a tower of the list offers «Editar aquí» (RACKTORREABRIR, also
     /// inside RACKEDITAR), which opens it in the page, and the page writes it in place with «Actualizar» (RACKTORREAPLICAR); both
     /// are requests of the same door, with the same rules. Read: not a write, with its rack; update: a write with its rack; insertion: a write
-    /// without one, also the one of «Insertar vista…» (Lote 8). Lote 8 (D-71, ADR-0078): the tower opened in the page is one more editor of the window:
+    /// without one, also the one of «Insertar vista…» (Lote 8). Lote 8 (D-71, ADR-0079): the tower opened in the page is one more editor of the window:
     /// its state in the list, the veto of the close, «El dibujo cambió», «Actualizar todo», the variables and the templates of its drawing.
     /// </summary>
     public sealed partial class RackCadWindowViewModel : IPickTowerPageHost

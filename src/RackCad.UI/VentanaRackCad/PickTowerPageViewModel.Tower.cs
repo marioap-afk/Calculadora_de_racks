@@ -15,7 +15,7 @@ namespace RackCad.UI.VentanaRackCad
     /// I-79 (Lote 7, ADR-0076): the tower of the page «Torre de picking». One tower, <see cref="Draft"/>, is what everything shows, and every
     /// change makes another one with <see cref="PickTowerEditing"/>: the measures, the levels, the tunnels, the matrix (fronts by levels, one
     /// side or both, several cells at a time) and «Avanzado» (the depth of each header and separator). <see cref="PickTowerRules"/> says what
-    /// is wrong; the two previews are the very views «Insertar en el dibujo…» draws, built only when somebody looks at them. Lote 8 (ADR-0078): the
+    /// is wrong; the two previews are the very views «Insertar en el dibujo…» draws, built only when somebody looks at them. Lote 8 (ADR-0079): the
     /// tower is the one of a draft with links, so a change that would leave a field of a variable with another number is refused and said; its
     /// height follows its levels until it is written.
     /// </summary>
@@ -128,7 +128,7 @@ namespace RackCad.UI.VentanaRackCad
             else Changed();
         }
 
-        // ------------------------------------------------------------------ the tabs (Lote 9, ADR-0080)
+        // ------------------------------------------------------------------ the tabs (Lote 9, ADR-0081)
 
         public const int RackTabIndex = 0;
 

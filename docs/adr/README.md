@@ -109,8 +109,8 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0071](0071-larguero-de-un-solo-lado-por-celda.md) | El larguero de una celda del Selectivo puede ir de un solo lado, y cada fondo tiene una frontal por lado | aceptado |
 | [0073](0073-la-torre-de-picking-como-rack-guardado.md) | La torre de picking es un rack guardado, con su tipo, su envoltura en cada vista y su documento | aceptado |
 | [0076](0076-la-torre-de-picking-por-frente.md) | La torre de picking se describe frente por frente y se arma con los bloques que ya existen; esquema 2.0 | aceptado |
-| [0078](0078-la-torre-de-picking-se-edita-como-los-demas-racks.md) | La torre de picking se edita como los demás racks: altura calculada, variables, plantillas de cabecera y «Actualizar» | aceptado |
-| [0080](0080-seguridad-y-pestanas-de-la-torre-de-picking.md) | La torre de picking lleva elementos de seguridad, y su página tiene las pestañas de los demás editores | aceptado |
+| [0079](0079-la-torre-de-picking-se-edita-como-los-demas-racks.md) | La torre de picking se edita como los demás racks: altura calculada, variables, plantillas de cabecera y «Actualizar» | aceptado |
+| [0081](0081-seguridad-y-pestanas-de-la-torre-de-picking.md) | La torre de picking lleva elementos de seguridad, y su página tiene las pestañas de los demás editores | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -390,11 +390,12 @@ al esquema 2.0 y la sección de `corte` es el número del frente); no reemplaza 
 [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §11. Los números 0072, 0074 y 0075 los usan ramas que todavía no están
 en main.
 
-**ADR-0078 nació `aceptado` el 2026-12-18** con el Lote 8 de I-79, por la misma delegación y a pedido del Owner, que usó la torre del Lote 7 y
+**ADR-0079 nació `aceptado` el 2026-12-18** con el Lote 8 de I-79, por la misma delegación y a pedido del Owner, que usó la torre del Lote 7 y
 encontró cinco diferencias con los demás editores («no se están aceptando variables ni plantillas de ningún tipo»). Modifica el punto 4 de ADR-0076
 (una viga por tipo de túnel); no reemplaza a ninguno. Registro en [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §12. El
 número 0077 lo usa una rama que todavía no está en main.
 
-**ADR-0080 nació `aceptado` el 2026-12-18** con el Lote 9 de I-79, por la misma delegación y a pedido del Owner («está separado por pestañas», «hacen falta
-los elementos de seguridad»). No reemplaza a ninguno. Registro en [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §13. El número
-0079 queda libre. Otras ramas que todavía no están en main usan también el 0078 y el 0080: de cada par, el que se integre después cambia de número.
+**ADR-0081 nació `aceptado` el 2026-12-18** con el Lote 9 de I-79, por la misma delegación y a pedido del Owner («está separado por pestañas», «hacen falta
+los elementos de seguridad»). No reemplaza a ninguno. Registro en [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §13. Las dos
+decisiones de la torre se escribieron como ADR-0078 y ADR-0080; esos números entraron a main con los Lotes 25 y 26 de I-74, y las de la torre pasaron a
+ser la 0079 y la 0081 en el Lote 10 (2026-12-19), sin cambiar lo que deciden.

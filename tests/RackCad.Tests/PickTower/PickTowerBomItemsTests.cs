@@ -19,7 +19,7 @@ using static RackCad.Tests.PostPeralteCommitFixture;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-79 (Lote 9, ADR-0080): «Partidas del BOM» of a picking tower, with the measures of the tower; what a write of the page puts in its views;
+    /// I-79 (Lote 9, ADR-0081): «Partidas del BOM» of a picking tower, with the measures of the tower; what a write of the page puts in its views;
     /// and the table «Seguridad por poste», counted from the very pieces the views draw.
     /// </summary>
     public class PickTowerBomItemsTests

@@ -7,7 +7,7 @@ using RackCad.Domain.Systems.PickTower;
 namespace RackCad.Application.Systems.PickTower
 {
     /// <summary>
-    /// I-79 (Lote 8, ADR-0078): the height the headers of a tower need, by the rule of the Dinámico and the Push Back: the highest end of the
+    /// I-79 (Lote 8, ADR-0079): the height the headers of a tower need, by the rule of the Dinámico and the Push Back: the highest end of the
     /// beds of the last level, its beam and a third of the clear of a load, up to the next whole foot. The tower has one height, so it is the
     /// one its highest bed asks for; a level with no beds yet counts at its elevation.
     /// </summary>

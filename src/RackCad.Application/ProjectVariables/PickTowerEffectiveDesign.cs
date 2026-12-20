@@ -3,7 +3,7 @@ using RackCad.Domain.Systems.PickTower;
 
 namespace RackCad.Application.ProjectVariables
 {
-    /// <summary>The resolver of the variables of a picking tower (I-79 Lote 8, ADR-0078): the one of every system (<see cref="EffectiveDesigns"/>), with its design.</summary>
+    /// <summary>The resolver of the variables of a picking tower (I-79 Lote 8, ADR-0079): the one of every system (<see cref="EffectiveDesigns"/>), with its design.</summary>
     public static class PickTowerEffectiveDesign
     {
         /// <summary>The design with what the variables of the drawing give (<paramref name="registry"/> as it was read there).</summary>

@@ -26,7 +26,7 @@ freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
 ov_assignment_ref: docs/initiatives/I-79-L08-la-torre-como-los-demas-editores.md §4
-decision_refs: [docs/automation/decisions/I-79.md, docs/adr/0078-la-torre-de-picking-se-edita-como-los-demas-racks.md]
+decision_refs: [docs/automation/decisions/I-79.md, docs/adr/0079-la-torre-de-picking-se-edita-como-los-demas-racks.md]
 evidence_ref: docs/initiatives/I-79-L08-la-torre-como-los-demas-editores.md §5
 automation_state_path:
 requires_ci: true
@@ -44,7 +44,7 @@ automation:
 
 Proceso corto (CD-L03-05). El alcance son los cinco puntos que el Owner encontró al usar el DLL del Lote 7
 ([decisiones](../automation/decisions/I-79.md) §12, con sus palabras). La decisión de fondo está en
-[ADR-0078](../adr/0078-la-torre-de-picking-se-edita-como-los-demas-racks.md).
+[ADR-0079](../adr/0079-la-torre-de-picking-se-edita-como-los-demas-racks.md).
 
 ## 1. Qué hace
 
@@ -95,7 +95,7 @@ túneles. Su dibujo no cambia hasta que se escribe; entonces sus postes de arrib
 - **Guía:** [I-79-L08-ov-guide.md](../automation/evidence/I-79-L08-ov-guide.md), doce casos: once en un dibujo nuevo y uno en una copia de un dibujo
   del Owner.
 - **Decisiones:** D-68 a D-78 ([decisiones](../automation/decisions/I-79.md) §12; D-77 y D-78 son lo que encontró la revisión), aceptadas por
-  delegación. [ADR-0078](../adr/0078-la-torre-de-picking-se-edita-como-los-demas-racks.md).
+  delegación. [ADR-0079](../adr/0079-la-torre-de-picking-se-edita-como-los-demas-racks.md).
 
 | Prueba | Resultado |
 |---|---|

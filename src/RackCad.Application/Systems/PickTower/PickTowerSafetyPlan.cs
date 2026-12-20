@@ -20,7 +20,7 @@ namespace RackCad.Application.Systems.PickTower
     public sealed record PickTowerSafetyPiece(string Family, string ElementId, int Line, PickTowerSide Side, int Level, double Elevation, double Length, bool LooksAfter = false);
 
     /// <summary>
-    /// I-79 (Lote 9, ADR-0080): the botas, lateral guards, deflectors and forklift defenses of a tower, each piece once: the cut, the two faces, the
+    /// I-79 (Lote 9, ADR-0081): the botas, lateral guards, deflectors and forklift defenses of a tower, each piece once: the cut, the two faces, the
     /// plans and the BOM read this list, so they cannot disagree. Each piece goes where the engine of the Dinámico puts its own, at the two faces.
     /// The entrance guides are not here: they belong to their bed, and the engine of the Dinámico draws and counts them with it.
     /// </summary>

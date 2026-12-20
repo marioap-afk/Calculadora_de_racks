@@ -9,7 +9,7 @@ using RackCad.Domain.Systems.PickTower;
 
 namespace RackCad.Application.ProjectVariables
 {
-    /// <summary>One linkable property of a picking tower, in its place (I-79 Lote 8, ADR-0078): how its value is read from the tower and put in it.</summary>
+    /// <summary>One linkable property of a picking tower, in its place (I-79 Lote 8, ADR-0079): how its value is read from the tower and put in it.</summary>
     internal sealed class PickTowerLinkedProperty : DraftLinkedProperty
     {
         private readonly Func<PickTowerRack, SelectivePlace, double> _read;
@@ -80,7 +80,7 @@ namespace RackCad.Application.ProjectVariables
     }
 
     /// <summary>
-    /// The catalogue of the linkable properties of a picking tower (I-79 Lote 8, ADR-0078, after ADR-0064): every number of its page, the type of
+    /// The catalogue of the linkable properties of a picking tower (I-79 Lote 8, ADR-0079, after ADR-0064): every number of its page, the type of
     /// its headers, its central tunnel and its pallets in the drawing. Not the depths of «Avanzado», as in the Dinámico and the Push Back, nor the
     /// fronts of a tunnel across, which may leave from the middle, nor what a cell or a front is.
     /// </summary>

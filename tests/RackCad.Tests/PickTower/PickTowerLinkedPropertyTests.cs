@@ -15,7 +15,7 @@ using static RackCad.Tests.PostPeralteCommitFixture;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-79 (Lote 8, ADR-0078): the fields of a picking tower governed by variables, as in the other systems: what each variable gives, what the
+    /// I-79 (Lote 8, ADR-0079): the fields of a picking tower governed by variables, as in the other systems: what each variable gives, what the
     /// tower does not take, where the links go when a level leaves, and the tower inside the drawing.
     /// </summary>
     public class PickTowerLinkedPropertyTests

@@ -12,7 +12,7 @@ using RackCad.Domain.Systems.Selective;
 namespace RackCad.Application.Systems.PickTower
 {
     /// <summary>
-    /// I-79 (Lote 9, ADR-0080): who carries each safety element of a tower. The data is the one of a Dinámico, whose exit is side A and whose
+    /// I-79 (Lote 9, ADR-0081): who carries each safety element of a tower. The data is the one of a Dinámico, whose exit is side A and whose
     /// entrance is side B; what differs is the tower: forklifts load it at its two faces, so each face has its own protection; a side whose post
     /// stands on the beam of a tunnel across has nothing on the floor; and its ends are the lines of posts with a front on one side only. Pure: it
     /// asks no catalog.

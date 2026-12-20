@@ -270,7 +270,7 @@ namespace RackCad.Application.ProjectVariables
             }
         }
 
-        /// <summary>The design of a picking tower (I-79 Lote 8, ADR-0078), which nobody changes in place: its links are put in a copy.</summary>
+        /// <summary>The design of a picking tower (I-79 Lote 8, ADR-0079), which nobody changes in place: its links are put in a copy.</summary>
         private sealed class PickTowerLinkedRackDesign : LinkedRackDesign
         {
             internal PickTowerLinkedRackDesign(PickTowerRack design) => PickTower = design;

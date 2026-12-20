@@ -10,8 +10,8 @@
          PickTowerPageViewModel: the measures of the tower, its tunnels and levels, the matrix of fronts by levels, «Avanzado» (the depth of
          each header and separator) and the previews of the very views «Insertar en el dibujo…» hands to AutoCAD (RACKTORREINSERTAR). The
          matrix and the previews are drawn by the code-behind. A box is read when it loses the focus or on Enter, never half typed. Lote 8
-         (ADR-0078): the head is the one of the other editors, over the page and always in sight; a box says the unit it is typed in, and is
-         the one of a linkable field once the variables of the drawing were read. Lote 9 (ADR-0080): under the head, the tabs of the other
+         (ADR-0079): the head is the one of the other editors, over the page and always in sight; a box says the unit it is typed in, and is
+         the one of a linkable field once the variables of the drawing were read. Lote 9 (ADR-0081): under the head, the tabs of the other
          editors: Rack, Matriz, Extremos y seguridad, Avanzado, Partidas del BOM and Propiedades. -->
     <UserControl.Resources>
         <ResourceDictionary>
@@ -385,7 +385,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- Lote 9 (ADR-0080): the tabs of the other editors, in the order of Push Back. The code-behind draws the matrix and the previews of the
+        <!-- Lote 9 (ADR-0081): the tabs of the other editors, in the order of Push Back. The code-behind draws the matrix and the previews of the
              tab that is seen. -->
         <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}" Margin="8,6,8,8">
             <!-- Rack: the measures of the whole tower, its tunnels and its levels, what is calculated and the views. Horizontal scrolling off: the

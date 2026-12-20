@@ -26,7 +26,7 @@ freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
 ov_assignment_ref: docs/initiatives/I-79-L09-seguridad-y-pestanas-de-la-torre.md §4
-decision_refs: [docs/automation/decisions/I-79.md, docs/adr/0080-seguridad-y-pestanas-de-la-torre-de-picking.md]
+decision_refs: [docs/automation/decisions/I-79.md, docs/adr/0081-seguridad-y-pestanas-de-la-torre-de-picking.md]
 evidence_ref: docs/initiatives/I-79-L09-seguridad-y-pestanas-de-la-torre.md §5
 automation_state_path:
 requires_ci: true
@@ -44,7 +44,7 @@ automation:
 
 Proceso corto (CD-L03-05). El alcance son los dos puntos que el Owner pidió al recibir el DLL del Lote 8
 ([decisiones](../automation/decisions/I-79.md) §13, con sus palabras). La decisión de fondo está en
-[ADR-0080](../adr/0080-seguridad-y-pestanas-de-la-torre-de-picking.md).
+[ADR-0081](../adr/0081-seguridad-y-pestanas-de-la-torre-de-picking.md).
 
 ## 1. Qué hace
 
@@ -91,7 +91,7 @@ Una torre guardada antes abre sin seguridad y se dibuja igual; cada familia se a
 - **Guía:** [I-79-L09-ov-guide.md](../automation/evidence/I-79-L09-ov-guide.md), trece casos: doce en un dibujo nuevo y uno en una copia de un dibujo
   del Owner.
 - **Decisiones:** D-79 a D-93 ([decisiones](../automation/decisions/I-79.md) §13; D-92 y D-93 son lo que encontraron la revisión y el recorrido de la
-  guía), aceptadas por delegación. [ADR-0080](../adr/0080-seguridad-y-pestanas-de-la-torre-de-picking.md).
+  guía), aceptadas por delegación. [ADR-0081](../adr/0081-seguridad-y-pestanas-de-la-torre-de-picking.md).
 
 | Prueba | Resultado |
 |---|---|

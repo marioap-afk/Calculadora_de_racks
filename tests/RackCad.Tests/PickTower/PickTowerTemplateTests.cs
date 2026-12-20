@@ -14,7 +14,7 @@ using Xunit;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-79 (Lote 8, ADR-0078): a tower takes ONE cabecera template of the drawing (I-76), with the rules of the Dinámico and the Push Back: its
+    /// I-79 (Lote 8, ADR-0079): a tower takes ONE cabecera template of the drawing (I-76), with the rules of the Dinámico and the Push Back: its
     /// headers are made with it, those over a tunnel at the height that is left for them; one of fixed height is the height of the tower; one
     /// that does not serve is refused with its reason; and the page «Plantillas» sees it, updates it and replaces it.
     /// </summary>

@@ -58,10 +58,10 @@ namespace RackCad.UI.VentanaRackCad
 
     /// <summary>
     /// I-79 (Lote 1; Lote 7, ADR-0076, front by front): «Nuevo › Torre de picking», the page of the window that describes a picking tower. This
-    /// part is its head, what it asks AutoCAD and what it answers. Lote 8 (D-71, ADR-0078): the head is the one of the editors of the other
+    /// part is its head, what it asks AutoCAD and what it answers. Lote 8 (D-71, ADR-0079): the head is the one of the editors of the other
     /// systems: the name, the state, «Actualizar» (RACKTORREAPLICAR), «Insertar en el dibujo…» or, for a tower of the drawing, «Insertar vista…»
     /// (RACKTORREINSERTAR, with the panel of the views), «Descartar», «Copiar como nueva» and «Cerrar el editor»; a tower just inserted stays opened.
-    /// The other parts are the tower itself (<c>.Tower.cs</c>), its variables and template (<c>.Links.cs</c>) and, since Lote 9 (ADR-0080), its safety
+    /// The other parts are the tower itself (<c>.Tower.cs</c>), its variables and template (<c>.Links.cs</c>) and, since Lote 9 (ADR-0081), its safety
     /// (<c>.Safety.cs</c>) and the tabs «Partidas del BOM» and «Propiedades» (<c>.Items.cs</c>). The page keeps nothing.
     /// </summary>
     public sealed partial class PickTowerPageViewModel : ObservableObject

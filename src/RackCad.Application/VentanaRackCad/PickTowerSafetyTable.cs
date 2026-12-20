@@ -9,7 +9,7 @@ using RackCad.Domain.Systems.Selective;
 namespace RackCad.Application.VentanaRackCad
 {
     /// <summary>
-    /// The rows of the editable «Seguridad por poste» of a picking tower (I-79, Lote 9, ADR-0080), one per line of posts that exists, and what each
+    /// The rows of the editable «Seguridad por poste» of a picking tower (I-79, Lote 9, ADR-0081), one per line of posts that exists, and what each
     /// family puts at each side: both count the very pieces the views draw and the BOM counts (<c>PickTowerPlans.Safety</c>) and the guides of the beds.
     /// </summary>
     public sealed record PickTowerSafetyTable(IReadOnlyList<RackCadSafetyRow> Rows, IReadOnlyList<string> Lines)

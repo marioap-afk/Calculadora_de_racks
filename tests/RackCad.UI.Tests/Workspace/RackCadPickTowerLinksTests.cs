@@ -22,7 +22,7 @@ using static RackCad.UI.Tests.SelectiveWindowFixtures;
 namespace RackCad.UI.Tests
 {
     /// <summary>
-    /// I-79 Lote 8 (ADR-0078): the page «Torre de picking» takes the variables and the templates of the drawing, with the boundaries of the other
+    /// I-79 Lote 8 (ADR-0079): the page «Torre de picking» takes the variables and the templates of the drawing, with the boundaries of the other
     /// editors: a new tower asks for them, one of the drawing opens with the values they give now, «Volver a abrir» takes new ones, the template
     /// of cabecera gives the type and, when it has one, the height; «Actualizar todo» writes the tower with the rest.
     /// </summary>

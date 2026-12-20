@@ -102,7 +102,7 @@ namespace RackCad.Application.BomItems
                     new(Separadores, "Separadores", "separadores, como en el BOM"),
                     new(Tensores, "Tensores", "tensores, como en el BOM"),
                 },
-                // I-79 (Lote 9, ADR-0080): a picking tower.
+                // I-79 (Lote 9, ADR-0081): a picking tower.
                 [RackEmbedDocument.KindPickTower] = new RackItemMetric[]
                 {
                     new(RackMetricIds.Frentes, "Frentes", "frentes de la torre, también los pasillos y los que están en blanco"),

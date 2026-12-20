@@ -14,7 +14,7 @@ namespace RackCad.UI.VentanaRackCad
     }
 
     /// <summary>
-    /// I-79 (Lote 9, ADR-0080): the table «Seguridad por poste» and the inspector of a picking tower are the ones of a Dinámico, whose exit is side
+    /// I-79 (Lote 9, ADR-0081): the table «Seguridad por poste» and the inspector of a picking tower are the ones of a Dinámico, whose exit is side
     /// A and whose entrance is side B; this part has what differs: the words, and the rules of <see cref="PickTowerSafetyRules"/> (its ends are
     /// also beside a blank front, each face has its own lateral guard, and nothing stands on the floor over a tunnel across).
     /// </summary>

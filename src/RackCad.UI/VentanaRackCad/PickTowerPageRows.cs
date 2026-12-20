@@ -11,7 +11,7 @@ namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
     /// I-79 (Lote 7): one number of the page «Torre de picking»: its name, the text of its box, what is wrong with it and, for a measure, its
-    /// unit («in») and its meters. A text that is not a number changes nothing in the tower: the page says it and waits. Lote 8 (ADR-0078): once the
+    /// unit («in») and its meters. A text that is not a number changes nothing in the tower: the page says it and waits. Lote 8 (ADR-0079): once the
     /// variables of the drawing are read, its box is the one of a linkable field (<see cref="Linked"/>), as in the other editors.
     /// </summary>
     public sealed class PickTowerField : ObservableObject

@@ -11,7 +11,7 @@ using RackCad.Domain.Systems.Selective;
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// I-79 (Lote 9, ADR-0080): «Extremos y seguridad» of the page «Torre de picking», as in the other editors: the table by post and the inspector of
+    /// I-79 (Lote 9, ADR-0081): «Extremos y seguridad» of the page «Torre de picking», as in the other editors: the table by post and the inspector of
     /// each family are the shared <see cref="RackCadSafetyPanelViewModel"/>, with «Lado A / Lado B»; the guide of the entrance goes by front and level,
     /// chosen in «Matriz». The table counts the pieces of the plans the previews draw, and is made only while its tab is seen.
     /// </summary>

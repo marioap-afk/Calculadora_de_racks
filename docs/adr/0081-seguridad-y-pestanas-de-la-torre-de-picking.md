@@ -1,4 +1,4 @@
-# ADR-0080: La torre de picking lleva elementos de seguridad, y su página tiene las pestañas de los demás editores
+# ADR-0081: La torre de picking lleva elementos de seguridad, y su página tiene las pestañas de los demás editores
 
 - **Estado:** aceptado por delegación (decisión 14 de las «Quince decisiones»; los dos puntos los pidió el Owner el 2026-12-18, citado en las
   [decisiones de I-79](../automation/decisions/I-79.md) §13). El Owner puede corregirlo.
@@ -8,7 +8,7 @@
 
 ## Contexto
 
-Con el Lote 8 ([ADR-0078](0078-la-torre-de-picking-se-edita-como-los-demas-racks.md)) la torre ya tenía los botones, las variables y las plantillas de
+Con el Lote 8 ([ADR-0079](0079-la-torre-de-picking-se-edita-como-los-demas-racks.md)) la torre ya tenía los botones, las variables y las plantillas de
 los demás editores, pero toda su página era una sola columna. El Owner pidió separarla en pestañas, como los demás, y agregar los elementos de
 seguridad: botas, protectores laterales, desviadores, defensas y guías de entrada.
 
@@ -59,6 +59,6 @@ qué de eso le sirve tal cual a una torre, que tiene **dos caras de carga**, tú
 
 ## Referencias
 
-- [ADR-0078](0078-la-torre-de-picking-se-edita-como-los-demas-racks.md), [ADR-0076](0076-la-torre-de-picking-por-frente.md),
+- [ADR-0079](0079-la-torre-de-picking-se-edita-como-los-demas-racks.md), [ADR-0076](0076-la-torre-de-picking-por-frente.md),
   [ADR-0063](0063-partidas-calculadas-del-bom.md), ADR-0039 (propiedades personalizadas).
 - [Contrato del Lote 9](../initiatives/I-79-L09-seguridad-y-pestanas-de-la-torre.md).

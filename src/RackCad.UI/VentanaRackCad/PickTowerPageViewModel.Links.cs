@@ -14,7 +14,7 @@ using RackCad.Domain.Systems.PickTower;
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// I-79 (Lote 8, ADR-0078): what the project variables and the templates of the drawing give the tower of the page. Every number of the page but
+    /// I-79 (Lote 8, ADR-0079): what the project variables and the templates of the drawing give the tower of the page. Every number of the page but
     /// the ones of «Avanzado» and of the tunnels across takes a variable or a formula, as in the other editors (<see cref="DraftLinkFields"/>): in its
     /// own box; the type of the headers has «Variable…» in its list, and the two yes/no, their button. «Plantilla de cabecera» offers the templates of
     /// the drawing (I-76), one for every header of the tower.

@@ -22,7 +22,7 @@ using static RackCad.UI.Tests.SelectiveWindowFixtures;
 namespace RackCad.UI.Tests
 {
     /// <summary>
-    /// I-79 Lote 9 (ADR-0080): the page «Torre de picking» has the tabs of the other editors: Rack, Matriz, Extremos y seguridad, Avanzado, Partidas
+    /// I-79 Lote 9 (ADR-0081): the page «Torre de picking» has the tabs of the other editors: Rack, Matriz, Extremos y seguridad, Avanzado, Partidas
     /// del BOM and Propiedades. «Extremos y seguridad» is the shared table by post and its inspector, with the guide of the entrance by cell; the
     /// items of the BOM and the properties go with the insertion, with «Actualizar» and with «Actualizar todo».
     /// </summary>

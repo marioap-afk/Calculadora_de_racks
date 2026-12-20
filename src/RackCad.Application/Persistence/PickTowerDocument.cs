@@ -99,7 +99,7 @@ namespace RackCad.Application.Persistence
         public Dictionary<string, SelectivePropertyValueDocument> PropertyValues { get; set; }
 
         /// <summary>
-        /// Lote 9 (ADR-0080): the safety elements, in the shape every rack writes them. Written only when there is one: a tower saved before has
+        /// Lote 9 (ADR-0081): the safety elements, in the shape every rack writes them. Written only when there is one: a tower saved before has
         /// none, and opens and draws as it was.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

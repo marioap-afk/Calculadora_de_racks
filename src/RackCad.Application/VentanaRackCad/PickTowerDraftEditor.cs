@@ -11,7 +11,7 @@ using RackCad.Domain.Systems.PickTower;
 namespace RackCad.Application.VentanaRackCad
 {
     /// <summary>
-    /// I-79 (Lote 8, ADR-0078): the draft of the tower of the page «Torre de picking», with its fields governed by variables
+    /// I-79 (Lote 8, ADR-0079): the draft of the tower of the page «Torre de picking», with its fields governed by variables
     /// (<see cref="LinkedDraftEditor"/>). A tower is never changed in place: every change gives another one (<see cref="PickTowerEditing"/>), its
     /// height follows its levels (<see cref="PickTowerHeights"/>) and its links go with it. A tower with something wrong is a valid draft, the
     /// page says what (<see cref="PickTowerRules"/>); what is refused is a change that would leave a linked field with another number.

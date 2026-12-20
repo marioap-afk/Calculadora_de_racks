@@ -12,7 +12,7 @@ using RackCad.Plugin.Systems.Shared;
 
 namespace RackCad.Plugin
 {
-    /// <summary>The picking towers of a plan of variables (I-79 Lote 8, ADR-0078), in a file of their own.</summary>
+    /// <summary>The picking towers of a plan of variables (I-79 Lote 8, ADR-0079), in a file of their own.</summary>
     internal static partial class ProjectVariableMutationExecutor
     {
         /// <summary>

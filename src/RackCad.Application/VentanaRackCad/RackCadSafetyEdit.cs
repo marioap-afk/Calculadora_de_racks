@@ -17,7 +17,7 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>T5 pb (PB-S03, SG-09): Push Back adopts the table and the inspector, with its own authority (<see cref="PushBackSafetyEdit"/>).</summary>
         PushBack,
 
-        /// <summary>I-79 (Lote 9, ADR-0080): a picking tower: the families of a Dinámico, whose two ends are its two faces (<see cref="Systems.PickTower.PickTowerSafetyRules"/>).</summary>
+        /// <summary>I-79 (Lote 9, ADR-0081): a picking tower: the families of a Dinámico, whose two ends are its two faces (<see cref="Systems.PickTower.PickTowerSafetyRules"/>).</summary>
         PickTower,
     }
 
