@@ -35,11 +35,16 @@ jobs:
   tests:
     name: Tests (Domain + Application)
     runs-on: ubuntu-latest
-    # Fusible contra cuelgues (I-45 G2), no un SLA. El maximo observado de este job es ~2.5 min, asi
-    # que 20 deja ~8x de holgura: absorbe la variacion del runner sin volver roja una corrida lenta
-    # legitima, y corta un hang real. Es la red EXTERIOR: --blame-hang (5 min) dispara antes y deja
-    # diagnostico; este timeout solo actua si el propio blame se queda encallado.
-    timeout-minutes: 20
+    # Fusible contra cuelgues (I-45 G2), no un SLA. Es la red EXTERIOR: --blame-hang (5 min sin actividad)
+    # dispara antes y deja diagnostico; este timeout solo actua si el propio blame se queda encallado.
+    #
+    # Se mide sobre el camino MAS LENTO, que es el de cobertura: sus contadores cuestan mas del doble de
+    # tiempo de prueba, y el mismo commit varia hasta ~1.7x segun el runner. Con 20 min tres corridas
+    # del 2026-12-18 y 19 se cortaron y pasaron al repetirlas, sin cambiar nada. Medido el 2026-12-19 tras
+    # repartir los recorridos de PushBackLinkedPropertyTests: ~5 min sin cobertura y 10.7, 11.1 y 15.0 con
+    # ella, asi que 40 deja ~2.7x sobre el peor caso. Si una corrida con cobertura pasa de ~20 min, lo que
+    # toca es mirar en el TRX que clase crecio, no volver a subir esto.
+    timeout-minutes: 40
     steps:
       # I-45 G6-C1. Decide UNA vez la cadencia de cobertura de ADR-0033 §9 y la deja escrita en el log,
       # que es lo que la vuelve auditable. Se calcula en shell y no en una expresion porque el SHA
