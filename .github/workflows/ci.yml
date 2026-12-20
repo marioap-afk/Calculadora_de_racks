@@ -35,11 +35,16 @@ jobs:
   tests:
     name: Tests (Domain + Application)
     runs-on: ubuntu-latest
-    # Fusible contra cuelgues (I-45 G2), no un SLA. El maximo observado de este job es ~2.5 min, asi
-    # que 20 deja ~8x de holgura: absorbe la variacion del runner sin volver roja una corrida lenta
-    # legitima, y corta un hang real. Es la red EXTERIOR: --blame-hang (5 min) dispara antes y deja
-    # diagnostico; este timeout solo actua si el propio blame se queda encallado.
-    timeout-minutes: 20
+    # Fusible contra cuelgues (I-45 G2), no un SLA. Es la red EXTERIOR: --blame-hang (5 min sin actividad)
+    # dispara antes y deja diagnostico; este timeout solo actua si el propio blame se queda encallado.
+    #
+    # Se mide sobre el camino MAS LENTO, que es el de cobertura, y la misma suite varia casi 2x segun el
+    # runner. Con 20 min tres corridas del 2026-12-18 y 19 se cortaron y pasaron al repetirlas, sin cambiar
+    # nada. Medido el 2026-12-19 tras repartir los recorridos de PushBackLinkedPropertyTests: de 5 a 7 min
+    # sin cobertura; con ella, de 8 a 13 con SingleHit y hasta 18 sin el. 40 deja ~2.2x sobre ese peor caso.
+    # Si las corridas con cobertura pasan de ~25 min, lo que toca es mirar en el TRX que clase crecio, no
+    # volver a subir esto.
+    timeout-minutes: 40
     steps:
       # I-45 G6-C1. Decide UNA vez la cadencia de cobertura de ADR-0033 §9 y la deja escrita en el log,
       # que es lo que la vuelve auditable. Se calcula en shell y no en una expresion porque el SHA
@@ -128,6 +133,10 @@ jobs:
       # la suite sigue siendo completa en todos los caminos. Se mantiene UN solo comando en vez de dos
       # pasos alternativos para que las banderas de diagnostico no puedan divergir entre ellos. El
       # idioma `cond && 'x' || ''` es seguro aqui porque el operando verdadero nunca es vacio.
+      #
+      # SingleHit: cada punto del codigo se anota una vez, no cada vez que se ejecuta. Las lineas y ramas
+      # cubiertas son las mismas (comparado el 2026-12-19 contra la corrida 50553926871, sin una distinta);
+      # `hits` solo dice si se ejecuto y deja de ser un conteo. Evita que los hilos se disputen los contadores.
       - name: dotnet test Core (TRX + blame-hang; Cobertura solo en Candidato y trunk)
         run: >
           dotnet test tests/RackCad.Tests/RackCad.Tests.csproj -c Debug -v:minimal
@@ -135,7 +144,7 @@ jobs:
           --logger "trx;LogFileName=core.trx"
           --results-directory artifacts/TestResults
           --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type mini
-          ${{ steps.cadence.outputs.collect == 'true' && '-- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura' || '' }}
+          ${{ steps.cadence.outputs.collect == 'true' && '-- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.SingleHit=true' || '' }}
       - name: Normalize coverage path
         if: steps.cadence.outputs.collect == 'true'
         shell: pwsh
@@ -326,8 +335,10 @@ jobs:
 
   build-plugin:
     name: Build Plugin without AutoCAD
+    # No espera a `tests`: compilar no depende de que las pruebas pasen, y esperarlas alargaba casi todas las
+    # corridas. La compuerta no cambia, porque exige los cuatro trabajos en verde. Si espera a `build-ui`, que
+    # dura un minuto y descarta antes un cambio que no compila.
     needs:
-      - tests
       - build-ui
     runs-on: windows-latest
     timeout-minutes: 30
