@@ -85,7 +85,9 @@ namespace RackCad.Application.Systems.Mezzanine
                     // The load levels with everything else of the rack, and then the floors, of which only the largueros are left to count.
                     if (rack.Lines[line].Kind == MezzanineLineKind.Rack)
                     {
-                        foreach (var component in SelectiveBomBuilder.Build(assembly.SystemOf(line, first, last, MezzanineParts.Loads), assembly.Catalog).Components)
+                        var loads = SelectiveBomBuilder.Build(assembly.SystemOf(line, first, last, MezzanineParts.Loads), assembly.Catalog).Components;
+                        SayUntied(assembly, line, first, last, loads);
+                        foreach (var component in loads)
                             yield return new MezzanineBomEntry(component.Category == BomBuilder.Cabecera ? MezzanineBomGroup.Frames : MezzanineBomGroup.LoadBeams, component);
                         foreach (var surface in Surfaces(assembly, line, first, last)) yield return new MezzanineBomEntry(MezzanineBomGroup.LoadBeams, surface);
                     }
@@ -106,6 +108,24 @@ namespace RackCad.Application.Systems.Mezzanine
             foreach (var separator in RailSeparators(assembly)) yield return new MezzanineBomEntry(MezzanineBomGroup.EndsAndAccesses, separator);
             foreach (var access in Accesses(assembly)) yield return new MezzanineBomEntry(MezzanineBomGroup.EndsAndAccesses, access);
         }
+
+        // A cabecera that rises with nothing between its posts over the last floor, as beside a stair, has other pieces than the ones tied there: it says so, or two rows
+        // of the BOM would read the same.
+        private static void SayUntied(MezzanineAssembly assembly, int line, int first, int last, IReadOnlyList<BomComponent> components)
+        {
+            var rack = assembly.Rack;
+            for (var post = first; post <= last + 1; post++)
+            {
+                var (front, back) = (MezzanineRules.HasRailing(rack, line, post, MezzanineFace.Up), MezzanineRules.HasRailing(rack, line, post, MezzanineFace.Down));
+                if ((!front && !back) || MezzanineRails.BraceOf(rack, line, post, front, back) != MezzanineBrace.None) continue;
+                var pieces = PiecesOf(BomBuilder.Build(assembly.CabeceraAt(line, post), assembly.Catalog, front ? rack.Railing.Rise : 0.0, back ? rack.Railing.Rise : 0.0).Lines);
+                var untied = front && back ? ", sin celosía" : ", sin diagonal";
+                foreach (var component in components)
+                    if (component.Category == BomBuilder.Cabecera && !component.Description.EndsWith(untied, StringComparison.Ordinal) && PiecesOf(component.Pieces) == pieces) component.Description += untied;
+            }
+        }
+
+        private static string PiecesOf(IEnumerable<BomLine> pieces) => string.Join("|", pieces.Select(piece => piece.Category + "~" + piece.ProfileId + "~" + MezzanineNumbers.Plain(piece.Length) + "~" + piece.Quantity).OrderBy(text => text, StringComparer.Ordinal));
 
         // The post of a line of posts with its plate and its reinforcement: the front half of its cabecera, with no celosía.
         private static BomComponent PostOf(MezzanineAssembly assembly, int line, int post)
@@ -189,8 +209,9 @@ namespace RackCad.Application.Systems.Mezzanine
                         if (one.Support == MezzanineAisleSupport.Joists && MezzanineRules.JoistsIn(one.Joists, PitchOf(assembly, cell)) is > 0 and var joists) yield return Joist(one.Width, joists);
                     }
 
-                    var beams = MezzanineRules.AisleBeamPosts(rack, aisle, floor).Count;
-                    if (beams > 0) yield return Piece(Floor, AisleBeamId, "Viga IPR 6×4 de poste a poste", one.Width, beams);
+                    var (at, y) = (aisle, assembly.FloorY(floor));
+                    foreach (var beams in MezzanineRules.AisleBeamPosts(rack, aisle, floor).GroupBy(post => Math.Round(assembly.LineYs[at] - assembly.FaceAt(at, post, y), 2)))
+                        yield return Piece(Floor, AisleBeamId, "Viga IPR 6×4 de poste a poste", beams.Key, beams.Count());
                 }
 
                 var meters = (int)Math.Round(area * SquareInchInMeters, MidpointRounding.AwayFromZero);

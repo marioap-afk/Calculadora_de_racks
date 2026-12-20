@@ -437,6 +437,21 @@ namespace RackCad.UI.Tests
                 new MezzanineRailLevel(0, MezzanineRailBeams.Bracing, 3, 48, 36), new MezzanineRailLevel(0, MezzanineRailBeams.None, 3, 48, 48), new MezzanineRailLevel(4, MezzanineRailBeams.Railing, 2, 60, 48), new MezzanineRailLevel(3, MezzanineRailBeams.Railing, 3, 60, 48),
             }, page.Rack.Railing.Levels);
 
+            // What the marks of over the table take away has nothing to write, and the ground has none with no line of posts.
+            bool[] On() => new[] { "Separadores del barandal, Piso 3", "Cuántos largueros de barandal, Piso 3", "Altura del barandal, Piso 3" }.Select(name => Box(page, name).IsEnabled).Append(List(page, "Largueros del barandal, Piso 3").IsEnabled).ToArray();
+            Assert.Equal(new[] { true, true, true, true }, On());
+            page.Change(rack => rack with { Railing = rack.Railing with { LongFaces = false } });
+            Assert.Equal(new[] { true, false, true, false }, On());
+            Assert.StartsWith("separadores a 6.1", Row("Piso 3"));
+            Assert.DoesNotContain("largueros", Row("Piso 3"));
+            page.Change(rack => rack with { Railing = rack.Railing with { Ends = false } });
+            Assert.Equal(new[] { false, false, false, false }, On());
+            Assert.Equal("nada", Row("Piso 3"));
+            Assert.Equal((true, 3), (Box(page, "Claro entre largueros, planta baja").IsEnabled, Row("Planta baja").Split(',').Length)); // those brace: no mark takes them away
+            page.Change(rack => MezzanineEditing.RemoveLine(rack, 0));
+            Assert.Equal((false, false, "no hay líneas de postes"), (Box(page, "Claro entre largueros, planta baja").IsEnabled, List(page, "Largueros del barandal, planta baja").IsEnabled, Row("Planta baja")));
+            for (var undo = 0; undo < 3; undo++) page.Undo();
+
             // With posts only there is nothing to say of the rails; what there is at the ends of the aisles is still there.
             Choose(List(page, "Tipo de barandal"), "Solo los postes");
             Assert.Equal(MezzanineRailingKind.Posts, page.Rack.Railing.Kind);
@@ -476,6 +491,9 @@ namespace RackCad.UI.Tests
             // An IPR beam carries no cargadores.
             Choose(List(page, "Apoyo del piso, Pasillo entre A y B"), "Viga IPR en cada poste");
             Assert.Equal((string.Empty, false), (Left("Pasillo entre A y B"), List(page, "Cargadores, Pasillo entre A y B").IsEnabled));
+            Assert.True(List(page, "Cargadores, todos los pasillos").IsEnabled);
+            page.Change(rack => rack with { Aisles = rack.Aisles.Select(aisle => aisle with { Support = MezzanineAisleSupport.Beam }).ToArray() });
+            Assert.Equal((string.Empty, false, true), (Left("Todos los pasillos"), List(page, "Cargadores, todos los pasillos").IsEnabled, List(page, "Cargadores, dentro de los racks").IsEnabled));
         }
 
         [Fact]

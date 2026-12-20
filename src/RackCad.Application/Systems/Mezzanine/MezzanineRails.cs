@@ -257,7 +257,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>
         /// The holes of the largueros over a floor or over the ground, from the lowest up. The ones that brace are evenly spread up to the next floor or, over the last
-        /// one, up to the end of the posts that rise: the fewest that leave no more than their clear from one to the next.
+        /// one, up to the end of the shortest post that carries them: the fewest that leave no more than their clear from one to the next.
         /// </summary>
         public static IReadOnlyList<double> BeamYs(MezzanineRack rack, MezzanineGrid grid, int floor)
         {
@@ -265,12 +265,22 @@ namespace RackCad.Application.Systems.Mezzanine
             if (level.BeamsBy == MezzanineRailBeams.None) return Array.Empty<double>();
             if (level.BeamsBy == MezzanineRailBeams.Railing) return Levels(level.Beams, WalkedAt(rack, grid, floor), level.Top, grid.Base, grid.Pitch, BeamBelow, BeamEdge(rack, grid));
             var low = floor == Ground ? 0.0 : MezzanineRules.FloorY(rack, grid, floor);
-            var high = floor < rack.FloorCount - 1 ? MezzanineRules.FloorY(rack, grid, floor + 1) : MezzanineRules.AutomaticHeight(rack, grid) + rack.Railing.Rise;
+            var high = floor < rack.FloorCount - 1 ? MezzanineRules.FloorY(rack, grid, floor + 1) : EndOfPosts(rack, grid);
             for (var count = (int)Math.Clamp(Math.Ceiling((high - low) / level.Clear - 1e-9) - 1, 0, MaxRails + 1); ; count++)
             {
                 var ys = Enumerable.Range(1, count).Select(rail => Closest(low + (high - low) * rail / (count + 1), grid.Base, grid.Pitch)).ToList();
                 if (count > MaxRails || ys.Append(high).Zip(ys.Prepend(low), (next, one) => next - one).All(apart => apart <= level.Clear + 1e-6)) return ys;
             }
+        }
+
+        // Where the shortest of the posts that carry largueros over the last floor ends: they are at the same heights in all of them.
+        private static double EndOfPosts(MezzanineRack rack, MezzanineGrid grid)
+        {
+            var (automatic, top) = (MezzanineRules.AutomaticHeight(rack, grid), rack.FloorCount - 1);
+            return rack.Railing.Rise + (from line in Enumerable.Range(0, rack.Lines.Count)
+                                        from post in Enumerable.Range(0, rack.CellCount + 1)
+                                        where MezzanineRules.HasPost(rack, line, post) && MezzanineRules.FacesOf(rack.Lines[line].Kind).Any(face => HoldsAlong(rack, line, post, top, face))
+                                        select MezzanineRules.HeightOf(MezzanineRules.FrameAt(rack, line, post), automatic)).DefaultIfEmpty(automatic).Min();
         }
 
         /// <summary>How far over a floor the upper edge of each rail is, from the lowest up: the separators, and the largueros.</summary>
@@ -314,7 +324,8 @@ namespace RackCad.Application.Systems.Mezzanine
                     yield return "Barandal " + NameOf(same.ToList()) + ": " + same.Key;
                 foreach (var floor in floors.Except(crowded).Where(floor => floor < top))
                     if (ys(floor).LastOrDefault() + reach > MezzanineRules.FloorY(rack, grid, floor + 1) - BeamBelow)
-                        yield return "Barandal " + NameOf(new[] { floor }) + ": los " + name + " llegan hasta el larguero del Piso " + (floor + 2) + ". Baja su altura.";
+                        yield return "Barandal " + NameOf(new[] { floor }) + ": " + (IsBracing(LevelAt(rack, floor), name) ? AskedOf(LevelAt(rack, floor), name)
+                            : "los " + name + " llegan hasta el larguero del Piso " + (floor + 2) + ". Baja su altura.");
             }
 
             // Over the last floor the rails hang from what the posts rise.
@@ -337,7 +348,9 @@ namespace RackCad.Application.Systems.Mezzanine
         private static bool IsCrowded(IReadOnlyList<double> ys, double walked, double height, double reach) =>
             ys.Count > MaxRails || (ys.Count > 0 && ys[0] - (height - reach) < walked - 1e-6) || ys.Zip(ys.Skip(1), (one, next) => next - one).Any(apart => apart < height - 1e-6);
 
-        private static string AskedOf(MezzanineRailLevel level, string name) => name == "largueros" && level.BeamsBy == MezzanineRailBeams.Bracing
+        private static bool IsBracing(MezzanineRailLevel level, string name) => name == "largueros" && level.BeamsBy == MezzanineRailBeams.Bracing;
+
+        private static string AskedOf(MezzanineRailLevel level, string name) => IsBracing(level, name)
             ? "los largueros no caben con un claro de " + MezzanineNumbers.Plain(level.Clear) + " in. Súbelo."
             : "no caben " + (name == "largueros" ? level.Beams : level.Separators) + " " + name + " hasta " + MezzanineNumbers.Plain(level.Top) + " in del piso. Pon menos o súbelo.";
 

@@ -275,7 +275,12 @@ namespace RackCad.Application.Systems.Mezzanine
                 var hasSeparators = !MezzanineRules.IsEdge(rack, aisle) && IsBetweenCuts(rack, aisle, cell);
                 text.Append('|').Append(hasSeparators && MezzanineRules.SeparatedPosts(rack, aisle).Contains(cell) ? 's' : '-');
                 for (var floor = 0; floor < rack.FloorCount; floor++)
-                    text.Append(MezzanineRules.HasFloor(rack, aisle, cell, floor) ? 'p' : '-').Append(hasSeparators && MezzanineRails.AislePosts(rack, aisle, floor).Any(post => post == cell || post == cell + 1) ? 'b' : '-');
+                {
+                    var posts = hasSeparators ? CutPosts(rack, aisle, floor, cell) : Array.Empty<int>();
+                    text.Append(MezzanineRules.HasFloor(rack, aisle, cell, floor) ? 'p' : '-').Append(posts.Count > 0 ? 'b' : '-');
+                    if (posts.Count > 0 && rack.Lines[aisle - 1].Kind == MezzanineLineKind.Posts) // they start where the reinforcement of each post says
+                        text.Append(string.Join(",", posts.Select(post => MezzanineRules.SingleReinforcementAt(rack, aisle - 1, post, double.PositiveInfinity)).Distinct().OrderBy(height => height).Select(MezzanineNumbers.Plain)));
+                }
             }
 
             return text.ToString();
@@ -469,7 +474,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
                 foreach (var post in MezzanineRules.AisleBeamPosts(rack, aisle, floor))
                 {
-                    sheet.Area(MezzanineShapeKind.AisleBeam, assembly.PostXs[post] - AisleBeamWidth / 2, bottom, assembly.PostXs[post] + AisleBeamWidth / 2, top);
+                    sheet.Area(MezzanineShapeKind.AisleBeam, assembly.PostXs[post] - AisleBeamWidth / 2, bottom, assembly.PostXs[post] + AisleBeamWidth / 2, -assembly.FaceAt(aisle, post, assembly.FloorY(floor)));
                 }
             }
         }
@@ -493,6 +498,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 foreach (var post in floor == MezzanineRails.Ground ? Array.Empty<int>() : MezzanineRails.AislePosts(rack, aisle, floor))
                     AddPlanSeparators(sheet, assembly, aisle, post, rack.Railing.Separator, assembly.RailSeparatorYs(floor));
 
+            if (assembly.RailBeamYs(floor).Count == 0) return; // a clear so wide that none is needed
             foreach (var (line, cell, face) in MezzanineRails.AlongAt(rack, floor))
             {
                 var y = face == MezzanineFace.Up ? -assembly.LineYs[line] + 1 : -BackOf(assembly, line) - 1;
@@ -663,7 +669,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 {
                     var (x1, x2) = (BackOf(assembly, aisle - 1), assembly.LineYs[aisle]);
                     Deck(MezzanineShapeKind.Floor, x1, x2);
-                    if (rack.Aisles[aisle].Support == MezzanineAisleSupport.Beam) sheet.Area(MezzanineShapeKind.AisleBeam, x1, top - AisleBeamHeight, x2, top);
+                    if (rack.Aisles[aisle].Support == MezzanineAisleSupport.Beam) sheet.Area(MezzanineShapeKind.AisleBeam, assembly.FaceAt(aisle, cell, assembly.FloorY(floor)), top - AisleBeamHeight, x2, top);
                     else if (HasJoists(rack.Aisles[aisle].Joists)) sheet.Area(MezzanineShapeKind.Joist, x1, top - JoistHeight, x2, top);
                 }
             }
@@ -681,16 +687,19 @@ namespace RackCad.Application.Systems.Mezzanine
             {
                 if (!IsBetweenCuts(rack, aisle, cell)) continue;
                 if (MezzanineRules.SeparatedPosts(rack, aisle).Contains(cell))
-                    AddCutSeparators(sheet, assembly, MezzanineSeparator.Formed, aisle, cell, assembly.SeparatorLevels(aisle, cell));
+                    AddCutSeparators(sheet, assembly, MezzanineSeparator.Formed, aisle, new[] { cell }, assembly.SeparatorLevels(aisle, cell));
 
                 // The railing of the ends of the aisles at either side of the cell.
                 for (var floor = 0; floor < rack.FloorCount; floor++)
-                    if (MezzanineRails.AislePosts(rack, aisle, floor).Any(post => post == cell || post == cell + 1))
-                        AddCutSeparators(sheet, assembly, rack.Railing.Separator, aisle, cell, assembly.RailSeparatorYs(floor));
+                    AddCutSeparators(sheet, assembly, rack.Railing.Separator, aisle, CutPosts(rack, aisle, floor, cell), assembly.RailSeparatorYs(floor));
             }
         }
 
-        private static void AddCutSeparators(Sheet sheet, MezzanineAssembly assembly, MezzanineSeparator separator, int aisle, int post, IReadOnlyList<double> levels)
+        // The posts of a cell, of the two it has, where the end of an aisle has its railing.
+        private static IReadOnlyList<int> CutPosts(MezzanineRack rack, int aisle, int floor, int cell) => MezzanineRails.AislePosts(rack, aisle, floor).Where(post => post == cell || post == cell + 1).ToList();
+
+        // The ones of two posts are one behind the other, so they are drawn once unless they start at another place.
+        private static void AddCutSeparators(Sheet sheet, MezzanineAssembly assembly, MezzanineSeparator separator, int aisle, IReadOnlyList<int> posts, IReadOnlyList<double> levels)
         {
             const string view = DynamicRackDefaults.SeparatorView;
             var catalog = assembly.Catalog;
@@ -699,11 +708,9 @@ namespace RackCad.Application.Systems.Mezzanine
             if (string.IsNullOrWhiteSpace(block)) return;
             var mate = CatalogLookup.Local(catalog, id, DynamicRackDefaults.SeparatorMatePoint, view);
             foreach (var y in levels)
-            {
-                var (start, length) = assembly.SeparatorAcross(separator, aisle, post, y);
-                sheet.Piece(separator == MezzanineSeparator.Structural ? Structural(id, block, view, new Point2D(start, y), length)
-                    : SelectiveSeparadorPlacement.Separador(block, view, new Point2D(start, y), mate, length));
-            }
+                foreach (var (start, length) in posts.Select(post => assembly.SeparatorAcross(separator, aisle, post, y)).Distinct())
+                    sheet.Piece(separator == MezzanineSeparator.Structural ? Structural(id, block, view, new Point2D(start, y), length)
+                        : SelectiveSeparadorPlacement.Separador(block, view, new Point2D(start, y), mate, length));
         }
 
         // ------------------------------------------------------------------ the front of a line

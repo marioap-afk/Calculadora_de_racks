@@ -149,10 +149,13 @@ namespace RackCad.Application.Systems.Mezzanine
         /// </summary>
         public (double Start, double Length) SeparatorAcross(MezzanineSeparator separator, int aisle, int post, double y)
         {
-            var face = LineYs[aisle - 1] + (Rack.Lines[aisle - 1].Kind == MezzanineLineKind.Rack ? DepthOf(aisle - 1)
-                : MezzanineRules.SingleReinforcementAt(Rack, aisle - 1, post, Height) >= y ? 2 * MezzanineRules.PostDepth : MezzanineRules.PostDepth);
+            var face = FaceAt(aisle, post, y);
             return (face - (separator == MezzanineSeparator.Structural ? 0.0 : SeparatorHole(aisle - 1, post)), LineYs[aisle] - face);
         }
+
+        /// <summary>Where an aisle starts at a post and a height, from the first line: at the back of the line over it, which in a single post is its reinforcement as high as it goes.</summary>
+        public double FaceAt(int aisle, int post, double y) => LineYs[aisle - 1] + (Rack.Lines[aisle - 1].Kind == MezzanineLineKind.Rack ? DepthOf(aisle - 1)
+            : MezzanineRules.SingleReinforcementAt(Rack, aisle - 1, post, Height) >= y ? 2 * MezzanineRules.PostDepth : MezzanineRules.PostDepth);
 
         // How far the hole that takes a separator is from the outer face of its post.
         private double SeparatorHole(int line, int post) =>

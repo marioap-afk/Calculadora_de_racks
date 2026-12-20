@@ -60,8 +60,8 @@ namespace RackCad.Application.Systems.Mezzanine
             return cabecera;
         }
 
-        // A whole panel of celosía, or at least the room its diagonal needs over its horizontals (inches).
-        private const double LeastPanel = 12;
+        // What a diagonal must rise from a post to the other, and what must be between two horizontals, so they are not one over the other (inches).
+        private const double LeastRise = 4;
 
         // What is left over the highest hole that takes the diagonal of a post that does not rise.
         private const double EndOfPost = 1;
@@ -83,6 +83,8 @@ namespace RackCad.Application.Systems.Mezzanine
 
             var highest = cabecera.Horizontals.OrderBy(horizontal => horizontal.Elevation).Last();
             var end = cabecera.Height + rise - RackFrameConfigurationFactory.PostTopRemate;
+            var pitch = cabecera.PasoTroquel > 0.0 ? cabecera.PasoTroquel : 2.0;
+            var least = LeastRise + (cabecera.DiagonalStartOffsetTroqueles + cabecera.DiagonalEndOffsetTroqueles) * pitch; // a panel with its diagonal
             var clear = cabecera.PanelClear > 0.0 ? cabecera.PanelClear : end;
             var like = LikeOf(cabecera);
             var elevations = new List<double> { highest.Elevation };
@@ -96,9 +98,9 @@ namespace RackCad.Application.Systems.Mezzanine
 
             for (var at = 1; at < elevations.Count; at++)
             {
-                if (elevations[at] <= elevations[at - 1]) break;
+                if (elevations[at] - elevations[at - 1] < Math.Max(LeastRise, pitch) - 1e-6) break; // the last one already ends it
                 var (below, upper) = (at == 1 ? highest.Id : IdOf(at - 1), AddHorizontal(cabecera, IdOf(at), elevations[at], highest));
-                AddPanel(cabecera, below, upper, at <= panels && elevations[at] - elevations[at - 1] >= LeastPanel, DiagonalDirection.AutoAlternating, like);
+                AddPanel(cabecera, below, upper, at <= panels && elevations[at] - elevations[at - 1] >= least - 1e-6, DiagonalDirection.AutoAlternating, like);
             }
 
             new BracingPanelMemberBuilder().RefreshPhysicalModel(cabecera);
@@ -122,7 +124,7 @@ namespace RackCad.Application.Systems.Mezzanine
             var (first, last) = (cabecera.DiagonalStartOffsetTroqueles * pitch, cabecera.DiagonalEndOffsetTroqueles * pitch);
             var start = highest.Elevation + Math.Max(0.0, Math.Floor((cabecera.Height - EndOfPost - highest.Elevation) / pitch)) * pitch;
             var end = cabecera.Height + rise - RackFrameConfigurationFactory.PostTopRemate - last;
-            if (end - start < pitch) return null;
+            if (end - start < LeastRise - 1e-6) return null;
             var alone = new RackFrameConfiguration
             {
                 Name = cabecera.Name, Units = cabecera.Units, Height = cabecera.Height, Depth = cabecera.Depth, PostPeralte = cabecera.PostPeralte, PanelClear = cabecera.PanelClear, PasoTroquel = cabecera.PasoTroquel,

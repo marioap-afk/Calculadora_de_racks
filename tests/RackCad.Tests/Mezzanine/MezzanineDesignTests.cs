@@ -147,7 +147,7 @@ namespace RackCad.Tests
         [Fact]
         public void ARequiredFieldMissingIsNeverAMezzanineOfZeros()
         {
-            var optional = new[] { "Name", "SchemaVersion", "ExtensionData", "RailingKind", "RailingRails", "RailingTop" }; // the last two, only of one before 4.0
+            var optional = new[] { "Name", "SchemaVersion", "ExtensionData", "RailingRails", "RailingTop" }; // the last two, only of one before 4.0
             foreach (var property in typeof(MezzanineDocument).GetProperties().Where(property => !optional.Contains(property.Name)))
             {
                 var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();

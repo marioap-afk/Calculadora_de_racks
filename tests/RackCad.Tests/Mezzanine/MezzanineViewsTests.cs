@@ -327,6 +327,34 @@ namespace RackCad.Tests
             Assert.Contains(MezzanineViews.Build(Assembly(rack), Key(MezzanineViewKind.Plan, 0)).Shapes, shape => shape.Kind == MezzanineShapeKind.Access); // the stair leaves from the ground
         }
 
+        // A clear as wide as a floor asks for no larguero, so the plan has none either.
+        [Fact]
+        public void ThePlanHasALineOfRailingOnlyWhereThereAreLargueros()
+        {
+            int Lines(MezzanineRack one, int plan) => MezzanineViews.Build(Assembly(one), Key(MezzanineViewKind.Plan, plan)).Shapes.Count(shape => shape.Kind == MezzanineShapeKind.Railing && Math.Abs(shape.Y1 - shape.Y2) < 0.01);
+            foreach (var floor in new[] { MezzanineRails.Ground, 1 })
+            {
+                Assert.True(Lines(Example(), floor + 1) > 0);
+                Assert.Equal(0, Lines(MezzanineEditing.WithRailLevel(Example(), floor, one => one with { BeamsBy = MezzanineRailBeams.Bracing, Clear = 120 }), floor + 1));
+            }
+        }
+
+        // The beam of an aisle goes from post to post: 3 in more where the single post has no reinforcement.
+        [Fact]
+        public void TheBeamsOfAnAisleReachThePostAndItsReinforcement()
+        {
+            var rack = MezzanineEditing.WithAisle(Example(), 1, aisle => aisle with { Support = MezzanineAisleSupport.Beam });
+            rack = rack with { Posts = new[] { rack.Posts[0], rack.Posts[0] with { Id = "otro", Name = "Otro", WholeReinforcement = false, Reinforcement = 150 } } };
+            rack = MezzanineEditing.WithLine(rack, 0, line => line with { OtherPosts = new[] { 12, 13 }, OtherFrameId = "otro" });
+            var beams = MezzanineBom.Build(rack, MezzanineTestKit.Catalog).Components.Where(one => one.ProfileId == MezzanineBom.AisleBeamId).Select(one => (one.Quantity, one.Length)).OrderBy(one => one.Length).ToArray();
+            Assert.Equal(new[] { (39 - 4, 38.4), (4, 41.4) }, beams); // at the Floors 2 and 3 those two posts are alone
+            double[] Drawn(MezzanineViewKind kind, int number) => MezzanineViews.Build(Assembly(rack), Key(kind, number)).Shapes.Where(shape => shape.Kind == MezzanineShapeKind.AisleBeam)
+                .Select(shape => Math.Round(kind == MezzanineViewKind.Plan ? Math.Abs(shape.Y1 - shape.Y2) : Math.Abs(shape.X1 - shape.X2), 2)).OrderBy(length => length).ToArray();
+            Assert.Equal((13, 0), (Drawn(MezzanineViewKind.Plan, 1).Count(length => length == 38.4), Drawn(MezzanineViewKind.Plan, 1).Count(length => length == 41.4)));
+            Assert.Equal((11, 2), (Drawn(MezzanineViewKind.Plan, 2).Count(length => length == 38.4), Drawn(MezzanineViewKind.Plan, 2).Count(length => length == 41.4)));
+            Assert.Equal(new[] { 38.4, 41.4, 41.4 }, Drawn(MezzanineViewKind.Section, 12));
+        }
+
         [Fact]
         public void TheSideOfALineOfPostsIsOnePost()
         {

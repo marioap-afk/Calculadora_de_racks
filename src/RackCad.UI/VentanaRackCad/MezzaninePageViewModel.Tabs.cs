@@ -335,7 +335,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!isEdge)
                 {
                     cells.Add(MezzanineList.Of("Apoyo del piso, " + name, AisleSupports, () => new[] { _rack.Aisles[at].Support }, support => ChangeAisle(one => one with { Support = support }), IsAisle));
-                    cells.AddRange(Joists(name, () => new[] { _rack.Aisles[at].Joists }, change => ChangeAisle(one => one with { Joists = change(one.Joists) }), () => IsAisle() && _rack.Aisles[at].Support == MezzanineAisleSupport.Joists));
+                    cells.AddRange(Joists(name, () => new[] { _rack.Aisles[at].Joists }, change => ChangeAisle(one => one with { Joists = change(one.Joists) }), () => IsOnJoists(_rack.Aisles[at])));
                 }
 
                 return new MezzanineTableRow(cells.ToArray());
@@ -367,12 +367,14 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             IReadOnlyList<int> Between() => Enumerable.Range(1, _rack.Lines.Count - 1).ToList();
+            IReadOnlyList<int> OnJoists() => Between().Where(at => IsOnJoists(_rack.Aisles[at])).ToList();
+            static bool IsOnJoists(MezzanineAisle aisle) => aisle.Use == MezzanineAisleUse.Aisle && aisle.Support == MezzanineAisleSupport.Joists;
             var joistRows = new List<MezzanineTableRow>
             {
                 new MezzanineTableRow(Joists("dentro de los racks", () => new[] { _rack.InsideJoists }, change => Change(rack => rack with { InsideJoists = change(rack.InsideJoists) }), () => true).Prepend(new MezzanineText("Dentro de los racks")).ToArray()),
             };
             if (_rack.Lines.Count > 1)
-                joistRows.Insert(0, new MezzanineTableRow(Joists("todos los pasillos", () => Between().Select(at => _rack.Aisles[at].Joists).ToList(), change => Change(rack => MezzanineEditing.WithJoists(rack, change)), () => true)
+                joistRows.Insert(0, new MezzanineTableRow(Joists("todos los pasillos", () => (OnJoists().Count > 0 ? OnJoists() : Between()).Select(at => _rack.Aisles[at].Joists).ToList(), change => Change(rack => MezzanineEditing.WithJoists(rack, change)), () => OnJoists().Count > 0)
                     .Prepend(new MezzanineText("Todos los pasillos", isStrong: true)).ToArray()) { StandsOut = true });
             var joistColumns = new[] { ("Cargadores", 108.0), ("Cuántos por frente", 78), ("A no más de (in)", 78), ("Quedan", 168) };
 
@@ -551,8 +553,8 @@ namespace RackCad.UI.VentanaRackCad
             {
                 new MezzanineTitle("Barandal"),
                 new MezzanineNote(hasRails
-                    ? "Separadores de poste a poste en los extremos de los pasillos, y largueros a lo largo de las líneas donde de un lado se camina y del otro no hay nada. Arriba del último piso, entre los dos postes de una cabecera sigue su celosía; si solo sube uno, lo sostiene una diagonal."
-                    : "Solo suben los postes del último piso. Entre los dos de una cabecera sigue su celosía; si solo sube uno, lo sostiene una diagonal."),
+                    ? "Separadores de poste a poste en los extremos de los pasillos, y largueros a lo largo de las líneas donde de un lado se camina y del otro no hay nada. Arriba del último piso, entre los dos postes de una cabecera sigue su celosía; si solo sube uno, lo sostiene una diagonal. Con muy poca subida no caben."
+                    : "Solo suben los postes del último piso. Entre los dos de una cabecera sigue su celosía; si solo sube uno, lo sostiene una diagonal. Con muy poca subida no caben."),
                 new MezzanineFields(fields.ToArray()),
                 new MezzanineFields(
                     new MezzanineCheck("Barandal en los extremos", "En los finales de pasillo y los extremos de las líneas", () => new[] { _rack.Railing.Ends }, isOn => ChangeRailing(one => one with { Ends = isOn })) { Width = 320 },
@@ -563,10 +565,17 @@ namespace RackCad.UI.VentanaRackCad
                 // Each is in the hole of the post closest to its place: what the page says is where it ends up.
                 string EdgesText(int floor)
                 {
+                    if (floor == MezzanineRails.Ground && !Along(floor)) return "no hay líneas de postes";
                     var (separators, beams) = MezzanineRails.EdgesOf(_rack, Grid, floor);
+                    if (!Across(floor)) separators = Array.Empty<double>();
+                    if (!Along(floor)) beams = Array.Empty<double>();
                     string Of(string name, IReadOnlyList<double> edges) => edges.Count == 0 ? null : name + " a " + string.Join(", ", edges.Select(edge => MezzanineNumbers.Plain(Math.Round(edge, 1))));
                     return string.Join("; ", new[] { Of("separadores", separators), Of("largueros", beams) }.Where(text => text != null)) is { Length: > 0 } all ? all : "nada";
                 }
+
+                // Where a level has them: the marks of over the table say it for the floors, and the lines of posts for the ground.
+                bool Across(int floor) => floor != MezzanineRails.Ground && _rack.Railing.Ends;
+                bool Along(int floor) => floor == MezzanineRails.Ground ? _rack.Lines.Any(line => line.Kind == MezzanineLineKind.Posts) : _rack.Railing.LongFaces;
 
                 MezzanineTableRow Level(int floor)
                 {
@@ -577,11 +586,11 @@ namespace RackCad.UI.VentanaRackCad
                     return new MezzanineTableRow(
                         new MezzanineText(name, isStrong: true),
                         isGround ? new MezzanineText("no lleva", isSoft: true)
-                            : MezzanineBox.Number("Separadores del barandal" + of, () => One().Separators, count => ChangeLevel(one => one with { Separators = (int)count }), 0, MezzanineRails.MaxRails, isWhole: true),
-                        MezzanineList.Of("Largueros del barandal" + of, MezzanineCatalog.RailBeams.Select(one => (one, MezzanineCatalog.LabelOf(one))), () => new[] { One().BeamsBy }, by => ChangeLevel(one => one with { BeamsBy = by })),
-                        MezzanineBox.Number("Cuántos largueros de barandal" + of, () => One().Beams, count => ChangeLevel(one => one with { Beams = (int)count }), 1, MezzanineRails.MaxRails, isWhole: true, enabled: () => One().BeamsBy == MezzanineRailBeams.Railing),
-                        MezzanineBox.Number("Altura del barandal" + of, () => One().Top, height => ChangeLevel(one => one with { Top = height }), least: LeastBeam, enabled: () => One().Separators > 0 || One().BeamsBy == MezzanineRailBeams.Railing),
-                        MezzanineBox.Number("Claro entre largueros" + of, () => One().Clear, clear => ChangeLevel(one => one with { Clear = clear }), least: LeastBeam, enabled: () => One().BeamsBy == MezzanineRailBeams.Bracing),
+                            : MezzanineBox.Number("Separadores del barandal" + of, () => One().Separators, count => ChangeLevel(one => one with { Separators = (int)count }), 0, MezzanineRails.MaxRails, isWhole: true, enabled: () => Across(floor)),
+                        MezzanineList.Of("Largueros del barandal" + of, MezzanineCatalog.RailBeams.Select(one => (one, MezzanineCatalog.LabelOf(one))), () => new[] { One().BeamsBy }, by => ChangeLevel(one => one with { BeamsBy = by }), () => Along(floor)),
+                        MezzanineBox.Number("Cuántos largueros de barandal" + of, () => One().Beams, count => ChangeLevel(one => one with { Beams = (int)count }), 1, MezzanineRails.MaxRails, isWhole: true, enabled: () => Along(floor) && One().BeamsBy == MezzanineRailBeams.Railing),
+                        MezzanineBox.Number("Altura del barandal" + of, () => One().Top, height => ChangeLevel(one => one with { Top = height }), least: LeastBeam, enabled: () => (Across(floor) && One().Separators > 0) || (Along(floor) && One().BeamsBy == MezzanineRailBeams.Railing)),
+                        MezzanineBox.Number("Claro entre largueros" + of, () => One().Clear, clear => ChangeLevel(one => one with { Clear = clear }), least: LeastBeam, enabled: () => Along(floor) && One().BeamsBy == MezzanineRailBeams.Bracing),
                         new MezzanineText(() => EdgesText(floor), isSoft: true));
                 }
 

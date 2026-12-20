@@ -177,7 +177,7 @@ namespace RackCad.Application.Persistence
 
         private int Major => SchemaVersionPolicy.MajorOf(SchemaVersion);
 
-        private MezzanineRailing RailingToDomain(MezzanineRailing posts) => RailingKind == null ? posts with { Levels = MezzanineRails.LevelsFor(Floors.Count) } : posts with
+        private MezzanineRailing RailingToDomain(MezzanineRailing posts) => RailingKind == null && Major < 2 ? posts with { Levels = MezzanineRails.LevelsFor(Floors.Count) } : posts with
         {
             Kind = Known(RailingKind, nameof(RailingKind)),
             Levels = Major < 4 ? SameLevels(RailingRails ?? throw Missing(nameof(RailingRails)), RailingTop ?? throw Missing(nameof(RailingTop)))
