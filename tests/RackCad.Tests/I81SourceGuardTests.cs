@@ -15,6 +15,7 @@ namespace RackCad.Tests
         private const string Engine = "src/RackCad.Application/Renaming/";
         private const string Adapter = "src/RackCad.Plugin/Renaming/";
         private const string Executor = Adapter + "RackRenameExecutor.cs";
+        private const string Drawing = Adapter + "RackRenameDrawing.cs";
         private const string Command = "src/RackCad.Plugin/RackRenombrarCommands.cs";
 
         private static readonly IReadOnlyDictionary<string, string> Sources = EnvelopeSourceGuards.ProductionSources().ToDictionary(file => file.Path, file => file.Code);
@@ -54,6 +55,13 @@ namespace RackCad.Tests
             Assert.Single(Regex.Matches(all, @"\.\s*Commit\s*\("));
             Assert.DoesNotMatch(@"\bStartOpenCloseTransaction\b|\bOpenCloseTransaction\b", all);
             Assert.Matches(@"if \(outcome\.Kind == RackRenameOutcomeKind\.Written\) transaction\.Commit\(\);", Sources[Executor]);
+        }
+
+        /// <summary>Only a property that is written is in the Undo: without it, U gives the names back and the screen keeps the ones that were undone.</summary>
+        [Fact]
+        public void AReferenceIsDrawnAgainWhenItIsUndoneToo()
+        {
+            Assert.Matches(@"reference\.Position = reference\.Position;\s*reference\.RecordGraphicsModified\(true\);", Sources[Drawing]);
         }
 
         [Fact]
