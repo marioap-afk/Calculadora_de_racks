@@ -133,6 +133,10 @@ jobs:
       # la suite sigue siendo completa en todos los caminos. Se mantiene UN solo comando en vez de dos
       # pasos alternativos para que las banderas de diagnostico no puedan divergir entre ellos. El
       # idioma `cond && 'x' || ''` es seguro aqui porque el operando verdadero nunca es vacio.
+      #
+      # SingleHit: cada linea y cada rama se anota una vez, no cada vez que se ejecuta. Las lineas y ramas
+      # cubiertas son las mismas; lo que cambia es que `hits` dice 0 o 1 y deja de ser un conteo. Los
+      # contadores eran compartidos entre hilos y costaban mas que las propias pruebas.
       - name: dotnet test Core (TRX + blame-hang; Cobertura solo en Candidato y trunk)
         run: >
           dotnet test tests/RackCad.Tests/RackCad.Tests.csproj -c Debug -v:minimal
@@ -140,7 +144,7 @@ jobs:
           --logger "trx;LogFileName=core.trx"
           --results-directory artifacts/TestResults
           --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type mini
-          ${{ steps.cadence.outputs.collect == 'true' && '-- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura' || '' }}
+          ${{ steps.cadence.outputs.collect == 'true' && '-- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.SingleHit=true' || '' }}
       - name: Normalize coverage path
         if: steps.cadence.outputs.collect == 'true'
         shell: pwsh
@@ -258,8 +262,10 @@ jobs:
 
   build-plugin:
     name: Build Plugin without AutoCAD
+    # No espera a `tests`: compilar no depende de que las pruebas pasen, y esperarlas alargaba casi todas las
+    # corridas. La compuerta no cambia, porque exige los cuatro trabajos en verde. Si espera a `build-ui`, que
+    # dura un minuto y descarta antes un cambio que no compila.
     needs:
-      - tests
       - build-ui
     runs-on: windows-latest
     timeout-minutes: 30
