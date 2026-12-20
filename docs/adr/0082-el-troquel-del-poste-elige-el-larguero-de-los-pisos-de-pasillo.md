@@ -49,7 +49,9 @@ cabecera**, y un omega de troquel redondo es una cabecera formada.
 
 ## Costos aceptados
 
-- La cubierta se cuenta en m² por nivel, sin corte de hojas, y el cargador es una pieza genérica, igual que en el mezzanine.
+- La cubierta se cuenta en m² por nivel, sin corte de hojas.
+- El cargador es una pieza genérica y **provisional**, igual que en el mezzanine: el Owner anexará el bloque de su polín, que va encima del larguero, y con él cambia la
+  altura a la que se camina (D-122).
 - Un piso pide largueros en todos los postes de su pasillo, aunque la separación permitiera menos. Es como está en el dibujo de referencia.
 
 ## Referencias

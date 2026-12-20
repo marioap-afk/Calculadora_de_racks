@@ -129,7 +129,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var troquel = RackTroqueles.OfPost(OfferedCatalog, PickTowerPosts.Of(Draft, OfferedCatalog)?.Id);
-            var decks = new[] { PickTowerDeck.Grating, PickTowerDeck.Sheet, PickTowerDeck.Chipboard, PickTowerDeck.None };
+            var decks = new[] { PickTowerDeck.Grating, PickTowerDeck.Chipboard, PickTowerDeck.Mdf, PickTowerDeck.Resindek, PickTowerDeck.Sheet, PickTowerDeck.SteelDeck, PickTowerDeck.None };
             var next = new[]
             {
                 new SelectiveChoiceItem("floorDeck", "Cubierta", decks.Select(deck => new SelectiveChoiceOption(deck.ToString(), PickTowerFloorText.NameOf(deck))).ToList(),

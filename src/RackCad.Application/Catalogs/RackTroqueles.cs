@@ -67,7 +67,7 @@ namespace RackCad.Application.Catalogs
         }
 
         /// <summary>How far apart its holes are (inches): where a larguero can be hung.</summary>
-        public static double PitchOf(RackTroquel troquel) => troquel == RackTroquel.Redondo ? StructuralCabeceraIds.PostPitch : SelectiveRackDefaults.TroquelPaso;
+        public static double PitchOf(RackTroquel troquel) => troquel == RackTroquel.Redondo ? HeaderConstructionRules.StructuralBolted.PostPitch : SelectiveRackDefaults.TroquelPaso;
 
         public static bool Goes(RackCatalog catalog, string beamId, RackTroquel troquel) => troquel != RackTroquel.Unknown && OfBeam(catalog, beamId) == troquel;
 

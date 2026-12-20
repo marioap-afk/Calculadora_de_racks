@@ -707,6 +707,7 @@ namespace RackCad.UI.VentanaRackCad
                 var own = _layout.Lines.Sum(line => _layout.Modules.Count(module => _layout.OwnHeight(line.Line, module).HasValue));
                 if (own > 0) items.Insert(2, new DynamicCalcItem("Cabeceras con altura propia", PickTowerNumbers.Count(own)));
                 if (_shown != null) items.Add(new DynamicCalcItem("Cortes distintos", PickTowerNumbers.Count(PickTowerViews.CutsOf(_shown).Count)));
+                if (_plans?.FloorArea is double floor && floor > 0) items.Add(new DynamicCalcItem("Piso de los pasillos", PickTowerNumbers.Plain(Math.Round(floor, 1)) + " m²"));
                 return items;
             }
         }

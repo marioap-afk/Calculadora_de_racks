@@ -68,6 +68,9 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The floors of the aisles (Lote 11).</summary>
         internal PickTowerFloorPlan Floors => _floors ??= new PickTowerFloorPlan(this);
 
+        /// <summary>The square meters someone walks on in the aisles; 0 with no floors.</summary>
+        public double FloorArea => Floors.Area;
+
         /// <summary>What is wrong in the tower, or is worth saying, that only the catalog tells: its post and its floors (Lote 11).</summary>
         public IReadOnlyList<PickTowerIssue> Issues => _issues ??= (PickTowerPosts.Refusal(Rack, _catalog) is { } post
             ? new[] { new PickTowerIssue(PickTowerIssueSeverity.Error, null, post) } : Array.Empty<PickTowerIssue>()).Concat(Floors.Issues).ToList();

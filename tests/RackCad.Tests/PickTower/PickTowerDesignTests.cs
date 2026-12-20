@@ -271,7 +271,7 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "None", "PushBack", "Dynamic", "Floor" }, Enum.GetNames(typeof(PickTowerBedKind)));
             Assert.Equal(new[] { "A", "B" }, Enum.GetNames(typeof(PickTowerSide)));
             Assert.Equal(new[] { "A", "B", "Tunnel" }, Enum.GetNames(typeof(PickTowerHeaderZone)));
-            Assert.Equal(new[] { "None", "Chipboard", "Sheet", "Grating" }, Enum.GetNames(typeof(PickTowerDeck)));
+            Assert.Equal(new[] { "None", "Chipboard", "Sheet", "Grating", "Mdf", "Resindek", "SteelDeck" }, Enum.GetNames(typeof(PickTowerDeck)));
             Assert.Equal(7, (int)RackSystemKind.PickTower);
             Assert.Equal("PickTower", RackSystemKind.PickTower.ToString());
             Assert.Equal("picktower", RackEmbedDocument.KindPickTower);

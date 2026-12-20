@@ -43,6 +43,9 @@ namespace RackCad.Application.Systems.PickTower
             PickTowerDeck.Chipboard => "Aglomerado 38 mm",
             PickTowerDeck.Sheet => "Lámina antiderrapante",
             PickTowerDeck.Grating => "Rejilla",
+            PickTowerDeck.Mdf => "MDF",
+            PickTowerDeck.Resindek => "Resindek",
+            PickTowerDeck.SteelDeck => "Losacero",
             _ => "Sin cubierta",
         };
     }
@@ -345,12 +348,19 @@ namespace RackCad.Application.Systems.PickTower
             if (_floors.Deck == PickTowerDeck.None) yield break;
             foreach (var level in _stretches.GroupBy(one => one.Level).OrderBy(group => group.Key))
             {
-                var area = level.Sum(one => (one.To - one.From) * (_plans.Lines[one.Front] - _plans.Lines[one.Front - 1] - 2 * _hole.X)) * SquareInchInMeters;
+                var area = level.Sum(SquareMeters);
                 var number = level.Key.ToString(CultureInfo.InvariantCulture);
                 yield return Piece("CUBIERTA_PISO_" + number, "Cubierta del Piso " + number + ", " + PickTowerFloorText.NameOf(_floors.Deck) + " (m²)", 0,
                     Math.Max(1, (int)Math.Round(area, MidpointRounding.AwayFromZero)));
             }
         }
+
+        // What is walked on: from its first larguero to the last one, between the posts of its two lines.
+        private double SquareMeters(PickTowerFloorStretch one) =>
+            (one.To - one.From) * (_plans.Lines[one.Front] - _plans.Lines[one.Front - 1] - 2 * _hole.X) * SquareInchInMeters;
+
+        /// <summary>The square meters of all the floors of the tower.</summary>
+        public double Area => _stretches.Sum(SquareMeters);
 
         private static BomComponent Piece(string id, string description, double length, int quantity) => new BomComponent
         {

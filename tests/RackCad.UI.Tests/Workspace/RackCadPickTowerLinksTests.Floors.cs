@@ -136,6 +136,11 @@ namespace RackCad.UI.Tests
             Assert.Equal(("4", "3", "3", "48"), (page.FloorPeralte.Text, page.FloorJoists.Text, page.FloorRails.Text, page.FloorRailHeight.Text));
             Assert.Equal(new[] { "Cubierta", "Larguero de las orillas", "Larguero de en medio" }, page.FloorChoices.Select(list => list.Label));
 
+            // The covers of the mezzanine, and how much is walked on.
+            Assert.Equal(new[] { "Rejilla", "Aglomerado 38 mm", "MDF", "Resindek", "Lámina antiderrapante", "Losacero", "Sin cubierta" },
+                ListOf(page.FloorChoices, "Cubierta").Options.Select(option => option.Label));
+            Assert.Matches("^1[0-9]{2}(\\.[0-9])? m²$", page.Calculated.Single(item => item.Label == "Piso de los pasillos").Value);
+
             // «Automático» says which one it takes, and when the catalog still has none of that shape for the troquel of the post.
             var inner = ListOf(page.FloorChoices, "Larguero de en medio");
             Assert.Equal(new[] { "Automático", "Larguero escalon troquel redondo" }, inner.Options.Select(option => option.Label));

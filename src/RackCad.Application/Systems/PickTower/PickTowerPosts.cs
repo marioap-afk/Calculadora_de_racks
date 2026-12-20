@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.RackFrames;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Systems.Shared;
-using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
 
 namespace RackCad.Application.Systems.PickTower
@@ -46,7 +46,7 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>Why the post written in the tower cannot be used; null when it can, or when there is none.</summary>
         public static string Refusal(PickTowerRack rack, RackCatalog catalog) =>
             string.IsNullOrWhiteSpace(rack.PostId) || IsGiven(rack) || ChosenOf(rack, catalog) != null ? null
-                : "El poste «" + rack.PostId + "» no está en el catálogo para una cabecera " + (rack.Construction == FrameConstruction.StructuralBolted ? "estructural" : "formada")
+                : "El poste «" + rack.PostId + "» no está en el catálogo para una cabecera " + (HeaderConstructionRules.For(rack.Construction).IsStructural ? "estructural" : "formada")
                   + ": elige otro en «Poste».";
     }
 }

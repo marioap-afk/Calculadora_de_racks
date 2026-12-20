@@ -121,6 +121,13 @@ namespace RackCad.Domain.Systems.PickTower
         Sheet = 2,
 
         Grating = 3,
+
+        Mdf = 4,
+
+        Resindek = 5,
+
+        /// <summary>Losacero: the steel deck with its concrete.</summary>
+        SteelDeck = 6,
     }
 
     /// <summary>A level (1-based: the floor of the building needs none) of an aisle front.</summary>

@@ -51,7 +51,7 @@ explicó los dos troqueles que existen ([decisiones](../automation/decisions/I-7
 | Qué pidió el Owner | Cómo queda |
 |---|---|
 | Altura de cada cabecera en cada línea | «Avanzado», «Altura por cabecera y línea»: una tabla con una columna por línea de postes y un renglón por cabecera. Se elige una, un rango, una línea o todas las de los pasillos, y se escribe su altura desde el piso |
-| Largueros para piso en los frentes de pasillo | «Rack», «Pisos en los pasillos»: un piso por nivel, con largueros en cada poste, cargadores, cubierta y barandal en las dos orillas. Se quita de un pasillo o de un nivel en «Matriz» |
+| Largueros para piso en los frentes de pasillo | «Rack», «Pisos en los pasillos»: un piso por nivel, con largueros en cada poste, cargadores, cubierta y barandal en las dos orillas, y los m² en «Calculado». Se quita de un pasillo o de un nivel en «Matriz» |
 | Poste y largueros de troquel redondo, que él va a anexar | El programa lee del catálogo el troquel del poste y la ménsula del larguero, y pone los que van juntos. La [guía](../guias/piezas-troquel-redondo.md) dice qué bloques, filas y medidas agregar; no hay que cambiar el programa |
 
 Las vistas, el BOM, la tabla de estructura, las variables y «Actualizar» ya conocen las dos cosas. Una torre guardada antes abre y se dibuja igual: sin pisos y con
@@ -60,6 +60,7 @@ todas sus cabeceras a la misma altura.
 ## 2. Fuera
 
 - **Los bloques y las filas del poste omega y de los largueros de troquel redondo**: los anexa el Owner.
+- **El polín del piso**: lo anexa el Owner. Va encima del larguero y reemplaza a los cargadores, a la vez que en el mezzanine (D-122).
 - **La regla del troquel en los demás racks.** El Selectivo, el Dinámico, el Push Back y la cabecera siguen tratando a todo poste formado como de gota de agua. Hace
   falta cuando exista el otro, y es de cada iniciativa.
 - **Dibujar las vigas de los túneles**: siguen para después, como pidió el Owner.

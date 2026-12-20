@@ -251,6 +251,8 @@ namespace RackCad.Tests
             Assert.Equal(new[] { 1, 2, 3 }.Select(level => ("CUBIERTA_PISO_" + level, "Cubierta del Piso " + level + ", Rejilla (m²)", (int)Math.Round(area))),
                 added.Where(one => one.ProfileId.StartsWith("CUBIERTA", StringComparison.Ordinal)).Select(one => (one.ProfileId, one.Description, one.Quantity)));
             Assert.Equal(added.Count, beams.Count + joists.Count + 3);
+            Assert.Equal(3 * area, plans.FloorArea, 6);
+            Assert.Equal(0.0, Plans(With(Example(), _ => PickTowerFloors.Off)).FloorArea);
 
             // The table of the drawing has them too, and with nothing over the largueros only they are left.
             var rows = PickTowerBom.StructureRows(plans);
@@ -299,6 +301,24 @@ namespace RackCad.Tests
             Assert.Equal(2, Errors(With(Example(), floors => floors with { Joists = 21, Rails = -1 })).Length);
             Assert.Empty(Errors(With(Example(), floors => floors with { RailHeight = 0, Rails = 0 })));
             Assert.Empty(Errors(With(Example(), floors => floors with { BeamPeralte = -1, IsOn = false })));
+        }
+
+        [Theory] // the covers the owner named for a floor, and the ones the mezzanine has
+        [InlineData(PickTowerDeck.None, "Sin cubierta")]
+        [InlineData(PickTowerDeck.Chipboard, "Aglomerado 38 mm")]
+        [InlineData(PickTowerDeck.Sheet, "Lámina antiderrapante")]
+        [InlineData(PickTowerDeck.Grating, "Rejilla")]
+        [InlineData(PickTowerDeck.Mdf, "MDF")]
+        [InlineData(PickTowerDeck.Resindek, "Resindek")]
+        [InlineData(PickTowerDeck.SteelDeck, "Losacero")]
+        public void EachCoverIsSavedByItsNameAndCountedWithIt(PickTowerDeck deck, string name)
+        {
+            Assert.Equal(name, PickTowerFloorText.NameOf(deck));
+            var rack = With(Example(), floors => floors with { Deck = deck });
+            var json = PickTowerDesign.JsonOf(rack);
+            Assert.Contains("\"Deck\":\"" + deck + "\"", json.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+            Assert.Equal(deck, PickTowerDesign.Read(json).PickTower.Floors.Deck);
+            Assert.Equal(deck == PickTowerDeck.None ? 0 : 3, PickTowerBom.Build(rack, PickTowerTestKit.Catalog).Components.Count(one => one.Description.Contains(", " + name + " (m²)", StringComparison.Ordinal)));
         }
 
         [Fact]
