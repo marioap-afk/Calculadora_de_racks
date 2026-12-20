@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-81
 title: RACKRENOMBRAR, renombrado secuencial de racks
 type: feature
-status: claimed
+status: integrated
 workflow: V2
 conceptual_initiative: I-81
 delivery_unit: I-81 (una sola unidad funcional; ID80 del Excel del Owner)

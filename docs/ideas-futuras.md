@@ -2649,6 +2649,8 @@ hace sin orden del Owner.
   del bloque igual al nombre del original: un rack «1» con los frentes numerados deja el frente 1 con el nombre de la copia. `RACKRENOMBRAR` ya distingue
   la etiqueta (`RackRenameLabels`); la copia podría usar la misma regla.
 - **`RACKLISTA` no traduce Push Back.** `RackListBuilder.KindLabel` enseña el tipo interno, `pushback`.
+- **Después de un `U`, la lista de la ventana RackCad conserva el nombre deshecho** hasta pulsar «Volver a leer la lista».
+- **Mezzanine (I-78) y torre de picking (I-79)** salen bloqueados en `RACKRENOMBRAR` hasta que cada uno decida dónde guarda su nombre.
 - **FOUNDATIONS «Expressions»** dice que `Length` es el único tipo de variable; hoy hay también números y sí/no (ADR-0060, ADR-0080).
 
 ## I-78 — después del cierre (2026-12-18)

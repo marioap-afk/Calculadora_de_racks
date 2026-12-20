@@ -369,4 +369,61 @@ El caso 8 de la guía se probó con otros racks y los mismos pasos. Del caso 10 
 
 ## 11. Pendiente
 
-La Owner Validation, con la [guía](I-81-ov-guide.md). La integración, el cierre y sus documentos no forman parte de esta entrega.
+Al entregar `68c665dd3` quedaba la Owner Validation. El Owner la aprobó y ordenó integrar ([decisiones](../decisions/I-81.md) §24): sigue en §12.
+
+## 12. Candidato de la integración `28752a855` (2026-12-20)
+
+Une `main` `812c381fe` a la rama y reemplaza a `68c665dd3`, el que validó el Owner. Hubo un conflicto, en `docs/ideas-futuras.md`: dos apartados nuevos en el
+mismo punto, y quedan los dos. El único archivo de producto que cambia en ambos lados es `WorkspacePaletteHost.cs`, en líneas distintas. Comprobado con `git diff`:
+lo que I-81 añade y quita en `src/`, `tests/`, `eng/`, `assets/` y `.github/` es lo mismo antes y después de la unión.
+
+```text
+Candidate SHA:         28752a8550a661aaf33ec2c9892f5feb070c4539
+Arbol limpio:          SI (0 cambios al empezar y al terminar cada suite)
+SDK resuelto:          8.0.423
+Core Full local:       PASS  23402 superadas, 0 fallos, 403 omitidas, 23805 total (13 m 39 s)
+UI Full local:         PASS  4103 superadas, 0 fallos, 34 omitidas, 4137 total (18 m 44 s)
+Debug UI build:        PASS  0 errores, 0 avisos
+Debug Plugin build:    PASS  0 errores, 0 avisos
+CI exact SHA:          GREEN run 50656313082, event=push, seis trabajos success; Core 23402/0/403, ventanas 254+3849/0/34
+Cobertura:             GREEN run 50656317194, workflow_dispatch; measured_sha=28752a855; 87929/94932 lineas, 43040/53467 ramas
+Owner validation:      APROBADA sobre 68c665dd3; no repetida (decisiones §24)
+```
+
+Full corre con `--filter "Category!=Legacy"`, como pide este `main` (ADR-0084): por eso los totales no se comparan con los de §9. Las dos suites corrieron a la vez.
+
+El DLL Debug de este SHA lleva `1.0.0+28752a8550a661aaf33ec2c9892f5feb070c4539` y SHA-256 `58D185B4CCFADC871ACB87A920BA7EC80298FE2F688905F7D95F51C6F747F0CF`. No es
+el que probó el Owner: ese está en §9.
+
+| ID | Estado |
+|---|---|
+| READY-01 | Sin cambios: alcance completo, sin diferimientos |
+| READY-02 | Cumplida: documentos del producto versionados antes del Candidato |
+| READY-03 | Cumplida: cero REQUIRED abiertos, del Architect y del Coordinator |
+| READY-04 | Cumplida: `main` `812c381fe` unido a la rama por orden del Owner; vuelto a comprobar antes del cierre |
+| READY-05 | Cumplida: la CI de arriba, sobre el SHA exacto |
+| READY-06 | Cumplida: Architect y Coordinator, **CONFORMING** sobre `28752a855` ([decisiones](../decisions/I-81.md) §25) |
+| READY-07 | Cumplida: árbol limpio, sin cambio de producto pendiente |
+| READY-08 | Cumplida con la excepción del Owner: OV-01 a OV-10, sobre `68c665dd3` |
+| READY-09 | Cumplida como en §8: el Freeze sigue en el blob `b503cfff` |
+
+Cruces nuevos con las ramas vivas: los mismos de §7, más `docs/HANDOFF.md` y `docs/adr/README.md`, que ya chocaban con `main` antes de esta unidad.
+
+### Desviaciones
+
+1. **Owner Validation no repetida** sobre este SHA, con la orden del Owner que cita [decisiones](../decisions/I-81.md) §24.
+2. **Sin prueba técnica en AutoCAD sobre este SHA.** La de §9 es del Candidato anterior. Aquí no se comprobó en AutoCAD el renombrado junto al menú «Posición y
+   tamaño».
+3. **Fusión en vez de rebase,** por la misma orden. Las de §10 siguen igual.
+
+### Métricas, lo que cambia respecto a §10
+
+| Métrica | Valor |
+|---|---|
+| Rondas de los revisores | Conformidad 14: la última, sobre la unión |
+| Full locales | Core 2 y ventanas 2, una por Candidato |
+| Intentos de Candidato e invalidaciones | 2: `68c665dd3`, validado por el Owner, y `28752a855`, que une `main` |
+| Intentos de CI y rojos no leídos | 24 de push hasta este Candidato, los mismos 3 rojos de §10, leídos y corregidos; 2 con cobertura |
+| Rondas del Owner | 1 de proceso y 1 de producto, sin hallazgos |
+
+El cierre, su CI, el merge en `main` y su CI se registran en el tag `integration/I-81` (WORKFLOW §11.6).
