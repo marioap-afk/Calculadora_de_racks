@@ -63,3 +63,8 @@ la ventana. El 2026-11-27 lo revirtió en dos pasos:
 - [A-14](../initiatives/I-64-A-14.md): C-07, C-09, la fase 9 de §6 y §14.
 - [ideas-futuras](../ideas-futuras.md), «I-64 — después del cierre (2026-11-27)»: la iniciativa corta, lo medido y las condiciones para
   retirar el clásico.
+
+## Notas posteriores
+
+- **2026-12-20:** [ADR-0084](0084-las-pruebas-del-editor-clasico-no-son-obligatorias.md) cambia el punto 3: las pruebas Legacy ya no corren en el CI ni
+  se exigen al integrar. Siguen en el código. Los puntos 1, 2 y 4 no cambian.

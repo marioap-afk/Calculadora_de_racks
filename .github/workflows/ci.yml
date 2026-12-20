@@ -30,6 +30,9 @@ on:
 # En un push el input llega vacío, la propiedad queda vacía y el comportamiento es el de siempre.
 env:
   SourceRevisionId: ${{ inputs.candidate_sha }}
+  # Las pruebas que solo miran la pantalla del editor clasico no corren en el CI (ADR-0084). Es el filtro de «Full» en
+  # AGENTS.md, y va aqui una sola vez: lo usan la suite Core, las dos partes de la de ventanas y la lista que las comprueba.
+  SIN_LEGACY: Category!=Legacy
 
 jobs:
   tests:
@@ -126,11 +129,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
-      # I-45 G2: se anaden el logger TRX y --blame-hang. La poblacion de pruebas NO cambia (sin
-      # --filter) y el --results-directory es el mismo.
+      # I-45 G2: logger TRX y --blame-hang. La poblacion es la suite Full de AGENTS.md: todo menos Legacy.
       #
       # I-45 G6-C1: los dos fragmentos de cobertura son condicionales, y son los UNICOS condicionales:
-      # la suite sigue siendo completa en todos los caminos. Se mantiene UN solo comando en vez de dos
+      # la suite es la misma en todos los caminos. Se mantiene UN solo comando en vez de dos
       # pasos alternativos para que las banderas de diagnostico no puedan divergir entre ellos. El
       # idioma `cond && 'x' || ''` es seguro aqui porque el operando verdadero nunca es vacio.
       #
@@ -140,6 +142,7 @@ jobs:
       - name: dotnet test Core (TRX + blame-hang; Cobertura solo en Candidato y trunk)
         run: >
           dotnet test tests/RackCad.Tests/RackCad.Tests.csproj -c Debug -v:minimal
+          --filter "$SIN_LEGACY"
           ${{ steps.cadence.outputs.collect == 'true' && '--collect:"XPlat Code Coverage"' || '' }}
           --logger "trx;LogFileName=core.trx"
           --results-directory artifacts/TestResults
@@ -267,24 +270,26 @@ jobs:
           $familias = 'PushBackB', 'PushBackC', 'PushBackDe', 'PushBackE', 'PushBackS', 'PushBackW' |
             ForEach-Object { "RackCad.UI.Tests.$_" }
           $filtro = if ($env:PARTE -eq '1') {
-            ($familias | ForEach-Object { "FullyQualifiedName~$_" }) -join '|'
+            '(' + (($familias | ForEach-Object { "FullyQualifiedName~$_" }) -join '|') + ')'
           } else {
             ($familias | ForEach-Object { "FullyQualifiedName!~$_" }) -join '&'
           }
+          $filtro = "$filtro&$env:SIN_LEGACY"
           "filtro: $filtro"
           dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj -c Debug -v:minimal `
             --filter $filtro `
             --logger "trx;LogFileName=ui-parte-$env:PARTE.trx" `
             --results-directory artifacts/UiTestResults `
             --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type mini
-      # La lista completa que declara el ensamblado, SIN filtro: es contra lo que `ui-tests` compara las dos partes.
-      # Solo lista, no corre nada.
+      # La lista completa que declara el ensamblado, sin las Legacy y sin repartir: es contra lo que `ui-tests` compara
+      # las dos partes. Solo lista, no corre nada.
       - name: Lista completa de la suite
         if: matrix.parte == 1
         shell: pwsh
         run: |
           dotnet vstest tests/RackCad.UI.Tests/bin/Debug/net8.0-windows/RackCad.UI.Tests.dll `
-            --ListFullyQualifiedTests "--ListTestsTargetPath:$env:GITHUB_WORKSPACE/artifacts/UiTestResults/lista-completa.txt"
+            --ListFullyQualifiedTests "--ListTestsTargetPath:$env:GITHUB_WORKSPACE/artifacts/UiTestResults/lista-completa.txt" `
+            "--TestCaseFilter:$env:SIN_LEGACY"
       # De paso entre trabajos: el diagnostico que se conserva es el de `ui-tests`, que las junta.
       - name: Upload UI test results of this part
         if: always()
