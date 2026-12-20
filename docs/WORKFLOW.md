@@ -220,7 +220,8 @@ inmediatamente después (sección 2, que es la autoridad de esta regla).
         `CLAUDE.md`. Si toca `src/`, `tests/`, `assets/`, `eng/`, `deploy/`, `.github/` o cualquier
         archivo de build, **no es un commit documental** y se le exige todo lo del Candidato.
       - **CI verde sobre ese SHA exacto.** Es evidencia real y propia de ese commit, no heredada: el
-        CI ejecuta las dos suites y los dos builds sobre él.
+        CI ejecuta las dos suites y los dos builds sobre él. Por eso **las suites no se repiten en
+        local** sobre el cierre (AGENTS.md, «Cierre solo documental»; [ADR-0083](adr/0083-el-cierre-documental-se-acredita-con-su-ci.md)).
       - **No se le exige validación del dueño**, y no porque se reutilice la del Candidato: la
         obligación de validar en AutoCAD se activa cuando **cambia el comportamiento de dibujo**, y un
         commit que demostrablemente no toca producto no lo cambia. Si tocara producto, la obligación
@@ -292,9 +293,9 @@ si el resultado se adopta, se re-implementa limpio en una rama `architecture/`/`
 - [ ] **Las DOS suites** verdes **en local** —Core y UI, no un solo `dotnet test`— y **CI verde sobre
       el SHA exacto que ese punto del proceso exija**, no «en la rama»: una rama no tiene evidencia,
       la tienen sus commits, y el verde de un SHA no dice nada de otro (AGENTS.md, «Reutilización de
-      evidencia»). El cierre exige ambas suites en local: LC-UI retira la corrida de UI de la
-      **iteración ordinaria**, nunca del cierre ni del Candidato (AGENTS.md, «Pruebas — definicion de
-      terminado», punto 1).
+      evidencia»). Las suites en local son las del **Candidato**: LC-UI retira la corrida de UI de la
+      **iteración ordinaria**, nunca del Candidato, y el commit de cierre que solo toca documentación se
+      acredita con su propia CI (AGENTS.md, «Pruebas — definicion de terminado», punto 1).
 - [ ] Build Debug de UI y Plugin con 0 errores (los MSB3277 conocidos no cuentan).
 - [ ] Bugfix ⇒ test de regresión **verificado fallando** sin el fix (AGENTS.md).
 - [ ] Cambio de dibujo ⇒ validación manual del usuario en AutoCAD (sección 6).
