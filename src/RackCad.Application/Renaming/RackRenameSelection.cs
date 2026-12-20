@@ -54,7 +54,7 @@ namespace RackCad.Application.Renaming
 
     /// <summary>One thing the user picked, as the drawing has it now. Only a rack has a RackId, a view, a place and the definition it draws.</summary>
     public sealed record RackRenamePicked(
-        string ReferenceKey, RackRenamePickedKind Kind, string RackId = null, DimensionViewKind View = default, double X = 0.0, double Y = 0.0, long Created = 0,
+        string ReferenceKey, RackRenamePickedKind Kind, string RackId = null, DimensionViewKind View = default, decimal X = 0m, decimal Y = 0m, long Created = 0,
         string DefinitionKey = null);
 
     /// <summary>What is picked to rename: the references of racks, each with its turn, and how many things were left out.</summary>

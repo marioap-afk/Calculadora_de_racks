@@ -7,17 +7,23 @@ using Xunit;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-81 N-5 and N-6: the order of a selection. A point here is already the centre of the geometry in the active UCS; that AutoCAD gives that
-    /// point, and the clicks as they are made, is proved in the technical smoke.
+    /// I-81 N-5 and N-6: the order of a selection. A point here is already the centre of the geometry, and the UCS is the drawing's own unless the
+    /// test says another; that AutoCAD gives that point and that UCS, and the clicks as they are made, is proved in the technical smoke.
     /// </summary>
     public class I81OrderingTests
     {
         private const DimensionViewKind Planta = DimensionViewKind.Planta;
         private const DimensionViewKind Frontal = DimensionViewKind.Frontal;
         private const DimensionViewKind Lateral = DimensionViewKind.Lateral;
+        private const double Tolerance = (double)RackRenameOrdering.Tolerance;
 
         private static RackRenamePick At(string id, double x, double y, int turn = 1, bool click = false, DimensionViewKind view = Planta, long created = 0)
-            => new RackRenamePick(id, view, x, y, turn, click, created);
+            => new RackRenamePick(id, view, RackRenameOrdering.Along((x, y, 0), (1, 0, 0)), RackRenameOrdering.Along((x, y, 0), (0, 1, 0)), turn, click, created);
+
+        /// <summary>The same in a UCS whose X goes that way.</summary>
+        private static RackRenamePick In((double X, double Y) axis, string id, double x, double y)
+            => new RackRenamePick(
+                id, Planta, RackRenameOrdering.Along((x, y, 0), (axis.X, axis.Y, 0)), RackRenameOrdering.Along((x, y, 0), (-axis.Y, axis.X, 0)), Turn: 1, IsClick: false, Created: 0);
 
         private static string Order(RackRenameOrder order, params RackRenamePick[] picks)
         {
@@ -40,7 +46,7 @@ namespace RackCad.Tests
             // 0, 0.009 and 0.018 are one column: compared by pairs, the first and the last would not be and the order would depend on who asks.
             Assert.Equal("top middle bottom", Order(RackRenameOrder.LeftToRight, At("bottom", 0.0, 0), At("middle", 0.009, 10), At("top", 0.018, 20)));
             Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", 0.0, 0), At("top", 0.02, 20)));
-            Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", 0.0, 0), At("top", RackRenameOrdering.Tolerance, 20)));
+            Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", 0.0, 0), At("top", Tolerance, 20)));
         }
 
         /// <summary>A box that was moved or turned comes back with some noise in its last bits: it neither makes a row nor breaks one.</summary>
@@ -50,11 +56,11 @@ namespace RackCad.Tests
         [InlineData(-123456.7)]
         public void TheNoiseOfAMeasureDecidesNothing(double at)
         {
-            var largest = System.Math.Max(System.Math.Abs(at), System.Math.Abs(at + RackRenameOrdering.Tolerance)); // of the values that are compared
+            var largest = System.Math.Max(System.Math.Abs(at), System.Math.Abs(at + Tolerance)); // of the values that are compared
             var bit = System.Math.BitIncrement(largest) - largest;
             foreach (var noise in new[] { -4 * bit, -bit, 0.0, bit, 4 * bit })
             {
-                Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + RackRenameOrdering.Tolerance + noise, 20)));
+                Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + Tolerance + noise, 20)));
                 Assert.Equal("top bottom", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + 0.009 + noise, 20)));
 
                 // A real jump is not noise, however near it is of the tolerance.
@@ -71,12 +77,52 @@ namespace RackCad.Tests
         public void ATurnedUcsGivesJumpsThatAreReallyShorterThanTheTolerance()
         {
             var length = System.Math.Sqrt(5000.0 * 5000.0 + 1.0);
-            RackRenamePick In(string id, double x, double y) => At(id, (x * 5000.0 + y) / length, (y * 5000.0 - x) / length);
-            Assert.InRange(In("top", 0, 50).X, 0.00999999, 0.0099999999);
-            Assert.Equal("top bottom", Order(RackRenameOrder.LeftToRight, In("bottom", 0, 0), In("top", 0, 50)));
-            Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, In("bottom", 0, 0), In("top", 0, 50.001)));
+            var axis = (5000.0 / length, 1.0 / length);
+            Assert.InRange(In(axis, "top", 0, 50).X, 0.00999999m, 0.0099999999m);
+            Assert.Equal("top bottom", Order(RackRenameOrder.LeftToRight, In(axis, "bottom", 0, 0), In(axis, "top", 0, 50)));
+            Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, In(axis, "bottom", 0, 0), In(axis, "top", 0, 50.001)));
             foreach (var far in new[] { 200000.0, 1e6, 1e9 }) // and a third one, however far, changes nothing between those two
-                Assert.Equal("top bottom far", Order(RackRenameOrder.LeftToRight, In("bottom", 0, 0), In("top", 0, 50), In("far", far, 0)));
+                Assert.Equal("top bottom far", Order(RackRenameOrder.LeftToRight, In(axis, "bottom", 0, 0), In(axis, "top", 0, 50), In(axis, "far", far, 0)));
+        }
+
+        /// <summary>
+        /// Two racks that are the tolerance apart are in two columns wherever they are, though 50.01 - 50 is less than 0.01 in binary. Where the UCS has
+        /// its origin is not even asked, and turned a quarter its axes come with a 6E-17 that is nothing.
+        /// </summary>
+        [Theory]
+        [InlineData(0, 0, 20)]
+        [InlineData(50, 0, 20)]
+        [InlineData(1000, 0, 5000)]
+        [InlineData(-123456.7, 98765.4, 5000)]
+        [InlineData(10000000, 10000000, 5000)]
+        public void AJumpOfTheToleranceIsAJumpWhereverTheRacksAreAndHoweverTheUcsIsTurned(double x, double y, double up)
+        {
+            foreach (var quarter in new[] { 0, 1, 2, 3 })
+            {
+                var axis = (X: System.Math.Cos(quarter * System.Math.PI / 2), Y: System.Math.Sin(quarter * System.Math.PI / 2));
+                RackRenamePick Turned(string id, double along, double over) // the same two racks, seen from that UCS
+                {
+                    var (right, above) = (System.Math.Round(axis.X), System.Math.Round(axis.Y));
+                    return In(axis, id, (x + along) * System.Math.Abs(right) + (x + over) * System.Math.Abs(above), (y + over) * System.Math.Abs(right) + (y + along) * System.Math.Abs(above));
+                }
+
+                var (first, second) = quarter < 2 ? (0.0, Tolerance) : (Tolerance, 0.0);
+                var over = quarter == 0 || quarter == 3 ? up : -up; // the second one is always above, so one column would put it first
+                Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, Turned("a", first, 0), Turned("b", second, over)));
+                Assert.Equal("b a", Order(RackRenameOrder.LeftToRight, Turned("a", first / 2, 0), Turned("b", second / 2, over)));
+            }
+
+            // Turned any other way, with the two parts of each place nearly cancelling: 0.6 * -799.994 + 0.8 * 600.008 is 0.01.
+            Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, In((0.6, 0.8), "a", 0, 0), In((0.6, 0.8), "b", -799.994, 600.008)));
+        }
+
+        /// <summary>The centre of a wide rack is off by the bits of its sides, not by its own.</summary>
+        [Fact]
+        public void TheCentreOfAWideRackNearTheOriginIsWhereItIs()
+        {
+            var centre = (-4999.98 + 5000.0) / 2;
+            Assert.NotEqual(0.01, centre);
+            Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, At("a", 0, 0), At("b", centre, 20)));
         }
 
         /// <summary>Two racks in the same column are the same jump away from a third one, however far up they are: whoever was listed last says nothing.</summary>
@@ -181,7 +227,7 @@ namespace RackCad.Tests
 
         // ---- What was picked, and when ----------------------------------------------------------------------------
 
-        private static RackRenamePicked Rack(string reference, string id, double x = 0) => new RackRenamePicked(reference, RackRenamePickedKind.Rack, id, Planta, x);
+        private static RackRenamePicked Rack(string reference, string id, decimal x = 0) => new RackRenamePicked(reference, RackRenamePickedKind.Rack, id, Planta, x);
 
         private static string Clicks(RackRenameSelection selection) => string.Join(" ", RackRenameOrdering.Order(selection.Picks, RackRenameOrder.Clicks).RackIds);
 

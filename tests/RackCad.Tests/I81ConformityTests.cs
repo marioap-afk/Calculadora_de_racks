@@ -70,7 +70,7 @@ namespace RackCad.Tests
         [Fact]
         public void AReferenceThatDrawsAnotherRackCountsForItWhenItIsPickedAgain()
         {
-            RackRenamePicked One(string rackId, double x) => new RackRenamePicked("ref", RackRenamePickedKind.Rack, rackId, X: x);
+            RackRenamePicked One(string rackId, decimal x) => new RackRenamePicked("ref", RackRenamePickedKind.Rack, rackId, X: x);
             RackRenameSelection Click(RackRenamePicked one, int turn)
             {
                 var turns = new RackRenameTurns(turn);
@@ -87,7 +87,7 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "a", "b" }, again.RackIds);
             Assert.Equal((true, false), (again.IsLost("a"), again.IsLost("b")));
             Assert.Equal(new[] { "ref" }, again.ReferenceKeys);
-            Assert.Equal(new[] { 5.0 }, again.Now(new[] { One("b", 5) }).Picks.Where(pick => pick.RackId == "b").Select(pick => pick.X));
+            Assert.Equal(new[] { 5m }, again.Now(new[] { One("b", 5) }).Picks.Where(pick => pick.RackId == "b").Select(pick => pick.X));
             Assert.Equal(first.Picks, first.With(Click(One("a", 9), 2)).Picks); // the same one, picked twice, counts once
         }
 
@@ -163,7 +163,7 @@ namespace RackCad.Tests
         [Fact]
         public void WhatIsPickedLaterNeverSharesATurnWithWhatWasLost()
         {
-            RackRenamePicked One(string reference, string rackId, double x) => new RackRenamePicked(reference, RackRenamePickedKind.Rack, rackId, X: x);
+            RackRenamePicked One(string reference, string rackId, decimal x) => new RackRenamePicked(reference, RackRenamePickedKind.Rack, rackId, X: x);
             var turns = new RackRenameTurns(1);
             foreach (var reference in new[] { "a1", "a2" }) turns.Added(new[] { reference }, isClick: true);
             var picked = RackRenameSelection.Of(new[] { One("a1", "a", 500), One("a2", "a", 600) }, turns);

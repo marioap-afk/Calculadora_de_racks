@@ -235,7 +235,7 @@ namespace RackCad.Tests
                 var place = Places.TryGetValue(key, out var given) ? given : (X: i * 100.0, Y: 0.0);
                 found.Add(string.IsNullOrWhiteSpace(embed?.Id)
                     ? new RackRenamePicked(reference, RackRenamePickedKind.WithoutIdentity)
-                    : new RackRenamePicked(reference, RackRenamePickedKind.Rack, embed.Id, RackRenameEnvelope.ViewOf(embed), place.X, place.Y, i, key));
+                    : new RackRenamePicked(reference, RackRenamePickedKind.Rack, embed.Id, RackRenameEnvelope.ViewOf(embed), (decimal)place.X, (decimal)place.Y, i, key));
             }
 
             return found;

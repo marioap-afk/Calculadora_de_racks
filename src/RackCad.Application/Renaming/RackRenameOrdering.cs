@@ -19,11 +19,11 @@ namespace RackCad.Application.Renaming
     }
 
     /// <summary>
-    /// One reference of a rack as it was selected. The point is the centre of its geometry in the UCS that was active when it was selected, so
-    /// neither the insertion point nor a mirror of the block counts. <see cref="Turn"/> is the moment it was picked: every click has its own, and
+    /// One reference of a rack as it was selected. Its place is how far the centre of its geometry is along the two axes of the UCS that was active when
+    /// it was selected (<see cref="RackRenameOrdering.Along"/>), so neither the insertion point nor a mirror of the block counts. <see cref="Turn"/> is the moment it was picked: every click has its own, and
     /// what one window picked shares one. <see cref="Created"/> is the place of the reference among those of the drawing, in the order they were made.
     /// </summary>
-    public sealed record RackRenamePick(string RackId, DimensionViewKind View, double X, double Y, int Turn, bool IsClick, long Created);
+    public sealed record RackRenamePick(string RackId, DimensionViewKind View, decimal X, decimal Y, int Turn, bool IsClick, long Created);
 
     /// <summary>The racks in order, and what has to be said about how they were ordered (null when nothing).</summary>
     public sealed record RackRenameOrdered(IReadOnlyList<string> RackIds, string Notice);
@@ -32,9 +32,21 @@ namespace RackCad.Application.Renaming
     public static class RackRenameOrdering
     {
         /// <summary>Two centres closer than this, in drawing units, are in the same row or column.</summary>
-        public const double Tolerance = 0.01;
+        public const decimal Tolerance = 0.01m;
 
         private static readonly DimensionViewKind[] ViewPreference = { DimensionViewKind.Planta, DimensionViewKind.Frontal, DimensionViewKind.Lateral };
+
+        /// <summary>
+        /// How far a point of the drawing is along an axis of the UCS. Where that UCS has its origin does not count, because it moves them all alike. It is
+        /// added up in decimals: a centre that was moved or turned is off by its last bits, and 50.01 is 50.00999999999999801 to begin with, so with the
+        /// numbers as they come two racks a tolerance apart would be in one row or in two depending on where they are.
+        /// </summary>
+        public static decimal Along((double X, double Y, double Z) point, (double X, double Y, double Z) axis)
+        {
+            return Exact(point.X, 10) * Exact(axis.X, 15) + Exact(point.Y, 10) * Exact(axis.Y, 15) + Exact(point.Z, 10) * Exact(axis.Z, 15);
+
+            static decimal Exact(double value, int decimals) => Math.Round((decimal)Math.Clamp(value, -1e15, 1e15), decimals);
+        }
 
         /// <summary>The order a selection opens with: the one of the clicks when every rack was picked by one, and from left to right otherwise.</summary>
         public static RackRenameOrder Initial(IReadOnlyList<RackRenamePick> picks)
@@ -82,9 +94,9 @@ namespace RackCad.Application.Renaming
         private static RackRenameOrdered ByDirection(IReadOnlyList<RackRenamePick> picks, RackRenameOrder order, DimensionViewKind? common)
         {
             var horizontal = order == RackRenameOrder.LeftToRight || order == RackRenameOrder.RightToLeft;
-            var sign = order == RackRenameOrder.RightToLeft || order == RackRenameOrder.TopToBottom ? -1.0 : 1.0;
-            double Along(RackRenamePick pick) => sign * (horizontal ? pick.X : pick.Y);
-            double Across(RackRenamePick pick) => horizontal ? -pick.Y : pick.X; // ties read naturally: downwards, or to the right
+            var sign = order == RackRenameOrder.RightToLeft || order == RackRenameOrder.TopToBottom ? -1 : 1;
+            decimal Forward(RackRenamePick pick) => sign * (horizontal ? pick.X : pick.Y);
+            decimal Across(RackRenamePick pick) => horizontal ? -pick.Y : pick.X; // ties read naturally: downwards, or to the right
 
             var racks = ByRack(picks);
             var places = racks
@@ -97,7 +109,7 @@ namespace RackCad.Application.Renaming
 
             // What is still level goes by the moment it was picked and, inside one window, by its age: never by the order AutoCAD lists it.
             IEnumerable<RackRenamePick> Level(IReadOnlyList<RackRenamePick> some)
-                => Grouped(some, Along).SelectMany(row => Grouped(row, Across).SelectMany(same => same.OrderBy(pick => pick.Turn).ThenBy(pick => pick.Created)));
+                => Grouped(some, Forward).SelectMany(row => Grouped(row, Across).SelectMany(same => same.OrderBy(pick => pick.Turn).ThenBy(pick => pick.Created)));
 
             return new RackRenameOrdered(Level(places).Select(pick => pick.RackId).ToList(), common == null && racks.Count > 1
                 ? "Los racks elegidos no comparten una misma clase de vista: cada uno se ordena por la suya (planta, frontal o lateral)."
@@ -105,12 +117,12 @@ namespace RackCad.Application.Renaming
         }
 
         /// <summary>Ordered by that value and split where it jumps that much, so rows do not depend on which rack is looked at first.</summary>
-        private static IEnumerable<IReadOnlyList<RackRenamePick>> Grouped(IReadOnlyList<RackRenamePick> picks, Func<RackRenamePick, double> value)
+        private static IEnumerable<IReadOnlyList<RackRenamePick>> Grouped(IReadOnlyList<RackRenamePick> picks, Func<RackRenamePick, decimal> value)
         {
             var group = new List<RackRenamePick>();
             foreach (var pick in picks.OrderBy(value))
             {
-                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= Tolerance - NoiseOf(value(pick), value(group[group.Count - 1])))
+                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= Tolerance)
                 {
                     yield return group;
                     group = new List<RackRenamePick>();
@@ -120,15 +132,6 @@ namespace RackCad.Application.Renaming
             }
 
             if (group.Count > 0) yield return group;
-        }
-
-        // A centre that was moved or turned is off by some of the last bits of its coordinates, so a jump of just the tolerance may come back a little
-        // short. It is what those two values may have lost, and nothing else: with the other coordinate, or another rack, two that are level would not
-        // be apart from a third one by the same jump, and the order would depend on which of them was listed last.
-        private static double NoiseOf(double one, double other)
-        {
-            var largest = Math.Max(Math.Abs(one), Math.Abs(other));
-            return Math.Min(8 * (Math.BitIncrement(largest) - largest), Tolerance / 2);
         }
 
         private static List<RackRenamePick> FirstTurns(IReadOnlyList<RackRenamePick> picks)

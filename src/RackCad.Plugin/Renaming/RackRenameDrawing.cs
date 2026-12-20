@@ -25,7 +25,7 @@ namespace RackCad.Plugin.Renaming
         private readonly List<string> _blockNames = new List<string>();
         private readonly Dictionary<(ObjectId, double, double, double, double, double, double, double), Extents3d> _boxes
             = new Dictionary<(ObjectId, double, double, double, double, double, double, double), Extents3d>();
-        private readonly Matrix3d _toUcs;
+        private readonly CoordinateSystem3d _ucs;
         private IReadOnlyList<RackPayloadScan> _definitions;
         private IReadOnlyList<RackRenamePicked> _picked;
 
@@ -33,7 +33,7 @@ namespace RackCad.Plugin.Renaming
         /// <param name="ucs">The UCS that was active when they were picked (I-81 §2.5), so «from left to right» means the same when the plan is applied.</param>
         public RackRenameDrawing(Document document, Transaction transaction, IReadOnlyList<string> referenceKeys, Matrix3d ucs)
         {
-            _toUcs = ucs.Inverse();
+            _ucs = ucs.CoordinateSystem3d;
             _document = document ?? throw new ArgumentNullException(nameof(document));
             _database = document.Database;
             _transaction = transaction ?? throw new ArgumentNullException(nameof(transaction));
@@ -83,9 +83,12 @@ namespace RackCad.Plugin.Renaming
                 if (!known.TryGetValue(definition.ObjectId, out var rack)) known[definition.ObjectId] = rack = (RackRenameEnvelope.Read(payload), CentreOf(definition));
                 if (string.IsNullOrWhiteSpace(rack.Embed?.Id)) return new RackRenamePicked(key, RackRenamePickedKind.WithoutIdentity);
 
-                var place = rack.Centre.TransformBy(reference.BlockTransform).TransformBy(_toUcs);
+                var centre = rack.Centre.TransformBy(reference.BlockTransform);
                 return new RackRenamePicked(
-                    key, RackRenamePickedKind.Rack, rack.Embed.Id, RackRenameEnvelope.ViewOf(rack.Embed), place.X, place.Y, entity.Handle.Value, KeyOf(definition.ObjectId));
+                    key, RackRenamePickedKind.Rack, rack.Embed.Id, RackRenameEnvelope.ViewOf(rack.Embed), Along(_ucs.Xaxis), Along(_ucs.Yaxis), entity.Handle.Value,
+                    KeyOf(definition.ObjectId));
+
+                decimal Along(Vector3d axis) => RackRenameOrdering.Along((centre.X, centre.Y, centre.Z), (axis.X, axis.Y, axis.Z));
             }
         }
 
