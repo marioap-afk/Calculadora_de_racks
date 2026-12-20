@@ -12,6 +12,15 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**Las pruebas del editor clásico ya no son obligatorias — INTEGRADO** el **2026-12-20**, por orden del Owner («Sí, quitalas, si se rompe el editor clásico
+se usa el nuevo»; «Integra en main»). Rama `fix/pruebas-del-clasico-no-obligatorias`, [ADR-0084](adr/0084-las-pruebas-del-editor-clasico-no-son-obligatorias.md);
+no cambia RackCad ni las pruebas:
+- las Legacy, 451 de la suite de ventanas y 35 de Core, salen de la CI y de lo que «Full» exige. Siguen en el código y se corren a mano;
+- un fallo suyo no detiene nada: si algo del clásico se rompe, se usa la ventana RackCad;
+- las pruebas que abren el clásico para comprobar cálculo, BOM, guardado o código compartido siguen siendo obligatorias.
+
+El ahorro es pequeño: de 3 a 5 minutos por corrida local de ventanas y menos de medio minuto en la CI.
+
 **Arreglo — pruebas más cortas y sin repeticiones — INTEGRADO** el **2026-12-20**, por orden del Owner («Sí, hay que integrar las 3, luego revisamos la
 suite de ventanas»). Son tres ramas en un solo merge, el de `fix/calculo-push-back`:
 - **`fix/calculo-push-back`:** recalcular un Push Back repetía trabajo. Buscaba en el catálogo la misma arista por cada altura posible del larguero
@@ -194,8 +203,8 @@ Workflow V2, EXTENSION, por mandato directo del Owner). Cumple el punto 3 de
 [ADR-0052](adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md):
 - **Las pruebas:** las que solo verifican la pantalla del editor clásico llevan `[Trait("Category", "Legacy")]` y salen de la suite habitual. Ninguna se
   borra ni se omite.
-- **Tres comandos:** Habitual, Legacy y Full, definidos una sola vez en `AGENTS.md` («Comandos canonicos»). Full, el del Candidato, sigue sin filtro;
-  la CI corre lo mismo, con la suite de ventanas repartida en dos máquinas desde el 2026-12-19.
+- **Tres comandos:** Habitual, Legacy y Full, definidos una sola vez en `AGENTS.md` («Comandos canonicos»). Desde el 2026-12-20
+  (ADR-0084) Full y la CI tampoco corren las Legacy, y Habitual y Full son el mismo comando.
 - **El aviso:** las órdenes que abren una superficie clásica (RACKMENU, RACKNUEVO, RACKBIBLIOTECA, RACKBIBLIOTECAABRIR, RACKSELECTIVO, RACKPUSHBACK,
   RACKCANTILEVER y RACKEDITAR) escriben una línea en la línea de comandos: el editor es Legacy y la edición soportada está en la ventana RACKCAD. El aviso no es
   modal y no redirige.
@@ -2443,8 +2452,8 @@ Los tres editores con cotas (Selectivo, Dinámico y Push Back) ofrecen ya «Most
 
 ### Sin trabajo activo de I-70 (integrada el 2026-11-28)
 
-El seguimiento «Separar las pruebas del clásico legacy» de I-64 queda hecho. Para el día a día, la suite Habitual
-(`--filter "Category!=Legacy"`). Para el Candidato, Full sin filtro. Una prueba nueva solo es Legacy si su único valor es la pantalla del
+El seguimiento «Separar las pruebas del clásico legacy» de I-64 queda hecho. Para el día a día, el Candidato y la CI,
+`--filter "Category!=Legacy"` (ADR-0084). Una prueba nueva solo es Legacy si su único valor es la pantalla del
 clásico (AGENTS.md, «Habitual, Legacy y Full»). Seguimientos, en [ideas-futuras](ideas-futuras.md) («I-70 — después del cierre (2026-11-28)»):
 - **Seis pruebas de la ventana RackCad fallaron una vez** por errores de binding ajenos en una UI Full local, y no se reprodujeron: hay que hacer robusta su
   captura.
@@ -4350,11 +4359,21 @@ la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
 
+**Pruebas del clásico no obligatorias (`fix/pruebas-del-clasico-no-obligatorias`) — 2026-12-20:** sobre el Candidato `35166dc66`:
+- Core Full en local, sobre ese SHA exacto y con el árbol limpio: 23 343 = 22 940/0/403; build Debug de la solución, con UI y Plugin, con 0 errores;
+- CI de push 50644251758 en verde y cobertura 50644258143: corrieron 4 072 pruebas de ventanas y 23 343 de Core, ninguna Legacy, y las líneas y ramas
+  cubiertas suman lo mismo que en `main` `8d278dfce`;
+- **UI Full en local: no se repitió sobre ese SHA.** El Owner dio por buena la de ese mismo día sobre `8d278dfce`, entonces todavía con las Legacy:
+  4 523 = 4 475/0/48. La rama no toca `src/`, `tests/` ni `assets/`.
+
+`main` no avanzó desde la base de la rama. El commit de cierre, solo documental, se acredita con su propia CI (ADR-0083). No lleva fila en ROADMAP ni tag de
+integración. No hay validación en AutoCAD porque no cambia el producto.
+
 **Pruebas más cortas y sin repeticiones (`fix/calculo-push-back`) — 2026-12-20:** sobre el Candidato `93004391b`, que reúne las tres ramas:
 - Core Full en local, sobre ese SHA exacto y con el árbol limpio: 23 378 = 22 975/0/403;
 - build Debug de la solución, con UI y Plugin, con 0 errores;
 - CI de push 50632819231 en verde y cobertura 50632821235: 86 724 de 93 715 líneas y 42 110 de 52 445 ramas; trabajo Core con cobertura, de 4.9 a 8.1 minutos en cuatro muestras, tres de ellas sobre `c91f93377`;
-- **UI Full en local: no se corrió.** El Owner la dejó para después de integrar. Cuenta la de la CI sobre el mismo SHA, que corre en Windows;
+- **UI Full en local:** el Owner la dejó para después de integrar. Se corrió ese mismo día sobre el merge `8d278dfce`: 4 523 = 4 475/0/48;
 - **sin validación en AutoCAD:** el cambio no altera lo que se dibuja, y el Owner ordenó integrar sabiéndolo.
 
 `main` no avanzó desde la base de las ramas. El commit de cierre, solo documental, se acredita con su propia CI (ADR-0083). Como los arreglos puntuales

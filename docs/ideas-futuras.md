@@ -2255,6 +2255,9 @@ sexta y la séptima tanda está en sus secciones de arriba y no se repite.
   - «Guardar como plantilla…» de la cabecera (CB-11) y las cabeceras de los módulos de Dinámico («Editar cabecera…» y «Copiar a otros
     módulos…»), que construido.md deja en «Lo que falta» de «Cuarta tanda, cb»;
   - la pieza suelta de Cantilever, que sigue en los configuradores del clásico (RCT, CT5-08).
+- **Sus pruebas (contado el 2026-12-20 sobre `8d278dfce`):** no hay que rehacerlas todas. En la suite de ventanas, 451 son Legacy y se borran con él;
+  otras 1 065, como mucho, nombran algo que desaparecería, y unas 3 000 no dependen de él. En Core son 35, 539 como mucho, y unas 22 800. Es una cuenta
+  por texto: falta mirar, una a una, cuáles ya tienen su igual. Las de cálculo, BOM o guardado van a Core; las de pantalla, a la ventana RackCad.
 - **La lista de retiro:** qué órdenes se retiran, con la entrada de respaldo (RACKMENU), la decide el Owner (A-14, §2, decisión 4; §6,
   fase 9; C-07).
 

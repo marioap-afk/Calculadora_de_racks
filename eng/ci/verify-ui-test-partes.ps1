@@ -2,7 +2,7 @@
 
 # La suite de ventanas corre repartida en varias maquinas (ci.yml, `ui-tests-partes`). Este script comprueba que
 # entre todas hicieron la suite ENTERA y una sola vez: junta los TRX de las partes y los compara con la lista completa
-# que el propio ensamblado declara, sin filtro. Un filtro que deja de coincidir pasaria en verde sin correr nada
+# que el propio ensamblado declara, sin las Legacy (ADR-0084) y sin repartir. Un filtro que deja de coincidir pasaria en verde sin correr nada
 # (AGENTS.md, «Una seleccion de pruebas que no selecciona nada es un FALLO»); aqui se vuelve rojo.
 #
 # Se compara por METODO (clase.metodo) y no por caso: una teoria con datos que no se serializan se declara una vez y
