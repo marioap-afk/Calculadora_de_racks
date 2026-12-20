@@ -220,10 +220,11 @@ jobs:
     # el, da igual cuantos nucleos haya o cuanto paralelice xUnit. Dos hilos exigen dos procesos, y van en maquinas
     # distintas porque en la misma se quitarian el foco, que algunas pruebas usan de verdad.
     #
-    # Fusible (I-45 G2). Medido el 2026-12-19 sobre la suite en un solo trabajo: mediana de 7.3 min y maximo de 9.2,
-    # que la maquina que toque cambia hasta ~1.7x. 25 deja holgura de sobra. Importa especialmente aqui: el dialogo
-    # por defecto de ese hilo es un MessageBox modal REAL, de modo que un cuelgue seria indefinido. Si una parte
-    # crece mucho mas que la otra, lo que toca es mover una familia en la lista de abajo, no subir esto.
+    # Fusible (I-45 G2). Medido el 2026-12-19: la suite en un solo trabajo tardaba una mediana de 7.3 min y un maximo
+    # de 9.2; con este reparto cada parte tarda de 2.8 a 4.8, segun la maquina que toque. 25 deja ~5x sobre el peor
+    # caso. Importa especialmente aqui: el dialogo por defecto de ese hilo es un MessageBox modal REAL, de modo que un
+    # cuelgue seria indefinido. Si una parte crece mucho mas que la otra, lo que toca es mover una familia en la lista
+    # de abajo, no subir esto.
     timeout-minutes: 25
     strategy:
       # Las dos acaban siempre: con una en rojo, el diagnostico de la otra sigue sirviendo.
@@ -248,13 +249,13 @@ jobs:
       #
       # El reparto sale de UNA lista: la parte 1 corre esas familias y la parte 2 corre TODO lo demas, con el filtro
       # contrario. Una clase nueva cae sola en una de las dos; ninguna puede quedar fuera ni correr dos veces, y
-      # `ui-tests` lo comprueba en cada corrida. Las cinco familias son ~47 % del trabajo del hilo STA.
+      # `ui-tests` lo comprueba en cada corrida. Las seis familias son la mitad del trabajo del hilo STA.
       - name: dotnet test UI controls, parte ${{ matrix.parte }} (TRX + blame-hang)
         shell: pwsh
         env:
           PARTE: ${{ matrix.parte }}
         run: |
-          $familias = 'PushBackC', 'PushBackDe', 'PushBackE', 'PushBackS', 'PushBackW' |
+          $familias = 'PushBackB', 'PushBackC', 'PushBackDe', 'PushBackE', 'PushBackS', 'PushBackW' |
             ForEach-Object { "RackCad.UI.Tests.$_" }
           $filtro = if ($env:PARTE -eq '1') {
             ($familias | ForEach-Object { "FullyQualifiedName~$_" }) -join '|'
