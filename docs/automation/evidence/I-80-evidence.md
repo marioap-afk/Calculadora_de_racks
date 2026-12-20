@@ -347,3 +347,13 @@ dos encontraron por separado el mismo fallo:
 
 En lugar de añadir los casos sueltos, la prueba recorre las 3750 secuencias de cinco pasos entre maximizar, media pantalla, acoplar, llevar AutoCAD al otro
 monitor y arrastrar, que empiezan por una acción del menú, con AutoCAD en cada uno de los dos monitores.
+
+**Tercera vuelta.** Sobre `1e4cd70a8`, revisor **CONFORME** y Architect **CONFORMING**, con A-3 **ACEPTADA**. Cada uno recorrió por su cuenta, en
+simulación, muchas más secuencias que la prueba del repositorio, también con «Restaurar» y «Desacoplar» en medio. El revisor ejecutó la DLL de ese commit:
+5788 vueltas comprobadas sin fallos en cuatro escritorios. Quedan anotados, sin corregir:
+
+- Si AutoCAD no cumple «Centrar» o «Mover» sobre una ventana del usuario y la deja con otro tamaño, «Restaurar» no devuelve el anterior. El fallo se dice y
+  la ventana queda al alcance. Con los monitores del Owner no apareció en la simulación.
+- A-3 §4 habla de tapar «otro monitor de otra escala». En la simulación del revisor también se corre la ventana al tapar uno de la misma escala que el de
+  AutoCAD, si el principal tiene otra. Solo simulado.
+- A-3 §5 dice «cualquier secuencia de cinco pasos». Son las que empiezan por una acción del menú.
