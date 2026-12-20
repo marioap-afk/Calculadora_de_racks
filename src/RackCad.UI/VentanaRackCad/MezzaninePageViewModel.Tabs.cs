@@ -374,7 +374,7 @@ namespace RackCad.UI.VentanaRackCad
             if (_rack.Lines.Count > 1)
                 joistRows.Insert(0, new MezzanineTableRow(Joists("todos los pasillos", () => Between().Select(at => _rack.Aisles[at].Joists).ToList(), change => Change(rack => MezzanineEditing.WithJoists(rack, change)), () => true)
                     .Prepend(new MezzanineText("Todos los pasillos", isStrong: true)).ToArray()) { StandsOut = true });
-            var joistColumns = new[] { ("Cargadores", 116.0), ("Cuántos por frente", 78), ("A no más de (in)", 78), ("Quedan", 168) };
+            var joistColumns = new[] { ("Cargadores", 108.0), ("Cuántos por frente", 78), ("A no más de (in)", 78), ("Quedan", 168) };
 
             return new MezzanineBlock[]
             {
@@ -392,8 +392,8 @@ namespace RackCad.UI.VentanaRackCad
                 new MezzanineFields(new MezzanineButtons(new MezzanineButton("Agregar piso", "Agregar piso", () => Change(MezzanineEditing.AddFloor), () => _rack.FloorCount < MezzanineRules.MaxFloors))),
                 new MezzanineTitle("Pasillos"),
                 new MezzanineNote("La marca pone o quita el piso en todo el pasillo. Para quitarlo solo en unas celdas, usa la pestaña «Matriz»."),
-                new MezzanineTable(new[] { ("Pasillo", 140.0), ("Ancho (in)", 76), ("Uso", 150) }.Concat(Enumerable.Range(1, _rack.FloorCount).Select(floor => ("Piso " + floor, 50.0)))
-                    .Concat(new[] { ("Apoyo del piso", 164.0) }).Concat(joistColumns).ToList(), Enumerable.Range(0, _rack.Aisles.Count).Select(Aisle)),
+                new MezzanineTable(new[] { ("Pasillo", 134.0), ("Ancho (in)", 76), ("Uso", 150) }.Concat(Enumerable.Range(1, _rack.FloorCount).Select(floor => ("Piso " + floor, 50.0)))
+                    .Concat(new[] { ("Apoyo del piso", 156.0) }).Concat(joistColumns).ToList(), Enumerable.Range(0, _rack.Aisles.Count).Select(Aisle)),
                 new MezzanineFields(MezzanineBox.Number("Separadores por cabecera", () => _rack.SeparatorsPerFrame, count => Change(rack => rack with { SeparatorsPerFrame = (int)count }), 0, 20, isWhole: true,
                     enabled: () => Enumerable.Range(0, _rack.Aisles.Count).Any(at => !MezzanineRules.IsEdge(_rack, at) && _rack.Aisles[at].Use == MezzanineAisleUse.Separator)).With("Separadores por cabecera", 150)),
                 new MezzanineTitle("Cargadores del piso"),

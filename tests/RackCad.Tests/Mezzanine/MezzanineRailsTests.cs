@@ -467,6 +467,10 @@ namespace RackCad.Tests
             Assert.Contains(notices, notice => notice.StartsWith("Línea E, celda 3 a 4, 7 a 9, 11 a 12: arriba del Piso 1 ", StringComparison.Ordinal));
             Assert.DoesNotContain(notices, notice => notice.StartsWith("Línea A,", StringComparison.Ordinal) || notice.Contains("Piso 3"));
             Assert.Empty(MezzanineRules.NoticesOf(MezzanineTestKit.PostsOnly(low)));
+
+            // It is the railing of that floor: one as low as the levels has nothing over them, nor one with no largueros.
+            Assert.Empty(MezzanineRules.NoticesOf(Leveled(low, one => one with { Top = 8 })));
+            Assert.Empty(MezzanineRules.NoticesOf(Leveled(low, one => one with { BeamsBy = MezzanineRailBeams.None })));
         }
 
         // A gate over the cell opens where the floor of that side starts, which may be the other face of the first rack.
@@ -518,6 +522,8 @@ namespace RackCad.Tests
             Assert.Single(Errors(Railed(MezzanineEditing.WithRailLevel(Example(), 1, one => one with { Top = 36 }), one => one with { Rise = 40 })));
 
             // The ones that brace say their clear, and the ground too.
+            Assert.Equal("Barandal del Piso 3: los largueros no caben con un claro de 8 in. Súbelo.", // one alone, but inside the floor
+                Assert.Single(Errors(Railed(MezzanineEditing.WithRailLevel(Example(), 2, one => new MezzanineRailLevel(0, MezzanineRailBeams.Bracing, 1, 48, 8)), one => one with { Rise = 8 }))));
             Assert.Equal("Barandal de la planta baja: los largueros no caben con un claro de 5 in. Súbelo.", Assert.Single(Errors(Ground(Example(), one => one with { Clear = 5 }))));
             Assert.Equal("Barandal de la planta baja y de los Pisos 1 a 3: no caben 12 largueros hasta 48 in del piso. Pon menos o súbelo.",
                 Assert.Single(Errors(Ground(Leveled(Example(), one => one with { Beams = 12 }), one => one with { BeamsBy = MezzanineRailBeams.Railing, Beams = 12 }))));
@@ -689,6 +695,13 @@ namespace RackCad.Tests
                 Assert.Equal((height, height > 0 ? 6.0 : 3.0), (height, MezzanineRules.DepthOf(one, 0)));
                 Assert.Equal((height, height > 0 ? 1 : 0), (height, Pieces(one, MezzanineViewKind.Section, 1, HeaderBlockRole.Post).Count - Pieces(Reinforced(0), MezzanineViewKind.Section, 1, HeaderBlockRole.Post).Count));
             }
+
+            // One reinforced post makes the line as deep as it, where the line has a post; one that nobody uses is not said.
+            var bare0 = Reinforced(0);
+            var two = bare0 with { Posts = bare0.Posts.Append(rack.Posts[0] with { Id = "otro", Name = "Otro" }).ToArray() };
+            MezzanineRack Other(int cells) => MezzanineEditing.WithLine(two, 0, line => line with { OtherFrameId = "otro", OtherPosts = new[] { 13 }, Cells = line.Cells.Select((id, cell) => cell < cells ? id : null).ToArray() });
+            Assert.Equal((6.0, 3.0), (MezzanineRules.DepthOf(Other(12), 0), MezzanineRules.DepthOf(Other(10), 0)));
+            Assert.Empty(MezzanineRules.NoticesOf(rack with { Posts = rack.Posts.Append(rack.Posts[0] with { Id = "otro", Name = "Otro", WholeReinforcement = false }).ToArray() }));
 
             // In the plan it is behind its post, as deep as it is.
             var first = Pieces(rack, MezzanineViewKind.Plan, 3, HeaderBlockRole.Post).Where(piece => piece.Insertion.Y > -5).Select(piece => (Math.Round(piece.Insertion.X, 3), Math.Round(piece.Insertion.Y, 3))).ToHashSet();
