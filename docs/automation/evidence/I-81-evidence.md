@@ -159,7 +159,7 @@ Arquetipo propuesto: **EXTENSION**.
 | EXP-02 | Negativo. Cada dato tiene un dueño; las copias internas y la etiqueta son representaciones |
 | EXP-03 | Negativo. La cabecera antigua sin envoltura está localizada (`RackProjectStore.DeserializeLooseCabecera`) |
 | EXP-04 | **Activada y cerrada.** Hay consumidores a más de un salto. Inventario con su comportamiento en DC-05; pruebas N-15, N-19 y N-20 |
-| EXP-05 | **Activada, abierta hasta el smoke.** Un solo `U`, refresco tras `U`, orden de los clics, escritura real y fallo a mitad no se pueden probar fuera de AutoCAD. Salida: guion repetible con resultado observable en §7 |
+| EXP-05 | **Activada y cerrada.** Un solo `U`, refresco tras `U`, orden de los clics, escritura real y fallo a mitad no se pueden probar fuera de AutoCAD. Resultados: §5 y §9 |
 | EXP-06 | **Activada y cerrada.** Fallos silenciosos del camino: ver la tabla siguiente |
 | EXP-07 | **Activada y cerrada.** DC-07. Un tipo que la orden no conoce queda bloqueado con su motivo, y N-22 obliga a decidirlo al integrarlo |
 | EXP-08 | **Activada y cerrada.** `RackCloner`, que usan `RACKDUPLICAR` y `RACKLAYOUT`, renombra cualquier texto igual al nombre del original, también un número. Está fuera de alcance: se anota en `ideas-futuras.md`. N-11 demuestra que la orden nueva no lo repite |
@@ -249,8 +249,9 @@ la lista», igual que con cualquier otra orden. Se dice en la guía.
 
 ## 6. Conformidad independiente
 
-Diez rondas, dos revisores de Codex (Architect y Coordinator) en sesiones separadas y solo lectura. Hallazgos, correcciones y las tres enmiendas, en
-[decisiones](../decisions/I-81.md) §8 a §18. La décima, sobre `b4fee90bc`: **CONFORME** los dos, cero REQUIRED abiertos.
+Trece rondas, dos revisores de Codex (Architect y Coordinator) en sesiones separadas y solo lectura. Hallazgos, correcciones y las tres enmiendas, en
+[decisiones](../decisions/I-81.md) §8 a §23. La décima, sobre `b4fee90bc`: **CONFORME** los dos con el producto. La undécima y la duodécima piden corregir
+documentos. La decimotercera, sobre el Candidato `68c665dd3`: **CONFORMING** los dos, cero hallazgos.
 
 ## 7. Intersecciones antes del Candidato (READY-04, 2026-12-20)
 
@@ -264,3 +265,108 @@ Diez rondas, dos revisores de Codex (Architect y Coordinator) en sesiones separa
 | I-74 | Sin rama viva: L26 ya está en la base | Nada |
 
 Ningún cruce cambia una decisión de esta unidad ni de las otras.
+
+## 8. READY
+
+Se declara `FINAL_CANDIDATE_SHA` = `68c665dd348aacec4ced6e628d8bf28b8a61f7da`. Lo que sigue se registra después, en commits que solo tocan `docs/`.
+
+| Condición | Estado |
+|---|---|
+| READY-01 | Alcance congelado completo, sin diferimientos |
+| READY-02 | Un gate, cerrado. Decisiones, A-1 a A-3, ayuda, README y guía versionados |
+| READY-03 | Cero REQUIRED abiertos. EXP-01 sigue en clase B. Las dos decisiones que tocaban al Owner, tomadas ([decisiones](../decisions/I-81.md) §21) |
+| READY-04 | `main` en `7fbe25769`, dentro del Candidato. Fusión en vez de rebase, aceptada por el Owner. Cruces, en §7 |
+| READY-05 | CI de push del SHA exacto, seis trabajos verdes (§9) |
+| READY-06 | Architect y Coordinator: **CONFORMING** sobre el SHA exacto, cero hallazgos nuevos |
+| READY-07 | Árbol limpio y HEAD = Candidato antes y después de las suites |
+| READY-08 | OV-01 a OV-10 asignados a I-81 y preparados en la [guía](I-81-ov-guide.md) |
+| READY-09 | Freeze con el blob `b503cfff` sin tocar desde `90fff9847`; diferencia con el acuerdo, solo la línea `Frozen`; A-1 a A-3 seguidas. Tráiler ausente, aceptado por el Owner |
+
+Una precisión de orden: la corrida con cobertura se lanzó a las 07:36, antes de que el CI de push terminara a las 07:39, cuando los dos revisores ya habían
+contestado. Mide el mismo SHA.
+
+**`main` avanzó después.** A las 08:09, con el Candidato ya fijado, pasó a `8d278dfce`: un arreglo del cálculo de Push Back y una regla sobre el cierre
+documental. `git merge-tree` no da ningún conflicto con el Candidato. No se incorpora aquí: sería una tercera fusión, y la excepción del Owner cubre solo las
+dos que nombra. Antes de integrar hace falta otro Candidato con esa base (WORKFLOW §11.5), con su evidencia y la Owner Validation que corresponda.
+
+## 9. Candidato `68c665dd3`
+
+### Suites, builds y CI
+
+| Evidencia | Resultado |
+|---|---|
+| SDK resuelto | 8.0.423 |
+| Core completa local, con Legacy | 23 247 correctas, 403 omitidas, 0 fallos, de 23 650; 15 min 59 s |
+| Ventanas completa local | 4530 correctas, 48 omitidas, 0 fallos, de 4578; 14 min 23 s |
+| Build Debug de `RackCad.UI` y de `RackCad.Plugin` | 0 avisos, 0 errores cada uno |
+| CI de push `50631731345` | `head_sha` exacto. Los seis trabajos en verde. Core 23 247 correctas y 403 omitidas; ventanas 375 + 4155 correctas y 48 omitidas; bundle verificado |
+| CI con cobertura `50632158022` | Los seis trabajos en verde. Artifact `17368517022`, `measured_sha` = Candidato. Líneas 92.6 %, ramas 80.4 %. `Application/Renaming`: 820 de 828 líneas |
+
+Las pruebas omitidas son las mismas en local y en el CI, y ninguna es de I-81.
+
+### DLL para la Owner Validation
+
+| | |
+|---|---|
+| Ruta | `D:\i81-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll` |
+| InformationalVersion | `1.0.0+68c665dd348aacec4ced6e628d8bf28b8a61f7da` (también en Application, Domain y UI) |
+| SHA-256 | `1EDB2ED927E3318E1A9590AFA7EC831A136C5DABCB324AEDA14D8535FB29DF0C` |
+
+### Prueba técnica en AutoCAD 2025
+
+Una instancia propia y dibujos propios. El SHA-256 del módulo cargado en el proceso es el de la tabla. Los dos avisos de `NETLOAD` se contestaron con «Load
+Once», con un clic de pantalla. La prueba técnica no es la Owner Validation.
+
+| Qué | Resultado |
+|---|---|
+| Cancelar, «nada que cambiar» y `U` después | Volcados iguales |
+| Ocho racks de los seis sistemas, elegidos por una sola vista | 11 vistas: cambian el nombre y el diseño del sobre, la etiqueta y el bloque, y nada más |
+| Un `U`, y `REDO` | El volcado de antes; y el de después |
+| 49 fallos inducidos, uno por escritura | Dibujo idéntico las 49 veces |
+| Bloque, referencia o posición que cambian con la tabla abierta | No escribe y enseña la tabla nueva |
+| Trabajo sin escribir en la ventana | Motivo en su fila, «Aplicar» apagado, «Quitar los que tienen error» sigue con los demás, borrador intacto |
+| Lista de la ventana | Nombres nuevos al aplicar |
+| Guardar, cerrar y reabrir | Nada cambia ni aparece; solo faltan 161 bloques anónimos sin uso, que AutoCAD purga al guardar |
+| «Actualizar» en la ventana y en `RACKEDITAR` | El nombre nuevo sigue en las tres vistas |
+| BOM de antes y después | Solo cambian nombres, y la descripción de la Cabecera y de la Cama |
+| Guía del Owner, casos 1 a 7 y 9, en un dibujo vacío | Lo que dice la guía |
+| Punto de inserción contra centro (N-5) | Cuenta el centro (§3) |
+| Dibujo hecho por I-70 en noviembre (cinco racks de tres sistemas) | Cuatro renombrados con sus vistas. El quinto queda bloqueado con razón: sus dos vistas guardan holguras distintas |
+| Etiqueta en pantalla (N-18, A-2) | Se repinta sola al aplicar y con `U`, sin Regen (tres capturas de la pantalla real) |
+| 312 racks y 618 vistas (N-23), tres pasadas con el equipo libre | Elegir todo, leer y abrir la tabla: 1.3 s. De la orden al dibujo repintado: de 6.6 a 7.2 s; de eso, «Aplicar» son 2.6 s. Un `U` deja el volcado idéntico |
+
+El caso 8 de la guía se probó con otros racks y los mismos pasos. Del caso 10 quedan para el Owner los seis sistemas en dibujos anteriores de verdad.
+
+### Mutaciones de la ventana
+
+29 sobre `b4fee90bc`, con el mismo `src/`. Todas ponen alguna prueba en rojo; sin cambios, 55 de 55.
+
+| Criterio | Pruebas en rojo por mutación |
+|---|---|
+| N-9 | 7, 3, 1 y 1 |
+| N-14, N-16 | 4; 2 |
+| N-15 | 13, 2, 1 y 1 |
+| N-19 | 1, 1 y 1 |
+| N-24, N-25 | 2, 2, 2 y 1; 3 |
+| Hallazgos de la conformidad | CA-01 2, CA-02 1, CA-09 1 y 1, CC-08 2, 3 y 12, CC-09 1, CC-14 1, CC-15 1, CC-24 1 |
+
+## 10. Métricas (INITIATIVE_LIFECYCLE §11)
+
+| Métrica | Valor |
+|---|---|
+| Arquetipo inicial / final y disparadores | EXTENSION / EXTENSION; ninguno |
+| Rondas de Discovery y EXP | Dos: la segunda corrige el Discovery con el borrador 2 del Freeze. EXP-01 clase B; EXP-04 a EXP-09 activadas y cerradas; EXP-05 se cierra con §5 y §9 |
+| Rondas de los revisores y modo | Diseño 3. Conformidad 13: diez sobre el producto hasta CONFORME, tres sobre documentos, proceso y Candidato. SEPARATE SESSION siempre |
+| Gates totales / verificables | 1 / 1 |
+| Full locales | Core 1 y ventanas 1, las dos sobre el Candidato. Otra Core, sobre `c68eb3690`, se cortó al saber que ese commit no sería el Candidato |
+| Intentos de Candidato e invalidaciones | 1 declarado. `c68eb3690` y `87fceb8be` se propusieron y no pasaron READY-06 por sus documentos |
+| Intentos de CI y rojos no leídos | 22 de push hasta el Candidato, 3 rojos (`facf49d9a`, `9efda4be9`, `567fc7bf6`), todos leídos y corregidos; 1 con cobertura |
+| Rondas del Owner | 1 de proceso, con tres respuestas. Ninguna de producto |
+| Desviaciones | Fusión en vez de rebase, dos veces, publicada antes de preguntar; tráiler del Freeze ausente. Las dos, aceptadas por el Owner solo para I-81 |
+| Invalidaciones de Freeze | 0. Tres enmiendas |
+| Hallazgos escapados después del merge | UNKNOWN |
+| Duración activa del Owner | UNKNOWN |
+
+## 11. Pendiente
+
+La Owner Validation, con la [guía](I-81-ov-guide.md). La integración, el cierre y sus documentos no forman parte de esta entrega.
