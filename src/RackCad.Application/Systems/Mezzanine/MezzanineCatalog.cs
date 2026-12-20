@@ -68,11 +68,12 @@ namespace RackCad.Application.Systems.Mezzanine
         public static string LabelOf(MezzanineSeparator separator) => separator == MezzanineSeparator.Structural ? "Estructural" : "Formado";
 
         public static IReadOnlyList<MezzanineEnd> Ends { get; } =
-            new[] { MezzanineEnd.Railing, MezzanineEnd.Door, MezzanineEnd.Elevator, MezzanineEnd.Mezzanine, MezzanineEnd.Wall, MezzanineEnd.Other };
+            new[] { MezzanineEnd.Railing, MezzanineEnd.Entrance, MezzanineEnd.Door, MezzanineEnd.Elevator, MezzanineEnd.Mezzanine, MezzanineEnd.Wall, MezzanineEnd.Other };
 
         public static string LabelOf(MezzanineEnd end) => end switch
         {
             MezzanineEnd.Railing => "Barandal",
+            MezzanineEnd.Entrance => "Entrada",
             MezzanineEnd.Door => "Puerta",
             MezzanineEnd.Elevator => "Elevador",
             MezzanineEnd.Mezzanine => "Otro mezzanine",

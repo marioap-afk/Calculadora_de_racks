@@ -329,6 +329,115 @@ namespace RackCad.UI.Tests
 
         // Each end of an aisle says what it has, on all the floors or on one, and the first row says it for all the aisles at once.
         [Fact]
+        public void EachFrontSaysWhatItHasLevelByLevel()
+        {
+            var rig = new Rig();
+            var page = rig.Page;
+            page.Tab = MezzanineTab.Ends;
+            var face = List(page, "Cara de los frentes");
+            Assert.Equal(new[] { "Línea P1, de postes", "Línea C, cara de abajo", "Línea D, cara de abajo", "Línea E, cara de abajo" }, face.Options.Select(option => option.Label).ToArray());
+            Assert.Equal(("Línea P1, de postes", "todos"), (face.Selected.Label, Box(page, "Frentes de la cara").Text));
+            string All(string level) => Cells(page).OfType<MezzanineText>().Select(text => text.Text).ElementAt(Cells(page).OfType<MezzanineText>().ToList().FindLastIndex(text => text.Text == level) + 1);
+            MezzanineList At(string level) => List(page, "Qué hay en esos frentes, " + level);
+            Assert.Equal(("1 a 12: barandal", "1 a 12: largueros"), (All("Piso 2"), All("Planta baja")));
+            Assert.Equal(new[] { "Largueros", "Entrada" }, At("planta baja").Options.Take(2).Select(option => option.Label).ToArray());
+
+            // One front, then some; the rest stay.
+            Box(page, "Frentes de la cara").Text = "3";
+            Choose(At("planta baja"), "Entrada");
+            Box(page, "Frentes de la cara").Text = "3, 7-9";
+            Assert.Equal("3, 7 a 9", Box(page, "Frentes de la cara").Text);
+            Assert.Equal((null, "varía"), (At("planta baja").Selected, At("planta baja").Hint));
+            Choose(At("Piso 1"), "Pared");
+            Assert.Equal(("1 a 2: largueros; 3: entrada; 4 a 12: largueros", "1 a 2: barandal; 3: pared; 4 a 6: barandal; 7 a 9: pared; 10 a 12: barandal", "1 a 12: barandal"), (All("Planta baja"), All("Piso 1"), All("Piso 2")));
+
+            // What cannot be read changes nothing, and it says what is expected; with nothing written, all of them.
+            Box(page, "Frentes de la cara").Text = "13";
+            Assert.Equal("Escribe frentes de 1 a 12, como «3, 7 a 9», o «todos».", Box(page, "Frentes de la cara").Problem);
+            Box(page, "Frentes de la cara").Text = string.Empty;
+            Box(page, "Frentes de la cara").Text = "todos";
+            Assert.Equal(("todos", string.Empty), (Box(page, "Frentes de la cara").Text, Box(page, "Frentes de la cara").Problem));
+            Choose(At("Piso 3"), "Otro mezzanine");
+            Assert.Equal("1 a 12: otro mezzanine", All("Piso 3"));
+            page.Undo();
+            Assert.Equal("1 a 12: barandal", All("Piso 3"));
+
+            // Another face has its own places: only the fronts with nothing over the floor of its levels, and no ground.
+            Choose(List(page, "Cara de los frentes"), "Línea E, cara de abajo");
+            Assert.Equal(("5 a 6, 10: barandal", "3 a 12: barandal"), (All("Piso 1"), All("Piso 3")));
+            Assert.Empty(Cells(page).OfType<MezzanineList>().Where(list => list.Name == "Qué hay en esos frentes, planta baja"));
+            Box(page, "Frentes de la cara").Text = "4";
+            Assert.Equal((false, true), (At("Piso 1").IsEnabled, At("Piso 3").IsEnabled));
+            Box(page, "Frentes de la cara").Text = "4 a 5";
+            Choose(At("Piso 1"), "Puerta");
+            Assert.Equal(new[] { (6, 4, 0, MezzanineFace.Down, MezzanineEnd.Door) }, page.Rack.Openings.Where(one => one.LineId != 1).Select(one => (one.LineId, one.Cell, one.Floor, one.Face, one.End)).ToArray());
+
+            // Without that line, the first face again; with no rails, what is at the ground says nothing.
+            page.Tab = MezzanineTab.Mezzanine;
+            Press(page, "Quitar la línea E");
+            page.Tab = MezzanineTab.Ends;
+            Assert.Equal("Línea P1, de postes", List(page, "Cara de los frentes").Selected.Label);
+            Choose(List(page, "Tipo de barandal"), "Solo los postes");
+            Assert.Equal("1 a 2: nada; 3: entrada; 4 a 12: nada", All("Planta baja"));
+
+            // Another mezzanine starts with all its fronts, and with fewer cells the ones that are left.
+            page.Reset();
+            page.Tab = MezzanineTab.Ends;
+            Assert.Equal("todos", Box(page, "Frentes de la cara").Text);
+            Box(page, "Frentes de la cara").Text = "2, 11";
+            page.Tab = MezzanineTab.Mezzanine;
+            Box(page, "Celdas a lo largo").Text = "4";
+            page.Tab = MezzanineTab.Ends;
+            Assert.Equal("2", Box(page, "Frentes de la cara").Text);
+        }
+
+        [Fact]
+        public void ARackTakesItsFondosFromItsRow()
+        {
+            var page = new Rig().Page;
+            string Names() => string.Join(" ", page.Rack.Lines.Select(line => line.Name));
+            Assert.Equal("1", Box(page, "Cuántos fondos de la línea A").Text);
+            Assert.Empty(Cells(page).OfType<MezzanineBox>().Where(box => box.Name == "Cuántos fondos de la línea P1"));
+            Box(page, "Cuántos fondos de la línea A").Text = "3";
+            Assert.Equal("P1 A A-2 A-3 B C D E", Names());
+            Assert.Contains("fondo 3 de A", Cells(page).OfType<MezzanineText>().Select(text => text.Text));
+            Assert.Empty(Cells(page).OfType<MezzanineBox>().Where(box => box.Name == "Cuántos fondos de la línea A-2"));
+            Assert.Equal((false, true), (List(page, "Qué es la línea A-2").IsEnabled, List(page, "Qué es la línea B").IsEnabled));
+
+            // What is between two fondos is a separator, measured where the aisles are.
+            Assert.Equal(("12", "12", "38.4"), (Box(page, "Separador después de la línea A").Text, Box(page, "Separador después de la línea A-2").Text, Box(page, "Pasillo después de la línea A-3").Text));
+            Box(page, "Separador después de la línea A-2").Text = "8";
+            Assert.Equal(8, page.Rack.Aisles[3].Width);
+
+            // A rack moves and is repeated with all of them; each can go on its own.
+            Assert.Empty(Cells(page).OfType<MezzanineButton>().Where(button => button.Name == "Subir la línea A-2" || button.Name == "Repetir la línea A-3"));
+            Press(page, "Subir la línea B");
+            Assert.Equal("P1 B A A-2 A-3 C D E", Names());
+            Press(page, "Quitar la línea A");
+            Assert.Equal("P1 B A-2 A-3 C D E", Names());
+            Assert.Equal("2", Box(page, "Cuántos fondos de la línea A-2").Text);
+
+            // All at once, and back.
+            Assert.Equal("varía", Box(page, "Fondos de cada rack").Hint);
+            Box(page, "Fondos de cada rack").Text = "2";
+            Assert.Equal("P1 B B-2 A-2 A-3 C C-2 D D-2 E E-2", Names());
+            Assert.Equal("2", Box(page, "Fondos de cada rack").Text);
+            page.Undo();
+            Assert.Equal("P1 B A-2 A-3 C D E", Names());
+            Box(page, "Fondos de cada rack").Text = "11";
+            Assert.Equal("Escribe un número entero de 1 a 10.", Box(page, "Fondos de cada rack").Problem);
+
+            // Joined by hand where the aisles are is the same; and in the matrix the separator says the floors that go on over it.
+            page.Reset();
+            page.Tab = MezzanineTab.Floors;
+            Choose(List(page, "Uso, Pasillo entre A y B"), "Separador (racks espalda con espalda)");
+            page.Tab = MezzanineTab.Mezzanine;
+            Assert.Equal("2", Box(page, "Cuántos fondos de la línea A").Text);
+            Assert.Equal(("Separador", "3", "Separador entre A y B, celda 1, piso 3"), (page.MatrixHead(4), page.MatrixCell(4, 0).Text, page.MatrixCell(4, 0).Name));
+            Assert.Equal("123", page.MatrixCell(4, 4).Text);
+        }
+
+        [Fact]
         public void TheEndsOfTheAislesSayWhatTheyHave()
         {
             var page = new Rig().Page;
@@ -336,7 +445,7 @@ namespace RackCad.UI.Tests
             string Ends(int aisle, bool isLeft) => string.Join(",", isLeft ? page.Rack.Aisles[aisle].Left : page.Rack.Aisles[aisle].Right);
             var all = List(page, "Extremo izquierdo de todos los pasillos");
             var one = List(page, "Extremo izquierdo del pasillo entre A y B");
-            Assert.Equal(new[] { "Barandal", "Puerta", "Elevador", "Otro mezzanine", "Pared", "Otro, sin barandal" }, one.Options.Select(option => option.Label).ToArray());
+            Assert.Equal(new[] { "Barandal", "Entrada", "Puerta", "Elevador", "Otro mezzanine", "Pared", "Otro, sin barandal" }, one.Options.Select(option => option.Label).ToArray());
             Assert.Equal(("Barandal", "Barandal"), (all.Selected.Label, one.Selected.Label));
 
             Choose(one, "Elevador");
@@ -400,7 +509,7 @@ namespace RackCad.UI.Tests
         {
             var page = new Rig().Page;
             page.Tab = MezzanineTab.Ends;
-            string Row(string name) => ((MezzanineText)page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).Single(row => row.Cells[0] is MezzanineText text && text.Text == name).Cells[^1]).Text;
+            string Row(string name) => ((MezzanineText)page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).First(row => row.Cells[0] is MezzanineText text && text.Text == name).Cells[^1]).Text;
             const string three = "separadores a 4.2, 26.2, 48.2; largueros a 6.5, 28.5, 48.5";
             Assert.Equal(new[] { three, three, three, "largueros a 41.5, 79.5" }, new[] { "Piso 3", "Piso 2", "Piso 1", "Planta baja" }.Select(Row).ToArray());
 

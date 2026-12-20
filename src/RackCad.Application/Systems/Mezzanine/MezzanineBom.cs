@@ -204,8 +204,9 @@ namespace RackCad.Application.Systems.Mezzanine
                     var one = rack.Aisles[aisle];
                     for (var cell = 0; cell < rack.CellCount; cell++)
                     {
-                        if (!MezzanineRules.HasFloor(rack, aisle, cell, floor)) continue;
+                        if (!MezzanineRules.HasFloor(rack, aisle, cell, floor) && !MezzanineRules.HasFloorOver(rack, aisle, cell, floor)) continue;
                         area += PitchOf(assembly, cell) * one.Width;
+                        if (one.Use == MezzanineAisleUse.Separator) continue; // it rests on the racks at its sides
                         if (one.Support == MezzanineAisleSupport.Joists && MezzanineRules.JoistsIn(one.Joists, PitchOf(assembly, cell)) is > 0 and var joists) yield return Joist(one.Width, joists);
                     }
 

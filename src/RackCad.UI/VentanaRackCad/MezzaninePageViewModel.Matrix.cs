@@ -70,7 +70,7 @@ namespace RackCad.UI.VentanaRackCad
             var place = ", celda " + (cell + 1).ToString(CultureInfo.InvariantCulture) + ", ";
             if (IsAisleRow(row))
             {
-                var floors = string.Concat(Enumerable.Range(0, _rack.FloorCount).Where(floor => MezzanineRules.HasFloor(_rack, at, cell, floor)).Select(floor => (floor + 1).ToString(CultureInfo.InvariantCulture)));
+                var floors = string.Concat(Enumerable.Range(0, _rack.FloorCount).Where(floor => MezzanineRules.HasFloor(_rack, at, cell, floor) || MezzanineRules.HasFloorOver(_rack, at, cell, floor)).Select(floor => (floor + 1).ToString(CultureInfo.InvariantCulture)));
                 return new MezzanineMatrixCell(floors.Length == 0 ? "·" : floors, floors.Length == 0 ? MezzanineCellLook.Empty : MezzanineCellLook.Aisle, 0, isSelected,
                     AisleName(at) + place + (floors.Length == 0 ? "sin piso" : (floors.Length == 1 ? "piso " : "pisos ") + string.Join(", ", floors.AsEnumerable())));
             }
@@ -83,9 +83,9 @@ namespace RackCad.UI.VentanaRackCad
             return new MezzanineMatrixCell(type.Code, MezzanineCellLook.Front, type.Color, isSelected, name + type.Name);
         }
 
-        /// <summary>«Orilla arriba», «Orilla abajo» or «Pasillo entre A y B».</summary>
+        /// <summary>«Orilla arriba», «Orilla abajo», «Pasillo entre A y B» or «Separador entre A y A-2».</summary>
         private string AisleName(int aisle) => aisle == 0 ? "Orilla arriba" : aisle == _rack.Lines.Count ? "Orilla abajo"
-            : "Pasillo entre " + _rack.Lines[aisle - 1].Name + " y " + _rack.Lines[aisle].Name;
+            : (_rack.Aisles[aisle].Use == MezzanineAisleUse.Separator ? "Separador entre " : "Pasillo entre ") + _rack.Lines[aisle - 1].Name + " y " + _rack.Lines[aisle].Name;
 
         // ------------------------------------------------------------------ the selection
 

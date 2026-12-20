@@ -41,6 +41,8 @@ namespace RackCad.Tests
             rack = MezzanineTestKit.Line(rack, 3, line => line with { RailLeft = false, OtherPosts = new[] { 1, 13 }, Depth = 42 });
             rack = MezzanineTestKit.Ends(rack, 4, MezzanineEnd.Wall, MezzanineEnd.Railing);
             rack = MezzanineEditing.WithAisleEnds(rack, new[] { 5 }, MezzanineSide.Right, new[] { 1 }, MezzanineEnd.Elevator);
+            rack = MezzanineEditing.WithFrontEnd(rack, new[] { (0, 2, MezzanineFace.Up) }, MezzanineRails.Ground, MezzanineEnd.Entrance);
+            rack = MezzanineEditing.WithFrontEnd(rack, new[] { (5, 4, MezzanineFace.Down) }, 1, MezzanineEnd.Mezzanine);
             return rack with
             {
                 Name = "Mezzanine Norte", Net = true, LastLineId = 9, SeparatorsPerFrame = 4, Grating = new MezzanineGrating(40, 3),
@@ -168,7 +170,7 @@ namespace RackCad.Tests
             foreach (var aisle in mezzanine["Aisles"]!.AsArray()) Assert.True(aisle!.AsObject().Remove("Left") && aisle.AsObject().Remove("Right"));
             Assert.Equal(1, mezzanine["Accesses"]!.AsArray().Count(access => access!.AsObject().Remove("InAisle"))); // only who is in an aisle says it
 
-            var (full, read) = (Full(), MezzanineDesign.Read(json.ToJsonString()).Mezzanine);
+            var (full, read) = (Full() with { Openings = Array.Empty<MezzanineOpening>() }, MezzanineDesign.Read(json.ToJsonString()).Mezzanine);
             Assert.Equal(MezzanineRailingKind.Posts, read.Railing.Kind);
             Assert.Equal(Text(full with
             {
@@ -182,6 +184,7 @@ namespace RackCad.Tests
         // What a mezzanine before 4.0 did not say: how many cargadores there are inside its racks, and that any of them could go by distance.
         private static void WithoutDistances(JsonObject mezzanine)
         {
+            Assert.True(mezzanine.Remove("Openings")); // nor, before 5.0, what there is at its fronts
             foreach (var field in new[] { "InsideJoistsPerCell", "InsideJoistsByDistance", "InsideJoistDistance" }) Assert.True(mezzanine.Remove(field), field);
             foreach (var aisle in mezzanine["Aisles"]!.AsArray()) Assert.True(aisle!.AsObject().Remove("JoistsByDistance") && aisle.AsObject().Remove("JoistDistance"));
         }
@@ -198,7 +201,7 @@ namespace RackCad.Tests
             WithoutDistances(mezzanine);
             (mezzanine["RailingRails"], mezzanine["RailingTop"]) = (4, 60);
 
-            var (full, read) = (Full(), MezzanineDesign.Read(json.ToJsonString()).Mezzanine);
+            var (full, read) = (Full() with { Openings = Array.Empty<MezzanineOpening>() }, MezzanineDesign.Read(json.ToJsonString()).Mezzanine);
             var floor = new MezzanineRailLevel(4, MezzanineRailBeams.Railing, 4, 60, 48);
             Assert.Equal(Text(full with
             {
@@ -260,13 +263,37 @@ namespace RackCad.Tests
         {
             foreach (var change in new Action<JsonObject>[]
                      {
-                         aisle => aisle["Left"]!.AsArray().RemoveAt(0), aisle => aisle["Left"]!.AsArray().Add(0), aisle => aisle["Left"]![0] = 6, aisle => aisle.Remove("Left"), aisle => aisle.Remove("Right"),
+                         aisle => aisle["Left"]!.AsArray().RemoveAt(0), aisle => aisle["Left"]!.AsArray().Add(0), aisle => aisle["Left"]![0] = 7, aisle => aisle.Remove("Left"), aisle => aisle.Remove("Right"),
                          aisle => aisle["Right"] = null, aisle => (aisle["Left"], aisle["RailLeft"]) = (null, true),
                      })
             {
                 var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
-                Assert.Equal("4.0", (string)json["Mezzanine"]!["SchemaVersion"]);
+                Assert.Equal("5.0", (string)json["Mezzanine"]!["SchemaVersion"]);
                 change(json["Mezzanine"]!["Aisles"]![4]!.AsObject());
+                Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
+            }
+        }
+
+        // Before 5.0 the railing went on every front; from it on, what there is at each one is there, and whole.
+        [Fact]
+        public void WhatThereIsAtTheFrontsIsReadFromItsVersionOn()
+        {
+            JsonObject Saved() => JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
+            var before = Saved();
+            before["Mezzanine"]!["SchemaVersion"] = "4.0";
+            before["Mezzanine"]!.AsObject().Remove("Openings");
+            var read = MezzanineDesign.Read(before.ToJsonString()).Mezzanine;
+            Assert.Equal(Text(Full() with { Openings = Array.Empty<MezzanineOpening>() }), Text(read));
+
+            foreach (var change in new Action<JsonObject>[]
+                     {
+                         one => one.Remove("Openings"), one => one["Openings"]![0] = null, one => one["Openings"]![0]!.AsObject().Remove("Line"), one => one["Openings"]![0]!.AsObject().Remove("Cell"),
+                         one => one["Openings"]![0]!.AsObject().Remove("Floor"), one => one["Openings"]![0]!.AsObject().Remove("Face"), one => one["Openings"]![0]!.AsObject().Remove("End"),
+                         one => one["Openings"]![0]!["End"] = 7, one => one["Openings"]![0]!["Face"] = 2, one => one["Openings"]![0]!["Line"] = 99, one => one["Openings"]![0]!["Floor"] = 3,
+                     })
+            {
+                var json = Saved();
+                change(json["Mezzanine"]!.AsObject());
                 Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
             }
         }
@@ -275,7 +302,7 @@ namespace RackCad.Tests
         public void ALaterVersionAndAnotherRackAreRefused()
         {
             var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
-            json["Mezzanine"]!["SchemaVersion"] = "5.0";
+            json["Mezzanine"]!["SchemaVersion"] = "6.0";
             Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
             Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read("{}"));
             Assert.ThrowsAny<Exception>(() => MezzanineDesign.Read("no es json"));

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using RackCad.Application.Systems.Mezzanine;
 
@@ -98,6 +99,19 @@ namespace RackCad.UI.VentanaRackCad
             set(text.Length > most ? text.Substring(0, most) : text);
             return null;
         }, null);
+
+        /// <summary>Some cells, counted from 0 and written from 1 as they are read everywhere: «3, 7 a 9». All of them are null, and «todos».</summary>
+        internal static MezzanineBox Cells(string name, Func<IReadOnlyList<int>> get, Action<IReadOnlyList<int>> set, Func<int> count) =>
+            new MezzanineBox(name, false, true, () => get() is { } cells ? MezzanineRules.CellsText(cells) : AllCells, text =>
+            {
+                var isAll = text.Length == 0 || string.Equals(text, AllCells, StringComparison.OrdinalIgnoreCase);
+                var cells = isAll ? null : MezzanineRules.CellsOf(text, count());
+                if (!isAll && cells == null) return "Escribe frentes de 1 a " + count().ToString(CultureInfo.InvariantCulture) + ", como «3, 7 a 9», o «" + AllCells + "».";
+                set(cells);
+                return null;
+            }, null);
+
+        private const string AllCells = "todos";
 
         public bool IsNumber { get; }
 

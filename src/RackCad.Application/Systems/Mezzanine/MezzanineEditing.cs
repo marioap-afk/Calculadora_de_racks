@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using RackCad.Application.Catalogs;
 using RackCad.Domain.Systems.Mezzanine;
+using RackCad.Domain.Systems.Selective;
 
 namespace RackCad.Application.Systems.Mezzanine
 {
@@ -18,11 +19,15 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>How many colours the types of front take in turn.</summary>
         public const int Colors = 8;
 
+        /// <summary>The longest name of a line, in letters.</summary>
+        public const int MaxLineName = 12;
+
         // ------------------------------------------------------------------ the size
 
         /// <summary>
-        /// Another number of cells; the new ones repeat the last one, in the lines, in the aisles and in its largueros chosen by hand. The last post of the mezzanine goes on
-        /// being the last one where it has another cabecera.
+        /// Another number of cells; the new ones repeat the last one, in the lines, in the aisles and in its largueros chosen by hand. A wall or another mezzanine at a face of
+        /// the last one goes on along them; a door, an elevator or an entrance is of its front alone. The last post of the mezzanine goes on being the last one where it has
+        /// another cabecera.
         /// </summary>
         public static MezzanineRack WithCells(MezzanineRack rack, int cells)
         {
@@ -31,13 +36,16 @@ namespace RackCad.Application.Systems.Mezzanine
             IReadOnlyList<int> Posts(IReadOnlyList<int> posts) =>
                 posts.Select(post => post == old + 1 ? cells + 1 : post).Where(post => post <= cells + 1).Distinct().OrderBy(post => post).ToArray();
             IReadOnlyList<T> Resized<T>(IReadOnlyList<T> list) => Enumerable.Range(0, cells).Select(cell => list[Math.Min(cell, list.Count - 1)]).ToArray();
+            var added = Enumerable.Range(old, Math.Max(0, cells - old)).ToList();
             return rack with
             {
                 CellLengths = Resized(rack.CellLengths),
                 Lines = rack.Lines.Select(line => line with { Cells = Resized(line.Cells), OtherPosts = Posts(line.OtherPosts) }).ToArray(),
                 Aisles = rack.Aisles.Select(aisle => aisle with { Floors = Resized(aisle.Floors) }).ToArray(),
                 Overrides = rack.Overrides.Where(one => one.Cell < cells)
-                    .Concat(Enumerable.Range(old, Math.Max(0, cells - old)).SelectMany(cell => rack.Overrides.Where(one => one.Cell == old - 1).Select(one => one with { Cell = cell }))).ToArray(),
+                    .Concat(added.SelectMany(cell => rack.Overrides.Where(one => one.Cell == old - 1).Select(one => one with { Cell = cell }))).ToArray(),
+                Openings = rack.Openings.Where(one => one.Cell < cells)
+                    .Concat(added.SelectMany(cell => rack.Openings.Where(one => one.Cell == old - 1 && one.End is MezzanineEnd.Wall or MezzanineEnd.Mezzanine).Select(one => one with { Cell = cell }))).ToArray(),
                 Accesses = rack.Accesses.Select(one => MezzanineRules.IsAtSide(one) ? one : one with { At = Math.Min(one.At, cells - 1) }).ToArray(),
             };
         }
@@ -76,8 +84,14 @@ namespace RackCad.Application.Systems.Mezzanine
             {
                 Kind = kind, FrameId = frame, OtherFrameId = frame, OtherPosts = Array.Empty<int>(), Cells = old.Cells.Select(cell => cell == null ? null : EmptyCellOf(rack, kind)).ToArray(),
             });
-            return changed with { Overrides = changed.Overrides.Where(one => one.LineId != rack.Lines[line].Id).ToArray() };
+            return Without(changed, rack.Lines[line].Id);
         }
+
+        // What was chosen for the faces of a line goes with it.
+        private static MezzanineRack Without(MezzanineRack rack, int id) => rack with
+        {
+            Overrides = rack.Overrides.Where(one => one.LineId != id).ToArray(), Openings = rack.Openings.Where(one => one.LineId != id).ToArray(),
+        };
 
         /// <summary>A new line at the end, whole; the aisle before it is as the last one was, with every floor.</summary>
         public static MezzanineRack AddLine(MezzanineRack rack, MezzanineLineKind kind)
@@ -87,58 +101,152 @@ namespace RackCad.Application.Systems.Mezzanine
                 frames[0].Id, rack.Depth, true, true, Array.Empty<int>(), frames[Math.Min(1, frames.Count - 1)].Id));
         }
 
-        /// <summary>The same line again at the end, with its largueros chosen by hand.</summary>
+        /// <summary>The same line again at the end, with what was chosen for its faces; a rack of several fondos, with all of them. The same mezzanine when they do not fit.</summary>
         public static MezzanineRack RepeatLine(MezzanineRack rack, int line)
         {
-            var copy = rack.Lines[line] with { Id = NextLineId(rack), Name = NextLineName(rack, rack.Lines[line].Kind) };
-            var appended = Append(rack, copy);
-            return ReferenceEquals(appended, rack) ? rack
-                : appended with { Overrides = rack.Overrides.Concat(rack.Overrides.Where(one => one.LineId == rack.Lines[line].Id).Select(one => one with { LineId = copy.Id })).ToArray() };
+            var (first, last) = MezzanineRules.RackOf(rack, line);
+            if (rack.Lines.Count + last - first + 1 > MezzanineRules.MaxLines) return rack;
+            var name = NextLineName(rack, rack.Lines[line].Kind);
+            var result = rack;
+            for (var at = first; at <= last; at++)
+            {
+                var copy = rack.Lines[at] with { Id = NextLineId(result), Name = at == first ? name : FondoName(result, name) };
+                result = at == first ? Append(result, copy) : Inserted(result, copy, rack.Aisles[at]);
+                result = WithFacesOf(result, rack.Lines[at].Id, copy.Id);
+            }
+
+            return result;
         }
+
+        // What was chosen for the faces of a line, in another one too.
+        private static MezzanineRack WithFacesOf(MezzanineRack rack, int from, int to) => rack with
+        {
+            Overrides = rack.Overrides.Concat(rack.Overrides.Where(one => one.LineId == from).Select(one => one with { LineId = to })).ToArray(),
+            Openings = rack.Openings.Concat(rack.Openings.Where(one => one.LineId == from).Select(one => one with { LineId = to })).ToArray(),
+        };
 
         private static MezzanineRack Append(MezzanineRack rack, MezzanineLine line)
         {
             if (rack.Lines.Count >= MezzanineRules.MaxLines) return rack;
-            var last = rack.Lines.Count > 1 ? rack.Aisles[rack.Lines.Count - 1] : null;
-            var floors = Enumerable.Range(0, rack.CellCount).Select(_ => (IReadOnlyList<bool>)Enumerable.Repeat(true, rack.FloorCount).ToArray()).ToArray();
-            var aisle = last is { Use: MezzanineAisleUse.Aisle } ? last with { Floors = floors } : new MezzanineAisle(DefaultAisle, MezzanineAisleUse.Aisle, MezzanineAisleSupport.Joists, DefaultJoists, floors)
-            {
-                Left = Enumerable.Repeat(MezzanineEnd.Railing, rack.FloorCount).ToArray(), Right = Enumerable.Repeat(MezzanineEnd.Railing, rack.FloorCount).ToArray(),
-            };
-            return rack with { Lines = rack.Lines.Append(line).ToArray(), LastLineId = Math.Max(rack.LastLineId, line.Id), Aisles = rack.Aisles.Take(rack.Lines.Count).Append(aisle).Append(rack.Aisles[rack.Lines.Count]).ToArray() };
+            var last = rack.Aisles.Skip(1).Take(rack.Lines.Count - 1).LastOrDefault(one => one.Use == MezzanineAisleUse.Aisle);
+            return Inserted(rack, line, last != null ? last with { Floors = AllFloors(rack) } : Between(rack, MezzanineAisleUse.Aisle, DefaultAisle));
         }
+
+        // A line at the end, or after another, with what there is before it. The stairs and gates of after it move with their line or their aisle.
+        private static MezzanineRack Inserted(MezzanineRack rack, MezzanineLine line, MezzanineAisle before, int? after = null)
+        {
+            var at = (after ?? rack.Lines.Count - 1) + 1;
+            return rack with
+            {
+                Lines = rack.Lines.Take(at).Append(line).Concat(rack.Lines.Skip(at)).ToArray(),
+                LastLineId = Math.Max(rack.LastLineId, line.Id),
+                Aisles = rack.Aisles.Take(at).Append(before).Concat(rack.Aisles.Skip(at)).ToArray(),
+                Accesses = rack.Accesses.Select(one => MezzanineRules.IsAtSide(one) && one.At >= at ? one with { At = one.At + 1 } : one).ToArray(),
+            };
+        }
+
+        private static MezzanineAisle Between(MezzanineRack rack, MezzanineAisleUse use, double width) => new MezzanineAisle(width, use, MezzanineAisleSupport.Joists, DefaultJoists, AllFloors(rack))
+        {
+            Left = Enumerable.Repeat(MezzanineEnd.Railing, rack.FloorCount).ToArray(), Right = Enumerable.Repeat(MezzanineEnd.Railing, rack.FloorCount).ToArray(),
+        };
+
+        private static IReadOnlyList<IReadOnlyList<bool>> AllFloors(MezzanineRack rack) =>
+            Enumerable.Range(0, rack.CellCount).Select(_ => (IReadOnlyList<bool>)Enumerable.Repeat(true, rack.FloorCount).ToArray()).ToArray();
 
         private const double DefaultAisle = 38.4;
 
         /// <summary>The cargadores of an aisle, or of the racks, when nobody has said others: four in each front.</summary>
         public static MezzanineJoists DefaultJoists { get; } = new MezzanineJoists(false, 4, 18);
 
-        /// <summary>The mezzanine without a line nor the aisle before it (after it, for the first one); the last line stays.</summary>
+        /// <summary>How many fondos some racks have: each one that is added is as the last one, joined to it with separators, and the ones that go are the last.</summary>
+        /// <param name="lines">Any line of each rack.</param>
+        public static MezzanineRack WithFondos(MezzanineRack rack, IReadOnlyCollection<int> lines, int count)
+        {
+            foreach (var id in lines.Select(line => rack.Lines[line].Id).ToList())
+                if (MezzanineViews.LineOf(rack, id) is >= 0 and var line && rack.Lines[line].Kind == MezzanineLineKind.Rack) rack = WithFondos(rack, line, count);
+            return rack;
+        }
+
+        private static MezzanineRack WithFondos(MezzanineRack rack, int line, int count)
+        {
+            var (first, last) = MezzanineRules.RackOf(rack, line);
+            for (; last - first + 1 > Math.Max(1, count); last--)
+            {
+                var (gone, stays) = (rack.Lines[last].Id, rack.Lines[last - 1].Id);
+                rack = rack with { Accesses = rack.Accesses.Select(access => MezzanineRules.IsAtSide(access) && !access.InAisle && access.At == last ? access with { At = last - 1 } : access).ToArray() };
+                rack = WithBackOf(RemoveLine(WithBackOf(rack, stays, null), last), gone, stays, rack);
+            }
+
+            for (; last - first + 1 < count && rack.Lines.Count < MezzanineRules.MaxLines; last++)
+            {
+                var one = rack.Lines[last];
+                var copy = one with { Id = NextLineId(rack), Name = FondoName(rack, rack.Lines[first].Name) };
+                var before = last > first ? rack.Aisles[last] : Between(rack, MezzanineAisleUse.Separator, SelectiveRackDefaults.DefaultSeparator);
+                rack = WithBackOf(WithBackOf(Inserted(rack, copy, before, last), one.Id, null), one.Id, copy.Id, rack);
+            }
+
+            return rack;
+        }
+
+        // The back face of a line: without what was chosen for it or, from another mezzanine, with what another line had there. The last fondo is the one that has it.
+        private static MezzanineRack WithBackOf(MezzanineRack rack, int line, int? to, MezzanineRack from = null)
+        {
+            bool IsBack(int id, MezzanineFace face) => id == line && face == MezzanineFace.Down;
+            return to == null
+                ? rack with { Overrides = rack.Overrides.Where(one => !IsBack(one.LineId, one.Face)).ToArray(), Openings = rack.Openings.Where(one => !IsBack(one.LineId, one.Face)).ToArray() }
+                : rack with
+                {
+                    Overrides = rack.Overrides.Concat(from.Overrides.Where(one => IsBack(one.LineId, one.Face)).Select(one => one with { LineId = to.Value })).ToArray(),
+                    Openings = rack.Openings.Concat(from.Openings.Where(one => IsBack(one.LineId, one.Face)).Select(one => one with { LineId = to.Value })).ToArray(),
+                };
+        }
+
+        /// <summary>
+        /// The mezzanine without a line nor the aisle before it (after it, for the first one, and for the first fondo of a rack, whose other ones stay where it was); the
+        /// last line stays.
+        /// </summary>
         public static MezzanineRack RemoveLine(MezzanineRack rack, int line)
         {
             if (rack.Lines.Count < 2) return rack;
-            var (aisle, last) = (Math.Max(1, line), rack.Lines.Count - 2);
+            var isFirstFondo = MezzanineRules.RackOf(rack, line) is var fondos && fondos.First == line && fondos.Last > line;
+            var (aisle, last) = (isFirstFondo ? line + 1 : Math.Max(1, line), rack.Lines.Count - 2);
             MezzanineAccess Moved(MezzanineAccess one) => !MezzanineRules.IsAtSide(one) ? one
                 : !one.InAisle ? one with { At = Math.Min(one.At > line ? one.At - 1 : one.At, last) }
                 : last == 0 ? one with { At = 0, InAisle = false } // a single line has no aisles
                 : one with { At = Math.Min(one.At > aisle ? one.At - 1 : one.At, last) };
-            return rack with
+            return Without(rack, rack.Lines[line].Id) with
             {
                 Lines = rack.Lines.Where((_, at) => at != line).ToArray(),
                 Aisles = rack.Aisles.Where((_, at) => at != aisle).ToArray(),
-                Overrides = rack.Overrides.Where(one => one.LineId != rack.Lines[line].Id).ToArray(),
                 Accesses = rack.Accesses.Select(Moved).ToArray(),
             };
         }
 
-        /// <summary>A line before the one that was before it, with the stairs and gates beside each one; the aisles stay, with theirs.</summary>
+        /// <summary>
+        /// A line before the one that was before it, with the stairs and gates beside each one; a rack goes with all its fondos, over all the ones of the other. The aisle
+        /// between them stays, with its own stairs and gates.
+        /// </summary>
         public static MezzanineRack MoveLineUp(MezzanineRack rack, int line)
         {
-            if (line <= 0) return rack;
-            var lines = rack.Lines.ToArray();
-            (lines[line - 1], lines[line]) = (lines[line], lines[line - 1]);
-            int Moved(int at) => at == line ? line - 1 : at == line - 1 ? line : at;
-            return rack with { Lines = lines, Accesses = rack.Accesses.Select(one => MezzanineRules.IsAtSide(one) && !one.InAisle ? one with { At = Moved(one.At) } : one).ToArray() };
+            var (first, last) = MezzanineRules.RackOf(rack, line);
+            if (first <= 0) return rack;
+            var (before, _) = MezzanineRules.RackOf(rack, first - 1);
+            var (up, down) = (last - first + 1, first - before); // the lines that go up, and the ones that go down
+            int OfLine(int at) => at >= first && at <= last ? at - down : at >= before && at < first ? at + up : at;
+            int OfAisle(int at) => at == first ? before + up : at > first && at <= last ? at - down : at > before && at < first ? at + up : at;
+            T[] Moved<T>(IReadOnlyList<T> list, Func<int, int> to)
+            {
+                var moved = new T[list.Count];
+                for (var at = 0; at < moved.Length; at++) moved[to(at)] = list[at];
+                return moved;
+            }
+
+            return rack with
+            {
+                Lines = Moved(rack.Lines, OfLine),
+                Aisles = Moved(rack.Aisles, OfAisle),
+                Accesses = rack.Accesses.Select(one => !MezzanineRules.IsAtSide(one) ? one : one with { At = one.InAisle ? OfAisle(one.At) : OfLine(one.At) }).ToArray(),
+            };
         }
 
         // ------------------------------------------------------------------ the fronts of the matrix
@@ -160,11 +268,20 @@ namespace RackCad.Application.Systems.Mezzanine
             return rack with { Overrides = (beam == null ? kept : kept.Concat(places.Select(place => new MezzanineBeamOverride(place.Id, place.Cell, floor, face, beam.Value)))).ToArray() };
         }
 
+        /// <summary>What there is at some faces of fronts at a floor, or at the ground; the railing is what they have when nothing is said.</summary>
+        public static MezzanineRack WithFrontEnd(MezzanineRack rack, IReadOnlyCollection<(int Line, int Cell, MezzanineFace Face)> places, int floor, MezzanineEnd end)
+        {
+            var there = places.Where(place => MezzanineRules.Has(rack, place.Line, place.Cell)).Select(place => (rack.Lines[place.Line].Id, place.Cell, place.Face)).ToHashSet();
+            var kept = rack.Openings.Where(one => one.Floor != floor || !there.Contains((one.LineId, one.Cell, one.Face)));
+            return rack with { Openings = (end == MezzanineEnd.Railing ? kept : kept.Concat(there.Select(place => new MezzanineOpening(place.Id, place.Cell, floor, place.Face, end)))).ToArray() };
+        }
+
         // ------------------------------------------------------------------ the floors and the aisles
 
         /// <summary>
         /// One more floor over the last, as far from it as that one from the one below. The types take under it the levels they had above the last floor or, with
-        /// none there, the ones under it; every aisle takes the floor where it has the last one, with the same at its ends, and the same railing goes over it.
+        /// none there, the ones under it; every aisle takes the floor where it has the last one, with the same at its ends and at the faces of the fronts, and the same railing
+        /// goes over it.
         /// </summary>
         public static MezzanineRack AddFloor(MezzanineRack rack)
         {
@@ -185,6 +302,7 @@ namespace RackCad.Application.Systems.Mezzanine
                     Floors = aisle.Floors.Select(cell => (IReadOnlyList<bool>)cell.Append(cell[last]).ToArray()).ToArray(),
                     Left = aisle.Left.Append(aisle.Left[last]).ToArray(), Right = aisle.Right.Append(aisle.Right[last]).ToArray(),
                 }).ToArray(),
+                Openings = rack.Openings.Concat(rack.Openings.Where(one => one.Floor == last).Select(one => one with { Floor = last + 1 })).ToArray(),
                 Railing = rack.Railing with { Levels = rack.Railing.Levels.Append(rack.Railing.Levels[last + 1]).ToArray() },
             };
         }
@@ -202,6 +320,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 Aisles = rack.Aisles.Select(aisle => aisle with { Floors = aisle.Floors.Select(Without).ToArray(), Left = Without(aisle.Left), Right = Without(aisle.Right) }).ToArray(),
                 Railing = rack.Railing with { Levels = rack.Railing.Levels.Where((_, at) => at != floor + 1).ToArray() },
                 Overrides = rack.Overrides.Where(one => one.Floor != floor).Select(one => one.Floor > floor ? one with { Floor = one.Floor - 1 } : one).ToArray(),
+                Openings = rack.Openings.Where(one => one.Floor != floor).Select(one => one.Floor > floor ? one with { Floor = one.Floor - 1 } : one).ToArray(),
                 Accesses = rack.Accesses.Select(one => Placed(one with { From = Moved(one.From), To = Moved(one.To) })).ToArray(),
             };
         }
@@ -440,12 +559,15 @@ namespace RackCad.Application.Systems.Mezzanine
 
         private static string EmptyCellOf(MezzanineRack rack, MezzanineLineKind kind) => kind == MezzanineLineKind.Posts ? MezzanineRack.PostCell : rack.Types[0].Id;
 
-        // A larguero chosen by hand goes with its front.
+        // What was chosen for the faces of a front goes with it.
         private static MezzanineRack Tidy(MezzanineRack rack)
         {
             var lines = rack.Lines.ToDictionary(line => line.Id);
-            return rack.Overrides.All(one => lines[one.LineId].Cells[one.Cell] != null) ? rack
-                : rack with { Overrides = rack.Overrides.Where(one => lines[one.LineId].Cells[one.Cell] != null).ToArray() };
+            bool Has(int line, int cell) => lines[line].Cells[cell] != null;
+            return rack.Overrides.All(one => Has(one.LineId, one.Cell)) && rack.Openings.All(one => Has(one.LineId, one.Cell)) ? rack : rack with
+            {
+                Overrides = rack.Overrides.Where(one => Has(one.LineId, one.Cell)).ToArray(), Openings = rack.Openings.Where(one => Has(one.LineId, one.Cell)).ToArray(),
+            };
         }
 
         private static IReadOnlyList<T> At<T>(IReadOnlyList<T> list, int index, Func<T, T> change) => list.Select((one, at) => at == index ? change(one) : one).ToArray();
@@ -472,6 +594,14 @@ namespace RackCad.Application.Systems.Mezzanine
                     : index < 26 ? ((char)('A' + index)).ToString() : ((char)('A' + index / 26 - 1)).ToString() + (char)('A' + index % 26);
                 if (rack.Lines.All(line => !string.Equals(line.Name, name, StringComparison.OrdinalIgnoreCase))) return name;
             }
+        }
+
+        // «A-2», «A-3»…: the first one that no line is called, after the name of the first fondo. One so long that it does not fit in its box takes the name of a new rack.
+        private static string FondoName(MezzanineRack rack, string first)
+        {
+            var name = Regex.Replace(first, "-[0-9]+$", string.Empty);
+            for (var fondo = 2; ; fondo++)
+                if (name + "-" + fondo.ToString(CultureInfo.InvariantCulture) is string one && rack.Lines.All(line => !Same(line.Name, one))) return one.Length <= MaxLineName ? one : NextLineName(rack, MezzanineLineKind.Rack);
         }
 
         private static string NewId(string prefix, IEnumerable<string> taken)

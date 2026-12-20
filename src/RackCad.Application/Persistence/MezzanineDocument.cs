@@ -21,12 +21,13 @@ namespace RackCad.Application.Persistence
     /// adds one there has to raise the MAJOR, and <see cref="SchemaGuard"/> refuses a higher one. 2.0 added the railing with rails (the marks of the aisles and
     /// the stairs that give to one); a 1.0 reads as it was drawn, with the posts alone. 3.0 says what there is at each end of an aisle, floor by floor, where 2.0 had
     /// one mark for all of them. 4.0 has the railing floor by floor, with the ground, and the cargadores by distance: before it every floor had the same rails,
-    /// the ground none, and the cargadores were so many per front, four inside the racks.</para>
+    /// the ground none, and the cargadores were so many per front, four inside the racks. 5.0 says what there is at the face of a front in place of the railing; before it,
+    /// the railing went on all of them.</para>
     /// </summary>
     public sealed class MezzanineDocument
     {
         /// <summary>Schema version this build writes; a file with a higher MAJOR is rejected (see <see cref="SchemaGuard"/>).</summary>
-        public const string CurrentSchemaVersion = "4.0";
+        public const string CurrentSchemaVersion = "5.0";
 
         public string SchemaVersion { get; set; }
 
@@ -56,6 +57,9 @@ namespace RackCad.Application.Persistence
         public List<MezzanineAisleDocument> Aisles { get; set; }
 
         public List<MezzanineBeamOverrideDocument> Overrides { get; set; }
+
+        /// <summary>What there is at the faces of some fronts in place of the railing.</summary>
+        public List<MezzanineOpeningDocument> Openings { get; set; }
 
         public double? RailingRise { get; set; }
 
@@ -124,6 +128,7 @@ namespace RackCad.Application.Persistence
                 LastLineId = rack.LastLineId,
                 Aisles = rack.Aisles.Select(MezzanineAisleDocument.FromDomain).ToList(),
                 Overrides = rack.Overrides.Select(one => new MezzanineBeamOverrideDocument { Line = one.LineId, Cell = one.Cell, Floor = one.Floor, Face = one.Face, Beam = one.Beam }).ToList(),
+                Openings = rack.Openings.Select(one => new MezzanineOpeningDocument { Line = one.LineId, Cell = one.Cell, Floor = one.Floor, Face = one.Face, End = one.End }).ToList(),
                 RailingRise = rack.Railing.Rise,
                 RailingLongFaces = rack.Railing.LongFaces,
                 RailingEnds = rack.Railing.Ends,
@@ -165,6 +170,9 @@ namespace RackCad.Application.Persistence
             Overrides = Each(Overrides, nameof(Overrides), (one, where) => new MezzanineBeamOverride(one.Line ?? throw Missing(where + nameof(one.Line)),
                 one.Cell ?? throw Missing(where + nameof(one.Cell)), one.Floor ?? throw Missing(where + nameof(one.Floor)),
                 Known(one.Face, where + nameof(one.Face)), Known(one.Beam, where + nameof(one.Beam)))),
+            Openings = Major < 5 ? Array.Empty<MezzanineOpening>() : Each(Openings, nameof(Openings), (one, where) => new MezzanineOpening(one.Line ?? throw Missing(where + nameof(one.Line)),
+                one.Cell ?? throw Missing(where + nameof(one.Cell)), one.Floor ?? throw Missing(where + nameof(one.Floor)),
+                Known(one.Face, where + nameof(one.Face)), Known(one.End, where + nameof(one.End)))),
             Railing = RailingToDomain(new MezzanineRailing(RailingRise ?? throw Missing(nameof(RailingRise)), RailingLongFaces ?? throw Missing(nameof(RailingLongFaces)),
                 RailingEnds ?? throw Missing(nameof(RailingEnds)))),
             Accesses = Each(Accesses, nameof(Accesses), (access, where) => access.ToDomain(where)),
@@ -490,6 +498,20 @@ namespace RackCad.Application.Persistence
         public MezzanineFace? Face { get; set; }
 
         public MezzanineBeam? Beam { get; set; }
+    }
+
+    /// <summary>I-78 (Lote 5): what there is at a face of a front in place of the railing; <see cref="Floor"/> is -1 at the ground.</summary>
+    public sealed class MezzanineOpeningDocument
+    {
+        public int? Line { get; set; }
+
+        public int? Cell { get; set; }
+
+        public int? Floor { get; set; }
+
+        public MezzanineFace? Face { get; set; }
+
+        public MezzanineEnd? End { get; set; }
     }
 
     /// <summary>I-78 (Lote 5): a stair or a pallet gate.</summary>

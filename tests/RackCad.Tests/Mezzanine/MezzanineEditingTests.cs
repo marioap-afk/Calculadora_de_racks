@@ -36,7 +36,7 @@ namespace RackCad.Tests
                     var type = rack.Types[random.Next(rack.Types.Count)].Id;
                     var section = random.Next(rack.FloorCount + 1);
                     var fronts = new[] { (line, cell), (random.Next(rack.Lines.Count), random.Next(rack.CellCount)) };
-                    rack = Whole(random.Next(25) switch
+                    rack = Whole(random.Next(28) switch
                     {
                         0 => MezzanineEditing.WithCells(rack, random.Next(1, 20)),
                         1 => MezzanineEditing.WithSpan(rack, line, cell, random.Next(0, 14)),
@@ -61,7 +61,10 @@ namespace RackCad.Tests
                         20 => rack.Accesses.Count == 0 ? rack : MezzanineEditing.WithAccess(rack, rack.Accesses[0].Id, one => one with { Side = (MezzanineSide)random.Next(4), From = floor }),
                         21 => MezzanineEditing.WithAisleFloor(rack, new[] { (random.Next(rack.Aisles.Count), cell) }, floor, random.Next(2) == 0),
                         22 => rack.Accesses.Count == 0 ? rack : MezzanineEditing.RemoveAccess(rack, rack.Accesses[0].Id),
-                        23 => MezzanineEditing.WithAisleEnds(rack, new[] { random.Next(rack.Aisles.Count) }, (MezzanineSide)random.Next(2), new[] { floor }, (MezzanineEnd)random.Next(6)),
+                        23 => MezzanineEditing.WithAisleEnds(rack, new[] { random.Next(rack.Aisles.Count) }, (MezzanineSide)random.Next(2), new[] { floor }, (MezzanineEnd)random.Next(7)),
+                        24 => MezzanineEditing.WithFondos(rack, new[] { line }, random.Next(1, 4)),
+                        25 => MezzanineEditing.WithFrontEnd(rack, fronts.Select(front => (front.Item1, front.Item2, (MezzanineFace)random.Next(2))).ToList(), random.Next(-1, rack.FloorCount), (MezzanineEnd)random.Next(7)),
+                        26 => MezzanineEditing.WithAisle(rack, random.Next(rack.Aisles.Count), one => one with { Use = (MezzanineAisleUse)random.Next(2), Width = 8 }),
                         _ => MezzanineEditing.WithCellLength(rack, new[] { cell }, random.Next(48, 140)),
                     });
                 }

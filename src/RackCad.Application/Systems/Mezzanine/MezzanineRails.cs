@@ -146,32 +146,79 @@ namespace RackCad.Application.Systems.Mezzanine
         }
 
         /// <summary>
-        /// Whether the face of a front has rails at a floor: someone walks at one of its sides and at the other there is nothing to walk on nor to stop at. Load levels
-        /// over the floor close it, and so do the ones of the rack at the other side of a separator. In a line of posts, its only face is
-        /// <see cref="MezzanineFace.Up"/>. A stair or a gate over or under the cell leaves open the face where the floor of that side starts.
+        /// Whether the face of a front has rails at a floor: it is a place for them (<see cref="TakesRails"/>), the mezzanine has them there, nobody has said another thing of
+        /// that front (<see cref="FrontAt"/>) and no stair nor gate over or under the cell arrives at it (<see cref="FaceOpened"/>).
         ///
         /// <para>Over the ground nobody falls: the largueros brace the lines of single posts, all along them, whatever is marked for the long faces. A rack has the ones of
         /// its levels and the celosía of its cabeceras.</para>
         /// </summary>
-        public static bool IsAlong(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face)
+        public static bool IsAlong(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face) =>
+            Has(rack) && TakesRails(rack, line, cell, floor, face) && LevelAt(rack, floor).BeamsBy != MezzanineRailBeams.None && (floor == Ground || rack.Railing.LongFaces)
+            && FrontAt(rack, line, cell, floor, face) == MezzanineEnd.Railing && !IsReached(rack, line, cell, floor, face);
+
+        /// <summary>
+        /// Whether the face of a front is a place for rails, or for what there is instead of them: at a floor, someone walks at one of its sides and at the other there is
+        /// nothing to walk on nor to stop at. Load levels over the floor close it, and so do the ones of the rack at the other side of a separator. In a line of posts, its
+        /// only face is <see cref="MezzanineFace.Up"/>, and at the ground all its fronts are.
+        /// </summary>
+        public static bool TakesRails(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face)
         {
-            if (!Has(rack) || floor < Ground || floor >= rack.FloorCount || LevelAt(rack, floor).BeamsBy == MezzanineRailBeams.None || !MezzanineRules.Has(rack, line, cell)) return false;
+            if (floor < Ground || floor >= rack.FloorCount || !MezzanineRules.Has(rack, line, cell)) return false;
             var isPosts = rack.Lines[line].Kind == MezzanineLineKind.Posts;
             if (isPosts && face == MezzanineFace.Down) return false;
             if (floor == Ground) return isPosts;
-            if (!rack.Railing.LongFaces) return false;
             var sides = SidesOf(rack, line, cell, floor, face);
-            return (sides == (Side.Walked, Side.Nothing) || sides == (Side.Nothing, Side.Walked)) && !rack.Accesses.Any(Opens);
+            return sides == (Side.Walked, Side.Nothing) || sides == (Side.Nothing, Side.Walked);
+        }
 
-            // The first face of the cell from that side with anything before or after it, where there is nothing before it.
-            bool Opens(MezzanineAccess access)
+        /// <summary>What was said there is at the face of a front at a floor or at the ground; the railing where nobody has said another thing.</summary>
+        public static MezzanineEnd FrontAt(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face)
+        {
+            if (rack.Openings.Count == 0) return MezzanineEnd.Railing;
+            var id = rack.Lines[line].Id;
+            foreach (var one in rack.Openings)
+                if (one.Cell == cell && one.Floor == floor && one.Face == face && one.LineId == id) return one.End;
+            return MezzanineEnd.Railing;
+        }
+
+        /// <summary>Whether a stair or a gate over or under the cell arrives at that face.</summary>
+        internal static bool IsReached(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face) =>
+            rack.Accesses.Any(access => access.At == cell && FaceOpened(rack, access, floor) == (line, face));
+
+        /// <summary>
+        /// The face that a stair or a gate over or under a cell leaves open at a floor: the first one from its side with anything before or after it, where there is nothing
+        /// before it. Null where there is none, and over the ground, where it goes by in front of the posts.
+        /// </summary>
+        internal static (int Line, MezzanineFace Face)? FaceOpened(MezzanineRack rack, MezzanineAccess access, int floor)
+        {
+            if (floor == Ground || MezzanineRules.IsAtSide(access) || !Reaches(access, floor)) return null;
+            var isTop = access.Side == MezzanineSide.Top;
+            foreach (var line in isTop ? Enumerable.Range(0, rack.Lines.Count) : Enumerable.Range(0, rack.Lines.Count).Reverse())
             {
-                if (access.At != cell || MezzanineRules.IsAtSide(access) || !Reaches(access, floor)) return false;
-                var faces = Enumerable.Range(0, rack.Lines.Count).Where(at => MezzanineRules.Has(rack, at, cell))
-                    .SelectMany(at => MezzanineRules.FacesOf(rack.Lines[at].Kind).Select(one => (Line: at, Face: one)))
-                    .Where(one => SidesOf(rack, one.Line, cell, floor, one.Face) != (Side.Nothing, Side.Nothing)).ToList();
-                return access.Side == MezzanineSide.Top ? faces[0] == (line, face) && sides.Over == Side.Nothing : faces[faces.Count - 1] == (line, face) && sides.Under == Side.Nothing;
+                if (!MezzanineRules.Has(rack, line, access.At)) continue;
+                var faces = MezzanineRules.FacesOf(rack.Lines[line].Kind);
+                foreach (var face in isTop ? faces : faces.Reverse())
+                    if (SidesOf(rack, line, access.At, floor, face) is var sides && sides != (Side.Nothing, Side.Nothing)) return (isTop ? sides.Over : sides.Under) == Side.Nothing ? (line, face) : null;
             }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Whether a face that looks at nothing has a wall or another mezzanine there at the last floor: nobody can fall from it, so that front does not ask its posts to rise.
+        /// Where a stair or a gate arrives there is no wall, as at the ends of the aisles (<see cref="IsBacked"/>).
+        /// </summary>
+        internal static bool IsWalled(MezzanineRack rack, int line, int cell, MezzanineFace face) =>
+            FrontAt(rack, line, cell, rack.FloorCount - 1, face) is MezzanineEnd.Wall or MezzanineEnd.Mezzanine && !IsReached(rack, line, cell, rack.FloorCount - 1, face);
+
+        /// <summary>
+        /// Whether what there is at a face instead of the railing is at its upper side, as the plan is read: where nothing is walked on. At the ground, outside the mezzanine.
+        /// </summary>
+        internal static bool IsOver(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face)
+        {
+            if (floor != Ground) return SidesOf(rack, line, cell, floor, face).Over == Side.Nothing;
+            bool Any(int first, int count) => Enumerable.Range(first, count).Any(at => MezzanineRules.Has(rack, at, cell));
+            return !Any(0, line) || Any(line + 1, rack.Lines.Count - line - 1);
         }
 
         // What there is over and under a face, in the plan. In a line of posts, at either side of it.

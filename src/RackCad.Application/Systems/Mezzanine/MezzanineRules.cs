@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
@@ -60,6 +62,9 @@ namespace RackCad.Application.Systems.Mezzanine
         public const int MaxLines = 80;
         public const int MaxFloors = 8;
 
+        /// <summary>The most fondos the page gives a rack.</summary>
+        public const int MaxFondos = 10;
+
         /// <summary>The highest identity of a line that is read: far more than the lines a mezzanine gets in its life.</summary>
         public const int MaxLineId = 1000000;
 
@@ -107,6 +112,13 @@ namespace RackCad.Application.Systems.Mezzanine
             var one = rack.Aisles[aisle];
             return (one.Use == MezzanineAisleUse.Aisle || IsEdge(rack, aisle)) && one.Floors[cell][floor] && (Has(rack, aisle - 1, cell) || Has(rack, aisle, cell));
         }
+
+        /// <summary>
+        /// Whether the floor goes on over the separators of two racks back to back: where both have floor inside. It rests on the largueros of the two faces that look at
+        /// each other, with no cargadores.
+        /// </summary>
+        public static bool HasFloorOver(MezzanineRack rack, int aisle, int cell, int floor) =>
+            !IsEdge(rack, aisle) && rack.Aisles[aisle].Use == MezzanineAisleUse.Separator && HasInside(TypeAt(rack, aisle - 1, cell), floor) && HasInside(TypeAt(rack, aisle, cell), floor);
 
         /// <summary>Whether a type has floor inside at the height of a floor: what it says, or the rule: no load levels right above.</summary>
         public static bool HasInside(MezzanineFrontType type, int floor) => type != null && type.Inside[floor] switch
@@ -271,7 +283,7 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>
         /// Whether the post of a face rises as railing (in a line of posts, its only one, asked at <see cref="MezzanineFace.Up"/>). At an end of the
         /// line the whole cabecera rises, where the line says so and it has neither a wall nor another mezzanine behind; on the long faces, the post of the face with no floor in front of the last floor, on
-        /// either of its fronts. Only where someone walks: at a front with the last floor, inside it or at one of its sides. The floor inside the rack at the
+        /// either of its fronts, unless that front has a wall or another mezzanine there. Only where someone walks: at a front with the last floor, inside it or at one of its sides. The floor inside the rack at the
         /// other side of a separator goes on from this one, so nothing rises between them. A post that carries rails over the last floor rises too
         /// (<see cref="MezzanineRails"/>).
         /// </summary>
@@ -288,7 +300,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
             for (var cell = post - 1; cell <= post; cell++)
             {
-                if (!Has(rack, line, cell) || !IsWalked(cell)) continue;
+                if (!Has(rack, line, cell) || !IsWalked(cell) || MezzanineRails.IsWalled(rack, line, cell, face)) continue;
                 var before = HasFloor(rack, line, cell, top) || GoesOn(line, line - 1, cell);
                 var after = HasFloor(rack, line + 1, cell, top) || GoesOn(line + 1, line + 1, cell);
                 if (isPost ? !before || !after : face == MezzanineFace.Up ? !before : !after) return true;
@@ -303,6 +315,17 @@ namespace RackCad.Application.Systems.Mezzanine
         }
 
         // ------------------------------------------------------------------ between the lines
+
+        /// <summary>The fondos of the rack a line is of: the lines of racks joined one to the next with separators. A line of posts is alone.</summary>
+        public static (int First, int Last) RackOf(MezzanineRack rack, int line)
+        {
+            bool IsJoined(int aisle) => !IsEdge(rack, aisle) && rack.Aisles[aisle].Use == MezzanineAisleUse.Separator
+                && rack.Lines[aisle - 1].Kind == MezzanineLineKind.Rack && rack.Lines[aisle].Kind == MezzanineLineKind.Rack;
+            var (first, last) = (line, line);
+            while (IsJoined(first)) first--;
+            while (IsJoined(last + 1)) last++;
+            return (first, last);
+        }
 
         /// <summary>The posts of two racks back to back that a separator joins: the ones both lines have.</summary>
         public static IReadOnlyList<int> SeparatedPosts(MezzanineRack rack, int aisle) =>
@@ -368,6 +391,19 @@ namespace RackCad.Application.Systems.Mezzanine
                         notices.Add("«" + access.Name + "» llega al extremo " + (access.Side == MezzanineSide.Left ? "izquierdo" : "derecho") + " del pasillo entre " + rack.Lines[access.At - 1].Name + " y " + rack.Lines[access.At].Name
                             + ", donde el Piso " + (floor + 1) + " dice «" + MezzanineCatalog.LabelOf(end) + "». Ahí solo se dibuja «" + access.Name + "».");
 
+            foreach (var access in rack.Accesses)
+                foreach (var floor in Enumerable.Range(0, rack.FloorCount))
+                    if (MezzanineRails.FaceOpened(rack, access, floor) is (int line, MezzanineFace face) && MezzanineRails.FrontAt(rack, line, access.At, floor, face) is var there && there != MezzanineEnd.Railing && there != MezzanineEnd.Other)
+                        notices.Add("«" + access.Name + "» llega a la línea " + rack.Lines[line].Name + " en la celda " + (access.At + 1) + ", donde el Piso " + (floor + 1) + " dice «" + MezzanineCatalog.LabelOf(there) + "». Ahí solo se dibuja «" + access.Name + "».");
+
+            // The largueros over the ground are all that braces a line of single posts there.
+            if (MezzanineRails.LevelAt(rack, MezzanineRails.Ground).BeamsBy == MezzanineRailBeams.Bracing && rack.Railing.Kind == MezzanineRailingKind.Rails)
+                for (var line = 0; line < rack.Lines.Count; line++)
+                    if (rack.Lines[line].Kind == MezzanineLineKind.Posts && RunsOf(rack, line) is { Count: > 0 } runs
+                        && runs.Where(run => Enumerable.Range(run.First, run.Last - run.First + 1).All(cell => MezzanineRails.FrontAt(rack, line, cell, MezzanineRails.Ground, MezzanineFace.Up) != MezzanineEnd.Railing)).ToList() is { Count: > 0 } loose)
+                        notices.Add("Línea " + rack.Lines[line].Name + ": en la planta baja ninguno de sus frentes" + (runs.Count > 1 ? " de la celda " + CellsText(loose.SelectMany(run => Enumerable.Range(run.First, run.Last - run.First + 1)).ToList()) : string.Empty)
+                            + " lleva largueros, y sin ellos sus postes no tienen nada que los arriostre.");
+
             // The standard: a single post is reinforced up to the last floor, what rises over it alone.
             foreach (var post in rack.Posts.Where(post => !post.WholeReinforcement && post.Reinforcement < rack.Floors[rack.FloorCount - 1].Height && UsesOf(rack, post) > 0))
                 notices.Add("«" + post.Name + "» " + (post.Reinforcement > 0.0 ? "solo va reforzado hasta " + MezzanineNumbers.Plain(post.Reinforcement) + " in" : "va sin refuerzo")
@@ -398,6 +434,23 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>Cells said as ranges, counted from 1: «3», «1 a 4, 9».</summary>
         public static string CellsText(IReadOnlyList<int> cells) =>
             string.Join(", ", RunsOf(cells).Select(run => run.First == run.Last ? (run.First + 1).ToString() : (run.First + 1) + " a " + (run.Last + 1)));
+
+        /// <summary>The cells a text like the ones of <see cref="CellsText"/> says, from 0 and sorted; null when it says another thing or one that is not from 1 to <paramref name="count"/>.</summary>
+        public static IReadOnlyList<int> CellsOf(string text, int count)
+        {
+            var cells = new SortedSet<int>();
+            foreach (var part in (text ?? string.Empty).Split(','))
+            {
+                var match = Regex.Match(part, @"^\s*([0-9]{1,4})(?:\s*(?:a|-)\s*([0-9]{1,4}))?\s*$", RegexOptions.IgnoreCase);
+                if (!match.Success) return null;
+                var first = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+                var last = match.Groups[2].Success ? int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) : first;
+                if (first < 1 || last < first || last > count) return null;
+                for (var cell = first; cell <= last; cell++) cells.Add(cell - 1);
+            }
+
+            return cells.ToArray();
+        }
 
         /// <summary>The runs of consecutive numbers of a sorted list.</summary>
         public static IReadOnlyList<(int First, int Last)> RunsOf(IEnumerable<int> sorted)
@@ -473,6 +526,8 @@ namespace RackCad.Application.Systems.Mezzanine
                 return "A un pasillo le faltan datos.";
             if (rack.Overrides.Any(one => one == null || one.Cell < 0 || one.Cell >= cells || one.Floor < 0 || one.Floor >= floors || rack.Lines.All(line => line.Id != one.LineId)))
                 return "Un larguero elegido a mano no tiene su lugar.";
+            if (rack.Openings.Any(one => one == null || one.Cell < 0 || one.Cell >= cells || one.Floor < MezzanineRails.Ground || one.Floor >= floors || rack.Lines.All(line => line.Id != one.LineId)))
+                return "Lo que hay en un frente en lugar del barandal no tiene su lugar.";
             if (rack.Accesses.Any(one => one == null || one.At < 0 || one.To < 1 || one.To > floors || one.From < 0 || one.From >= one.To || !Positive(one.Width)
                 || (one.InAisle ? !IsAtSide(one) || one.At < 1 || one.At >= rack.Lines.Count : one.At >= (IsAtSide(one) ? rack.Lines.Count : cells))))
                 return "Una escalera o puerta no tiene su lugar.";

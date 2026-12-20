@@ -88,7 +88,7 @@ namespace RackCad.Domain.Systems.Mezzanine
         Bottom = 3,
     }
 
-    /// <summary>What there is where an aisle ends.</summary>
+    /// <summary>What there is where an aisle ends, or at the face of a front.</summary>
     public enum MezzanineEnd
     {
         /// <summary>The railing of the mezzanine closes it.</summary>
@@ -105,6 +105,9 @@ namespace RackCad.Domain.Systems.Mezzanine
 
         /// <summary>Anything else: no railing, and nothing drawn.</summary>
         Other = 5,
+
+        /// <summary>A way through with nothing in it.</summary>
+        Entrance = 6,
     }
 
     /// <summary>What the railing is made of.</summary>
@@ -213,6 +216,12 @@ namespace RackCad.Domain.Systems.Mezzanine
     public sealed record MezzanineBeamOverride(int LineId, int Cell, int Floor, MezzanineFace Face, MezzanineBeam Beam);
 
     /// <summary>
+    /// What there is at a face of a front in place of the railing, at a floor or, with -1, at the ground. The fronts that have none of these carry the railing wherever the
+    /// mezzanine has one.
+    /// </summary>
+    public sealed record MezzanineOpening(int LineId, int Cell, int Floor, MezzanineFace Face, MezzanineEnd End);
+
+    /// <summary>
     /// What the railing has over the ground or over a floor. <see cref="Separators"/>: how many go across the end of an aisle, none over the ground. Separators and, as
     /// a railing, <see cref="Beams"/> largueros go one over another: the lowest as close to the floor as it can be, the upper edge of the highest at
     /// <see cref="Top"/> over the floor and the others evenly between them. To brace, the largueros go no further than <see cref="Clear"/> from each other.
@@ -291,6 +300,9 @@ namespace RackCad.Domain.Systems.Mezzanine
         public IReadOnlyList<MezzanineAisle> Aisles { get; init; } = Array.Empty<MezzanineAisle>();
 
         public IReadOnlyList<MezzanineBeamOverride> Overrides { get; init; } = Array.Empty<MezzanineBeamOverride>();
+
+        /// <summary>The fronts whose faces are closed by something that is not the railing, or left open.</summary>
+        public IReadOnlyList<MezzanineOpening> Openings { get; init; } = Array.Empty<MezzanineOpening>();
 
         public MezzanineRailing Railing { get; init; } = new MezzanineRailing(0, false, false);
 

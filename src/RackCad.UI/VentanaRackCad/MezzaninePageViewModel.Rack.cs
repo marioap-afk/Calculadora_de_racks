@@ -170,6 +170,8 @@ namespace RackCad.UI.VentanaRackCad
             _selection.Clear();
             _typeId = null;
             _endsFloor = null;
+            _railedFace = default;
+            _railedCells = null;
             _shape = _sideShape = null;
             Blocks = SideBlocks = Array.Empty<MezzanineBlock>();
             _checkedViews = null;
