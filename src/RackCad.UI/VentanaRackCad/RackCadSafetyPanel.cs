@@ -1025,11 +1025,13 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ helpers
 
-        // A write that is not a field: a refusal is said in the line of messages (a field shows its own).
+        // A write that is not a field: a refusal is said in the line of messages (a field shows its own), and the table shows again what there is: the
+        // box of a defense that a variable gives was already ticked (I-79 Lote 10).
         private void WriteOrSay(Func<List<SelectiveSafetySelection>, string> edit, string notice)
         {
-            var error = _host.WriteSafety(edit, notice);
-            if (error != null) Say(error, error: true);
+            if (_host.WriteSafety(edit, notice) is not { } error) return;
+            RefreshTable();
+            Say(error, error: true);
         }
 
         /// <summary>What the panel says in the line of messages of the editor (set by the editor).</summary>

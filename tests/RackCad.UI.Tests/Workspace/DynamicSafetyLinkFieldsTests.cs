@@ -174,6 +174,9 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { "dynamic.safetyPost.defensaSalida@2" }, Linked(vm));
             var defense = Family(vm, SelectiveSafetyDefaults.DefensaType);
             Assert.Equal(24.0, RackCadSafetyEdit.DefenseAt(defense, 1, RackCadDefenseEnd.Exit, 3).Resolved);
+            var box = vm.SafetyPanel.Table[1].DefenseExit;
+            box.IsOn = false; // a variable gives it: it is refused, and the box says what there is
+            Assert.Equal((true, true), (vm.MessageIsError, box.IsOn));
             Assert.False(RackCadSafetyEdit.DefenseAt(defense, 1, RackCadDefenseEnd.Entrance, 3).On);
             Field(vm, "defensa:P2.S").Unlink();
             Assert.True(RackCadSafetyEdit.DefenseAt(Family(vm, SelectiveSafetyDefaults.DefensaType), 1, RackCadDefenseEnd.Exit, 3).IsAutomatic);

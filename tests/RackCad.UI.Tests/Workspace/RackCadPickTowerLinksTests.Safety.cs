@@ -147,10 +147,14 @@ namespace RackCad.UI.Tests
             Assert.Equal("Sin defensa", page.SafetyPanel.Table[1].DefenseEntrance.Sub);
             Assert.Equal(new[] { "picktower.safetyPost.defensaA@2" }, Links(page));
 
-            // Unlinked it stays with its number, and empty it is the automatic one.
+            // What the variable gives is not taken away in the table, whose box stays as it was; unlinked, it is the automatic one.
+            page.SafetyPanel.Table[1].DefenseExit.IsOn = false;
+            Assert.Equal((true, true, 24.0), (page.StatusFailed, page.SafetyPanel.Table[1].DefenseExit.IsOn, At(A)));
+            Assert.StartsWith("Defensa en el lado A de P2: la gobierna la variable de proyecto «LARGO».", page.StatusText);
             SafetyField(page, "defensa:P2.A").Unlink();
-            Enter(SafetyField(page, "defensa:P2.A"), string.Empty);
             Assert.Equal((36.0, 0), (At(A), Links(page).Length));
+            page.SafetyPanel.Table[1].DefenseExit.IsOn = false;
+            Assert.Equal((false, 0.0), (page.SafetyPanel.Table[1].DefenseExit.IsOn, At(A)));
         }
 
         [Fact]
