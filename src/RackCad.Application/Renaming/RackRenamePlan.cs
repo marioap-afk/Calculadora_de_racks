@@ -95,7 +95,7 @@ namespace RackCad.Application.Renaming
         /// <summary>The same for two plans made of the same on the same drawing, and only for them (I-81 §2.8). Nobody needs it until one is applied.</summary>
         public string Signature => _signature.Value;
 
-        /// <summary>The racks of the table with an error of their own. One without a message has none: what is wrong is the numbering, for all of them.</summary>
+        /// <summary>The racks that cannot take a name, and taking them out mends it. A row without a message is not one of them: the numbering is wrong for all.</summary>
         public IReadOnlyList<string> RackIdsWithErrors => Rows.Where(row => row.State == RackRenameRowState.Error && row.Message != null).Select(row => row.RackId).ToList();
 
         /// <summary>The name each changed rack ends with.</summary>

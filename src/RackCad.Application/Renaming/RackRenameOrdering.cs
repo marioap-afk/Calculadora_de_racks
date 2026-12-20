@@ -110,7 +110,7 @@ namespace RackCad.Application.Renaming
             var group = new List<RackRenamePick>();
             foreach (var pick in picks.OrderBy(value))
             {
-                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= Tolerance - NoiseOf(pick, group[group.Count - 1]))
+                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= Tolerance - NoiseOf(value(pick), value(group[group.Count - 1])))
                 {
                     yield return group;
                     group = new List<RackRenamePick>();
@@ -123,10 +123,11 @@ namespace RackCad.Application.Renaming
         }
 
         // A centre that was moved or turned is off by some of the last bits of its coordinates, so a jump of just the tolerance may come back a little
-        // short. It is what those two may have lost: the rest of the selection says nothing about them.
-        private static double NoiseOf(RackRenamePick one, RackRenamePick other)
+        // short. It is what those two values may have lost, and nothing else: with the other coordinate, or another rack, two that are level would not
+        // be apart from a third one by the same jump, and the order would depend on which of them was listed last.
+        private static double NoiseOf(double one, double other)
         {
-            var largest = new[] { one.X, one.Y, other.X, other.Y }.Max(Math.Abs);
+            var largest = Math.Max(Math.Abs(one), Math.Abs(other));
             return Math.Min(8 * (Math.BitIncrement(largest) - largest), Tolerance / 2);
         }
 

@@ -50,7 +50,8 @@ namespace RackCad.Tests
         [InlineData(-123456.7)]
         public void TheNoiseOfAMeasureDecidesNothing(double at)
         {
-            var bit = System.Math.BitIncrement(System.Math.Max(System.Math.Abs(at), 20)) - System.Math.Max(System.Math.Abs(at), 20);
+            var largest = System.Math.Max(System.Math.Abs(at), System.Math.Abs(at + RackRenameOrdering.Tolerance)); // of the values that are compared
+            var bit = System.Math.BitIncrement(largest) - largest;
             foreach (var noise in new[] { -4 * bit, -bit, 0.0, bit, 4 * bit })
             {
                 Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + RackRenameOrdering.Tolerance + noise, 20)));
@@ -76,6 +77,18 @@ namespace RackCad.Tests
             Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, In("bottom", 0, 0), In("top", 0, 50.001)));
             foreach (var far in new[] { 200000.0, 1e6, 1e9 }) // and a third one, however far, changes nothing between those two
                 Assert.Equal("top bottom far", Order(RackRenameOrder.LeftToRight, In("bottom", 0, 0), In("top", 0, 50), In("far", far, 0)));
+        }
+
+        /// <summary>Two racks in the same column are the same jump away from a third one, however far up they are: whoever was listed last says nothing.</summary>
+        [Theory]
+        [InlineData(0.0099996, 50, 1e9)]
+        [InlineData(0.0099999998, 5000, 1e6)]
+        public void TheOtherCoordinateDoesNotChangeAJump(double jump, double middle, double far)
+        {
+            Assert.Equal("c b a", Order(RackRenameOrder.LeftToRight, At("a", 0, 0), At("b", jump, middle), At("c", 0, far)));
+            Assert.Equal("c b a", Order(RackRenameOrder.LeftToRight, At("a", 0, 0), At("c", 0, far), At("b", jump, middle)));
+            Assert.Equal("a b c", Order(RackRenameOrder.BottomToTop, At("a", 0, 0), At("b", middle, jump), At("c", far, 0)));
+            Assert.Equal("a b c", Order(RackRenameOrder.BottomToTop, At("a", 0, 0), At("c", far, 0), At("b", middle, jump)));
         }
 
         [Fact]
