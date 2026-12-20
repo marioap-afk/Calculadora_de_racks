@@ -17,21 +17,25 @@ sentido», «un mezzanine no tiene por qué ser una fila sencilla, pueden ser do
 
 ## 2. El Candidato
 
-- `FINAL_CANDIDATE_SHA`: `c93032153364ab30bb44b30157b95ecdd74c9fd7`. Reemplaza a `7c1781072`, que el Owner no validó: pidió elegir las entradas por el frente, varios fondos y los metros cuadrados.
-- **CI de push:** ejecución `50587357604` sobre ese SHA, los cuatro trabajos en verde. Core: 23 513 pruebas = 23 110 correctas, 0 fallos, 403 omitidas.
-  UI: 4 557 = 4 509 correctas, 0 fallos, 48 omitidas.
-- **Core Full en local**, sin filtro, sobre ese SHA con árbol limpio: 23 513 pruebas = 23 110 correctas, 0 fallos, 403 omitidas
-  (26 min 30 s, con otras suites a la vez; `D:\i78-l05f-ov`, SDK 8.0.423).
-- **UI en local:** las pruebas de la página, 41 de 41. **UI Full en local: no se corrió** (§5).
-- **Build Debug** del Plugin sobre ese SHA: 0 errores, 0 advertencias. DLL `D:\i78-l05f-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, SHA-256 `63E21E6FFC4620A04EB8EDE2D8B1B78D73793DA51B91C7F1012D733559048F14`.
-- **Los Candidatos anteriores,** los cinco con CI en verde y Core Full local sin fallos: `fecb565b5` (CI `50411604737`, 23 014 correctas, DLL en `D:\i78-l05-ov`), `37587e8de`
+- `FINAL_CANDIDATE_SHA`: `55d6e933f4fb18a4b8b91dac907c4d02cbc487a0`. Es `c93032153` con `main` `03177bafd` (merge `7b30decde`, por orden del Owner: «haz un pull de main para
+  que tenga esta rama las nuevas implementaciones») y lo que la CI del merge pidió: dónde guarda su nombre el mezzanine (decisión 27) y la ayuda con 22 órdenes. El mezzanine no cambia.
+- **CI de push:** ejecución `50684010941` sobre ese SHA, todos los trabajos en verde (Core, Build UI, las dos partes de UI, su resumen y Build Plugin). La del merge,
+  `50680104722`, salió roja: `I81DesignNameTests.EveryKindOfTheEnvelopeHasDecidedWhereItsNameIs` y dos conteos de la ayuda. Se leyó y se corrigió en `55d6e933f`.
+- **Core Full en local**, sin filtro, sobre ese SHA con árbol limpio: 24 019 pruebas = 23 616 correctas, 0 fallos, 403 omitidas
+  (11 min 53 s, con el humo de AutoCAD a la vez; `D:\i78-l05g-ov`, SDK 8.0.423).
+- **UI en local:** `RackCadUtilitiesTests`, el censo de la ayuda y las pruebas de la página, 124 de 124. **UI Full en local: no se corrió** (§5); en la CI, verde.
+- **Build Debug** del Plugin sobre ese SHA: 0 errores, 0 advertencias. DLL `D:\i78-l05g-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, SHA-256 `92BDF2A7D5C5338A29D395AF84C7C91F8CB83B6F3EAF0C1B8F5B1CD6D2F2A4A2`.
+  El Release del Plugin, 0 advertencias.
+- **Los Candidatos anteriores,** los seis con CI en verde y Core Full local sin fallos: `fecb565b5` (CI `50411604737`, 23 014 correctas, DLL en `D:\i78-l05-ov`), `37587e8de`
   (CI `50430363956`, 23 034 correctas, DLL en `D:\i78-l05b-ov`), `b996099ce` (CI `50442913920`, 23 042 correctas, DLL en `D:\i78-l05c-ov`), `466658009` (CI `50495785002`,
-  23 047 correctas, DLL en `D:\i78-l05d-ov`) y `7c1781072` (CI `50571487818`, 23 060 correctas, DLL en `D:\i78-l05e-ov`). Sus carpetas siguen sin tocar.
+  23 047 correctas, DLL en `D:\i78-l05d-ov`), `7c1781072` (CI `50571487818`, 23 060 correctas, DLL en `D:\i78-l05e-ov`) y `c93032153` (CI `50587357604`, 23 110 correctas,
+  DLL en `D:\i78-l05f-ov`, SHA-256 `63E21E6F…59048F14`; sin el `main` del 2026-12-20). Sus carpetas siguen sin tocar.
 
 ## 3. Sin pantalla, con ese DLL
 
 En `accoreconsole` aislado, con la biblioteca de bloques de siempre y un dibujo nuevo:
 
+- **Repetidas con el DLL de `55d6e933f`:** las mismas dos corridas, con los mismos resultados: 381 y 508 comprobaciones, 0 fallos y AUDIT con 0 errores.
 - **Dos corridas, 0 fallos y AUDIT sin errores:** 381 comprobaciones con el separador formado y racks de un fondo, y 508 con el estructural y dos racks de varios fondos (uno de 3 y uno de 2, 39 vistas).
   Las dos llevan además una entrada, paredes, un elevador, una puerta y otro mezzanine en frentes, y cubiertas de losacero y Resindek. Los metros cuadrados del título de cada planta son los de la regla.
   La primera vez que se corrió la segunda dio cuatro fallos, todos de la comprobación y no del programa: esperaba siempre 27 vistas, y separadores en un piso donde ningún pasillo los lleva. Se corrigió
@@ -93,9 +97,9 @@ El detalle está en las [decisiones](../decisions/I-78.md) §8.2.
 | Rondas de Discovery y EXP | 0 con el formato DC; tres bocetos con el Owner, el último aprobado. Sin EXP |
 | Rondas Architect y modo | 0. Siete revisiones independientes (§4) |
 | Gates totales / verificables | Sin gates intermedios (proceso corto) |
-| Full locales | Core: 7, la última sobre el Candidato. UI: 0 |
-| Intentos de Candidato e invalidaciones | 7: `4c6e7f16d` (CI rojo: las pruebas nuevas no compilaban; el programa sí), `fecb565b5`, `37587e8de`, `b996099ce`, `466658009` y `7c1781072` (el Owner pidió más antes de validar) y `c93032153` |
-| Intentos de CI y rojos no leídos | 17 corridas de push con código, 1 roja (`4c6e7f16d`), leída y corregida |
+| Full locales | Core: 9, la última sobre el Candidato. UI: 0 |
+| Intentos de Candidato e invalidaciones | 8: `4c6e7f16d` (CI rojo: las pruebas nuevas no compilaban; el programa sí), `fecb565b5`, `37587e8de`, `b996099ce`, `466658009` y `7c1781072` (el Owner pidió más antes de validar), `c93032153` y `55d6e933f` (el mismo, con `main`) |
+| Intentos de CI y rojos no leídos | 19 corridas de push con código, 2 rojas (`4c6e7f16d` y el merge `7b30decde`), leídas y corregidas |
 | Rondas del Owner | 3 de producto sobre el boceto, 1 sobre un mezzanine real hecho con la página, 3 sobre el barandal y 1 sobre entradas, fondos y piso |
 | Desviaciones | Las de §5 |
 | Invalidaciones de Freeze | No aplica: no hay Freeze |
