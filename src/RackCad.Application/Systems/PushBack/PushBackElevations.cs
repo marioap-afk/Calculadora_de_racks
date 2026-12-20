@@ -233,40 +233,32 @@ namespace RackCad.Application.Systems.PushBack
             // separación una vez —no se estima— para que el barrido arranque en el primer troquel que puede llegar a
             // tener subida, sea cual sea el perfil del catálogo. Empezar en el troquel más próximo al mate de salida
             // dejaría fuera candidatos válidos que están por debajo de él.
-            var probe = PushBackLoadBeamGeometry.RearBeamTangencyPointWorld(
-                catalog, rearBeamId, rearX, gridBase, rearMirroredX);
-            if (!probe.HasValue)
+            if (PushBackLoadBeamGeometry.RearBeamTangencyEdge(catalog, rearBeamId, rearX, rearMirroredX) is not { } edge)
             {
                 return null;   // sin arista medida no hay contacto: no se inventa uno
             }
 
-            var contactOffset = probe.Value.Y - gridBase;
+            var contactOffset = gridBase + edge.LocalY - gridBase;
             var first = PushBackTroquelGrid.Snap(exitMate.Y - contactOffset, gridBase, pitch) - pitch;
             var ceiling = theoreticalHighY - contactOffset
                 + Math.Max(4.0 * pitch, Math.Abs(theoreticalHighY - exitMate.Y));
 
             for (var insertion = first; insertion <= ceiling + pitch; insertion += pitch)
             {
-                var contact = PushBackLoadBeamGeometry.RearBeamTangencyPointWorld(
-                    catalog, rearBeamId, rearX, insertion, rearMirroredX);
-                if (!contact.HasValue)
-                {
-                    return null;   // sin arista medida no hay contacto: no se inventa uno
-                }
-
-                if (contact.Value.Y <= exitMate.Y)
+                var contact = new Point2D(edge.WorldX, insertion + edge.LocalY);
+                if (contact.Y <= exitMate.Y)
                 {
                     continue;   // sin subida no hay cama
                 }
 
-                var rotation = PushBackBedRotation.Solve(exitMate, contact.Value, railLocalMate);
+                var rotation = PushBackBedRotation.Solve(exitMate, contact, railLocalMate);
                 if (!rotation.HasValue)
                 {
                     continue;
                 }
 
                 var error = PushBackBedRotation.SlopeError(rotation.Value);
-                var toTheoretical = Math.Abs(contact.Value.Y - theoreticalHighY);
+                var toTheoretical = Math.Abs(contact.Y - theoreticalHighY);
 
                 // Tercer desempate —el ALTO de MENOR elevacion— sale gratis: se enumera de abajo arriba y solo se
                 // reemplaza al mejorar ESTRICTAMENTE, asi que ante un empate perfecto gana el primero, que es el mas bajo.
@@ -275,7 +267,7 @@ namespace RackCad.Application.Systems.PushBack
 
                 if (best == null || better)
                 {
-                    best = (insertion, rotation.Value, contact.Value);
+                    best = (insertion, rotation.Value, contact);
                     bestError = error;
                     bestToTheoretical = toTheoretical;
                 }
