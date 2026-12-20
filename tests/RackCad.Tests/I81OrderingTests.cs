@@ -1,0 +1,176 @@
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.Renaming;
+using RackCad.Application.Systems.Shared;
+using Xunit;
+
+namespace RackCad.Tests
+{
+    /// <summary>
+    /// I-81 N-5 and N-6: the order of a selection. A point here is already the centre of the geometry in the active UCS; that AutoCAD gives that
+    /// point, and the clicks as they are made, is proved in the technical smoke.
+    /// </summary>
+    public class I81OrderingTests
+    {
+        private const DimensionViewKind Planta = DimensionViewKind.Planta;
+        private const DimensionViewKind Frontal = DimensionViewKind.Frontal;
+        private const DimensionViewKind Lateral = DimensionViewKind.Lateral;
+
+        private static RackRenamePick At(string id, double x, double y, int turn = 1, bool click = false, DimensionViewKind view = Planta, long created = 0)
+            => new RackRenamePick(id, view, x, y, turn, click, created);
+
+        private static string Order(RackRenameOrder order, params RackRenamePick[] picks)
+        {
+            var ordered = RackRenameOrdering.Order(picks, order).RackIds;
+            Assert.Equal(ordered, RackRenameOrdering.Order(picks.Reverse().ToList(), order).RackIds); // never by how AutoCAD lists it
+            return string.Join(" ", ordered);
+        }
+
+        [Theory]
+        [InlineData(RackRenameOrder.LeftToRight, "a b c d")]
+        [InlineData(RackRenameOrder.RightToLeft, "c d a b")]
+        [InlineData(RackRenameOrder.TopToBottom, "a c b d")]
+        [InlineData(RackRenameOrder.BottomToTop, "b d a c")]
+        public void TheFourDirectionsBreakTheirTiesDownwardsAndToTheRight(RackRenameOrder order, string expected)
+            => Assert.Equal(expected, Order(order, At("d", 100, 0), At("c", 100, 50), At("b", 0, 0), At("a", 0, 50)));
+
+        [Fact]
+        public void ARowIsWhatHasNoJumpInsideAndNotWhatIsNearItsFirst()
+        {
+            // 0, 0.009 and 0.018 are one column: compared by pairs, the first and the last would not be and the order would depend on who asks.
+            Assert.Equal("top middle bottom", Order(RackRenameOrder.LeftToRight, At("bottom", 0.0, 0), At("middle", 0.009, 10), At("top", 0.018, 20)));
+            Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", 0.0, 0), At("top", 0.02, 20)));
+            Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", 0.0, 0), At("top", RackRenameOrdering.Tolerance, 20)));
+        }
+
+        [Fact]
+        public void WhatIsInTheSamePlaceGoesByItsTurnAndThenByItsAge()
+        {
+            Assert.Equal("second first", Order(RackRenameOrder.LeftToRight, At("first", 0, 0, turn: 2), At("second", 0, 0, turn: 1)));
+            Assert.Equal("old new", Order(RackRenameOrder.LeftToRight, At("new", 0, 0, created: 9), At("old", 0, 0, created: 4)));
+            Assert.Equal("old new", Order(RackRenameOrder.LeftToRight, At("new", 0.009, 0, created: 9), At("old", 0.0, 0.009, created: 4)));
+        }
+
+        [Fact]
+        public void EveryRackIsPlacedByTheSameClassOfView()
+        {
+            // Both have a plan: their fronts, drawn somewhere else, do not count.
+            Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, At("a", 0, 0), At("a", 900, 0, view: Frontal), At("b", 50, 0), At("b", -900, 0, view: Frontal)));
+            // One has no plan, and both have a front.
+            Assert.Equal("b a", Order(RackRenameOrder.LeftToRight, At("a", 0, 0), At("a", 900, 0, view: Frontal), At("b", 500, 0, view: Frontal)));
+            Assert.Equal("b a", Order(RackRenameOrder.LeftToRight, At("a", 0, 0), At("a", 900, 0, view: Lateral), At("b", 500, 0, view: Lateral)));
+        }
+
+        [Fact]
+        public void WithoutACommonViewEachOneGoesByItsFirstAndItIsSaid()
+        {
+            var mixed = RackRenameOrdering.Order(new[] { At("a", 10, 0, view: Lateral), At("b", 0, 0), At("b", 99, 0, view: Frontal) }, RackRenameOrder.LeftToRight);
+            Assert.Equal(new[] { "b", "a" }, mixed.RackIds);
+            Assert.Contains("clase de vista", mixed.Notice);
+            Assert.Null(RackRenameOrdering.Order(new[] { At("a", 10, 0), At("b", 0, 0) }, RackRenameOrder.LeftToRight).Notice);
+        }
+
+        [Fact]
+        public void OfSeveralReferencesOfTheSameViewCountsTheFirstInThatDirection()
+        {
+            var picks = new[] { At("a", 0, 0), At("a", 100, 0), At("b", 50, 0) };
+            Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, picks));
+            Assert.Equal("a b", Order(RackRenameOrder.RightToLeft, picks));
+        }
+
+        [Fact]
+        public void TheClicksGiveTheOrderAndARackCountsByItsFirst()
+        {
+            var picks = new[] { At("c", 0, 0, 3, true), At("a", 90, 0, 1, true), At("b", 50, 0, 2, true), At("A", -50, 0, 4, true) };
+            Assert.Equal("a b c", Order(RackRenameOrder.Clicks, picks));
+            Assert.Null(RackRenameOrdering.Order(picks, RackRenameOrder.Clicks).Notice);
+            Assert.Equal(RackRenameOrder.Clicks, RackRenameOrdering.Initial(picks));
+        }
+
+        [Fact]
+        public void AWindowTakesItsTurnAndInsideGoesFromLeftToRight()
+        {
+            var picks = new[] { At("z", 500, 0, 1, true), At("right", 100, 0, 2), At("left", 0, 0, 2), At("last", -50, 0, 3, true) };
+            Assert.Equal("z left right last", Order(RackRenameOrder.Clicks, picks));
+            Assert.Contains("ventana", RackRenameOrdering.Order(picks, RackRenameOrder.Clicks).Notice);
+            Assert.Equal(RackRenameOrder.LeftToRight, RackRenameOrdering.Initial(picks));
+        }
+
+        [Fact]
+        public void AnEmptySelectionHasAnOrderToo()
+        {
+            Assert.Empty(RackRenameOrdering.Order(System.Array.Empty<RackRenamePick>(), RackRenameOrder.Clicks).RackIds);
+            Assert.Empty(RackRenameOrdering.Order(System.Array.Empty<RackRenamePick>(), RackRenameOrder.TopToBottom).RackIds);
+            Assert.Equal(RackRenameOrder.LeftToRight, RackRenameOrdering.Initial(System.Array.Empty<RackRenamePick>()));
+        }
+
+        // ---- What was picked, and when ----------------------------------------------------------------------------
+
+        private static RackRenamePicked Rack(string reference, string id, double x = 0) => new RackRenamePicked(reference, RackRenamePickedKind.Rack, id, Planta, x);
+
+        private static string Clicks(RackRenameSelection selection) => string.Join(" ", RackRenameOrdering.Order(selection.Picks, RackRenameOrder.Clicks).RackIds);
+
+        [Fact]
+        public void AReferenceTakenOutLosesItsTurnAndPickedAgainGetsANewOne()
+        {
+            var turns = new RackRenameTurns(1);
+            turns.Added(new[] { "1" }, true);
+            turns.Added(new[] { "2" }, true);
+            turns.Removed(new[] { "1" });
+            turns.Added(new[] { "3" }, true);
+            turns.Added(new[] { "1" }, true);
+            // AutoCAD gives the selection at the end in its own order.
+            Assert.Equal("b c a", Clicks(RackRenameSelection.Of(new[] { Rack("1", "a"), Rack("2", "b"), Rack("3", "c") }, turns)));
+        }
+
+        [Fact]
+        public void PickingAgainWhatIsAlreadyPickedDoesNotMoveIt()
+        {
+            var turns = new RackRenameTurns(1);
+            turns.Added(new[] { "1" }, true);
+            turns.Added(new[] { "2" }, true);
+            turns.Added(new[] { "1" }, true);
+            Assert.Equal("a b", Clicks(RackRenameSelection.Of(new[] { Rack("2", "b"), Rack("1", "a") }, turns)));
+        }
+
+        [Fact]
+        public void WhatWasSelectedBeforeTheCommandHasNoClicks()
+        {
+            var selection = RackRenameSelection.Of(new[] { Rack("1", "right", 10), Rack("2", "left", 0) }, new RackRenameTurns(1));
+            Assert.Equal("left right", Clicks(selection));
+            Assert.Equal(RackRenameOrder.LeftToRight, RackRenameOrdering.Initial(selection.Picks));
+        }
+
+        [Fact]
+        public void WhatIsAddedLaterGoesAfterAndDoesNotMoveWhatWasThere()
+        {
+            var first = new RackRenameTurns(RackRenameSelection.Empty.NextTurn);
+            first.Added(new[] { "1" }, true);
+            first.Added(new[] { "2" }, true);
+            var selection = RackRenameSelection.Of(new[] { Rack("1", "a"), Rack("2", "b") }, first);
+
+            var second = new RackRenameTurns(selection.NextTurn);
+            second.Added(new[] { "3" }, true);
+            second.Added(new[] { "1" }, true);
+            var all = selection.With(RackRenameSelection.Of(new[] { Rack("3", "c"), Rack("1", "a") }, second));
+
+            Assert.Equal("a b c", Clicks(all));
+            Assert.Equal(new[] { "1", "2", "3" }, all.ReferenceKeys);
+            Assert.Equal(4, all.NextTurn);
+        }
+
+        [Fact]
+        public void WhatIsLeftOutIsCounted()
+        {
+            var picked = new List<RackRenamePicked>
+            {
+                Rack("1", "a"), new("2", RackRenamePickedKind.NotARack), new("3", RackRenamePickedKind.NotARack), new("4", RackRenamePickedKind.External),
+                new("5", RackRenamePickedKind.WithoutIdentity), new("6", RackRenamePickedKind.PaperSpace),
+            };
+            var selection = RackRenameSelection.Of(picked, new RackRenameTurns(1));
+            Assert.Equal(new[] { "a" }, selection.RackIds);
+            Assert.Equal("De lo elegido se dejó fuera: 2 objetos que no son racks; 1 de una referencia externa; 1 bloque de RackCad sin identidad; 1 en espacio papel.", selection.Notice);
+            Assert.Null(RackRenameSelection.Of(new[] { Rack("1", "a") }, new RackRenameTurns(1)).Notice);
+        }
+    }
+}
