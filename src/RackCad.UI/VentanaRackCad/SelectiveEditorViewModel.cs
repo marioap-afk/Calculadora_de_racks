@@ -83,7 +83,8 @@ namespace RackCad.UI.VentanaRackCad
             var ofDrawing = current == null ? null : DrawingCabeceraTemplates.Find(usable, current.Id);
             var hint = current == null
                 ? "Una plantilla del dibujo para todas las cabeceras del rack, o las calculadas."
-                : "Todas las cabeceras del rack que no son propias, " + (current.EachPostHeight ? "con el alto que calcula cada una" : "de " + DrawingTemplatesText.Height(current)) + "."
+                : "Todas las cabeceras del rack que no son propias, " + (current.EachPostHeight ? "con el alto que calcula cada una" : "de " + DrawingTemplatesText.Height(current))
+                  + (DrawingCabeceraTemplates.GivenPostPeralte(current).HasValue ? ", y todos los postes con el peralte de la plantilla, " + DrawingTemplatesText.Peralte(current) : string.Empty) + "."
                   + (ofDrawing != null && !DrawingCabeceraTemplates.SameVersion(ofDrawing, current) ? " El rack tiene otra versión de la plantilla: se actualiza en «Plantillas»." : string.Empty);
             return new SelectiveChoiceItem("cabeceraTemplate", "Plantilla de cabecera", options, current == null ? CalculatedKey : KeyOf(current), hint,
                 value => value == CalculatedKey ? choose(null)
@@ -3136,13 +3137,21 @@ namespace RackCad.UI.VentanaRackCad
                 var post = p;
                 var own = _editor.PostPeralteOverride(post);
                 var name = "P" + (post + 1).ToString(CultureInfo.InvariantCulture);
-                var field = Linkable(new DynamicFieldItem("post" + post.ToString(CultureInfo.InvariantCulture), name + ": peralte propio", "in", own.HasValue ? Num(own.Value) : string.Empty,
-                    own.HasValue ? string.Empty : "Del rack: " + Num(_editor.PostPeralte), text =>
-                    {
-                        if (string.IsNullOrWhiteSpace(text)) return Apply(() => _editor.SetPostPeralte(post, null));
-                        if (!UiSupport.TryNum(text, out var value) || value <= 0.0) return "Peralte de poste inválido (deja vacío para usar el peralte del rack).";
-                        return Apply(() => _editor.SetPostPeralte(post, value));
-                    }, !CanEdit), SelectiveElementMeasures.OwnPostPeralte, new[] { SelectivePlace.Post(post) });
+                var key = "post" + post.ToString(CultureInfo.InvariantCulture);
+                // I-74 Lote 25 (ADR-0078): a template with a peralte of its own gives it to the line, and the field says so. A variable of
+                // before stays, without effect while the template gives it, and can be unlinked (as the height of a Dinámico, Lote 16).
+                var template = _editor.PeralteTemplateAt(post);
+                var field = template != null
+                    ? new DynamicFieldItem(key, name + ": peralte propio", "in", Num(_editor.EffectivePostPeralte(post)), TemplateGivesPeralteText(template), null, isReadOnly: true)
+                    : new DynamicFieldItem(key, name + ": peralte propio", "in", own.HasValue ? Num(own.Value) : string.Empty,
+                        own.HasValue ? string.Empty : "Del rack: " + Num(_editor.PostPeralte), text =>
+                        {
+                            if (string.IsNullOrWhiteSpace(text)) return Apply(() => _editor.SetPostPeralte(post, null));
+                            if (!UiSupport.TryNum(text, out var value) || value <= 0.0) return "Peralte de poste inválido (deja vacío para usar el peralte del rack).";
+                            return Apply(() => _editor.SetPostPeralte(post, value));
+                        }, !CanEdit);
+                if (template == null || _editor.IsLinked(SelectivePlace.Post(post).Of(SelectiveElementMeasures.OwnPostPeralte)))
+                    field = Linkable(field, SelectiveElementMeasures.OwnPostPeralte, new[] { SelectivePlace.Post(post) });
                 var reach = Enumerable.Range(0, _editor.FondoCount).Where(k => post <= _editor.FrontCount(k)).ToList();
                 var cabeceras = reach.Select(k => (_editor.FondoCount > 1 ? "Fondo " + (k + 1) + ": " : string.Empty)
                     + (_editor.HasCustomCabecera(k, post) ? "personalizada" : _editor.CabeceraTemplateAt(k, post) != null ? "de plantilla" : "calculada"));
@@ -3155,6 +3164,9 @@ namespace RackCad.UI.VentanaRackCad
 
             return rows;
         }
+
+        /// <summary>I-74 Lote 25: what the field of the own peralte of a post says while a template gives it.</summary>
+        internal static string TemplateGivesPeralteText(DrawingCabeceraTemplate template) => "Lo da la plantilla «" + template.Name + "».";
 
         // I-75: the railing extension of the front or back post of a post line (in); empty or 0 = none. Read only on a structural rack, and
         // where the front fondo (or the back one) does not reach that post line.

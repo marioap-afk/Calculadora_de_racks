@@ -178,6 +178,12 @@ namespace RackCad.Application.VentanaRackCad
                 : template.EachPostHeight ? "Alto de cada poste"
                 : template.Cabecera.Height.ToString("0.###", CultureInfo.InvariantCulture) + " in";
 
+        /// <summary>I-74 Lote 25 (ADR-0078): the peralte of the posts that use a formed template: the one of each rack, or its own.</summary>
+        public static string Peralte(DrawingCabeceraTemplate template)
+            => template?.Cabecera == null ? string.Empty
+                : DrawingCabeceraTemplates.GivenPostPeralte(template) is double own ? own.ToString("0.###", CultureInfo.InvariantCulture) + " in"
+                : "El de cada rack";
+
         public static string Posts(IEnumerable<TemplatePostUse> posts, int fondoCount) => DrawingTemplatesRules.Places(posts, fondoCount);
 
         public static string Racks(int count) => count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " rack" : " racks");

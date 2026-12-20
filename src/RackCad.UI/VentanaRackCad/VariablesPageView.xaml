@@ -153,14 +153,11 @@
                                             <Button x:Name="NewVariableButton" Content="Nueva variable" Margin="0,8,0,4" Padding="10,3"
                                                     Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
                                                     AutomationProperties.Name="Nueva variable" Click="OnNewVariableClick" />
+                                            <!-- I-74 Lote 26 (ADR-0080): «Nueva variable» is the one of every number, for a measure (in inches) and for a count. -->
                                             <!-- I-74 Lote 06 (ADR-0058): a variable that is Sí or No, for the boxes of the Selectivo. -->
                                             <Button x:Name="NewYesNoVariableButton" Content="Nueva variable Sí/No" Margin="8,8,0,4" Padding="10,3"
                                                     Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
                                                     AutomationProperties.Name="Nueva variable Sí/No" Click="OnNewYesNoVariableClick" />
-                                            <!-- I-74 Lote 08 (ADR-0060): a variable of number, with no unit, for a scale or a count. -->
-                                            <Button x:Name="NewNumberVariableButton" Content="Nueva variable de número" Margin="8,8,0,4" Padding="10,3"
-                                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
-                                                    AutomationProperties.Name="Nueva variable de número" Click="OnNewNumberVariableClick" />
                                             <!-- I-74 Lote 19 (ADR-0065): a variable that is a text, for the custom properties of the racks and of the project. -->
                                             <Button x:Name="NewTextVariableButton" Content="Nueva variable de texto" Margin="8,8,0,4" Padding="10,3"
                                                     Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditVariables}"
@@ -384,8 +381,6 @@
                                             <StackPanel x:Name="DefinitionPanel" Visibility="{Binding InspectorIsWritten, Converter={StaticResource FlagToVisibility}}">
                                             <TextBlock x:Name="DefinitionLabel" Text="{Binding InspectorDefinitionLabel}" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                             <DockPanel Margin="0,2,0,0">
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding InspectorUnit}" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                           Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                                 <TextBox x:Name="DefinitionBox" Padding="4,3" IsReadOnly="{Binding InspectorReadOnly}"
                                                          AutomationProperties.Name="{Binding InspectorDefinitionAccessibleText}"
                                                          Text="{Binding InspectorDefinition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

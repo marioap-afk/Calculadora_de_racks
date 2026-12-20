@@ -2612,6 +2612,21 @@ Lo que dejó la tabla de las plantillas con variables ([decisiones](automation/d
 - **«Añadir nivel» copia los números, no las variables.** Si la columna sigue a una variable, «Todos» dice «varía» hasta que se escribe en él.
 - **Lector de pantalla.** El campo de «Variable…» de una lista de «Todos» se llama como su columna, sin «todos los niveles».
 
+## I-74 Lote 25 — después del cierre (2026-12-19)
+
+Lo que dejó el peralte de los postes en la plantilla de cabecera ([decisiones](automation/decisions/I-74-L25.md) §4, §5 y §7). Nada de esto se hace sin orden del Owner.
+- **Dos plantillas con «El de la plantilla» en una misma línea, sin variable, no se suben juntas.** La página guarda una plantilla a la vez, y la primera
+  choca con la otra. La salida de hoy: vincular las dos a una variable, o pasar una a «El de cada rack», subir la otra y volver.
+- **«Editar cabecera…» en un poste cuyo peralte da la plantilla** deja como peralte propio el que se veía, y se pierde el que la plantilla ocultaba.
+- **Un Selectivo con cambios sin guardar** ofrece las variables nuevas, pero no toma los valores nuevos de las que ya sigue.
+
+## I-74 Lote 26 — después del cierre (2026-12-19)
+
+Lo que dejó el tipo único de número con unidades ([decisiones](automation/decisions/I-74-L26.md) §6 a §8). Nada de esto se hace sin orden del Owner.
+- **Una fórmula no comprueba dimensiones** (ADR-0060 §1): `=3[m]+1` en una escala se acepta y vale 119.11.
+- **La coma decimal con unidad,** `3,5[m]`, se rechaza con «Usa punto decimal…».
+- **Una variable nueva con un valor que no se lee** muestra «1», su valor provisional. Es de antes del lote y no cambia nada guardado.
+
 ## I-78 — después del cierre (2026-12-18)
 
 Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78.md) §4). Nada de esto se hace sin orden del Owner.

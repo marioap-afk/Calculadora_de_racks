@@ -60,7 +60,7 @@ namespace RackCad.Application.VentanaRackCad
             }
             else if (CabeceraTemplateAt(fondo, post) is DrawingCabeceraTemplate used)
             {
-                seed = DrawingCabeceraTemplates.ForPlace(used, depth, PostPeralteOverride(post) ?? PostPeralte, CabeceraHeightAt(fondo, post), RackStructuralPost(post), Catalog);
+                seed = DrawingCabeceraTemplates.ForPlace(used, depth, EffectivePostPeralte(post), CabeceraHeightAt(fondo, post), RackStructuralPost(post), Catalog);
             }
             else
             {
@@ -74,7 +74,7 @@ namespace RackCad.Application.VentanaRackCad
             }
 
             if (depth > 0.0) seed.Depth = depth;
-            seed.PostPeralte = PostPeralteOverride(post) ?? PostPeralte;
+            seed.PostPeralte = EffectivePostPeralte(post);
             return seed;
         }
 

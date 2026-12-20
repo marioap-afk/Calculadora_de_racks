@@ -142,12 +142,14 @@ namespace RackCad.Tests
             Assert.NotEqual(a.Plan.RegistryMutation.VariableId, b.Plan.RegistryMutation.VariableId);
         }
 
-        // I-74 Lote 18 (decisión 10 del Owner): una longitud puede valer 0, y quien no lo admite es el campo; un número sigue siendo mayor que cero.
+        // I-74 Lote 18 (decisión 10 del Owner): una longitud puede valer 0, y quien no lo admite es el campo. Desde el Lote 26 (ADR-0080), también
+        // un número.
         [Theory]
         [InlineData(VariableType.Length, 0.0, null)]
         [InlineData(VariableType.Length, -0.0, null)]
         [InlineData(VariableType.Length, -1.0, "El valor resultante de la nueva variable tiene que ser mayor o igual que cero.")]
-        [InlineData(VariableType.Number, 0.0, "El valor resultante de la nueva variable tiene que ser mayor que cero.")]
+        [InlineData(VariableType.Number, 0.0, null)]
+        [InlineData(VariableType.Number, -1.0, "El valor resultante de la nueva variable tiene que ser mayor o igual que cero.")]
         public void Create_JUZGA_EL_CERO_SEGUN_EL_TIPO(VariableType tipo, double valor, string motivo)
         {
             var r = ProjectVariableMutationPreflight.Create("Cero", tipo, VariableDefinition.Literal(valor));

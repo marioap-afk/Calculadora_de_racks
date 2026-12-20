@@ -15,8 +15,8 @@ namespace RackCad.Tests
 {
     /// <summary>
     /// I-74 Lote 08 (ADR-0060): las variables de número y los números sin unidad del Selectivo que gobiernan: la escala de texto, las tarimas
-    /// por nivel de cada celda y la cantidad de parrillas por nivel. Un número se vincula solo al nombre de una variable de número; en una
-    /// fórmula, en cambio, números y longitudes se combinan.
+    /// por nivel de cada celda y la cantidad de parrillas por nivel. Desde el Lote 26 (ADR-0080) un número de antes y una longitud son una
+    /// sola clase: un número se vincula al nombre de cualquiera de los dos, como en una fórmula.
     /// </summary>
     public class LinkedNumberTests
     {
@@ -74,7 +74,7 @@ namespace RackCad.Tests
         // ------------------------------------------------------------------ el tipo
 
         [Fact]
-        public void TheTypeNumberHasNoUnitAndMixesWithLengthsOnlyInAFormula()
+        public void TheTypeNumberIsStillReadAndMixesWithLengths()
         {
             Assert.True(VariableTypes.IsSupported(VariableType.Number));
             Assert.True(VariableTypes.TryParseToken("Number", out var type));
@@ -84,7 +84,7 @@ namespace RackCad.Tests
 
             Assert.True(VariableTypes.Admits(VariableType.Number, 0.5));
             Assert.True(VariableTypes.Admits(VariableType.Number, 4.0));
-            Assert.False(VariableTypes.Admits(VariableType.Number, 0.0));
+            Assert.True(VariableTypes.Admits(VariableType.Number, 0.0)); // I-74 Lote 26 (ADR-0080): as a length
             Assert.False(VariableTypes.Admits(VariableType.Number, -1.0));
 
             Assert.True(VariableTypes.IsNumeric(VariableType.Number));
@@ -156,8 +156,9 @@ namespace RackCad.Tests
             Assert.True(number.IsSuccess, string.Join(" | ", number.Errors.Select(error => error.Text)));
             Assert.Equal(4.0, number.FinalValues["nueva"]);
 
-            // A number is greater than zero; only a length may be 0 (I-74 Lote 18).
-            Assert.False(Batch(register, new ProjectVariableDraftRow("nueva", true, "CERO", "0", Type: VariableType.Number)).IsSuccess);
+            // A number may be 0, as a length (I-74 Lote 18; for a number, the Lote 26, ADR-0080).
+            Assert.True(Batch(register, new ProjectVariableDraftRow("nueva", true, "CERO", "0", Type: VariableType.Number)).IsSuccess);
+            Assert.False(Batch(register, new ProjectVariableDraftRow("nueva", true, "NEGATIVO", "-1", Type: VariableType.Number)).IsSuccess);
         }
 
         [Fact]
@@ -173,10 +174,10 @@ namespace RackCad.Tests
                 register, VariableId.Parse(X), G9ContractTestSupport.ExpressionDefinition(BoundExpression.Reference(SymbolId.ProjectVariable(N))), noEntries).IsSuccess);
         }
 
-        // ------------------------------------------------------------------ un número toma solo el nombre de una variable de número
+        // ------------------------------------------------------------------ un número toma el nombre de cualquier variable de número
 
         [Fact]
-        public void ANumberIsGovernedByTheNameOfANumberAndAFormulaMixesBoth()
+        public void ANumberIsGovernedByTheNameOfANumberOrOfALengthAndAFormulaMixesBoth()
         {
             var context = LinkedPropertyAuthoringContext.For(Row(SelectiveNumberProperties.TextScale.Value), Usable(Register(n: 2.0)));
             var authoring = new LinkedPropertyExpressionAuthoring(context);
@@ -185,21 +186,24 @@ namespace RackCad.Tests
             Assert.True(linked.Succeeded);
             Assert.Equal(2.0, linked.Value);
 
-            var refused = authoring.Run("=Peralte");
-            Assert.False(refused.Succeeded);
-            Assert.Equal(LinkedPropertyEditDiagnosticCode.OtherType, Assert.Single(refused.Diagnostics).Code);
+            // I-74 Lote 26 (ADR-0080): the name of a length governs a number too; before it was refused (ADR-0060 §2).
+            var length = authoring.Run("=Peralte");
+            Assert.True(length.Succeeded);
+            Assert.Equal(5.0, length.Value);
 
             var mixed = authoring.Run("=Peralte/5");
             Assert.True(mixed.Succeeded);
             Assert.Equal(1.0, mixed.Value);
-            Assert.Equal(new[] { N }, context.DirectSelectionOptions().Select(option => option.VariableId.Value));
+            Assert.Equal(new[] { N, X }.OrderBy(id => id, StringComparer.Ordinal),
+                context.DirectSelectionOptions().Select(option => option.VariableId.Value).OrderBy(id => id, StringComparer.Ordinal));
 
-            // The other way round: a length is not governed by the name of a number, but its formula reads one.
-            var length = LinkedPropertyAuthoringContext.For(Row(ProjectPropertyIds.SelectivePostPeralteToken), Usable(Register(n: 2.0)));
-            var lengthAuthoring = new LinkedPropertyExpressionAuthoring(length);
-            Assert.Equal(LinkedPropertyEditDiagnosticCode.OtherType, Assert.Single(lengthAuthoring.Run("=N").Diagnostics).Code);
-            Assert.Equal(3.0, lengthAuthoring.Run("=N*1.5").Value);
-            Assert.Equal(new[] { X }, length.DirectSelectionOptions().Select(option => option.VariableId.Value));
+            // The other way round: a length is governed by the name of a number, and its formula reads one.
+            var peralte = LinkedPropertyAuthoringContext.For(Row(ProjectPropertyIds.SelectivePostPeralteToken), Usable(Register(n: 2.0)));
+            var peralteAuthoring = new LinkedPropertyExpressionAuthoring(peralte);
+            Assert.Equal(2.0, peralteAuthoring.Run("=N").Value);
+            Assert.Equal(3.0, peralteAuthoring.Run("=N*1.5").Value);
+            Assert.Equal(new[] { N, X }.OrderBy(id => id, StringComparer.Ordinal),
+                peralte.DirectSelectionOptions().Select(option => option.VariableId.Value).OrderBy(id => id, StringComparer.Ordinal));
         }
 
         [Fact]

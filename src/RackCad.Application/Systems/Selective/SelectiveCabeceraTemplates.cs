@@ -30,6 +30,23 @@ namespace RackCad.Application.Systems.Selective
                 ? null
                 : DrawingCabeceraTemplates.Find(design.CabeceraTemplates, IdAt(design.PostCabeceraTemplateIds, fondo, post));
 
+        /// <summary>
+        /// I-74 Lote 25 (ADR-0078): the template that gives its peralte to the posts of that line, the one of the first fondo, from the front,
+        /// whose post there uses a template with a peralte of its own (<see cref="DrawingCabeceraTemplates.GivenPostPeralte"/>); null = the
+        /// peralte of the post, or of the rack. A post line has one peralte in every fondo, and a structural rack none to give: it is the channel.
+        /// </summary>
+        public static DrawingCabeceraTemplate PeralteOf(SelectivePalletDesign design, int post)
+        {
+            if (design == null || !HeaderConstructionRules.For(design.HeaderConstruction).TemplateGivesPostPeralte) return null;
+            for (var k = 0; k < Math.Max(1, design.DepthCount); k++)
+            {
+                var template = At(design, k, post);
+                if (DrawingCabeceraTemplates.GivenPostPeralte(template).HasValue) return template;
+            }
+
+            return null;
+        }
+
         /// <summary>The height of a post in a fondo of a resolved system, the one its calculated cabecera has.</summary>
         public static double PostHeight(SelectiveRackSystem system, int fondo, int post)
         {

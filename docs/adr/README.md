@@ -109,7 +109,9 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0071](0071-larguero-de-un-solo-lado-por-celda.md) | El larguero de una celda del Selectivo puede ir de un solo lado, y cada fondo tiene una frontal por lado | aceptado |
 | [0073](0073-la-torre-de-picking-como-rack-guardado.md) | La torre de picking es un rack guardado, con su tipo, su envoltura en cada vista y su documento | aceptado |
 | [0076](0076-la-torre-de-picking-por-frente.md) | La torre de picking se describe frente por frente y se arma con los bloques que ya existen; esquema 2.0 | aceptado |
+| [0078](0078-peralte-de-los-postes-en-la-plantilla-de-cabecera.md) | El peralte de los postes en una plantilla de cabecera: «El de cada rack» (lo de siempre, con variable del rack) o «El de la plantilla» (con número o variable en la plantilla) | aceptado |
 | [0079](0079-la-torre-de-picking-se-edita-como-los-demas-racks.md) | La torre de picking se edita como los demás racks: altura calculada, variables, plantillas de cabecera y «Actualizar» | aceptado |
+| [0080](0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md) | Un solo tipo de variable de número, en pulgadas en una medida y sin unidad en una cantidad, y unidades entre corchetes, también [cm] y [m] | aceptado |
 | [0081](0081-seguridad-y-pestanas-de-la-torre-de-picking.md) | La torre de picking lleva elementos de seguridad, y su página tiene las pestañas de los demás editores | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
@@ -390,10 +392,23 @@ al esquema 2.0 y la sección de `corte` es el número del frente); no reemplaza 
 [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §11. Los números 0072, 0074 y 0075 los usan ramas que todavía no están
 en main.
 
+**ADR-0078 nació `aceptado` el 2026-12-18** con el Lote 25 de I-74, por la misma delegación, a pedido del Owner («que en la plantilla de el peralte
+según el rack o según la plantilla, como en el alto, y si está según el rack, que el rack pueda usar variables»): la plantilla de cabecera elige el
+peralte de sus postes, y toda plantilla guardada queda en «El de cada rack». Modifica ADR-0061 (el peralte ya no es siempre de cada lugar) y la lista
+`OfThePlace` de ADR-0066; no reemplaza a ninguno. Los números 0072 a 0077 están tomados en las ramas de I-78 e I-79. Registro en
+[`docs/automation/decisions/I-74-L25.md`](../automation/decisions/I-74-L25.md).
+
 **ADR-0079 nació `aceptado` el 2026-12-18** con el Lote 8 de I-79, por la misma delegación y a pedido del Owner, que usó la torre del Lote 7 y
 encontró cinco diferencias con los demás editores («no se están aceptando variables ni plantillas de ningún tipo»). Modifica el punto 4 de ADR-0076
 (una viga por tipo de túnel); no reemplaza a ninguno. Registro en [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §12. El
 número 0077 lo usa una rama que todavía no está en main.
+
+**ADR-0080 nació `aceptado` el 2026-12-18** con el Lote 26 de I-74, por la misma delegación, a pedido del Owner («Hay que unificar, tomar
+predeterminadamente in para campos que requieran unidades y nada para los que sean adimensionales, con la opción de colocar, por ejemplo [m]»): las
+variables de longitud y de número son una sola clase, una medida la toma en pulgadas y una cantidad sin unidad, y se suman `[cm]` y `[m]`. Modifica
+ADR-0060 §1 y §2 y la lista de unidades de ADR-0040 D3; no reemplaza a ninguno. Los números 0072 a 0077 están
+tomados en ramas de I-78 e I-79, y el 0079 quedó libre. I-79 usa además el 0078 y el 0080 para otras decisiones: al integrarse, cambia los suyos. Registro en
+[`docs/automation/decisions/I-74-L26.md`](../automation/decisions/I-74-L26.md).
 
 **ADR-0081 nació `aceptado` el 2026-12-18** con el Lote 9 de I-79, por la misma delegación y a pedido del Owner («está separado por pestañas», «hacen falta
 los elementos de seguridad»). No reemplaza a ninguno. Registro en [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §13. Las dos

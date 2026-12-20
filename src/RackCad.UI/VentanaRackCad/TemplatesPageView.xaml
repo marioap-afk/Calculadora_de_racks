@@ -873,6 +873,12 @@
                                                  Content="{Binding FixedHeightLabel}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                     <RadioButton x:Name="EachPostHeightOption" GroupName="TemplateHeight" Margin="0,2" IsChecked="{Binding IsEachPostHeight, Mode=TwoWay}" IsEnabled="{Binding CanEdit}"
                                                  Content="El que calcula cada poste" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                    <!-- I-74 Lote 25 (ADR-0078): the peralte of the posts, the one of each rack (a variable of the rack may give it) or the one of the template. -->
+                                    <TextBlock Text="Peralte de los postes" Style="{StaticResource PlainText}" FontWeight="SemiBold" Margin="0,8,0,2" />
+                                    <RadioButton x:Name="RackPostPeralteOption" GroupName="TemplatePeralte" Margin="0,2" IsChecked="{Binding IsRackPostPeralte, Mode=TwoWay}" IsEnabled="{Binding CanEdit}"
+                                                 Content="El de cada rack" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                    <RadioButton x:Name="OwnPostPeralteOption" GroupName="TemplatePeralte" Margin="0,2" IsChecked="{Binding IsOwnPostPeralte, Mode=TwoWay}" IsEnabled="{Binding CanChoosePostPeralte}"
+                                                 Content="{Binding OwnPostPeralteLabel}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                     <TextBlock Text="{Binding FactsNote}" Style="{StaticResource QuietText}" Margin="0,8,0,0" />
                                     <!-- I-74 Lote 21 (ADR-0066): the fields that a variable gives. They are linked in «Modificar cabecera…». -->
                                     <StackPanel x:Name="LinksPanel" Margin="0,8,0,0" Visibility="{Binding HasLinks, Converter={StaticResource FlagToVisibility}}">

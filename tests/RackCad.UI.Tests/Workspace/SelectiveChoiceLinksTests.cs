@@ -469,14 +469,13 @@ namespace RackCad.UI.Tests
             var det = page.Rows.Single(row => row.Name == "DET");
             Assert.True(det.IsChoice);
             Assert.Equal("Detallado", det.ValueText);
-            Assert.Equal("3 in", page.Rows.Single(row => row.Name == "A").ValueText);
+            Assert.Equal("3", page.Rows.Single(row => row.Name == "A").ValueText);
 
             page.Select(det);
             Assert.Equal("Lista: Cotas", page.InspectorTypeText); // ADR-0059 §1; I-74 Lote 13 (smoke of the Lote 07, OV-01): it was never shown
             Assert.True(page.InspectorIsChoice);
             Assert.False(page.InspectorIsWritten);
             Assert.False(page.InspectorIsYesNo);
-            Assert.Equal(string.Empty, page.InspectorUnit);
             Assert.Equal(new[] { "Ninguna", "Mínimo", "Estándar", "Detallado" }, page.InspectorChoiceOptions.Select(option => option.Label));
             Assert.Equal(nameof(DimensionDetail.Detailed), page.InspectorChoice);
 
@@ -485,7 +484,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("Modificada", det.Tag);
 
             page.Select(page.Rows.Single(row => row.Name == "A"));
-            Assert.Equal("Longitud", page.InspectorTypeText);
+            Assert.Equal("Número", page.InspectorTypeText); // I-74 Lote 26 (ADR-0080): a length is a number
         }
 
         [Fact]

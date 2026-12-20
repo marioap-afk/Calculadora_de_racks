@@ -330,6 +330,7 @@ internal static class PilotCensus
         ["DrawingCabeceraTemplate.EachPostHeight"] = E,
         ["DrawingCabeceraTemplate.Id"] = E,
         ["DrawingCabeceraTemplate.Name"] = E,
+        ["DrawingCabeceraTemplate.OwnPostPeralte"] = E, // I-74 Lote 25 (ADR-0078): the peralte of the template or the one of each rack
 
         ["FrameExceptionOverride.ExceptionType"] = E,
         ["FrameExceptionOverride.OverrideValue"] = E,
