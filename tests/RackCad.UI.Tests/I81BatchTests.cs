@@ -256,17 +256,20 @@ namespace RackCad.UI.Tests
         public void WhatAutoCadSaysIsNotTheWholeMessage()
         {
             var rig = I81BatchRig.Of(1, 1);
-            Assert.False(rig.Batch.Apply(_ => throw new ArgumentException("eLockViolation")));
-            Assert.Equal("No se cambió nada en el dibujo: AutoCAD no dejó escribir los nombres. El detalle está en el registro de RackCad.", rig.Batch.Status.Text);
+            foreach (var technical in new Exception[] { new ArgumentException("eLockViolation"), new InvalidOperationException("eLockViolation") })
+            {
+                Assert.False(rig.Batch.Apply(_ => throw technical));
+                Assert.Equal("No se cambió nada en el dibujo: AutoCAD no dejó escribir los nombres. El detalle está en el registro de RackCad.", rig.Batch.Status.Text);
+            }
         }
 
         [Fact]
         public void AWriteThatFailsIsSaidAndTheWindowStays()
         {
             var rig = I81BatchRig.Of(1, 1);
-            Assert.False(rig.Batch.Apply(_ => throw new InvalidOperationException("eLockViolation")));
+            Assert.False(rig.Batch.Apply(_ => throw new RackRenameException("El bloque «A» no quedó como se pidió.")));
             Assert.Equal(EditorStatusSeverity.Error, rig.Batch.Status.Severity);
-            Assert.Contains("No se cambió nada en el dibujo: eLockViolation", rig.Batch.Status.Text);
+            Assert.Equal("No se cambió nada en el dibujo: El bloque «A» no quedó como se pidió.", rig.Batch.Status.Text);
             Assert.True(rig.Batch.Apply(rig.Apply));
         }
 

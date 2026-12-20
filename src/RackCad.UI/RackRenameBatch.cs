@@ -251,7 +251,7 @@ namespace RackCad.UI
             {
                 RackLog.Exception("RACKRENOMBRAR", ex);
                 Status = EditorStatusMessage.Error("No se cambió nada en el dibujo: "
-                    + (ex is InvalidOperationException ? ex.Message : "AutoCAD no dejó escribir los nombres. El detalle está en el registro de RackCad."));
+                    + (ex is RackRenameException ? ex.Message : "AutoCAD no dejó escribir los nombres. El detalle está en el registro de RackCad."));
                 return false;
             }
 

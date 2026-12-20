@@ -171,7 +171,7 @@ namespace RackCad.Tests
                 var before = drawing.Everything();
                 drawing.Distort = distort;
                 var plan = drawing.Plan(Options, "a", "b");
-                Assert.Contains("no quedó como se pidió", Assert.Throws<InvalidOperationException>(() => drawing.Apply(plan)).Message);
+                Assert.Contains("no quedó como se pidió", Assert.Throws<RackRenameException>(() => drawing.Apply(plan)).Message);
                 Assert.Equal((before, 0), (drawing.Everything(), drawing.Commits));
             }
         }

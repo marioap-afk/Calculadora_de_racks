@@ -294,6 +294,19 @@ namespace RackCad.Tests
             Assert.Equal((true, 1, "S 1"), (outcome.NeedsRegen, drawing.Refreshed, drawing.Of(key).Texts[0].Value));
         }
 
+        /// <summary>It is not written, and it is part of what was approved all the same: it is read back like any other.</summary>
+        [Fact]
+        public void ALabelThatIsNotDrawnAgainIsReadBackToo()
+        {
+            var drawing = new I81Drawing();
+            var key = Selectivo(drawing, "a", "R 1", texts: drawing.Label("R 1", 9.0));
+            var before = drawing.Everything();
+            drawing.WithEachEnvelope = written => drawing.Change(written, view => view with { Texts = view.Texts.Select(text => text with { Value = "otro" }).ToList() });
+            Assert.Contains("no quedó como se pidió", Assert.Throws<RackRenameException>(() => drawing.Apply(drawing.Plan(I81RenameKit.Options(" R "), "a"))).Message);
+            Assert.Equal((before, 0), (drawing.Everything(), drawing.Commits));
+            Assert.Equal("R 1", drawing.Of(key).Texts[0].Value);
+        }
+
 
         [Theory]
         [InlineData("")]

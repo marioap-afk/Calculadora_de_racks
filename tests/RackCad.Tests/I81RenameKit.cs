@@ -152,6 +152,9 @@ namespace RackCad.Tests
         /// <summary>What the drawing keeps instead of the envelope it is given.</summary>
         public Func<string, string> Distort { get; set; }
 
+        /// <summary>What else happens to the drawing with each envelope that is written.</summary>
+        public Action<string> WithEachEnvelope { get; set; }
+
         public IReadOnlyList<Definition> Definitions => _definitions;
 
         public IReadOnlyList<string> Blocks => _blocks;
@@ -245,6 +248,7 @@ namespace RackCad.Tests
             Written();
             var payload = new RackEmbedStore().Serialize(embed);
             Change(definitionKey, definition => definition with { Payload = Distort == null ? payload : Distort(payload) });
+            WithEachEnvelope?.Invoke(definitionKey);
         }
 
         public void WriteLabel(string textKey, string text)

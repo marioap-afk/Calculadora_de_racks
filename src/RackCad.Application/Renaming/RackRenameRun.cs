@@ -43,6 +43,14 @@ namespace RackCad.Application.Renaming
         NothingToDo,
     }
 
+    /// <summary>The run stopped, and its message is for the user. What any other exception says is for the log.</summary>
+    public sealed class RackRenameException : Exception
+    {
+        public RackRenameException(string message) : base(message)
+        {
+        }
+    }
+
     public sealed record RackRenameOutcome(RackRenameOutcomeKind Kind, RackRenamePlan Plan, RackRenameReading Reading, bool NeedsRegen);
 
     /// <summary>
@@ -72,7 +80,7 @@ namespace RackCad.Application.Renaming
             foreach (var write in writes)
             {
                 drawing.WriteEnvelope(write.DefinitionKey, write.Embed);
-                if (write.LabelKey != null) drawing.WriteLabel(write.LabelKey, write.LabelText);
+                if (write.DrawsLabel) drawing.WriteLabel(write.LabelKey, write.LabelText);
             }
 
             var current = snapshot.Definitions.ToDictionary(definition => definition.Key, definition => definition.BlockName, StringComparer.Ordinal);
@@ -82,7 +90,7 @@ namespace RackCad.Application.Renaming
                 drawing.RenameBlock(key, name);
 
             var needsRegen = false;
-            foreach (var write in writes.Where(write => write.LabelKey != null)) needsRegen |= !drawing.RefreshReferences(write.DefinitionKey);
+            foreach (var write in writes.Where(write => write.DrawsLabel)) needsRegen |= !drawing.RefreshReferences(write.DefinitionKey);
 
             foreach (var write in writes) RequireWritten(drawing.ReadBack(write.DefinitionKey), write, write.BlockName ?? current[write.DefinitionKey]);
             return new RackRenameOutcome(RackRenameOutcomeKind.Written, plan, reading, needsRegen);
@@ -96,7 +104,7 @@ namespace RackCad.Application.Renaming
                 && string.Equals(found.BlockName, blockName, StringComparison.Ordinal)
                 && (write.LabelKey == null || string.Equals(label?.Text, write.LabelText, StringComparison.Ordinal)))
                 return;
-            throw new InvalidOperationException("El bloque «" + blockName + "» no quedó como se pidió al volver a leerlo.");
+            throw new RackRenameException("El bloque «" + blockName + "» no quedó como se pidió al volver a leerlo.");
         }
     }
 }

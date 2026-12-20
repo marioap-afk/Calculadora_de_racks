@@ -34,9 +34,6 @@ namespace RackCad.Application.Renaming
         /// <summary>Two centres closer than this, in drawing units, are in the same row or column.</summary>
         public const double Tolerance = 0.01;
 
-        // A box that was moved or turned comes back with an error in the last bits of its coordinates, far below this: a jump of just the tolerance is one.
-        private const double Noise = 1e-9;
-
         private static readonly DimensionViewKind[] ViewPreference = { DimensionViewKind.Planta, DimensionViewKind.Frontal, DimensionViewKind.Lateral };
 
         /// <summary>The order a selection opens with: the one of the clicks when every rack was picked by one, and from left to right otherwise.</summary>
@@ -47,34 +44,7 @@ namespace RackCad.Application.Renaming
         {
             if (picks == null) throw new ArgumentNullException(nameof(picks));
             if (order == RackRenameOrder.Manual) throw new ArgumentException("El orden manual es el de la tabla: no se calcula.", nameof(order));
-            return order == RackRenameOrder.Clicks ? ByClicks(picks) : ByDirection(picks, order);
-        }
-
-        private static RackRenameOrdered ByClicks(IReadOnlyList<RackRenamePick> picks)
-        {
-            var first = FirstTurns(picks);
-            var ids = new List<string>();
-            foreach (var turn in first.GroupBy(pick => pick.Turn).OrderBy(turn => turn.Key))
-            {
-                // What one window picked has no order of its own: it goes from left to right, in the place of that window.
-                var members = new HashSet<string>(turn.Select(pick => pick.RackId), StringComparer.OrdinalIgnoreCase);
-                ids.AddRange(members.Count == 1
-                    ? turn.Select(pick => pick.RackId)
-                    : ByDirection(picks.Where(pick => pick.Turn == turn.Key && members.Contains(pick.RackId)).ToList(), RackRenameOrder.LeftToRight).RackIds);
-            }
-
-            return new RackRenameOrdered(ids, first.All(pick => pick.IsClick)
-                ? null
-                : "Lo que se eligió con una ventana o antes de la orden no tiene orden de clic: ocupa su turno de izquierda a derecha.");
-        }
-
-        private static RackRenameOrdered ByDirection(IReadOnlyList<RackRenamePick> picks, RackRenameOrder order)
-        {
-            var horizontal = order == RackRenameOrder.LeftToRight || order == RackRenameOrder.RightToLeft;
-            var sign = order == RackRenameOrder.RightToLeft || order == RackRenameOrder.TopToBottom ? -1.0 : 1.0;
-            double Along(RackRenamePick pick) => sign * (horizontal ? pick.X : pick.Y);
-            double Across(RackRenamePick pick) => horizontal ? -pick.Y : pick.X; // ties read naturally: downwards, or to the right
-
+            // One class of view for all of them, whatever part of them is put in order: a window among the clicks too.
             var racks = ByRack(picks);
             DimensionViewKind? common = null;
             foreach (var view in ViewPreference)
@@ -82,6 +52,45 @@ namespace RackCad.Application.Renaming
                 if (common == null && racks.All(rack => rack.Any(pick => pick.View == view))) common = view;
             }
 
+            return order == RackRenameOrder.Clicks ? ByClicks(picks, common) : ByDirection(picks, order, common);
+        }
+
+        private static RackRenameOrdered ByClicks(IReadOnlyList<RackRenamePick> picks, DimensionViewKind? common)
+        {
+            var first = FirstTurns(picks);
+            var notices = new List<string>();
+            if (!first.All(pick => pick.IsClick)) notices.Add("Lo que se eligió con una ventana o antes de la orden no tiene orden de clic: ocupa su turno de izquierda a derecha.");
+            var ids = new List<string>();
+            foreach (var turn in first.GroupBy(pick => pick.Turn).OrderBy(turn => turn.Key))
+            {
+                // What one window picked has no order of its own: it goes from left to right, in the place of that window.
+                var members = new HashSet<string>(turn.Select(pick => pick.RackId), StringComparer.OrdinalIgnoreCase);
+                if (members.Count == 1)
+                {
+                    ids.Add(turn.First().RackId);
+                    continue;
+                }
+
+                var inside = ByDirection(picks.Where(pick => members.Contains(pick.RackId)).ToList(), RackRenameOrder.LeftToRight, common);
+                ids.AddRange(inside.RackIds);
+                if (inside.Notice != null && !notices.Contains(inside.Notice)) notices.Add(inside.Notice);
+            }
+
+            return new RackRenameOrdered(ids, notices.Count == 0 ? null : string.Join(" ", notices));
+        }
+
+        private static RackRenameOrdered ByDirection(IReadOnlyList<RackRenamePick> picks, RackRenameOrder order, DimensionViewKind? common)
+        {
+            var horizontal = order == RackRenameOrder.LeftToRight || order == RackRenameOrder.RightToLeft;
+            var sign = order == RackRenameOrder.RightToLeft || order == RackRenameOrder.TopToBottom ? -1.0 : 1.0;
+            double Along(RackRenamePick pick) => sign * (horizontal ? pick.X : pick.Y);
+            double Across(RackRenamePick pick) => horizontal ? -pick.Y : pick.X; // ties read naturally: downwards, or to the right
+
+            // A centre that was moved or turned is off by some of the last bits of its coordinates, so a jump of just the tolerance may come back a little short.
+            var largest = picks.Count == 0 ? 0.0 : picks.Max(pick => Math.Max(Math.Abs(pick.X), Math.Abs(pick.Y)));
+            var jump = Tolerance - 8 * (Math.BitIncrement(largest) - largest);
+
+            var racks = ByRack(picks);
             var places = racks
                 .Select(rack =>
                 {
@@ -92,20 +101,20 @@ namespace RackCad.Application.Renaming
 
             // What is still level goes by the moment it was picked and, inside one window, by its age: never by the order AutoCAD lists it.
             IEnumerable<RackRenamePick> Level(IReadOnlyList<RackRenamePick> some)
-                => Grouped(some, Along).SelectMany(row => Grouped(row, Across).SelectMany(same => same.OrderBy(pick => pick.Turn).ThenBy(pick => pick.Created)));
+                => Grouped(some, Along, jump).SelectMany(row => Grouped(row, Across, jump).SelectMany(same => same.OrderBy(pick => pick.Turn).ThenBy(pick => pick.Created)));
 
             return new RackRenameOrdered(Level(places).Select(pick => pick.RackId).ToList(), common == null && racks.Count > 1
                 ? "Los racks elegidos no comparten una misma clase de vista: cada uno se ordena por la suya (planta, frontal o lateral)."
                 : null);
         }
 
-        /// <summary>Ordered by that value and split where it jumps more than the tolerance, so rows do not depend on which rack is looked at first.</summary>
-        private static IEnumerable<IReadOnlyList<RackRenamePick>> Grouped(IReadOnlyList<RackRenamePick> picks, Func<RackRenamePick, double> value)
+        /// <summary>Ordered by that value and split where it jumps that much, so rows do not depend on which rack is looked at first.</summary>
+        private static IEnumerable<IReadOnlyList<RackRenamePick>> Grouped(IReadOnlyList<RackRenamePick> picks, Func<RackRenamePick, double> value, double jump)
         {
             var group = new List<RackRenamePick>();
             foreach (var pick in picks.OrderBy(value))
             {
-                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= Tolerance - Noise)
+                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= jump)
                 {
                     yield return group;
                     group = new List<RackRenamePick>();

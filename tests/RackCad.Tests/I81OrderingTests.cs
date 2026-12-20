@@ -43,14 +43,15 @@ namespace RackCad.Tests
             Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", 0.0, 0), At("top", RackRenameOrdering.Tolerance, 20)));
         }
 
-        /// <summary>A box that was moved or turned comes back with some noise in its last decimals: it neither makes a row nor breaks one.</summary>
+        /// <summary>A box that was moved or turned comes back with some noise in its last bits: it neither makes a row nor breaks one.</summary>
         [Theory]
         [InlineData(0.0)]
         [InlineData(100.0)]
         [InlineData(-123456.7)]
         public void TheNoiseOfAMeasureDecidesNothing(double at)
         {
-            foreach (var noise in new[] { -4e-11, -4e-15, 0.0, 4e-15, 4e-11 })
+            var bit = System.Math.BitIncrement(System.Math.Max(System.Math.Abs(at), 20)) - System.Math.Max(System.Math.Abs(at), 20);
+            foreach (var noise in new[] { -4 * bit, -bit, 0.0, bit, 4 * bit })
             {
                 Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + RackRenameOrdering.Tolerance + noise, 20)));
                 Assert.Equal("top bottom", Order(RackRenameOrder.LeftToRight, At("bottom", at, 0), At("top", at + 0.009 + noise, 20)));
@@ -62,6 +63,17 @@ namespace RackCad.Tests
                 // The same with the two references of one rack: they are in one column, so the one above counts, and it is over the other rack.
                 Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, At("a", at, 0), At("a", at + noise, 50), At("b", at, 25)));
             }
+        }
+
+        /// <summary>Two racks one over the other, 50 units away, in a UCS turned a little: they are 0.0099999998 away along it, less than the tolerance.</summary>
+        [Fact]
+        public void ATurnedUcsGivesJumpsThatAreReallyShorterThanTheTolerance()
+        {
+            var length = System.Math.Sqrt(5000.0 * 5000.0 + 1.0);
+            RackRenamePick In(string id, double x, double y) => At(id, (x * 5000.0 + y) / length, (y * 5000.0 - x) / length);
+            Assert.InRange(In("top", 0, 50).X, 0.00999999, 0.0099999999);
+            Assert.Equal("top bottom", Order(RackRenameOrder.LeftToRight, In("bottom", 0, 0), In("top", 0, 50)));
+            Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, In("bottom", 0, 0), In("top", 0, 50.001)));
         }
 
         [Fact]
@@ -115,6 +127,33 @@ namespace RackCad.Tests
             Assert.Equal("z left right last", Order(RackRenameOrder.Clicks, picks));
             Assert.Contains("ventana", RackRenameOrdering.Order(picks, RackRenameOrder.Clicks).Notice);
             Assert.Equal(RackRenameOrder.LeftToRight, RackRenameOrdering.Initial(picks));
+        }
+
+        /// <summary>The class of view is the one all the racks of the table share, not the one of those that came in the same window.</summary>
+        [Fact]
+        public void AWindowGoesByTheViewOfTheWholeSelection()
+        {
+            var window = new[] { At("a", 0, 0, 2), At("b", 100, 0, 2), At("a", 900, 0, 2, view: Frontal), At("b", 500, 0, 2, view: Frontal) };
+            Assert.Equal("a b", Order(RackRenameOrder.Clicks, window));
+            var all = window.Prepend(At("c", 0, 0, 1, true, view: Frontal)).ToArray();
+            Assert.Equal("c b a", Order(RackRenameOrder.Clicks, all));
+            Assert.DoesNotContain("clase de vista", RackRenameOrdering.Order(all, RackRenameOrder.Clicks).Notice);
+
+            // A front picked later, by itself, places its rack as well.
+            Assert.Equal("c b a", Order(RackRenameOrder.Clicks, window.Take(3).Append(At("b", 500, 0, 3, true, view: Frontal)).Prepend(all[0]).ToArray()));
+        }
+
+        [Fact]
+        public void AWindowWithoutACommonViewIsSaidAndClicksAloneAreNot()
+        {
+            var window = new[] { At("c", 0, 0, 1, true, view: Lateral), At("a", 100, 0, 2), At("b", 50, 0, 2, view: Frontal) };
+            var ordered = RackRenameOrdering.Order(window, RackRenameOrder.Clicks);
+            Assert.Equal(new[] { "c", "b", "a" }, ordered.RackIds);
+            Assert.Contains("ventana", ordered.Notice);
+            Assert.Contains("clase de vista", ordered.Notice);
+
+            // Each click has its own turn: nothing is put in order by its place, so there is nothing to say.
+            Assert.Null(RackRenameOrdering.Order(new[] { At("c", 0, 0, 1, true, view: Lateral), At("a", 100, 0, 2, true) }, RackRenameOrder.Clicks).Notice);
         }
 
         [Fact]

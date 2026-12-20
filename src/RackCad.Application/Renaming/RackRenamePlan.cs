@@ -40,8 +40,11 @@ namespace RackCad.Application.Renaming
     /// <summary>One line of the preview. <see cref="NewName"/> is null when the rack takes none; <see cref="Message"/> is an error or a warning.</summary>
     public sealed record RackRenameRow(string RackId, int Order, string CurrentName, string System, string Fondos, string NewName, RackRenameRowState State, string Message);
 
-    /// <summary>What is written in one definition; <see cref="BlockName"/> is null when it keeps the one it has.</summary>
-    public sealed record RackRenameWrite(string DefinitionKey, RackEmbedDocument Embed, string BlockName, string LabelKey, string LabelText);
+    /// <summary>
+    /// What one definition has when it ends; <see cref="BlockName"/> is null when it keeps the one it has, and <see cref="LabelKey"/> when it has no
+    /// label. A label that already says its text is not drawn again (<see cref="DrawsLabel"/>), and it is read back all the same.
+    /// </summary>
+    public sealed record RackRenameWrite(string DefinitionKey, RackEmbedDocument Embed, string BlockName, string LabelKey, string LabelText, bool DrawsLabel);
 
     /// <summary>
     /// The whole renaming of a batch, worked out and nothing written (I-81 §1 and §2.6). The preview shows it, the approval is of it and what is
@@ -176,10 +179,9 @@ namespace RackCad.Application.Renaming
                 foreach (var view in rack.Views)
                 {
                     var label = view.Label == null ? null : RackRenameLabels.Drawn(view.Address, name);
-                    if (string.Equals(label, view.Label?.Text, StringComparison.Ordinal)) label = null; // it already says it: nothing to draw again
                     writes.Add(new RackRenameWrite(
                         view.Definition.Key, RackRenameEnvelope.Renamed(view.Definition.Embed, name), _blockNames.TryGetValue(view.Definition.Key, out var blockName) ? blockName : null,
-                        label == null ? null : view.Label.Key, label));
+                        view.Label?.Key, label, !string.Equals(label, view.Label?.Text, StringComparison.Ordinal)));
                 }
             }
 
