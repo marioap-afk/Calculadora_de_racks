@@ -149,11 +149,13 @@ namespace RackCad.Tests
             // Over its free height the floor goes from face to face.
             Assert.Equal((0.0, low.Layout.TotalDepth), (Assert.Single(First(At(110, b), 7)).From, First(At(110, b), 7)[0].To));
 
-            // What counts is the larguero, not the number written: hung in the hole under it, it would be in the way.
+            // What counts is the larguero, not the number written: hung under the free height, one of 4 in ends over it and one of 6 in would be in the way.
             var clear = Example().TunnelClear;
-            var close = At(clear, b);
-            Assert.True(First(close, 7)[0].Elevation < clear);
-            Assert.Equal(end, First(close, 7)[0].To);
+            PickTowerPlans Of(double peralte) => Plans(With(PickTowerEditing.WithFloorElevation(Example() with { CrossTunnels = new[] { b } }, 1, clear), floors => floors with { BeamPeralte = peralte }));
+            Assert.True(First(Of(4), 7)[0].Elevation < clear);
+            Assert.True(First(Of(4), 7)[0].Under - 4 > clear && First(Of(6), 7)[0].Under - 6 < clear);
+            Assert.Equal((2, 1), (First(Of(4), 7).Length, First(Of(6), 7).Length));
+            Assert.Equal(end, First(Of(6), 7)[0].To);
 
             // With one on each side nothing is left of it, and it is not for want of a header. Two that are not drawn are not one over the other.
             const string Inside = "el piso del pasillo queda dentro de un túnel, y no se dibuja. Súbelo, o quítaselo en «Matriz».";

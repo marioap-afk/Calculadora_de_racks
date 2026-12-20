@@ -86,4 +86,26 @@ El esquema guardado sigue en 2.0, con tres datos opcionales: `PostId`, `HeaderHe
 
 ## 5. Resultado
 
-En curso.
+**READY FOR OWNER VALIDATION.** La Owner Validation y la integración en main son del Owner y siguen pendientes. Reemplaza al Lote 10 para esa validación.
+
+- **Candidato:** `f50db949243907ec0f335783c34918b1ff183cd3`, el código tras la revisión independiente.
+- **DLL Debug:** `D:\i79-l11-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, con SHA-256
+  `567A77400D18FA378A55B4FD10A400BBA69590EDF6652F93C9DE6BD23710F37B`. Está en un worktree separado, detached en el Candidato. Los DLL de los Lotes 7 a 10 no se tocaron.
+- **Guía:** [I-79-L11-ov-guide.md](../automation/evidence/I-79-L11-ov-guide.md), veintidós casos: cinco de este lote y diecisiete de los anteriores.
+- **Para anexar las piezas de troquel redondo:** [piezas-troquel-redondo.md](../guias/piezas-troquel-redondo.md).
+- **Decisiones:** D-108 a D-129 ([decisiones](../automation/decisions/I-79.md) §15), aceptadas por delegación.
+
+| Prueba | Resultado |
+|---|---|
+| Core de la torre, del troquel y de las tablas de variables, en local | Correctas |
+| Página de la torre, en local | Correctas |
+| CI del Candidato (ejecución 50599919695) | Correcta: Core completa, 23,151 correctas, 0 fallos y 403 omitidas; UI completa, 4,591 correctas, 0 fallos y 48 omitidas |
+| Compilación Debug del DLL que se entrega | 0 advertencias y 0 errores |
+| Dibujo real: AutoCAD en modo consola, con la biblioteca de bloques de verdad y el DLL que se entrega | Correcto. Dos torres con pisos, una estructural y una formada, insertan sus 15 vistas sin que falte ningún bloque y se abren iguales a como se guardaron. Con las 32 cabeceras de los pasillos a 372, «Actualizar» redibuja las 15 vistas en su lugar. Los largueros quedan en sus postes, y la cubierta y los cargadores, en sus dos capas. Insertar tardó 5 y 7.3 segundos, y actualizar, 10.8, con la computadora compartida |
+| Sensibilidad | 72 errores puestos a propósito, uno a la vez: los 72 se detectan. Nueve se escaparon al principio (un larguero colgado de un poste que no baja, caminar sobre los largueros sin cubierta, el corte y el nombre del bloque de otra altura, la planta de un nivel alto, la plantilla con alturas propias, una zona que no existe, los 0 cargadores cuando no se leen las variables y el alto libre medido con el larguero); sus pruebas se agregaron y ya los detectan. La última de ellas solo cambia una prueba, después del Candidato |
+| Revisión independiente | Tres lecturas de una misma persona revisora, que no escribió el código. La primera (`5c21e3e8b`): sin bloqueantes, tres mayores, siete menores y cinco detalles. La segunda (`a5df409ea`): los diez arreglos, bien; dos menores y cuatro detalles nuevos. La tercera (`38410dd4b`): los cuatro puntos, bien, con 3,000 torres al azar y sin excepciones; un menor y dos detalles. Todo está resuelto o explicado en D-124 a D-129. Una torre sin alturas propias tiene los mismos cortes que antes, y las guardadas con el código anterior dan el mismo dato, las mismas vistas y el mismo BOM |
+
+**Lo que el proceso corto omite:** las pruebas que abren ventanas corrieron solo en la CI, porque varias sesiones comparten esta computadora. La suite Core de uso diario (sin las de la pantalla anterior, «Legacy») corrió también aquí, sobre `38410dd4b`: 23,116 correctas, 0 fallos y 403 omitidas. El Candidato solo le agrega cuatro líneas de la página y su prueba, que no se volvieron a leer aparte: las cubren esa prueba, la CI y el dibujo real
+
+**Sin prueba de humo en la pantalla.** El dibujo se comprobó en AutoCAD sin ventana, y la página, con sus pruebas y con imágenes de sus tres pestañas. La
+Owner Validation es la primera vez que alguien usa estos controles dentro de AutoCAD.
