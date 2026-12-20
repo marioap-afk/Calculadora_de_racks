@@ -63,6 +63,12 @@ pregunta era si la torre entra a ese motor o lleva uno propio.
   - Una plantilla no llega a las cabeceras que no quepan en la altura que deja el túnel: la página la rechaza y dice por qué.
   - Las plantillas de frente y de nivel siguen siendo solo de los sistemas que ya las tenían.
 
+## Notas posteriores
+
+- **2026-12-19, Lote 10.** Con [ADR-0080](0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md), toda casilla de medida de la torre acepta un número con
+  su unidad, `3[m]`, también las que no toman variable; y con [ADR-0078](0078-peralte-de-los-postes-en-la-plantilla-de-cabecera.md), el peralte propio de
+  una plantilla vale para toda la torre. Detalle en las [decisiones de I-79](../automation/decisions/I-79.md) §14.
+
 ## Referencias
 
 - [ADR-0076](0076-la-torre-de-picking-por-frente.md) (se modifica su punto 4: una viga por tipo de túnel, y postes que llegan a su larguero),

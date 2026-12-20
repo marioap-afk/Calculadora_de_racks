@@ -68,8 +68,8 @@ namespace RackCad.UI.VentanaRackCad
     {
         public const string IntroText =
             "Describe la torre frente por frente: las cabeceras y el túnel son los mismos en todos; lo que lleva cada frente en cada nivel lo eliges "
-            + "en la matriz. Las medidas se escriben en pulgadas (in); al lado se lee cuánto es en metros. En cualquier número puedes escribir «=» y una "
-            + "variable del dibujo.";
+            + "en la matriz. Las medidas se escriben en pulgadas (in), o con su unidad, como 3[m]; al lado se lee cuánto es en metros. En cualquier "
+            + "número puedes escribir «=» y una variable del dibujo.";
 
         public const string NoDoorText = "Aquí no se puede escribir el dibujo.";
 

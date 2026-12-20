@@ -57,6 +57,12 @@ qué de eso le sirve tal cual a una torre, que tiene **dos caras de carga**, tú
   - Los campos de seguridad de la torre todavía no aceptan variables del proyecto; en el Dinámico y el Push Back sí. Es lo siguiente.
   - Una torre del ejemplo tiene un corte más que antes (el de los extremos).
 
+## Notas posteriores
+
+- **2026-12-19, Lote 10.** El segundo costo aceptado termina: los campos de seguridad de la torre aceptan variables del proyecto, los mismos trece del
+  Dinámico, con el lado A como salida y el lado B como entrada. Un vínculo sigue a su poste, a su nivel o a su cama; resolver una torre con vínculos de
+  seguridad necesita el catálogo, que dice de qué familia es cada elemento. Detalle en las [decisiones de I-79](../automation/decisions/I-79.md) §14.
+
 ## Referencias
 
 - [ADR-0079](0079-la-torre-de-picking-se-edita-como-los-demas-racks.md), [ADR-0076](0076-la-torre-de-picking-por-frente.md),
