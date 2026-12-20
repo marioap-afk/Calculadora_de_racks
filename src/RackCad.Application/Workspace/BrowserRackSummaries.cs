@@ -170,6 +170,22 @@ namespace RackCad.Application.Workspace
         /// <summary>The session was destroyed: its summaries go away and it never answers again.</summary>
         public void EndSession(SessionId session) => End(session);
 
+        /// <summary>
+        /// Racks of the session that have a new name (I-81 §2.9): the list and the summaries remembered say it, so nothing gives the old one until a
+        /// drain drops them. Nothing is read, and what was not remembered still is not.
+        /// </summary>
+        public void Rename(SessionId session, IReadOnlyDictionary<string, string> names)
+        {
+            if (names == null) throw new ArgumentNullException(nameof(names));
+            foreach (var (rackId, name) in names)
+            {
+                var key = new RackKey(session, rackId);
+                if (_cache.TryGetValue(key, out var summary) && summary.Status == BrowserSummaryStatus.Ready) _cache[key] = summary with { Name = name };
+            }
+
+            if (_lists.TryGetValue(session, out var list)) _lists[session] = list with { Racks = BrowserRackList.Renamed(list.Racks, names) };
+        }
+
         private void PurgeDeadSessions()
         {
             var dead = new List<SessionId>();

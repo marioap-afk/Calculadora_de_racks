@@ -66,7 +66,6 @@ namespace RackCad.UI.VentanaRackCad
         private void OnNewYesNoVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewYesNoVariable);
 
         // I-74 Lote 08 (ADR-0060).
-        private void OnNewNumberVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewNumberVariable);
 
         // I-74 Lote 19 (ADR-0065).
         private void OnNewTextVariableClick(object sender, RoutedEventArgs e) => Contained(_viewModel.NewTextVariable);

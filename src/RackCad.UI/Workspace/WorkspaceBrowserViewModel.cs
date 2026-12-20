@@ -827,6 +827,20 @@ namespace RackCad.UI.Workspace
         }
 
         // The strip, the rows of notice and everything the panel reads from the browser.
+        /// <summary>RACKRENOMBRAR wrote those names (I-81): the tabs and the title of the rack that is shown say them, and nothing is read.</summary>
+        internal void Rename(SessionId session, IReadOnlyDictionary<string, string> names)
+        {
+            if (!_registry.TryGet(session, out var browser) || browser == null) return;
+            foreach (var tab in browser.Tabs.ToList())
+            {
+                // A tab that has not been read yet has no name to change: it will read the new one.
+                if (tab.Status == BrowserTabStatus.Ready && names.TryGetValue(tab.RackId, out var name)) browser.ApplySummary(tab.RackId, tab.Status, name, tab.Kind);
+            }
+
+            if (_surfaceSession == session && _surfaceState == SurfaceState.Ready && _surfaceRack != null && names.TryGetValue(_surfaceRack, out var shown)) _surfaceName = shown;
+            Publish();
+        }
+
         private void Publish()
         {
             var tabsChanged = RebuildTabs();

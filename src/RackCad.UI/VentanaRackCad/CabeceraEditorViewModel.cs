@@ -1316,7 +1316,8 @@ namespace RackCad.UI.VentanaRackCad
             var peralteLocked = context.LockedPostPeralte.HasValue;
             var own = _editor.OwnPostPeralte();
             var peralteHint = peralteLocked ? context.PostPeralteOrigin ?? "Lo da el rack."
-                : context.Embedded ? (own.HasValue ? string.Empty : "Del rack: " + CabeceraDraftEditor.Num(context.RackPostPeralte) + ". ") + (context.PostPeralteOrigin ?? "Vacío = el del rack.")
+                // I-74 Lote 25: a template with a peralte of its own has no rack to give one.
+                : context.Embedded ? (own.HasValue || !(context.RackPostPeralte > 0.0) ? string.Empty : "Del rack: " + CabeceraDraftEditor.Num(context.RackPostPeralte) + ". ") + (context.PostPeralteOrigin ?? "Vacío = el del rack.")
                 : (own.HasValue ? string.Empty : "Del perfil. ") + "Vacío = el ancho del perfil. Cambia la planta; no la lateral.";
             var peralte = new DynamicFieldItem("peralte", "Peralte del poste", "in", peralteLocked ? CabeceraDraftEditor.Num(context.LockedPostPeralte.Value) : own.HasValue ? CabeceraDraftEditor.Num(own.Value) : string.Empty,
                 peralteHint, text =>

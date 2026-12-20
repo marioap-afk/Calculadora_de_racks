@@ -21,6 +21,14 @@ namespace RackCad.Application.Workspace
     {
         public bool IsReady => Status == BrowserSummaryStatus.Ready;
 
+        /// <summary>Those racks with the names that changed, by RackId (I-81 §2.9).</summary>
+        public static IReadOnlyList<BrowserRackListEntry> Renamed(IReadOnlyList<BrowserRackListEntry> racks, IReadOnlyDictionary<string, string> names)
+        {
+            var renamed = new List<BrowserRackListEntry>(racks.Count);
+            foreach (var rack in racks) renamed.Add(names.TryGetValue(rack.RackId, out var name) ? rack with { Name = name } : rack);
+            return renamed;
+        }
+
         public static BrowserRackList Ready(IReadOnlyList<BrowserRackListEntry> racks) =>
             new(BrowserSummaryStatus.Ready, racks ?? Array.Empty<BrowserRackListEntry>(), null);
 

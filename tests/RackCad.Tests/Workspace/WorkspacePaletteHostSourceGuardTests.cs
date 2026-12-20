@@ -715,12 +715,36 @@ public class WorkspacePaletteHostSourceGuardTests
     private const string ConstructorSignature = @"private\s+WorkspacePaletteHost\s*\(\s*\)";
     private const string KeepOnScreenSignature = @"private\s+void\s+KeepOnScreen\s*\(\s*\)";
 
-    // The geometry members of the palette: they may be touched only inside the first placement and the screen rule of Show().
-    private static readonly string[] GeometryPatterns =
+    // I-80 (ID78): the Owner asked for the menu «Posición y tamaño», so the palette has one reading, one way of placing it and two more gestures.
+    private const string ReadPaletteSignature = @"private\s+RackCadPaletteReading\s+ReadPalette\s*\(\s*\)";
+    private const string PlacePaletteSignature = @"private\s+void\s+PlacePalette\s*\(\s*ScreenRect\s+rect\s*\)";
+    private const string WritePaletteSignature = @"private\s+void\s+WritePalette\s*\(\s*ScreenRect\s+rect\s*\)";
+    private const string ReadGestureSignature = @"RackCadPaletteReading\s+IRackCadPaletteSurface\.Read\s*\(\s*\)";
+    private const string FloatGestureSignature = @"void\s+IRackCadPaletteSurface\.Float\s*\(\s*\)";
+    private const string PlaceGestureSignature = @"void\s+IRackCadPaletteSurface\.Place\s*\(\s*ScreenRect\s+rect\s*\)";
+    private const string DockGestureSignature = @"void\s+IRackCadPaletteSurface\.Dock\s*\(\s*bool\s+left\s*\)";
+
+    // The geometry members of the palette and, for each, the only methods that may touch it and how many times in each one. T3B and T6 allowed
+    // the first placement and the screen rule of Show(); I-80 names the exact method of each gesture instead of widening that pair.
+    private static readonly (string Pattern, (string Method, int Times)[] Where)[] GeometryMembers =
     {
-        @"\.Dock\s*=(?!=)", @"\bDeviceIndependentSize\b", @"\bDeviceIndependentMinimumSize\b", @"\bDeviceIndependentLocation\b",
-        @"\.Size\s*=(?!=)", @"\.MinimumSize\s*=(?!=)", @"\.Location\s*=(?!=)", @"\bInitializeFloatingPosition\b",
-        @"\bRecalculateDockSiteLayout\b", @"\bFloatControl\b", @"\bRolledUp\b", @"\bAutoRollUp\b", @"\bTitleBarLocation\b",
+        (@"\.Dock\s*=(?!=)", new[] { (PlacementSignature, 1), (FloatGestureSignature, 1), (DockGestureSignature, 1) }),
+        (@"\bDeviceIndependentSize\b", new[] { (PlacementSignature, 1) }),
+        (@"\bDeviceIndependentMinimumSize\b", new[] { (PlacementSignature, 1) }),
+        (@"\bDeviceIndependentLocation\b", Array.Empty<(string, int)>()),
+        (@"\.Size\s*=(?!=)", new[] { (WritePaletteSignature, 2) }),
+        (@"\.MinimumSize\s*=(?!=)", Array.Empty<(string, int)>()),
+        (@"_palette\.Location\b", new[] { (WritePaletteSignature, 2) }),
+        (@"\.Location\s*=(?!=)", new[] { (WritePaletteSignature, 2) }),
+        (@"\bInitializeFloatingPosition\b", new[] { (PlacementSignature, 1) }),
+        (@"\bRecalculateDockSiteLayout\b", Array.Empty<(string, int)>()),
+        (@"\bFloatControl\b", Array.Empty<(string, int)>()),
+        (@"\bRolledUp\b", new[] { (KeepOnScreenSignature, 2), (ReadPaletteSignature, 1), (FloatGestureSignature, 4) }),
+        (@"\bRolledUp\s*=(?!=)", new[] { (KeepOnScreenSignature, 1), (FloatGestureSignature, 2) }),
+        (@"\bRolledUp\s*=\s*false\s*;", new[] { (KeepOnScreenSignature, 1), (FloatGestureSignature, 2) }), // never rolled up by RackCad
+        (@"\bAutoRollUp\b", Array.Empty<(string, int)>()),
+        (@"\bTitleBarLocation\b", new[] { (ReadPaletteSignature, 1) }),
+        (@"\bTitleBarLocation\s*=(?!=)", Array.Empty<(string, int)>()), // only read: it says on which side the title bar is
     };
 
     private static double ConstantOf(string code, string name)
@@ -801,26 +825,108 @@ public class WorkspacePaletteHostSourceGuardTests
         Assert.Equal(1, Src.Count(code, @"\.Visible\s*=(?!=)"));
         Assert.Equal(2, Src.Count(code, @"\bKeepOnScreen\s*\(\s*\)")); // declared once, called once, from Show()
 
-        // Every geometry member of the palette is touched only inside the first placement and the screen rule.
-        var screen = Src.BodyOf(code, KeepOnScreenSignature);
-        foreach (var pattern in GeometryPatterns)
-            Assert.True(Src.Count(code, pattern) == Src.Count(placement, pattern) + Src.Count(screen, pattern), "geometry outside the first placement and the screen rule: " + pattern);
+        // Every geometry member of the palette is touched only where the table says, and as many times.
+        foreach (var (pattern, where) in GeometryMembers)
+        {
+            foreach (var (method, times) in where)
+                Assert.True(times == Src.Count(Src.BodyOf(code, method), pattern), "geometry: " + pattern + " in " + method);
+            Assert.True(where.Sum(w => w.Times) == Src.Count(code, pattern), "geometry outside its methods: " + pattern);
+        }
 
-        // The screen rule moves only a FLOATING palette, by the pure rule, in device pixels (the screen corner of the root control, Size and
-        // the work areas of the screens), and only when the rule says so; it never docks, never re-applies the first placement and never
-        // changes the minimum.
-        InOrderIn(screen, "if (_palette.Dock != DockSides.None) return;", "System.Windows.PresentationSource.FromVisual(_root) == null) return;",
-            "_root.PointToScreen(new System.Windows.Point(0, 0))", "_palette.Size",
-            "System.Windows.Forms.Screen.AllScreens", "screen.WorkingArea", "System.Windows.Forms.Screen.PrimaryScreen",
-            "RackCadPalettePlacement.KeepOnScreen(", "if (kept is not ScreenRect target) return;",
-            "_palette.Size = new System.Drawing.Size(target.Width, target.Height);", "_palette.Location = new System.Drawing.Point(target.Left, target.Top);");
+        // The screen rule moves only a palette that FLOATS (not docked nor anchored), opened first when «Auto-hide» rolled it up, by the pure
+        // rule over the one reading, and only when the rule says so; it never docks, never re-applies the first placement and never changes
+        // the minimum.
+        var screen = Src.BodyOf(code, KeepOnScreenSignature);
+        InOrderIn(screen, "if (_palette.Dock != DockSides.None || _palette.Anchored) return;", "if (_palette.RolledUp) _palette.RolledUp = false;",
+            "if (ReadPalette() is not RackCadPaletteReading now) return;", "RackCadPalettePlacement.KeepOnScreen(",
+            "if (kept is not ScreenRect target) return;", "PlacePalette(target);");
         Assert.DoesNotMatch(new Regex(@"\.Dock\s*=(?!=)|DeviceIndependent|InitializeFloatingPosition|MinimumSize|ApplyInitialPlacement"), screen);
 
+        // The one reading, in pixels of the screen (A-3): the window of the palette, checked against its content, and the monitors; nothing when
+        // there is no window yet or the palette is rolled up (its corner is false). It writes nothing.
+        var reading = Src.BodyOf(code, ReadPaletteSignature);
+        InOrderIn(reading, "System.Windows.PresentationSource.FromVisual(_root)", "== null) return null;",
+            "if (!docked && _palette.RolledUp) return null;", "RackCadScreen.WholeWindow(_palette.Handle)",
+            "if (!docked && !RackCadPaletteLayout.IsFrameOf(whole.InAutoCad, ", "return null;",
+            "Rect = docked ? RackCadScreen.Window(_palette.Handle).OnScreen : whole.OnScreen,", "Monitors = RackCadScreen.Monitors(),", "Scale = scale * whole.Factor,", "Stretch = whole.Factor,");
+        Assert.DoesNotMatch(new Regex(@"System\.Windows\.Forms|PointToScreen|SystemParameters"), code); // inside AutoCAD they give the monitors of another scaling changed
+        Assert.DoesNotMatch(new Regex(@"_palette\.\w+\s*=(?!=)"), reading);
+        Assert.Equal(1, Src.Count(code, @"\bDockEnabled\b")); // only set, once: its getter never gives what was set (measured)
+
         // T6 smoke (2026-11-27): AutoCAD 2025 reads the RIGHT edge as the Y of PaletteSet.Location ({X=60,Y=1350} for a palette at
-        // 60,60-1350,920), which sent every shown palette to 80,80. The rule only WRITES Location; it never reads it, nor its X or Y.
-        Assert.Equal(1, Src.Count(screen, @"_palette\.Location\b"));
-        Assert.Equal(1, Src.Count(screen, @"_palette\.Location\s*=(?!=)"));
-        Assert.DoesNotMatch(new Regex(@"\bLocation\.(?:X|Y)\b|\blocation\b"), screen);
+        // 60,60-1350,920), which sent every shown palette to 80,80. The host only WRITES Location; it never reads it, nor its X or Y.
+        // I-80: the size goes after the corner and always changes, or AutoCAD forgets the corner when it closes; and the corner goes again (A-3),
+        // or the palette does not get to the edges of a monitor of another scaling.
+        Assert.Matches(PlacePaletteSignature + @"\s*=>\s*RackCadPaletteUnits\.Place\s*\(\s*rect\s*,\s*RackCadScreen\.Monitors\(\)\s*,\s*\(\)\s*=>\s*RackCadScreen\.WholeWindow\(_palette\.Handle\)\s*,\s*WritePalette\s*\)\s*;", code);
+        Assert.Equal(2, Src.Count(code, @"\bWritePalette\b")); // declared once, and used only there
+        InOrderIn(Src.BodyOf(code, WritePaletteSignature), "var corner = new System.Drawing.Point(rect.Left, rect.Top);", "_palette.Location = corner;",
+            "_palette.Size = new System.Drawing.Size(rect.Width, rect.Height + 1);", "_palette.Size = new System.Drawing.Size(rect.Width, rect.Height);", "_palette.Location = corner;");
+        Assert.DoesNotMatch(new Regex(@"\bLocation\.(?:X|Y)\b|\blocation\b"), code);
+    }
+
+    // ------------------------------------------------------------------ I-80 (ID78): the gestures of the menu «Posición y tamaño»
+
+    [Fact]
+    public void TheGesturesOfThePlacementMenuAreContainedSmallAndOnlyAnswerTheMenu()
+    {
+        var code = Host();
+
+        // Implemented explicitly, so the host offers nothing new to anyone else, and given once to the window.
+        Assert.Matches(@"public\s+sealed\s+class\s+WorkspacePaletteHost\s*:\s*IRackCadPaletteSurface\b", code);
+        Assert.Equal(1, Src.Count(code, @"_root\.UsePlacement\s*\(\s*new\s+RackCadPlacementController\s*\(\s*this\s*\)\s*\)\s*;"));
+        Assert.Equal(1, Src.Count(code, @"\bRackCadPlacementController\b"));
+
+        // Each one does its gesture, writes a failure in the log and gives it back, so the menu says it.
+        foreach (var (signature, name, steps) in new[]
+                 {
+                     (ReadGestureSignature, "Read", "return ReadPalette();"),
+                     (FloatGestureSignature, "Float", "if (_palette.RolledUp) _palette.RolledUp = false; _palette.Dock = DockSides.None; if (_palette.RolledUp) _palette.RolledUp = false;"),
+                     (PlaceGestureSignature, "Place", "PlacePalette(rect);"),
+                     (DockGestureSignature, "Dock", "_palette.Dock = left ? DockSides.Left : DockSides.Right;"),
+                 })
+        {
+            var body = Src.BodyOf(code, signature);
+            body = Regex.Replace(body.Substring(body.IndexOf('{') + 1), @"\s+", " ").Trim();
+            body = body.Substring(0, body.Length - 1).Trim();
+            Assert.Equal("try { " + steps + " } catch (System.Exception ex) { LogFault(\"WorkspacePaletteHost." + name + "\", ex); throw; }", body);
+        }
+
+        // One reading and one way of placing for the menu and for the screen rule.
+        Assert.Equal(3, Src.Count(code, @"\bReadPalette\s*\(\s*\)"));
+        Assert.Equal(3, Src.Count(code, @"\bPlacePalette\s*\("));
+
+        // The lock of AutoCAD is read and never written; no other variable is read.
+        Assert.Equal(1, Src.Count(code, @"GetSystemVariable\s*\("));
+        Assert.Equal(1, Src.Count(code, @"GetSystemVariable\s*\(\s*""LOCKUI""\s*\)"));
+
+        // Without it the menu moves nothing, and the recovery on the screen still works: its reading never fails for it.
+        var lockUi = Src.BodyOf(code, @"private\s+static\s+int\?\s+ReadLockUi\s*\(\s*\)");
+        InOrderIn(lockUi, "try", "GetSystemVariable(", "catch (System.Exception ex)", "LogFault(", "return null;");
+        Assert.DoesNotMatch(new Regex(@"SetSystemVariable|DisplaySettingsChanged|SystemEvents"), code);
+    }
+
+    /// <summary>
+    /// A-3: RackCad asks Windows itself only for what the screen is, in one file. No call there moves, changes nor watches a window, and none is
+    /// made from any other file of the product.
+    /// </summary>
+    [Fact]
+    public void TheOnlyCallsToWindowsItselfReadTheScreen()
+    {
+        const string screenPath = "src/RackCad.Plugin/VentanaRackCad/RackCadScreen.cs";
+        Assert.Equal(new[] { screenPath }, Src.AllProduct().Where(f => Regex.IsMatch(f.Code, @"\b(?:DllImport|LibraryImport|NativeLibrary|GetDelegateForFunctionPointer)\b")).Select(f => f.Path).ToArray());
+
+        var code = Src.Code(screenPath);
+        Assert.Equal(
+            new[] { "EnumDisplayMonitors", "GetAncestor", "GetMonitorInfo", "GetWindowRect", "SetThreadDpiAwarenessContext" },
+            Regex.Matches(code, @"\bextern\s+\w+\s+(\w+)\s*\(").Select(m => m.Groups[1].Value).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+        Assert.Equal(5, Src.Count(code, @"\bDllImport\s*\(\s*""user32\.dll"""));
+        Assert.Equal(5, Src.Count(code, @"\bDllImport\b"));
+
+        // The awareness changes only around a question, and what it was always comes back.
+        var asking = Src.BodyOf(code, @"private\s+static\s+T\s+OnScreen<T>\s*\(\s*Func<T>\s+read\s*\)");
+        InOrderIn(asking, "var before = SetThreadDpiAwarenessContext(EveryMonitor);", "try", "return read();", "finally", "SetThreadDpiAwarenessContext(before);");
+        Assert.Equal(3, Src.Count(code, @"\bSetThreadDpiAwarenessContext\b")); // declared once and used there
+        Assert.DoesNotMatch(new Regex(@"PaletteSet|Autodesk|static\s+(?!readonly)\w+(?:<\w+>)?\s+_\w+"), code);
     }
 
     private static void InOrderIn(string body, params string[] steps)

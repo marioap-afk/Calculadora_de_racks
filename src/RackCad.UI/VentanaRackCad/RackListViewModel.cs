@@ -29,7 +29,7 @@ namespace RackCad.UI.VentanaRackCad
     /// rack is read from the memory of the edit port (never the drawing). It is synchronous and contains every failure: the list shows why
     /// it could not be read and the window keeps working.
     /// </summary>
-    public sealed class RackListViewModel : ObservableObject
+    public sealed partial class RackListViewModel : ObservableObject // I-81: partial (RackListViewModel.Rename.cs)
     {
         /// <summary>The order of the groups and the label of each Kind of the envelope; any other Kind goes last with its raw name.</summary>
         internal static readonly IReadOnlyList<(string Kind, string Label)> KindOrder = new[] // T4 bom: internal, the page of the BOM uses the same
@@ -518,16 +518,24 @@ namespace RackCad.UI.VentanaRackCad
                 if (own.HasValue) return own.Value;
             }
 
-            if (_pilotEdit == null || !_session.HasValue) return ("Sin borrador", "Limpio", false);
+            return _session.HasValue ? PanelStateOf(_session.Value, rackId) : ("Sin borrador", "Limpio", false);
+        }
+
+        private const string UnknownKind = "Desconocido";
+
+        // The draft of the editor of the panel, for the rack of that session.
+        private (string Text, string Kind, bool Changed) PanelStateOf(SessionId session, string rackId)
+        {
+            if (_pilotEdit == null) return ("Sin borrador", "Limpio", false);
 
             PilotFieldView view;
             try
             {
-                view = _pilotEdit.GetField(new WorkspaceRequest(_session.Value), rackId);
+                view = _pilotEdit.GetField(new WorkspaceRequest(session), rackId);
             }
             catch (Exception)
             {
-                return ("Estado desconocido", "Desconocido", false);
+                return ("Estado desconocido", UnknownKind, false);
             }
 
             if (!view.Exists || view.State == PilotFieldState.NotOpen) return ("Sin borrador", "Limpio", false);

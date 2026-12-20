@@ -35,6 +35,9 @@ namespace RackCad.Application.VentanaRackCad
 
             Composite.SideA.CommitModuleEdits();
             State.Advanced.ManualHeaderHeightOverride = DynamicCabeceraTemplate.HeightOverride(State.CabeceraTemplate, State.Advanced.ManualHeaderHeightOverride);
+            // I-74 Lote 25 (ADR-0078): and one that gives the peralte leaves it as the peralte of the rack, unless a variable governs that one.
+            if (DynamicCabeceraTemplate.PeralteOverride(State.CabeceraTemplate, State.HeaderConstruction) is double given && !IsLinked(ProjectVariables.PushBackLinkedProperties.PostPeralte))
+                State.PostPeralte = given;
             State.CabeceraTemplate = null;
             return null;
         }

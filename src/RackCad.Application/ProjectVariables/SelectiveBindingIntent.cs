@@ -77,7 +77,7 @@ namespace RackCad.Application.ProjectVariables
     /// The variables a Selective clearance may be bound to (I-47 G17).
     ///
     /// <para>
-    /// Only <see cref="VariableType.Length"/>: offering a variable of a type this property cannot take would
+    /// Only a number, a length or a number (I-74 Lote 26): offering a variable of a type this property cannot take would
     /// invite a binding that resolves to a number meaning something else. Filtering here — rather than letting
     /// the editor decide what looks compatible — is what keeps that judgement in one place when more types
     /// arrive.
@@ -111,7 +111,7 @@ namespace RackCad.Application.ProjectVariables
                 if (entry?.Definition?.Value == null ||
                     !System.Enum.TryParse<VariableType>(entry.Type, ignoreCase: true, out var type) ||
                     !VariableTypes.IsSupported(type) ||
-                    type != VariableType.Length ||
+                    !VariableTypes.IsNumeric(type) || // a length and a number alike (I-74 Lote 26, ADR-0080)
                     !VariableId.TryParse(entry.VariableId, out var id))
                 {
                     continue;

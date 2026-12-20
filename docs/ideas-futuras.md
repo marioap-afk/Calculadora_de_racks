@@ -2255,6 +2255,9 @@ sexta y la séptima tanda está en sus secciones de arriba y no se repite.
   - «Guardar como plantilla…» de la cabecera (CB-11) y las cabeceras de los módulos de Dinámico («Editar cabecera…» y «Copiar a otros
     módulos…»), que construido.md deja en «Lo que falta» de «Cuarta tanda, cb»;
   - la pieza suelta de Cantilever, que sigue en los configuradores del clásico (RCT, CT5-08).
+- **Sus pruebas (contado el 2026-12-20 sobre `8d278dfce`):** no hay que rehacerlas todas. En la suite de ventanas, 451 son Legacy y se borran con él;
+  otras 1 065, como mucho, nombran algo que desaparecería, y unas 3 000 no dependen de él. En Core son 35, 539 como mucho, y unas 22 800. Es una cuenta
+  por texto: falta mirar, una a una, cuáles ya tienen su igual. Las de cálculo, BOM o guardado van a Core; las de pantalla, a la ventana RackCad.
 - **La lista de retiro:** qué órdenes se retiran, con la entrada de respaldo (RACKMENU), la decide el Owner (A-14, §2, decisión 4; §6,
   fase 9; C-07).
 
@@ -2611,6 +2614,44 @@ Lo que dejó la tabla de las plantillas con variables ([decisiones](automation/d
 - **Largo y Claro de «Todos» no vuelven a «auto»** cuando los niveles difieren: se vacía cada nivel.
 - **«Añadir nivel» copia los números, no las variables.** Si la columna sigue a una variable, «Todos» dice «varía» hasta que se escribe en él.
 - **Lector de pantalla.** El campo de «Variable…» de una lista de «Todos» se llama como su columna, sin «todos los niveles».
+
+## I-74 Lote 25 — después del cierre (2026-12-19)
+
+Lo que dejó el peralte de los postes en la plantilla de cabecera ([decisiones](automation/decisions/I-74-L25.md) §4, §5 y §7). Nada de esto se hace sin orden del Owner.
+- **Dos plantillas con «El de la plantilla» en una misma línea, sin variable, no se suben juntas.** La página guarda una plantilla a la vez, y la primera
+  choca con la otra. La salida de hoy: vincular las dos a una variable, o pasar una a «El de cada rack», subir la otra y volver.
+- **«Editar cabecera…» en un poste cuyo peralte da la plantilla** deja como peralte propio el que se veía, y se pierde el que la plantilla ocultaba.
+- **Un Selectivo con cambios sin guardar** ofrece las variables nuevas, pero no toma los valores nuevos de las que ya sigue.
+
+## I-74 Lote 26 — después del cierre (2026-12-19)
+
+Lo que dejó el tipo único de número con unidades ([decisiones](automation/decisions/I-74-L26.md) §6 a §8). Nada de esto se hace sin orden del Owner.
+- **Una fórmula no comprueba dimensiones** (ADR-0060 §1): `=3[m]+1` en una escala se acepta y vale 119.11.
+- **La coma decimal con unidad,** `3,5[m]`, se rechaza con «Usa punto decimal…».
+- **Una variable nueva con un valor que no se lee** muestra «1», su valor provisional. Es de antes del lote y no cambia nada guardado.
+
+## I-80 — después del cierre (2026-12-20)
+
+Lo que dejó el menú «Posición y tamaño» ([evidencia](automation/evidence/I-80-evidence.md) §10.4 y [A-3](initiatives/I-80-A-3.md) §4). Nada de esto se hace sin
+orden del Owner.
+- **Un monitor mucho más grande que los demás y con otra escala,** por ejemplo un 4K junto a una laptop al 200 %: «Maximizar» puede no llenarlo. El menú lo avisa
+  y la ventana queda a la vista.
+- **Si AutoCAD no cumple «Centrar» o «Mover»** y deja la ventana con otro tamaño, «Restaurar» no devuelve el anterior. Solo se vio en simulación.
+- **Sin probar en AutoCAD:** tres monitores, uno vertical, desconectar uno con AutoCAD abierto y escalas de 150 o 200 %.
+- **En el ancho mínimo, «Mostrar la lista» sale recortado.** Ya pasaba antes de I-80.
+- **ID79, diferido por el Owner:** ventana independiente, perfiles por monitor, barra de título nativa y Snap Layouts.
+
+## I-81 — vistos durante el renombrado secuencial (2026-12-19)
+
+Hallazgos laterales de `RACKRENOMBRAR` ([evidencia](automation/evidence/I-81-evidence.md), EXP-01 y EXP-08). Están fuera de su alcance y nada de esto se
+hace sin orden del Owner.
+- **Duplicar un rack que se llama como un número cambia también ese número.** `RackCloner`, que usan `RACKDUPLICAR` y `RACKLAYOUT`, cambia cualquier texto
+  del bloque igual al nombre del original: un rack «1» con los frentes numerados deja el frente 1 con el nombre de la copia. `RACKRENOMBRAR` ya distingue
+  la etiqueta (`RackRenameLabels`); la copia podría usar la misma regla.
+- **`RACKLISTA` no traduce Push Back.** `RackListBuilder.KindLabel` enseña el tipo interno, `pushback`.
+- **Después de un `U`, la lista de la ventana RackCad conserva el nombre deshecho** hasta pulsar «Volver a leer la lista».
+- **Mezzanine (I-78) y torre de picking (I-79)** salen bloqueados en `RACKRENOMBRAR` hasta que cada uno decida dónde guarda su nombre.
+- **FOUNDATIONS «Expressions»** dice que `Length` es el único tipo de variable; hoy hay también números y sí/no (ADR-0060, ADR-0080).
 
 ## I-78 — después del cierre (2026-12-18)
 

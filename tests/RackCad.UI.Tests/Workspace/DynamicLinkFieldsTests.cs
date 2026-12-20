@@ -486,12 +486,43 @@ namespace RackCad.UI.Tests
             Assert.IsNotType<SelectiveElementFieldItem>(Plain(vm, "manual")); // nothing to link while the template gives it
         }
 
+        /// <summary>I-74 Lote 25 (ADR-0078): a template with a peralte of its own gives it; the variable of before stays, says so and can be unlinked.</summary>
+        [Fact]
+        public void ATemplateWithItsOwnPeraltePutsTheVariableOfThePeralteToSleep()
+        {
+            var vm = Editor();
+            Enter(Element(vm, "peralte"), "=X/10");
+            Assert.Equal(5.0, vm.Draft.PostPeralte);
+            var cabecera = new RackCad.Application.RackFrames.RackFrameConfigurationFactory(UiSupport.LoadCatalogSafe()).Build(
+                RackCad.Application.RackFrames.RackFrameTemplateCatalog.FindStandardOrDefault(), vm.Draft.PostCatalogId, 480.0, 36.0);
+            cabecera.PostPeralte = 4.0;
+            vm.Draft.CabeceraTemplate = new RackCad.Domain.RackFrames.DrawingCabeceraTemplate { Id = "t1", Name = "Reforzada", OwnPostPeralte = true, Cabecera = cabecera };
+            Assert.True(vm.Draft.Recompose(), vm.Draft.LastError);
+            vm.TakeVariables(Register());
+
+            Assert.Equal((true, "Lo da la plantilla «Reforzada»."), (Element(vm, "peralte").IsReadOnly, Element(vm, "peralte").Hint));
+            Assert.Equal(4.0, vm.Draft.System.PostPeralte, 6);
+            Assert.Equal(5.0, vm.Draft.PostPeralte); // the one of the rack stays, for when it leaves the template
+
+            Assert.True(Element(vm, "peralte").Unlink());
+            Assert.Equal(("4", true), (Plain(vm, "peralte").Text, Plain(vm, "peralte").IsReadOnly));
+            Assert.IsNotType<SelectiveElementFieldItem>(Plain(vm, "peralte")); // nothing to link while the template gives it
+
+            vm.Draft.CabeceraTemplate.OwnPostPeralte = false; // the one of each rack: the variable of the rack may give it again
+            Assert.True(vm.Draft.Recompose(), vm.Draft.LastError);
+            vm.TakeVariables(Register());
+            Enter(Element(vm, "peralte"), "=X/10");
+            Assert.Equal(5.0, vm.Draft.System.PostPeralte, 6);
+        }
+
         [Fact]
         public void AVariableOfAnotherKindOrAValueTheFieldDoesNotTakeIsRefusedInItsField()
         {
             var vm = Editor();
-            Assert.Equal(SelectiveLinkedFieldItem.OtherTypeText, Refused(Element(vm, "fronts"), "=X"));
-            Assert.Equal(SelectiveLinkedFieldItem.OtherTypeText, Refused(Element(vm, "depth"), "=N"));
+            // Since the Lote 26 (ADR-0080) a number and a length are one kind: the variable of another kind is the Sí/No.
+            Assert.StartsWith("«SI» da Sí o No", Refused(Element(vm, "fronts"), "=SI"));
+            Assert.StartsWith("«SI» da Sí o No", Refused(Element(vm, "depth"), "=SI"));
+            Assert.Equal(LinkedPropertyEditSession.NoUnitMessage, Refused(Element(vm, "fronts"), "2[m]"));
             Assert.Contains("número de posiciones de fondo", Refused(Element(vm, "deep"), "=N-2"));
             Refused(Element(vm, "clear"), "=X*-1");
 

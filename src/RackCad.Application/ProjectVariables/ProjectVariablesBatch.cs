@@ -720,9 +720,23 @@ namespace RackCad.Application.ProjectVariables
                     return true;
                 }
 
+                // A number with its unit, written without «=» (I-74 Lote 26, ADR-0080): «2.5[m]» keeps its unit, as «=2.5[m]» does.
+                if (VariableTypes.IsNumeric(type) && ProjectVariableUnits.TryNumberWithUnit(source, out var withUnit, out var inches))
+                {
+                    if (!VariableTypes.Admits(type, inches))
+                    {
+                        error = "Tiene que ser " + VariableTypes.Bound(type) + ".";
+                        return false;
+                    }
+
+                    definition = VariableDefinition.Expression(withUnit);
+                    return true;
+                }
+
                 error = source.IndexOf(',') >= 0 && double.TryParse(source.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out _)
                     ? "Usa punto decimal: " + source.Replace(',', '.') + "."
-                    : "Escribe un número " + VariableTypes.Bound(type) + (type == VariableType.Length ? " (en pulgadas)" : string.Empty) + ", o «=» y una fórmula.";
+                    : ProjectVariableUnits.WritesAUnit(source) ? ProjectVariableUnits.Describe(source)
+                    : "Escribe un número " + VariableTypes.Bound(type) + ", con su unidad entre corchetes si no es en pulgadas (2.5[m]), o «=» y una fórmula.";
                 return false;
             }
 
@@ -933,6 +947,7 @@ namespace RackCad.Application.ProjectVariables
         {
             if (definition == null) return string.Empty;
             if (definition.Kind == VariableDefinitionKind.Literal) return Literal(definition.LiteralValue);
+            if (ProjectVariableUnits.IsNumberWithUnit(definition.ExpressionValue)) return ExpressionFormatter.Format(definition.ExpressionValue, SymbolTable.Empty); // «2.5[m]», as written (I-74 Lote 26)
             var context = ProjectVariablesExpressionAdapter.From((variables ?? Array.Empty<(string, string)>())
                 .Where(v => VariableId.TryParse(v.Key, out _))
                 .Select(v => ProjectVariable.Create(VariableId.Parse(v.Key), string.IsNullOrWhiteSpace(v.Name) ? "?" : v.Name, VariableType.Length,
@@ -1003,11 +1018,77 @@ namespace RackCad.Application.ProjectVariables
         }
     }
 
+    /// <summary>
+    /// A number with its unit between brackets, written without «=» (I-74 Lote 26, ADR-0080): «2.5[m]», «30[cm]», «100[mm]», «2[ft]». It is
+    /// the one number of a formula, so a variable keeps it as it was written and a measure takes it in inches.
+    /// </summary>
+    public static class ProjectVariableUnits
+    {
+        /// <summary>True when <paramref name="expression"/> is only a number with its unit.</summary>
+        public static bool IsNumberWithUnit(BoundExpression expression) => expression is BoundNumber number && number.Unit.HasValue;
+
+        /// <summary>
+        /// Reads <paramref name="text"/> as a number with its unit, and nothing else: the formula it is, and its value in inches. A number with no
+        /// unit, a name or an operation are not one; a sign is read, so a negative is refused by the bound of who reads it.
+        /// </summary>
+        public static bool TryNumberWithUnit(string text, out BoundExpression expression, out double inches)
+        {
+            expression = null;
+            inches = 0.0;
+            var source = (text ?? string.Empty).Trim();
+            if (source.Length == 0 || source.IndexOf('[') < 0) return false;
+            var parsed = ExpressionParser.Parse(source);
+            if (!parsed.Succeeded) return false;
+            var bound = ExpressionBinder.Bind(parsed.Syntax, ProjectVariablesExpressionAdapter.From(Array.Empty<ProjectVariable>()), SymbolScope.Project);
+            if (!bound.Succeeded) return false;
+            var negated = bound.Expression is BoundNegate negate;
+            var written = negated ? ((BoundNegate)bound.Expression).Operand : bound.Expression;
+            if (!(written is BoundNumber number) || !number.Unit.HasValue) return false;
+            negated &= number.Value != 0.0; // «-0[m]» is 0[m]
+            var value = (negated ? -1.0 : 1.0) * LengthUnits.Authority.ToInches(number.Value, number.Unit.Value);
+            if (!IsFinite(value)) return false; // a number too large for its inches is not one (I-74 Lote 26, review)
+            expression = negated ? bound.Expression : number; // «-2[m]» is read, so its sign is what is refused
+            inches = value;
+            return true;
+        }
+
+        private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+
+        // The number with a unit of <paramref name="source"/>, whatever its inches: to say why it is not one.
+        private static bool WritesANumberWithUnit(string source)
+        {
+            var parsed = ExpressionParser.Parse(source);
+            if (!parsed.Succeeded) return false;
+            var bound = ExpressionBinder.Bind(parsed.Syntax, ProjectVariablesExpressionAdapter.From(Array.Empty<ProjectVariable>()), SymbolScope.Project);
+            var written = bound.Succeeded && bound.Expression is BoundNegate negate ? negate.Operand : bound.Succeeded ? bound.Expression : null;
+            return written is BoundNumber { Unit: not null };
+        }
+
+        /// <summary>True when <paramref name="text"/> writes a unit between brackets, well or badly: «3[m]», «3[M]», «3 [m]».</summary>
+        public static bool WritesAUnit(string text) => (text ?? string.Empty).IndexOf('[') >= 0;
+
+        /// <summary>Why <paramref name="text"/>, which writes a unit, is not a number with its unit.</summary>
+        public static string Describe(string text)
+        {
+            var source = (text ?? string.Empty).Trim();
+            var parsed = ExpressionParser.Parse(source);
+            return parsed.Succeeded && WritesANumberWithUnit(source)
+                ? "El número es demasiado grande."
+                : parsed.Succeeded
+                ? "Escribe un número y su unidad entre corchetes, pegada al número: 2.5[m]. Para más, empieza con «=»."
+                : ProjectVariableDiagnosticText.Describe(parsed.Diagnostics.Select(d => d.Code), source, parsed.Diagnostics.Select(d => d.Span));
+        }
+    }
+
     /// <summary>The diagnostics of a formula in Spanish, for the page «Variables» (dolor 6 of the inventory: no codes in English).</summary>
     public static class ProjectVariableDiagnosticText
     {
         /// <summary>A unit as a formula writes it, between brackets, from the one authority of the unit tokens.</summary>
         public static string Unit(LengthUnit unit) => "[" + LengthUnits.Authority.Token(unit) + "]";
+
+        /// <summary>Every unit, as a formula writes it: «[mm], [cm], [m], [in] o [ft]» (I-74 Lote 26, ADR-0080).</summary>
+        public static string Units
+            => Unit(LengthUnit.Millimeter) + ", " + Unit(LengthUnit.Centimeter) + ", " + Unit(LengthUnit.Meter) + ", " + Unit(LengthUnit.Inch) + " o " + Unit(LengthUnit.Foot);
 
         public static string Describe(IEnumerable<ExpressionDiagnosticCode> codes, string source, IEnumerable<SourceSpan?> spans)
         {
@@ -1028,7 +1109,7 @@ namespace RackCad.Application.ProjectVariables
                 case ExpressionDiagnosticCode.InvalidNumber: return "Hay un número mal escrito.";
                 case ExpressionDiagnosticCode.AmbiguousDecimalComma:
                     return "Usa punto decimal (6.5). La coma solo separa argumentos, con un espacio detrás: MAX(A, 5).";
-                case ExpressionDiagnosticCode.UnknownUnit: return "Unidad no admitida: usa " + Unit(LengthUnit.Millimeter) + ", " + Unit(LengthUnit.Inch) + " o " + Unit(LengthUnit.Foot) + ".";
+                case ExpressionDiagnosticCode.UnknownUnit: return "Unidad no admitida: usa " + Units + ".";
                 case ExpressionDiagnosticCode.UnitNotAllowedHere:
                 case ExpressionDiagnosticCode.UnitSyntaxNotSupported: return "Escribe la unidad entre corchetes, pegada al número: 100" + Unit(LengthUnit.Millimeter) + ".";
                 case ExpressionDiagnosticCode.InvalidQualifier:

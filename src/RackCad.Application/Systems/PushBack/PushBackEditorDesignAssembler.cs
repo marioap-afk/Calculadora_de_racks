@@ -505,6 +505,22 @@ namespace RackCad.Application.Systems.PushBack
             }
         }
 
+        /// <summary>
+        /// The first half of <see cref="BuildFrom"/>: it resolves the design and builds neither the BOM nor the drawings. For the steps that only move
+        /// the state on and whose computation is thrown away; it never reaches the window.
+        /// </summary>
+        internal PushBackEditorComputation ResolveFrom(PushBackDesign design)
+        {
+            try
+            {
+                return PushBackEditorComputation.Resolved(design, pushResolver.Resolve(design));
+            }
+            catch (Exception ex)
+            {
+                return PushBackEditorComputation.Failure(ex.Message);
+            }
+        }
+
         /// <summary>The header height from the load inputs, mirroring the dynamic window's ComputeHeaderHeight (no manual
         /// override in increment 2): load height = pallet height; the slope run = tarimas x fondo + 12".</summary>
         private static double ComputeHeaderHeight(PalletSpecification pallet, int palletsDeep, int levels, double firstLevel, double beamDepth)

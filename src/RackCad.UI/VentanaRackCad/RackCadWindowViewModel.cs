@@ -213,6 +213,7 @@ namespace RackCad.UI.VentanaRackCad
             WireBom(); // T4 bom
             WireWarehouse(); // T5 al: the page «Almacén» (RackCadWindowViewModel.Warehouse.cs)
             WireShortcuts(); // T6 rl: RACKVARIABLES and RACKPROPIEDADES open their page (RackCadWindowViewModel.Shortcuts.cs)
+            WireRename(); // I-81: RACKRENOMBRAR (RackCadWindowViewModel.Rename.cs)
             WireStructuralSection(); // T7 per: «Nuevo › Perfil estructural» (RackCadWindowViewModel.StructuralSection.cs)
             WireMezzanine(); // I-78 L05: «Nuevo › Mezzanine» (RackCadWindowViewModel.Mezzanine.cs)
             RebuildSections();

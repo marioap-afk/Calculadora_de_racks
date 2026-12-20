@@ -76,8 +76,15 @@ namespace RackCad.Application.Systems.PushBack
         /// never fall back to the insertion point.
         /// </summary>
         public static Point2D? RearBeamTangencyPointWorld(RackCatalog catalog, string beamId, double placementX, double placementY, bool mirroredX)
+            => RearBeamTangencyEdge(catalog, beamId, placementX, mirroredX) is { } edge ? new Point2D(edge.WorldX, placementY + edge.LocalY) : (Point2D?)null;
+
+        /// <summary>
+        /// La arista que elige <see cref="RearBeamTangencyPointWorld"/>, antes de ponerle altura: la eleccion solo depende de la X. Quien prueba
+        /// muchas alturas del mismo larguero la pide UNA vez: leerla del catalogo por cada troquel era lo que mas costaba al recalcular un Push Back.
+        /// </summary>
+        internal static (double WorldX, double LocalY)? RearBeamTangencyEdge(RackCatalog catalog, string beamId, double placementX, bool mirroredX)
         {
-            Point2D? best = null;
+            (double WorldX, double LocalY)? best = null;
             foreach (var pointId in new[] { PushBackDefaults.HighEndBeamLeftBedMatePoint, PushBackDefaults.HighEndBeamRightBedMatePoint })
             {
                 var entry = catalog?.ConnectionLayout.FindConnectionLayout(beamId, pointId, PushBackDefaults.HighEndBeamView);
@@ -86,10 +93,10 @@ namespace RackCad.Application.Systems.PushBack
                     continue;
                 }
 
-                var world = new Point2D(placementX + (mirroredX ? -entry.LocalX : entry.LocalX), placementY + entry.LocalY);
-                if (!best.HasValue || world.X > best.Value.X)
+                var worldX = placementX + (mirroredX ? -entry.LocalX : entry.LocalX);
+                if (!best.HasValue || worldX > best.Value.WorldX)
                 {
-                    best = world;
+                    best = (worldX, entry.LocalY);
                 }
             }
 
