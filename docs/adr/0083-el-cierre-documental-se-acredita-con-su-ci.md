@@ -1,8 +1,8 @@
 # ADR-0083: El cierre documental se acredita con la CI de su propio SHA
 
-- **Estado:** **propuesto**
-- **Fecha:** 2026-12-20 (propuesto)
-- **Decisores:** dueño del repo (**pendiente**: solo él acepta o rechaza); Claude (redacción)
+- **Estado:** **aceptado**
+- **Fecha:** 2026-12-20
+- **Decisores:** dueño del repo, que lo aceptó al ordenar la integración («Sí, hay que integrar las 3»); Claude (redacción)
 - **Iniciativa relacionada:** ninguna; rama `fix/regla-cierre-documental`, a pedido del dueño («me agradaría reducir tiempos de
   prueba de suite o cuando se corre la suite de forma innecesaria»)
 
