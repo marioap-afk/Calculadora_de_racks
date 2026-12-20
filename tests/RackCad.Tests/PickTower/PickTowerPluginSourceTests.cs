@@ -121,7 +121,7 @@ namespace RackCad.Tests
             InOrder(create, "new LateralHeaderDrawer().CreateSystemBlock(database, transaction, view.Plan, blockName);", "AppendLines(database, transaction, result.DefinitionId, view);", "return result;");
             var lines = WorkspaceHostSource.BodyOf(code, @"private static void AppendLines\(");
             InOrder(lines, "if (view.Lines.Count == 0) return;", "LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer", "foreach (var line in view.Lines)",
-                "LayerId = layerId,", "ColorIndex = 256,", "Linetype = \"ByLayer\",", "definition.AppendEntity(entity);");
+                "LayerId = layers[line.Kind],", "ColorIndex = 256,", "Linetype = \"ByLayer\",", "definition.AppendEntity(entity);");
             Assert.DoesNotMatch(new Regex(@"new BlockTableRecord|Polyline|DBText|PickTowerProvisionalBlocks"), code);
         }
 

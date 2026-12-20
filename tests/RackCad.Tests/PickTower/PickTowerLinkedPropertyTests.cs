@@ -77,6 +77,9 @@ namespace RackCad.Tests
         private static PropertyId Pallets(int front, int level, PickTowerSide side = PickTowerSide.A)
             => SelectivePlace.TowerCell(front, level, (int)side).Of(PickTowerLinkedProperties.Pallets);
 
+        private static PropertyId Own(int line, PickTowerHeaderZone zone, int number)
+            => PickTowerLinkedProperties.PlaceOf(new PickTowerHeaderKey(line, zone, number)).Of(PickTowerLinkedProperties.OwnHeight);
+
         private static PropertyId Through(int front, int level) => SelectivePlace.TowerBed(front, level).Of(PickTowerLinkedProperties.ThroughPallets);
 
         // ------------------------------------------------------------------ the fields
@@ -91,7 +94,8 @@ namespace RackCad.Tests
                 "picktower.headerType", "picktower.headersA", "picktower.headersB", "picktower.headerDepth", "picktower.separatorDepth", "picktower.height",
                 "picktower.hasTunnel", "picktower.tunnelWidth", "picktower.tunnelClear", "picktower.tunnelBeam", "picktower.crossTunnelBeam", "picktower.upperHeaderDepth",
                 "picktower.level.elevation", "picktower.front.width", "picktower.cell.pallets", "picktower.through.pallets",
-                "picktower.safety.botaVariante", "picktower.safety.botaLado", "picktower.safetyPost.botaLado", "picktower.safety.lateralVariante",
+                "picktower.header.height", "picktower.floors.has", "picktower.level.floor", "picktower.floors.peralte", "picktower.floors.joists", "picktower.floors.rails",
+                "picktower.floors.railHeight", "picktower.post", "picktower.safety.botaVariante", "picktower.safety.botaLado", "picktower.safetyPost.botaLado", "picktower.safety.lateralVariante",
                 "picktower.safetyPost.lateralLado", "picktower.safety.desviadorVariante", "picktower.safety.desviadorLado", "picktower.safety.desviadorLongitud",
                 "picktower.safety.desviadorPrimerNivel", "picktower.safetyPostLevel.desviador", "picktower.safetyPost.defensaA", "picktower.safetyPost.defensaB",
                 "picktower.cell.guia",
@@ -105,6 +109,8 @@ namespace RackCad.Tests
             Assert.Equal(("picktower.front.width@3", "Largo de larguero de F3"), Named(Width(3)));
             Assert.Equal(("picktower.cell.pallets@1.1.2", "Tarimas de fondo de F1 · piso del lado B"), Named(Pallets(1, 0, PickTowerSide.B)));
             Assert.Equal(("picktower.through.pallets@1.4", "Tarimas de la cama corrida de F1 · N3"), Named(Through(1, 3)));
+            Assert.Equal(("picktower.header.height@8.2.2", "Altura de la cabecera de P8 · cabecera 2 del lado B"), Named(Own(7, PickTowerHeaderZone.B, 2)));
+            Assert.Equal(("picktower.level.floor@1", "Elevación del piso del pasillo del nivel 1"), Named(SelectivePlace.TowerLevel(1).Of(PickTowerLinkedProperties.FloorElevation)));
             static (string, string) Named(PropertyId property)
             {
                 Assert.True(PickTowerLinkedProperties.TryGet(property, out var row));
@@ -145,8 +151,15 @@ namespace RackCad.Tests
                 (Width(2), Lengths(96), rack => rack.Fronts[1].Width, 96.0),
                 (Pallets(1, 1), Numbers(4), rack => rack.Fronts[0].At(1).A.Pallets, 4),
                 (Through(1, 3), Numbers(7), rack => rack.Fronts[0].At(3).Through.Pallets, 7),
+                (Own(7, PickTowerHeaderZone.B, 2), Lengths(372), rack => string.Join(";", rack.HeaderHeights.Select(own => (own.Header.Line, own.Header.Zone, own.Header.Number, own.Height))), "(7, B, 2, 372)"),
+                (PickTowerLinkedProperties.HasFloors, YesNo(false), rack => rack.Floors.IsOn, false),
+                (SelectivePlace.TowerLevel(2).Of(PickTowerLinkedProperties.FloorElevation), Lengths(195), rack => (rack.Floors.ElevationAt(1), rack.Floors.ElevationAt(2)), ((double?)null, (double?)195)),
+                (PickTowerLinkedProperties.FloorPeralte, Lengths(5), rack => rack.Floors.BeamPeralte, 5.0),
+                (PickTowerLinkedProperties.FloorJoists, Numbers(0), rack => rack.Floors.Joists, 0),
+                (PickTowerLinkedProperties.FloorRails, Numbers(2), rack => rack.Floors.Rails, 2),
+                (PickTowerLinkedProperties.FloorRailHeight, Lengths(42), rack => rack.Floors.RailHeight, 42.0),
             };
-            Assert.Equal(PickTowerLinkedProperties.All.Where(measure => PickTowerSafetyProperties.FamilyOf(measure) == null), // those, in PickTowerSafetyLinkTests
+            Assert.Equal(PickTowerLinkedProperties.All.Where(measure => PickTowerSafetyProperties.FamilyOf(measure) == null && measure != PickTowerLinkedProperties.Post), // those, in PickTowerSafetyLinkTests; the post, in its own
                 cases.Select(item => SelectivePlace.BaseOf(item.Property)));
             return cases.Select(item => new object[] { item.Property.Value, item.Register, item.Read, item.Given });
         }
@@ -173,7 +186,9 @@ namespace RackCad.Tests
                 var draft = Start();
                 var before = read(draft.Rack);
                 var now = draft.ValueOf(property).GetValueOrDefault();
-                Link(draft, X, property == PickTowerLinkedProperties.Height ? draft.Rack.Height : now == 0.0 && property != PickTowerLinkedProperties.TunnelBeam ? 48.0 : now, property);
+                Link(draft, X, property == PickTowerLinkedProperties.Height ? draft.Rack.Height
+                    : SelectivePlace.BaseOf(property) == PickTowerLinkedProperties.OwnHeight ? 348 : SelectivePlace.BaseOf(property) == PickTowerLinkedProperties.FloorElevation ? 185
+                    : now == 0.0 && property != PickTowerLinkedProperties.TunnelBeam ? 48.0 : now, property);
                 var stored = RoundTrip(draft.Rack);
                 Assert.Equal(new[] { property.Value }, stored.ValueLinks.Keys);
 
@@ -190,6 +205,30 @@ namespace RackCad.Tests
                 var other = Start();
                 Link(other, X, result.Design is { } design && PickTowerLinkedProperties.TryGet(property, out var row) ? row.Read(design) : 0.0, property);
                 Assert.Equal(given, read(other.Rack));
+            }
+        }
+
+        [Fact]
+        public void ThePostTakesTheOneOfItsVariableOnlyInAFormedCabecera()
+        {
+            // Lote 11: the catalog has one formed post today, and it is the one a variable can give; a structural cabecera has its own.
+            var omega = PickTowerTestKit.Catalog.PostProfiles.Single().Id;
+            var formed = new PickTowerDraftEditor(PickTowerEditing.WithConstruction(PickTowerExample.Create(), FrameConstruction.Formed));
+            Link(formed, X, ChoiceCodes.Of(omega), PickTowerLinkedProperties.Post);
+            Assert.Equal(omega, formed.Rack.PostId);
+
+            var stored = RoundTrip(formed.Rack);
+            Assert.Equal(new[] { PickTowerLinkedProperties.Post.Value }, stored.ValueLinks.Keys);
+            var result = Resolve(stored, Choice(VariableType.ChoicePost, omega));
+            Assert.True(result.IsSuccess, result.Error);
+            Assert.Equal(omega, result.Design.PostId);
+
+            // One the catalog does not have, or the one of the other type, is refused by name.
+            foreach (var other in new[] { "POSTE_QUE_NO_ESTA", PickTowerTestKit.Catalog.StructuralPostProfiles[0].Id })
+            {
+                var refused = Resolve(stored, Choice(VariableType.ChoicePost, other));
+                Assert.False(refused.IsSuccess);
+                Assert.Contains(other, refused.Error, StringComparison.Ordinal);
             }
         }
 

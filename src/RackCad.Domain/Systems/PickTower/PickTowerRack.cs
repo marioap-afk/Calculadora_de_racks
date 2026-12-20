@@ -88,6 +88,90 @@ namespace RackCad.Domain.Systems.PickTower
     /// <summary>«Avanzado»: the depth written by hand for one header or separator, by its position from side A (0-based).</summary>
     public sealed record PickTowerModuleDepth(int Index, double Depth);
 
+    /// <summary>Where the headers of a line of posts are counted from: the face of side A, the face of side B or, over the central tunnel, its side A.</summary>
+    public enum PickTowerHeaderZone
+    {
+        A = 0,
+        B = 1,
+        Tunnel = 2,
+    }
+
+    /// <summary>
+    /// One header of one line of posts: the line (0 is before front 1), where it is counted from and its number there (1-based). It is the same header
+    /// when the tower gets others: nothing is inserted before it.
+    /// </summary>
+    public readonly record struct PickTowerHeaderKey(int Line, PickTowerHeaderZone Zone, int Number);
+
+    /// <summary>
+    /// Lote 11, «Avanzado»: how high one header of one line goes, from the floor, when it is not the height of the tower. One whose line or whose header
+    /// the tower does not have now says nothing, and speaks again when it is back.
+    /// </summary>
+    public sealed record PickTowerHeaderHeight(PickTowerHeaderKey Header, double Height);
+
+    /// <summary>What covers the floor of an aisle, over its joists.</summary>
+    public enum PickTowerDeck
+    {
+        /// <summary>Nothing: only the beams and the joists.</summary>
+        None = 0,
+
+        /// <summary>Chipboard of 38 mm.</summary>
+        Chipboard = 1,
+
+        /// <summary>Anti-slip sheet steel.</summary>
+        Sheet = 2,
+
+        Grating = 3,
+    }
+
+    /// <summary>A level (1-based: the floor of the building needs none) of an aisle front.</summary>
+    public readonly record struct PickTowerFloorCell(int Front, int Level);
+
+    /// <summary>
+    /// Lote 11: the floors someone walks on in the aisles of the tower, one per level: largueros at every post of its two lines, the joists and the
+    /// cover between them and a railing at each end. Off in a tower from before. The levels and the fronts it does not name have one.
+    /// </summary>
+    public sealed record PickTowerFloors
+    {
+        /// <summary>A tower with no floors in its aisles, with what they would be.</summary>
+        public static PickTowerFloors Off { get; } = new PickTowerFloors();
+
+        public bool IsOn { get; init; }
+
+        /// <summary>Where the largueros of each level are hung, the first level first; null, or no number for a level: the elevation of its beds.</summary>
+        public IReadOnlyList<double?> Elevations { get; init; } = Array.Empty<double?>();
+
+        /// <summary>The levels of the aisles that have no floor.</summary>
+        public IReadOnlyList<PickTowerFloorCell> Without { get; init; } = Array.Empty<PickTowerFloorCell>();
+
+        public double BeamPeralte { get; init; } = 4;
+
+        /// <summary>The larguero at the ends of a floor; null: the escalón that goes with the troquel of the post.</summary>
+        public string EdgeBeamId { get; init; }
+
+        /// <summary>The one with floor at both sides; null: the escalón with an angle that goes with the troquel of the post.</summary>
+        public string InnerBeamId { get; init; }
+
+        /// <summary>Joists across the front; 0: none.</summary>
+        public int Joists { get; init; } = 3;
+
+        public PickTowerDeck Deck { get; init; } = PickTowerDeck.Grating;
+
+        /// <summary>Rails of the railing at each end of a floor; 0: none.</summary>
+        public int Rails { get; init; } = 3;
+
+        /// <summary>From what is walked on to the top of the railing.</summary>
+        public double RailHeight { get; init; } = 48;
+
+        /// <summary>The elevation written for a level (1-based); null when it has the one of its beds.</summary>
+        public double? ElevationAt(int level) => Elevations != null && level >= 1 && level <= Elevations.Count ? Elevations[level - 1] : null;
+
+        public bool Equals(PickTowerFloors other) => other != null && IsOn == other.IsOn && BeamPeralte == other.BeamPeralte && EdgeBeamId == other.EdgeBeamId
+            && InnerBeamId == other.InnerBeamId && Joists == other.Joists && Deck == other.Deck && Rails == other.Rails && RailHeight == other.RailHeight
+            && PickTowerLists.Same(Elevations, other.Elevations) && PickTowerLists.Same(Without, other.Without);
+
+        public override int GetHashCode() => HashCode.Combine(IsOn, BeamPeralte, EdgeBeamId, InnerBeamId, Joists, Deck, Rails, RailHeight);
+    }
+
     /// <summary>
     /// I-79 (Lote 7, ADR-0076): a picking tower described front by front, in inches. Its structure is a row of headers and separators from
     /// side A to side B, the same in every front; the headers over the central tunnel, and those of a side over a tunnel across, stand on the
@@ -104,6 +188,9 @@ namespace RackCad.Domain.Systems.PickTower
 
         /// <summary>The type of header of the whole tower: formed or structural. A rack has one (I-72).</summary>
         public FrameConstruction Construction { get; init; } = FrameConstruction.StructuralBolted;
+
+        /// <summary>Lote 11: the post of the catalog every header has; null for the one of its type. A cabecera template with its own post gives it.</summary>
+        public string PostId { get; init; }
 
         /// <summary>The height of the headers that stand on the floor.</summary>
         public double Height { get; init; }
@@ -152,6 +239,9 @@ namespace RackCad.Domain.Systems.PickTower
         /// <summary>«Avanzado»: the depths written by hand. A module that is not here has the calculated one.</summary>
         public IReadOnlyList<PickTowerModuleDepth> ModuleDepths { get; init; } = Array.Empty<PickTowerModuleDepth>();
 
+        /// <summary>Lote 11, «Avanzado»: the headers with a height of their own, line by line. A header that is not here has <see cref="Height"/>.</summary>
+        public IReadOnlyList<PickTowerHeaderHeight> HeaderHeights { get; init; } = Array.Empty<PickTowerHeaderHeight>();
+
         public double PalletFront { get; init; }
 
         /// <summary>The depth one pallet takes along a bed.</summary>
@@ -168,6 +258,9 @@ namespace RackCad.Domain.Systems.PickTower
         public IReadOnlyList<PickTowerFront> Fronts { get; init; } = Array.Empty<PickTowerFront>();
 
         public IReadOnlyList<PickTowerCrossTunnel> CrossTunnels { get; init; } = Array.Empty<PickTowerCrossTunnel>();
+
+        /// <summary>Lote 11: the floors of the aisles; never null.</summary>
+        public PickTowerFloors Floors { get; init; } = PickTowerFloors.Off;
 
         /// <summary>
         /// Lote 9: the safety elements, one selection per family, as those of a Dinámico: its exit is side A and its entrance is side B, and its
@@ -205,6 +298,15 @@ namespace RackCad.Domain.Systems.PickTower
         }
 
         public double WidthOf(PickTowerFront front) => front?.Width ?? FrontWidth;
+
+        /// <summary>Whether an aisle front has a floor to walk on at a level (1-based).</summary>
+        public bool HasFloorAt(int front, int level)
+        {
+            if (!Floors.IsOn || level < 1 || level >= LevelCount || FrontAt(front)?.Use != PickTowerFrontUse.Aisle) return false;
+            foreach (var without in Floors.Without ?? Array.Empty<PickTowerFloorCell>())
+                if (without.Front == front && without.Level == level) return false;
+            return true;
+        }
     }
 
     internal static class PickTowerLists

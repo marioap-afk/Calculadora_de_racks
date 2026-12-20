@@ -265,7 +265,7 @@ namespace RackCad.Tests
         [InlineData(FrameConstruction.Formed)]
         public void TheBomCountsThePiecesTheViewsDraw(FrameConstruction construction)
         {
-            foreach (var rack in new[] { Example() with { Construction = construction }, PickTowerTestKit.Full() with { Construction = construction, Safety = Example().Safety } })
+            foreach (var rack in new[] { Example() with { Construction = construction }, PickTowerTestKit.FullOf(construction) with { Safety = Example().Safety } })
             {
                 var plans = Plans(rack);
                 var bom = PickTowerBom.Build(plans).Components.Where(component => component.Category == SelectiveBomBuilder.Safety)

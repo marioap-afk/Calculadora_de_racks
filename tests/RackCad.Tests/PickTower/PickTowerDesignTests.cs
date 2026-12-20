@@ -33,13 +33,14 @@ namespace RackCad.Tests
         internal static PickTowerBed Floor(int pallets) => new PickTowerBed(PickTowerBedKind.Floor, pallets);
 
         /// <summary>
-        /// Three fronts (one with its own width, an aisle and a blank one), the four kinds of load, a bed that crosses from B, a tunnel across and
-        /// two depths of «Avanzado». It has no errors.
+        /// Three fronts (one with its own width, an aisle and a blank one), the four kinds of load, a bed that crosses from B, a tunnel across,
+        /// two depths and two heights of «Avanzado» and a floor in its aisle. It has no errors.
         /// </summary>
         internal static PickTowerRack Full() => new PickTowerRack
         {
             Name = "Torre Norte",
             Construction = FrameConstruction.Formed,
+            PostId = "POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_GOTA_DE_AGUA",
             Height = 252,
             IsHeightCalculated = true,
             HeadersA = 2,
@@ -53,6 +54,10 @@ namespace RackCad.Tests
             CrossTunnelBeam = 10,
             UpperHeaderDepth = 44,
             ModuleDepths = new[] { new PickTowerModuleDepth(0, 48), new PickTowerModuleDepth(4, 50) },
+            HeaderHeights = new[]
+            {
+                new PickTowerHeaderHeight(new PickTowerHeaderKey(2, PickTowerHeaderZone.A, 1), 300), new PickTowerHeaderHeight(new PickTowerHeaderKey(2, PickTowerHeaderZone.B, 3), 276),
+            },
             PalletFront = 41,
             PalletDepth = 36,
             PalletHeight = 58,
@@ -68,8 +73,25 @@ namespace RackCad.Tests
                 new PickTowerFront(PickTowerFrontUse.Blank, null, new[] { PickTowerCell.Empty, PickTowerCell.Empty, PickTowerCell.Empty }),
             },
             CrossTunnels = new[] { new PickTowerCrossTunnel(PickTowerSide.B, 1, 2) },
+            Floors = new PickTowerFloors
+            {
+                IsOn = true,
+                Elevations = new double?[] { 114 },
+                Without = new[] { new PickTowerFloorCell(2, 2) },
+                BeamPeralte = 5,
+                EdgeBeamId = "LARGUERO_ESCALON_CAL14_3_REMACHES",
+                InnerBeamId = "LARGUERO_ESCALON_CON_ANGULO_3_REMACHES",
+                Joists = 2,
+                Deck = PickTowerDeck.Sheet,
+                Rails = 2,
+                RailHeight = 42,
+            },
             DrawPallets = false,
         };
+
+        /// <summary><see cref="Full"/> with headers of a type, as the page leaves it: with the largueros that go on its post.</summary>
+        internal static PickTowerRack FullOf(FrameConstruction construction) =>
+            PickTowerPosts.WithBeamsThatGo(PickTowerEditing.WithConstruction(Full(), construction), Catalog);
 
         /// <summary><see cref="Full"/> with what a tower has only sometimes (Lotes 8 and 9): a cabecera template of the drawing, a field of a variable and safety elements.</summary>
         internal static PickTowerRack Everything()
@@ -106,12 +128,13 @@ namespace RackCad.Tests
 
             // The lists first, by value; then the rest of the record, every property of it.
             Assert.Equal(expected.ModuleDepths, actual.ModuleDepths);
+            Assert.Equal(expected.HeaderHeights, actual.HeaderHeights);
             Assert.Equal(expected.Levels, actual.Levels);
             Assert.Equal(expected.Fronts, actual.Fronts);
             Assert.Equal(expected.CrossTunnels, actual.CrossTunnels);
             Assert.Equal(expected, actual with
             {
-                ModuleDepths = expected.ModuleDepths, Levels = expected.Levels, Fronts = expected.Fronts, CrossTunnels = expected.CrossTunnels,
+                ModuleDepths = expected.ModuleDepths, HeaderHeights = expected.HeaderHeights, Levels = expected.Levels, Fronts = expected.Fronts, CrossTunnels = expected.CrossTunnels,
                 ValueLinks = expected.ValueLinks, CabeceraTemplate = expected.CabeceraTemplate, Safety = expected.Safety,
             });
         }
@@ -190,7 +213,11 @@ namespace RackCad.Tests
             Assert.Equal(Settable(typeof(PickTowerRack)).Select(name => name == "ValueLinks" ? "PropertyValues" : name == "Safety" ? "SafetySelections" : name).Concat(new[] { "ExtensionData", "SchemaVersion" }).OrderBy(n => n, StringComparer.Ordinal),
                 Settable(typeof(PickTowerDocument)));
             Assert.Equal(Settable(typeof(PickTowerModuleDepth)), Settable(typeof(PickTowerModuleDepthDocument)));
+            Assert.Equal(Settable(typeof(PickTowerHeaderHeight)).Where(name => name != "Header").Concat(Settable(typeof(PickTowerHeaderKey))).OrderBy(name => name, StringComparer.Ordinal),
+                Settable(typeof(PickTowerHeaderHeightDocument)));
             Assert.Equal(Settable(typeof(PickTowerCrossTunnel)), Settable(typeof(PickTowerCrossTunnelDocument)));
+            Assert.Equal(Settable(typeof(PickTowerFloors)), Settable(typeof(PickTowerFloorsDocument)));
+            Assert.Equal(Settable(typeof(PickTowerFloorCell)), Settable(typeof(PickTowerFloorCellDocument)));
             Assert.Equal(Settable(typeof(PickTowerFront)), Settable(typeof(PickTowerFrontDocument)));
             Assert.Equal(Settable(typeof(PickTowerCell)), Settable(typeof(PickTowerCellDocument)));
             Assert.Equal(Settable(typeof(PickTowerBed)), Settable(typeof(PickTowerBedDocument)));
@@ -200,6 +227,8 @@ namespace RackCad.Tests
             var blank = new PickTowerRack();
             foreach (var property in typeof(PickTowerRack).GetProperties().Where(property => property.SetMethod != null))
                 Assert.NotEqual(property.GetValue(blank), property.GetValue(PickTowerTestKit.Everything()));
+            foreach (var property in typeof(PickTowerFloors).GetProperties().Where(property => property.SetMethod != null))
+                Assert.NotEqual(property.GetValue(PickTowerFloors.Off), property.GetValue(Full().Floors));
         }
 
         [Fact]
@@ -210,13 +239,18 @@ namespace RackCad.Tests
 
             static string[] Keys(JsonNode node) => node.AsObject().Select(member => member.Key).ToArray();
             var tower = wrapper["PickTower"]!;
-            Assert.Equal(new[] { "SchemaVersion", "Name", "Construction", "Height", "IsHeightCalculated", "HeadersA", "HeadersB", "HeaderDepth", "SeparatorDepth", "HasTunnel",
-                "TunnelWidth", "TunnelClear", "TunnelBeam", "CrossTunnelBeam", "UpperHeaderDepth", "ModuleDepths", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth", "Levels", "Fronts",
-                "CrossTunnels", "DrawPallets" }, Keys(tower));
+            Assert.Equal(new[] { "SchemaVersion", "Name", "Construction", "PostId", "Height", "IsHeightCalculated", "HeadersA", "HeadersB", "HeaderDepth", "SeparatorDepth", "HasTunnel",
+                "TunnelWidth", "TunnelClear", "TunnelBeam", "CrossTunnelBeam", "UpperHeaderDepth", "ModuleDepths", "HeaderHeights", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth", "Levels", "Fronts",
+                "CrossTunnels", "Floors", "DrawPallets" }, Keys(tower));
             Assert.Equal(new[] { "CabeceraTemplate", "PropertyValues", "SafetySelections" }, Keys(Wrapper(PickTowerDesign.JsonOf(PickTowerTestKit.Everything()))["PickTower"]!).Except(Keys(tower)));
             Assert.Equal("2.0", (string)tower["SchemaVersion"]!);
             Assert.Equal("Formed", (string)tower["Construction"]!);
             Assert.Equal(new[] { "Index", "Depth" }, Keys(tower["ModuleDepths"]![0]!));
+            Assert.Equal(new[] { "Line", "Zone", "Number", "Height" }, Keys(tower["HeaderHeights"]![0]!));
+            Assert.Equal("A", (string)tower["HeaderHeights"]![0]!["Zone"]!);
+            Assert.Equal(new[] { "IsOn", "Elevations", "Without", "BeamPeralte", "EdgeBeamId", "InnerBeamId", "Joists", "Deck", "Rails", "RailHeight" }, Keys(tower["Floors"]!));
+            Assert.Equal(new[] { "Front", "Level" }, Keys(tower["Floors"]!["Without"]![0]!));
+            Assert.Equal("Sheet", (string)tower["Floors"]!["Deck"]!);
             Assert.Equal(new[] { "Side", "From", "To" }, Keys(tower["CrossTunnels"]![0]!));
             Assert.Equal("B", (string)tower["CrossTunnels"]![0]!["Side"]!);
 
@@ -236,6 +270,8 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "Loaded", "Aisle", "Blank" }, Enum.GetNames(typeof(PickTowerFrontUse)));
             Assert.Equal(new[] { "None", "PushBack", "Dynamic", "Floor" }, Enum.GetNames(typeof(PickTowerBedKind)));
             Assert.Equal(new[] { "A", "B" }, Enum.GetNames(typeof(PickTowerSide)));
+            Assert.Equal(new[] { "A", "B", "Tunnel" }, Enum.GetNames(typeof(PickTowerHeaderZone)));
+            Assert.Equal(new[] { "None", "Chipboard", "Sheet", "Grating" }, Enum.GetNames(typeof(PickTowerDeck)));
             Assert.Equal(7, (int)RackSystemKind.PickTower);
             Assert.Equal("PickTower", RackSystemKind.PickTower.ToString());
             Assert.Equal("picktower", RackEmbedDocument.KindPickTower);

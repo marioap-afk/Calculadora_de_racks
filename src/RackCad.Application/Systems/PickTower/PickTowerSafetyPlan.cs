@@ -143,7 +143,7 @@ namespace RackCad.Application.Systems.PickTower
         {
             var pieces = Pieces.Where(piece => piece.Line == line).ToList();
             if (pieces.Count == 0) return Array.Empty<HeaderBlockInstance>();
-            var cut = _plans.Cut(PickTowerLayout.IsLineRaised(_rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(_rack, line, PickTowerSide.B)).Flatten().Instances;
+            var cut = _plans.Cut(line).Flatten().Instances;
             return Drawn(pieces, LateralView, piece =>
             {
                 var face = FaceAt(piece.Side);

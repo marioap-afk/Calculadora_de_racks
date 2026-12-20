@@ -19,6 +19,7 @@ namespace RackCad.UI.VentanaRackCad
     {
         private readonly Action<PickTowerField> _changed;
         private readonly int? _most;
+        private readonly int _least;
         private readonly bool _isOptional;
         private string _text = string.Empty;
         private string _problem = string.Empty;
@@ -28,11 +29,12 @@ namespace RackCad.UI.VentanaRackCad
         private string _note = string.Empty;
         private SelectiveLinkedFieldItem _linked;
 
-        private PickTowerField(string name, int? most, bool isOptional, string tip, Action<PickTowerField> changed)
+        private PickTowerField(string name, int? most, bool isOptional, string tip, Action<PickTowerField> changed, int least = 1)
         {
             Name = name;
             Tip = tip;
             _most = most;
+            _least = least;
             _isOptional = isOptional;
             _changed = changed;
         }
@@ -41,9 +43,9 @@ namespace RackCad.UI.VentanaRackCad
         internal static PickTowerField Length(string name, Action<PickTowerField> changed, string tip = null, bool isOptional = false) =>
             new PickTowerField(name, null, isOptional, tip, changed);
 
-        /// <summary>A whole number from 1 to <paramref name="most"/>.</summary>
-        internal static PickTowerField Count(string name, int most, Action<PickTowerField> changed, string tip = null, bool isOptional = false) =>
-            new PickTowerField(name, most, isOptional, tip, changed);
+        /// <summary>A whole number from <paramref name="least"/> to <paramref name="most"/>.</summary>
+        internal static PickTowerField Count(string name, int most, Action<PickTowerField> changed, string tip = null, bool isOptional = false, int least = 1) =>
+            new PickTowerField(name, most, isOptional, tip, changed, least);
 
         public string Name { get; private set; }
 
@@ -187,9 +189,9 @@ namespace RackCad.UI.VentanaRackCad
             if (_text.Length == 0 && _isOptional) return;
             if (_most.HasValue)
             {
-                if (PickTowerNumbers.TryParseCount(_text, out var count) && count >= 1 && count <= _most.Value) Value = count;
+                if (PickTowerNumbers.TryParseCount(_text, out var count) && count >= _least && count <= _most.Value) Value = count;
                 else if (ProjectVariableUnits.WritesAUnit(_text)) _problem = LinkedPropertyEditSession.NoUnitMessage;
-                else _problem = "escribe un número entero de 1 a " + _most.Value.ToString(CultureInfo.InvariantCulture) + ".";
+                else _problem = "escribe un número entero de " + _least.ToString(CultureInfo.InvariantCulture) + " a " + _most.Value.ToString(CultureInfo.InvariantCulture) + ".";
             }
             else if (PickTowerNumbers.TryParseLength(_text, out var length)) Value = length;
             else if (ProjectVariableUnits.TryNumberWithUnit(_text, out _, out var inches)) (Value, _text) = (inches, PickTowerNumbers.Plain(inches)); // Lote 10: «3[m]», as in a linkable box
@@ -229,14 +231,15 @@ namespace RackCad.UI.VentanaRackCad
         public override string ToString() => Label;
     }
 
-    /// <summary>One level over the floor: its name and its elevation.</summary>
+    /// <summary>One level over the floor: its name, its elevation and the one of the floor its aisles have there (Lote 11).</summary>
     public sealed class PickTowerLevelRow : ObservableObject
     {
         private string _errorText = string.Empty;
 
-        internal PickTowerLevelRow(int level, Action<PickTowerLevelRow> changed)
+        internal PickTowerLevelRow(int level, Action<PickTowerLevelRow> changed, Action<PickTowerLevelRow> floorChanged)
         {
             Elevation = PickTowerField.Length(string.Empty, _ => changed(this));
+            Floor = PickTowerField.Length(string.Empty, _ => floorChanged(this), "Donde se cuelgan sus largueros, en el troquel más cercano. Vacía, a la elevación del nivel.", isOptional: true);
             Number(level);
         }
 
@@ -250,11 +253,14 @@ namespace RackCad.UI.VentanaRackCad
             Level = level;
             Name = PickTowerRules.LevelName(level);
             Elevation.Rename("Elevación del " + Name.ToLowerInvariant());
+            Floor.Rename("Piso del " + Name.ToLowerInvariant());
             OnPropertyChanged(nameof(Level));
             OnPropertyChanged(nameof(Name));
         }
 
         public PickTowerField Elevation { get; }
+
+        public PickTowerField Floor { get; }
 
         /// <summary>What the rules say is wrong in this level.</summary>
         public string ErrorText

@@ -15,7 +15,7 @@ namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
     /// I-79 (Lote 8, ADR-0079): what the project variables and the templates of the drawing give the tower of the page. Every number of the page but
-    /// the ones of «Avanzado» and of the tunnels across takes a variable or a formula, as in the other editors (<see cref="DraftLinkFields"/>): in its
+    /// the depths of «Avanzado» and the ones of the tunnels across takes a variable or a formula, as in the other editors (<see cref="DraftLinkFields"/>): in its
     /// own box; the type of the headers has «Variable…» in its list, and the yes/no, their button. Since Lote 10 the safety takes them too. «Plantilla
     /// de cabecera» offers the templates of the drawing (I-76), one for every header of the tower.
     /// </summary>
@@ -98,6 +98,7 @@ namespace RackCad.UI.VentanaRackCad
             if (_variables != null) _links.SetOptions(LinkedPropertyOptions.ForPickTower(_variables, out _));
             OnPropertyChanged(nameof(DrawPalletsLink));
             OnPropertyChanged(nameof(HasTunnelLink));
+            OnPropertyChanged(nameof(HasFloorsLink));
             OnPropertyChanged(nameof(GuideLink));
         }
 
@@ -114,6 +115,9 @@ namespace RackCad.UI.VentanaRackCad
                 _links.LinkBeside("kDrawPallets", SelectiveEditorViewModel.YesNoLinkLabel, PickTowerLinkedProperties.DrawPallets), nameof(DrawPalletsLink));
             _links.PlaceBeside(PickTowerLinkedProperties.HasTunnel,
                 _links.LinkBeside("kHasTunnel", SelectiveEditorViewModel.YesNoLinkLabel, PickTowerLinkedProperties.HasTunnel), nameof(HasTunnelLink));
+            _links.PlaceBeside(PickTowerLinkedProperties.HasFloors,
+                _links.LinkBeside("kHasFloors", SelectiveEditorViewModel.YesNoLinkLabel, PickTowerLinkedProperties.HasFloors), nameof(HasFloorsLink));
+            OnPropertyChanged(nameof(CanWriteHasFloors));
             OnPropertyChanged(nameof(CanWriteDrawPallets));
             OnPropertyChanged(nameof(CanWriteHasTunnel));
             ShowHeaderChoices();
@@ -176,7 +180,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the type of the headers and their template
 
-        /// <summary>«Tipo de cabecera» and «Plantilla de cabecera», the same lists as in the Dinámico and the Push Back.</summary>
+        /// <summary>«Tipo de cabecera», «Poste» (Lote 11) and «Plantilla de cabecera», the same lists as in the Dinámico and the Push Back.</summary>
         public IReadOnlyList<SelectiveChoiceItem> HeaderChoices => _headerChoices;
 
         private void ShowHeaderChoices()
@@ -185,10 +189,12 @@ namespace RackCad.UI.VentanaRackCad
             var given = template == null ? null : "Lo da la plantilla «" + template.Name + "».";
             var next = new[]
             {
-                _links.WithVariable(SystemCabeceraChoices.Default(Draft.Construction, type => Choose(() => Edit(rack => rack with { Construction = type })),
+                _links.WithVariable(SystemCabeceraChoices.Default(Draft.Construction, type => Choose(() => WithBeamsThatGo(() => Edit(rack => PickTowerEditing.WithConstruction(rack, type)))),
                         template != null, given ?? string.Empty), "kHeaderType", PickTowerLinkedProperties.HeaderType,
                     locked: _editor.IsLinked(PickTowerLinkedProperties.HeaderType) ? null : given),
-                SystemCabeceraChoices.Template(_drawingTemplates, template, chosen => Choose(() => Keeping(() => _editor.ChooseTemplate(chosen, PreviewCatalog))), readOnly: false),
+                PostChoice(),
+                SystemCabeceraChoices.Template(_drawingTemplates, template,
+                    chosen => Choose(() => WithBeamsThatGo(() => Keeping(() => _editor.ChooseTemplate(chosen, PreviewCatalog)))), readOnly: false),
             };
             if (SelectiveChoiceItem.RefreshList(ref _headerChoices, next)) OnPropertyChanged(nameof(HeaderChoices));
         }

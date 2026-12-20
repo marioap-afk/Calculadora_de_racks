@@ -38,6 +38,10 @@ namespace RackCad.Application.Persistence
 
         public FrameConstruction? Construction { get; set; }
 
+        /// <summary>Lote 11: the post of the catalog its headers have; written only when it is not the one of their type.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string PostId { get; set; }
+
         public double? Height { get; set; }
 
         /// <summary>
@@ -71,6 +75,10 @@ namespace RackCad.Application.Persistence
         /// <summary>The depths written in «Avanzado»; empty when there is none.</summary>
         public List<PickTowerModuleDepthDocument> ModuleDepths { get; set; }
 
+        /// <summary>Lote 11: the headers with a height of their own; written only when there is one.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<PickTowerHeaderHeightDocument> HeaderHeights { get; set; }
+
         public double? PalletFront { get; set; }
 
         public double? PalletDepth { get; set; }
@@ -84,6 +92,10 @@ namespace RackCad.Application.Persistence
         public List<PickTowerFrontDocument> Fronts { get; set; }
 
         public List<PickTowerCrossTunnelDocument> CrossTunnels { get; set; }
+
+        /// <summary>Lote 11: the floors of the aisles; written only when something of them was. A tower saved before has none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PickTowerFloorsDocument Floors { get; set; }
 
         public bool? DrawPallets { get; set; }
 
@@ -121,6 +133,7 @@ namespace RackCad.Application.Persistence
                 ExtensionData = source?.ExtensionData,
                 Name = rack.Name,
                 Construction = rack.Construction,
+                PostId = rack.PostId,
                 Height = rack.Height,
                 IsHeightCalculated = rack.IsHeightCalculated ? true : null,
                 HeadersA = rack.HeadersA,
@@ -135,6 +148,9 @@ namespace RackCad.Application.Persistence
                 UpperHeaderDepth = rack.UpperHeaderDepth,
                 ModuleDepths = (rack.ModuleDepths ?? Array.Empty<PickTowerModuleDepth>())
                     .Select(depth => new PickTowerModuleDepthDocument { Index = depth.Index, Depth = depth.Depth }).ToList(),
+                HeaderHeights = rack.HeaderHeights?.Count > 0
+                    ? rack.HeaderHeights.Select(own => new PickTowerHeaderHeightDocument { Line = own.Header.Line, Zone = own.Header.Zone, Number = own.Header.Number, Height = own.Height }).ToList()
+                    : null,
                 PalletFront = rack.PalletFront,
                 PalletDepth = rack.PalletDepth,
                 PalletHeight = rack.PalletHeight,
@@ -143,6 +159,7 @@ namespace RackCad.Application.Persistence
                 Fronts = (rack.Fronts ?? Array.Empty<PickTowerFront>()).Select(front => PickTowerFrontDocument.FromDomain(front, rack.LevelCount)).ToList(),
                 CrossTunnels = (rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>())
                     .Select(tunnel => new PickTowerCrossTunnelDocument { Side = tunnel.Side, From = tunnel.From, To = tunnel.To }).ToList(),
+                Floors = PickTowerFloorsDocument.FromDomain(rack.Floors),
                 DrawPallets = rack.DrawPallets,
                 CabeceraTemplate = DrawingCabeceraTemplateDocument.From(rack.CabeceraTemplate),
                 PropertyValues = ValueLinksJson.ToDocument(rack.ValueLinks),
@@ -161,6 +178,7 @@ namespace RackCad.Application.Persistence
             {
                 Name = Name ?? string.Empty,
                 Construction = Known(Construction, nameof(Construction)),
+                PostId = PostId,
                 Height = Height ?? throw Missing(nameof(Height)),
                 IsHeightCalculated = IsHeightCalculated ?? false,
                 HeadersA = HeadersA ?? throw Missing(nameof(HeadersA)),
@@ -175,6 +193,9 @@ namespace RackCad.Application.Persistence
                 UpperHeaderDepth = UpperHeaderDepth ?? throw Missing(nameof(UpperHeaderDepth)),
                 ModuleDepths = Each(ModuleDepths ?? throw Missing(nameof(ModuleDepths)), nameof(ModuleDepths), (depth, where) => new PickTowerModuleDepth(
                     depth.Index ?? throw Missing(where + nameof(depth.Index)), depth.Depth ?? throw Missing(where + nameof(depth.Depth)))),
+                HeaderHeights = Each(HeaderHeights, nameof(HeaderHeights), (own, where) => new PickTowerHeaderHeight(
+                    new PickTowerHeaderKey(own.Line ?? throw Missing(where + nameof(own.Line)), Known(own.Zone, where + nameof(own.Zone)),
+                        own.Number ?? throw Missing(where + nameof(own.Number))), own.Height ?? throw Missing(where + nameof(own.Height)))),
                 PalletFront = PalletFront ?? throw Missing(nameof(PalletFront)),
                 PalletDepth = PalletDepth ?? throw Missing(nameof(PalletDepth)),
                 PalletHeight = PalletHeight ?? throw Missing(nameof(PalletHeight)),
@@ -184,6 +205,7 @@ namespace RackCad.Application.Persistence
                 CrossTunnels = Each(CrossTunnels ?? throw Missing(nameof(CrossTunnels)), nameof(CrossTunnels), (tunnel, where) => new PickTowerCrossTunnel(
                     Known(tunnel.Side, where + nameof(tunnel.Side)), tunnel.From ?? throw Missing(where + nameof(tunnel.From)),
                     tunnel.To ?? throw Missing(where + nameof(tunnel.To)))),
+                Floors = Floors?.ToDomain() ?? PickTowerFloors.Off,
                 DrawPallets = DrawPallets ?? true,
                 CabeceraTemplate = CabeceraTemplate?.ToDomain(admitsStructural: true),
                 ValueLinks = LinksOf(PropertyValues),
@@ -255,6 +277,20 @@ namespace RackCad.Application.Persistence
         public double? Depth { get; set; }
     }
 
+    /// <summary>I-79 (Lote 11): a header with a height of its own. Its names on disk, and the ones of its zone, are FROZEN.</summary>
+    public sealed class PickTowerHeaderHeightDocument
+    {
+        /// <summary>The line of posts, 0 before front 1.</summary>
+        public int? Line { get; set; }
+
+        public PickTowerHeaderZone? Zone { get; set; }
+
+        /// <summary>Its number from there, 1 for the first one.</summary>
+        public int? Number { get; set; }
+
+        public double? Height { get; set; }
+    }
+
     /// <summary>I-79 (Lote 7): a tunnel across. Its names on disk, and the ones of its side, are FROZEN.</summary>
     public sealed class PickTowerCrossTunnelDocument
     {
@@ -263,6 +299,77 @@ namespace RackCad.Application.Persistence
         public int? From { get; set; }
 
         public int? To { get; set; }
+    }
+
+    /// <summary>I-79 (Lote 11): the floors of the aisles. Its names on disk, and the ones of its cover, are FROZEN.</summary>
+    public sealed class PickTowerFloorsDocument
+    {
+        public bool? IsOn { get; set; }
+
+        /// <summary>The elevation written for each level, the first one first; null where it has none of its own.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<double?> Elevations { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<PickTowerFloorCellDocument> Without { get; set; }
+
+        public double? BeamPeralte { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string EdgeBeamId { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string InnerBeamId { get; set; }
+
+        public int? Joists { get; set; }
+
+        public PickTowerDeck? Deck { get; set; }
+
+        public int? Rails { get; set; }
+
+        public double? RailHeight { get; set; }
+
+        internal static PickTowerFloorsDocument FromDomain(PickTowerFloors floors) => floors == null || floors.Equals(PickTowerFloors.Off) ? null : new PickTowerFloorsDocument
+        {
+            IsOn = floors.IsOn,
+            Elevations = floors.Elevations?.Count > 0 ? floors.Elevations.ToList() : null,
+            Without = floors.Without?.Count > 0 ? floors.Without.Select(cell => new PickTowerFloorCellDocument { Front = cell.Front, Level = cell.Level }).ToList() : null,
+            BeamPeralte = floors.BeamPeralte,
+            EdgeBeamId = floors.EdgeBeamId,
+            InnerBeamId = floors.InnerBeamId,
+            Joists = floors.Joists,
+            Deck = floors.Deck,
+            Rails = floors.Rails,
+            RailHeight = floors.RailHeight,
+        };
+
+        internal PickTowerFloors ToDomain()
+        {
+            static InvalidOperationException Missing(string name) => PickTowerDocument.Missing(nameof(PickTowerDocument.Floors) + "." + name);
+            return new PickTowerFloors
+            {
+                IsOn = IsOn ?? throw Missing(nameof(IsOn)),
+                Elevations = Elevations?.ToArray() ?? Array.Empty<double?>(),
+                Without = PickTowerDocument.Each(Without, nameof(PickTowerDocument.Floors) + "." + nameof(Without), (cell, where) => new PickTowerFloorCell(
+                    cell.Front ?? throw PickTowerDocument.Missing(where + nameof(cell.Front)), cell.Level ?? throw PickTowerDocument.Missing(where + nameof(cell.Level)))),
+                BeamPeralte = BeamPeralte ?? throw Missing(nameof(BeamPeralte)),
+                EdgeBeamId = EdgeBeamId,
+                InnerBeamId = InnerBeamId,
+                Joists = Joists ?? throw Missing(nameof(Joists)),
+                Deck = PickTowerDocument.Known(Deck, nameof(PickTowerDocument.Floors) + "." + nameof(Deck)),
+                Rails = Rails ?? throw Missing(nameof(Rails)),
+                RailHeight = RailHeight ?? throw Missing(nameof(RailHeight)),
+            };
+        }
+    }
+
+    /// <summary>I-79 (Lote 11): a level of an aisle with no floor. Its names on disk are FROZEN.</summary>
+    public sealed class PickTowerFloorCellDocument
+    {
+        public int? Front { get; set; }
+
+        /// <summary>1 for the first level over the floor.</summary>
+        public int? Level { get; set; }
     }
 
     /// <summary>I-79 (Lote 7): a front of the tower. Its names on disk, and the ones of its use, are FROZEN.</summary>

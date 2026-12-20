@@ -8,7 +8,7 @@ namespace RackCad.Application.Systems.PickTower
 {
     /// <summary>
     /// I-79 (Lote 7): the tower the page starts with, the one of the sample the Owner approved: 34 fronts, a central tunnel, two tunnels across
-    /// on side B, two aisles, two levels of Push Back from each face and one that crosses the tower.
+    /// on side B, two aisles with their floors (Lote 11), two levels of Push Back from each face and one that crosses the tower.
     /// </summary>
     public static class PickTowerExample
     {
@@ -58,6 +58,7 @@ namespace RackCad.Application.Systems.PickTower
                 Levels = new double[] { 109, 189, 269 },
                 Fronts = fronts,
                 CrossTunnels = new[] { new PickTowerCrossTunnel(PickTowerSide.B, 9, 13), new PickTowerCrossTunnel(PickTowerSide.B, 23, 27) },
+                Floors = new PickTowerFloors { IsOn = true },
             };
         }
     }

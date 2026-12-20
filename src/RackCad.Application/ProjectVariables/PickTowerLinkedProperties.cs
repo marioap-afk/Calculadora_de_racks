@@ -17,12 +17,12 @@ namespace RackCad.Application.ProjectVariables
         private readonly Func<PickTowerRack, SelectivePlace, bool> _has;
         private readonly double? _automatic;
         private readonly int? _most;
-        private readonly Func<PickTowerRack, string> _misfit;
+        private readonly Func<PickTowerRack, Func<RackCatalog>, string> _misfit;
 
         internal PickTowerLinkedProperty(
             PropertyId property, VariableType type, LinkedPropertyDomain domain, SelectivePlaceKind? kind, int putOrder, SelectiveLinkedText text,
             Func<PickTowerRack, SelectivePlace, double> read, Func<PickTowerRack, SelectivePlace, double, PickTowerRack> put,
-            Func<PickTowerRack, SelectivePlace, bool> has = null, double? automatic = null, int? most = null, Func<PickTowerRack, string> misfit = null)
+            Func<PickTowerRack, SelectivePlace, bool> has = null, double? automatic = null, int? most = null, Func<PickTowerRack, Func<RackCatalog>, string> misfit = null)
             : base(property, type, domain, text)
         {
             ElementKind = kind;
@@ -106,7 +106,7 @@ namespace RackCad.Application.ProjectVariables
                 : _most is { } most && value > most ? "como máximo " + most.ToString(CultureInfo.InvariantCulture) + "."
                 : VariableType == VariableType.ChoiceHeaderType && HeaderTypes.Of(value) == null ? "elige una opción de la lista «" + VariableTypes.ListName(VariableType) + "»." : null;
 
-        internal override string Misfit(LinkedDraftEditor draft) => _misfit?.Invoke(((PickTowerDraftEditor)draft).Rack);
+        internal override string Misfit(LinkedDraftEditor draft) => _misfit?.Invoke(((PickTowerDraftEditor)draft).Rack, () => ((PickTowerDraftEditor)draft).Catalog);
 
         internal override bool Judges => _misfit != null;
 
@@ -116,7 +116,8 @@ namespace RackCad.Application.ProjectVariables
 
     /// <summary>
     /// The catalogue of the linkable properties of a picking tower (I-79 Lote 8, ADR-0079, after ADR-0064): every number of its page, the type of
-    /// its headers, its central tunnel, its pallets in the drawing and, since Lote 10, its safety. Not the depths of «Avanzado», as in the Dinámico and the Push Back, nor the
+    /// its headers, its central tunnel, its pallets in the drawing, since Lote 10 its safety and, since Lote 11, the height of each header and the floors of its
+    /// aisles, but not their largueros. Not the depths of «Avanzado», as in the Dinámico and the Push Back, nor the
     /// fronts of a tunnel across, which may leave from the middle, nor what a cell or a front is.
     /// </summary>
     public static class PickTowerLinkedProperties
@@ -152,6 +153,22 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The pallets of a bed that crosses the tower; its place is <see cref="SelectivePlace.TowerBed"/>.</summary>
         public static readonly PropertyId ThroughPallets = PropertyId.Parse("picktower.through.pallets");
 
+        /// <summary>The height of a header of a line of posts (Lote 11); its place is <see cref="SelectivePlace.TowerHeader"/>.</summary>
+        public static readonly PropertyId OwnHeight = PropertyId.Parse("picktower.header.height");
+
+        /// <summary>The post of the headers of a formed tower (Lote 11), as in the other systems.</summary>
+        public static readonly PropertyId Post = PropertyId.Parse("picktower.post");
+
+        // The floors of the aisles (Lote 11).
+        public static readonly PropertyId HasFloors = PropertyId.Parse("picktower.floors.has");
+        public static readonly PropertyId FloorPeralte = PropertyId.Parse("picktower.floors.peralte");
+        public static readonly PropertyId FloorJoists = PropertyId.Parse("picktower.floors.joists");
+        public static readonly PropertyId FloorRails = PropertyId.Parse("picktower.floors.rails");
+        public static readonly PropertyId FloorRailHeight = PropertyId.Parse("picktower.floors.railHeight");
+
+        /// <summary>Where the largueros of the floor of a level are hung; its place is <see cref="SelectivePlace.TowerLevel"/>.</summary>
+        public static readonly PropertyId FloorElevation = PropertyId.Parse("picktower.level.floor");
+
         /// <summary>The number of an empty field: the height the levels ask for, the width of the tower.</summary>
         internal const double Empty = 0.0;
 
@@ -171,8 +188,8 @@ namespace RackCad.Application.ProjectVariables
             Length(PalletHeight, rack => rack.PalletHeight, (rack, value) => rack with { PalletHeight = value }, "Alto de tarima", "alto de tarima", false, 4),
             YesNo(DrawPallets, rack => rack.DrawPallets, (rack, value) => rack with { DrawPallets = value }, "Mostrar tarimas", "mostrar las tarimas", 5),
             new PickTowerLinkedProperty(HeaderType, VariableType.ChoiceHeaderType, LinkedPropertyDomain.Choice, null, Shape, Noun("Tipo de cabecera", "tipo de cabecera", false, 6),
-                (rack, _) => HeaderTypes.Of(rack.Construction), (rack, _, value) => rack with { Construction = HeaderTypes.Of(value) ?? rack.Construction },
-                misfit: rack => HeaderTypes.Misfit(rack.CabeceraTemplate, rack.Construction)),
+                (rack, _) => HeaderTypes.Of(rack.Construction), (rack, _, value) => PickTowerEditing.WithConstruction(rack, HeaderTypes.Of(value) ?? rack.Construction),
+                misfit: (rack, _) => HeaderTypes.Misfit(rack.CabeceraTemplate, rack.Construction)),
             Whole(HeadersA, PickTowerRules.MaxHeaders, rack => rack.HeadersA, (rack, count) => PickTowerEditing.WithStructure(rack, old => old with { HeadersA = count }),
                 "Cabeceras del lado A", "número de cabeceras del lado A", 7),
             Whole(HeadersB, PickTowerRules.MaxHeaders, rack => rack.HeadersB, (rack, count) => PickTowerEditing.WithStructure(rack, old => old with { HeadersB = count }),
@@ -181,7 +198,7 @@ namespace RackCad.Application.ProjectVariables
             Length(SeparatorDepth, rack => rack.SeparatorDepth, PickTowerEditing.WithLinkedSeparatorDepth, "Separador", "separador", false, 10, Depth),
             new PickTowerLinkedProperty(Height, VariableType.Length, LinkedPropertyDomain.Positive, null, Measure, Noun("Altura de las cabeceras", "altura de las cabeceras", true, 11),
                 (rack, _) => rack.IsHeightCalculated ? Empty : rack.Height, (rack, _, value) => PickTowerHeights.With(rack, value == Empty ? null : value), automatic: Empty,
-                misfit: rack => rack.IsHeightCalculated ? null : PickTowerHeights.TemplateText(rack)),
+                misfit: (rack, _) => rack.IsHeightCalculated ? null : PickTowerHeights.TemplateText(rack)),
             YesNo(HasTunnel, rack => rack.HasTunnel, PickTowerEditing.WithTunnel, "Túnel central", "llevar túnel central", 12, Shape),
             Length(TunnelWidth, PickTowerEditing.TunnelWidthOf, PickTowerEditing.WithLinkedTunnelWidth, "Ancho del túnel", "ancho del túnel", false, 13),
             Length(TunnelClear, rack => rack.TunnelClear, (rack, value) => rack with { TunnelClear = value }, "Alto libre del túnel", "alto libre del túnel", false, 14),
@@ -204,7 +221,25 @@ namespace RackCad.Application.ProjectVariables
                 Noun("Tarimas de la cama corrida", "número de tarimas de la cama corrida", false, 21), (rack, at) => PickTowerEditing.PalletsOf(rack, KeyOf(at)),
                 (rack, at, value) => PickTowerEditing.WithPallets(rack, new[] { KeyOf(at) }, (int)Math.Round(value)),
                 (rack, at) => PickTowerEditing.LoadOf(rack, KeyOf(at)) == PickTowerLoad.Through, most: PickTowerRules.MaxPallets),
-        }.Concat(PickTowerSafetyProperties.Rows(FirstOrder + 22)).ToList();
+            new PickTowerLinkedProperty(OwnHeight, VariableType.Length, LinkedPropertyDomain.Positive, SelectivePlaceKind.TowerHeader, Measure,
+                Noun("Altura de la cabecera", "altura de la cabecera", true, 22),
+                (rack, at) => rack.HeaderHeights.LastOrDefault(own => own.Header == HeaderOf(at))?.Height ?? Empty,
+                (rack, at, value) => PickTowerEditing.WithHeaderHeight(rack, new[] { HeaderOf(at) }, value == Empty ? null : value),
+                (rack, at) => PickTowerLayout.LineExists(rack, at.A) && PickTowerLayout.Of(rack).HeaderOf(HeaderOf(at)) != null, automatic: Empty),
+            YesNo(HasFloors, rack => rack.Floors.IsOn, (rack, value) => PickTowerEditing.WithFloors(rack, floors => floors with { IsOn = value }), "Piso en los pasillos",
+                "llevar piso en los pasillos", 23),
+            new PickTowerLinkedProperty(FloorElevation, VariableType.Length, LinkedPropertyDomain.Positive, SelectivePlaceKind.TowerLevel, Measure,
+                Noun("Elevación del piso del pasillo", "elevación del piso del pasillo", true, 24), (rack, at) => rack.Floors.ElevationAt(at.A + 1) ?? Empty,
+                (rack, at, value) => PickTowerEditing.WithFloorElevation(rack, at.A + 1, value == Empty ? null : value), (rack, at) => at.A < rack.Levels.Count, automatic: Empty),
+            Length(FloorPeralte, rack => rack.Floors.BeamPeralte, (rack, value) => PickTowerEditing.WithFloors(rack, floors => floors with { BeamPeralte = value }),
+                "Peralte del larguero del piso", "peralte del larguero del piso", false, 25),
+            FloorPieces(FloorJoists, rack => rack.Floors.Joists, (floors, count) => floors with { Joists = count }, "Cargadores por frente", "número de cargadores por frente", 26),
+            FloorPieces(FloorRails, rack => rack.Floors.Rails, (floors, count) => floors with { Rails = count }, "Travesaños del barandal", "número de travesaños del barandal", 27),
+            Length(FloorRailHeight, rack => rack.Floors.RailHeight, (rack, value) => PickTowerEditing.WithFloors(rack, floors => floors with { RailHeight = value }),
+                "Altura del barandal", "altura del barandal", true, 28),
+            new PickTowerLinkedProperty(Post, VariableType.ChoicePost, LinkedPropertyDomain.Choice, null, Measure, Noun("Poste", "poste", false, 29),
+                (rack, _) => ChoiceCodes.OfOrNull(rack.PostId) ?? 0.0, (rack, _, value) => PickTowerEditing.WithPost(rack, ChoiceCodes.TextOf(value) ?? rack.PostId), misfit: PostMisfit),
+        }.Concat(PickTowerSafetyProperties.Rows(FirstOrder + 30)).ToList();
 
         private static readonly IReadOnlyDictionary<PropertyId, PickTowerLinkedProperty> ById = Rows.ToDictionary(row => row.PropertyId);
 
@@ -218,6 +253,11 @@ namespace RackCad.Application.ProjectVariables
             => PickTowerEditing.LoadOf(rack, key) == PickTowerLoad.Through
                 ? (ThroughPallets, SelectivePlace.TowerBed(key.Front, key.Level))
                 : (Pallets, SelectivePlace.TowerCell(key.Front, key.Level, (int)key.Side));
+
+        /// <summary>The place of a header of a line of posts (Lote 11).</summary>
+        public static SelectivePlace PlaceOf(PickTowerHeaderKey header) => SelectivePlace.TowerHeader(header.Line, (int)header.Zone, header.Number - 1);
+
+        private static PickTowerHeaderKey HeaderOf(SelectivePlace at) => new PickTowerHeaderKey(at.A, (PickTowerHeaderZone)at.B, at.C + 1);
 
         /// <summary>The row of a property with no place.</summary>
         internal static bool TryGetRow(PropertyId property, out PickTowerLinkedProperty row)
@@ -263,6 +303,22 @@ namespace RackCad.Application.ProjectVariables
             PropertyId property, int most, Func<PickTowerRack, int> read, Func<PickTowerRack, int, PickTowerRack> put, string title, string noun, int order)
             => new PickTowerLinkedProperty(property, VariableType.Number, LinkedPropertyDomain.WholeAtLeast1, null, Shape, Noun(title, noun, false, order),
                 (rack, _) => read(rack), (rack, _, value) => put(rack, (int)Math.Round(value)), most: most);
+
+        // The post goes with the type of the headers and with their template, as in the Dinámico. With no catalog to tell it is not judged.
+        private static string PostMisfit(PickTowerRack rack, Func<RackCatalog> catalog)
+        {
+            if (catalog() is { } products && SelectiveChoiceOffers.Refusal(VariableType.ChoicePost, products, rack.Construction, ChoiceCodes.OfOrNull(rack.PostId)) is { } refused) return refused + ".";
+            var template = rack.CabeceraTemplate;
+            return RackCabeceraTemplateChoice.GivesPost(template) && !ChoiceCodes.Same(RackCabeceraTemplateChoice.PostOf(template, null), rack.PostId)
+                ? "lo da la plantilla de cabecera «" + template.Name + "». Desvincula el poste, o elige «Calculadas» en «Plantilla de cabecera»."
+                : null;
+        }
+
+        // How many pieces of one kind the floor of an aisle has; it may have none.
+        private static PickTowerLinkedProperty FloorPieces(
+            PropertyId property, Func<PickTowerRack, int> read, Func<PickTowerFloors, int, PickTowerFloors> put, string title, string noun, int order)
+            => new PickTowerLinkedProperty(property, VariableType.Number, LinkedPropertyDomain.WholeAtLeast0, null, Measure, Noun(title, noun, false, order),
+                (rack, _) => read(rack), (rack, _, value) => PickTowerEditing.WithFloors(rack, floors => put(floors, (int)Math.Round(value))), most: PickTowerRules.MaxFloorPieces);
 
         private static PickTowerLinkedProperty YesNo(
             PropertyId property, Func<PickTowerRack, bool> read, Func<PickTowerRack, bool, PickTowerRack> put, string title, string action, int order, int putOrder = Measure)

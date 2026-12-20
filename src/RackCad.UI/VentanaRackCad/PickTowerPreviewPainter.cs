@@ -126,7 +126,10 @@ namespace RackCad.UI.VentanaRackCad
                 }
             }
 
-            foreach (var line in view.Lines) Line(In(primary, 0.8), line.X1, line.Y1, line.X2, line.Y2);
+            // The cover and the joists of the floor of an aisle have no block (Lote 11): the color of the beds and a softer one.
+            foreach (var line in view.Lines)
+                Line(line.Kind == PickTowerLineKind.Deck ? In(token("ShellStatusInfoBrush"), 1.0) : line.Kind == PickTowerLineKind.Joist ? In(token("ShellTextSecondaryBrush"), 0.8)
+                    : In(primary, 0.8), line.X1, line.Y1, line.X2, line.Y2);
 
             var texts = new List<(string Text, double X, double Y, double Height, Brush Brush)>();
             foreach (var instance in view.Plan.LooseInstances)

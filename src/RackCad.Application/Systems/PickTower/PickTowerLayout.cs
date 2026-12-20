@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Domain.Systems.Dynamic;
@@ -28,6 +29,26 @@ namespace RackCad.Application.Systems.PickTower
     {
         public double End => Start + Depth;
     }
+
+    /// <summary>From where to where a header, a separator or a post goes in a line of posts, from the floor.</summary>
+    public readonly record struct PickTowerSpan(double Base, double Top)
+    {
+        public double Height => Top - Base;
+
+        /// <summary>It stands on a tunnel beam.</summary>
+        public bool IsRaised => Base > 0;
+
+        public bool Has(double elevation) => elevation >= Base - 1e-6 && elevation <= Top + 1e-6;
+    }
+
+    /// <summary>One post of a line: where it is, the module it belongs to (a loose one, to the separator after it) and how it stands.</summary>
+    public readonly record struct PickTowerPost(double Position, PickTowerModule Module, PickTowerSpan Span, bool IsLoose, bool IsRight);
+
+    /// <summary>
+    /// I-79 (Lote 11): one line of posts as it stands: from where to where each module goes, in the order of <see cref="PickTowerLayout.Modules"/>. Two
+    /// lines with the same <see cref="Key"/> are the same.
+    /// </summary>
+    public sealed record PickTowerPostLine(int Line, IReadOnlyList<PickTowerSpan> Spans, double Top, string Key);
 
     /// <summary>What a bed of the tower takes: how many modules from its face, its length, what its pallets need, the room there is and whether they fit.</summary>
     public readonly record struct PickTowerReach(int Modules, double Length, double Needed, double Room, bool Fits);
@@ -111,6 +132,8 @@ namespace RackCad.Application.Systems.PickTower
         private const double BeamTolerance = 1;
 
         private readonly PickTowerRack _rack;
+        private readonly Dictionary<int, PickTowerPostLine> _lines = new Dictionary<int, PickTowerPostLine>();
+        private readonly Dictionary<PickTowerHeaderKey, double> _heights = new Dictionary<PickTowerHeaderKey, double>();
         private (PickTowerStand Central, PickTowerStand Across)? _stands;
 
         private PickTowerLayout(PickTowerRack rack, IReadOnlyList<PickTowerModule> modules)
@@ -119,6 +142,8 @@ namespace RackCad.Application.Systems.PickTower
             Modules = modules;
             TotalDepth = modules.Count == 0 ? 0 : modules[modules.Count - 1].End;
             TunnelWidth = modules.Where(m => m.Zone == PickTowerZone.Tunnel).Sum(m => m.Depth);
+            foreach (var own in rack.HeaderHeights ?? Array.Empty<PickTowerHeaderHeight>())
+                if (own != null) _heights[own.Header] = own.Height;
         }
 
         public IReadOnlyList<PickTowerModule> Modules { get; }
@@ -210,8 +235,9 @@ namespace RackCad.Application.Systems.PickTower
                 for (var level = 1; level < _rack.LevelCount; level++)
                     if (!IsUnderTunnel(level))
                         foreach (var load in PickTowerStretch.At(_rack, this, front, level))
-                            foreach (var (post, zone) in Posts())
+                            foreach (var (post, module) in Posts())
                             {
+                                var zone = module.Zone;
                                 if (!IsRaised(zone, raisedA, raisedB) || post < load.From - ReachTolerance || post > load.To + ReachTolerance) continue;
                                 var isEnd = Math.Min(Math.Abs(post - load.From), Math.Abs(post - load.To)) <= ReachTolerance;
                                 var beam = load.ElevationAt(post) - (isEnd ? UnderEnd : UnderMiddle);
@@ -227,17 +253,75 @@ namespace RackCad.Application.Systems.PickTower
                 : new PickTowerStand(top, top - beam, null, 0);
         }
 
-        // Every post of a line, at the ends of the modules, with the zone of its header; between two separators it is a loose one.
-        private IEnumerable<(double Position, PickTowerZone Zone)> Posts()
+        // Every post of a line, at the ends of the modules, with the module it belongs to; between two separators it is a loose one.
+        private IEnumerable<(double Position, PickTowerModule Module)> Posts()
         {
             for (var i = 0; i <= Modules.Count; i++)
             {
                 var before = i > 0 ? Modules[i - 1] : null;
                 var after = i < Modules.Count ? Modules[i] : null;
                 var module = after == null || before?.IsHeader == true ? before : after;
-                if (module != null) yield return (after?.Start ?? TotalDepth, module.Zone);
+                if (module != null) yield return (after?.Start ?? TotalDepth, module);
             }
         }
+
+        // ------------------------------------------------------------------ how high each header goes (Lote 11)
+
+        /// <summary>Which header of a line a module is; null for a separator.</summary>
+        public PickTowerHeaderKey? KeyOf(int line, PickTowerModule module)
+        {
+            if (module?.IsHeader != true) return null;
+            var zone = module.Zone switch { PickTowerZone.SideB => PickTowerHeaderZone.B, PickTowerZone.Tunnel => PickTowerHeaderZone.Tunnel, _ => PickTowerHeaderZone.A };
+            var number = Modules.Count(one => one.IsHeader && one.Zone == module.Zone
+                && (zone == PickTowerHeaderZone.B ? one.Index >= module.Index : one.Index <= module.Index));
+            return new PickTowerHeaderKey(line, zone, number);
+        }
+
+        /// <summary>The module a header is; null when the tower has no such header, or no such line.</summary>
+        public PickTowerModule HeaderOf(PickTowerHeaderKey key) =>
+            key.Line < 0 || key.Line > (_rack.Fronts?.Count ?? 0) ? null : Modules.FirstOrDefault(module => module.IsHeader && KeyOf(key.Line, module) == key);
+
+        /// <summary>The height written for a header of a line; null when it has the one of the tower.</summary>
+        public double? OwnHeight(int line, PickTowerModule module) =>
+            _heights.Count > 0 && KeyOf(line, module) is { } key && _heights.TryGetValue(key, out var own) ? own : null;
+
+        /// <summary>
+        /// A line of posts as it stands. A separator goes as high as the lower of the two headers it joins, and the post between two separators, as high
+        /// as them.
+        /// </summary>
+        public PickTowerPostLine LineOf(int line)
+        {
+            if (_lines.TryGetValue(line, out var known)) return known;
+            var raisedA = IsLineRaised(_rack, line, PickTowerSide.A);
+            var raisedB = IsLineRaised(_rack, line, PickTowerSide.B);
+            double TopOf(PickTowerModule module) => OwnHeight(line, module) ?? _rack.Height;
+            var spans = Modules.Select(module =>
+            {
+                var top = module.IsHeader ? TopOf(module)
+                    : new[] { Modules.LastOrDefault(one => one.IsHeader && one.Index < module.Index), Modules.FirstOrDefault(one => one.IsHeader && one.Index > module.Index) }
+                        .Where(header => header != null).Select(TopOf).DefaultIfEmpty(_rack.Height).Min();
+                return new PickTowerSpan(BaseOf(module.Zone, raisedA, raisedB), top);
+            }).ToList();
+            var key = string.Join("|", spans.Select(span => Text(span.Base) + ":" + Text(span.Top)));
+            return _lines[line] = new PickTowerPostLine(line, spans, spans.Select(span => span.Top).DefaultIfEmpty(_rack.Height).Max(), key);
+
+            static string Text(double value) => Math.Round(value, 4).ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Every post of a line, from side A to side B.</summary>
+        public IEnumerable<PickTowerPost> PostsOf(int line)
+        {
+            var spans = LineOf(line).Spans;
+            foreach (var (position, module) in Posts())
+                yield return new PickTowerPost(position, module, spans[module.Index], !module.IsHeader, module.IsHeader && Math.Abs(position - module.End) < Math.Abs(position - module.Start));
+        }
+
+        /// <summary>The lines of posts the tower has, with how they stand.</summary>
+        public IEnumerable<PickTowerPostLine> Lines =>
+            Enumerable.Range(0, (_rack.Fronts?.Count ?? 0) + 1).Where(line => LineExists(_rack, line)).Select(LineOf);
+
+        /// <summary>The top of the highest header of the tower.</summary>
+        public double Highest => Lines.Select(line => line.Top).DefaultIfEmpty(_rack.Height).Max();
 
         /// <summary>Whether a module stands on a tunnel beam where side A, side B or both are over a tunnel across.</summary>
         public static bool IsRaised(PickTowerZone zone, bool raisedA, bool raisedB) => zone switch

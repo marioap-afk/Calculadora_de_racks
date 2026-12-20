@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
 
 namespace RackCad.Application.Systems.PickTower
@@ -86,6 +87,11 @@ namespace RackCad.Application.Systems.PickTower
                 Levels = rack.Levels.Where((_, i) => i != level - 1).ToList(),
                 Fronts = rack.Fronts.Select(front => front with { Cells = Sized(front, count).Cells.Where((_, i) => i != level).ToList() }).ToList(),
                 Safety = PickTowerSafetyRules.WithLevelRemoved(rack.Safety, level),
+                Floors = rack.Floors with
+                {
+                    Elevations = rack.Floors.Elevations.Where((_, i) => i != level - 1).ToList(),
+                    Without = rack.Floors.Without.Where(cell => cell.Level != level).Select(cell => cell.Level > level ? cell with { Level = cell.Level - 1 } : cell).ToList(),
+                },
             };
         }
 
@@ -304,6 +310,56 @@ namespace RackCad.Application.Systems.PickTower
             }
 
             return rack with { ModuleDepths = own.OrderBy(written => written.Key).Select(written => new PickTowerModuleDepth(written.Key, written.Value)).ToList() };
+        }
+
+        /// <summary>
+        /// «Avanzado» (Lote 11): how high some headers of some lines go; null gives them the height of the tower again. One written stays its own even when
+        /// it is the same number: the height of the tower may change.
+        /// </summary>
+        public static PickTowerRack WithHeaderHeight(PickTowerRack rack, IEnumerable<PickTowerHeaderKey> headers, double? height)
+        {
+            var own = new Dictionary<PickTowerHeaderKey, double>();
+            foreach (var written in rack.HeaderHeights ?? Array.Empty<PickTowerHeaderHeight>()) own[written.Header] = written.Height;
+            foreach (var header in headers)
+                if (height.HasValue) own[header] = height.Value;
+                else own.Remove(header);
+            return rack with
+            {
+                HeaderHeights = own.OrderBy(one => one.Key.Line).ThenBy(one => one.Key.Zone).ThenBy(one => one.Key.Number)
+                    .Select(one => new PickTowerHeaderHeight(one.Key, one.Value)).ToList(),
+            };
+        }
+
+        // ------------------------------------------------------------------ the post and the floors of the aisles (Lote 11)
+
+        /// <summary>
+        /// The tower with another type of header. The post chosen was of the other type, so it goes back to the one of this one; the largueros chosen for
+        /// the floors stay, and whoever changes the tower by hand takes away the ones that do not go (<see cref="PickTowerPosts.WithBeamsThatGo"/>).
+        /// </summary>
+        public static PickTowerRack WithConstruction(PickTowerRack rack, FrameConstruction construction) =>
+            construction == rack.Construction ? rack : WithPost(rack with { Construction = construction }, null);
+
+        /// <summary>The post of every header; null for the one of its type.</summary>
+        public static PickTowerRack WithPost(PickTowerRack rack, string postId) => rack with { PostId = string.IsNullOrWhiteSpace(postId) ? null : postId.Trim() };
+
+        public static PickTowerRack WithFloors(PickTowerRack rack, Func<PickTowerFloors, PickTowerFloors> change) => rack with { Floors = change(rack.Floors) };
+
+        /// <summary>Some levels of some aisles with a floor, or without it.</summary>
+        public static PickTowerRack WithFloorAt(PickTowerRack rack, IEnumerable<PickTowerFloorCell> cells, bool has)
+        {
+            var without = new HashSet<PickTowerFloorCell>(rack.Floors.Without);
+            foreach (var cell in cells)
+                if (has) without.Remove(cell);
+                else without.Add(cell);
+            return WithFloors(rack, floors => floors with { Without = without.OrderBy(cell => cell.Front).ThenBy(cell => cell.Level).ToList() });
+        }
+
+        /// <summary>Where the largueros of the floor of a level (1-based) are hung; null: at the elevation of its beds.</summary>
+        public static PickTowerRack WithFloorElevation(PickTowerRack rack, int level, double? elevation)
+        {
+            var all = Enumerable.Range(1, Math.Max(rack.LevelCount - 1, rack.Floors.Elevations.Count)).Select(one => one == level ? elevation : rack.Floors.ElevationAt(one)).ToList();
+            while (all.Count > 0 && all[all.Count - 1] == null) all.RemoveAt(all.Count - 1);
+            return WithFloors(rack, floors => floors with { Elevations = all });
         }
 
         /// <summary>The module at the same place of the other side; null when that side has none there, or it is the middle one.</summary>

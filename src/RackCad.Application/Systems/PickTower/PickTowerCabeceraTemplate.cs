@@ -82,14 +82,12 @@ namespace RackCad.Application.Systems.PickTower
             return null;
         }
 
-        // The headers on the floor, and those over each kind of tunnel.
+        // The headers on the floor, those over each kind of tunnel and the ones with a height of their own.
         private static IEnumerable<double> HeightsOf(PickTowerRack rack)
         {
             var layout = PickTowerLayout.Of(rack);
-            var bases = new List<double> { 0 };
-            if (rack.HasTunnel) bases.Add(layout.Central.Base);
-            if (layout.HasLinesAcross) bases.Add(layout.Across.Base);
-            return bases.Select(from => rack.Height - from).Where(height => height > 0).Distinct();
+            return layout.Lines.SelectMany(line => layout.Modules.Where(module => module.IsHeader).Select(module => line.Spans[module.Index].Height))
+                .Where(height => height > 0).Distinct().ToList();
         }
     }
 }

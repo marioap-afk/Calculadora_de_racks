@@ -74,17 +74,28 @@ namespace RackCad.Plugin.Drawing.PickTower
             return nested;
         }
 
-        // The lines of a table, on the layer of its texts; the layer decides how they look.
+        /// <summary>The layers of the floors of the aisles (Lote 11), with the colors the mezzanine gives to the same pieces.</summary>
+        internal const string DeckLayer = "RACKCAD_TORRE_PISO";
+
+        internal const string JoistLayer = "RACKCAD_TORRE_CARGADORES";
+
+        // The lines of a view: the ones of a table on the layer of its texts, and the cover and the joists of a floor on theirs. The layer decides how
+        // they look.
         private static void AppendLines(Database database, Transaction transaction, ObjectId definitionId, PickTowerView view)
         {
             if (view.Lines.Count == 0) return;
-            var layerId = LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2); // yellow
+            var layers = view.Lines.Select(line => line.Kind).Distinct().ToDictionary(kind => kind, kind => kind switch
+            {
+                PickTowerLineKind.Deck => LayerHelper.EnsureLayer(database, transaction, DeckLayer, 4), // cyan
+                PickTowerLineKind.Joist => LayerHelper.EnsureLayer(database, transaction, JoistLayer, 9), // light gray
+                _ => LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2), // yellow
+            });
             var definition = (BlockTableRecord)transaction.GetObject(definitionId, OpenMode.ForWrite);
             foreach (var line in view.Lines)
             {
                 var entity = new Line(new Point3d(line.X1, line.Y1, 0.0), new Point3d(line.X2, line.Y2, 0.0))
                 {
-                    LayerId = layerId,
+                    LayerId = layers[line.Kind],
                     ColorIndex = 256,
                     Linetype = "ByLayer",
                     LineWeight = LineWeight.ByLayer,

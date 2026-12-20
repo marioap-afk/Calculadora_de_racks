@@ -7,6 +7,7 @@ using RackCad.Application.ComputedParameters;
 using RackCad.Application.Persistence;
 using RackCad.Application.Systems.Cantilever;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.Larguero;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
@@ -110,7 +111,7 @@ namespace RackCad.Application.BomItems
                     new(Niveles, "Niveles", "niveles de carga de la torre, con el del piso"),
                     new(Postes, "Postes", PostesOfFlow),
                     new(PlacasBase, "PlacasBase", "placas base, como en el BOM"),
-                    new(Largueros, "Largueros", "largueros IN/OUT, de troquel redondo e intermedios, como en el BOM; los del túnel no se cuentan"),
+                    new(Largueros, "Largueros", "largueros IN/OUT, de troquel redondo e intermedios, como en el BOM, con los del piso de los pasillos; los del túnel no se cuentan"),
                     new(LarguerosIntermedios, "LarguerosIntermedios", "solo los largueros intermedios, como en el BOM"),
                     new(Separadores, "Separadores", "separadores, como en el BOM"),
                     new(Camas, "Camas", "camas, como en el BOM; una corrida es una"),
@@ -190,7 +191,7 @@ namespace RackCad.Application.BomItems
                 [Niveles] = MetricValue.Available(levels.DefaultIfEmpty(0).Max()),
                 [Postes] = Pieces(drawn, BomBuilder.Post),
                 [PlacasBase] = Pieces(drawn, BomBuilder.BasePlate),
-                [Largueros] = Components(drawn, SystemBomBuilder.InOutBeam, PushBackBomBuilder.HighEndBeam, SystemBomBuilder.IntermediateBeam),
+                [Largueros] = Components(drawn, SystemBomBuilder.InOutBeam, PushBackBomBuilder.HighEndBeam, SystemBomBuilder.IntermediateBeam, LargueroBomBuilder.Larguero),
                 [LarguerosIntermedios] = Components(drawn, SystemBomBuilder.IntermediateBeam),
                 [Separadores] = Components(drawn, SystemBomBuilder.Separator),
                 [Camas] = Components(drawn, SystemBomBuilder.Cama),

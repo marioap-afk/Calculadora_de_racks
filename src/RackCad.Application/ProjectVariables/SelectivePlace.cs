@@ -91,6 +91,12 @@ namespace RackCad.Application.ProjectVariables
 
         /// <summary>I-79 Lote 10: a level of a line of posts of a picking tower, where its deflector goes (0 is the floor).</summary>
         TowerPostLevel,
+
+        /// <summary>
+        /// I-79 Lote 11: a header of a line of posts of a picking tower: the line, where it is counted from (0 is the face of side A, 1 the one of side B
+        /// and 2, over the central tunnel, its side A) and its number there.
+        /// </summary>
+        TowerHeader,
     }
 
     /// <summary>
@@ -168,6 +174,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>A level of a line of posts of a picking tower: the line, 0 for the first one, and the level, 0 for the floor (I-79 Lote 10).</summary>
         public static SelectivePlace TowerPostLevel(int line, int level) => new SelectivePlace(SelectivePlaceKind.TowerPostLevel, line, level);
 
+        /// <summary>A header of a line of posts of a picking tower, 0 for the first line and for the first header (I-79 Lote 11).</summary>
+        public static SelectivePlace TowerHeader(int line, int zone, int header) => new SelectivePlace(SelectivePlaceKind.TowerHeader, line, zone, header);
+
         /// <summary>True for the places that start with a side.</summary>
         internal static bool IsSided(SelectivePlaceKind kind)
             => kind is SelectivePlaceKind.Side or SelectivePlaceKind.SideFront or SelectivePlaceKind.SideCell or SelectivePlaceKind.SidePost;
@@ -204,6 +213,7 @@ namespace RackCad.Application.ProjectVariables
 
             if (IsSided(kind) && read[0] > 1) return false; // a rack has two sides
             if (kind is SelectivePlaceKind.ArmCell or SelectivePlaceKind.TowerCell && read[2] > 1) return false; // and so has a column, and a tower
+            if (kind == SelectivePlaceKind.TowerHeader && read[1] > 2) return false; // two faces and the tunnel
 
             place = new SelectivePlace(kind, read[0], read[1], read[2]);
             return true;
@@ -231,6 +241,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.TowerCell => "F" + N(A) + " · " + TowerRow + (C == 0 ? " del lado A" : " del lado B"),
             SelectivePlaceKind.TowerBed => "F" + N(A) + " · " + TowerRow,
             SelectivePlaceKind.TowerPostLevel => "P" + N(A) + " · " + TowerRow,
+            SelectivePlaceKind.TowerHeader => "P" + N(A) + " · cabecera " + N(C) + (B == 0 ? " del lado A" : B == 1 ? " del lado B" : " sobre el túnel"),
             _ => "el fondo " + N(A),
         };
 
@@ -272,6 +283,7 @@ namespace RackCad.Application.ProjectVariables
             SelectivePlaceKind.SafetyCell => count == 1 ? "casilla" : "casillas",
             SelectivePlaceKind.Segment => count == 1 ? "tramo" : "tramos",
             SelectivePlaceKind.PostLevel or SelectivePlaceKind.TowerPostLevel => count == 1 ? "nivel de un poste" : "niveles de los postes",
+            SelectivePlaceKind.TowerHeader => count == 1 ? "cabecera" : "cabeceras",
             SelectivePlaceKind.ArmCell => count == 1 ? "brazo" : "brazos",
             SelectivePlaceKind.TemplateLevel or SelectivePlaceKind.TowerLevel => count == 1 ? "nivel" : "niveles",
             _ => count == 1 ? "fondo" : "fondos",
@@ -283,7 +295,7 @@ namespace RackCad.Application.ProjectVariables
             => kind switch
             {
                 SelectivePlaceKind.Cell or SelectivePlaceKind.Segment or SelectivePlaceKind.SideCell or SelectivePlaceKind.ArmCell
-                    or SelectivePlaceKind.TowerCell => 3,
+                    or SelectivePlaceKind.TowerCell or SelectivePlaceKind.TowerHeader => 3,
                 SelectivePlaceKind.Front or SelectivePlaceKind.SafetyCell or SelectivePlaceKind.DynamicCell or SelectivePlaceKind.PostLevel
                     or SelectivePlaceKind.SideFront or SelectivePlaceKind.SidePost or SelectivePlaceKind.TowerBed or SelectivePlaceKind.TowerPostLevel => 2,
                 _ => 1,

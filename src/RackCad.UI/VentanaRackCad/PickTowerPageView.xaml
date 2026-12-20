@@ -489,6 +489,36 @@
                             <ContentControl Content="{Binding CrossTunnelBeam}" ContentTemplate="{StaticResource TowerField}" Focusable="False" />
                         </WrapPanel>
 
+                        <!-- Lote 11: the floors of the aisles. What «Automático» takes goes with the troquel of the post. -->
+                        <TextBlock Text="Pisos en los pasillos" Style="{StaticResource GroupTitle}" Margin="0,10,0,2" />
+                        <StackPanel Margin="0,0,0,8">
+                            <CheckBox x:Name="TowerHasFloors" Content="Lleva piso en los pasillos" IsChecked="{Binding HasFloors}" IsEnabled="{Binding CanWriteHasFloors}"
+                                      HorizontalAlignment="Left" AutomationProperties.Name="Lleva piso en los pasillos"
+                                      ToolTip="En cada nivel de cada pasillo: un larguero en cada poste, cargadores, cubierta y barandal en las orillas." />
+                            <ContentControl Content="{Binding HasFloorsLink}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False" Width="190" HorizontalAlignment="Left"
+                                            Visibility="{Binding HasFloorsLink.InSight, Converter={StaticResource UtFlagToVisibility}, FallbackValue=Collapsed}" />
+                            <TextBlock Style="{StaticResource UtText}" Text="Uno por nivel. Para quitarlo de un pasillo o de un nivel, elígelo en «Matriz» y desmarca «Piso en el pasillo»." />
+                        </StackPanel>
+                        <StackPanel x:Name="TowerFloorsPanel" Visibility="{Binding HasFloors, Converter={StaticResource UtFlagToVisibility}}">
+                            <ItemsControl x:Name="TowerFloorChoices" ItemsSource="{Binding FloorChoices}" ItemTemplate="{StaticResource TowerListField}"
+                                          ItemsPanel="{StaticResource WrapItems}" Focusable="False" />
+                            <WrapPanel x:Name="TowerFloorFields">
+                                <ContentControl Content="{Binding FloorPeralte}" ContentTemplate="{StaticResource TowerField}" Focusable="False" />
+                                <ContentControl Content="{Binding FloorJoists}" ContentTemplate="{StaticResource TowerField}" Focusable="False" />
+                                <ContentControl Content="{Binding FloorRails}" ContentTemplate="{StaticResource TowerField}" Focusable="False" />
+                                <ContentControl Content="{Binding FloorRailHeight}" ContentTemplate="{StaticResource TowerField}" Focusable="False" />
+                            </WrapPanel>
+                            <TextBlock Text="Elevación de cada piso" Style="{StaticResource SubTitle}" Margin="0,0,0,2" />
+                            <ItemsControl x:Name="TowerFloorLevelsList" ItemsSource="{Binding Levels}" ItemsPanel="{StaticResource WrapItems}" Focusable="False"
+                                          AutomationProperties.Name="Elevación del piso de los pasillos en cada nivel">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:PickTowerLevelRow}">
+                                        <ContentControl Content="{Binding Floor}" ContentTemplate="{StaticResource TowerField}" Focusable="False" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
                         <!-- What is calculated, and the positions of each level. -->
                         <TextBlock Text="Calculado" Style="{StaticResource GroupTitle}" />
                         <ItemsControl x:Name="TowerCalculatedList" ItemsSource="{Binding Calculated}" MaxWidth="520" HorizontalAlignment="Left" Focusable="False">
@@ -655,6 +685,11 @@
                                     </StackPanel>
                                     <ContentControl Content="{Binding Width}" ContentTemplate="{StaticResource TowerInspectorField}" Focusable="False" />
                                 </WrapPanel>
+                                <StackPanel x:Name="TowerChosenFloorPanel" Margin="0,0,0,6" Visibility="{Binding OffersChosenFloor, Converter={StaticResource UtFlagToVisibility}}">
+                                    <CheckBox x:Name="TowerChosenFloorBox" Content="Piso en el pasillo" IsThreeState="False" IsChecked="{Binding ChosenFloor, Mode=TwoWay}"
+                                              IsEnabled="{Binding CanEditChosenFloor}" AutomationProperties.Name="Piso en el pasillo en lo elegido" />
+                                    <TextBlock Text="{Binding ChosenFloorNote}" Style="{StaticResource UtOptional}" Margin="20,0,0,0" />
+                                </StackPanel>
                                 <TextBlock Style="{StaticResource UtOptional}" Text="«Pasillo» deja las cabeceras, sin camas. «En blanco» deja el claro, sin niveles." />
                             </StackPanel>
                         </ScrollViewer>
@@ -793,8 +828,28 @@
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- The same cut «Matriz» shows: what a depth changes is seen here. -->
-                        <TextBlock x:Name="TowerAdvancedCaption" Text="{Binding SectionCaption}" Style="{StaticResource UtPlain}" FontWeight="SemiBold" Margin="0,10,0,4" />
+                        <!-- Lote 11: the height of each header in each line of posts. The code-behind makes the table, as the matrix. -->
+                        <TextBlock Text="Altura por cabecera y línea" Style="{StaticResource GroupTitle}" Margin="0,14,0,2" />
+                        <TextBlock Style="{StaticResource UtText}"
+                                   Text="Cada columna es una línea de postes (P1 va antes del frente 1) y cada renglón una cabecera, del lado A al lado B. Clic: una cabecera · Mayús+clic: rango · Ctrl+clic: añadir o quitar. La línea y el nombre de la cabecera eligen todo lo suyo. La altura se mide desde el piso; las propias van en azul." />
+                        <WrapPanel Margin="0,0,0,6">
+                            <Button x:Name="TowerAllHeadersButton" Content="Elegir todas" Style="{StaticResource TowerSmallButton}" Margin="0,0,6,4"
+                                    AutomationProperties.Name="Elegir todas las cabeceras de todas las líneas" Click="OnAllHeadersClick" />
+                            <Button x:Name="TowerAisleHeadersButton" Content="Elegir las de los pasillos" Style="{StaticResource TowerSmallButton}" Margin="0,0,6,4" IsEnabled="{Binding HasAisles}"
+                                    ToolTip="Las de las dos líneas de postes de cada pasillo." AutomationProperties.Name="Elegir las cabeceras de los pasillos" Click="OnAisleHeadersClick" />
+                            <Button x:Name="TowerResetHeightsButton" Content="Restablecer alturas" Style="{StaticResource TowerSmallButton}" Margin="0,0,6,4" IsEnabled="{Binding HasOwnHeights}"
+                                    AutomationProperties.Name="Restablecer las alturas de la torre" Click="OnResetHeightsClick" />
+                        </WrapPanel>
+                        <ScrollViewer x:Name="TowerHeightsScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="OnSidewaysWheel" Focusable="False">
+                            <Grid x:Name="TowerHeights" HorizontalAlignment="Left" Margin="0,0,0,6" AutomationProperties.Name="Altura de cada cabecera en cada línea" />
+                        </ScrollViewer>
+                        <TextBlock x:Name="TowerChosenHeadersText" Text="{Binding ChosenHeadersText}" Style="{StaticResource UtPlain}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <WrapPanel>
+                            <ContentControl x:Name="TowerHeaderHeightField" Content="{Binding HeaderHeight}" ContentTemplate="{StaticResource TowerField}" Focusable="False" />
+                        </WrapPanel>
+
+                        <!-- The cut of «Matriz», or the one of the line whose header is chosen: what a depth or a height changes is seen here. -->
+                        <TextBlock x:Name="TowerAdvancedCaption" Text="{Binding AdvancedCaption}" Style="{StaticResource UtPlain}" FontWeight="SemiBold" Margin="0,10,0,4" />
                         <Border x:Name="TowerAdvancedPanel" Style="{StaticResource TowerPreview}" MaxHeight="380" AutomationProperties.Name="Vista previa del corte en «Avanzado»">
                             <Viewbox Stretch="Uniform" StretchDirection="Both">
                                 <Canvas x:Name="TowerAdvancedCanvas" />

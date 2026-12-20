@@ -263,9 +263,9 @@ namespace RackCad.UI.Tests
                     .Select(f => f.Text).ToArray());
             // Lote 8: a measure says the unit it is typed in, and its meters aside; a count has neither.
             Assert.Equal(("in", "7.42 m", string.Empty, string.Empty), (page.TunnelWidth.Unit, page.TunnelWidth.MetersText, page.FrontCount.Unit, page.FrontCount.MetersText));
-            Assert.Equal(new[] { "Tipo de cabecera", "Plantilla de cabecera" }, page.HeaderChoices.Select(o => o.Label).ToArray());
-            Assert.Equal((nameof(FrameConstruction.StructuralBolted), "calc", true, true),
-                (page.HeaderChoices[0].SelectedValue, page.HeaderChoices[1].SelectedValue, page.HasTunnel, page.DrawPallets));
+            Assert.Equal(new[] { "Tipo de cabecera", "Poste", "Plantilla de cabecera" }, page.HeaderChoices.Select(o => o.Label).ToArray());
+            Assert.Equal((nameof(FrameConstruction.StructuralBolted), "POSTE_CPS_4_X_6.7_TROQUEL_REDONDO", "calc", true, true),
+                (page.HeaderChoices[0].SelectedValue, page.HeaderChoices[1].SelectedValue, page.HeaderChoices[2].SelectedValue, page.HasTunnel, page.DrawPallets));
             Assert.Equal(new[] { "Nivel 1", "Nivel 2", "Nivel 3" }, page.Levels.Select(l => l.Name).ToArray());
             Assert.Equal(new[] { "109", "189", "269" }, page.Levels.Select(l => l.Elevation.Text).ToArray());
             Assert.Equal(new[] { ("B", "9", "13"), ("B", "23", "27") }, page.Tunnels.Select(t => (t.Side.Value.ToString(), t.From.Text, t.To.Text)).ToArray());

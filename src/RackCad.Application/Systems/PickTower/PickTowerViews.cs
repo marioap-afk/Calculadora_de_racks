@@ -52,11 +52,24 @@ namespace RackCad.Application.Systems.PickTower
         };
     }
 
-    /// <summary>A straight line of a table, on the layer of the annotations.</summary>
-    public readonly record struct PickTowerLine(double X1, double Y1, double X2, double Y2);
+    /// <summary>What a line of a view is of; each one has its layer.</summary>
+    public enum PickTowerLineKind
+    {
+        /// <summary>A table, on the layer of the annotations.</summary>
+        Table = 0,
+
+        /// <summary>The cover of the floor of an aisle (Lote 11): no block of the library is one.</summary>
+        Deck = 1,
+
+        /// <summary>A joist of that floor.</summary>
+        Joist = 2,
+    }
+
+    /// <summary>A straight line of a view: of a table, or of a piece with no block.</summary>
+    public readonly record struct PickTowerLine(double X1, double Y1, double X2, double Y2, PickTowerLineKind Kind = PickTowerLineKind.Table);
 
     /// <summary>
-    /// One view of a tower, ready to draw: what the drawer of the headers places (blocks, texts and dimensions), the lines of a table, its box
+    /// One view of a tower, ready to draw: what the drawer of the headers places (blocks, texts and dimensions), its lines, its box
     /// and what its block is called.
     /// </summary>
     public sealed record PickTowerView(PickTowerViewKey Key, string Caption, string BlockSuffix, HeaderRunPlan Plan, IReadOnlyList<PickTowerLine> Lines,
@@ -81,6 +94,9 @@ namespace RackCad.Application.Systems.PickTower
         private const double BottomMargin = 80;
         private const double TopMargin = 50;
 
+        /// <summary>The room between the dimensions of two heights.</summary>
+        private const double HeightStep = 18;
+
         private const double RowHeight = TextHeight * 2.5;
         private const double CellPadding = 6;
 
@@ -91,9 +107,10 @@ namespace RackCad.Application.Systems.PickTower
         public static IReadOnlyList<IReadOnlyList<int>> CutsOf(PickTowerRack rack)
         {
             var groups = new List<(string Signature, List<int> Fronts)>();
+            var layout = rack == null ? null : PickTowerLayout.Of(rack);
             for (var front = 1; front <= (rack?.Fronts?.Count ?? 0); front++)
             {
-                var signature = CutSignature(rack, front);
+                var signature = CutSignature(rack, layout, front);
                 if (signature == null) continue;
                 var known = groups.FindIndex(group => group.Signature == signature);
                 if (known < 0) groups.Add((signature, new List<int> { front }));
@@ -104,11 +121,14 @@ namespace RackCad.Application.Systems.PickTower
         }
 
         // What decides the cut of a front; null for a blank front, which has none.
-        private static string CutSignature(PickTowerRack rack, int front)
+        private static string CutSignature(PickTowerRack rack, PickTowerLayout layout, int front)
         {
             if (rack.FrontAt(front).Use == PickTowerFrontUse.Blank) return null;
             var line = PickTowerLayout.CutLineOf(rack, front);
-            var text = new StringBuilder(PickTowerSafetyRules.CutSignature(rack, PickTowerLayout.Of(rack), front, line));
+            var text = new StringBuilder(PickTowerSafetyRules.CutSignature(rack, layout, front, line)).Append(layout.LineOf(line).Key);
+            // The floor of an aisle goes where its two lines have a post.
+            if (Enumerable.Range(1, rack.LevelCount).Where(level => rack.HasFloorAt(front, level)).ToList() is { Count: > 0 } floors)
+                text.Append("piso").AppendJoin(',', floors).Append(layout.LineOf(front - 1).Key).Append('/').Append(layout.LineOf(front).Key);
             foreach (var side in new[] { PickTowerSide.A, PickTowerSide.B })
                 text.Append(PickTowerLayout.IsLineRaised(rack, line, side) ? '1' : '0').Append(rack.TunnelAt(side, front) != null ? '1' : '0');
             for (var level = 0; level < rack.LevelCount; level++)
@@ -173,6 +193,7 @@ namespace RackCad.Application.Systems.PickTower
         {
             if (plans == null) throw new ArgumentNullException(nameof(plans));
             if (!Has(plans.Rack, key)) throw new ArgumentOutOfRangeException(nameof(key), key, "La torre no tiene esa vista.");
+            plans.Require();
             return key.Kind switch
             {
                 PickTowerViewKind.Section => SectionView(plans, key),
@@ -211,10 +232,12 @@ namespace RackCad.Application.Systems.PickTower
             var loose = drawn.LooseInstances.ToList();
             var total = layout.TotalDepth;
             var fronts = CutsOf(rack).FirstOrDefault(group => group.Contains(key.Number)) ?? new[] { key.Number };
-            loose.Add(Text(NameOf(rack) + ": corte, " + Lower(PickTowerRules.FrontsText(fronts)), view, total / 2, rack.Height + 34, TitleHeight));
-            loose.Add(Text("A", view, -24, rack.Height + 14, TitleHeight));
-            loose.Add(Text("B", view, total + 24, rack.Height + 14, TitleHeight));
-            Levels(rack, layout, loose, view);
+            var line = layout.LineOf(PickTowerLayout.CutLineOf(rack, key.Number));
+            var top = line.Top;
+            loose.Add(Text(NameOf(rack) + ": corte, " + Lower(PickTowerRules.FrontsText(fronts)), view, total / 2, top + 34, TitleHeight));
+            loose.Add(Text("A", view, -24, top + 14, TitleHeight));
+            loose.Add(Text("B", view, total + 24, top + 14, TitleHeight));
+            Levels(plans, loose, view, key.Number);
 
             foreach (var module in layout.Modules) loose.Add(Measure(view, module.Start, 0, module.End, 0, -24));
             loose.Add(Measure(view, 0, 0, total, 0, -60));
@@ -226,16 +249,27 @@ namespace RackCad.Application.Systems.PickTower
                 loose.Add(Measure(view, middle, 0, middle, layout.Central.Clear, 0));
             }
 
-            loose.Add(Measure(view, 0, 0, 0, rack.Height, -120));
-            return View(key, drawn.Headers, loose, -LeftMargin, -BottomMargin, total + RightMargin, rack.Height + TopMargin);
+            var left = Heights(view, layout.Modules.Where(module => module.IsHeader).Select(module => line.Spans[module.Index].Top), loose);
+            return View(key, drawn.Headers, loose, -left, -BottomMargin, total + RightMargin, top + TopMargin) with { Lines = plans.Floors.LateralLines(key.Number).ToList() };
         }
 
-        private static void Levels(PickTowerRack rack, PickTowerLayout layout, ICollection<HeaderBlockInstance> loose, string view)
+        // One dimension for each height its headers go up to, the lowest one nearest; it says how far to the left they take.
+        private static double Heights(string view, IEnumerable<double> tops, ICollection<HeaderBlockInstance> loose)
         {
-            for (var level = 0; level < rack.LevelCount; level++)
+            var heights = tops.Distinct().OrderBy(top => top).ToList();
+            for (var i = 0; i < heights.Count; i++) loose.Add(Measure(view, 0, 0, 0, heights[i], -120 - i * HeightStep));
+            return LeftMargin + Math.Max(0, heights.Count - 1) * HeightStep;
+        }
+
+        // The name of each level at its elevation; in the cut of an aisle with a floor there, the height that is walked on.
+        private static void Levels(PickTowerPlans plans, ICollection<HeaderBlockInstance> loose, string view, int aisle = 0)
+        {
+            for (var level = 0; level < plans.Rack.LevelCount; level++)
             {
-                var name = PickTowerRules.LevelName(level) + (level == 0 ? string.Empty : " " + PickTowerNumbers.Inches(layout.ElevationOf(level)));
-                loose.Add(Text(name, view, -56, level == 0 ? TextHeight : layout.ElevationOf(level) + TextHeight, TextHeight));
+                var floor = plans.Floors.Stretches.FirstOrDefault(one => one.Front == aisle && one.Level == level);
+                var elevation = floor?.Walked ?? (level == 0 ? 0 : plans.Layout.ElevationOf(level));
+                var name = PickTowerRules.LevelName(level) + (level == 0 ? string.Empty : (floor == null ? " " : ", piso ") + PickTowerNumbers.Inches(elevation));
+                loose.Add(Text(name, view, -56, elevation + TextHeight, TextHeight));
             }
         }
 
@@ -249,13 +283,15 @@ namespace RackCad.Application.Systems.PickTower
             var drawn = plans.Face(side);
             var loose = drawn.LooseInstances.ToList();
             var length = plans.Lines[plans.Lines.Count - 1];
-            loose.Add(Text(NameOf(rack) + ": vista frontal del lado " + side, view, length / 2, rack.Height + 34, TitleHeight));
-            Levels(rack, plans.Layout, loose, view);
+            var tops = plans.Layout.Lines.Select(line => line.Spans[side == PickTowerSide.A ? 0 : line.Spans.Count - 1].Top).ToList();
+            var top = tops.Max();
+            loose.Add(Text(NameOf(rack) + ": vista frontal del lado " + side, view, length / 2, top + 34, TitleHeight));
+            Levels(plans, loose, view);
             for (var front = 1; front <= rack.Fronts.Count; front++)
                 loose.Add(Text(front.ToString(CultureInfo.InvariantCulture), view, (plans.Lines[front - 1] + plans.Lines[front]) / 2, -18, TextHeight));
             loose.Add(Measure(view, 0, 0, length, 0, -48));
-            loose.Add(Measure(view, 0, 0, 0, rack.Height, -120));
-            return View(key, drawn.Headers, loose, -LeftMargin, -BottomMargin, length + RightMargin, rack.Height + TopMargin);
+            var left = Heights(view, tops, loose);
+            return View(key, drawn.Headers, loose, -left, -BottomMargin, length + RightMargin, top + TopMargin) with { Lines = plans.Floors.FrontalLines(side).ToList() };
         }
 
         // ------------------------------------------------------------------ the plan of a level
@@ -276,7 +312,7 @@ namespace RackCad.Application.Systems.PickTower
                 loose.Add(Text(front.ToString(CultureInfo.InvariantCulture), view, -24, (plans.Lines[front - 1] + plans.Lines[front]) / 2, TextHeight));
             loose.Add(Measure(view, 0, 0, total, 0, -48));
             loose.Add(Measure(view, 0, 0, 0, length, -60));
-            return View(key, drawn.Headers, loose, -LeftMargin, -BottomMargin, total + RightMargin, length + TopMargin);
+            return View(key, drawn.Headers, loose, -LeftMargin, -BottomMargin, total + RightMargin, length + TopMargin) with { Lines = plans.Floors.PlanLines(level).ToList() };
         }
 
         // ------------------------------------------------------------------ a table

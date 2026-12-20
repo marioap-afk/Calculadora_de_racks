@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
@@ -9,6 +10,7 @@ using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.FlowBed;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
@@ -37,15 +39,15 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>A position of the engine against one of the tower (inches).</summary>
         private const double Near = 1.0;
 
-        private const double StructuralPostWidth = 4.0;
-
         private readonly RackCatalog _catalog;
         private readonly Dictionary<double, DynamicRackSystem> _frames = new Dictionary<double, DynamicRackSystem>();
         private readonly Dictionary<double, DynamicRackSystem> _wholes = new Dictionary<double, DynamicRackSystem>();
         private readonly Dictionary<PickTowerBedKey, Bed> _beds = new Dictionary<PickTowerBedKey, Bed>();
-        private readonly Dictionary<(bool, bool), HeaderRunPlan> _cuts = new Dictionary<(bool, bool), HeaderRunPlan>();
+        private readonly Dictionary<string, HeaderRunPlan> _cuts = new Dictionary<string, HeaderRunPlan>(StringComparer.Ordinal);
         private IReadOnlyList<double> _lines;
         private PickTowerSafetyPlan _safety;
+        private PickTowerFloorPlan _floors;
+        private IReadOnlyList<PickTowerIssue> _issues;
 
         public PickTowerPlans(PickTowerRack rack, RackCatalog catalog)
         {
@@ -62,6 +64,19 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>The safety pieces of the tower.</summary>
         internal PickTowerSafetyPlan Safety => _safety ??= new PickTowerSafetyPlan(this);
+
+        /// <summary>The floors of the aisles (Lote 11).</summary>
+        internal PickTowerFloorPlan Floors => _floors ??= new PickTowerFloorPlan(this);
+
+        /// <summary>What is wrong in the tower, or is worth saying, that only the catalog tells: its post and its floors (Lote 11).</summary>
+        public IReadOnlyList<PickTowerIssue> Issues => _issues ??= (PickTowerPosts.Refusal(Rack, _catalog) is { } post
+            ? new[] { new PickTowerIssue(PickTowerIssueSeverity.Error, null, post) } : Array.Empty<PickTowerIssue>()).Concat(Floors.Issues).ToList();
+
+        /// <summary>Stops a view or a count of a tower that cannot be made with the pieces of the catalog, with its reason.</summary>
+        internal void Require()
+        {
+            if (Issues.FirstOrDefault(issue => issue.IsError) is { } found) throw new RackOutputBlockedException(found.Text);
+        }
 
         // ------------------------------------------------------------------ the structure
 
@@ -87,47 +102,46 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>Where each line of posts is along the tower, line 0 first.</summary>
         public IReadOnlyList<double> Lines => _lines ??= DynamicFrontGeometry.Compute(Whole(Rack.Height), _catalog).PostPositions;
 
-        /// <summary>The lateral of a line of posts: its headers, separators and loose posts, each where it stands.</summary>
-        internal HeaderRunPlan Cut(bool raisedA, bool raisedB)
+        /// <summary>The lateral of a line of posts: its headers, separators and loose posts, each where it stands and as high as it goes.</summary>
+        internal HeaderRunPlan Cut(int line)
         {
-            if (_cuts.TryGetValue((raisedA, raisedB), out var known)) return known;
+            var posts = Layout.LineOf(line);
+            if (_cuts.TryGetValue(posts.Key, out var known)) return known;
             var groups = new List<HeaderGroup>();
             var loose = new List<HeaderBlockInstance>();
-            foreach (var lift in Layout.Modules.Select(module => Layout.BaseOf(module.Zone, raisedA, raisedB)).Append(0).Distinct())
+            // One engine per height: what it draws of the other modules is of another one.
+            foreach (var span in posts.Spans.Distinct())
             {
-                var plan = new DynamicSystemLateralBuilder().Build(Frame(Rack.Height - lift), _catalog, 0);
+                var plan = new DynamicSystemLateralBuilder().Build(Frame(span.Height), _catalog, 0);
                 foreach (var group in plan.Headers)
                 {
                     if (!group.Instances.Any(IsFramePiece) || group.Instances.Any(IsContent)) continue;
-                    var kept = group.Placements.Where(p => HeaderAt(p) is PickTowerModule module && Layout.BaseOf(module.Zone, raisedA, raisedB) == lift)
-                        .Select(p => new HeaderPlacement(p.InsertionX, p.Mirrored, p.InsertionY + lift)).ToList();
-                    if (kept.Count > 0) groups.Add(new HeaderGroup(lift > 0 ? group.Name + " VIGA" : group.Name, group.Instances, kept));
+                    var kept = group.Placements.Where(p => HeaderAt(p) is PickTowerModule module && posts.Spans[module.Index] == span)
+                        .Select(p => new HeaderPlacement(p.InsertionX, p.Mirrored, p.InsertionY + span.Base)).ToList();
+                    if (kept.Count > 0) groups.Add(new HeaderGroup(NameOf(group.Name, span), group.Instances, kept));
                 }
 
                 foreach (var instance in plan.LooseInstances)
-                    if (IsFramePiece(instance) && BaseOf(instance, raisedA, raisedB) == lift) loose.Add(Moved(instance, 0, lift));
+                    if (IsFramePiece(instance) && posts.Spans[ModuleOf(instance).Index] == span) loose.Add(Moved(instance, 0, span.Base));
             }
 
-            return _cuts[(raisedA, raisedB)] = new HeaderRunPlan(groups, loose);
+            return _cuts[posts.Key] = new HeaderRunPlan(groups, loose);
         }
+
+        // The block of a header says what is not usual in it: that it stands on a tunnel, and its height when it is its own.
+        private string NameOf(string name, PickTowerSpan span) => name + (span.IsRaised ? " VIGA" : string.Empty)
+            + (span.Top == Rack.Height ? string.Empty : " H" + Math.Round(span.Height).ToString(CultureInfo.InvariantCulture));
 
         // The header a placement of the engine is: a mirrored one hangs from its far end.
         private PickTowerModule HeaderAt(HeaderPlacement placement) => Layout.Modules.FirstOrDefault(module =>
             module.IsHeader && Math.Abs((placement.Mirrored ? module.End : module.Start) - placement.InsertionX) < Near);
 
-        // A separator belongs to the module its middle is in; a loose post, to the two it is between: it goes down if one of them does.
-        private double BaseOf(HeaderBlockInstance instance, bool raisedA, bool raisedB)
+        // A separator belongs to the module its middle is in; a loose post, to the separators it is between, which go from the same place to the same one.
+        private PickTowerModule ModuleOf(HeaderBlockInstance instance)
         {
-            if (instance.Role == HeaderBlockRole.Separator)
-            {
-                var middle = instance.Insertion.X + (instance.MirroredX ? -0.5 : 0.5) * Parameter(instance, SelectiveRackDefaults.LengthParam);
-                var module = Layout.Modules.LastOrDefault(m => m.Start <= middle) ?? Layout.Modules[0];
-                return Layout.BaseOf(module.Zone, raisedA, raisedB);
-            }
-
-            var next = Layout.Modules.OrderBy(m => Math.Abs(m.Start - instance.Insertion.X)).First();
-            var before = next.Index > 0 ? Layout.Modules[next.Index - 1] : next;
-            return Math.Min(Layout.BaseOf(next.Zone, raisedA, raisedB), Layout.BaseOf(before.Zone, raisedA, raisedB));
+            if (instance.Role != HeaderBlockRole.Separator) return Layout.Modules.OrderBy(m => Math.Abs(m.Start - instance.Insertion.X)).First();
+            var middle = instance.Insertion.X + (instance.MirroredX ? -0.5 : 0.5) * Parameter(instance, SelectiveRackDefaults.LengthParam);
+            return Layout.Modules.LastOrDefault(m => m.Start <= middle) ?? Layout.Modules[0];
         }
 
         // ------------------------------------------------------------------ the beds
@@ -312,8 +326,8 @@ namespace RackCad.Application.Systems.PickTower
                 LoadLevels = 1,
                 FirstLevelHeight = elevation,
                 HeaderConstruction = Rack.Construction,
-                HeaderPostCatalogId = RackCabeceraTemplateChoice.PostOf(PickTowerCabeceraTemplate.Of(Rack), null),
-                PostPeralte = structural ? StructuralPostWidth : PickTowerCabeceraTemplate.PeralteOf(Rack) ?? 0,
+                HeaderPostCatalogId = RackCabeceraTemplateChoice.PostOf(PickTowerCabeceraTemplate.Of(Rack), PickTowerPosts.ChosenOf(Rack, _catalog)?.Id),
+                PostPeralte = structural ? PickTowerPosts.ChosenOf(Rack, _catalog)?.Width ?? PickTowerPosts.StructuralWidth : PickTowerCabeceraTemplate.PeralteOf(Rack) ?? 0,
                 ManualHeaderHeightOverride = height,
                 DerivedPostReinforced = false,
                 AllowsNonNestedDepthRanges = true,
@@ -410,10 +424,11 @@ namespace RackCad.Application.Systems.PickTower
             var blank = Rack.FrontAt(front)?.Use == PickTowerFrontUse.Blank;
             var cut = blank && !PickTowerLayout.LineExists(Rack, line)
                 ? new HeaderRunPlan(Array.Empty<HeaderGroup>(), Array.Empty<HeaderBlockInstance>())
-                : Cut(PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.B));
+                : Cut(line);
             var groups = cut.Headers.ToList();
             var loose = cut.LooseInstances.ToList();
             if (loose.Count > 0 || groups.Count > 0) loose.AddRange(Safety.Lateral(line));
+            loose.AddRange(Floors.Lateral(front));
             for (var level = 0; level < Rack.LevelCount; level++)
             {
                 foreach (var key in BedsAt(front, level))
@@ -451,18 +466,14 @@ namespace RackCad.Application.Systems.PickTower
         {
             var pieces = new List<HeaderBlockInstance>();
             var end = side == PickTowerSide.A ? DynamicRackEnd.Exit : DynamicRackEnd.Entrance;
-            // Where each line of posts starts on this side: the floor, or the beam of a tunnel across.
-            var bases = Enumerable.Range(0, Lines.Count).Where(line => PickTowerLayout.LineExists(Rack, line))
-                .ToDictionary(line => line, line => PickTowerLayout.IsLineRaised(Rack, line, side) ? Layout.Across.Base : 0);
-            foreach (var lift in bases.Values.Distinct())
-                foreach (var instance in new DynamicSystemFrontalBuilder().Build(Whole(Rack.Height - lift), _catalog, end).Where(IsFramePiece))
-                {
-                    var line = LineAt(instance.ConnectionAnchor.X);
-                    if (bases.TryGetValue(line, out var starts) && starts == lift)
-                        pieces.Add(Moved(instance, 0, lift));
-                }
+            // From where to where the header of this side goes in each line of posts: it starts on the floor, or on the beam of a tunnel across.
+            var spans = Layout.Lines.ToDictionary(line => line.Line, line => line.Spans[side == PickTowerSide.A ? 0 : line.Spans.Count - 1]);
+            foreach (var span in spans.Values.Distinct())
+                foreach (var instance in new DynamicSystemFrontalBuilder().Build(Whole(span.Height), _catalog, end).Where(IsFramePiece))
+                    if (spans.TryGetValue(LineAt(instance.ConnectionAnchor.X), out var own) && own == span) pieces.Add(Moved(instance, 0, span.Base));
 
             pieces.AddRange(Safety.Frontal(side));
+            pieces.AddRange(Floors.Frontal(side));
             var block = _catalog.Blocks.FindBlock(SelectiveRackDefaults.PalletPieceId, PushBackTarimaPlacement.FrontalView)?.BlockName;
             for (var front = 1; front <= Rack.Fronts.Count; front++)
             {
@@ -493,7 +504,7 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>
         /// The plan of a level: the headers that stand there and the beams of its beds. The floor, and a level lower than the free height of the
-        /// tunnels, leave out what stands on a tunnel beam.
+        /// tunnels, leave out what stands on a tunnel beam; a level, the headers that do not go up to it.
         /// </summary>
         public HeaderRunPlan PlanOf(int level)
         {
@@ -501,14 +512,15 @@ namespace RackCad.Application.Systems.PickTower
             var pieces = new List<HeaderBlockInstance>();
             var whole = new DynamicSystemPlantaBuilder().BuildPlan(Whole(Rack.Height), _catalog);
             var under = Layout.IsUnderTunnel(level);
-            bool Stands(int line, PickTowerZone zone) => PickTowerLayout.LineExists(Rack, line)
-                && (!under || !PickTowerLayout.IsRaised(zone, PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.B)));
+            var elevation = level == 0 ? 0 : Layout.ElevationOf(level);
+            bool Stands(int line, PickTowerModule module) => PickTowerLayout.LineExists(Rack, line)
+                && Layout.LineOf(line).Spans[module.Index] is var span && span.Top > elevation && (!under || !span.IsRaised);
             foreach (var group in whole.Headers)
             {
                 if (group.Instances.Any(i => i.Role == HeaderBlockRole.Post) && group.Placements.All(p => HeaderAt(p) != null) && group.Instances.All(IsFramePiece)
                     && group.Instances.Count > 1)
                 {
-                    var kept = group.Placements.Where(p => Stands(LineAt(p.InsertionY), HeaderAt(p).Zone)).ToList();
+                    var kept = group.Placements.Where(p => Stands(LineAt(p.InsertionY), HeaderAt(p))).ToList();
                     if (kept.Count > 0) groups.Add(new HeaderGroup(group.Name, group.Instances, kept));
                     continue;
                 }
@@ -522,15 +534,11 @@ namespace RackCad.Application.Systems.PickTower
                     pieces.AddRange(BedOf(key).Plan.Select(instance => Moved(instance, 0, Lines[front - 1])));
 
             pieces.AddRange(Safety.Plan(level));
+            pieces.AddRange(Floors.Plan(level));
             var loose = HeaderInstanceGrouper.Group(pieces, "TORRE_PLANTA");
             return new HeaderRunPlan(groups.Concat(loose.Headers).ToList(), loose.LooseInstances);
 
-            bool Keeps(HeaderBlockInstance instance)
-            {
-                var line = LineAt(instance.ConnectionAnchor.Y);
-                return PickTowerLayout.LineExists(Rack, line) && (!under
-                    || BaseOf(instance, PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(Rack, line, PickTowerSide.B)) == 0);
-            }
+            bool Keeps(HeaderBlockInstance instance) => Stands(LineAt(instance.ConnectionAnchor.Y), ModuleOf(instance));
         }
 
         private int LineAt(double position)

@@ -113,6 +113,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0079](0079-la-torre-de-picking-se-edita-como-los-demas-racks.md) | La torre de picking se edita como los demás racks: altura calculada, variables, plantillas de cabecera y «Actualizar» | aceptado |
 | [0080](0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md) | Un solo tipo de variable de número, en pulgadas en una medida y sin unidad en una cantidad, y unidades entre corchetes, también [cm] y [m] | aceptado |
 | [0081](0081-seguridad-y-pestanas-de-la-torre-de-picking.md) | La torre de picking lleva elementos de seguridad, y su página tiene las pestañas de los demás editores | aceptado |
+| [0082](0082-el-troquel-del-poste-elige-el-larguero-de-los-pisos-de-pasillo.md) | Los pasillos de la torre llevan piso, el troquel del poste elige sus largueros y cada cabecera puede tener su altura | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -414,3 +415,7 @@ tomados en ramas de I-78 e I-79, y el 0079 quedó libre. I-79 usa además el 007
 los elementos de seguridad»). No reemplaza a ninguno. Registro en [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §13. Las dos
 decisiones de la torre se escribieron como ADR-0078 y ADR-0080; esos números entraron a main con los Lotes 25 y 26 de I-74, y las de la torre pasaron a
 ser la 0079 y la 0081 en el Lote 10 (2026-12-19), sin cambiar lo que deciden.
+
+**ADR-0082 nació `aceptado` el 2026-12-19** con el Lote 11 de I-79, por la misma delegación y a pedido del Owner («en los frentes de pasillo deben de ir largueros
+para piso», «existe poste omega troquel redondo igual que los canales»). No reemplaza a ninguno. Registro en
+[`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §15.

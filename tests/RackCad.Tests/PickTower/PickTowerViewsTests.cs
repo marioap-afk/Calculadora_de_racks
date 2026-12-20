@@ -63,7 +63,7 @@ namespace RackCad.Tests
         [InlineData(FrameConstruction.Formed)]
         public void EveryViewIsMadeOfBlocksAndStaysInsideItsBox(FrameConstruction construction)
         {
-            foreach (var rack in new[] { Example() with { Construction = construction }, PickTowerTestKit.Full() with { Construction = construction, DrawPallets = true } })
+            foreach (var rack in new[] { Example() with { Construction = construction }, PickTowerTestKit.FullOf(construction) with { DrawPallets = true } })
             {
                 var plans = Plans(rack);
                 var views = PickTowerViews.KeysOf(rack).Select(key => PickTowerViews.Build(plans, key)).ToList();
@@ -99,7 +99,7 @@ namespace RackCad.Tests
             var plans = Plans(rack);
 
             // A plain front: six headers on the floor and two on the beam, at 107.6" and with the 216.4" that are left.
-            var plain = plans.Cut(false, false);
+            var plain = plans.Cut(0);
             var floor = plain.Headers.Where(group => !group.Name.EndsWith("VIGA", StringComparison.Ordinal)).SelectMany(group => group.Placements).ToList();
             var over = plain.Headers.Where(group => group.Name.EndsWith("VIGA", StringComparison.Ordinal)).SelectMany(group => group.Placements).ToList();
             Assert.Equal((6, 2), (floor.Count, over.Count));
@@ -110,7 +110,7 @@ namespace RackCad.Tests
             Assert.Equal(new[] { 216.4, 324.0 }, Posts(plain));
 
             // Inside a tunnel across of side B its three headers are raised too; the line at its end is not.
-            var across = plans.Cut(false, true);
+            var across = plans.Cut(10);
             Assert.Equal((3, 5), (across.Headers.Where(group => !group.Name.EndsWith("VIGA", StringComparison.Ordinal)).Sum(group => group.Placements.Count),
                 across.Headers.Where(group => group.Name.EndsWith("VIGA", StringComparison.Ordinal)).Sum(group => group.Placements.Count)));
 
@@ -153,7 +153,7 @@ namespace RackCad.Tests
         public void WithoutTunnelsEveryHeaderStandsOnTheFloor()
         {
             var rack = Example() with { HasTunnel = false, CrossTunnels = Array.Empty<PickTowerCrossTunnel>(), TunnelClear = 0, TunnelBeam = 0, TunnelWidth = 0 };
-            var plan = Plans(rack).Cut(false, false);
+            var plan = Plans(rack).Cut(0);
             Assert.Equal(6, plan.Headers.Sum(group => group.Placements.Count));
             Assert.All(plan.Headers.SelectMany(group => group.Placements), placement => Assert.Equal(0, placement.InsertionY));
             Assert.All(plan.Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Post), piece => Assert.Equal(324, Width(piece), 6));
@@ -216,7 +216,7 @@ namespace RackCad.Tests
         {
             var rack = PickTowerEditing.WithModuleDepth(PickTowerEditing.WithModuleDepth(Example(), 0, 48, both: true), 5, 60, both: true);
             var plans = Plans(rack);
-            var headers = plans.Cut(false, false).Headers.SelectMany(group => group.Placements)
+            var headers = plans.Cut(0).Headers.SelectMany(group => group.Placements)
                 .Select(placement => plans.Layout.Modules.Single(module => module.IsHeader && Math.Abs((placement.Mirrored ? module.End : module.Start) - placement.InsertionX) < 1).Index)
                 .OrderBy(index => index).ToArray();
             Assert.Equal(new[] { 0, 2, 4, 6, 9, 11, 13, 15 }, headers);
@@ -375,7 +375,7 @@ namespace RackCad.Tests
             var drawn = new Dictionary<HeaderBlockRole, int>();
             for (var line = 0; line < plans.Lines.Count; line++)
             {
-                var cut = plans.Cut(PickTowerLayout.IsLineRaised(plans.Rack, line, PickTowerSide.A), PickTowerLayout.IsLineRaised(plans.Rack, line, PickTowerSide.B));
+                var cut = plans.Cut(line);
                 foreach (var piece in cut.LooseInstances) drawn[piece.Role] = drawn.TryGetValue(piece.Role, out var known) ? known + 1 : 1;
             }
 

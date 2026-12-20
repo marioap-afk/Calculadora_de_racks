@@ -17,7 +17,7 @@ namespace RackCad.Application.Systems.PickTower
     /// <summary>
     /// I-79 (Lote 7, ADR-0076): the BOM of a tower, with the components the BOM of RackCad already has. The headers, the separators and the loose
     /// posts are counted line of posts by line of posts, each with the height it is drawn with; the beams and the beds come from the BOM of the
-    /// Dinámico and of the Push Back, one bed at a time; the safety elements (Lote 9) are the pieces the
+    /// Dinámico and of the Push Back, one bed at a time; the safety elements (Lote 9) and the floors of the aisles (Lote 11) are the pieces the
     /// views draw. The tunnel beams are not drawn and not counted. Pallets never are.
     /// </summary>
     public static class PickTowerBom
@@ -37,13 +37,16 @@ namespace RackCad.Application.Systems.PickTower
             return Build(new PickTowerPlans(rack, catalog));
         }
 
-        internal static BillOfMaterials Build(PickTowerPlans plans) =>
-            new BillOfMaterials(Merged(Structure(plans).Concat(Beds(plans)).Concat(Safety(plans))));
+        internal static BillOfMaterials Build(PickTowerPlans plans)
+        {
+            plans.Require();
+            return new BillOfMaterials(Merged(Structure(plans).Concat(Beds(plans)).Concat(plans.Floors.Components()).Concat(Safety(plans))));
+        }
 
         /// <summary>The heads of the table of the pieces of the structure.</summary>
         internal static IReadOnlyList<string> Heads { get; } = new[] { "Pieza", "Descripción", "Medida", "Cantidad" };
 
-        internal static IReadOnlyList<IReadOnlyList<string>> StructureRows(PickTowerPlans plans) => Merged(Structure(plans).Concat(Safety(plans))
+        internal static IReadOnlyList<IReadOnlyList<string>> StructureRows(PickTowerPlans plans) => Merged(Structure(plans).Concat(plans.Floors.Components()).Concat(Safety(plans))
                 .Concat(Beds(plans).Where(component => component.Category == SelectiveBomBuilder.Safety)))
             .Select(component => (IReadOnlyList<string>)new[]
             {
@@ -53,20 +56,17 @@ namespace RackCad.Application.Systems.PickTower
 
         private static IEnumerable<BomComponent> Structure(PickTowerPlans plans)
         {
-            var rack = plans.Rack;
-            var lines = Enumerable.Range(0, rack.Fronts.Count + 1).Where(line => PickTowerLayout.LineExists(rack, line))
-                .GroupBy(line => (A: PickTowerLayout.IsLineRaised(rack, line, PickTowerSide.A), B: PickTowerLayout.IsLineRaised(rack, line, PickTowerSide.B)));
-            foreach (var state in lines)
+            foreach (var state in plans.Layout.Lines.GroupBy(line => line.Key))
             {
-                var count = state.Count();
+                var (line, count) = (state.First(), state.Count());
                 var headers = plans.Layout.Modules.Where(module => module.IsHeader).Select(module =>
                 {
-                    var frame = plans.Frame(rack.Height - plans.Layout.BaseOf(module.Zone, state.Key.A, state.Key.B));
+                    var frame = plans.Frame(line.Spans[module.Index].Height);
                     return DynamicFrontGeometry.HeaderConfigurationAtPost(frame, frame.Modules[module.Index], plans.Catalog, 0);
                 }).ToList();
                 foreach (var component in BomBuilder.SystemComponents(headers, plans.Catalog)) yield return Times(component, count);
 
-                var drawn = plans.Cut(state.Key.A, state.Key.B).LooseInstances;
+                var drawn = plans.Cut(line.Line).LooseInstances;
                 foreach (var group in drawn.Where(piece => piece.Role == HeaderBlockRole.Post).GroupBy(piece => (piece.PieceId, Length: LengthOf(piece))))
                     yield return LoosePost(plans, group.Key.PieceId, group.Key.Length, group.Count() * count);
                 foreach (var group in drawn.Where(piece => piece.Role == HeaderBlockRole.Separator).GroupBy(piece => (piece.PieceId, Length: LengthOf(piece))))

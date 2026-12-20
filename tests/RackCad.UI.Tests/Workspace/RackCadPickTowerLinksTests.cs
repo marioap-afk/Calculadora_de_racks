@@ -636,13 +636,13 @@ namespace RackCad.UI.Tests
                 string[] Boxes() => Descendants<TextBox>(view.TowerPageScroll).Where(b => b.IsVisibleIn(view)).Select(b => b.Text).ToArray();
                 int Units() => Descendants<TextBlock>(view.TowerPageScroll).Count(t => t.Text == "in" && t.IsVisibleIn(view));
                 var plain = Boxes();
-                Assert.Equal(15, Units()); // 12 measures and the 3 levels
+                Assert.Equal(20, Units()); // 14 measures, the 3 levels and the floor of each one
                 Assert.Empty(Descendants<SelectiveLinkedFieldControl>(view.TowerPageScroll));
                 Assert.Contains(Descendants<TextBlock>(view.TowerPageScroll), t => t.Text == "324" && t.IsVisibleIn(view)); // the calculated height, in its empty box
 
                 rig.New();
                 Lay(view);
-                Assert.Equal(15, Units());
+                Assert.Equal(20, Units());
                 Assert.True(Descendants<SelectiveLinkedFieldControl>(view.TowerPageScroll).Count() >= 17);
                 Assert.Equal(plain, Boxes());
 
