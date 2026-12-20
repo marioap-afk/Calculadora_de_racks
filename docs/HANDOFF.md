@@ -12,6 +12,25 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**Arreglo — la suite de ventanas de la CI tardaba demasiado — INTEGRADO** el **2026-12-19**, por orden del Owner («Integra las dos ramas
+de CI en main»). Rama `fix/ci-pruebas-de-ventanas`; no cambia RackCad ni las pruebas, solo la CI:
+- **causa:** casi todas esas pruebas pasan por un solo hilo, que está ocupado el 99 % de la corrida. No hay una prueba lenta que arreglar;
+- la suite corre repartida en dos máquinas a la vez. En una sola, las pruebas que usan el foco real se lo quitarían entre ellas;
+- el trabajo obligatorio conserva su nombre, y queda en verde solo si las dos partes pasan y entre las dos hicieron la suite entera.
+
+Esas pruebas pasan de una mediana de 7.3 minutos a unos 5.5, con más tiempo de máquina. [Evidencia](automation/evidence/fix-ci-pruebas-de-ventanas.md).
+
+**Arreglo — la CI con cobertura se cortaba por tiempo — INTEGRADO** el **2026-12-19**, por orden del Owner («Sí, integra en main»). Rama
+`fix/ci-tiempo-de-cobertura`; no cambia RackCad, solo la CI y el orden en que corren las pruebas:
+- **causa:** `PushBackLinkedPropertyTests` reunía tres recorridos del catálogo entero. xUnit corre en fila los casos de una clase, y esa sola clase marcaba
+  la duración del trabajo Core. Tres corridas se cortaron a los 20 minutos y pasaron al repetirlas;
+- cada recorrido va en su clase anidada, para que corran a la vez: los mismos casos y las mismas comprobaciones;
+- el trabajo Core tiene 40 minutos de límite, y su comentario dice de dónde sale;
+- el Plugin se compila sin esperar a las pruebas; los cuatro trabajos siguen siendo obligatorios;
+- la cobertura usa `SingleHit`: las líneas y ramas cubiertas son las mismas, y `hits` dice si una línea se ejecutó, no cuántas veces.
+
+Una corrida con cobertura pasa de unos 17 minutos a unos 10.
+
 **I-74, Lote 26 — un solo tipo de variable de número, con unidades — INTEGRADO** el **2026-12-19**, por orden del Owner («Sí, intégralos»). Lo pidió él: «Hay
 que unificar…» ([ADR-0080](adr/0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md)):
 - las variables de longitud y de número son una sola clase, «Número», con un solo botón;
@@ -4319,6 +4338,20 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**Arreglo de la suite de ventanas de la CI (`fix/ci-pruebas-de-ventanas`) — 2026-12-19:** el Candidato y sus corridas están en su
+[evidencia](automation/evidence/fix-ci-pruebas-de-ventanas.md). La suite de ventanas no se corrió en local porque quita el foco; cuenta la de la CI.
+
+**Arreglo de los tiempos de la CI (`fix/ci-tiempo-de-cobertura`) — 2026-12-19:** sobre el Candidato `d668e7c5`, la punta con el cambio completo:
+- las dos suites Full en local, sobre ese SHA exacto y con el árbol limpio (Core 23 342 = 22 939/0/403; UI 4 523 = 4 475/0/48);
+- build Debug de la solución, con UI y Plugin, con 0 errores;
+- CI de push 50577091012 en verde, 4 de 4, y cobertura 50577114431, 50577118475 y 50577122698: 86 718 de 93 708 líneas y 42 107 de 52 443 ramas, sin una
+  distinta de las de `main` `f765cdad3` (50553926871);
+- trabajo Core con cobertura: de 7.9 a 12.5 minutos en nueve muestras; antes, de 12.1 a 17.9 en las que terminaban.
+
+`main` no avanzó desde la base de la rama, así que no hubo rebase. No hay Owner Validation en AutoCAD porque no cambia el producto. El commit de cierre, solo
+documental, lleva su propio CI y sus dos suites Full en local. Como los arreglos puntuales anteriores, no lleva fila en ROADMAP ni tag de integración: la CI posterior al merge se lee en
+la corrida de `push` del merge en `main`.
 
 **Cierre de I-75 e I-76 — 2026-12-14:** sobre el Candidato `a0c0cae0`, el último commit de producto de la rama:
 - las dos suites Full en local, sobre ese SHA exacto y con el árbol limpio (Core 21 452 = 21 049/0/403; UI 3 684 = 3 636/0/48);
