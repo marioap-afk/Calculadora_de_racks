@@ -249,3 +249,101 @@ tareas. No se cambió la configuración de monitores del Owner. **Sin probar:** 
 
 Observado aparte: tras cualquier orden enviada por automatización, AutoCAD no atendió la petición de cerrarse. Pasa igual con `main` y sin RackCad
 cargado, así que no es de esta unidad.
+
+## 10. El Candidato `84a670f38` no pasó OV-02 (2026-12-19)
+
+El Owner maximizó la ventana en su laptop, 1920×1080 al 125 %, con AutoCAD en el monitor principal, al 100 %. Quedó en unos 1535×815 píxeles. **Ese
+Candidato queda invalidado**, y con él su DLL y los resultados de §8 y §9 que hablan del tamaño en el segundo monitor.
+
+El smoke de §9 anotó «1536×816» en ese monitor y lo dio por bueno: comparó el tamaño de la ventana con el área útil que lee AutoCAD, y las dos medidas
+estaban reducidas. No miró los píxeles de la pantalla.
+
+### 10.1 Lo medido
+
+Cuatro sondas propias en una instancia propia de AutoCAD 2025, con una paleta de un color liso. Cada fila se comprobó con una captura de la pantalla,
+contando los píxeles de ese color. Con AutoCAD en el monitor principal, salvo donde se indica.
+
+| Medición | Resultado |
+|---|---|
+| Paleta de 1536×816 en la laptop | Se ven 1536×816 píxeles: Windows **no** la estira. Es el fallo del Owner |
+| AutoCAD en la laptop | Windows estira la paleta ×1,25 en **los dos** monitores, desde la esquina de la laptop: en 100,100 se ve en 605,125 |
+| Paleta que tapa entero el monitor de otra escala | Pasa a estirarse por él: 1920×1020 se ven como 2400×1275 |
+| Lo mismo con una unidad menos a la izquierda | No se estira: 1919×1020 exactos |
+| `Location` y después `Size`, en la mitad derecha de la laptop | AutoCAD la lleva de -960 a -1344, donde acaba el monitor que él cree |
+| `Location`, `Size` y otra vez `Location` | Exacta, en los dos monitores y con AutoCAD en cada uno |
+| `FloatControl`, `InitializeFloatingPosition` y mover la ventana con Windows | Ninguna la deja mejor: no hace falta tocar ventanas nativas |
+| `GetWindowRect` con la lectura por monitor | Da los píxeles reales en todas las filas |
+| `Screen.AllScreens` de .NET | Da siempre las medidas reducidas, también con la lectura por monitor |
+| Cerrar y abrir la paleta, cambiar el foco, enrollar y desenrollar | Conservan el sitio |
+
+Un monitor tapado entero no siempre estira la ventana: 1536×864 exactos no se estiraron, y depende de lo que la ventana hizo antes. Por eso se evita el caso
+en lugar de contar con él.
+
+### 10.2 El arreglo en AutoCAD
+
+El controlador y el anfitrión reales, en una instancia propia y con los monitores del Owner. Las posiciones se leyeron en píxeles reales. Corrida con el
+código corregido tras la primera vuelta de la revisión (§10.4): **242 comprobaciones, ninguna mal**. La acción más lenta tardó medio segundo. La corrida
+sobre el Candidato está en §11.
+
+- **192 parejas ordenadas** de maximizar, mitades y centrar en los dos monitores, con AutoCAD en el principal, en la laptop, y maximizado en la laptop.
+  Maximizada en la laptop queda en 1919×1020 de 1920×1020 con AutoCAD en el principal, y en 1920×1020 con AutoCAD en la laptop. En el principal, con
+  AutoCAD en la laptop, queda en 1920×1031 de 1920×1032, por el redondeo de las unidades.
+- **En cada una de esas tres situaciones:** `RACKCAD` de nuevo, restaurar, acoplar y soltar, maximizar desde acoplada, ir y volver, a caballo, y casi
+  perdida, que vuelve a 80,80.
+- **AutoCAD de un monitor al otro, en los dos sentidos.** Acoplar, mover AutoCAD y desacoplar devuelve 700×650 en 610,191. Maximizada en la laptop, mover
+  AutoCAD no la cambia; al moverla después se ve a 2399×1275, o a 1536×816 en el otro sentido. «Maximizar» la deja otra vez llena y «Restaurar» devuelve
+  700×650 en su sitio.
+- **Con «Auto-hide»,** en los dos sentidos: queda anclada, `RACKCAD` no la suelta, y desacoplar devuelve 700×650 en su sitio.
+
+Al reiniciar AutoCAD, con AutoCAD en el principal y cerrado con un dibujo abierto, en siete sesiones:
+
+| Al cerrar, en la laptop | Al volver a abrir |
+|---|---|
+| Maximizada, -1919,0 1919×1020 | -1920,0 1919×1020. El contenido se ve en 1888×1008 píxeles, contados en la pantalla: sin estirar. El menú dice «Maximizada», y al moverla no cambia de tamaño |
+| Mitad derecha, -960,0 960×1020 | -1344,0 960×1020: en la laptop y entera, pero corrida a la izquierda (A-3 §4) |
+| Centrada, -1440,0 960×1020 | Igual |
+
+El perfil del Owner se respaldó antes y se devolvió después, sin otro AutoCAD abierto.
+
+**Un solo monitor:** con el otro monitor desconectado por el Owner, la laptop queda como única pantalla y principal, al 125 %. Con AutoCAD maximizado y en
+ventana, 40 comprobaciones sin fallos: maximizar, mitades y centrar en todos los órdenes, restaurar, y acoplar y desacoplar. Maximizada llena
+1920×1020, contados en la pantalla. «Mover al siguiente monitor» dice «Solo hay un monitor». La casi perdida vuelve a 80,80.
+
+**Solo simulado, en pruebas unitarias:** tres monitores, vertical, desconectar un monitor con AutoCAD abierto, y escalas de 100, 125, 150 y 200 % mezcladas de nueve formas, con
+AutoCAD en cada uno de los monitores menos en una combinación. Esa y otra más son el límite de A-3 §4. Entre ellas, dos monitores y la laptop.
+
+### 10.3 Sensibilidad
+
+Cada regla se rompió a propósito en una copia, y alguna prueba debía ponerse en rojo:
+
+- **17 cambios en las reglas puras,** todos en rojo y el control en verde (152 casos): escribir la esquina o el tamaño sin traducir; quitar la unidad
+  libre, o dejarla solo a la izquierda; recortar también una ventana compartida; insistir con la misma petición; un solo intento; aceptar cualquier
+  marco; comparar en píxeles los tamaños recordados; dar por «en su sitio» una ventana de otro tamaño; rescatar solo si falla la esquina; no actualizar
+  las unidades al acoplar; y cinco sobre de quién es el tamaño que queda cuando AutoCAD no cumple.
+- **5 cambios en el anfitrión y en `RackCadScreen`,** todos en rojo: no volver a escribir la esquina, leer la escala o el tamaño sin lo que Windows estira,
+  no devolver la forma de leer la pantalla, y añadir una llamada que mueve ventanas.
+
+A la primera, cinco quedaron en verde: la ventana compartida, «en su sitio», y tres de los tamaños que quedan tras un fallo. Se añadieron sus pruebas.
+
+### 10.4 Revisión independiente
+
+**Primera vuelta.** Sobre `a6066d931`, un revisor que no escribió el código dio **NO CONFORME** y el Architect **NOT CONFORMING**, con la enmienda aceptada con cambios. Los
+dos encontraron por separado el mismo fallo:
+
+| Hallazgo | Corrección |
+|---|---|
+| REQUIRED. Si AutoCAD cambiaba de monitor, el menú tomaba por tamaño del usuario el que había cambiado Windows, y se perdía el anterior | Los tamaños recordados se comparan en unidades de AutoCAD (A-3 §3, punto 9) |
+| REQUIRED. Con el tamaño mal y la esquina bien, la ventana podía quedar fuera de alcance | Se rescata también entonces (A-3 §3, punto 10) |
+| REQUIRED. El límite no es «tres escalas distintas», y faltaban otros dos, cláusulas por citar y precisiones | A-3 §2 a §5 y la guía |
+| REQUIRED. Medir con captura la ventana maximizada tras reiniciar, y repetir «Auto-hide» | §10.2 |
+| El comentario de `UseWindowsForms` hablaba de código retirado | Corregido. Quitarlo da dos avisos de referencias, porque `AcMgd` lo usa |
+
+**Segunda vuelta.** Sobre `edc0f12b4`, los dos dieron por cerrado lo anterior y encontraron, otra vez por separado, una rama que faltaba:
+
+| Hallazgo | Corrección |
+|---|---|
+| REQUIRED. Maximizar, llevar AutoCAD al otro monitor, acoplar y desacoplar perdía el sitio, y a veces el tamaño | Al acoplar se guardan las unidades nuevas del tamaño normal |
+| Si fallan a la vez la esquina y el tamaño, el que deja Windows pasaba por ser del usuario | Un tamaño que sale de una acción no cumplida no es del usuario (A-3 §3, punto 10) |
+
+En lugar de añadir los casos sueltos, la prueba recorre las 3750 secuencias de cinco pasos entre maximizar, media pantalla, acoplar, llevar AutoCAD al otro
+monitor y arrastrar, que empiezan por una acción del menú, con AutoCAD en cada uno de los dos monitores.

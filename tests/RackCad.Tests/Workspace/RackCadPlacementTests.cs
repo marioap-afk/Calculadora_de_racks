@@ -860,6 +860,17 @@ public class RackCadPlacementTests
         Does(menu, RackCadPlacementAction.Restore);
         Assert.Equal(Normal, palette.Rect);
 
+        var (low, menuLow) = Desk(Main);
+        low.Tallest = 1032;
+        Does(menuLow, RackCadPlacementAction.Maximize);
+        low.Tallest = 600;
+        Assert.Equal(RackCadPlacementController.ElsewhereText, menuLow.Run(RackCadPlacementAction.Restore).Message);
+        Assert.Equal((700, 600), (low.Rect.Width, low.Rect.Height)); // it is not a size of the user either
+        low.Tallest = 1032;
+        Does(menuLow, RackCadPlacementAction.Maximize);
+        Does(menuLow, RackCadPlacementAction.Restore);
+        Assert.Equal(Normal, low.Rect);
+
         var (small, menuSmall) = At(new ScreenRect(10, 10, 325, 326), Monitor("TINY", 0, 0, 500, 900, primary: true));
         Does(menuSmall, RackCadPlacementAction.LeftHalf); // 300 asked, and the minimum of AutoCAD, with its frame, is 325
         Assert.Equal(325, small.Rect.Width);
@@ -874,6 +885,27 @@ public class RackCadPlacementTests
         Assert.Equal(RackCadPlacementController.ElsewhereText, menu.Run(RackCadPlacementAction.Maximize).Message);
         Assert.Equal((80, 80), (Math.Max(palette.Rect.Left, 80), Math.Max(palette.Rect.Top, 80)));
         Assert.True(palette.Rect.Right <= Main.WorkArea.Right + 1 && palette.Rect.Bottom <= Main.WorkArea.Bottom + 1, palette.Rect.ToString());
+
+        (palette, menu) = At(new ScreenRect(2000, 0, 700, 700), Main, Portrait);
+        palette.LandsAt = (5000, 4000);
+        Assert.Equal(RackCadPlacementController.ElsewhereText, menu.Run(RackCadPlacementAction.LeftHalf).Message);
+        Assert.Equal((540, 1032), (palette.Rect.Width, palette.Rect.Height)); // cut to the main monitor: neither is this a size of the user
+        Does(menu, RackCadPlacementAction.Maximize);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal((700, 700), (palette.Rect.Width, palette.Rect.Height));
+    }
+
+    [Fact]
+    public void WhenAutoCadDoesNotMoveItItIsStillTheWindowOfTheUser()
+    {
+        var (palette, menu) = Desk(Main);
+        palette.Stubborn = true;
+        Assert.Equal(RackCadPlacementController.ElsewhereText, menu.Run(RackCadPlacementAction.Maximize).Message);
+        palette.Stubborn = false;
+        var dragged = palette.Rect = palette.Rect with { Left = 520 };
+        Does(menu, RackCadPlacementAction.Maximize);
+        Does(menu, RackCadPlacementAction.Restore);
+        Assert.Equal(dragged, palette.Rect);
     }
 
     [Fact]

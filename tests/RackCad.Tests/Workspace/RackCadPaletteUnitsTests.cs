@@ -19,7 +19,7 @@ public class RackCadPaletteUnitsTests
     {
         private readonly double[] _factors;
         private int _autoCad;
-        private bool _docked;
+        private int _stretchedBy; // the monitor where AutoCAD was the last time the window moved: Windows does not change it before
         private ScreenRect _rect = new(60, 60, 600, 600); // in the units of AutoCAD
 
         public Desk(int autoCad, params (int Left, int Top, int Width, int Height, int Percent)[] monitors)
@@ -27,7 +27,7 @@ public class RackCadPaletteUnitsTests
             // AutoCAD knows the scaling of the main monitor, the one with its corner at 0,0.
             var main = monitors.Single(m => m is { Left: 0, Top: 0 }).Percent;
             _factors = monitors.Select(m => m.Percent / (double)main).ToArray();
-            _autoCad = autoCad;
+            _autoCad = _stretchedBy = autoCad;
             Monitors = monitors.Select((m, i) => new RackCadMonitor(
                 "M" + i, new ScreenRect(m.Left, m.Top, m.Width, m.Height), new ScreenRect(m.Left, m.Top, m.Width, m.Height - 48 * m.Percent / 100), m is { Left: 0, Top: 0 },
                 new ScreenRect(m.Left, m.Top, (int)Math.Round(m.Width / _factors[i]), (int)Math.Round(m.Height / _factors[i])))).ToList();
@@ -39,15 +39,18 @@ public class RackCadPaletteUnitsTests
 
         public int Smallest { get; set; } = 1;
 
+        public bool Docked { get; private set; }
+
         public void Write(ScreenRect rect)
         {
             Writes++;
+            _stretchedBy = _autoCad;
             _rect = rect with { Width = Math.Max(Smallest, rect.Width), Height = Math.Max(Smallest, rect.Height) };
         }
 
         public RackCadSeenWindow Read()
         {
-            var by = _autoCad;
+            var by = _stretchedBy;
             for (var i = 0; i < Monitors.Count; i++)
             {
                 var m = Monitors[i].InAutoCad;
@@ -66,24 +69,32 @@ public class RackCadPaletteUnitsTests
             return Read().OnScreen;
         }
 
-        /// <summary>The user takes AutoCAD to another monitor. The palette keeps its units, and with them it gets other pixels.</summary>
-        public void TakeAutoCadTo(int monitor) => _autoCad = monitor;
+        /// <summary>The user takes AutoCAD to the other of two monitors. The palette keeps its units, and with them it gets other pixels when it moves.</summary>
+        public void TakeAutoCadToTheOther() => _autoCad = 1 - _autoCad;
 
-        public void Drag(int x, int y) => _rect = _rect with { Left = _rect.Left + x, Top = _rect.Top + y };
+        public void Drag(int x, int y)
+        {
+            if (!Docked) (_stretchedBy, _rect) = (_autoCad, _rect with { Left = _rect.Left + x, Top = _rect.Top + y });
+        }
 
         RackCadPaletteReading IRackCadPaletteSurface.Read()
         {
-            var by = _docked ? _factors[_autoCad] : Read().Factor;
+            var by = Docked ? _factors[_autoCad] : Read().Factor;
             var frame = Monitors[_autoCad].WorkArea;
-            return new() { Rect = _docked ? frame with { Width = 300 } : Read().OnScreen, IsDocked = _docked, Monitors = Monitors, Scale = by, Stretch = by };
+            return new() { Rect = Docked ? frame with { Width = 300 } : Read().OnScreen, IsDocked = Docked, Monitors = Monitors, Scale = by, Stretch = by };
         }
 
         void IRackCadPaletteSurface.Place(ScreenRect rect) => Place(rect);
 
         // It comes out with the size it floated with, where AutoCAD chooses.
-        void IRackCadPaletteSurface.Float() => (_docked, _rect) = (false, _rect with { Left = Monitors[_autoCad].InAutoCad.Left + 80, Top = Monitors[_autoCad].InAutoCad.Top + 80 });
+        void IRackCadPaletteSurface.Float()
+        {
+            Docked = false;
+            _stretchedBy = _autoCad;
+            _rect = _rect with { Left = Monitors[_autoCad].InAutoCad.Left + 80, Top = Monitors[_autoCad].InAutoCad.Top + 80 };
+        }
 
-        void IRackCadPaletteSurface.Dock(bool left) => _docked = true;
+        void IRackCadPaletteSurface.Dock(bool left) => Docked = true;
     }
 
     private static readonly (int, int, int, int, int) Laptop = (-1920, 0, 1920, 1080, 125), Big = (0, 0, 1920, 1080, 100);
@@ -174,31 +185,40 @@ public class RackCadPaletteUnitsTests
     }
 
     /// <summary>
-    /// AutoCAD goes from one monitor of the Owner to the other, and Windows gives the window other pixels. Nobody resized it: the size the user had
-    /// comes back, docked in between or maximized and dragged.
+    /// AutoCAD goes between the monitors of the Owner, and Windows gives the window other pixels. Nobody resized it, so the size the user had comes
+    /// back after any five steps; and from the frame of AutoCAD, also its place.
     /// </summary>
     [Theory]
-    [InlineData(1, 0)]
-    [InlineData(0, 1)]
-    public void TheSizeOfTheUserComesBackAfterAutoCadGoesToAnotherMonitor(int from, int to)
+    [InlineData(0)]
+    [InlineData(1)]
+    public void TheSizeOfTheUserComesBackWhateverAutoCadDidMeanwhile(int autoCad)
     {
-        foreach (var dock in new[] { true, false })
-        foreach (var maximize in new[] { true, false })
+        var steps = new (string Name, Action<Desk, RackCadPlacementController> Do)[]
         {
-            var desk = new Desk(from, Laptop, Big);
-            var menu = new RackCadPlacementController(desk);
-            var normal = desk.Place(RackCadPaletteLayout.Center(700, 650, desk.Monitors[1]));
-            Assert.True(menu.Run(dock ? RackCadPlacementAction.DockRight : RackCadPlacementAction.Maximize).Done);
-            desk.TakeAutoCadTo(to);
-            Assert.DoesNotContain("Maximizada", menu.Describe().Where); // it is docked, or it no longer fills its monitor
-            if (!dock) desk.Drag(60, 40);
-            if (maximize) Assert.True(menu.Run(RackCadPlacementAction.Maximize).Done);
-            Assert.True(menu.Run(RackCadPlacementAction.Restore).Done);
+            ("maximizar", (_, menu) => menu.Run(RackCadPlacementAction.Maximize)),
+            ("mitad", (_, menu) => menu.Run(RackCadPlacementAction.RightHalf)),
+            ("acoplar", (_, menu) => menu.Run(RackCadPlacementAction.DockRight)),
+            ("mover AutoCAD", (desk, _) => desk.TakeAutoCadToTheOther()),
+            ("arrastrar", (desk, _) => desk.Drag(60, 40)),
+        };
+        var wrong = new List<string>();
+        for (var first = 0; first < 3; first++) // the menu acts first: until then the window is the user's
+            for (var rest = 0; rest < 625; rest++)
+            {
+                var desk = new Desk(autoCad, Laptop, Big);
+                var menu = new RackCadPlacementController(desk);
+                var normal = desk.Place(RackCadPaletteLayout.Center(700, 650, desk.Monitors[1]));
+                var path = new[] { first, rest / 125, rest / 25 % 5, rest / 5 % 5, rest % 5 };
+                foreach (var step in path) steps[step].Do(desk, menu);
 
-            var there = desk.Read().OnScreen;
-            Assert.True(RackCadPaletteLayout.SameSize(there, normal), $"docked {dock}, maximized {maximize}: {there}");
-            if (dock && !maximize) Assert.True(RackCadPaletteLayout.SameCorner(there, normal), there.ToString());
-        }
+                var docked = desk.Docked;
+                var done = menu.Run(RackCadPlacementAction.Restore);
+                var there = desk.Read().OnScreen;
+                if (!done.Done || !RackCadPaletteLayout.SameSize(there, normal) || docked && !RackCadPaletteLayout.SameCorner(there, normal))
+                    wrong.Add($"{string.Join(", ", path.Select(p => steps[p].Name))}: {there} {done.Message}");
+            }
+
+        Assert.True(wrong.Count == 0, wrong.Count + "\n" + string.Join("\n", wrong.Take(10)));
     }
 
     [Fact]
@@ -206,9 +226,13 @@ public class RackCadPaletteUnitsTests
     {
         var desk = new Desk(1, Laptop, Big);
         var menu = new RackCadPlacementController(desk);
-        desk.Place(RackCadPaletteLayout.Center(700, 650, desk.Monitors[1]));
+        desk.Place(RackCadPaletteLayout.Center(700, 650, desk.Monitors[0]));
         menu.Run(RackCadPlacementAction.Maximize);
-        desk.TakeAutoCadTo(0);
+        Assert.StartsWith("Maximizada", menu.Describe().Where);
+        desk.TakeAutoCadToTheOther();
+        Assert.StartsWith("Maximizada", menu.Describe().Where);
+        desk.Drag(1, 1);
+        Assert.StartsWith("Flotando", menu.Describe().Where); // in the same corner, but Windows made it larger than its monitor
         desk.Write(new ScreenRect(100, 100, 640, 480));
         var resized = desk.Read().OnScreen;
         menu.Run(RackCadPlacementAction.Maximize);
@@ -241,13 +265,15 @@ public class RackCadPaletteUnitsTests
     {
         var desk = new Desk(1, monitors);
         var menu = new RackCadPlacementController(desk);
-        desk.Place(RackCadPaletteLayout.Center(700, 640, desk.Monitors.OrderByDescending(m => m.Bounds.Width).First()));
+        var normal = desk.Place(RackCadPaletteLayout.Center(700, 640, desk.Monitors.OrderByDescending(m => m.Bounds.Width).First()));
         var before = desk.Writes;
         var result = menu.Run(RackCadPlacementAction.Maximize);
         Assert.Equal((false, RackCadPlacementController.ElsewhereText), (result.Done, result.Message));
         Assert.InRange(desk.Writes - before, 1, 6); // it does not insist
         Assert.Null(RackCadPalettePlacement.KeepOnScreen(desk.Read().OnScreen, false, desk.Read().Factor, desk.Monitors));
+        menu.Run(RackCadPlacementAction.Maximize); // the size it took is not the user's
         Assert.True(menu.Run(RackCadPlacementAction.Restore).Done);
+        Assert.True(RackCadPaletteLayout.SameSize(desk.Read().OnScreen, normal), desk.Read().OnScreen.ToString());
     }
 
     [Fact]
