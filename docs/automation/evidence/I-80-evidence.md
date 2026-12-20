@@ -438,3 +438,68 @@ Duracion activa:       UNKNOWN (no declarada)
 - La validación vale para `07bbbbfe8`. Al registrarla, `origin/main` ya iba por `036969902`, con cambios de Push Back, de la CI y de las pruebas Legacy. No comparte
   ningún archivo con esta rama, y la mezcla de prueba sale sin conflictos. Integrar exige traer ese `main`, un Candidato nuevo con toda su evidencia, y que el
   Owner decida si repite la validación (AGENTS.md, «Reutilización de evidencia»).
+
+## 13. Candidato de la integración `4ba802c28` (2026-12-20)
+
+Une `main` `036969902` a la rama, por la orden del Owner ([decisiones](../decisions/I-80.md) §12). Reemplaza a `07bbbbfe8`, el que validó el Owner. La mezcla no
+tuvo conflictos y ningún archivo cambió en los dos lados. Ese `main` sí cambia código de la ventana RackCad, pero no de su colocación: el cálculo del editor de Push
+Back (`PushBackDraftEditor`) y la lectura de variables (`LinkedRackDesign`). Por eso el smoke añade un borrador de Push Back.
+
+```text
+Candidate SHA:         4ba802c285fd0729cc29e999c81abe9d7a52e986
+Arbol limpio:          SI (0 cambios al empezar y al terminar cada suite)
+SDK resuelto:          8.0.423 (%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe)
+Core Full local:       PASS  23094 superadas, 0 fallos, 403 omitidas, 23497 total (10:33:14-10:50:11 UTC-6, 15 m 22 s)
+UI Full local:         PASS  4048 superadas, 0 fallos, 34 omitidas, 4082 total (10:33:13-10:50:40 UTC-6, 17 m 6 s)
+Debug UI build:        PASS  0 errores, 0 avisos
+Debug Plugin build:    PASS  0 errores, 0 avisos
+CI exact SHA:          GREEN run 50650422826, event=push, head_sha=4ba802c28, todos los jobs success; mismos totales
+Cobertura:             run 50651067620, workflow_dispatch; measured-sha=4ba802c28; 87075/94070 lineas, 42436/52798 ramas
+Owner validation:      APROBADA sobre 07bbbbfe8 y aceptada por el Owner para este Candidato (§12 y decisiones §12)
+```
+
+Full corre con `--filter "Category!=Legacy"`, como pide el `main` nuevo (ADR-0084): por eso los totales bajan respecto a los de §11, sin que falte ninguna
+prueba de I-80. DLL: `D:\i80-ov3\RackCad.Plugin.dll`, `ProductVersion
+1.0.0+4ba802c285fd0729cc29e999c81abe9d7a52e986`, SHA-256 `0ECD1BDE626F4FF75E8709C6A2D489F7322E14CB210A73C216E50C7B948F6EFE`.
+
+**Smoke técnico en AutoCAD 2025 con ese DLL,** en una instancia propia y con los dos monitores del Owner (laptop al 125 % y principal al 100 %): **250
+comprobaciones, ninguna mal** (hasta las 10:54 UTC-6). La acción más lenta tardó 298 ms. Es la corrida de dos monitores de §11.1 entera, con los mismos
+resultados, más un borrador de Push Back con cambios: sigue el mismo tras mover la ventana y tras ir a otro dibujo y volver. No se repitieron la corrida con la
+laptop sola ni los reinicios de AutoCAD: el producto de I-80 es igual, archivo por archivo, al de `07bbbbfe8`. El perfil de AutoCAD del Owner no cambió.
+
+| ID | Estado |
+|---|---|
+| READY-01 | cumplido: Freeze congelado en `ef943fbc1`, A-1, A-2 y A-3 versionadas; sin diferimientos |
+| READY-02 | cumplido: la orden del Owner y los documentos de producto, versionados antes del Candidato |
+| READY-03 | cumplido: sin REQUIRED abierto del Architect ni del revisor independiente |
+| READY-04 | cumplido: `main` unido a la rama; `origin/main` sin commits nuevos (fetch antes del cierre) |
+| READY-05 | cumplido: las suites y la CI de arriba, sobre el SHA exacto |
+| READY-06 | cumplido: Architect `CONFORMING`, revisor independiente `CONFORME` y Coordinator `CONFORMING` sobre `4ba802c28` |
+| READY-07 | cumplido: árbol limpio y sin cambio de producto pendiente |
+| READY-08 | cumplido por excepción del Owner: OV-01 a OV-08 se hicieron sobre `07bbbbfe8`, no sobre este SHA, y el Owner los aceptó para esta unión; ninguno retirado |
+| READY-09 | cumplido: los blobs de Freeze, A-1, A-2 y A-3 son los acordados (`4609cfe9b`, `d877aedbe`, `5abc85893`, `8cf1e1489`) |
+
+### 13.1 Desviaciones
+
+1. **Owner Validation no repetida** sobre este Candidato (AGENTS.md, «Validación del dueño»; WORKFLOW §4.5.3 y §6; INITIATIVE_LIFECYCLE §8), por decisión del
+   Owner. Cubre solo la unión con `main` `036969902`: cualquier otro avance de `main` se le pregunta.
+2. **Merge en vez de rebase** al tomar `main`, por la misma orden: la rama está publicada y el encargo prohíbe forzar la subida.
+
+### 13.2 Métricas (INITIATIVE_LIFECYCLE §11)
+
+| Métrica | Valor |
+|---|---|
+| Arquetipo inicial / final y disparadores | EXTENSION / EXTENSION; sin materialidad |
+| Rondas de Discovery y EXP | 1; sin EXP |
+| Rondas Architect y modo | Diseño del Freeze y de las tres enmiendas, y código en cada vuelta (§6, §10.4 y esta sección). Un agente que no escribió el código |
+| Gates totales / verificables | 1 / 1 |
+| Full locales | Core: 3, una por Candidato. UI: 3, una por Candidato, más un intento atascado en el segundo (§11) |
+| Intentos de Candidato e invalidaciones | 3: `84a670f38`, que no pasó OV-02; `07bbbbfe8`, validado por el Owner; y `4ba802c28`, que une `main` |
+| Intentos de CI y rojos no leídos | 17 corridas de push hasta el Candidato; 1 roja (`2c90fea0f`), leída y corregida |
+| Rondas del Owner | 2 de producto. La primera encontró que «Maximizar» no llenaba la laptop; la segunda, sin hallazgos |
+| Desviaciones | Las de §13.1 |
+| Invalidaciones de Freeze | 0; tres enmiendas (A-1, A-2 y A-3) |
+| Hallazgos escapados después del merge | UNKNOWN al cerrar |
+| Duración activa del Owner | UNKNOWN (no declarada) |
+
+El cierre, su CI, el merge en `main`, su CI y la cobertura del Candidato se registran en el tag `integration/I-80` (WORKFLOW §11.6).

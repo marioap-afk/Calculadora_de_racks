@@ -2630,6 +2630,17 @@ Lo que dejó el tipo único de número con unidades ([decisiones](automation/dec
 - **La coma decimal con unidad,** `3,5[m]`, se rechaza con «Usa punto decimal…».
 - **Una variable nueva con un valor que no se lee** muestra «1», su valor provisional. Es de antes del lote y no cambia nada guardado.
 
+## I-80 — después del cierre (2026-12-20)
+
+Lo que dejó el menú «Posición y tamaño» ([evidencia](automation/evidence/I-80-evidence.md) §10.4 y [A-3](initiatives/I-80-A-3.md) §4). Nada de esto se hace sin
+orden del Owner.
+- **Un monitor mucho más grande que los demás y con otra escala,** por ejemplo un 4K junto a una laptop al 200 %: «Maximizar» puede no llenarlo. El menú lo avisa
+  y la ventana queda a la vista.
+- **Si AutoCAD no cumple «Centrar» o «Mover»** y deja la ventana con otro tamaño, «Restaurar» no devuelve el anterior. Solo se vio en simulación.
+- **Sin probar en AutoCAD:** tres monitores, uno vertical, desconectar uno con AutoCAD abierto y escalas de 150 o 200 %.
+- **En el ancho mínimo, «Mostrar la lista» sale recortado.** Ya pasaba antes de I-80.
+- **ID79, diferido por el Owner:** ventana independiente, perfiles por monitor, barra de título nativa y Snap Layouts.
+
 ## I-78 — después del cierre (2026-12-18)
 
 Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78.md) §4). Nada de esto se hace sin orden del Owner.
