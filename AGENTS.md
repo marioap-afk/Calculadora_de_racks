@@ -44,12 +44,12 @@ dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj --filter "Category!=L
 # LEGACY — solo las pruebas del editor clasico
 dotnet test tests/RackCad.Tests/RackCad.Tests.csproj    --filter "Category=Legacy"
 dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj --filter "Category=Legacy"    # solo Windows
-# FULL — sin filtro: Habitual + Legacy. Es lo que significa «Full» en los gates de abajo y lo que corre el CI.
+# FULL — sin filtro: Habitual + Legacy. Es lo que significa «Full» en los gates de abajo. El CI corre lo mismo, con la suite UI repartida (abajo).
 dotnet test tests/RackCad.Tests/RackCad.Tests.csproj
 dotnet test tests/RackCad.UI.Tests/RackCad.UI.Tests.csproj                                # solo Windows
 ```
 
-Un PASS de Habitual **nunca** sustituye a Full: «Core Full», «UI Full», el Candidato y el cierre se ejecutan SIN filtro, Legacy
+Un PASS de Habitual **nunca** sustituye a Full: «Core Full», «UI Full» y el Candidato se ejecutan SIN filtro, Legacy
 incluido. Una invocacion Legacy que selecciona cero pruebas es un FALLO (regla de seleccion mas abajo). **Criterio para clasificar
 una prueba nueva o existente:** es Legacy solo si su valor de regresion es EXCLUSIVAMENTE el layout, los controles, el wiring o la
 interaccion de una ventana del editor clasico (`RackSelectiveWindow`, `RackDynamicSystemWindow`, `RackPushBackSystemWindow`,
@@ -58,6 +58,10 @@ Domain, Application, calculo, geometria, BOM, catalogos, persistencia, servicios
 cualquier resultado funcional cuyo frontend clasico es solo el arnes de la prueba, se queda en Habitual. Instanciar una ventana clasica
 no basta; ante la duda, Habitual. La anotacion va por metodo (o por clase solo si cada prueba de la clase es Legacy). Legacy es una
 categoria, nunca un `Skip`.
+
+**El CI tambien corre las dos suites ENTERAS, Legacy incluido.** La Core va sin filtro. La suite UI va repartida en dos maquinas, con dos
+filtros contrarios que juntos suman la suite completa; el job requerido `ui-tests` solo queda en `success` si las dos partes pasan y entre
+las dos corrieron cada prueba una sola vez. Ese reparto es solo del CI: en local, Full sigue siendo SIN filtro.
 
 **Hay DOS suites automatizadas y ambas son canonicas.** No existe un unico comando de pruebas: cuando
 un gate exige la validacion automatizada completa, exige **las dos** (ver «Pruebas — definicion de
@@ -152,16 +156,22 @@ Un cambio de comportamiento esta terminado cuando:
    | **Push interno de implementacion** | Full antes de cada push de comportamiento | Focales/relevantes; Core Full **no obligatorio** antes de cada push interno | UI Full **no obligatoria** antes del push por LC-UI; pruebas UI focales/relevantes siguen segun el comportamiento |
    | **Cierre de gate funcional V2** | No aplica como regla V2 | **Core Full obligatorio**, despues del commit, con arbol limpio y sobre el SHA de cierre | LC-UI se conserva; UI Full solo si el gate exige Full |
    | **`FINAL_CANDIDATE_SHA`** | **Core Full obligatorio** | **Core Full obligatorio** | **UI Full obligatoria** |
-   | **Cierre documental de iniciativa** | **Core Full obligatorio** | **Core Full obligatorio** | **UI Full obligatoria** |
+   | **Cierre documental de iniciativa** | **no obligatorio**: CI verde de su SHA (ver abajo) | **no obligatorio**: CI verde de su SHA (ver abajo) | **no obligatoria**: CI verde de su SHA (ver abajo) |
    | **Punto que exija Full** | **obligatoria** | **obligatoria** | **obligatoria** |
 
    **Iteracion interna V2.** Exige pruebas focales del comportamiento en curso con RED→GREEN y conteo,
    pruebas relevantes del sistema/componente y los builds/guardias que aporten evidencia necesaria.
    El CI completo sigue corriendo en cada push. Esta cadencia moderada termina en Core Full local al
    cierre de **cada** gate funcional; no adopta el modelo «Core Full solo en el Candidato».
-   El cierre documental conserva el Full que exige `WORKFLOW.md`: una corrida anterior solo se reutiliza
-   si el cierre es literalmente el mismo SHA y cumple clase, proposito, alcance e invalidadores; un SHA
-   de cierre nuevo repite la evidencia requerida.
+
+   **Cierre solo documental** ([ADR-0083](docs/adr/0083-el-cierre-documental-se-acredita-con-su-ci.md)). Un commit de
+   cierre que SOLO toca documentacion se acredita con su **propia corrida de CI de `push`**, con todos
+   los jobs requeridos en `success` sobre ese SHA exacto: esa corrida ejecuta las dos suites completas.
+   No se repiten en local. Se comprueba mecanicamente, no se declara: `git diff --name-only
+   <candidato>..<cierre>` no lista nada fuera de `docs/`, `README.md` o `CLAUDE.md`. Si lista otra cosa,
+   no es un cierre documental y exige todo lo del Candidato. No es una reutilizacion ni una
+   equivalencia entre clases: es **que evidencia se exige** a un commit que no cambia producto, pruebas
+   ni build. El Candidato y el cierre de gate funcional V2 no cambian.
 
    **LC-UI se conserva.** La suite completa de UI no es obligatoria en local antes de cada push. Es un
    **reparto de responsabilidad declarado, no una equivalencia**: UI local y UI del CI son clases

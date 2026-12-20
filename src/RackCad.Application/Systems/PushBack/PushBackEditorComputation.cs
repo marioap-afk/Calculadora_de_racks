@@ -82,6 +82,10 @@ namespace RackCad.Application.Systems.PushBack
         internal static PushBackEditorComputation Blocked(PushBackDesign design, PushBackSystem system, string reason)
             => new PushBackEditorComputation(true, null, design, system, null, null, null, null, null, null, reason);
 
+        /// <summary>Only the design and its resolved system, for a step whose BOM and drawings nobody reads (<see cref="PushBackEditorDesignAssembler.ResolveFrom"/>).</summary>
+        internal static PushBackEditorComputation Resolved(PushBackDesign design, PushBackSystem system)
+            => new PushBackEditorComputation(true, null, design, system, null, null, null, null, null, null);
+
         public static PushBackEditorComputation Failure(string error)
             => new PushBackEditorComputation(false, error, null, null, null, null, null, null, null, new List<DynamicLateralCorte>());
     }

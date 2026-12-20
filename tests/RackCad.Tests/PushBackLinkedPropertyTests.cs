@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -8,6 +9,7 @@ using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
+using RackCad.Application.Systems.PushBack.Draft;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
@@ -49,10 +51,26 @@ namespace RackCad.Tests
 
         private static ProjectVariablesDocument Register(double n = 3.0, double x = 5.0) => DynamicLinkedPropertyTests.Register(n, x);
 
-        /// <summary>Un rack nuevo con los frentes y los niveles que se pidan y con una pieza de cada familia de seguridad; con lado B, los dos lados iguales.</summary>
+        /// <summary>El estado de cada rack de partida antes de recomponerlo, armado una vez: los recorridos del catálogo piden el mismo cientos de veces.</summary>
+        private static readonly ConcurrentDictionary<(bool TwoWay, int Fronts, int Levels, RackCatalog Catalog), Lazy<PushBackEditableState>> Starts = new();
+
+        /// <summary>
+        /// Un rack nuevo con los frentes y los niveles que se pidan y con una pieza de cada familia de seguridad; con lado B, los dos lados iguales.
+        /// Es una copia del que se armó la primera vez (<see cref="ACopyOfTheStartIsTheRackBuiltFromScratch"/>), y nada de lo que se le haga llega a otro.
+        /// </summary>
         internal static PushBackDraftEditor Draft(bool twoWay = false, int fronts = 2, int levels = 3, RackCatalog catalog = null)
         {
-            var draft = PushBackDraftEditor.CreateNew(catalog ?? Catalog);
+            var start = Starts.GetOrAdd((twoWay, fronts, levels, catalog ?? Catalog),
+                key => new Lazy<PushBackEditableState>(() => Start(key.TwoWay, key.Fronts, key.Levels, key.Catalog).Capture()));
+            var draft = new PushBackDraftEditor(catalog ?? Catalog);
+            draft.Restore(PushBackEditableStateComparer.Copy(start.Value));
+            Assert.True(draft.Recompose(), draft.LastError);
+            return draft;
+        }
+
+        private static PushBackDraftEditor Start(bool twoWay, int fronts, int levels, RackCatalog catalog)
+        {
+            var draft = PushBackDraftEditor.CreateNew(catalog);
             draft.SetSlotCount(fronts);
             draft.SetLevels(Enumerable.Range(0, fronts), levels);
             foreach (var type in new[] { SelectiveSafetyDefaults.LateralType, SelectiveSafetyDefaults.DesviadorType })
@@ -62,8 +80,30 @@ namespace RackCad.Tests
             }
 
             if (twoWay) draft.PutTwoWay(true);
-            Assert.True(draft.Recompose(), draft.LastError);
             return draft;
+        }
+
+        [Theory]
+        [InlineData(false, 2, 3)]
+        [InlineData(true, 2, 3)]
+        [InlineData(false, 1, 1)]
+        [InlineData(true, 1, 1)]
+        public void ACopyOfTheStartIsTheRackBuiltFromScratch(bool twoWay, int fronts, int levels)
+        {
+            var built = Start(twoWay, fronts, levels, WiderCatalog);
+            Assert.True(built.Recompose(), built.LastError);
+            var copy = Draft(twoWay, fronts, levels, WiderCatalog);
+            Assert.True(PushBackEditableStateComparer.Instance.Equals(built.State, copy.State));
+            Assert.Equal(built.DesignJson(), copy.DesignJson());
+            Assert.All(PushBackLinkedProperties.Catalogue.SelectMany(row => PlacesOf(row, twoWay).Select(at => at.HasValue ? at.Value.Of(row.PropertyId) : row.PropertyId)),
+                element => Assert.Equal(built.ValueOf(element), copy.ValueOf(element)));
+
+            // What is done to one copy does not reach the next one.
+            copy.State.PalletTolerance += 1.0;
+            foreach (var side in copy.Sides()) copy.Side(side).Structure.Fronts[0].PalletsDeep += 1;
+            Assert.True(copy.Recompose(), copy.LastError);
+            Assert.NotEqual(built.DesignJson(), copy.DesignJson());
+            Assert.Equal(built.DesignJson(), Draft(twoWay, fronts, levels, WiderCatalog).DesignJson());
         }
 
         private static LinkedPropertyEditState To(string variable)
@@ -343,6 +383,7 @@ namespace RackCad.Tests
             {
                 var failures = new List<string>();
                 var tried = 0;
+                var draft = Draft(twoWay, catalog: WiderCatalog); // only read: each value is tried on its own copy
                 foreach (var row in PushBackLinkedProperties.Catalogue)
                 {
                     foreach (var at in PlacesOf(row, twoWay))
@@ -350,7 +391,6 @@ namespace RackCad.Tests
                         var element = at.HasValue ? at.Value.Of(row.PropertyId) : row.PropertyId;
                         foreach (var blank in new[] { false, true })
                         {
-                            var draft = Draft(twoWay, catalog: WiderCatalog);
                             if (draft.ValueOf(element) is not double own) continue;
                             if (blank && row.PropertyId == PushBackLinkedProperties.Blank) continue;
                             var empty = row.EmptyIsAutomatic && own == row.AutomaticValue; // a variable does not give the empty field
