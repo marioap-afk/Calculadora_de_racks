@@ -104,7 +104,7 @@ namespace RackCad.Plugin
             try
             {
                 RackCadRackDoorPort.SayRenamed(document, names);
-                if (applied.LabelsChanged) document.Editor.Regen();
+                if (applied.NeedsRegen) document.Editor.Regen(); // confirming has already drawn the views whose label changed
             }
             catch (System.Exception ex)
             {

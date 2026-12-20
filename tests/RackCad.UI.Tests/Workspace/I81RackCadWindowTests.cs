@@ -87,6 +87,28 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { "DIN-1", "SEL-1" }, Unwritten(rig).Keys.OrderBy(id => id));
         }
 
+        /// <summary>The window fails half way: its answer is none, never the part it had, and then no rack can be renamed.</summary>
+        [Fact]
+        public void AnAnswerThatFailsIsNoAnswer()
+        {
+            var ask = new RackCadRenameAsk(DraftRig.Session, new FailsAfterTheFirst());
+            Assert.Throws<InvalidOperationException>(() => new DraftRig().Door.AskUnwritten(ask));
+            Assert.Null(ask.Unwritten);
+        }
+
+        private sealed class FailsAfterTheFirst : IReadOnlyCollection<string>
+        {
+            public int Count => 2;
+
+            public IEnumerator<string> GetEnumerator()
+            {
+                yield return "SEL-1";
+                throw new InvalidOperationException("a medias");
+            }
+
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
         // ------------------------------------------------------------------ after applying
 
         private static RackCadRenamed Renamed(SessionId session, params (string Id, string Name)[] names)

@@ -23,6 +23,8 @@ namespace RackCad.Plugin.Renaming
         private readonly IReadOnlyList<string> _referenceKeys;
         private readonly Dictionary<ObjectId, string> _lockedLayers = new Dictionary<ObjectId, string>();
         private readonly List<string> _blockNames = new List<string>();
+        private readonly Dictionary<(ObjectId, double, double, double, double, double, double, double), Extents3d?> _boxes
+            = new Dictionary<(ObjectId, double, double, double, double, double, double, double), Extents3d?>();
         private IReadOnlyList<RackPayloadScan> _definitions;
 
         /// <param name="referenceKeys">The references the plan was made of: the drawing says which definition each one draws now.</param>
@@ -105,14 +107,18 @@ namespace RackCad.Plugin.Renaming
         public void RenameBlock(string definitionKey, string name)
             => ((BlockTableRecord)_transaction.GetObject(IdOf(definitionKey), OpenMode.ForWrite)).Name = name;
 
-        public void RefreshReferences(string definitionKey)
+        public bool RefreshReferences(string definitionKey)
         {
+            var isShown = true;
             foreach (var reference in ReferencesOf((BlockTableRecord)_transaction.GetObject(IdOf(definitionKey), OpenMode.ForRead), OpenMode.ForWrite))
             {
                 // Opening for write records no undo; this assignment does, so U and REDO repaint the reference as well (LateralHeaderDrawer).
                 reference.Position = reference.Position;
                 reference.RecordGraphicsModified(true);
+                isShown &= ((BlockTableRecord)_transaction.GetObject(reference.OwnerId, OpenMode.ForRead)).IsLayout;
             }
+
+            return isShown;
         }
 
         private RackRenameDefinition Detailed(ObjectId id, string name, RackEmbedDocument embed)
@@ -137,26 +143,42 @@ namespace RackCad.Plugin.Renaming
             return box is { } found ? found.MinPoint + (found.MaxPoint - found.MinPoint) / 2.0 : Point3d.Origin;
         }
 
-        private static Extents3d? BoxOf(IEnumerable<Entity> entities)
+        private Extents3d? BoxOf(IEnumerable<Entity> entities)
         {
             Extents3d? box = null;
             foreach (var entity in entities)
             {
-                Extents3d own;
-                try
-                {
-                    own = entity.GeometricExtents;
-                }
-                catch (Autodesk.AutoCAD.Runtime.Exception)
-                {
-                    continue; // an entity with nothing to draw has no extents, and says so by throwing
-                }
-
+                if (!(BoxOf(entity) is { } own)) continue;
                 if (box is { } known) own.AddExtents(known);
                 box = own;
             }
 
             return box;
+        }
+
+        // AutoCAD goes through a block every time its box is asked for, and the racks of a drawing repeat a few pieces thousands of times. A piece with
+        // the same block, turn, scale and normal has the same box somewhere else.
+        private Extents3d? BoxOf(Entity entity)
+        {
+            if (entity.GetType() != typeof(BlockReference)) return ExtentsOf(entity); // an array or a table of blocks is more than its block
+            var piece = (BlockReference)entity;
+            if (piece.AttributeCollection.Count > 0) return ExtentsOf(piece);
+            var at = piece.Position.GetAsVector();
+            var key = (piece.BlockTableRecord, piece.Rotation, piece.ScaleFactors.X, piece.ScaleFactors.Y, piece.ScaleFactors.Z, piece.Normal.X, piece.Normal.Y, piece.Normal.Z);
+            if (!_boxes.TryGetValue(key, out var box)) _boxes[key] = box = ExtentsOf(piece) is { } found ? new Extents3d(found.MinPoint - at, found.MaxPoint - at) : (Extents3d?)null;
+            return box is { } own ? new Extents3d(own.MinPoint + at, own.MaxPoint + at) : (Extents3d?)null;
+        }
+
+        private static Extents3d? ExtentsOf(Entity entity)
+        {
+            try
+            {
+                return entity.GeometricExtents;
+            }
+            catch (Autodesk.AutoCAD.Runtime.Exception)
+            {
+                return null; // an entity with nothing to draw has no extents, and says so by throwing
+            }
         }
 
         private IEnumerable<Entity> EntitiesOf(BlockTableRecord record)

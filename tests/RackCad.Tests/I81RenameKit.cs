@@ -136,6 +136,9 @@ namespace RackCad.Tests
 
         public int Refreshed { get; private set; }
 
+        /// <summary>The definition that has a reference inside another block, which confirming does not draw again.</summary>
+        public string InsideAnotherBlock { get; set; }
+
         /// <summary>The write that fails, counted from 1; 0 for none.</summary>
         public int FailAt { get; set; }
 
@@ -234,7 +237,11 @@ namespace RackCad.Tests
             Change(definitionKey, definition => definition with { BlockName = name });
         }
 
-        public void RefreshReferences(string definitionKey) => Refreshed++;
+        public bool RefreshReferences(string definitionKey)
+        {
+            Refreshed++;
+            return definitionKey != InsideAnotherBlock;
+        }
 
         /// <summary>One operation of the command: it is confirmed only when the run says it wrote, and a failure leaves the drawing as it was.</summary>
         public RackRenameOutcome Apply(RackRenamePlan approved, Func<IReadOnlyCollection<string>, IReadOnlyDictionary<string, string>> drafts = null)

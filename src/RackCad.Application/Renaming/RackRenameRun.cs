@@ -24,8 +24,11 @@ namespace RackCad.Application.Renaming
 
         void RenameBlock(string definitionKey, string name);
 
-        /// <summary>Marks the references of that definition as changed, so the screen shows it now and after an Undo.</summary>
-        void RefreshReferences(string definitionKey);
+        /// <summary>
+        /// Marks the references of that definition as changed, so confirming draws them again, and so does an Undo. False when one of them is inside
+        /// another block: only a regeneration shows that one.
+        /// </summary>
+        bool RefreshReferences(string definitionKey);
     }
 
     public enum RackRenameOutcomeKind
@@ -40,7 +43,7 @@ namespace RackCad.Application.Renaming
         NothingToDo,
     }
 
-    public sealed record RackRenameOutcome(RackRenameOutcomeKind Kind, RackRenamePlan Plan, RackRenameReading Reading, bool LabelsChanged);
+    public sealed record RackRenameOutcome(RackRenameOutcomeKind Kind, RackRenamePlan Plan, RackRenameReading Reading, bool NeedsRegen);
 
     /// <summary>
     /// Applies a plan that was approved (I-81 §2.8): it reads the drawing again, makes the same plan on it, writes only when it is the same one and
@@ -78,11 +81,11 @@ namespace RackCad.Application.Renaming
             foreach (var (key, name) in RackRenameBlockNames.Steps(renames, snapshot.BlockNames, index => "RACKRENOMBRAR-" + mark + "-" + index.ToString(CultureInfo.InvariantCulture)))
                 drawing.RenameBlock(key, name);
 
-            var labeled = writes.Where(write => write.LabelKey != null).ToList();
-            foreach (var write in labeled) drawing.RefreshReferences(write.DefinitionKey);
+            var needsRegen = false;
+            foreach (var write in writes.Where(write => write.LabelKey != null)) needsRegen |= !drawing.RefreshReferences(write.DefinitionKey);
 
             foreach (var write in writes) RequireWritten(drawing.ReadBack(write.DefinitionKey), write, write.BlockName ?? current[write.DefinitionKey]);
-            return new RackRenameOutcome(RackRenameOutcomeKind.Written, plan, reading, labeled.Count > 0);
+            return new RackRenameOutcome(RackRenameOutcomeKind.Written, plan, reading, needsRegen);
         }
 
         private static void RequireWritten(RackRenameDefinition found, RackRenameWrite write, string blockName)
