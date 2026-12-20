@@ -109,7 +109,9 @@ namespace RackCad.Application.Systems.Mezzanine
         }
 
         private const double DefaultAisle = 38.4;
-        private const int DefaultJoists = 4;
+
+        /// <summary>The cargadores of an aisle, or of the racks, when nobody has said others: four in each front.</summary>
+        public static MezzanineJoists DefaultJoists { get; } = new MezzanineJoists(false, 4, 18);
 
         /// <summary>The mezzanine without a line nor the aisle before it (after it, for the first one); the last line stays.</summary>
         public static MezzanineRack RemoveLine(MezzanineRack rack, int line)
@@ -162,7 +164,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>
         /// One more floor over the last, as far from it as that one from the one below. The types take under it the levels they had above the last floor or, with
-        /// none there, the ones under it; every aisle takes the floor where it has the last one, with the same at its ends.
+        /// none there, the ones under it; every aisle takes the floor where it has the last one, with the same at its ends, and the same railing goes over it.
         /// </summary>
         public static MezzanineRack AddFloor(MezzanineRack rack)
         {
@@ -183,6 +185,7 @@ namespace RackCad.Application.Systems.Mezzanine
                     Floors = aisle.Floors.Select(cell => (IReadOnlyList<bool>)cell.Append(cell[last]).ToArray()).ToArray(),
                     Left = aisle.Left.Append(aisle.Left[last]).ToArray(), Right = aisle.Right.Append(aisle.Right[last]).ToArray(),
                 }).ToArray(),
+                Railing = rack.Railing with { Levels = rack.Railing.Levels.Append(rack.Railing.Levels[last + 1]).ToArray() },
             };
         }
 
@@ -197,6 +200,7 @@ namespace RackCad.Application.Systems.Mezzanine
                 Floors = Without(rack.Floors),
                 Types = rack.Types.Select(type => type with { Sections = Without(type.Sections), Inside = Without(type.Inside) }).ToArray(),
                 Aisles = rack.Aisles.Select(aisle => aisle with { Floors = aisle.Floors.Select(Without).ToArray(), Left = Without(aisle.Left), Right = Without(aisle.Right) }).ToArray(),
+                Railing = rack.Railing with { Levels = rack.Railing.Levels.Where((_, at) => at != floor + 1).ToArray() },
                 Overrides = rack.Overrides.Where(one => one.Floor != floor).Select(one => one.Floor > floor ? one with { Floor = one.Floor - 1 } : one).ToArray(),
                 Accesses = rack.Accesses.Select(one => Placed(one with { From = Moved(one.From), To = Moved(one.To) })).ToArray(),
             };
@@ -204,7 +208,17 @@ namespace RackCad.Application.Systems.Mezzanine
 
         public static MezzanineRack WithFloor(MezzanineRack rack, int floor, Func<MezzanineFloor, MezzanineFloor> change) => rack with { Floors = At(rack.Floors, floor, change) };
 
+        /// <summary>What the railing has over a floor, or over the ground (<see cref="MezzanineRails.Ground"/>).</summary>
+        public static MezzanineRack WithRailLevel(MezzanineRack rack, int floor, Func<MezzanineRailLevel, MezzanineRailLevel> change) =>
+            rack with { Railing = rack.Railing with { Levels = At(rack.Railing.Levels, floor + 1, change) } };
+
         public static MezzanineRack WithAisle(MezzanineRack rack, int aisle, Func<MezzanineAisle, MezzanineAisle> change) => rack with { Aisles = At(rack.Aisles, aisle, change) };
+
+        /// <summary>The cargadores of every aisle; the edges of the mezzanine have none.</summary>
+        public static MezzanineRack WithJoists(MezzanineRack rack, Func<MezzanineJoists, MezzanineJoists> change) => rack with
+        {
+            Aisles = rack.Aisles.Select((aisle, at) => MezzanineRules.IsEdge(rack, at) ? aisle : aisle with { Joists = change(aisle.Joists) }).ToArray(),
+        };
 
         /// <summary>What there is at the left or the right end of some aisles, at some floors.</summary>
         public static MezzanineRack WithAisleEnds(MezzanineRack rack, IReadOnlyCollection<int> aisles, MezzanineSide side, IReadOnlyCollection<int> floors, MezzanineEnd end)

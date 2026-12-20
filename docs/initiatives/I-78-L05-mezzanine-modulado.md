@@ -77,7 +77,9 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
 5. **Cabeceras y postes.** El mezzanine tiene una lista de cabeceras y una de postes sueltos; cada línea usa una, y puede usar otra en algunos postes. Su
    altura se calcula del último piso, o se escribe. Una cabecera escrita o editada que no alcanza para sus largueros se marca en rojo con lo que falta. La
    receta de una cabecera se edita en el editor de cabeceras de siempre.
-6. **Pasillos.** Ancho; piso apoyado en cargadores de lámina (varios por frente) o en una viga IPR en cada poste; o separadores en vez de pasillo.
+   Los postes sueltos nacen reforzados en todo su alto; con su refuerzo, una línea de postes ocupa 6" y el pasillo se mide desde ahí.
+6. **Pasillos.** Ancho; piso apoyado en cargadores de lámina o en una viga IPR en cada poste; o separadores en vez de pasillo. Los cargadores van por frente (tantos en
+   cada uno) o por distancia (los que hagan falta para no pasar de ella, repartidos parejos). El piso de adentro de los racks lleva los suyos.
 7. **Extremos y accesos.** El barandal (§3.2), escaleras, puertas de tarima y red de nylon. El poste de la orilla sube en las caras largas y en los extremos, línea por
    línea. Solo hay barandal donde se camina: no en una celda sin el último piso, ni hacia un rack pegado con separadores cuyo piso continúa.
 8. **Dibujo.** «Insertar vista…» pone las vistas marcadas: planta general, planta de un piso, corte por una celda, y de cada línea su frontal (cara de arriba y
@@ -95,18 +97,21 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
 | no | no | Ninguno |
 
 En una línea de puros postes hay un larguero por piso: con ángulo si lleva piso de los dos lados, escalón normal si lo lleva de uno, ninguno si de ninguno.
+Debajo del Piso 1 lleva además los que la arriostran (§3.2).
 
 ### 3.2 El barandal
 
 Dos tipos: **separadores y largueros**, que es el de fábrica, y **solo los postes**. En el primero:
 
-- **Cuántos y a qué altura.** Tres de fábrica: el primero en el troquel más bajo que libra la cubierta, el último con su orilla de arriba a 48" del piso y el
-  otro a la mitad. Se elige cuántos (1 a 12), la altura del último, el separador (formado o estructural) y el larguero con su peralte.
+- **Cuántos y a qué altura, por nivel.** Tres de fábrica en cada piso: el primero en el troquel más bajo que libra la cubierta, el último con su orilla de arriba a 48"
+  del piso y el otro a la mitad. En cada piso se elige cuántos separadores (0 a 12), cuántos largueros (1 a 12, o ninguno) y la altura del último. Para todo el
+  mezzanine: el separador (formado o estructural) y el larguero con su peralte.
+- **Para dar estabilidad.** Los largueros de un nivel también pueden ir repartidos hasta el piso de arriba, los menos que dejen un claro no mayor que el escrito. Así va la
+  **planta baja**, con 48" de fábrica: solo en las líneas de puros postes, en todas sus celdas, porque sin ellos nada las arriostra. No lleva separadores.
 - **Separadores** de poste a poste en los finales de pasillo que dicen «Barandal» y en las orillas de un hueco, en cada piso. Hace falta un poste en las dos líneas:
   donde falta una, la página lo avisa.
-- **El extremo de cada rack, en el último piso.** Entre los dos postes de su cabecera van los mismos separadores, donde termina el piso de adentro: en el extremo de
-  la línea, con su marca, y en las orillas de un hueco. Abajo no hacen falta: los cierra la celosía. Una cabecera más alta que el piso cierra hasta donde llega, y solo
-  quedan los que van arriba de ella. No van con pared u otro mezzanine detrás, ni donde llega una escalera puesta junto a la línea.
+- **Arriba del último piso, entre los dos postes de una cabecera.** Donde suben los dos sigue su celosía, con su mismo claro, hasta 4" debajo de la punta. Donde sube uno,
+  lo sostiene una diagonal desde la punta del otro. No va nada donde llega una escalera o una puerta puesta junto a la línea. Vale para los dos tipos de barandal.
 - **Qué hay al final de cada pasillo** se elige de cada lado, en todos los pisos o en uno: barandal, puerta, elevador, otro mezzanine, pared u otro. Lo que no es
   barandal se dibuja en la planta de su piso con su nombre y no se cuenta en el BOM. Si ahí llega una escalera o una puerta de tarima, la página lo avisa y dibuja esa.
   En el último piso, los postes del extremo de una línea no suben donde sus pasillos terminan en pared o en otro mezzanine, salvo
@@ -135,7 +140,7 @@ conteo contra un proyecto real del mismo tipo. Suites completas Core y UI, y CI 
 
 ## 7. Validación del Owner
 
-La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, tiene 13 casos. No la ejecuta ni la aprueba la sesión.
+La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, tiene 15 casos. No la ejecuta ni la aprueba la sesión.
 
 ## 8. Resultado
 

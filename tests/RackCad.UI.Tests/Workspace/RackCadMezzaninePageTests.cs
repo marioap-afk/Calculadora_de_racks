@@ -396,36 +396,86 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void TheRailingSaysHowManyHowHighAndOfWhat()
+        public void TheRailingSaysWhatEachLevelHas()
         {
             var page = new Rig().Page;
             page.Tab = MezzanineTab.Ends;
-            string[] Row(string name) => page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).Single(row => row.Cells[0] is MezzanineText text && text.Text == name).Cells.Skip(1).Cast<MezzanineText>().Select(cell => cell.Text).ToArray();
-            Assert.Equal(new[] { "4.2 in", "26.2 in", "48.2 in" }, Row("Separadores"));
-            Assert.Equal(new[] { "6.5 in", "28.5 in", "48.5 in" }, Row("Largueros"));
+            string Row(string name) => ((MezzanineText)page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).Single(row => row.Cells[0] is MezzanineText text && text.Text == name).Cells[^1]).Text;
+            const string three = "separadores a 4.2, 26.2, 48.2; largueros a 6.5, 28.5, 48.5";
+            Assert.Equal(new[] { three, three, three, "largueros a 41.5, 79.5" }, new[] { "Piso 3", "Piso 2", "Piso 1", "Planta baja" }.Select(Row).ToArray());
 
+            // Each level has its own; the others do not change.
+            Box(page, "Separadores del barandal, Piso 2").Text = "4";
+            Box(page, "Cuántos largueros de barandal, Piso 2").Text = "2";
+            Box(page, "Altura del barandal, Piso 2").Text = "60";
+            Assert.Equal((three, "separadores a 4.2, 22.2, 42.2, 60.2; largueros a 6.5, 60.5"), (Row("Piso 3"), Row("Piso 2")));
+            Choose(List(page, "Largueros del barandal, Piso 1"), "No lleva");
+            Assert.Equal((false, false, true), (Box(page, "Cuántos largueros de barandal, Piso 1").IsEnabled, Box(page, "Claro entre largueros, Piso 1").IsEnabled, Box(page, "Altura del barandal, Piso 1").IsEnabled));
+            Box(page, "Separadores del barandal, Piso 1").Text = "0";
+            Assert.Equal(("nada", false), (Row("Piso 1"), Box(page, "Altura del barandal, Piso 1").IsEnabled));
+
+            // The ground: no separators, and largueros as few as leave the clear asked.
+            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Separadores del barandal, planta baja");
+            Assert.Equal((false, true), (Box(page, "Cuántos largueros de barandal, planta baja").IsEnabled, Box(page, "Claro entre largueros, planta baja").IsEnabled));
+            Box(page, "Claro entre largueros, planta baja").Text = "36";
+            Assert.Equal(3, Row("Planta baja").Split(',').Length);
+            Assert.True(page.IsValid);
+
+            // Of what they are is the same on every level.
             Choose(List(page, "Separador del barandal"), "Estructural");
-            Assert.Equal(new[] { "6.1 in", "28.1 in", "48.1 in" }, Row("Separadores"));
-            Box(page, "Cuántos van en el barandal").Text = "4";
-            Box(page, "Altura del barandal").Text = "60";
-            Assert.Equal(4, Row("Separadores").Length);
-            Assert.Equal("60.1 in", Row("Separadores")[3]);
+            Assert.StartsWith("separadores a 6.1, 28.1, 48.1;", Row("Piso 3"));
+            Choose(List(page, "Larguero del barandal"), "Tubo 1.9\"");
+            Assert.False(List(page, "Peralte del larguero del barandal").IsEnabled); // the tube has one
+            Assert.DoesNotContain("Ninguno", List(page, "Larguero del barandal").Options.Select(option => option.Label));
+            Box(page, "Altura del barandal, Piso 3").Text = "60";
             Assert.False(page.IsValid); // the posts of the last floor are short for it, and the page says how much
             Box(page, "Cuánto suben los postes").Text = "72";
             Assert.True(page.IsValid);
-            Choose(List(page, "Larguero del barandal"), "Tubo 1.9\"");
-            Assert.False(List(page, "Peralte del larguero del barandal").IsEnabled); // the tube has one
-            Assert.Equal((4, 60, MezzanineSeparator.Structural, MezzanineBeam.Tube), (page.Rack.Railing.Rails, page.Rack.Railing.Top, page.Rack.Railing.Separator, page.Rack.Railing.Beam));
-            Assert.DoesNotContain("Ninguno", List(page, "Larguero del barandal").Options.Select(option => option.Label));
+            Assert.Equal((MezzanineSeparator.Structural, MezzanineBeam.Tube), (page.Rack.Railing.Separator, page.Rack.Railing.Beam));
+            Assert.Equal(new[]
+            {
+                new MezzanineRailLevel(0, MezzanineRailBeams.Bracing, 3, 48, 36), new MezzanineRailLevel(0, MezzanineRailBeams.None, 3, 48, 48), new MezzanineRailLevel(4, MezzanineRailBeams.Railing, 2, 60, 48), new MezzanineRailLevel(3, MezzanineRailBeams.Railing, 3, 60, 48),
+            }, page.Rack.Railing.Levels);
 
             // With posts only there is nothing to say of the rails; what there is at the ends of the aisles is still there.
             Choose(List(page, "Tipo de barandal"), "Solo los postes");
             Assert.Equal(MezzanineRailingKind.Posts, page.Rack.Railing.Kind);
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Cuántos van en el barandal");
+            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Altura del barandal, Piso 3");
             Assert.Contains(Cells(page), cell => cell.Name == "Extremo izquierdo del pasillo entre A y B");
             page.Undo();
-            Assert.Equal(4, page.Rack.Railing.Rails);
+            Assert.Equal(4, page.Rack.Railing.Levels[2].Separators);
             Assert.Contains(Cells(page), cell => cell.Name == "Extremo izquierdo del pasillo entre A y B");
+        }
+
+        [Fact]
+        public void TheCargadoresGoByFrontOrByDistance()
+        {
+            var page = new Rig().Page;
+            page.Tab = MezzanineTab.Floors;
+            string Left(string name) => ((MezzanineText)page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).Single(row => row.Cells[0] is MezzanineText text && text.Text == name).Cells[^1]).Text;
+            Assert.Equal(("4 por frente, a 24 in", "4 por frente, a 24 in", "4 por frente, a 24 in"), (Left("Pasillo entre A y B"), Left("Todos los pasillos"), Left("Dentro de los racks")));
+            Assert.Equal((true, false), (Box(page, "Cargadores por frente, Pasillo entre A y B").IsEnabled, Box(page, "Distancia entre cargadores, Pasillo entre A y B").IsEnabled));
+
+            Choose(List(page, "Cargadores, Pasillo entre A y B"), "Por distancia");
+            Assert.Equal((false, true, "18"), (Box(page, "Cargadores por frente, Pasillo entre A y B").IsEnabled, Box(page, "Distancia entre cargadores, Pasillo entre A y B").IsEnabled, Box(page, "Distancia entre cargadores, Pasillo entre A y B").Text));
+            Assert.Equal(("6 por frente, a 16 in", "4 por frente, a 24 in", "4 a 6 por frente, a 16 a 24 in"), (Left("Pasillo entre A y B"), Left("Pasillo entre B y C"), Left("Todos los pasillos")));
+            Assert.Equal((null, "varía"), (List(page, "Cargadores, todos los pasillos").Selected, List(page, "Cargadores, todos los pasillos").Hint));
+            Box(page, "Distancia entre cargadores, Pasillo entre A y B").Text = "3";
+            Assert.Equal("Escribe una medida en pulgadas desde 4.", Box(page, "Distancia entre cargadores, Pasillo entre A y B").Problem);
+            Box(page, "Distancia entre cargadores, Pasillo entre A y B").Text = "";
+
+            // All the aisles at once, and the racks apart.
+            Choose(List(page, "Cargadores, todos los pasillos"), "Por distancia");
+            Box(page, "Distancia entre cargadores, todos los pasillos").Text = "12";
+            Assert.Equal(("8 por frente, a 12 in", "4 por frente, a 24 in"), (Left("Pasillo entre D y E"), Left("Dentro de los racks")));
+            Choose(List(page, "Cargadores, dentro de los racks"), "Por distancia");
+            Assert.Equal(("6 por frente, a 16 in", new MezzanineJoists(true, 4, 18)), (Left("Dentro de los racks"), page.Rack.InsideJoists));
+            page.Undo();
+            Assert.Equal("4 por frente, a 24 in", Left("Dentro de los racks"));
+
+            // An IPR beam carries no cargadores.
+            Choose(List(page, "Apoyo del piso, Pasillo entre A y B"), "Viga IPR en cada poste");
+            Assert.Equal((string.Empty, false), (Left("Pasillo entre A y B"), List(page, "Cargadores, Pasillo entre A y B").IsEnabled));
         }
 
         [Fact]

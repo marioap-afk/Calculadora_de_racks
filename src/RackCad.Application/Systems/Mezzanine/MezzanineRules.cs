@@ -63,12 +63,15 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>The highest identity of a line that is read: far more than the lines a mezzanine gets in its life.</summary>
         public const int MaxLineId = 1000000;
 
-        /// <summary>The depth a line of single posts takes: the post.</summary>
+        /// <summary>The depth of a post, and the one of its reinforcement behind it.</summary>
         public const double PostDepth = 3.0;
 
         /// <summary>The first level over the ground and over a floor, when nobody has said another.</summary>
         public const double FirstSeparation = 4.0;
         public const double SeparationOverFloor = 8.0;
+
+        /// <summary>The least that can be asked between two cargadores, so a front never has hundreds of them.</summary>
+        public const double MinJoistDistance = 4.0;
 
         /// <summary>What must be left between the larguero of a floor and the last level under it, besides its peralte.</summary>
         private const double RoomUnderFloor = 2.0;
@@ -238,6 +241,17 @@ namespace RackCad.Application.Systems.Mezzanine
         public static double ReinforcementOf(MezzanineFrame frame, double height) =>
             frame == null ? 0.0 : frame.WholeReinforcement ? height : Math.Min(Math.Max(0.0, frame.Reinforcement), height);
 
+        /// <summary>How high the reinforcement goes in the single post a line has at a post; 0 for none, and in a rack, whose reinforcements are between its own two posts.</summary>
+        public static double SingleReinforcementAt(MezzanineRack rack, int line, int post, double automatic) =>
+            rack.Lines[line].Kind == MezzanineLineKind.Posts && FrameAt(rack, line, post) is MezzanineFrame frame ? ReinforcementOf(frame, HeightOf(frame, automatic)) : 0.0;
+
+        /// <summary>How deep a line is: its cabeceras or, in a line of single posts, the post with its reinforcement, where any of them has one.</summary>
+        public static double DepthOf(MezzanineRack rack, int line) => rack.Lines[line].Kind == MezzanineLineKind.Rack ? rack.Lines[line].Depth
+            : Enumerable.Range(0, rack.CellCount + 1).Any(post => HasPost(rack, line, post) && SingleReinforcementAt(rack, line, post, double.PositiveInfinity) > 0.0) ? 2 * PostDepth : PostDepth;
+
+        /// <summary>The cargadores that hold a floor in a front whose posts are so far apart.</summary>
+        public static int JoistsIn(MezzanineJoists joists, double pitch) => joists.ByDistance ? (int)Math.Ceiling(pitch / joists.Distance - 1e-9) : joists.PerCell;
+
         /// <summary>How many posts of the mezzanine use a cabecera or a single post.</summary>
         public static int UsesOf(MezzanineRack rack, MezzanineFrame frame)
         {
@@ -354,6 +368,11 @@ namespace RackCad.Application.Systems.Mezzanine
                         notices.Add("«" + access.Name + "» llega al extremo " + (access.Side == MezzanineSide.Left ? "izquierdo" : "derecho") + " del pasillo entre " + rack.Lines[access.At - 1].Name + " y " + rack.Lines[access.At].Name
                             + ", donde el Piso " + (floor + 1) + " dice «" + MezzanineCatalog.LabelOf(end) + "». Ahí solo se dibuja «" + access.Name + "».");
 
+            // The standard: a single post is reinforced up to the last floor, what rises over it alone.
+            foreach (var post in rack.Posts.Where(post => !post.WholeReinforcement && post.Reinforcement < rack.Floors[rack.FloorCount - 1].Height && UsesOf(rack, post) > 0))
+                notices.Add("«" + post.Name + "» " + (post.Reinforcement > 0.0 ? "solo va reforzado hasta " + MezzanineNumbers.Plain(post.Reinforcement) + " in" : "va sin refuerzo")
+                    + ": un poste solo se refuerza hasta el último piso. Cámbialo en «Postes y cabeceras».");
+
             for (var line = 0; line < rack.Lines.Count; line++)
                 for (var floor = 0; floor < rack.FloorCount; floor++)
                     if (MezzanineRails.LowLevels(rack, line, floor) is { Count: > 0 } low)
@@ -411,6 +430,7 @@ namespace RackCad.Application.Systems.Mezzanine
         {
             static bool Positive(double value) => value > 0.0 && !double.IsInfinity(value) && !double.IsNaN(value);
             static bool NotNegative(double value) => value >= 0.0 && !double.IsInfinity(value) && !double.IsNaN(value);
+            static bool Joists(MezzanineJoists joists) => joists != null && joists.PerCell >= 0 && joists.Distance >= MinJoistDistance && Positive(joists.Distance);
             static bool Ids(IEnumerable<string> ids)
             {
                 var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -448,7 +468,7 @@ namespace RackCad.Application.Systems.Mezzanine
             }
 
             if (rack.Aisles.Count != rack.Lines.Count + 1) return "Los pasillos no corresponden a las líneas.";
-            if (rack.Aisles.Any(aisle => aisle == null || !NotNegative(aisle.Width) || aisle.JoistsPerCell < 0 || aisle.Floors.Count != cells
+            if (rack.Aisles.Any(aisle => aisle == null || !NotNegative(aisle.Width) || !Joists(aisle.Joists) || aisle.Floors.Count != cells
                 || aisle.Floors.Any(one => one == null || one.Count != floors) || aisle.Left.Count != floors || aisle.Right.Count != floors))
                 return "A un pasillo le faltan datos.";
             if (rack.Overrides.Any(one => one == null || one.Cell < 0 || one.Cell >= cells || one.Floor < 0 || one.Floor >= floors || rack.Lines.All(line => line.Id != one.LineId)))
@@ -457,8 +477,10 @@ namespace RackCad.Application.Systems.Mezzanine
                 || (one.InAisle ? !IsAtSide(one) || one.At < 1 || one.At >= rack.Lines.Count : one.At >= (IsAtSide(one) ? rack.Lines.Count : cells))))
                 return "Una escalera o puerta no tiene su lugar.";
             if (rack.Railing == null || !NotNegative(rack.Railing.Rise)) return "Falta el barandal.";
-            if (rack.Railing.Rails < 1 || rack.Railing.Rails > MezzanineRails.MaxRails || !Positive(rack.Railing.Top) || !Positive(rack.Railing.BeamPeralte) || rack.Railing.Beam == MezzanineBeam.None)
+            if (!Positive(rack.Railing.BeamPeralte) || rack.Railing.Beam == MezzanineBeam.None || rack.Railing.Levels == null || rack.Railing.Levels.Count != floors + 1 || rack.Railing.Levels.Any(level => level == null
+                || level.Separators < 0 || level.Separators > MezzanineRails.MaxRails || level.Beams < 1 || level.Beams > MezzanineRails.MaxRails || !Positive(level.Top) || !Positive(level.Clear)) || rack.Railing.Levels[0].Separators > 0)
                 return "Al barandal le falta una medida.";
+            if (!Joists(rack.InsideJoists)) return "Faltan los cargadores del piso.";
             if (rack.Grating == null || !NotNegative(rack.Grating.Front) || rack.Grating.PerLevel < 0 || rack.SeparatorsPerFrame < 0) return "Falta la parrilla o el número de separadores.";
             return null;
         }

@@ -26,7 +26,7 @@ namespace RackCad.Tests
             var rack = MezzanineTestKit.Example();
             rack = MezzanineEditing.WithCellLength(rack, new[] { 3 }, 60);
             rack = MezzanineEditing.WithAisle(rack, 2, aisle => aisle with { Use = MezzanineAisleUse.Separator, Width = 8 });
-            rack = MezzanineEditing.WithAisle(rack, 3, aisle => aisle with { Support = MezzanineAisleSupport.Beam, JoistsPerCell = 5 });
+            rack = MezzanineEditing.WithAisle(rack, 3, aisle => aisle with { Support = MezzanineAisleSupport.Beam, Joists = new MezzanineJoists(true, 5, 20) });
             rack = MezzanineEditing.WithAisleFloor(rack, new[] { (0, 1), (3, 4) }, 1, true);
             rack = MezzanineEditing.WithBeam(rack, new[] { (2, 7) }, 1, MezzanineFace.Down, MezzanineBeam.Tube);
             rack = MezzanineEditing.WithType(rack, "m2", type => type with
@@ -44,7 +44,17 @@ namespace RackCad.Tests
             return rack with
             {
                 Name = "Mezzanine Norte", Net = true, LastLineId = 9, SeparatorsPerFrame = 4, Grating = new MezzanineGrating(40, 3),
-                Railing = new MezzanineRailing(72, false, true) { Kind = MezzanineRailingKind.Rails, Rails = 4, Top = 60, Separator = MezzanineSeparator.Structural, Beam = MezzanineBeam.Tube, BeamPeralte = 4 },
+                InsideJoists = new MezzanineJoists(true, 6, 16),
+                Railing = new MezzanineRailing(72, false, true)
+                {
+                    Kind = MezzanineRailingKind.Rails,
+                    Levels = new[]
+                    {
+                        new MezzanineRailLevel(0, MezzanineRailBeams.Bracing, 2, 47, 40), new MezzanineRailLevel(4, MezzanineRailBeams.Railing, 5, 60, 41),
+                        new MezzanineRailLevel(2, MezzanineRailBeams.None, 3, 44, 42), new MezzanineRailLevel(3, MezzanineRailBeams.Bracing, 4, 52, 43),
+                    },
+                    Separator = MezzanineSeparator.Structural, Beam = MezzanineBeam.Tube, BeamPeralte = 4,
+                },
             };
         }
 
@@ -137,7 +147,7 @@ namespace RackCad.Tests
         [Fact]
         public void ARequiredFieldMissingIsNeverAMezzanineOfZeros()
         {
-            var optional = new[] { "Name", "SchemaVersion", "ExtensionData", "RailingKind" };
+            var optional = new[] { "Name", "SchemaVersion", "ExtensionData", "RailingKind", "RailingRails", "RailingTop" }; // the last two, only of one before 4.0
             foreach (var property in typeof(MezzanineDocument).GetProperties().Where(property => !optional.Contains(property.Name)))
             {
                 var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
@@ -153,7 +163,8 @@ namespace RackCad.Tests
             var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
             var mezzanine = json["Mezzanine"]!.AsObject();
             mezzanine["SchemaVersion"] = "1.0";
-            foreach (var field in new[] { "RailingKind", "RailingRails", "RailingTop", "RailingSeparator", "RailingBeam", "RailingBeamPeralte" }) Assert.True(mezzanine.Remove(field), field);
+            foreach (var field in new[] { "RailingKind", "RailingLevels", "RailingSeparator", "RailingBeam", "RailingBeamPeralte" }) Assert.True(mezzanine.Remove(field), field);
+            WithoutDistances(mezzanine);
             foreach (var aisle in mezzanine["Aisles"]!.AsArray()) Assert.True(aisle!.AsObject().Remove("Left") && aisle.AsObject().Remove("Right"));
             Assert.Equal(1, mezzanine["Accesses"]!.AsArray().Count(access => access!.AsObject().Remove("InAisle"))); // only who is in an aisle says it
 
@@ -161,10 +172,67 @@ namespace RackCad.Tests
             Assert.Equal(MezzanineRailingKind.Posts, read.Railing.Kind);
             Assert.Equal(Text(full with
             {
-                Railing = new MezzanineRailing(full.Railing.Rise, full.Railing.LongFaces, full.Railing.Ends),
-                Aisles = full.Aisles.Select(aisle => aisle with { Left = Enumerable.Repeat(MezzanineEnd.Railing, 3).ToArray(), Right = Enumerable.Repeat(MezzanineEnd.Railing, 3).ToArray() }).ToArray(),
+                Railing = new MezzanineRailing(full.Railing.Rise, full.Railing.LongFaces, full.Railing.Ends) { Levels = MezzanineRails.LevelsFor(3) },
+                InsideJoists = MezzanineEditing.DefaultJoists,
+                Aisles = full.Aisles.Select(aisle => aisle with { Joists = new MezzanineJoists(false, aisle.Joists.PerCell, 18), Left = Enumerable.Repeat(MezzanineEnd.Railing, 3).ToArray(), Right = Enumerable.Repeat(MezzanineEnd.Railing, 3).ToArray() }).ToArray(),
                 Accesses = full.Accesses.Select(access => access with { InAisle = false }).ToArray(),
             }), Text(read));
+        }
+
+        // What a mezzanine before 4.0 did not say: how many cargadores there are inside its racks, and that any of them could go by distance.
+        private static void WithoutDistances(JsonObject mezzanine)
+        {
+            foreach (var field in new[] { "InsideJoistsPerCell", "InsideJoistsByDistance", "InsideJoistDistance" }) Assert.True(mezzanine.Remove(field), field);
+            foreach (var aisle in mezzanine["Aisles"]!.AsArray()) Assert.True(aisle!.AsObject().Remove("JoistsByDistance") && aisle.AsObject().Remove("JoistDistance"));
+        }
+
+        // A 3.0 had the same rails over every floor and nothing over the ground, and so many cargadores per front: it is drawn as it was.
+        [Fact]
+        public void TheRailsOfA30AreTheSameOnEveryFloorAndNoneOnTheGround()
+        {
+            var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
+            var mezzanine = json["Mezzanine"]!.AsObject();
+            Assert.False(mezzanine.ContainsKey("RailingRails") || mezzanine.ContainsKey("RailingTop")); // no longer written
+            mezzanine["SchemaVersion"] = "3.0";
+            Assert.True(mezzanine.Remove("RailingLevels"));
+            WithoutDistances(mezzanine);
+            (mezzanine["RailingRails"], mezzanine["RailingTop"]) = (4, 60);
+
+            var (full, read) = (Full(), MezzanineDesign.Read(json.ToJsonString()).Mezzanine);
+            var floor = new MezzanineRailLevel(4, MezzanineRailBeams.Railing, 4, 60, 48);
+            Assert.Equal(Text(full with
+            {
+                Railing = full.Railing with { Levels = new[] { new MezzanineRailLevel(0, MezzanineRailBeams.None, 3, 48, 48), floor, floor, floor } },
+                InsideJoists = new MezzanineJoists(false, 4, 18),
+                Aisles = full.Aisles.Select(aisle => aisle with { Joists = new MezzanineJoists(false, aisle.Joists.PerCell, 18) }).ToArray(),
+            }), Text(read));
+            Assert.Null(MezzanineRules.StructureProblem(read));
+
+            foreach (var field in new[] { "RailingRails", "RailingTop" })
+            {
+                var without = JsonNode.Parse(json.ToJsonString())!.AsObject();
+                Assert.True(without["Mezzanine"]!.AsObject().Remove(field));
+                Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(without.ToJsonString()));
+            }
+        }
+
+        // From 4.0 on, what each level and each aisle says is never made up.
+        [Fact]
+        public void ALevelOfTheRailingOrTheCargadoresOfAnAisleMissingAreRefused()
+        {
+            foreach (var (change, isRead) in new (Action<JsonObject> Change, bool IsRead)[]
+                     {
+                         (_ => { }, true), (one => one["RailingLevels"]!.AsArray().RemoveAt(0), false), (one => one["RailingLevels"]![1]!.AsObject().Remove("Separators"), false),
+                         (one => one["RailingLevels"]![1]!.AsObject().Remove("BeamsBy"), false), (one => one["RailingLevels"]![1]!["BeamsBy"] = 3, false), (one => one["RailingLevels"]![2]!.AsObject().Remove("Beams"), false),
+                         (one => one["RailingLevels"]![3]!.AsObject().Remove("Top"), false), (one => one["RailingLevels"]![0]!.AsObject().Remove("Clear"), false), (one => one["RailingLevels"]![0]!["Separators"] = 1, false),
+                         (one => one["Aisles"]![1]!.AsObject().Remove("JoistsByDistance"), false), (one => one["Aisles"]![1]!.AsObject().Remove("JoistDistance"), false), (one => one["Aisles"]![1]!["JoistDistance"] = 3, false),
+                     })
+            {
+                var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
+                change(json["Mezzanine"]!.AsObject());
+                if (isRead) Assert.NotNull(MezzanineDesign.Read(json.ToJsonString()).Mezzanine);
+                else Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
+            }
         }
 
         // A 2.0 had one mark for each end of an aisle: without it, there was something that is not the railing on every floor.
@@ -173,6 +241,7 @@ namespace RackCad.Tests
         {
             var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
             json["Mezzanine"]!["SchemaVersion"] = "2.0";
+            (json["Mezzanine"]!["RailingRails"], json["Mezzanine"]!["RailingTop"]) = (3, 48);
             foreach (var (aisle, at) in json["Mezzanine"]!["Aisles"]!.AsArray().Select((aisle, at) => (aisle!.AsObject(), at)))
             {
                 Assert.False(aisle.ContainsKey("RailLeft") || aisle.ContainsKey("RailRight")); // no longer written
@@ -196,7 +265,7 @@ namespace RackCad.Tests
                      })
             {
                 var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
-                Assert.Equal("3.0", (string)json["Mezzanine"]!["SchemaVersion"]);
+                Assert.Equal("4.0", (string)json["Mezzanine"]!["SchemaVersion"]);
                 change(json["Mezzanine"]!["Aisles"]![4]!.AsObject());
                 Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
             }
@@ -206,7 +275,7 @@ namespace RackCad.Tests
         public void ALaterVersionAndAnotherRackAreRefused()
         {
             var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
-            json["Mezzanine"]!["SchemaVersion"] = "4.0";
+            json["Mezzanine"]!["SchemaVersion"] = "5.0";
             Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
             Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read("{}"));
             Assert.ThrowsAny<Exception>(() => MezzanineDesign.Read("no es json"));

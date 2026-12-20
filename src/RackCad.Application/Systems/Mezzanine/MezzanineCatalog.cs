@@ -80,6 +80,15 @@ namespace RackCad.Application.Systems.Mezzanine
             _ => "Otro, sin barandal",
         };
 
+        public static IReadOnlyList<MezzanineRailBeams> RailBeams { get; } = new[] { MezzanineRailBeams.Railing, MezzanineRailBeams.Bracing, MezzanineRailBeams.None };
+
+        public static string LabelOf(MezzanineRailBeams beams) => beams switch
+        {
+            MezzanineRailBeams.Railing => "Como barandal",
+            MezzanineRailBeams.Bracing => "Para dar estabilidad",
+            _ => "No lleva",
+        };
+
         public static string LabelOf(MezzanineRailingKind kind) => kind == MezzanineRailingKind.Rails ? "Separadores y largueros" : "Solo los postes";
 
         public static string LabelOf(MezzanineSurface surface) => surface switch

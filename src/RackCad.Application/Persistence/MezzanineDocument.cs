@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Domain.Systems.Mezzanine;
 
 namespace RackCad.Application.Persistence
@@ -19,12 +20,13 @@ namespace RackCad.Application.Persistence
     /// mezzanine itself survive a load and save; the ones deeper inside do not, as in the other racks (I-11 is not recursive): a later version that
     /// adds one there has to raise the MAJOR, and <see cref="SchemaGuard"/> refuses a higher one. 2.0 added the railing with rails (the marks of the aisles and
     /// the stairs that give to one); a 1.0 reads as it was drawn, with the posts alone. 3.0 says what there is at each end of an aisle, floor by floor, where 2.0 had
-    /// one mark for all of them.</para>
+    /// one mark for all of them. 4.0 has the railing floor by floor, with the ground, and the cargadores by distance: before it every floor had the same rails,
+    /// the ground none, and the cargadores were so many per front, four inside the racks.</para>
     /// </summary>
     public sealed class MezzanineDocument
     {
         /// <summary>Schema version this build writes; a file with a higher MAJOR is rejected (see <see cref="SchemaGuard"/>).</summary>
-        public const string CurrentSchemaVersion = "3.0";
+        public const string CurrentSchemaVersion = "4.0";
 
         public string SchemaVersion { get; set; }
 
@@ -64,9 +66,15 @@ namespace RackCad.Application.Persistence
         /// <summary>Absent in a mezzanine saved before its railing had rails: it goes on with its posts only. With it, the fields of the rails are required.</summary>
         public MezzanineRailingKind? RailingKind { get; set; }
 
+        /// <summary>Only read, before 4.0: the rails of every floor. <see cref="RailingLevels"/> says them now.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? RailingRails { get; set; }
 
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? RailingTop { get; set; }
+
+        /// <summary>What the railing has over the ground and over each floor, from the ground up.</summary>
+        public List<MezzanineRailLevelDocument> RailingLevels { get; set; }
 
         public MezzanineSeparator? RailingSeparator { get; set; }
 
@@ -81,6 +89,13 @@ namespace RackCad.Application.Persistence
         public int? GratingPerLevel { get; set; }
 
         public int? SeparatorsPerFrame { get; set; }
+
+        /// <summary>The cargadores inside the racks.</summary>
+        public int? InsideJoistsPerCell { get; set; }
+
+        public bool? InsideJoistsByDistance { get; set; }
+
+        public double? InsideJoistDistance { get; set; }
 
         public bool? Net { get; set; }
 
@@ -113,8 +128,10 @@ namespace RackCad.Application.Persistence
                 RailingLongFaces = rack.Railing.LongFaces,
                 RailingEnds = rack.Railing.Ends,
                 RailingKind = rack.Railing.Kind,
-                RailingRails = rack.Railing.Rails,
-                RailingTop = rack.Railing.Top,
+                RailingLevels = rack.Railing.Levels.Select(level => new MezzanineRailLevelDocument
+                {
+                    Separators = level.Separators, BeamsBy = level.BeamsBy, Beams = level.Beams, Top = level.Top, Clear = level.Clear,
+                }).ToList(),
                 RailingSeparator = rack.Railing.Separator,
                 RailingBeam = rack.Railing.Beam,
                 RailingBeamPeralte = rack.Railing.BeamPeralte,
@@ -122,6 +139,9 @@ namespace RackCad.Application.Persistence
                 GratingFront = rack.Grating.Front,
                 GratingPerLevel = rack.Grating.PerLevel,
                 SeparatorsPerFrame = rack.SeparatorsPerFrame,
+                InsideJoistsPerCell = rack.InsideJoists.PerCell,
+                InsideJoistsByDistance = rack.InsideJoists.ByDistance,
+                InsideJoistDistance = rack.InsideJoists.Distance,
                 Net = rack.Net,
             };
         }
@@ -141,7 +161,7 @@ namespace RackCad.Application.Persistence
             Posts = Each(Posts, nameof(Posts), (post, where) => post.ToDomain(where)),
             Lines = Each(Lines, nameof(Lines), (line, where) => line.ToDomain(where)),
             LastLineId = LastLineId ?? throw Missing(nameof(LastLineId)),
-            Aisles = Each(Aisles, nameof(Aisles), (aisle, where) => aisle.ToDomain(where, CellLengths.Count, sayItsEnds: SchemaVersionPolicy.MajorOf(SchemaVersion) >= 3)),
+            Aisles = Each(Aisles, nameof(Aisles), (aisle, where) => aisle.ToDomain(where, CellLengths.Count, Major)),
             Overrides = Each(Overrides, nameof(Overrides), (one, where) => new MezzanineBeamOverride(one.Line ?? throw Missing(where + nameof(one.Line)),
                 one.Cell ?? throw Missing(where + nameof(one.Cell)), one.Floor ?? throw Missing(where + nameof(one.Floor)),
                 Known(one.Face, where + nameof(one.Face)), Known(one.Beam, where + nameof(one.Beam)))),
@@ -150,18 +170,29 @@ namespace RackCad.Application.Persistence
             Accesses = Each(Accesses, nameof(Accesses), (access, where) => access.ToDomain(where)),
             Grating = new MezzanineGrating(GratingFront ?? throw Missing(nameof(GratingFront)), GratingPerLevel ?? throw Missing(nameof(GratingPerLevel))),
             SeparatorsPerFrame = SeparatorsPerFrame ?? throw Missing(nameof(SeparatorsPerFrame)),
+            InsideJoists = Major < 4 ? MezzanineEditing.DefaultJoists : new MezzanineJoists(InsideJoistsByDistance ?? throw Missing(nameof(InsideJoistsByDistance)),
+                InsideJoistsPerCell ?? throw Missing(nameof(InsideJoistsPerCell)), InsideJoistDistance ?? throw Missing(nameof(InsideJoistDistance))),
             Net = Net ?? throw Missing(nameof(Net)),
         };
 
-        private MezzanineRailing RailingToDomain(MezzanineRailing posts) => RailingKind == null ? posts : posts with
+        private int Major => SchemaVersionPolicy.MajorOf(SchemaVersion);
+
+        private MezzanineRailing RailingToDomain(MezzanineRailing posts) => RailingKind == null ? posts with { Levels = MezzanineRails.LevelsFor(Floors.Count) } : posts with
         {
             Kind = Known(RailingKind, nameof(RailingKind)),
-            Rails = RailingRails ?? throw Missing(nameof(RailingRails)),
-            Top = RailingTop ?? throw Missing(nameof(RailingTop)),
+            Levels = Major < 4 ? SameLevels(RailingRails ?? throw Missing(nameof(RailingRails)), RailingTop ?? throw Missing(nameof(RailingTop)))
+                : Each(RailingLevels, nameof(RailingLevels), (level, where) => new MezzanineRailLevel(level.Separators ?? throw Missing(where + nameof(level.Separators)),
+                    Known(level.BeamsBy, where + nameof(level.BeamsBy)), level.Beams ?? throw Missing(where + nameof(level.Beams)),
+                    level.Top ?? throw Missing(where + nameof(level.Top)), level.Clear ?? throw Missing(where + nameof(level.Clear)))),
             Separator = Known(RailingSeparator, nameof(RailingSeparator)),
             Beam = Known(RailingBeam, nameof(RailingBeam)),
             BeamPeralte = RailingBeamPeralte ?? throw Missing(nameof(RailingBeamPeralte)),
         };
+
+        // As it was before 4.0: the same rails over every floor, and none over the ground.
+        private IReadOnlyList<MezzanineRailLevel> SameLevels(int rails, double top) =>
+            Enumerable.Repeat(MezzanineRails.FloorLevel with { Separators = rails, Beams = rails, Top = top }, Floors.Count)
+                .Prepend(MezzanineRails.GroundLevel with { BeamsBy = MezzanineRailBeams.None }).ToArray();
 
         internal static IReadOnlyList<TOut> Each<TIn, TOut>(IReadOnlyList<TIn> items, string name, Func<TIn, string, TOut> read) where TIn : class
         {
@@ -191,6 +222,20 @@ namespace RackCad.Application.Persistence
         public double? BeamPeralte { get; set; }
 
         public MezzanineDeck? Deck { get; set; }
+    }
+
+    /// <summary>I-78 (Lote 5): what the railing has over a floor or over the ground.</summary>
+    public sealed class MezzanineRailLevelDocument
+    {
+        public int? Separators { get; set; }
+
+        public MezzanineRailBeams? BeamsBy { get; set; }
+
+        public int? Beams { get; set; }
+
+        public double? Top { get; set; }
+
+        public double? Clear { get; set; }
     }
 
     /// <summary>I-78 (Lote 5): a load level of a type of front.</summary>
@@ -384,6 +429,11 @@ namespace RackCad.Application.Persistence
 
         public int? JoistsPerCell { get; set; }
 
+        /// <summary>Absent before 4.0, where they were so many per front.</summary>
+        public bool? JoistsByDistance { get; set; }
+
+        public double? JoistDistance { get; set; }
+
         public List<string> Floors { get; set; }
 
         /// <summary>What there is at each end, one per floor. Absent before 3.0: <see cref="RailLeft"/> and <see cref="RailRight"/> say it.</summary>
@@ -403,25 +453,28 @@ namespace RackCad.Application.Persistence
             Width = aisle.Width,
             Use = aisle.Use,
             Support = aisle.Support,
-            JoistsPerCell = aisle.JoistsPerCell,
+            JoistsPerCell = aisle.Joists.PerCell,
+            JoistsByDistance = aisle.Joists.ByDistance,
+            JoistDistance = aisle.Joists.Distance,
             Floors = Enumerable.Range(0, aisle.Floors[0].Count).Select(floor => new string(aisle.Floors.Select(cell => cell[floor] ? '1' : '0').ToArray())).ToList(),
             Left = aisle.Left.ToList(),
             Right = aisle.Right.ToList(),
         };
 
-        internal MezzanineAisle ToDomain(string where, int cells, bool sayItsEnds)
+        internal MezzanineAisle ToDomain(string where, int cells, int major)
         {
             var floors = MezzanineDocument.Each(Floors, where + nameof(Floors), (text, at) =>
                 text.Length == cells && text.All(one => one == '0' || one == '1') ? text : throw MezzanineDocument.Missing(at.TrimEnd('.')));
             return new MezzanineAisle(Width ?? throw MezzanineDocument.Missing(where + nameof(Width)), MezzanineDocument.Known(Use, where + nameof(Use)),
-                MezzanineDocument.Known(Support, where + nameof(Support)), JoistsPerCell ?? throw MezzanineDocument.Missing(where + nameof(JoistsPerCell)),
+                MezzanineDocument.Known(Support, where + nameof(Support)), new MezzanineJoists(JoistsByDistance ?? (major < 4 ? false : throw MezzanineDocument.Missing(where + nameof(JoistsByDistance))),
+                    JoistsPerCell ?? throw MezzanineDocument.Missing(where + nameof(JoistsPerCell)), JoistDistance ?? (major < 4 ? MezzanineEditing.DefaultJoists.Distance : throw MezzanineDocument.Missing(where + nameof(JoistDistance)))),
                 Enumerable.Range(0, cells).Select(cell => (IReadOnlyList<bool>)floors.Select(text => text[cell] == '1').ToArray()).ToArray())
             {
                 Left = EndsOf(Left, RailLeft, nameof(Left)), Right = EndsOf(Right, RailRight, nameof(Right)),
             };
 
             IReadOnlyList<MezzanineEnd> EndsOf(List<MezzanineEnd> ends, bool? rail, string name) => ends?.Select(one => MezzanineDocument.Known<MezzanineEnd>(one, where + name)).ToArray()
-                ?? (sayItsEnds ? throw MezzanineDocument.Missing(where + name) : Enumerable.Repeat(rail == false ? MezzanineEnd.Other : MezzanineEnd.Railing, floors.Count).ToArray());
+                ?? (major >= 3 ? throw MezzanineDocument.Missing(where + name) : Enumerable.Repeat(rail == false ? MezzanineEnd.Other : MezzanineEnd.Railing, floors.Count).ToArray());
         }
     }
 

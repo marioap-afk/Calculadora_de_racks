@@ -30,7 +30,7 @@ namespace RackCad.Application.Systems.Mezzanine
             MezzanineLine Line(int id, string name, MezzanineLineKind kind, IReadOnlyList<string> cells) =>
                 new MezzanineLine(id, name, kind, cells, kind == MezzanineLineKind.Posts ? "p1" : "c1", 32.68, true, true, Array.Empty<int>(), kind == MezzanineLineKind.Posts ? "p1" : "c2");
 
-            MezzanineAisle Aisle(bool edge, params int[] without) => new MezzanineAisle(edge ? 0 : 38.4, MezzanineAisleUse.Aisle, MezzanineAisleSupport.Joists, 4,
+            MezzanineAisle Aisle(bool edge, params int[] without) => new MezzanineAisle(edge ? 0 : 38.4, MezzanineAisleUse.Aisle, MezzanineAisleSupport.Joists, MezzanineEditing.DefaultJoists,
                 Enumerable.Range(0, Cells).Select(cell => (IReadOnlyList<bool>)Enumerable.Repeat(!edge && !without.Contains(cell), 3).ToArray()).ToArray())
             {
                 Left = Enumerable.Repeat(MezzanineEnd.Railing, 3).ToArray(), Right = Enumerable.Repeat(MezzanineEnd.Railing, 3).ToArray(),
@@ -71,13 +71,14 @@ namespace RackCad.Application.Systems.Mezzanine
                     Line(6, "E", MezzanineLineKind.Rack, With(second, (0, null), (1, null), (5, "co"))),
                 },
                 Aisles = new[] { Aisle(true), Aisle(false), Aisle(false), Aisle(false), Aisle(false, 0), Aisle(false, 0, 1), Aisle(true) },
-                Railing = new MezzanineRailing(60, true, true) { Kind = MezzanineRailingKind.Rails },
+                Railing = new MezzanineRailing(60, true, true) { Kind = MezzanineRailingKind.Rails, Levels = MezzanineRails.LevelsFor(3) },
                 Accesses = new[]
                 {
                     new MezzanineAccess("e1", MezzanineAccessKind.Stair, "Escalera 1", MezzanineSide.Left, 2, 0, 1, 40) { InAisle = true },
                     new MezzanineAccess("e2", MezzanineAccessKind.PalletGate, "Puerta de tarima 1", MezzanineSide.Top, 5, 0, 2, 60),
                 },
                 Grating = new MezzanineGrating(42, 2),
+                InsideJoists = MezzanineEditing.DefaultJoists,
                 SeparatorsPerFrame = 3,
             };
         }

@@ -32,7 +32,7 @@ namespace RackCad.UI.VentanaRackCad
             MezzanineTab.Fronts => Type.Id + Type.Source + string.Join("|", Type.Sections.Select(section => section.Count)) + string.Concat(_sources.Select(set => "|" + set.Source)) + PeraltesShape,
             MezzanineTab.Floors => LinesShape + _rack.FloorCount + PeraltesShape,
             MezzanineTab.Frames => LinesShape + FramesShape,
-            MezzanineTab.Ends => LinesShape + _rack.FloorCount + "," + _rack.CellCount + _rack.Railing.Kind + _rack.Railing.Rails + string.Concat(_rack.Aisles.Select(aisle => (int)aisle.Use))
+            MezzanineTab.Ends => LinesShape + _rack.FloorCount + "," + _rack.CellCount + _rack.Railing.Kind + string.Concat(_rack.Aisles.Select(aisle => (int)aisle.Use))
                 + string.Concat(_rack.Accesses.Select(one => "|" + one.Id + one.Name + MezzanineRules.IsAtSide(one))) + PeraltesShape,
             MezzanineTab.Bom => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_rack).ToString(CultureInfo.InvariantCulture), // a list that is only read
             _ => string.Empty,
@@ -103,7 +103,7 @@ namespace RackCad.UI.VentanaRackCad
                     MezzanineBox.Number("Primera celda" + of, () => Run().First + 1, first => Change(rack => MezzanineEditing.WithSpan(rack, LineAt(id), (int)first - 1, Math.Max(1, Run().Span))),
                         least: 1, most: _rack.CellCount, isWhole: true),
                     MezzanineBox.Number("Frentes" + of, () => Run().Count, count => Change(rack => MezzanineEditing.WithSpan(rack, LineAt(id), Run().First, (int)count)), least: 0, most: MezzanineRules.MaxCells, isWhole: true),
-                    line.Kind == MezzanineLineKind.Posts ? new MezzanineText("un poste", isSoft: true)
+                    line.Kind == MezzanineLineKind.Posts ? new MezzanineText(() => "un poste, " + MezzanineNumbers.Plain(MezzanineRules.DepthOf(_rack, LineAt(id))), isSoft: true)
                         : MezzanineBox.Number("Fondo" + of, () => Line(id).Depth, depth => ChangeLine(id, one => one with { Depth = depth }), least: LeastBeam),
                     MezzanineList.Of("Cabecera" + of, line.Kind == MezzanineLineKind.Posts ? posts : frames, () => new[] { Line(id).FrameId }, frame => ChangeLine(id, one => one with { FrameId = frame })),
                     LineAt(id) == _rack.Lines.Count - 1 ? new MezzanineText("Última", isSoft: true)
@@ -126,7 +126,7 @@ namespace RackCad.UI.VentanaRackCad
                         Lines = rack.Lines.Select(line => line.Kind == MezzanineLineKind.Rack ? line with { FrameId = frame } : line).ToArray(),
                     }), () => Racks.Any()).With("Cabecera de los racks", 200)),
                 new MezzanineTitle("Líneas"),
-                new MezzanineNote("Cada renglón es una línea de la planta, de arriba hacia abajo. Un rack lleva cabeceras, con los niveles de sus frentes. Una línea de postes lleva postes sueltos con un larguero por piso."),
+                new MezzanineNote("Cada renglón es una línea de la planta, de arriba hacia abajo. Un rack lleva cabeceras, con los niveles de sus frentes. Una línea de postes lleva postes sueltos, con un larguero por piso y, en la planta baja, los que la arriostran."),
                 new MezzanineTable(new[] { ("Línea", 64.0), ("Qué es", 126), ("Empieza en la celda", 80), ("Frentes", 66), ("Fondo (in)", 76), ("Cabecera o poste", 176), ("Pasillo al siguiente (in)", 90), ("", 190) },
                     _rack.Lines.Select(Row)),
                 new MezzanineFields(new MezzanineButtons(
@@ -335,12 +335,46 @@ namespace RackCad.UI.VentanaRackCad
                 if (!isEdge)
                 {
                     cells.Add(MezzanineList.Of("Apoyo del piso, " + name, AisleSupports, () => new[] { _rack.Aisles[at].Support }, support => ChangeAisle(one => one with { Support = support }), IsAisle));
-                    cells.Add(MezzanineBox.Number("Cargadores por frente, " + name, () => _rack.Aisles[at].JoistsPerCell, count => ChangeAisle(one => one with { JoistsPerCell = (int)count }), 1, 20, isWhole: true,
-                        enabled: () => IsAisle() && _rack.Aisles[at].Support == MezzanineAisleSupport.Joists));
+                    cells.AddRange(Joists(name, () => new[] { _rack.Aisles[at].Joists }, change => ChangeAisle(one => one with { Joists = change(one.Joists) }), () => IsAisle() && _rack.Aisles[at].Support == MezzanineAisleSupport.Joists));
                 }
 
                 return new MezzanineTableRow(cells.ToArray());
             }
+
+            // How the cargadores of some places go and how many that is: so many per front, or as many as a distance asks for.
+            IEnumerable<MezzanineCell> Joists(string name, Func<IReadOnlyList<MezzanineJoists>> get, Action<Func<MezzanineJoists, MezzanineJoists>> change, Func<bool> enabled)
+            {
+                double? Same(Func<MezzanineJoists, double> of) => get().Select(of).Distinct().Take(2).ToList() is { Count: 1 } one ? one[0] : null;
+                bool Goes(bool byDistance) => enabled() && get().Any(one => one.ByDistance == byDistance);
+                return new MezzanineCell[]
+                {
+                    MezzanineList.Of("Cargadores, " + name, new[] { (false, "Por frente"), (true, "Por distancia") }, () => get().Select(one => one.ByDistance), byDistance => change(one => one with { ByDistance = byDistance }), enabled),
+                    MezzanineBox.Number("Cargadores por frente, " + name, () => Same(one => one.PerCell), count => change(one => one with { PerCell = (int)count }), 1, 20, isWhole: true, enabled: () => Goes(false)),
+                    MezzanineBox.Number("Distancia entre cargadores, " + name, () => Same(one => one.Distance), distance => change(one => one with { Distance = distance }), least: MezzanineRules.MinJoistDistance, enabled: () => Goes(true)),
+                    new MezzanineText(() => enabled() ? JoistsText(get()) : string.Empty, isSoft: true),
+                };
+            }
+
+            // «6 por frente, a 15.9 in», in every cell of the mezzanine.
+            string JoistsText(IReadOnlyList<MezzanineJoists> joists)
+            {
+                var all = joists.Distinct().SelectMany(one => Enumerable.Range(0, _rack.CellCount).Select(cell => Assembly.PostXs[cell + 1] - Assembly.PostXs[cell]).Distinct()
+                    .Select(pitch => (Count: MezzanineRules.JoistsIn(one, pitch), Pitch: pitch))).Where(one => one.Count > 0).ToList();
+                if (all.Count == 0) return "ninguno";
+                static string Range(double least, double most) => least == most ? MezzanineNumbers.Plain(least) : MezzanineNumbers.Plain(least) + " a " + MezzanineNumbers.Plain(most);
+                double Apart((int Count, double Pitch) one) => Math.Round(one.Pitch / one.Count, 1);
+                return Range(all.Min(one => one.Count), all.Max(one => one.Count)) + " por frente, a " + Range(all.Min(Apart), all.Max(Apart)) + " in";
+            }
+
+            IReadOnlyList<int> Between() => Enumerable.Range(1, _rack.Lines.Count - 1).ToList();
+            var joistRows = new List<MezzanineTableRow>
+            {
+                new MezzanineTableRow(Joists("dentro de los racks", () => new[] { _rack.InsideJoists }, change => Change(rack => rack with { InsideJoists = change(rack.InsideJoists) }), () => true).Prepend(new MezzanineText("Dentro de los racks")).ToArray()),
+            };
+            if (_rack.Lines.Count > 1)
+                joistRows.Insert(0, new MezzanineTableRow(Joists("todos los pasillos", () => Between().Select(at => _rack.Aisles[at].Joists).ToList(), change => Change(rack => MezzanineEditing.WithJoists(rack, change)), () => true)
+                    .Prepend(new MezzanineText("Todos los pasillos", isStrong: true)).ToArray()) { StandsOut = true });
+            var joistColumns = new[] { ("Cargadores", 116.0), ("Cuántos por frente", 78), ("A no más de (in)", 78), ("Quedan", 168) };
 
             return new MezzanineBlock[]
             {
@@ -358,10 +392,13 @@ namespace RackCad.UI.VentanaRackCad
                 new MezzanineFields(new MezzanineButtons(new MezzanineButton("Agregar piso", "Agregar piso", () => Change(MezzanineEditing.AddFloor), () => _rack.FloorCount < MezzanineRules.MaxFloors))),
                 new MezzanineTitle("Pasillos"),
                 new MezzanineNote("La marca pone o quita el piso en todo el pasillo. Para quitarlo solo en unas celdas, usa la pestaña «Matriz»."),
-                new MezzanineTable(new[] { ("Pasillo", 160.0), ("Ancho (in)", 76), ("Uso", 150) }.Concat(Enumerable.Range(1, _rack.FloorCount).Select(floor => ("Piso " + floor, 50.0)))
-                    .Concat(new[] { ("Apoyo del piso", 170.0), ("Cargadores por frente", 92) }).ToList(), Enumerable.Range(0, _rack.Aisles.Count).Select(Aisle)),
+                new MezzanineTable(new[] { ("Pasillo", 140.0), ("Ancho (in)", 76), ("Uso", 150) }.Concat(Enumerable.Range(1, _rack.FloorCount).Select(floor => ("Piso " + floor, 50.0)))
+                    .Concat(new[] { ("Apoyo del piso", 164.0) }).Concat(joistColumns).ToList(), Enumerable.Range(0, _rack.Aisles.Count).Select(Aisle)),
                 new MezzanineFields(MezzanineBox.Number("Separadores por cabecera", () => _rack.SeparatorsPerFrame, count => Change(rack => rack with { SeparatorsPerFrame = (int)count }), 0, 20, isWhole: true,
                     enabled: () => Enumerable.Range(0, _rack.Aisles.Count).Any(at => !MezzanineRules.IsEdge(_rack, at) && _rack.Aisles[at].Use == MezzanineAisleUse.Separator)).With("Separadores por cabecera", 150)),
+                new MezzanineTitle("Cargadores del piso"),
+                new MezzanineNote("Por frente: los que escribas en cada uno. Por distancia: los que hagan falta para que de uno al siguiente no haya más de esa medida, repartidos parejos. Cada pasillo puede llevar los suyos en la tabla de arriba."),
+                new MezzanineTable(new[] { ("", 160.0) }.Concat(joistColumns).ToList(), joistRows),
                 new MezzanineTitle("Cómo se elige el larguero de cada cara"),
                 new MezzanineTable(new[] { ("Piso en el pasillo", 130.0), ("Piso dentro del rack", 140), ("Larguero", 180) }, new[]
                 {
@@ -429,7 +466,7 @@ namespace RackCad.UI.VentanaRackCad
                 new MezzanineTable(new[] { ("Nombre", 140.0), ("Poste", 180), ("Altura", 96), ("Altura (in)", 70), ("Refuerzo hasta (in)", 80), ("Claro de panel (in)", 80), ("Placa base", 170), ("En uso", 50), ("", _rack.Frames.Any(frame => frame.Recipe != null) ? 400 : 250) },
                     _rack.Frames.Select(frame => Row(frame, false))),
                 new MezzanineTitle("Postes sueltos"),
-                new MezzanineNote("Para las líneas de postes."),
+                new MezzanineNote("Para las líneas de postes. El estándar es que vayan reforzados en todo su alto; lo que suben de barandal, arriba del último piso, va sin refuerzo."),
                 new MezzanineTable(new[] { ("Nombre", 140.0), ("Poste", 180), ("Altura", 96), ("Altura (in)", 70), ("Refuerzo", 160), ("Placa base", 170), ("En uso", 50), ("", 150) }, _rack.Posts.Select(frame => Row(frame, true))),
                 new MezzanineFields(MezzanineBox.Number("Peralte del poste", () => _rack.PostPeralte, peralte => Change(rack => rack with { PostPeralte = peralte }), least: 1, most: 12).With("Peralte de todos los postes (in)", 190)),
                 new MezzanineTitle("Qué cabecera lleva cada línea"),
@@ -501,8 +538,6 @@ namespace RackCad.UI.VentanaRackCad
             if (hasRails)
                 fields.AddRange(new[]
                 {
-                    MezzanineBox.Number("Cuántos van en el barandal", () => _rack.Railing.Rails, count => ChangeRailing(one => one with { Rails = (int)count }), 1, MezzanineRails.MaxRails, isWhole: true).With("Cuántos, uno sobre otro", 150),
-                    MezzanineBox.Number("Altura del barandal", () => _rack.Railing.Top, height => ChangeRailing(one => one with { Top = height }), least: LeastBeam).With("El más alto, a (in) del piso", 160),
                     MezzanineList.Of("Separador del barandal", MezzanineCatalog.Separators.Select(one => (one, MezzanineCatalog.LabelOf(one))), () => new[] { _rack.Railing.Separator }, separator => ChangeRailing(one => one with { Separator = separator }))
                         .With("Separador", 130),
                     MezzanineList.Of("Larguero del barandal", MezzanineCatalog.Beams.Where(beam => beam != MezzanineBeam.None).Select(beam => (beam, MezzanineCatalog.LabelOf(beam))), () => new[] { _rack.Railing.Beam },
@@ -516,8 +551,8 @@ namespace RackCad.UI.VentanaRackCad
             {
                 new MezzanineTitle("Barandal"),
                 new MezzanineNote(hasRails
-                    ? "Separadores de poste a poste en los extremos de los pasillos, y largueros a lo largo de las líneas donde de un lado se camina y del otro no hay nada. Van en todos los pisos. En el último, donde ya no hay celosía, también hay separadores entre los dos postes del extremo de cada rack."
-                    : "Solo suben los postes del último piso, sin nada entre ellos."),
+                    ? "Separadores de poste a poste en los extremos de los pasillos, y largueros a lo largo de las líneas donde de un lado se camina y del otro no hay nada. Arriba del último piso, entre los dos postes de una cabecera sigue su celosía; si solo sube uno, lo sostiene una diagonal."
+                    : "Solo suben los postes del último piso. Entre los dos de una cabecera sigue su celosía; si solo sube uno, lo sostiene una diagonal."),
                 new MezzanineFields(fields.ToArray()),
                 new MezzanineFields(
                     new MezzanineCheck("Barandal en los extremos", "En los finales de pasillo y los extremos de las líneas", () => new[] { _rack.Railing.Ends }, isOn => ChangeRailing(one => one with { Ends = isOn })) { Width = 320 },
@@ -526,18 +561,34 @@ namespace RackCad.UI.VentanaRackCad
             if (hasRails)
             {
                 // Each is in the hole of the post closest to its place: what the page says is where it ends up.
-                string Edge(bool isSeparator, int rail)
+                string EdgesText(int floor)
                 {
-                    var edges = MezzanineRails.EdgesOf(_rack, Grid);
-                    return Inches(Math.Round((isSeparator ? edges.Separators : edges.Beams)[rail], 1));
+                    var (separators, beams) = MezzanineRails.EdgesOf(_rack, Grid, floor);
+                    string Of(string name, IReadOnlyList<double> edges) => edges.Count == 0 ? null : name + " a " + string.Join(", ", edges.Select(edge => MezzanineNumbers.Plain(Math.Round(edge, 1))));
+                    return string.Join("; ", new[] { Of("separadores", separators), Of("largueros", beams) }.Where(text => text != null)) is { Length: > 0 } all ? all : "nada";
                 }
 
-                blocks.Add(new MezzanineTitle("Altura de cada uno sobre el piso", isMain: false));
-                blocks.Add(new MezzanineNote("A su orilla de arriba, en el troquel más cercano. El primero va lo más cerca del piso que dejan la cubierta y los troqueles."));
-                blocks.Add(new MezzanineTable(new[] { ("", 150.0) }.Concat(Enumerable.Range(1, _rack.Railing.Rails).Select(rail => (rail == _rack.Railing.Rails ? "El más alto" : rail == 1 ? "El más bajo" : "El " + rail, 90.0))).ToList(), new[]
+                MezzanineTableRow Level(int floor)
                 {
-                    ("Separadores", true), ("Largueros", false),
-                }.Select(kind => new MezzanineTableRow(Enumerable.Range(0, _rack.Railing.Rails).Select(rail => (MezzanineCell)new MezzanineText(() => Edge(kind.Item2, rail), isNumber: true)).Prepend(new MezzanineText(kind.Item1)).ToArray()))));
+                    var isGround = floor == MezzanineRails.Ground;
+                    var (name, of) = isGround ? ("Planta baja", ", planta baja") : ("Piso " + (floor + 1), ", Piso " + (floor + 1));
+                    MezzanineRailLevel One() => MezzanineRails.LevelAt(_rack, floor);
+                    void ChangeLevel(Func<MezzanineRailLevel, MezzanineRailLevel> change) => Change(rack => MezzanineEditing.WithRailLevel(rack, floor, change));
+                    return new MezzanineTableRow(
+                        new MezzanineText(name, isStrong: true),
+                        isGround ? new MezzanineText("no lleva", isSoft: true)
+                            : MezzanineBox.Number("Separadores del barandal" + of, () => One().Separators, count => ChangeLevel(one => one with { Separators = (int)count }), 0, MezzanineRails.MaxRails, isWhole: true),
+                        MezzanineList.Of("Largueros del barandal" + of, MezzanineCatalog.RailBeams.Select(one => (one, MezzanineCatalog.LabelOf(one))), () => new[] { One().BeamsBy }, by => ChangeLevel(one => one with { BeamsBy = by })),
+                        MezzanineBox.Number("Cuántos largueros de barandal" + of, () => One().Beams, count => ChangeLevel(one => one with { Beams = (int)count }), 1, MezzanineRails.MaxRails, isWhole: true, enabled: () => One().BeamsBy == MezzanineRailBeams.Railing),
+                        MezzanineBox.Number("Altura del barandal" + of, () => One().Top, height => ChangeLevel(one => one with { Top = height }), least: LeastBeam, enabled: () => One().Separators > 0 || One().BeamsBy == MezzanineRailBeams.Railing),
+                        MezzanineBox.Number("Claro entre largueros" + of, () => One().Clear, clear => ChangeLevel(one => one with { Clear = clear }), least: LeastBeam, enabled: () => One().BeamsBy == MezzanineRailBeams.Bracing),
+                        new MezzanineText(() => EdgesText(floor), isSoft: true));
+                }
+
+                blocks.Add(new MezzanineTitle("Por nivel", isMain: false));
+                blocks.Add(new MezzanineNote("«Como barandal»: tantos, desde lo más cerca del piso que dejan la cubierta y los troqueles hasta la altura que digas. «Para dar estabilidad»: repartidos hasta el piso de arriba, con un claro no mayor que el que digas. En la planta baja solo van en las líneas de postes, que sin ellos no tienen nada que las arriostre."));
+                blocks.Add(new MezzanineTable(new[] { ("", 96.0), ("Separadores", 90), ("Largueros", 170), ("Cuántos largueros", 84), ("El más alto, a (in) del piso", 100), ("Claro máximo (in)", 84), ("Su orilla de arriba queda (in)", 330) },
+                    Enumerable.Range(MezzanineRails.Ground, _rack.FloorCount + 1).Reverse().Select(Level)));
             }
 
             var ended = aisles.Where(at => _rack.Aisles[at].Use == MezzanineAisleUse.Aisle).ToList();
@@ -560,7 +611,7 @@ namespace RackCad.UI.VentanaRackCad
             blocks.AddRange(new MezzanineBlock[]
             {
                 new MezzanineTitle("Extremos de las líneas"),
-                new MezzanineNote("Con la marca, en el último piso " + (hasRails ? "se cierra ese extremo: suben sus postes y, en un rack, van separadores entre los dos." : "suben los postes de ese extremo.")
+                new MezzanineNote("Con la marca, en el último piso " + (hasRails ? "se cierra ese extremo: suben sus postes y, en un rack, la celosía entre los dos." : "suben los postes de ese extremo.")
                     + " Donde sus pasillos terminan en pared o en otro mezzanine no hace falta: solo sube el poste que lleva el barandal de una cara larga."),
                 new MezzanineTable(new[] { ("", 190.0), ("Extremo izquierdo", 130), ("Extremo derecho", 130) }, _rack.Lines.Select(line => LineEnds("Línea " + line.Name, "de la línea " + line.Name, new[] { line.Id }))
                     .Prepend(LineEnds("Todas las líneas", "de todas las líneas", _rack.Lines.Select(line => line.Id).ToList(), isAll: true))),

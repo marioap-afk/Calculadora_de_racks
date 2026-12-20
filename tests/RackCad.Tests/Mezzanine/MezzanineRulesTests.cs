@@ -49,6 +49,48 @@ namespace RackCad.Tests
 
         // ------------------------------------------------------------------ the larguero of a floor
 
+        // So many in each front or, by distance, as many as leave no more than it from one to the next, evenly spread.
+        [Fact]
+        public void TheCargadoresAreCountedOrGoByTheirDistance()
+        {
+            foreach (var (distance, pitch, count) in new[] { (18.0, 96.0, 6), (16.0, 96.0, 6), (24.0, 96.0, 4), (95.0, 96.0, 2), (96.0, 96.0, 1), (200.0, 96.0, 1), (18.0, 63.5, 4), (4.0, 96.0, 24) })
+            {
+                var joists = new MezzanineJoists(true, 4, distance);
+                Assert.Equal((distance, pitch, count), (distance, pitch, MezzanineRules.JoistsIn(joists, pitch)));
+                Assert.True(pitch / count <= distance + 1e-9);
+                Assert.Equal(4, MezzanineRules.JoistsIn(joists with { ByDistance = false }, pitch));
+            }
+
+            // Each aisle has its own, and the racks the ones of their floor; a wider cell takes more of them.
+            var rack = MezzanineEditing.WithCellLength(Example(), new[] { 3 }, 60);
+            rack = MezzanineEditing.WithAisle(rack, 1, aisle => aisle with { Joists = new MezzanineJoists(true, 4, 18) });
+            var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
+            int Count(MezzanineRack one, double length) => MezzanineBom.Build(one, MezzanineTestKit.Catalog).Components.Where(it => it.ProfileId == MezzanineBom.JoistId && Math.Abs(it.Length - length) < 1e-6).Sum(it => it.Quantity);
+            var wide = Math.Ceiling((assembly.PostXs[4] - assembly.PostXs[3]) / 18 - 1e-9);
+            var others = Enumerable.Range(0, 3).Sum(floor => Enumerable.Range(2, 4).Sum(aisle => Enumerable.Range(0, 12).Count(cell => MezzanineRules.HasFloor(rack, aisle, cell, floor))));
+            Assert.Equal(3 * (11 * Math.Ceiling((assembly.PostXs[1] - assembly.PostXs[0]) / 18) + wide) + 4 * others, Count(rack, 38.4));
+            Assert.Equal((4.0, 6.0), (wide, Math.Ceiling((assembly.PostXs[1] - assembly.PostXs[0]) / 18)));
+
+            var inside = Enumerable.Range(0, 3).Sum(floor => Enumerable.Range(0, 6).Sum(line => Enumerable.Range(0, 12).Count(cell => cell != 3 && MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor))));
+            var narrow = Enumerable.Range(0, 3).Sum(floor => Enumerable.Range(0, 6).Count(line => MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, 3), floor)));
+            Assert.Equal(4 * (inside + narrow), Count(rack, 32.68));
+            Assert.Equal(6 * inside + 4 * narrow, Count(rack with { InsideJoists = new MezzanineJoists(true, 4, 18) }, 32.68));
+
+            // The plan has as many as the BOM, evenly spread.
+            foreach (var one in new[] { rack, rack with { InsideJoists = new MezzanineJoists(true, 1, 12) } })
+                Assert.Equal(Count(one, 38.4) + Count(one, 32.68), Enumerable.Range(1, 3).Sum(floor => MezzanineViews.Build(new MezzanineAssembly(one, MezzanineTestKit.Catalog), new MezzanineViewKey(MezzanineViewKind.Plan, floor)).Shapes.Count(shape => shape.Kind == MezzanineShapeKind.Joist)));
+
+            foreach (var joists in new[] { new MezzanineJoists(true, 4, 3), new MezzanineJoists(false, 4, 0), new MezzanineJoists(false, -1, 18), null })
+            {
+                Assert.False(MezzanineRules.IsWhole(rack with { InsideJoists = joists }));
+                Assert.False(MezzanineRules.IsWhole(MezzanineEditing.WithAisle(rack, 2, aisle => aisle with { Joists = joists })));
+            }
+
+            // All the aisles at once; the edges of the mezzanine have none to change.
+            var all = MezzanineEditing.WithJoists(rack, one => one with { ByDistance = true, Distance = 12 });
+            Assert.Equal(new[] { false, true, true, true, true, true, false }, all.Aisles.Select(aisle => aisle.Joists.ByDistance && aisle.Joists.Distance == 12).ToArray());
+        }
+
         [Fact]
         public void TheExampleHasNoErrors()
         {
@@ -219,7 +261,7 @@ namespace RackCad.Tests
             Assert.True(MezzanineRules.HasRailing(open, 1, 0, Up));
             Assert.False(MezzanineRules.HasRailing(MezzanineTestKit.PostsOnly(open), 1, 0, Up));
             Assert.False(MezzanineRules.HasRailing(MezzanineTestKit.Ends(open, 1, MezzanineEnd.Other, MezzanineEnd.Railing), 1, 0, Up));
-            Assert.False(MezzanineRules.HasRailing(rack with { Railing = new MezzanineRailing(0, true, true) }, 5, 6, Down));
+            Assert.False(MezzanineRules.HasRailing(rack with { Railing = rack.Railing with { Kind = MezzanineRailingKind.Posts, Rise = 0 } }, 5, 6, Down));
         }
 
         [Fact]

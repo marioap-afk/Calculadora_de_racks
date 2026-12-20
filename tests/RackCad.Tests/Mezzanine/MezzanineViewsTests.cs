@@ -55,8 +55,8 @@ namespace RackCad.Tests
         public void TheLinesStandOneAfterTheOther()
         {
             var assembly = Assembly(Example());
-            Assert.Equal(new[] { 0, 41.4, 112.48 }, assembly.LineYs.Take(3).Select(y => Math.Round(y, 6)).ToArray()); // the post (3) and the aisle (38.4), then a rack (32.68)
-            Assert.Equal(3 + 5 * (38.4 + 32.68), assembly.Width, 6);
+            Assert.Equal(new[] { 0, 44.4, 115.48 }, assembly.LineYs.Take(3).Select(y => Math.Round(y, 6)).ToArray()); // the post with its reinforcement (6) and the aisle (38.4), then a rack (32.68)
+            Assert.Equal(6 + 5 * (38.4 + 32.68), assembly.Width, 6);
             Assert.Equal(12 * 96 + 3, assembly.Length, 6);
             Assert.Equal(340, assembly.CabeceraAt(1, 0).Height);
             Assert.Throws<ArgumentException>(() => Assembly(Example() with { Aisles = Array.Empty<MezzanineAisle>() }));
@@ -274,8 +274,8 @@ namespace RackCad.Tests
             var assembly = Assembly(rack);
             var posts = Pieces(rack, Key(MezzanineViewKind.Plan, 1)).Where(piece => piece.Role == HeaderBlockRole.Post).ToList();
 
-            // 13 posts of the line of posts and two per cabecera: 13, 13, 13, 12 and 11 of them.
-            Assert.Equal(13 + 2 * (13 + 13 + 13 + 12 + 11), posts.Count);
+            // 13 posts of the line of posts with their reinforcement, and two per cabecera: 13, 13, 13, 12 and 11 of them.
+            Assert.Equal(2 * 13 + 2 * (13 + 13 + 13 + 12 + 11), posts.Count);
             foreach (var line in Enumerable.Range(0, rack.Lines.Count))
                 foreach (var post in Enumerable.Range(0, rack.CellCount + 1).Where(post => MezzanineRules.HasPost(rack, line, post)))
                 {
@@ -335,11 +335,11 @@ namespace RackCad.Tests
             var cut = Pieces(rack, Key(MezzanineViewKind.Section, 3)); // cell 3: every line has a front
             Assert.Equal(1 + 2 * 5, cut.Count(piece => piece.Role == HeaderBlockRole.BasePlate));
             Assert.Equal(new[] { 0.0, 3, 0 }, cut.Where(piece => piece.Role == HeaderBlockRole.Post && piece.Insertion.X < 10).Select(piece => piece.Insertion.X).ToArray()); // the post, its reinforcement and its railing
-            Assert.Equal(3 * 4, cut.Count(piece => piece.Role == HeaderBlockRole.Beam && piece.Insertion.X < 10)); // one larguero per floor, and the three of its railing
+            Assert.Equal(3 * 4 + 2, cut.Count(piece => piece.Role == HeaderBlockRole.Beam && piece.Insertion.X < 10)); // one larguero per floor, the three of its railing, and the two under Floor 1
             Assert.DoesNotContain(cut, piece => piece.Insertion.X > 4 && piece.Insertion.X < assembly.LineYs[1] - 3 && piece.Role != HeaderBlockRole.Dimension && piece.Role != HeaderBlockRole.Annotation);
         }
 
-        // The depth of a line of posts (3 in) has no dimension of its own: its text would lie over the one of the aisle.
+        // The depth of a line of posts (6 in) has no dimension of its own: its text would lie over the one of the aisle.
         [Theory]
         [InlineData(MezzanineViewKind.Plan, 0)]
         [InlineData(MezzanineViewKind.Plan, 1)]
@@ -376,6 +376,7 @@ namespace RackCad.Tests
             var low = MezzanineTestKit.PostsOnly(Example()) with
             {
                 SeparatorsPerFrame = 60,
+                Railing = rack.Railing with { Levels = MezzanineRails.LevelsFor(1) },
                 Floors = new[] { new MezzanineFloor(60, 4.5, MezzanineDeck.Chipboard) },
                 Types = rack.Types.Select(type => type with { Sections = new IReadOnlyList<MezzanineLevel>[] { Array.Empty<MezzanineLevel>(), Array.Empty<MezzanineLevel>() }, Inside = new[] { MezzanineInside.Yes } }).ToArray(),
                 Accesses = Array.Empty<MezzanineAccess>(),

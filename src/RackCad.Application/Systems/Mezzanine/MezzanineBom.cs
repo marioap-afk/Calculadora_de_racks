@@ -39,9 +39,6 @@ namespace RackCad.Application.Systems.Mezzanine
         public const string JoistId = "CARGADOR_LAMINA_CAL_14";
         public const string AisleBeamId = "VIGA_IPR_6X4";
 
-        /// <summary>How many cargadores hold the floor inside a rack, in each front.</summary>
-        public const int JoistsInside = 4;
-
         private const double SquareInchInMeters = 0.00064516;
 
         public static string LabelOf(MezzanineBomGroup group) => group switch
@@ -98,7 +95,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
                     foreach (var component in SelectiveBomBuilder.Build(assembly.SystemOf(line, first, last, MezzanineParts.Floors), assembly.Catalog).Components)
                         if (component.Category == SelectiveBomBuilder.Beam) yield return new MezzanineBomEntry(MezzanineBomGroup.FloorBeams, component);
-                    if (rack.Railing.Kind != MezzanineRailingKind.Rails || !rack.Railing.LongFaces) continue;
+                    if (rack.Railing.Kind != MezzanineRailingKind.Rails) continue;
                     foreach (var component in SelectiveBomBuilder.Build(assembly.SystemOf(line, first, last, MezzanineParts.Rails), assembly.Catalog).Components)
                         if (component.Category == SelectiveBomBuilder.Beam) yield return new MezzanineBomEntry(MezzanineBomGroup.EndsAndAccesses, component);
                 }
@@ -115,12 +112,14 @@ namespace RackCad.Application.Systems.Mezzanine
         {
             var cabecera = assembly.CabeceraAt(line, post);
             var rise = MezzanineRules.HasRailing(assembly.Rack, line, post, MezzanineFace.Up) ? assembly.Rack.Railing.Rise : 0.0;
+            var reinforcement = MezzanineRules.SingleReinforcementAt(assembly.Rack, line, post, assembly.Height);
+            var reinforced = reinforcement <= 0.0 ? string.Empty : reinforcement >= cabecera.Height ? " reforzado" : " reforzado hasta " + MezzanineNumbers.Plain(reinforcement) + "\"";
             var half = new RackFrameConfiguration { Height = cabecera.Height, Depth = cabecera.Depth, LeftPost = cabecera.LeftPost, LeftBasePlate = cabecera.LeftBasePlate, RightPost = null, RightBasePlate = null };
             return new BomComponent
             {
                 Category = SinglePost,
                 ProfileId = cabecera.LeftPost.PostCatalogId,
-                Description = SinglePost + " " + MezzanineNumbers.Plain(cabecera.Height) + "\"" + (rise > 0.0 ? " · barandal +" + MezzanineNumbers.Plain(rise) + "\"" : string.Empty),
+                Description = SinglePost + " " + MezzanineNumbers.Plain(cabecera.Height) + "\"" + reinforced + (rise > 0.0 ? " · barandal +" + MezzanineNumbers.Plain(rise) + "\"" : string.Empty),
                 Length = Math.Round(cabecera.Height, 2),
                 Quantity = 1,
                 Pieces = BomBuilder.Build(half, assembly.Catalog, rise, 0.0).Lines,
@@ -141,31 +140,29 @@ namespace RackCad.Application.Systems.Mezzanine
             var rack = assembly.Rack;
             for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
             {
-                var separators = MezzanineRules.SeparatedPosts(rack, aisle).Sum(post => assembly.SeparatorLevels(aisle, post).Count);
-                if (separators > 0) yield return Separator(assembly, MezzanineSeparator.Formed, rack.Aisles[aisle].Width, separators);
+                var at = aisle;
+                foreach (var separator in Across(assembly, MezzanineSeparator.Formed, aisle, MezzanineRules.SeparatedPosts(rack, aisle).SelectMany(post => assembly.SeparatorLevels(at, post).Select(y => (post, y))))) yield return separator;
             }
         }
 
-        // The railing across the ends of the aisles, and between the two posts of the cabeceras over the last floor.
+        // The railing across the ends of the aisles.
         private static IEnumerable<BomComponent> RailSeparators(MezzanineAssembly assembly)
         {
             var rack = assembly.Rack;
             for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
             {
-                var ends = Enumerable.Range(0, rack.FloorCount).Sum(floor => MezzanineRails.AislePosts(rack, aisle, floor).Count);
-                if (ends > 0) yield return Separator(assembly, rack.Railing.Separator, rack.Aisles[aisle].Width, ends * rack.Railing.Rails);
+                var at = aisle;
+                foreach (var separator in Across(assembly, rack.Railing.Separator, aisle, Enumerable.Range(0, rack.FloorCount)
+                             .SelectMany(floor => MezzanineRails.AislePosts(rack, at, floor).SelectMany(post => assembly.RailSeparatorYs(floor).Select(y => (post, y)))))) yield return separator;
             }
-
-            for (var line = 0; line < rack.Lines.Count; line++)
-                for (var post = 0; post <= rack.CellCount; post++)
-                    if (MezzanineRails.FrameYs(assembly, line, post).Count is > 0 and var inside)
-                        yield return Separator(assembly, rack.Railing.Separator, assembly.SeparatorInside(rack.Railing.Separator, line, post).Length, inside);
         }
 
-        private static BomComponent Separator(MezzanineAssembly assembly, MezzanineSeparator separator, double length, int quantity)
+        // The separators at some posts and heights of an aisle, by their length: what is between two faces changes where the reinforcement of a single post ends.
+        private static IEnumerable<BomComponent> Across(MezzanineAssembly assembly, MezzanineSeparator separator, int aisle, IEnumerable<(int Post, double Y)> places)
         {
             var id = MezzanineCatalog.IdOf(separator);
-            return Piece(SelectiveBomBuilder.Separador, id, assembly.Catalog.DescribeId(id) ?? SelectiveBomBuilder.Separador, length, quantity);
+            return places.GroupBy(place => Math.Round(assembly.SeparatorAcross(separator, aisle, place.Post, place.Y).Length, 2))
+                .Select(same => Piece(SelectiveBomBuilder.Separador, id, assembly.Catalog.DescribeId(id) ?? SelectiveBomBuilder.Separador, same.Key, same.Count()));
         }
 
         private static IEnumerable<BomComponent> FloorPieces(MezzanineAssembly assembly)
@@ -179,7 +176,7 @@ namespace RackCad.Application.Systems.Mezzanine
                     {
                         if (!MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor)) continue;
                         area += PitchOf(assembly, cell) * rack.Lines[line].Depth;
-                        yield return Joist(rack.Lines[line].Depth, JoistsInside);
+                        if (MezzanineRules.JoistsIn(rack.InsideJoists, PitchOf(assembly, cell)) is > 0 and var inside) yield return Joist(rack.Lines[line].Depth, inside);
                     }
 
                 for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
@@ -189,7 +186,7 @@ namespace RackCad.Application.Systems.Mezzanine
                     {
                         if (!MezzanineRules.HasFloor(rack, aisle, cell, floor)) continue;
                         area += PitchOf(assembly, cell) * one.Width;
-                        if (one.Support == MezzanineAisleSupport.Joists && one.JoistsPerCell > 0) yield return Joist(one.Width, one.JoistsPerCell);
+                        if (one.Support == MezzanineAisleSupport.Joists && MezzanineRules.JoistsIn(one.Joists, PitchOf(assembly, cell)) is > 0 and var joists) yield return Joist(one.Width, joists);
                     }
 
                     var beams = MezzanineRules.AisleBeamPosts(rack, aisle, floor).Count;

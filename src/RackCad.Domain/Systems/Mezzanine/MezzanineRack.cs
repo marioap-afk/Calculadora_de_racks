@@ -117,6 +117,18 @@ namespace RackCad.Domain.Systems.Mezzanine
         Rails = 1,
     }
 
+    /// <summary>How the largueros of the railing go over a floor or over the ground.</summary>
+    public enum MezzanineRailBeams
+    {
+        None = 0,
+
+        /// <summary>As a railing: so many, from the floor to a height over it.</summary>
+        Railing = 1,
+
+        /// <summary>To brace the posts: evenly up to the next floor, no further from each other than a clear.</summary>
+        Bracing = 2,
+    }
+
     /// <summary>The separator the railing has across the end of an aisle.</summary>
     public enum MezzanineSeparator
     {
@@ -181,11 +193,14 @@ namespace RackCad.Domain.Systems.Mezzanine
     public sealed record MezzanineLine(int Id, string Name, MezzanineLineKind Kind, IReadOnlyList<string> Cells, string FrameId, double Depth,
         bool RailLeft, bool RailRight, IReadOnlyList<int> OtherPosts, string OtherFrameId);
 
+    /// <summary>The cargadores that hold a floor, evenly spread in each front: <see cref="PerCell"/> of them or, by distance, as many as leave no more than <see cref="Distance"/> from one to the next.</summary>
+    public sealed record MezzanineJoists(bool ByDistance, int PerCell, double Distance);
+
     /// <summary>
     /// What is before a line (and after the last one): the aisles are one more than the lines, and the first and the last are the edges of the
     /// mezzanine, whose floors say where the edge gives to another structure with floor. <see cref="Floors"/>: by cell, one answer per floor.
     /// </summary>
-    public sealed record MezzanineAisle(double Width, MezzanineAisleUse Use, MezzanineAisleSupport Support, int JoistsPerCell, IReadOnlyList<IReadOnlyList<bool>> Floors)
+    public sealed record MezzanineAisle(double Width, MezzanineAisleUse Use, MezzanineAisleSupport Support, MezzanineJoists Joists, IReadOnlyList<IReadOnlyList<bool>> Floors)
     {
         /// <summary>What there is at its left end, one answer per floor.</summary>
         public IReadOnlyList<MezzanineEnd> Left { get; init; } = Array.Empty<MezzanineEnd>();
@@ -198,18 +213,22 @@ namespace RackCad.Domain.Systems.Mezzanine
     public sealed record MezzanineBeamOverride(int LineId, int Cell, int Floor, MezzanineFace Face, MezzanineBeam Beam);
 
     /// <summary>
+    /// What the railing has over the ground or over a floor. <see cref="Separators"/>: how many go across the end of an aisle, none over the ground. Separators and, as
+    /// a railing, <see cref="Beams"/> largueros go one over another: the lowest as close to the floor as it can be, the upper edge of the highest at
+    /// <see cref="Top"/> over the floor and the others evenly between them. To brace, the largueros go no further than <see cref="Clear"/> from each other.
+    /// </summary>
+    public sealed record MezzanineRailLevel(int Separators, MezzanineRailBeams BeamsBy, int Beams, double Top, double Clear);
+
+    /// <summary>
     /// The railing: how far the post rises above its cabecera over the last floor, and whether it goes on the long faces with no floor in front and at the
-    /// ends of the lines and of the aisles. The other measures are the ones of its rails, in a railing that has them.
+    /// ends of the lines and of the aisles. The others are the ones of its rails, in a railing that has them.
     /// </summary>
     public sealed record MezzanineRailing(double Rise, bool LongFaces, bool Ends)
     {
         public MezzanineRailingKind Kind { get; init; }
 
-        /// <summary>How many rails go one over another: the lowest as close to the floor as it can be, the highest at <see cref="Top"/> and the others evenly between them.</summary>
-        public int Rails { get; init; } = 3;
-
-        /// <summary>How far over the floor the upper edge of the highest rail is.</summary>
-        public double Top { get; init; } = 48;
+        /// <summary>What it has over the ground and over each floor, from the ground up: one more than the floors.</summary>
+        public IReadOnlyList<MezzanineRailLevel> Levels { get; init; } = Array.Empty<MezzanineRailLevel>();
 
         /// <summary>The rails across the end of an aisle.</summary>
         public MezzanineSeparator Separator { get; init; }
@@ -278,6 +297,9 @@ namespace RackCad.Domain.Systems.Mezzanine
         public IReadOnlyList<MezzanineAccess> Accesses { get; init; } = Array.Empty<MezzanineAccess>();
 
         public MezzanineGrating Grating { get; init; } = new MezzanineGrating(0, 0);
+
+        /// <summary>What holds the floor inside a rack.</summary>
+        public MezzanineJoists InsideJoists { get; init; } = new MezzanineJoists(false, 0, 0);
 
         /// <summary>How many separators each cabecera has where two racks go back to back.</summary>
         public int SeparatorsPerFrame { get; init; }

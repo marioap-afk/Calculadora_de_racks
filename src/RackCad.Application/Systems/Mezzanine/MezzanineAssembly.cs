@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Geometry;
-using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
@@ -39,7 +38,9 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>How thick the cover of a floor is.</summary>
         public const double DeckThickness = MezzanineRules.DeckThickness;
 
-        private readonly Dictionary<(MezzanineFrame Frame, double Depth), RackFrameConfiguration> cabeceras = new();
+        private readonly Dictionary<(MezzanineFrame Frame, double Depth, MezzanineBrace Brace), RackFrameConfiguration> cabeceras = new();
+        private readonly Dictionary<(bool Beams, int Floor), IReadOnlyList<double>> rails = new();
+        private readonly IReadOnlyList<double> depths;
         private readonly string gratingId;
         private readonly double beamStartX;
 
@@ -58,6 +59,7 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var cell = 0; cell < rack.CellCount; cell++) posts[cell + 1] = posts[cell] + LengthOf(cell) + Grid.PostGap;
             PostXs = posts;
 
+            depths = Enumerable.Range(0, rack.Lines.Count).Select(line => MezzanineRules.DepthOf(rack, line)).ToArray();
             var lines = new double[rack.Lines.Count];
             var at = 0.0;
             for (var line = 0; line < lines.Length; line++)
@@ -108,8 +110,20 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>The length of the larguero of a cell.</summary>
         public double LengthOf(int cell) => Rack.CellLengths[cell] ?? Rack.BeamLength;
 
-        /// <summary>How deep a line is: its cabeceras, or the post of a line of posts.</summary>
-        public double DepthOf(int line) => Rack.Lines[line].Kind == MezzanineLineKind.Posts ? MezzanineRules.PostDepth : Rack.Lines[line].Depth;
+        /// <summary>How deep a line is (<see cref="MezzanineRules.DepthOf"/>).</summary>
+        public double DepthOf(int line) => depths[line];
+
+        /// <summary>The holes of the rail separators over a floor (<see cref="MezzanineRails.SeparatorYs"/>).</summary>
+        public IReadOnlyList<double> RailSeparatorYs(int floor) => RailsAt(false, floor);
+
+        /// <summary>The holes of the rail largueros over a floor or over the ground (<see cref="MezzanineRails.BeamYs"/>).</summary>
+        public IReadOnlyList<double> RailBeamYs(int floor) => RailsAt(true, floor);
+
+        private IReadOnlyList<double> RailsAt(bool beams, int floor)
+        {
+            if (!rails.TryGetValue((beams, floor), out var ys)) rails[(beams, floor)] = ys = beams ? MezzanineRails.BeamYs(Rack, Grid, floor) : MezzanineRails.SeparatorYs(Rack, Grid, floor);
+            return ys;
+        }
 
         public double FloorY(int floor) => MezzanineRules.FloorY(Rack, Grid, floor);
 
@@ -130,20 +144,14 @@ namespace RackCad.Application.Systems.Mezzanine
         }
 
         /// <summary>
-        /// Where a separator starts across an aisle, from the first line, and its length. The formed one goes from the hole of a post to the one of the other, its length
-        /// being what is between the faces that look at each other; the structural one goes from face to face.
+        /// Where a separator starts across an aisle at a height, from the first line, and its length. The formed one goes from the hole of a post to the one of the other,
+        /// its length being what is between the faces that look at each other; the structural one goes from face to face.
         /// </summary>
-        public (double Start, double Length) SeparatorAcross(MezzanineSeparator separator, int aisle, int post) =>
-            (LineYs[aisle - 1] + DepthOf(aisle - 1) - (separator == MezzanineSeparator.Structural ? 0.0 : SeparatorHole(aisle - 1, post)), Rack.Aisles[aisle].Width);
-
-        /// <summary>
-        /// The same between the two posts of a cabecera, from the front of its line: the pieces are the ones across an aisle, so their length is measured alike. The formed
-        /// one takes half of the width of its posts: inside, the half that the ones across the aisles leave.
-        /// </summary>
-        public (double Start, double Length) SeparatorInside(MezzanineSeparator separator, int line, int post)
+        public (double Start, double Length) SeparatorAcross(MezzanineSeparator separator, int aisle, int post, double y)
         {
-            var (start, beyond) = separator == MezzanineSeparator.Structural ? (MezzanineRules.PostDepth, 0.0) : (SeparatorHole(line, post), SeparatorHole(line, post));
-            return (start, DepthOf(line) - 2 * start - 2 * beyond);
+            var face = LineYs[aisle - 1] + (Rack.Lines[aisle - 1].Kind == MezzanineLineKind.Rack ? DepthOf(aisle - 1)
+                : MezzanineRules.SingleReinforcementAt(Rack, aisle - 1, post, Height) >= y ? 2 * MezzanineRules.PostDepth : MezzanineRules.PostDepth);
+            return (face - (separator == MezzanineSeparator.Structural ? 0.0 : SeparatorHole(aisle - 1, post)), LineYs[aisle] - face);
         }
 
         // How far the hole that takes a separator is from the outer face of its post.
@@ -153,14 +161,16 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>The height of what a larguero at <paramref name="y"/> carries.</summary>
         public double SurfaceOver(double y) => y + Grid.BeamRise;
 
-        /// <summary>The cabecera a line has at a post. A line of posts gives a whole cabecera too, whose front post is the one it has.</summary>
-        public RackFrameConfiguration CabeceraAt(int line, int post)
+        /// <summary>
+        /// The cabecera a line has at a post, with what ties its posts over the last floor. A line of posts gives a whole cabecera too, whose front post is the one it has.
+        /// </summary>
+        public RackFrameConfiguration CabeceraAt(int line, int post, MezzanineBrace brace = MezzanineBrace.None)
         {
             var frame = MezzanineRules.FrameAt(Rack, line, post);
             var depth = Rack.Lines[line].Kind == MezzanineLineKind.Posts ? Rack.Depth : Rack.Lines[line].Depth;
-            var key = (frame, depth);
+            var key = (frame, depth, brace);
             if (!cabeceras.TryGetValue(key, out var built))
-                cabeceras[key] = built = MezzanineFrames.Build(frame, MezzanineRules.HeightOf(frame, Height), depth, Rack.PostPeralte, Catalog);
+                cabeceras[key] = built = MezzanineFrames.Braced(MezzanineFrames.Build(frame, MezzanineRules.HeightOf(frame, Height), depth, Rack.PostPeralte, Catalog), brace, Rack.Railing.Rise);
             return built;
         }
 
@@ -198,9 +208,10 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var post = first; post <= last + 1; post++)
             {
                 system.PostPeraltes.Add(Rack.PostPeralte);
-                system.PostCabeceras.Add(CabeceraAt(line, post));
-                system.PostFrontExtensions.Add(MezzanineRules.HasRailing(Rack, line, post, MezzanineFace.Up) ? Rack.Railing.Rise : 0.0);
-                system.PostBackExtensions.Add(MezzanineRules.HasRailing(Rack, line, post, MezzanineFace.Down) ? Rack.Railing.Rise : 0.0);
+                var (front, back) = (MezzanineRules.HasRailing(Rack, line, post, MezzanineFace.Up), MezzanineRules.HasRailing(Rack, line, post, MezzanineFace.Down));
+                system.PostCabeceras.Add(CabeceraAt(line, post, MezzanineRails.BraceOf(Rack, line, post, front, back)));
+                system.PostFrontExtensions.Add(front ? Rack.Railing.Rise : 0.0);
+                system.PostBackExtensions.Add(back ? Rack.Railing.Rise : 0.0);
             }
 
             if (gratings && gratingId != null)
@@ -216,10 +227,10 @@ namespace RackCad.Application.Systems.Mezzanine
         // The rails of a front along its line, each at the face it closes.
         private IEnumerable<(MezzanineStackRow Row, MezzanineFace Face)> RailsOf(int line, int cell)
         {
-            for (var floor = 0; floor < Rack.FloorCount; floor++)
+            for (var floor = MezzanineRails.Ground; floor < Rack.FloorCount; floor++)
                 foreach (var face in MezzanineRules.FacesOf(Rack.Lines[line].Kind))
                     if (MezzanineRails.IsAlong(Rack, line, cell, floor, face))
-                        foreach (var y in MezzanineRails.BeamYs(Rack, Grid, floor))
+                        foreach (var y in RailBeamYs(floor))
                             yield return (new MezzanineStackRow(false, floor, -1, y, 0.0, true) { IsRail = true }, face);
         }
 
@@ -273,56 +284,6 @@ namespace RackCad.Application.Systems.Mezzanine
                     PalletCount = Math.Max(1, Rack.Grating.PerLevel),
                 });
             }
-        }
-    }
-
-    /// <summary>I-78 (Lote 5): the cabecera a <see cref="MezzanineFrame"/> is, at its height and depth.</summary>
-    public static class MezzanineFrames
-    {
-        /// <summary>
-        /// A new cabecera each time: the calculated one (the standard template with the post, the plate, the reinforcement and the clear of the
-        /// panel the frame says), or a copy of the one edited in its editor, taken to the height, the depth and the peralte asked.
-        /// </summary>
-        public static RackFrameConfiguration Build(MezzanineFrame frame, double height, double depth, double peralte, RackCatalog catalog)
-        {
-            if (frame == null) throw new ArgumentNullException(nameof(frame));
-            RackFrameConfiguration cabecera;
-            if (frame.Recipe != null)
-            {
-                var recipe = new DrawingCabeceraTemplate { Id = frame.Id, Name = frame.Name, EachPostHeight = true, Cabecera = frame.Recipe };
-                cabecera = DrawingCabeceraTemplates.ForPlace(recipe, depth, peralte, height, null, catalog);
-            }
-            else
-            {
-                var standard = RackFrameTemplateCatalog.FindStandardOrDefault();
-                var template = new RackFrameTemplate
-                {
-                    Id = standard.Id,
-                    Name = standard.Name,
-                    DefaultHeight = standard.DefaultHeight,
-                    DefaultDepth = standard.DefaultDepth,
-                    Horizontals = standard.Horizontals,
-                    DefaultArrangement = standard.DefaultArrangement,
-                    DiagonalProfile = standard.DiagonalProfile,
-                    BraceStartConnectionPoint = standard.BraceStartConnectionPoint,
-                    BraceEndConnectionPoint = standard.BraceEndConnectionPoint,
-                    BasePlate = string.IsNullOrWhiteSpace(frame.PlateId) ? standard.BasePlate : frame.PlateId,
-                    Post = standard.Post,
-                };
-                cabecera = new RackFrameConfigurationFactory(catalog).Build(template, frame.PostId, height, depth, frame.PanelClear > 0.0 ? frame.PanelClear : (double?)null);
-                cabecera.PostPeralte = peralte;
-                var reinforcement = MezzanineRules.ReinforcementOf(frame, height);
-                foreach (var post in new[] { cabecera.LeftPost, cabecera.RightPost })
-                {
-                    post.HasReinforcement = reinforcement > 0.0;
-                    post.ReinforcementCatalogId = reinforcement > 0.0 ? post.PostCatalogId : null;
-                    post.ReinforcementHeight = reinforcement;
-                }
-            }
-
-            cabecera.Name = frame.Name;
-            new BracingPanelMemberBuilder().RefreshPhysicalModel(cabecera);
-            return cabecera;
         }
     }
 }
