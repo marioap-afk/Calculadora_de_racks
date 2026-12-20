@@ -162,6 +162,21 @@ namespace RackCad.Tests
             Assert.Equal("b a", Order(RackRenameOrder.LeftToRight, In(axis, "a", x, y), In(axis, "b", otherX - 0.0001, otherY)));
         }
 
+        /// <summary>It is the jump that has ten decimals, not each place: these two are 0.00999999992 apart, and 0.01 if each one is rounded first.</summary>
+        [Fact]
+        public void ThePlacesKeepAllTheirDecimals()
+            => Assert.Equal("b a", Order(RackRenameOrder.LeftToRight, At("a", 0.00000000004, 0), At("b", 0.00999999996, 5000)));
+
+        /// <summary>
+        /// Twenty million units away, in a UCS of 3, 4 and 5: the first pair is 0.010000000149 apart along it and the second 0.0099999994. Added up as
+        /// ordinary numbers they would be 0.0099999998 and 0.0100000016, the other way round.
+        /// </summary>
+        [Theory]
+        [InlineData(20000000, -8250000, 19999240.25, -8249430.175, "a b")]
+        [InlineData(250000, -22250000, 249202.25, -22249401.675, "b a")]
+        public void TheSumLosesNothingEither(double x, double y, double otherX, double otherY, string expected)
+            => Assert.Equal(expected, Order(RackRenameOrder.LeftToRight, In((0.6, 0.8), "a", x, y), In((0.6, 0.8), "b", otherX, otherY)));
+
         /// <summary>However far all of it is moved, what the drawing still keeps apart stays apart.</summary>
         [Theory]
         [InlineData(0)]
