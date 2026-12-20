@@ -166,12 +166,22 @@ namespace RackCad.Tests
         [Theory]
         [InlineData(null, "no dicen de qué tipo")]
         [InlineData("  ", "no dicen de qué tipo")]
-        [InlineData("mezzanine", "no sabe renombrar")]
+        [InlineData("torre", "no sabe renombrar")]
         public void AKindThatIsMissingOrNotKnownStopsTheRack(string kind, string reason)
         {
             var drawing = new I81Drawing();
             drawing.AddRaw(new RackEmbedStore().Serialize(new RackEmbedDocument { Kind = kind, Id = "bad", Name = "R", Design = "{}" }), "R");
             Refuses(drawing, reason);
+        }
+
+        [Fact]
+        public void AMezzanineIsRefusedWithTheWayToRenameIt()
+        {
+            // I-78 Lote 5: its name is decided, but its views are its own words; the reason says where to change it and nothing is written.
+            var drawing = new I81Drawing();
+            drawing.Add(I81RenameKit.Mezzanine, "bad", "M", "planta-mezzanine", 0);
+            drawing.Add(I81RenameKit.Mezzanine, "bad", "M", "corte-mezzanine", 1);
+            Refuses(drawing, "todavía no renombra un mezzanine: cámbiale el nombre en su página «Mezzanine»");
         }
 
         [Theory]

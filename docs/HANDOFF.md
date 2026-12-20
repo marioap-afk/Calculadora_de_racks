@@ -2442,7 +2442,7 @@ Owner aprobó, sin las zonas HSS/IPR: página «Nuevo › Mezzanine», vistas, g
 [ADR-0077](adr/0077-el-mezzanine-es-racks.md), [evidencia](automation/evidence/I-78-L05-evidence.md)). Falta que el Owner lo pruebe con la
 [guía](automation/decisions/I-78.md) §8.1 y, si lo aprueba, ordene integrarlo. Después siguen los polines del piso, en cuanto el Owner mande su bloque, y el lote de variables de sus campos. I-79 agrega otro sistema en las
 mismas listas (clase 7; el mezzanine usa la 8): quien integre después las une. La rama ya tiene el `main` del 2026-12-20 (`03177bafd`, con I-80 e I-81) y
-sus listas juntas; `RACKRENOMBRAR` aún enseña bloqueado un mezzanine, porque falta decidir dónde guarda su nombre. Los Lotes 2, 3 y 4 de I-78 (ramas `feature/i78-l02-mezzanine`,
+sus listas juntas; `RACKRENOMBRAR` ya sabe dónde guarda su nombre un mezzanine, pero lo rechaza y dice dónde cambiarlo (decisión 27). Los Lotes 2, 3 y 4 de I-78 (ramas `feature/i78-l02-mezzanine`,
 `feature/i78-l03-mezzanine-guardado` y `feature/i78-l04-mezzanine-sistema`) **no se integran**: el Owner los rechazó el 2026-12-18, porque no eran eso.
 
 ### Sin trabajo activo de I-74 (Lotes 02 a 26) ni de I-77

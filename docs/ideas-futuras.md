@@ -2650,7 +2650,9 @@ hace sin orden del Owner.
   la etiqueta (`RackRenameLabels`); la copia podría usar la misma regla.
 - **`RACKLISTA` no traduce Push Back.** `RackListBuilder.KindLabel` enseña el tipo interno, `pushback`.
 - **Después de un `U`, la lista de la ventana RackCad conserva el nombre deshecho** hasta pulsar «Volver a leer la lista».
-- **Mezzanine (I-78) y torre de picking (I-79)** salen bloqueados en `RACKRENOMBRAR` hasta que cada uno decida dónde guarda su nombre.
+- **Mezzanine (I-78) y torre de picking (I-79)** salen bloqueados en `RACKRENOMBRAR` hasta que cada uno decida dónde guarda su nombre. El mezzanine
+  ya lo decidió (`Mezzanine.Name`, I-78 Lote 5), pero la orden lo rechaza y dice dónde cambiarlo: sus vistas no están en `RackViewCodec` y sus bloques
+  se nombran con `MezzanineBlockNames`.
 - **FOUNDATIONS «Expressions»** dice que `Length` es el único tipo de variable; hoy hay también números y sí/no (ADR-0060, ADR-0080).
 
 ## I-78 — después del cierre (2026-12-18)
@@ -2679,6 +2681,8 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
   cargadores de lámina dibujados a la altura del larguero; con ellos cambia también la altura a la que se camina, y con ella la del barandal.
 - **El espesor de cada cubierta.** Todas se dibujan de 1.5 in; una losacero es más gruesa.
 - **Guardar un mezzanine en la biblioteca de diseños** y usarlo como punto de partida de otro. Hoy se copia con RACKDUPLICAR.
+- **Renombrar mezzanines con `RACKRENOMBRAR`.** Ya sabe dónde guarda su nombre; falta que la orden lea sus vistas (sus palabras propias), sus bloques y su
+  rótulo. Hoy lo rechaza con el motivo y el nombre se cambia en su página, con «Actualizar».
 - **Postes que el catálogo no tiene:** el omega calibre 12 y el poste CPS de troquel redondo, que además necesita sus largueros de piso (invertido y con ángulo).
 - **Bloques que faltan:** cargador de lámina, cubierta, escalera, puerta de tarima, red y viga de pasillo. Se dibujan con líneas en capas `RACKCAD_MEZZANINE_*`
   y ya se cuentan; con el bloque solo cambia el dibujo.

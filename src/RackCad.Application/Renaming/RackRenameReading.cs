@@ -139,6 +139,11 @@ namespace RackCad.Application.Renaming
             if (kinds[0].Length == 0) return Refused("Sus datos no dicen de qué tipo de rack es.");
             if (system == null || !RackDesignName.Knows(kinds[0])) return Refused("Esta versión no sabe renombrar un rack de tipo «" + kinds[0] + "».");
 
+            // I-78 Lote 5: the mezzanine says where its name is, so nothing renames it outside and not inside; but its views are its own words, which
+            // RackViewCodec does not decode, and its blocks are named by MezzanineBlockNames. Until this command reads them it is refused, with the way.
+            if (string.Equals(kinds[0], RackEmbedDocument.KindMezzanine, StringComparison.OrdinalIgnoreCase))
+                return Refused("Esta orden todavía no renombra un mezzanine: cámbiale el nombre en su página «Mezzanine» y pulsa «Actualizar».");
+
             var views = new List<RackRenameView>();
             foreach (var definition in definitions)
             {
