@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using RackCad.Application.Systems.Shared;
 
@@ -48,8 +47,14 @@ namespace RackCad.Application.Renaming
         {
             return Exact(point.X) * Exact(axis.X) + Exact(point.Y) * Exact(axis.Y) + Exact(point.Z) * Exact(axis.Z);
 
+            // A cast to decimal keeps 15 digits, and writing it with 17 is not what is stored either: the part after the point goes in as a whole number.
             static decimal Exact(double value)
-                => decimal.Parse(Math.Clamp(value, -1e15, 1e15).ToString("G17", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+            {
+                const long Parts = 1L << 62;
+                value = Math.Clamp(value, -1e15, 1e15);
+                var whole = (long)value;
+                return whole + (decimal)(long)((value - whole) * Parts) / Parts;
+            }
         }
 
         /// <summary>The order a selection opens with: the one of the clicks when every rack was picked by one, and from left to right otherwise.</summary>

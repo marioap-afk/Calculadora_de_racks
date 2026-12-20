@@ -133,6 +133,37 @@ namespace RackCad.Tests
             }
         }
 
+        /// <summary>
+        /// Far from the origin a drawing does not keep two racks 0.01 apart: at ten million it has them at 0.0099999998, so they are in one column (A-3).
+        /// Both of these pairs are stored at that same distance, however the numbers are written.
+        /// </summary>
+        [Theory]
+        [InlineData(10000000.0, 10000000.01)]
+        [InlineData(10000000.1, 10000000.11)]
+        [InlineData(-10000000.11, -10000000.1)]
+        public void AJumpIsTheOneTheDrawingKeeps(double first, double second)
+        {
+            Assert.Equal(0.0099999998, System.Math.Round(second - first, 10));
+            Assert.Equal("b a", Order(RackRenameOrder.LeftToRight, At("a", first, 0), At("b", second, 5000)));
+            Assert.Equal("a b", Order(RackRenameOrder.LeftToRight, At("a", first, 0), At("b", second + 0.0001, 5000)));
+        }
+
+        /// <summary>A number goes into the sum with every digit it has, also the ones it is not written with.</summary>
+        [Theory]
+        [InlineData(0.1)]
+        [InlineData(-10000000.1)]
+        [InlineData(50.01)]
+        [InlineData(123456789.0625)]
+        [InlineData(6.123233995736766E-17)]
+        public void ANumberIsNotRoundedOnItsWay(double value)
+        {
+            var exact = RackRenameOrdering.Along((value, 0, 0), (1, 0, 0));
+            var bits = System.BitConverter.DoubleToInt64Bits(System.Math.Abs(value));
+            var mantissa = new System.Numerics.BigInteger((bits & ((1L << 52) - 1)) | (1L << 52)); // value = mantissa * 2^(exponent - 1075)
+            var wanted = mantissa * System.Numerics.BigInteger.Pow(10, 18) / System.Numerics.BigInteger.Pow(2, 1075 - (int)(bits >> 52));
+            Assert.Equal((decimal)wanted / 1000000000000000000m, System.Math.Round(System.Math.Abs(exact), 18, System.MidpointRounding.ToZero));
+        }
+
         /// <summary>The two references of one rack are in one column with less than the tolerance between them, so the one above is its place.</summary>
         [Fact]
         public void ThePlaceOfARackAlsoGoesByTheTolerance()
