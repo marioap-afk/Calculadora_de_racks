@@ -142,7 +142,11 @@ namespace RackCad.UI.VentanaRackCad
         public void ResetHeights()
         {
             HeaderHeight.Show(null, force: true); // what could not be read there goes with them
-            Write(rack => rack with { HeaderHeights = Array.Empty<PickTowerHeaderHeight>() });
+            Write(() => Edit(() =>
+            {
+                _editor.Put(rack => rack with { HeaderHeights = Array.Empty<PickTowerHeaderHeight>() });
+                _spareHeights = Array.Empty<PickTowerHeaderHeight>(); // nor do they come back with the fronts taken away
+            }));
         }
 
         private void WriteHeaderHeight(PickTowerField field)

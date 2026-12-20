@@ -87,7 +87,12 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { AisleLine, AisleLine + 1 }, page.Rack!.HeaderHeights.Select(own => own.Header.Line).Distinct());
             Put(page.FrontCount, "34");
             Assert.Equal(written, page.Rack!.HeaderHeights);
+
+            // «Restablecer alturas» is for them too.
+            Put(page.FrontCount, "10");
             page.ResetHeights();
+            Put(page.FrontCount, "34");
+            Assert.Empty(page.Rack!.HeaderHeights);
 
             // Another tunnel, and so other headers: the ones that are not there are not chosen.
             page.ChooseHeader(AisleLine, 3, extend: false);
