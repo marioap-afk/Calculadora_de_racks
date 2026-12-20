@@ -39,11 +39,11 @@ jobs:
     # dispara antes y deja diagnostico; este timeout solo actua si el propio blame se queda encallado.
     #
     # Se mide sobre el camino MAS LENTO, que es el de cobertura: medirla alarga las pruebas a algo mas
-    # del doble, y el mismo commit varia hasta ~1.7x segun el runner. Con 20 min tres corridas
-    # del 2026-12-18 y 19 se cortaron y pasaron al repetirlas, sin cambiar nada. Medido el 2026-12-19 tras
-    # repartir los recorridos de PushBackLinkedPropertyTests: de 5 a 7 min sin cobertura y de 10 a 15 con
-    # ella, asi que 40 deja ~2.7x sobre el peor caso. Si una corrida con cobertura pasa de ~20 min, lo que
-    # toca es mirar en el TRX que clase crecio, no volver a subir esto.
+    # del doble, y la misma suite varia casi 2x segun el runner. Con 20 min tres corridas del 2026-12-18
+    # y 19 se cortaron y pasaron al repetirlas, sin cambiar nada. Medido el 2026-12-19 tras repartir los
+    # recorridos de PushBackLinkedPropertyTests: de 5 a 7 min sin cobertura y de 10 a 18 con ella, asi que
+    # 40 deja ~2.2x sobre el peor caso. Si las corridas con cobertura pasan de ~25 min, lo que toca es mirar
+    # en el TRX que clase crecio, no volver a subir esto.
     timeout-minutes: 40
     steps:
       # I-45 G6-C1. Decide UNA vez la cadencia de cobertura de ADR-0033 §9 y la deja escrita en el log,
