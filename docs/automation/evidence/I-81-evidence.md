@@ -181,3 +181,82 @@ Arquetipo propuesto: **EXTENSION**.
 
 El encargo pide revisar ID66, ID15 y H23. ID15 es I-51 (RACKDUPLICAR con varios orígenes), integrada: aporta la selección múltiple y la identidad por
 rack. El Excel no está en el repositorio ni en este equipo: ID66 y H23 quedan **UNKNOWN**, sin dependencia inventada.
+
+## 3. Implementación: RED y GREEN
+
+Un solo gate: la orden completa. Cada criterio de N-1 a N-28 tiene pruebas, y cada RED previsto en el Freeze §6 se demostró **sobre el código terminado**:
+se aplica al producto el error descrito, se compila, se corren las pruebas de I-81 y se restaura el archivo. Una mutación que no pone nada en rojo es una
+prueba que no prueba lo que dice: pasó tres veces (CA-11b, CA-19a y CA-19c, todas del orden) y cada una tiene ya su prueba.
+
+Motor y reglas del producto, 83 mutaciones sobre `b4fee90bc` en un worktree aparte; CA-19a y CA-19c, sobre el commit que añade sus pruebas. Pruebas en rojo
+por mutación:
+
+| Criterio | Mutación → pruebas en rojo |
+|---|---|
+| N-1, N-2, N-3 | Recortar 5, sin desbordamiento 4; base 26 con cero 17; recortar espacios 11 |
+| N-4 | Contar el literal 2; solo extremos 4 |
+| N-5 | Comparar por parejas 1; punto de inserción 1; sin tolerancia en el sitio 4; redondeos del salto 1, 1, 2, 5 y 11; recortar coordenadas 3 |
+| N-6, N-7 | Orden de la selección final 5; agrupar por nombre 143; solo lo elegido 30 |
+| N-8 | Saltar el rack con error 33; leer vacío como «sin datos» 10; las otras cuatro 2, 2, 6 y 2 |
+| N-10, N-11 | Reescribir con el almacén 5; elegir solo por el texto 5; cambiar la primera 2; la tercera 2 |
+| N-12, N-13 | Estado inicial 7; desempate al azar 4; las otras dos 7 y 4; tratarlo como error 3; mirar solo los de fuera 1 |
+| N-14 | Aplicar sin comparar 27; comparar solo las filas 6; las otras dos 2 y 1 |
+| N-15, N-17, N-18 | Preguntar solo al abrir 3; escribir igual 4; dos transacciones, no refrescar y demás 1, 3, 1 y 1 |
+| N-20, N-21 | Dejar la copia interna 13; perder un campo 5, alterar la sección 6, dejar una hermana 14 |
+| N-22, N-23, N-26, N-28 | Tipo sin decidir 16; leer por fila 1; confirmar sin releer 2; `SyncName` 1 y motor que conoce la ventana 1 |
+| Hallazgos de la conformidad | CA-01 a CA-16, CC-02, CC-14, CC-19, CC-22 y A-2: todas con alguna prueba en rojo |
+
+Las de la ventana (N-9, N-14, N-15, N-16, N-19, N-24, N-25 y los hallazgos de la conformidad) se registran con la evidencia del Candidato. N-27 es físico:
+solo lo demuestra AutoCAD.
+
+GREEN focal sobre el mismo código: Core 425 correctas de 425 (`RackCad.Tests.I81*` y la guarda de cierre de sincronía), ventanas 55 de 55, build Debug del
+Plugin con 0 avisos y 0 errores.
+
+## 4. Archivos que no se tocan (CC-10, N-28)
+
+`git diff --name-only f765cdad3..HEAD -- <lista>` no devuelve nada para: `RackLogicalNameAllocator`, `RackNewRackName`, `RackDuplicationPlan`, `RackCloner`,
+`RackEnvelopeRestamp`, `RackBlockRenamer` (`SyncName`), `RackDuplicarCommands`, los tres `RackLayoutCommands*`, `Application/Layout`, las dos ventanas del
+almacén, todo `RackCad.Domain`, los editores clásicos y los nuevos de `RackCad.UI` y las demás órdenes `Rack*Commands.cs` (128 archivos además de los nombrados).
+
+Comprobación de que la orden detecta un cambio: añadiendo `RackBlockFinder.cs`, que sí cambia, lo devuelve.
+
+De lo que ya existía cambian solo lecturas compartidas (`RackBlockData`, `RackBlockFinder`), el aviso a la ventana RackCad (lista, resumen y título), el
+índice de órdenes y la ayuda. Ningún esquema, campo ni registro.
+
+## 5. Prueba exploratoria en AutoCAD 2025
+
+Antes del Candidato, con una instancia y dibujos propios, dos pasadas: una con el DLL de `8855d70db` y otra con el de `2e94fe42b`. Un ayudante de pruebas
+fuera del repositorio maneja la ventana real y vuelca el dibujo entero antes y después (hasta 24 000 filas: definiciones, entidades, referencias, sobres y
+registros), y los volcados se comparan.
+
+| Clase A | Resultado |
+|---|---|
+| N-5, N-6 | Las cuatro direcciones, con un rack girado, otro reflejado y el SCP a 90°; clics, ventana en medio, `U` dentro de la selección, quitar y volver a elegir: el orden esperado |
+| N-7, N-27 | Elegir una vista renombra todas. Entre volcados solo cambian el nombre y el diseño del sobre, la etiqueta y el nombre del bloque |
+| N-11, N-12 | Rack «1» con frentes numerados; intercambio de `SEL A` y `SEL B`; bloque ajeno; solo mayúsculas; espacio delante; rack dentro de otro bloque |
+| N-14 a N-16 | Bloque, posición, borrado y cambio de referencia con la tabla abierta: no escribe y enseña la tabla nueva. Borrador en la ventana: motivo y «Aplicar» apagado. 49 fallos inducidos, uno por cada escritura: dibujo idéntico |
+| N-17, N-25 | Cancelar y «nada que cambiar»: volcados iguales |
+| N-18 | Un `U` deja el volcado idéntico y `REDO` lo repite; la etiqueta se repinta sola en los tres pasos (captura de pantalla real) |
+| N-19 | La lista y el título del rack abierto cambian al aplicar |
+| N-20 | BOM de antes y después: solo cambian líneas de nombre. Guardar, cerrar, reabrir y «Actualizar» con `RACKEDITAR` conservan el nombre |
+
+**Límite visto, dentro del Freeze §2.9.** Tras un `U` escrito a mano la lista de la ventana sigue enseñando el nombre deshecho hasta pulsar «Volver a leer
+la lista», igual que con cualquier otra orden. Se dice en la guía.
+
+## 6. Conformidad independiente
+
+Diez rondas, dos revisores de Codex (Architect y Coordinator) en sesiones separadas y solo lectura. Hallazgos, correcciones y las tres enmiendas, en
+[decisiones](../decisions/I-81.md) §8 a §18. La décima, sobre `b4fee90bc`: **CONFORME** los dos, cero REQUIRED abiertos.
+
+## 7. Intersecciones antes del Candidato (READY-04, 2026-12-20)
+
+`main` está en `7fbe25769` y entra en la rama con `199922b1f`, sin conflictos y sin tocar `src/`. Con las ramas vivas (`git merge-tree` contra cada una):
+
+| Rama y punta | Cruce | Para quien integre después |
+|---|---|---|
+| I-78-L05 `2a621914d` | Censos de órdenes, sobres y ayuda; una línea de `RackCadUtilities` | Se juntan las dos listas. El tipo «mezzanine» queda bloqueado en `RACKRENOMBRAR` hasta decidir dónde guarda su nombre (N-22) |
+| I-79-L11 `fd4bc70e4` | Los mismos, y la fila de ROADMAP | Igual, con «torre de picking» |
+| I-80 `4de261420` | Ninguno | Nada |
+| I-74 | Sin rama viva: L26 ya está en la base | Nada |
+
+Ningún cruce cambia una decisión de esta unidad ni de las otras.
