@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <!-- T6 rl (A-14 §3): the work areas of the monitors (System.Windows.Forms.Screen), in device pixels, keep the palette on a screen. -->
+    <!-- AcMgd uses Windows Forms: without it, its references and those of WPF conflict (MSB3277). RackCad does not use it since I-80. -->
     <UseWindowsForms>true</UseWindowsForms>
     <OutputType>Library</OutputType>
     <AutoCADInstallDir Condition="'$(AutoCADInstallDir)' == ''">C:\Program Files\Autodesk\AutoCAD 2025</AutoCADInstallDir>

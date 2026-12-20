@@ -16,7 +16,7 @@ dotnet build src/RackCad.UI/RackCad.UI.csproj -c Debug
 dotnet build src/RackCad.Plugin/RackCad.Plugin.csproj -c Debug
 ```
 
-Pruebas: el bucle diario es Habitual (`--filter "Category!=Legacy"`); Legacy y Full (sin filtro) están en [AGENTS.md](AGENTS.md).
+Pruebas: las dos suites corren con `--filter "Category!=Legacy"`; los comandos están en [AGENTS.md](AGENTS.md).
 El editor clásico es Legacy ([ADR-0052](docs/adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md)): al abrirlo desde RACKMENU, RACKNUEVO, RACKBIBLIOTECA, RACKEDITAR, RACKSELECTIVO, RACKPUSHBACK o RACKCANTILEVER, la línea de comandos avisa que la edición soportada está en la ventana RACKCAD.
 
 Con AutoCAD cerrado durante el build, carga mediante `NETLOAD`:
@@ -33,7 +33,7 @@ Después ejecuta `RACKCAD`. El procedimiento completo y el formato de evidencia 
 
 | Comando | Uso |
 |---|---|
-| `RACKCAD` / `RK` | Abre la ventana RackCad, que no bloquea AutoCAD: las secciones (Nuevo, Variables, BOM y lista de racks, Biblioteca de diseños, Configuración) y la lista de los racks del dibujo, con buscador y filtros. `RACKPANEL` abre la misma ventana. |
+| `RACKCAD` / `RK` | Abre la ventana RackCad, que no bloquea AutoCAD: las secciones (Nuevo, Variables, BOM y lista de racks, Biblioteca de diseños, Configuración) y la lista de los racks del dibujo, con buscador y filtros. El botón «Posición y tamaño de la ventana», en su cabecera, la mueve entre monitores, la maximiza, la pone a media pantalla o la acopla. `RACKPANEL` abre la misma ventana. |
 | `RACKMENU` | El menú clásico de RackCad (modal), mientras las secciones de la ventana se migran. |
 | `RACKNUEVO` | Abre el editor de un sistema nuevo por su palabra clave (Selectivo, PushBack, Dinamico, Cantilever, Cabecera, Cama, Larguero), por la misma ruta del menú; lo usa «Nuevo» de la ventana. |
 | `RACKBIBLIOTECA` | Abre la biblioteca de diseños y el editor del diseño elegido, por la misma ruta del menú. |

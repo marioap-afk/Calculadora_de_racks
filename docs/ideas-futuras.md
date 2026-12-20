@@ -2255,6 +2255,9 @@ sexta y la séptima tanda está en sus secciones de arriba y no se repite.
   - «Guardar como plantilla…» de la cabecera (CB-11) y las cabeceras de los módulos de Dinámico («Editar cabecera…» y «Copiar a otros
     módulos…»), que construido.md deja en «Lo que falta» de «Cuarta tanda, cb»;
   - la pieza suelta de Cantilever, que sigue en los configuradores del clásico (RCT, CT5-08).
+- **Sus pruebas (contado el 2026-12-20 sobre `8d278dfce`):** no hay que rehacerlas todas. En la suite de ventanas, 451 son Legacy y se borran con él;
+  otras 1 065, como mucho, nombran algo que desaparecería, y unas 3 000 no dependen de él. En Core son 35, 539 como mucho, y unas 22 800. Es una cuenta
+  por texto: falta mirar, una a una, cuáles ya tienen su igual. Las de cálculo, BOM o guardado van a Core; las de pantalla, a la ventana RackCad.
 - **La lista de retiro:** qué órdenes se retiran, con la entrada de respaldo (RACKMENU), la decide el Owner (A-14, §2, decisión 4; §6,
   fase 9; C-07).
 
@@ -2626,6 +2629,17 @@ Lo que dejó el tipo único de número con unidades ([decisiones](automation/dec
 - **Una fórmula no comprueba dimensiones** (ADR-0060 §1): `=3[m]+1` en una escala se acepta y vale 119.11.
 - **La coma decimal con unidad,** `3,5[m]`, se rechaza con «Usa punto decimal…».
 - **Una variable nueva con un valor que no se lee** muestra «1», su valor provisional. Es de antes del lote y no cambia nada guardado.
+
+## I-80 — después del cierre (2026-12-20)
+
+Lo que dejó el menú «Posición y tamaño» ([evidencia](automation/evidence/I-80-evidence.md) §10.4 y [A-3](initiatives/I-80-A-3.md) §4). Nada de esto se hace sin
+orden del Owner.
+- **Un monitor mucho más grande que los demás y con otra escala,** por ejemplo un 4K junto a una laptop al 200 %: «Maximizar» puede no llenarlo. El menú lo avisa
+  y la ventana queda a la vista.
+- **Si AutoCAD no cumple «Centrar» o «Mover»** y deja la ventana con otro tamaño, «Restaurar» no devuelve el anterior. Solo se vio en simulación.
+- **Sin probar en AutoCAD:** tres monitores, uno vertical, desconectar uno con AutoCAD abierto y escalas de 150 o 200 %.
+- **En el ancho mínimo, «Mostrar la lista» sale recortado.** Ya pasaba antes de I-80.
+- **ID79, diferido por el Owner:** ventana independiente, perfiles por monitor, barra de título nativa y Snap Layouts.
 
 ## I-81 — vistos durante el renombrado secuencial (2026-12-19)
 

@@ -28,8 +28,12 @@ namespace RackCad.Plugin.Workspace
     /// controller announces a change. It runs no timer, no dispatcher work, no thread, reads nothing of the drawing and
     /// holds no AutoCAD object. Focus uses only the public <c>KeepFocus</c> of the palette; real keyboard behaviour is for
     /// the manual smoke. Every handler is contained: a failure is logged and never reaches the host message loop.
+    ///
+    /// I-80 (ID78): it is also the surface of the menu «Posición y tamaño» (<see cref="IRackCadPaletteSurface"/>, implemented explicitly: its
+    /// public members do not change). It only reads the palette and does one gesture at a time, always from a click of the user; what to do is
+    /// decided by <see cref="RackCadPlacementController"/>. A gesture that fails is logged and the menu says it.
     /// </summary>
-    public sealed class WorkspacePaletteHost
+    public sealed class WorkspacePaletteHost : IRackCadPaletteSurface
     {
         private static readonly WorkspaceLazyInstance<WorkspacePaletteHost> Holder =
             new WorkspaceLazyInstance<WorkspacePaletteHost>(() => new WorkspacePaletteHost());
@@ -76,6 +80,7 @@ namespace RackCad.Plugin.Workspace
 
             // Once per process, before the palette is ever shown: Show() never repeats it. It places nothing over a state AutoCAD restored.
             ApplyInitialPlacement();
+            _root.UsePlacement(new RackCadPlacementController(this)); // I-80: the menu «Posición y tamaño» of the header
 
             // The two other subscriptions are the last step: once they exist nothing can fail any more.
             _palette.StateChanged += OnPaletteStateChanged;
@@ -133,31 +138,19 @@ namespace RackCad.Plugin.Workspace
             }
         }
 
-        // T6 rl (A-14 §3; SM-03 of Smoke-1 was a palette off the screen): a floating palette whose title bar is on no work area of the monitors
-        // of now (one was removed, or the scaling changed), or larger than the work area that holds it, is brought back onto a screen and cut to
-        // it. In device pixels, the units of Size, of the screen point of the root control and of the work areas of the screens, so monitors
-        // with different scaling compare alike. A docked palette is AutoCAD's. A failure is contained and logged: the panel is still shown.
-        // T6 smoke (2026-11-27): the getter of PaletteSet.Location of AutoCAD 2025 gives the RIGHT edge as its Y (a floating palette at
-        // 60,60-1350,920 read {X=60,Y=1350}), so every RACKCAD sent a palette that was on the screen to 80,80 and the position the user left
-        // was lost on the next session. The corner of the palette is therefore read where WPF shows the RackCad window, its top-left on the
-        // screen; Location is only written. A window not on a screen yet has no corner: nothing is measured and nothing is moved.
+        // T6 rl (A-14 §3; SM-03 of Smoke-1 was a palette off the screen): a floating palette the user could not reach on the monitors of now (one
+        // was removed, or the scaling changed), or larger than the one that holds it, is brought back onto a screen and cut to it. A docked
+        // palette is AutoCAD's, and so is an anchored one (docked with «Auto-hide»). A failure is contained and logged: the panel is still shown.
         private void KeepOnScreen()
         {
             try
             {
-                if (_palette.Dock != DockSides.None) return;
-                if (System.Windows.PresentationSource.FromVisual(_root) == null) return;
-                var corner = _root.PointToScreen(new System.Windows.Point(0, 0));
-                var size = _palette.Size;
-                var areas = new System.Collections.Generic.List<ScreenRect>();
-                foreach (var screen in System.Windows.Forms.Screen.AllScreens) areas.Add(RectOf(screen.WorkingArea));
-                var primary = System.Windows.Forms.Screen.PrimaryScreen;
-                var kept = RackCadPalettePlacement.KeepOnScreen(
-                    new ScreenRect((int)System.Math.Round(corner.X), (int)System.Math.Round(corner.Y), size.Width, size.Height), areas,
-                    primary == null ? default : RectOf(primary.WorkingArea));
+                if (_palette.Dock != DockSides.None || _palette.Anchored) return;
+                if (_palette.RolledUp) _palette.RolledUp = false; // I-80: rolled up by «Auto-hide», its corner and its size are false
+                if (ReadPalette() is not RackCadPaletteReading now) return;
+                var kept = RackCadPalettePlacement.KeepOnScreen(now.Rect, now.TitleAtLeft, now.Scale, now.Monitors);
                 if (kept is not ScreenRect target) return;
-                _palette.Size = new System.Drawing.Size(target.Width, target.Height);
-                _palette.Location = new System.Drawing.Point(target.Left, target.Top);
+                PlacePalette(target);
             }
             catch (System.Exception ex)
             {
@@ -165,7 +158,118 @@ namespace RackCad.Plugin.Workspace
             }
         }
 
-        private static ScreenRect RectOf(System.Drawing.Rectangle area) => new ScreenRect(area.X, area.Y, area.Width, area.Height);
+        // I-80: the one reading of the palette, in pixels of the screen, as the monitors are: so those with different scaling compare alike (A-3:
+        // AutoCAD and .NET inside it give them changed). Null when there is nothing to trust: a window not on a screen yet, or rolled up.
+        // T6 smoke (2026-11-27): the getter of PaletteSet.Location of AutoCAD 2025 gives the RIGHT edge as its Y (a floating palette at
+        // 60,60-1350,920 read {X=60,Y=1350}), so every RACKCAD sent a palette that was on the screen to 80,80 and the position the user left
+        // was lost on the next session. The place is therefore read from its window; Location is only written. The getter of
+        // DockEnabled never gives what was set (Top while it floats, its side while it is docked; I-80), so nothing is asked to it.
+        private RackCadPaletteReading ReadPalette()
+        {
+            var target = System.Windows.PresentationSource.FromVisual(_root)?.CompositionTarget;
+            if (target == null) return null;
+            var docked = _palette.Dock != DockSides.None || _palette.Anchored;
+            if (!docked && _palette.RolledUp) return null;
+
+            var scale = target.TransformToDevice.M11;
+            var whole = RackCadScreen.WholeWindow(_palette.Handle); // docked, the one of AutoCAD
+            if (!docked && !RackCadPaletteLayout.IsFrameOf(whole.InAutoCad, _root.ActualWidth * scale, _root.ActualHeight * scale, scale)) return null;
+            return new RackCadPaletteReading
+            {
+                Rect = docked ? RackCadScreen.Window(_palette.Handle).OnScreen : whole.OnScreen,
+                IsDocked = docked,
+                TitleAtLeft = _palette.TitleBarLocation == PaletteSetTitleBarLocation.Left,
+                Monitors = RackCadScreen.Monitors(),
+                Scale = scale * whole.Factor,
+                Stretch = whole.Factor,
+                LockUi = ReadLockUi(),
+            };
+        }
+
+        // Null when AutoCAD does not give it: then the menu moves nothing, and the recovery on the screen, which does not depend on it, still works.
+        private static int? ReadLockUi()
+        {
+            try
+            {
+                return System.Convert.ToInt32(Autodesk.AutoCAD.ApplicationServices.Core.Application.GetSystemVariable("LOCKUI"), System.Globalization.CultureInfo.InvariantCulture);
+            }
+            catch (System.Exception ex)
+            {
+                LogFault("WorkspacePaletteHost.ReadLockUi", ex);
+                return null;
+            }
+        }
+
+        private void PlacePalette(ScreenRect rect)
+            => RackCadPaletteUnits.Place(rect, RackCadScreen.Monitors(), () => RackCadScreen.WholeWindow(_palette.Handle), WritePalette);
+
+        // In the units of AutoCAD. The corner and then the size, which always changes: AutoCAD 2025 only remembers the corner for its next session
+        // when the size changes after it (I-80). Hence the pixel more, for a move that keeps it. And the corner again: each change of size pushes
+        // the palette inside the monitor AutoCAD believes in, which is not the real one when their scaling is different (A-3).
+        private void WritePalette(ScreenRect rect)
+        {
+            var corner = new System.Drawing.Point(rect.Left, rect.Top);
+            _palette.Location = corner;
+            _palette.Size = new System.Drawing.Size(rect.Width, rect.Height + 1);
+            _palette.Size = new System.Drawing.Size(rect.Width, rect.Height);
+            _palette.Location = corner;
+        }
+
+        RackCadPaletteReading IRackCadPaletteSurface.Read()
+        {
+            try
+            {
+                return ReadPalette();
+            }
+            catch (System.Exception ex)
+            {
+                LogFault("WorkspacePaletteHost.Read", ex);
+                throw;
+            }
+        }
+
+        // Out of the frame of AutoCAD, and open. With «Auto-hide» it is rolled up there: it is opened first, or AutoCAD floats it as tall as its
+        // frame (one of 700x650 came out of 701x786), and it can come out rolled up, with a false corner.
+        void IRackCadPaletteSurface.Float()
+        {
+            try
+            {
+                if (_palette.RolledUp) _palette.RolledUp = false;
+                _palette.Dock = DockSides.None;
+                if (_palette.RolledUp) _palette.RolledUp = false;
+            }
+            catch (System.Exception ex)
+            {
+                LogFault("WorkspacePaletteHost.Float", ex);
+                throw;
+            }
+        }
+
+        void IRackCadPaletteSurface.Place(ScreenRect rect)
+        {
+            try
+            {
+                PlacePalette(rect);
+            }
+            catch (System.Exception ex)
+            {
+                LogFault("WorkspacePaletteHost.Place", ex);
+                throw;
+            }
+        }
+
+        void IRackCadPaletteSurface.Dock(bool left)
+        {
+            try
+            {
+                _palette.Dock = left ? DockSides.Left : DockSides.Right;
+            }
+            catch (System.Exception ex)
+            {
+                LogFault("WorkspacePaletteHost.Dock", ex);
+                throw;
+            }
+        }
 
         // The palette was shown or hidden (closing it hides it): the controller mirrors the panel visibility.
         private void OnPaletteStateChanged(object sender, PaletteSetStateEventArgs e)

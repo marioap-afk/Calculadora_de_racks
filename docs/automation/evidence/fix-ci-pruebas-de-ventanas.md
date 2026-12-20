@@ -65,6 +65,8 @@ No cambia `src/` ni ninguna prueba.
 `AGENTS.md`, en «Comandos canónicos», dice que la CI corre la suite Full «sin filtro». Ahora la de ventanas corre con dos filtros contrarios que suman la suite entera, y la
 CI lo comprueba en cada corrida. La frase no se tocó, porque es una norma.
 
+**Resuelto el 2026-12-20:** el Owner ordenó corregirla. Va en la rama `docs/agents-suite-de-ventanas-en-dos-partes`, que solo toca documentos.
+
 ## 7. Después
 
 Los commits posteriores al Candidato solo tocan `docs/`. La CI posterior al merge se lee en la corrida de `push` del merge en `main`.
