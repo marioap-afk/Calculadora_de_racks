@@ -39,7 +39,7 @@ namespace RackCad.Plugin.KindHandlers
             try
             {
                 var project = PickTowerDesign.Read(embed?.Design);
-                var resolution = PickTowerEffectiveDesign.ResolveDocument(project.PickTower, projectVariables);
+                var resolution = PickTowerEffectiveDesign.ResolveDocument(project.PickTower, projectVariables, catalog);
                 return resolution.IsSuccess
                     ? RackBomItems.Build(embed.Id, embed.Name, RackItemSource.Of(resolution.Design, catalog), catalog, project.BomItems,
                         projectVariables == null ? ProjectVariablesReadResult.Absent() : ProjectVariablesReadResult.Readable(projectVariables))

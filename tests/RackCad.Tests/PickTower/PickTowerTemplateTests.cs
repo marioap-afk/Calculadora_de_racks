@@ -4,6 +4,7 @@ using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
@@ -82,6 +83,48 @@ namespace RackCad.Tests
 
                 // Every view is drawn with it, and the BOM counts what the views draw.
                 Assert.All(PickTowerViews.KeysOf(rack), key => Assert.NotNull(PickTowerViews.Build(new PickTowerPlans(rack, PickTowerTestKit.Catalog), key)));
+            }
+        }
+
+        /// <summary>
+        /// I-74 Lote 25 (ADR-0078): a template that gives the peralte of its posts gives it to the whole tower (I-79 Lote 10): to its headers at every
+        /// height, also those over a tunnel, to the lines of posts its beds are hung from, and to its safety.
+        /// </summary>
+        [Fact]
+        public void ATemplateWithItsOwnPeralteGivesItToEveryPostAndEveryBed()
+        {
+            var catalog = PickTowerTestKit.Catalog;
+            foreach (var eachPost in new[] { false, true })
+            {
+                var template = Template(eachPost: eachPost);
+                var ofTheCatalog = DynamicFrontGeometry.PostPeralte(new PickTowerPlans(Formed(), catalog).Frame(Formed().Height), catalog);
+                template.Cabecera.PostPeralte = ofTheCatalog + 1;
+
+                PickTowerRack Tower(bool own)
+                {
+                    var chosen = DrawingCabeceraTemplates.CopyOf(template);
+                    chosen.OwnPostPeralte = own;
+                    var rack = PickTowerHeights.Settled(PickTowerExample.Create(catalog) with { Construction = FrameConstruction.Formed });
+                    Assert.Null(Choose(ref rack, chosen));
+                    return rack;
+                }
+
+                var between = new List<double>();
+                foreach (var (rack, peralte) in new[] { (Tower(own: false), ofTheCatalog), (Tower(own: true), ofTheCatalog + 1) })
+                {
+                    var plans = new PickTowerPlans(rack, catalog);
+                    var layout = PickTowerLayout.Of(rack);
+                    foreach (var height in new[] { rack.Height, rack.Height - layout.Central.Base, rack.Height - layout.Across.Base })
+                        Assert.Equal((peralte, peralte), (HeaderOf(rack, height).PostPeralte, DynamicFrontGeometry.PostPeralte(plans.Frame(height), catalog)));
+                    var beds = Enumerable.Range(1, rack.Fronts.Count).SelectMany(front => Enumerable.Range(0, rack.LevelCount).SelectMany(level => plans.BedsAt(front, level))).Distinct().ToList();
+                    Assert.Contains(beds, bed => bed.Kind == PickTowerBedKind.Dynamic);
+                    Assert.Contains(beds, bed => bed.Kind == PickTowerBedKind.PushBack);
+                    Assert.All(beds.Select(plans.BedOf), bed => Assert.Equal(peralte, DynamicFrontGeometry.PostPeralte(bed.Dynamic ?? bed.PushBack.Structure, catalog)));
+
+                    between.Add(plans.Lines[1] - plans.Lines[0]);
+                }
+
+                Assert.Equal(1, between[1] - between[0], 6); // the lines of posts are as much farther as their posts are wider
             }
         }
 

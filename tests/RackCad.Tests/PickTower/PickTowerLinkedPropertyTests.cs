@@ -64,7 +64,7 @@ namespace RackCad.Tests
         private static ProjectVariablesDocument Choice(VariableType type, string text) => G9ContractTestSupport.Registry(LinkedChoiceTests.ChoiceJson(X, "V", type, text));
 
         private static EffectiveDesignResult<PickTowerRack> Resolve(PickTowerRack rack, ProjectVariablesDocument register)
-            => PickTowerEffectiveDesign.Resolve(rack, ProjectVariablesReadResult.Readable(register));
+            => PickTowerEffectiveDesign.Resolve(rack, ProjectVariablesReadResult.Readable(register), PickTowerTestKit.Catalog);
 
         private static string Json(PickTowerRack rack) => PickTowerDesign.JsonOf(rack);
 
@@ -91,6 +91,10 @@ namespace RackCad.Tests
                 "picktower.headerType", "picktower.headersA", "picktower.headersB", "picktower.headerDepth", "picktower.separatorDepth", "picktower.height",
                 "picktower.hasTunnel", "picktower.tunnelWidth", "picktower.tunnelClear", "picktower.tunnelBeam", "picktower.crossTunnelBeam", "picktower.upperHeaderDepth",
                 "picktower.level.elevation", "picktower.front.width", "picktower.cell.pallets", "picktower.through.pallets",
+                "picktower.safety.botaVariante", "picktower.safety.botaLado", "picktower.safetyPost.botaLado", "picktower.safety.lateralVariante",
+                "picktower.safetyPost.lateralLado", "picktower.safety.desviadorVariante", "picktower.safety.desviadorLado", "picktower.safety.desviadorLongitud",
+                "picktower.safety.desviadorPrimerNivel", "picktower.safetyPostLevel.desviador", "picktower.safetyPost.defensaA", "picktower.safetyPost.defensaB",
+                "picktower.cell.guia",
             }, rows.Select(row => row.PropertyId.Value)); // FROZEN: they are the tokens the links are stored under
             Assert.All(rows, row => Assert.Equal(row.Text.Title, SelectiveLinkedPropertyLabels.Title(row.PropertyId)));
             Assert.Equal(rows.Count, rows.Select(row => row.Text.Order).Distinct().Count());
@@ -142,7 +146,8 @@ namespace RackCad.Tests
                 (Pallets(1, 1), Numbers(4), rack => rack.Fronts[0].At(1).A.Pallets, 4),
                 (Through(1, 3), Numbers(7), rack => rack.Fronts[0].At(3).Through.Pallets, 7),
             };
-            Assert.Equal(PickTowerLinkedProperties.All, cases.Select(item => SelectivePlace.BaseOf(item.Property)));
+            Assert.Equal(PickTowerLinkedProperties.All.Where(measure => PickTowerSafetyProperties.FamilyOf(measure) == null), // those, in PickTowerSafetyLinkTests
+                cases.Select(item => SelectivePlace.BaseOf(item.Property)));
             return cases.Select(item => new object[] { item.Property.Value, item.Register, item.Read, item.Given });
         }
 
@@ -448,14 +453,14 @@ namespace RackCad.Tests
         public void TheDoorKnowsTheLinksAndTheViewsThatDiffer()
         {
             var rack = Linked();
-            Assert.Null(RackDoorRules.PickTowerWriteRefusal(rack, ProjectVariablesReadResult.Readable(Lengths(50))));
-            Assert.Null(RackDoorRules.PickTowerWriteRefusal(Tower(), null));
-            Assert.Contains("largo de larguero", RackDoorRules.PickTowerWriteRefusal(rack, ProjectVariablesReadResult.Readable(Lengths(51))), StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("no existe en este dibujo", RackDoorRules.PickTowerWriteRefusal(rack, ProjectVariablesReadResult.Absent()));
+            Assert.Null(RackDoorRules.PickTowerWriteRefusal(rack, ProjectVariablesReadResult.Readable(Lengths(50)), PickTowerTestKit.Catalog));
+            Assert.Null(RackDoorRules.PickTowerWriteRefusal(Tower(), null, PickTowerTestKit.Catalog));
+            Assert.Contains("largo de larguero", RackDoorRules.PickTowerWriteRefusal(rack, ProjectVariablesReadResult.Readable(Lengths(51)), PickTowerTestKit.Catalog), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("no existe en este dibujo", RackDoorRules.PickTowerWriteRefusal(rack, ProjectVariablesReadResult.Absent(), PickTowerTestKit.Catalog));
 
-            var missing = PickTowerEffectiveDesign.ResolveDocument(rack, null);
+            var missing = PickTowerEffectiveDesign.ResolveDocument(rack, null, PickTowerTestKit.Catalog);
             Assert.Equal((false, "picktower.frontWidth", X), (missing.IsSuccess, missing.FailedProperty, missing.FailedVariable));
-            Assert.Equal(51.0, PickTowerEffectiveDesign.ResolveDocument(rack, Lengths(51)).Design.FrontWidth);
+            Assert.Equal(51.0, PickTowerEffectiveDesign.ResolveDocument(rack, Lengths(51), PickTowerTestKit.Catalog).Design.FrontWidth);
 
             static RackSiblingView Sibling(string id, string design, string rackId = RackA, string kind = RackEmbedDocument.KindPickTower) =>
                 new RackSiblingView(id, new RackEmbedDocument { Kind = kind, Id = rackId, Name = "Torre A", View = "cara", Section = 0, Design = design });

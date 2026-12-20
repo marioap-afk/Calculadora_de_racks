@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
@@ -187,10 +188,12 @@ namespace RackCad.UI.VentanaRackCad
             if (_most.HasValue)
             {
                 if (PickTowerNumbers.TryParseCount(_text, out var count) && count >= 1 && count <= _most.Value) Value = count;
+                else if (ProjectVariableUnits.WritesAUnit(_text)) _problem = LinkedPropertyEditSession.NoUnitMessage;
                 else _problem = "escribe un número entero de 1 a " + _most.Value.ToString(CultureInfo.InvariantCulture) + ".";
             }
             else if (PickTowerNumbers.TryParseLength(_text, out var length)) Value = length;
-            else _problem = "escribe una medida en pulgadas.";
+            else if (ProjectVariableUnits.TryNumberWithUnit(_text, out _, out var inches)) (Value, _text) = (inches, PickTowerNumbers.Plain(inches)); // Lote 10: «3[m]», as in a linkable box
+            else _problem = ProjectVariableUnits.WritesAUnit(_text) ? ProjectVariableUnits.Describe(_text) : "escribe una medida en pulgadas.";
         }
 
         private void Raise()

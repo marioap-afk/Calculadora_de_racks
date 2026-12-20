@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
@@ -65,6 +66,7 @@ namespace RackCad.UI.VentanaRackCad
         private void StaleSafety()
         {
             _safetyTable = null;
+            _links.DropGone(SafetyKey); // Lote 10: a family, a post or a level that left takes its fields, also the ones the inspector does not show now
             ShowSafety();
         }
 
@@ -101,9 +103,10 @@ namespace RackCad.UI.VentanaRackCad
 
         // The cells chosen with a bed that can have it, at any of the two sides: the guide is of the front and the level, as in a Dinámico.
         private List<(int Front, int Level)> GuideCells(IEnumerable<PickTowerCellKey> cells) =>
-            cells.Select(key => (key.Front, key.Level)).Distinct()
-                .Where(cell => PickTowerSafetyRules.TakesGuides(Draft, cell.Front, cell.Level, PickTowerSide.A) || PickTowerSafetyRules.TakesGuides(Draft, cell.Front, cell.Level, PickTowerSide.B))
-                .ToList();
+            cells.Select(key => (key.Front, key.Level)).Distinct().Where(TakesGuide).ToList();
+
+        private bool TakesGuide((int Front, int Level) cell) =>
+            PickTowerSafetyRules.TakesGuides(Draft, cell.Front, cell.Level, PickTowerSide.A) || PickTowerSafetyRules.TakesGuides(Draft, cell.Front, cell.Level, PickTowerSide.B);
 
         public bool CanEditGuide => Guide != null;
 
@@ -122,11 +125,12 @@ namespace RackCad.UI.VentanaRackCad
                 var put = shown.HasValue ? value == true : true; // with a mixed choice, a click puts it in all of them
                 var cells = GuideCells(_chosen);
                 if (Guide == null || cells.Count == 0 || put == shown) OnPropertyChanged();
-                else WriteGuide(guide => SetGuide(guide, cells, put));
+                else WriteGuide(guide => PickTowerSafetyRules.SetGuide(guide, cells, put));
             }
         }
 
-        public bool CanEditChosenGuide => Guide != null && GuideCells(_chosen).Count > 0;
+        /// <summary>Not while a variable gives the guide of every cell chosen (Lote 10).</summary>
+        public bool CanEditChosenGuide => Guide != null && GuideCells(_chosen).Any(cell => !IsGuideLinked(cell));
 
         public string ChosenGuideLabel => ChosenGuide.HasValue ? "Guía de entrada" : "Guía de entrada (varía; marcar la pone en todas)";
 
@@ -155,27 +159,21 @@ namespace RackCad.UI.VentanaRackCad
         public void GuideEverywhere() => WriteGuide(guide => guide.GuiaEntradaOffCells.Clear());
 
         public void GuideNowhere() => WriteGuide(guide =>
-            SetGuide(guide, Enumerable.Range(1, MatrixFronts).SelectMany(front => Enumerable.Range(0, MatrixLevels).Select(level => (front, level))).ToList(), on: false));
+            PickTowerSafetyRules.SetGuide(guide, Enumerable.Range(1, MatrixFronts).SelectMany(front => Enumerable.Range(0, MatrixLevels).Select(level => (front, level))).ToList(), on: false));
 
         /// <summary>The head of the card of the guide: the inspector shows its family.</summary>
         public void PickGuide() => SafetyPanel.Pick(SelectiveSafetyDefaults.GuiaType);
 
-        private static void SetGuide(SelectiveSafetySelection guide, IReadOnlyCollection<(int Front, int Level)> cells, bool on)
+        // A guide that a variable gives is not changed round it: it is said, and its box shows it again (Lote 10).
+        private void WriteGuide(Action<SelectiveSafetySelection> change)
         {
-            var gone = new HashSet<(int, int)>(cells.Select(cell => (cell.Front - 1, cell.Level)));
-            foreach (var cell in guide.GuiaEntradaOffCells.Where(cell => cell != null && gone.Contains((cell.Frente, cell.Level))).ToList()) guide.GuiaEntradaOffCells.Remove(cell);
-            if (on) return;
-            foreach (var (front, level) in cells) guide.GuiaEntradaOffCells.Add(new SelectiveGridCell { Frente = front - 1, Level = level });
-        }
-
-        private string WriteGuide(Action<SelectiveSafetySelection> change)
-        {
-            if (Guide == null) return null;
-            return WriteSafety(copy =>
-            {
-                change(RackCadSafetyEdit.Selected(copy, PreviewCatalog, SelectiveSafetyDefaults.GuiaType));
-                return null;
-            }, null);
+            if (Guide == null) return;
+            if (WriteSafety(copy =>
+                {
+                    change(RackCadSafetyEdit.Selected(copy, PreviewCatalog, SelectiveSafetyDefaults.GuiaType));
+                    return null;
+                }, null) is { } refusal)
+                Refused(refusal);
         }
 
         private void RaiseGuide()
@@ -239,5 +237,80 @@ namespace RackCad.UI.VentanaRackCad
         IReadOnlyList<SelectiveParrillaPlan.Cell> IRackCadSafetyPanelHost.SafetyParrillaPlan => Array.Empty<SelectiveParrillaPlan.Cell>();
 
         SelectiveDesviadorPlan.ClearanceIssue IRackCadSafetyPanelHost.SafetyDesviadorClearance => null;
+
+        // ------------------------------------------------------------------ the fields a variable can govern (Lote 10), as in a Dinámico
+
+        private const string SafetyKey = "s:";
+        private const string DeflectorKey = "desviador:P";
+
+        private bool GuardsFollowRule
+            => Draft.Safety.Count > 0 && PickTowerSafetyRules.GuardFollowsRule(RackCadSafetyEdit.Selected(Draft.Safety, PreviewCatalog, SelectiveSafetyDefaults.LateralType));
+
+        IReadOnlyList<SelectiveLinkedFieldItem> IRackCadSafetyPanelHost.SafetyLinkedFields(string type)
+            => SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.BotaType) ? Linked(
+                    (PickTowerSafetyProperties.BotaVariant, "bota:variante", "Variante", null, null, null),
+                    (PickTowerSafetyProperties.BotaSide, "bota:side", "Lado general: variable de lista", null, null, null))
+                : SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.LateralType) ? Linked(
+                    (PickTowerSafetyProperties.LateralVariant, "lateral:variante", "Variante", null, null, null))
+                : SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.DesviadorType) ? Linked(
+                    (PickTowerSafetyProperties.DesviadorVariant, "desviador:variante", "Variante", null, null, null),
+                    (PickTowerSafetyProperties.DesviadorSide, "desviador:side", "Lado: variable de lista", null, null, null),
+                    (PickTowerSafetyProperties.DesviadorLength, "desviador:length", "Longitud", "in", "Entero par mayor de 8.", null),
+                    (PickTowerSafetyProperties.DesviadorFirst, "desviador:first", "Primer nivel sobre el primer troquel", "in", "Entero par mayor de 8. Es el del piso.", null))
+                : Array.Empty<SelectiveLinkedFieldItem>();
+
+        bool IRackCadSafetyPanelHost.LinksSafetyByPost(string type)
+            => _links.Offers(PickTowerSafetyProperties.BotaPost)
+               && RackCadSafetyEdit.FamiliesOf(RackCadSafetySystem.PickTower).Any(family => SelectiveSafetyDefaults.IsType(family, type))
+               && !SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.GuiaType);
+
+        // Only what the post has: nothing stands on the floor over a tunnel across, and no deflector goes where nothing is loaded. One with a link stays
+        // in sight, so that it can be unlinked.
+        IReadOnlyList<SelectiveLinkedFieldItem> IRackCadSafetyPanelHost.SafetyPostLinkedFields(string type, int post)
+        {
+            var name = "P" + (post + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var at = SelectivePlace.Post(post);
+            bool Stands(PickTowerSide side) => PickTowerSafetyRules.StandsOnFloor(Draft, post, side);
+            bool Shows(PropertyId measure, SelectivePlace place, bool has) => has || _editor.IsLinked(place.Of(measure));
+
+            var fields = new List<(PropertyId Measure, string Key, string Label, string Unit, string Hint, SelectivePlace? At)>();
+            void Add(PropertyId measure, SelectivePlace place, bool has, string key, string label, string unit = null, string hint = null)
+            {
+                if (Shows(measure, place, has)) fields.Add((measure, key, label, unit, hint, place));
+            }
+
+            if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.BotaType))
+                Add(PickTowerSafetyProperties.BotaPost, at, Stands(PickTowerSide.A) || Stands(PickTowerSide.B), "bota:" + name, "Botas en " + name, hint: "«Automático» es el lado general.");
+            else if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.LateralType))
+                Add(PickTowerSafetyProperties.LateralPost, at, Stands(PickTowerSide.A) || Stands(PickTowerSide.B), "lateral:" + name, "Protector lateral en " + name);
+            else if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.DefensaType))
+            {
+                const string Hint = "Vacía = automática; 0 = sin defensa.";
+                Add(PickTowerSafetyProperties.DefenseA, at, Stands(PickTowerSide.A), "defensa:" + name + ".A", "Defensa en el lado A de " + name, "in", Hint);
+                Add(PickTowerSafetyProperties.DefenseB, at, Stands(PickTowerSide.B), "defensa:" + name + ".B", "Defensa en el lado B de " + name, "in", Hint);
+            }
+            else if (SelectiveSafetyDefaults.IsType(type, SelectiveSafetyDefaults.DesviadorType))
+            {
+                for (var level = 0; level < Draft.LevelCount; level++)
+                {
+                    var place = SelectivePlace.TowerPostLevel(post, level);
+                    Add(PickTowerSafetyProperties.DesviadorLevel, place, PickTowerSafetyRules.TakesDeflector(Draft, post, level), "desviador:" + place.Name, "Desviador en " + place.Name);
+                }
+            }
+
+            return Linked(fields.ToArray());
+        }
+
+        // «el vínculo de «Lado de las botas de P2»», as the question of removing a family says what goes with it.
+        IReadOnlyList<string> IRackCadSafetyPanelHost.SafetyLinkLosses(string type)
+            => _editor.LinkedElements
+                .Where(element => SelectivePlace.BaseOf(element) != element && SelectiveSafetyDefaults.IsType(PickTowerSafetyProperties.FamilyOf(element), type))
+                .Select(element => "el vínculo de «" + SelectiveLinkedPropertyLabels.Title(element) + "»").OrderBy(text => text, StringComparer.CurrentCulture).ToList();
+
+        // Each field as the linkable one of the page; none when the variables were not read or the tower has not the piece.
+        private IReadOnlyList<SelectiveLinkedFieldItem> Linked(params (PropertyId Measure, string Key, string Label, string Unit, string Hint, SelectivePlace? At)[] fields)
+            => fields.Select(field => _links.Linkable(new DynamicFieldItem(SafetyKey + field.Key, field.Label, field.Unit ?? string.Empty, string.Empty, field.Hint ?? string.Empty, null),
+                    field.Measure, field.At is { } at ? new[] { at } : null) as SelectiveElementFieldItem)
+                .Where(item => item?.Linked != null).Select(item => item.Linked).ToList();
     }
 }

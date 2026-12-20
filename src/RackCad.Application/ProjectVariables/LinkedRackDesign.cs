@@ -279,7 +279,8 @@ namespace RackCad.Application.ProjectVariables
 
             internal override string SystemName => PickTowerName;
 
-            internal override bool NeedsProducts => false;
+            // Only its safety is of the catalog.
+            internal override bool NeedsProducts => Links.Keys.Any(key => PropertyId.TryParse(key, out var property) && PickTowerSafetyProperties.FamilyOf(property) != null);
 
             internal override IDictionary<string, string> Links => PickTower.ValueLinks;
 
@@ -289,11 +290,11 @@ namespace RackCad.Application.ProjectVariables
                 return row != null;
             }
 
-            internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog) => ((PickTowerLinkedProperty)row).IsIn(PickTower);
+            internal override bool Exists(DraftLinkedProperty row, RackCatalog catalog) => ((PickTowerLinkedProperty)row).IsIn(PickTower, catalog);
 
             internal override string MissingText(DraftLinkedProperty row) => ((PickTowerLinkedProperty)row).MissingIn(PickTower);
 
-            internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog) => ((PickTowerLinkedProperty)row).Read(PickTower);
+            internal override double NumberOf(DraftLinkedProperty row, RackCatalog catalog) => ((PickTowerLinkedProperty)row).Read(PickTower, catalog);
 
             internal override string StructuralRefusal => null; // a tower has no peralte of the post to give
 
@@ -307,7 +308,7 @@ namespace RackCad.Application.ProjectVariables
             internal override LinkedDraftEditor Edit(RackCatalog catalog, IReadOnlyDictionary<PropertyId, string> names, out string refused)
             {
                 refused = null;
-                return new PickTowerDraftEditor(PickTower, names);
+                return new PickTowerDraftEditor(PickTower, names, () => catalog);
             }
         }
 

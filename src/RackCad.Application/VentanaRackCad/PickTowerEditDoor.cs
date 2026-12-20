@@ -197,7 +197,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             var plan = PlanUpdate(rackId, written, views);
             if (!plan.CanWrite) return plan;
-            if ((RackDoorRules.PickTowerWriteRefusal(plan.Rack, registry) ?? RackDoorRules.ItemsRefusal(plan.Project, items, registry, catalog)) is { } refusal)
+            if ((RackDoorRules.PickTowerWriteRefusal(plan.Rack, registry, catalog) ?? RackDoorRules.ItemsRefusal(plan.Project, items, registry, catalog)) is { } refusal)
                 return PickTowerUpdatePlan.Refused(refusal);
             return items == null ? plan : plan with { DesignJson = PickTowerDesign.JsonOf(plan.Rack, plan.Project) };
         }

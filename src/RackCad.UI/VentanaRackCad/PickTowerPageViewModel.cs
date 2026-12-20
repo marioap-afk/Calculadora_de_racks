@@ -542,7 +542,7 @@ namespace RackCad.UI.VentanaRackCad
             _request = null;
             _taken = false;
             _lastRead = read;
-            var values = read.Opens && read.Rack != null ? PickTowerEffectiveDesign.Resolve(read.Rack, read.Variables) : null;
+            var values = read.Opens && read.Rack != null ? PickTowerEffectiveDesign.Resolve(read.Rack, read.Variables, PreviewCatalog) : null;
             var refusal = values == null ? null
                 : _edits != _editsAtRequest ? PickTowerEditRules.ChangedWhileReadingText // review of Lote 5: not over what was typed meanwhile
                 : values.IsSuccess ? null : "No se pudo abrir la torre: " + values.Error + " Repáralo en «Variables».";

@@ -195,7 +195,7 @@ namespace RackCad.Application.VentanaRackCad
             if (rack.RackKind == TemplateRackKind.PickTower)
             {
                 if (project.PickTower.CabeceraTemplate is not { } own) return Array.Empty<TemplateRackUse>();
-                var tower = catalog == null ? project.PickTower : PickTowerEffectiveDesign.Resolve(project.PickTower, variables).Design;
+                var tower = catalog == null ? project.PickTower : PickTowerEffectiveDesign.Resolve(project.PickTower, variables, catalog).Design;
                 return tower == null ? null : new[]
                 {
                     new TemplateRackUse(rack.RackId, name, 1, DrawingCabeceraTemplates.CopyOf(own),
@@ -559,9 +559,9 @@ namespace RackCad.Application.VentanaRackCad
             var project = ProjectOf(source, out var reason);
             if (project == null) return reason;
             if (change.Releases) return PickTowerDraftEditor.NoOwnHeadersText;
-            var effective = PickTowerEffectiveDesign.Resolve(project.PickTower, variables);
+            var effective = PickTowerEffectiveDesign.Resolve(project.PickTower, variables, catalog);
             if (!effective.IsSuccess) return effective.Error;
-            var draft = new PickTowerDraftEditor(effective.Design, effective.Variables);
+            var draft = new PickTowerDraftEditor(effective.Design, effective.Variables, () => catalog);
             if (draft.ReplaceTemplate(change.Id, change.Template, catalog) is { } refusal) return refusal;
             if (draft.ComposedBlock is { } blocked) return blocked;
             draft.Rename(source.Name);

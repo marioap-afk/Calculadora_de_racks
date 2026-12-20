@@ -35,12 +35,27 @@ namespace RackCad.Application.ProjectVariables
             _misfit = misfit;
         }
 
+        /// <summary>A field of the safety (Lote 10): it lives in the selection of its family, which only the catalog tells.</summary>
+        internal PickTowerLinkedProperty(
+            PropertyId property, VariableType type, LinkedPropertyDomain domain, SelectivePlaceKind? kind, SelectiveLinkedText text, PickTowerSafetyField safety, double? automatic)
+            : base(property, type, domain, text)
+        {
+            ElementKind = kind;
+            PutOrder = PickTowerLinkedProperties.Measure;
+            Safety = safety ?? throw new ArgumentNullException(nameof(safety));
+            _automatic = automatic;
+        }
+
         private PickTowerLinkedProperty(PickTowerLinkedProperty of, SelectivePlace place)
             : base(place.Of(of.PropertyId), of.VariableType, of.Domain, of.TextAt(place))
         {
+            Safety = of.Safety;
             (ElementKind, PutOrder, _read, _put, _has, _automatic, _most, _misfit) = (of.ElementKind, of.PutOrder, of._read, of._put, of._has, of._automatic, of._most, of._misfit);
             Place = place;
         }
+
+        /// <summary>Where the field of the safety lives; null for any other field.</summary>
+        internal PickTowerSafetyField Safety { get; }
 
         internal override int PutOrder { get; }
 
@@ -52,23 +67,43 @@ namespace RackCad.Application.ProjectVariables
 
         internal override double AutomaticValue => _automatic ?? 0.0;
 
-        internal double Read(PickTowerRack rack) => _read(rack, Place ?? default);
+        /// <summary>The number of the tower; not a number in a field of the safety with no family, or with no catalog to tell it.</summary>
+        internal double Read(PickTowerRack rack, RackCatalog catalog = null)
+            => Safety == null ? _read(rack, Place ?? default) : Safety.Of(rack, catalog) is { } selection ? Safety.Read(selection, rack, Place ?? default) : double.NaN;
 
-        internal PickTowerRack PutIn(PickTowerRack rack, double value) => _put(rack, Place ?? default, value);
+        internal PickTowerRack PutIn(PickTowerRack rack, double value, RackCatalog catalog = null)
+            => Safety == null ? _put(rack, Place ?? default, value) : Safety.PutIn(rack, Place ?? default, value, catalog);
 
-        /// <summary>True when the tower has the element of this row: its front, its level, or the bed whose pallets it is about.</summary>
-        internal bool IsIn(PickTowerRack rack) => _has?.Invoke(rack, Place ?? default) ?? true;
+        /// <summary>
+        /// True when the tower has the element of this row: its front, its level, or the bed whose pallets it is about; a field of the safety needs its
+        /// family too, which is not judged with no catalog.
+        /// </summary>
+        internal bool IsIn(PickTowerRack rack, RackCatalog catalog = null)
+            => Safety == null ? _has?.Invoke(rack, Place ?? default) ?? true : HasPlace(rack) && (catalog == null || Safety.Of(rack, catalog) != null);
+
+        // The line of posts, its level or the cell of a field of the safety.
+        private bool HasPlace(PickTowerRack rack) => Place is not { } at || at.Kind switch
+        {
+            SelectivePlaceKind.Post => at.A <= rack.Fronts.Count,
+            SelectivePlaceKind.TowerPostLevel => at.A <= rack.Fronts.Count && at.B < rack.LevelCount,
+            _ => at.A < rack.Fronts.Count && at.B < rack.LevelCount,
+        };
 
         internal string MissingIn(PickTowerRack rack)
-            => Place is not { } at ? "la torre no tiene ese campo"
-                : ElementKind is SelectivePlaceKind.TowerCell or SelectivePlaceKind.TowerBed ? "la torre no lleva esa cama en " + at.Name : at.Missing;
+            => Safety != null && HasPlace(rack) ? Safety.Missing
+                : Place is not { } at ? "la torre no tiene ese campo"
+                : Safety == null && ElementKind is SelectivePlaceKind.TowerCell or SelectivePlaceKind.TowerBed ? "la torre no lleva esa cama en " + at.Name : at.Missing;
 
-        internal override double ReadDraft(LinkedDraftEditor draft) => Read(((PickTowerDraftEditor)draft).Rack);
+        internal override double ReadDraft(LinkedDraftEditor draft) => Read(((PickTowerDraftEditor)draft).Rack, CatalogOf(draft));
 
-        internal override void Put(LinkedDraftEditor draft, double value) => ((PickTowerDraftEditor)draft).Put(rack => PutIn(rack, value));
+        internal override void Put(LinkedDraftEditor draft, double value) => ((PickTowerDraftEditor)draft).Put(rack => PutIn(rack, value, CatalogOf(draft)));
+
+        // The catalog reads files: only a field of the safety asks for it.
+        private RackCatalog CatalogOf(LinkedDraftEditor draft) => Safety == null ? null : ((PickTowerDraftEditor)draft).Catalog;
 
         internal override string Refuses(double value, RackCatalog catalog)
-            => _most is { } most && value > most ? "como máximo " + most.ToString(CultureInfo.InvariantCulture) + "."
+            => Safety != null ? Safety.Refusal?.Invoke(catalog, value)
+                : _most is { } most && value > most ? "como máximo " + most.ToString(CultureInfo.InvariantCulture) + "."
                 : VariableType == VariableType.ChoiceHeaderType && HeaderTypes.Of(value) == null ? "elige una opción de la lista «" + VariableTypes.ListName(VariableType) + "»." : null;
 
         internal override string Misfit(LinkedDraftEditor draft) => _misfit?.Invoke(((PickTowerDraftEditor)draft).Rack);
@@ -81,7 +116,7 @@ namespace RackCad.Application.ProjectVariables
 
     /// <summary>
     /// The catalogue of the linkable properties of a picking tower (I-79 Lote 8, ADR-0079, after ADR-0064): every number of its page, the type of
-    /// its headers, its central tunnel and its pallets in the drawing. Not the depths of «Avanzado», as in the Dinámico and the Push Back, nor the
+    /// its headers, its central tunnel, its pallets in the drawing and, since Lote 10, its safety. Not the depths of «Avanzado», as in the Dinámico and the Push Back, nor the
     /// fronts of a tunnel across, which may leave from the middle, nor what a cell or a front is.
     /// </summary>
     public static class PickTowerLinkedProperties
@@ -125,7 +160,7 @@ namespace RackCad.Application.ProjectVariables
         // First what adds and takes elements, then the depths, and then what is measured over them.
         private const int Shape = 0;
         private const int Depth = 1;
-        private const int Measure = 2;
+        internal const int Measure = 2;
 
         private static readonly IReadOnlyList<PickTowerLinkedProperty> Rows = new[]
         {
@@ -169,7 +204,7 @@ namespace RackCad.Application.ProjectVariables
                 Noun("Tarimas de la cama corrida", "número de tarimas de la cama corrida", false, 21), (rack, at) => PickTowerEditing.PalletsOf(rack, KeyOf(at)),
                 (rack, at, value) => PickTowerEditing.WithPallets(rack, new[] { KeyOf(at) }, (int)Math.Round(value)),
                 (rack, at) => PickTowerEditing.LoadOf(rack, KeyOf(at)) == PickTowerLoad.Through, most: PickTowerRules.MaxPallets),
-        };
+        }.Concat(PickTowerSafetyProperties.Rows(FirstOrder + 22)).ToList();
 
         private static readonly IReadOnlyDictionary<PropertyId, PickTowerLinkedProperty> ById = Rows.ToDictionary(row => row.PropertyId);
 

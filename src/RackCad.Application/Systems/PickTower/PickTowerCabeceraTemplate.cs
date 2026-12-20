@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
@@ -27,7 +28,16 @@ namespace RackCad.Application.Systems.PickTower
         internal static DrawingCabeceraTemplate At(PickTowerRack rack, double height)
             => Of(rack) is not { } template ? null
                 : template.EachPostHeight || Math.Abs(template.Cabecera.Height - height) < 1e-6 ? template
-                : new DrawingCabeceraTemplate { Id = template.Id, Name = template.Name, EachPostHeight = true, Cabecera = template.Cabecera };
+                : new DrawingCabeceraTemplate
+                {
+                    Id = template.Id, Name = template.Name, EachPostHeight = true, OwnPostPeralte = template.OwnPostPeralte, Cabecera = template.Cabecera,
+                };
+
+        /// <summary>
+        /// The peralte the template gives every post of the tower (I-74 Lote 25, ADR-0078), also to the line of posts its beds are hung from; null when
+        /// the post has the one of its catalog.
+        /// </summary>
+        internal static double? PeralteOf(PickTowerRack rack) => DynamicCabeceraTemplate.PeralteOverride(Of(rack), rack.Construction);
 
         /// <summary>
         /// The tower with a template, or with none. One of fixed height gives the height, so the one written by hand goes: without it, the levels

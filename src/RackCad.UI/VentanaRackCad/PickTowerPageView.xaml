@@ -642,6 +642,9 @@
                                 <CheckBox x:Name="TowerGuideBox" Content="{Binding ChosenGuideLabel}" Margin="0,0,0,2" IsThreeState="False"
                                           IsChecked="{Binding ChosenGuide, Mode=TwoWay}" IsEnabled="{Binding CanEditChosenGuide}"
                                           AutomationProperties.Name="Guía de entrada en lo elegido" />
+                                <ContentControl x:Name="TowerGuideLink" Content="{Binding GuideLink}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False" Width="190"
+                                                HorizontalAlignment="Left" Margin="20,0,0,2"
+                                                Visibility="{Binding GuideLink.InSight, Converter={StaticResource UtFlagToVisibility}, FallbackValue=Collapsed}" />
                                 <TextBlock Text="{Binding ChosenGuideNote}" Style="{StaticResource UtOptional}" Margin="20,0,0,4" />
                                 <TextBlock x:Name="TowerChosenFrontsText" Text="{Binding ChosenFrontsText}" Style="{StaticResource SubTitle}" TextWrapping="Wrap" />
                                 <WrapPanel>

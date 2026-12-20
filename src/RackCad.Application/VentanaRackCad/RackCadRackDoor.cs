@@ -349,8 +349,8 @@ namespace RackCad.Application.VentanaRackCad
             => WriteRefusal(CamaEffectiveDesign.Resolve(design, registry, catalog), newRack);
 
         /// <summary><see cref="DynamicWriteRefusal"/> for a picking tower (I-79 Lote 8).</summary>
-        public static string PickTowerWriteRefusal(PickTowerRack design, ProjectVariablesReadResult registry, bool newRack = false)
-            => WriteRefusal(PickTowerEffectiveDesign.Resolve(design, registry), newRack);
+        public static string PickTowerWriteRefusal(PickTowerRack design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)
+            => WriteRefusal(PickTowerEffectiveDesign.Resolve(design, registry, catalog), newRack);
 
         /// <summary><see cref="DynamicWriteRefusal"/> for a loose cabecera (I-74 Lote 20).</summary>
         public static string CabeceraWriteRefusal(RackFrameConfiguration design, ProjectVariablesReadResult registry, RackCatalog catalog, bool newRack = false)

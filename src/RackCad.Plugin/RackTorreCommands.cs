@@ -82,7 +82,7 @@ namespace RackCad.Plugin
                 {
                     answer = PickTowerDoorRules.Refused(request.RequestId, PickTowerDoorRules.NothingMissingText);
                 }
-                else if (plan == null && (RackDoorRules.PickTowerWriteRefusal(request.Rack, registry, newRack: true)
+                else if (plan == null && (RackDoorRules.PickTowerWriteRefusal(request.Rack, registry, catalog, newRack: true)
                                           ?? RackDoorRules.NewRackItemsRefusal(request.BomItems, registry, catalog)) is { } stale)
                 {
                     answer = PickTowerDoorRules.Refused(request.RequestId, stale) with { StaleDraft = true }; // Lote 8 (I-74): with «Volver a abrir»

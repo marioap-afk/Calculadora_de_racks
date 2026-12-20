@@ -42,7 +42,7 @@ namespace RackCad.Tests
                 // Lote 8 (D-72): «Insertar vista…» of a tower of the drawing, with the checks of «Actualizar»; and what its variables give now (I-74),
                 // with the items of its BOM (Lote 9).
                 "plan is { CanWrite: false }", "PickTowerDoorRules.NothingMissingText",
-                "plan == null && (RackDoorRules.PickTowerWriteRefusal(request.Rack, registry, newRack: true)",
+                "plan == null && (RackDoorRules.PickTowerWriteRefusal(request.Rack, registry, catalog, newRack: true)",
                 "?? RackDoorRules.NewRackItemsRefusal(request.BomItems, registry, catalog)) is { } stale",
                 "outcome = PickTowerInsertService.Insert(document, request, plan, blocks);",
                 "catch (System.Exception ex)", "RackCommandSupport.Report(ex);", "answer = PickTowerDoorRules.Failed(request.RequestId, ex.Message, null, false);",
@@ -253,7 +253,7 @@ namespace RackCad.Tests
                 @"public BomBuildResult BuildBom\(RackEmbedDocument embed, RackCatalog catalog, ProjectVariablesDocument projectVariables\)");
             // Lote 8 (I-74): the tower it counts is the one its variables give, and a link that gives nothing is never quoted with the number of before.
             // Lote 9 (I-77): and with its calculated items.
-            InOrder(bom, "var project = PickTowerDesign.Read(embed?.Design);", "PickTowerEffectiveDesign.ResolveDocument(project.PickTower, projectVariables);", "resolution.IsSuccess",
+            InOrder(bom, "var project = PickTowerDesign.Read(embed?.Design);", "PickTowerEffectiveDesign.ResolveDocument(project.PickTower, projectVariables, catalog);", "resolution.IsSuccess",
                 "RackBomItems.Build(embed.Id, embed.Name, RackItemSource.Of(resolution.Design, catalog), catalog, project.BomItems,", "BomBuildResult.BrokenProjectVariableReference(embed?.Id, embed?.Name");
         }
 

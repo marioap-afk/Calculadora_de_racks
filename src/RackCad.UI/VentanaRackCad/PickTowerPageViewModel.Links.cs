@@ -16,14 +16,15 @@ namespace RackCad.UI.VentanaRackCad
     /// <summary>
     /// I-79 (Lote 8, ADR-0079): what the project variables and the templates of the drawing give the tower of the page. Every number of the page but
     /// the ones of «Avanzado» and of the tunnels across takes a variable or a formula, as in the other editors (<see cref="DraftLinkFields"/>): in its
-    /// own box; the type of the headers has «Variable…» in its list, and the two yes/no, their button. «Plantilla de cabecera» offers the templates of
-    /// the drawing (I-76), one for every header of the tower.
+    /// own box; the type of the headers has «Variable…» in its list, and the yes/no, their button. Since Lote 10 the safety takes them too. «Plantilla
+    /// de cabecera» offers the templates of the drawing (I-76), one for every header of the tower.
     /// </summary>
     public sealed partial class PickTowerPageViewModel : IDraftLinkHost
     {
         private const string PalletsKey = "pallets";
         private const string WidthKey = "width";
         private const string LevelKey = "level:";
+        private const string GuideKey = "guide";
 
         private readonly List<(PickTowerField Field, PropertyId Property, Action<double> ByHand)> _linkable = new List<(PickTowerField, PropertyId, Action<double>)>();
         private PickTowerDraftEditor _editor;
@@ -37,7 +38,7 @@ namespace RackCad.UI.VentanaRackCad
 
         LinkedDraftEditor IDraftLinkHost.LinkDraft => _editor;
 
-        RackCatalog IDraftLinkHost.LinkCatalog => null; // no field of a tower is a product
+        RackCatalog IDraftLinkHost.LinkCatalog => PreviewCatalog; // Lote 10: the variants of its safety
 
         bool IDraftLinkHost.CanEditLinks => true; // what is typed while AutoCAD writes stays to write, as in the rest of the page
 
@@ -51,18 +52,25 @@ namespace RackCad.UI.VentanaRackCad
 
         void IDraftLinkHost.TakeVariables(ProjectVariablesReadResult registry) => TakeVariables(registry, _variablesOf);
 
+        // Lote 10: a link of the lateral guard of a post takes the tower out of the rule of the ends, as its box does, and that is said with the same words.
         string IDraftLinkHost.WriteLink(Action change)
         {
+            var rule = GuardsFollowRule;
             var refusal = Edit(change);
-            if (refusal == null) Changed();
-            return refusal;
+            if (refusal != null) return refusal;
+            Changed();
+            if (rule && !GuardsFollowRule && !_hasBrokenLink) SayOfAChange(RackCadSafetyPanelViewModel.TowerGuardByPostText, failed: false);
+            return null;
         }
 
         void IDraftLinkHost.LinkChanged() => RaiseHead();
 
         void IDraftLinkHost.LinkPlaced(string name) => OnPropertyChanged(name);
 
-        string IDraftLinkHost.SideLabel(PropertyId measure, string text) => text;
+        string IDraftLinkHost.SideLabel(PropertyId measure, string text)
+            => SafetySides.Of(text) is not { } side ? SelectiveChoiceOffers.Label(VariableType.ChoiceSide, text, null)
+                : measure == PickTowerSafetyProperties.LateralPost ? RackCadSafetyWords.SideGuard(RackCadSafetySystem.PickTower, side)
+                : RackCadSafetyWords.Side(RackCadSafetySystem.PickTower, side);
 
         string IDraftLinkHost.Message => StatusText;
 
@@ -79,6 +87,9 @@ namespace RackCad.UI.VentanaRackCad
             return field;
         }
 
+        // The draft of a tower: its safety is of the catalog of the page (Lote 10).
+        private PickTowerDraftEditor DraftOf(PickTowerRack rack, IReadOnlyDictionary<PropertyId, string> variables) => new PickTowerDraftEditor(rack, variables, () => PreviewCatalog);
+
         // Another tower: nothing of what was written in the fields of the one before, and the variables of its drawing.
         private void ForgetLinks()
         {
@@ -87,6 +98,7 @@ namespace RackCad.UI.VentanaRackCad
             if (_variables != null) _links.SetOptions(LinkedPropertyOptions.ForPickTower(_variables, out _));
             OnPropertyChanged(nameof(DrawPalletsLink));
             OnPropertyChanged(nameof(HasTunnelLink));
+            OnPropertyChanged(nameof(GuideLink));
         }
 
         private void LinkFields()
@@ -127,9 +139,23 @@ namespace RackCad.UI.VentanaRackCad
         private void LinkWidth()
             => Link(Width, WidthKey, PickTowerLinkedProperties.OwnWidth, ChosenFronts.Select(front => SelectivePlace.DynamicFront(front - 1)).ToList());
 
+        // The guide of the cells chosen (Lote 10); one that has a link shows it also where no bed takes the guide now.
+        private void LinkGuide()
+            => _links.PlaceBeside(PickTowerSafetyProperties.Guide, _links.LinkBeside(GuideKey, SelectiveEditorViewModel.YesNoLinkLabel, PickTowerSafetyProperties.Guide,
+                    _chosen.Select(key => (key.Front, key.Level)).Distinct().Where(cell => TakesGuide(cell) || IsGuideLinked(cell)).Select(GuidePlace).ToList()),
+                nameof(GuideLink));
+
+        private static SelectivePlace GuidePlace((int Front, int Level) cell) => SelectivePlace.TowerBed(cell.Front, cell.Level);
+
+        private bool IsGuideLinked((int Front, int Level) cell) => _editor.IsLinked(GuidePlace(cell).Of(PickTowerSafetyProperties.Guide));
+
+        /// <summary>The field of the variable of «Guía de entrada» of the cells chosen; null while there is nothing to link.</summary>
+        public SelectiveLinkedFieldItem GuideLink => (_links.Beside(PickTowerSafetyProperties.Guide) as SelectiveElementFieldItem)?.Linked;
+
         // A level left: the ones over it are others now, and so is what was written in their fields and not confirmed.
         private void DropLevelLinks()
-            => _links.DropWhere(key => key == PalletsKey || key.StartsWith(LevelKey, StringComparison.Ordinal));
+            => _links.DropWhere(key => key == PalletsKey || key == GuideKey || key.StartsWith(LevelKey, StringComparison.Ordinal)
+                                       || key.StartsWith(SafetyKey + DeflectorKey, StringComparison.Ordinal));
 
         // What was written in a field that is of other elements now, or that the tower no longer has.
         private void SayDropped()
@@ -202,7 +228,7 @@ namespace RackCad.UI.VentanaRackCad
             TabsTakeVariables(registry);
             if ((!IsEditingTower || _dirty) && _editor.LinkedElements.Count > 0)
             {
-                var values = PickTowerEffectiveDesign.Resolve(Draft, registry);
+                var values = PickTowerEffectiveDesign.Resolve(Draft, registry, PreviewCatalog);
                 if (TakeValues(values)) return;
                 SayBroken(values);
             }
@@ -230,7 +256,9 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (!values.IsSuccess || !values.Changed) return false;
             _hasBrokenLink = false;
-            _editor = new PickTowerDraftEditor(values.Design, values.Variables) { VariableName = _editor.VariableName };
+            var names = _editor.VariableName;
+            _editor = DraftOf(values.Design, values.Variables);
+            _editor.VariableName = names;
             Changed();
             SetStatus(RackDoorRules.ValuesTaken(values), failed: false);
             return true;

@@ -18,11 +18,15 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public sealed class PickTowerDraftEditor : LinkedDraftEditor
     {
+        private readonly Func<RackCatalog> _catalog;
+
         /// <param name="rack">The tower as it was read: it is not touched until something changes.</param>
         /// <param name="variables">What the variable of each linked field is called.</param>
-        public PickTowerDraftEditor(PickTowerRack rack, IReadOnlyDictionary<PropertyId, string> variables = null)
+        /// <param name="catalog">The catalog that tells which safety element is of which family; it is asked only for a field of the safety (Lote 10).</param>
+        public PickTowerDraftEditor(PickTowerRack rack, IReadOnlyDictionary<PropertyId, string> variables = null, Func<RackCatalog> catalog = null)
         {
             Rack = rack ?? throw new ArgumentNullException(nameof(rack));
+            _catalog = catalog;
             LoadLinks(rack.ValueLinks, variables);
         }
 
@@ -30,8 +34,11 @@ namespace RackCad.Application.VentanaRackCad
         private PickTowerDraftEditor(PickTowerDraftEditor other)
         {
             Rack = other.Rack;
+            _catalog = other._catalog;
             RestoreLinks(other.SnapshotLinks());
         }
+
+        internal RackCatalog Catalog => _catalog?.Invoke();
 
         /// <summary>The tower of the draft, with its links.</summary>
         public PickTowerRack Rack { get; private set; }
@@ -88,6 +95,7 @@ namespace RackCad.Application.VentanaRackCad
                     return at.A == level - 1 ? null : at.A < level - 1 ? element : (at with { A = at.A - 1 }).Of(measure);
                 case SelectivePlaceKind.TowerCell:
                 case SelectivePlaceKind.TowerBed:
+                case SelectivePlaceKind.TowerPostLevel:
                     return at.B == level ? null : at.B < level ? element : (at with { B = at.B - 1 }).Of(measure);
                 default:
                     return element;
@@ -116,7 +124,7 @@ namespace RackCad.Application.VentanaRackCad
 
         // ------------------------------------------------------------------ what the links ask
 
-        private protected override RackCatalog LinkCatalog => null; // no field of a tower is a product
+        private protected override RackCatalog LinkCatalog => Catalog;
 
         private protected override bool TryGetLinked(PropertyId element, out DraftLinkedProperty row)
         {
@@ -124,7 +132,10 @@ namespace RackCad.Application.VentanaRackCad
             return row != null;
         }
 
-        private protected override bool Has(DraftLinkedProperty row) => ((PickTowerLinkedProperty)row).IsIn(Rack);
+        // A field of the safety with no catalog to tell its family is not read: its link stays as it is in the drawing.
+        private protected override bool Has(DraftLinkedProperty row)
+            => row is PickTowerLinkedProperty { Safety: not null } safety ? Rack.Safety.Count > 0 && Catalog is { } catalog && safety.IsIn(Rack, catalog)
+                : ((PickTowerLinkedProperty)row).IsIn(Rack);
 
         private protected override LinkedDraftEditor LinkProbe(IReadOnlyDictionary<PropertyId, string> names) => new PickTowerDraftEditor(this);
 

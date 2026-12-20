@@ -42,9 +42,11 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>The faces of a line that ask for a lateral guard; the one that stands on a tunnel does not get it.</summary>
         public static SafetySide GuardAt(SelectiveSafetySelection guard, PickTowerRack rack, int line) =>
-            guard == null || !PickTowerLayout.LineExists(rack, line) ? SafetySide.None
-            : !GuardFollowsRule(guard) ? guard.SideForPost(line)
-            : IsEnd(rack, line) ? SafetySide.Both : SafetySide.None;
+            PickTowerLayout.LineExists(rack, line) ? GuardOf(guard, rack, line) : SafetySide.None;
+
+        /// <summary>What a line was given, also where no post stands now: a front left blank beside it is no change of its guard (Lote 10).</summary>
+        internal static SafetySide GuardOf(SelectiveSafetySelection guard, PickTowerRack rack, int line) =>
+            guard == null ? SafetySide.None : !GuardFollowsRule(guard) ? guard.SideForPost(line) : IsEnd(rack, line) ? SafetySide.Both : SafetySide.None;
 
         /// <summary>
         /// The guard of one line, chosen by hand. Under the rule of the ends, the rule is first written line by line, so only the line touched
@@ -104,6 +106,17 @@ namespace RackCad.Application.Systems.PickTower
             PickTowerLayout.EffectiveThrough(rack, front, level) is PickTowerThroughBed through
                 ? side == (through.LoadedAtB ? PickTowerSide.B : PickTowerSide.A)
                 : PickTowerLayout.EffectiveBed(rack, front, level, side).Kind == PickTowerBedKind.Dynamic;
+
+        /// <summary>Puts the entrance guide in some cells, or takes it out of them: their front, 1 for the first one, and their level.</summary>
+        public static void SetGuide(SelectiveSafetySelection guide, IReadOnlyCollection<(int Front, int Level)> cells, bool on)
+        {
+            var off = guide.GuiaEntradaOffCells;
+            foreach (var (front, level) in cells)
+            {
+                foreach (var cell in off.Where(cell => cell != null && cell.Frente == front - 1 && cell.Level == level).ToList()) off.Remove(cell);
+                if (!on) off.Add(new SelectiveGridCell { Frente = front - 1, Level = level });
+            }
+        }
 
         // ------------------------------------------------------------------ what changes with the tower
 

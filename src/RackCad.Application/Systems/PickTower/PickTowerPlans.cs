@@ -313,7 +313,7 @@ namespace RackCad.Application.Systems.PickTower
                 FirstLevelHeight = elevation,
                 HeaderConstruction = Rack.Construction,
                 HeaderPostCatalogId = RackCabeceraTemplateChoice.PostOf(PickTowerCabeceraTemplate.Of(Rack), null),
-                PostPeralte = structural ? StructuralPostWidth : 0,
+                PostPeralte = structural ? StructuralPostWidth : PickTowerCabeceraTemplate.PeralteOf(Rack) ?? 0,
                 ManualHeaderHeightOverride = height,
                 DerivedPostReinforced = false,
                 AllowsNonNestedDepthRanges = true,

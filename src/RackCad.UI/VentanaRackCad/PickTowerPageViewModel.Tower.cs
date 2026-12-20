@@ -579,6 +579,7 @@ namespace RackCad.UI.VentanaRackCad
             var widths = ChosenFronts.Select(front => Draft.FrontAt(front).Width).Distinct().ToList();
             Width.ShowEmptyAs(widths.Count == 1 ? Draft.FrontWidth : null, varies: widths.Count > 1);
             LinkWidth();
+            LinkGuide();
             Width.Show(widths.Count == 1 ? widths[0] : null, force);
             foreach (var option in Loads) option.IsEnabled = _chosen.Any(key => PickTowerEditing.Goes(option.Value, key.Level));
             OnPropertyChanged(nameof(ChosenText));
@@ -898,7 +899,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void Load(PickTowerRack rack, IReadOnlyDictionary<PropertyId, string> variables = null)
         {
-            _editor = new PickTowerDraftEditor(rack, variables);
+            _catalog = null; // another tower reads the files of the catalog again
+            _editor = DraftOf(rack, variables);
             ForgetLinks();
             _spare = Array.Empty<PickTowerFront>();
             Tunnels.Clear();
@@ -909,7 +911,6 @@ namespace RackCad.UI.VentanaRackCad
             var front = Math.Max(1, rack.Fronts.ToList().FindIndex(one => one.Use == PickTowerFrontUse.Loaded) + 1);
             _chosen.AddRange(KeysAt(front, Math.Min(1, rack.LevelCount - 1)));
             _loadNote = string.Empty;
-            _catalog = null; // another tower reads the files of the catalog again
             foreach (var (field, value) in Boxes())
             {
                 field.Take(null);
@@ -962,7 +963,7 @@ namespace RackCad.UI.VentanaRackCad
             _edits++;
             _dirty = true;
             if (_statusIsOfAChange) SetStatus(string.Empty, failed: false); // what was refused before this change
-            if (_hasBrokenLink) SayBroken(PickTowerEffectiveDesign.Resolve(Draft, _variables));
+            if (_hasBrokenLink) SayBroken(PickTowerEffectiveDesign.Resolve(Draft, _variables, PreviewCatalog));
             Recompute();
         }
 
