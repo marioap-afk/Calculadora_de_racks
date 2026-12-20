@@ -4,8 +4,11 @@ using System.Linq;
 
 namespace RackCad.Application.VentanaRackCad
 {
-    /// <summary>I-80: a monitor as Windows gives it to the process of AutoCAD, in device pixels: all of it, and what the taskbar leaves free.</summary>
-    public readonly record struct RackCadMonitor(string Id, ScreenRect Bounds, ScreenRect WorkArea, bool IsPrimary);
+    /// <summary>
+    /// I-80: a monitor in its own pixels: all of it, and what the taskbar leaves free. <c>InAutoCad</c> is all of it as Windows gives it to AutoCAD,
+    /// which is another thing when its scaling is not the one AutoCAD knows (A-3).
+    /// </summary>
+    public readonly record struct RackCadMonitor(string Id, ScreenRect Bounds, ScreenRect WorkArea, bool IsPrimary, ScreenRect InAutoCad = default);
 
     /// <summary>I-80: how the floating window sits in its monitor. It is read from its geometry, so it needs no mark and it survives a restart.</summary>
     public enum RackCadPaletteArrangement
@@ -18,7 +21,7 @@ namespace RackCad.Application.VentanaRackCad
     }
 
     /// <summary>
-    /// I-80 (ID78): where the RackCad window goes on one or several monitors. Pure and in device pixels: it knows nothing of AutoCAD nor of WPF.
+    /// I-80 (ID78): where the RackCad window goes on one or several monitors. Pure and in pixels of the screen: it knows nothing of AutoCAD nor of WPF.
     /// A monitor may have negative coordinates (it is to the left of the main one, or above it), any size and any orientation.
     /// </summary>
     public static class RackCadPaletteLayout
@@ -44,8 +47,8 @@ namespace RackCad.Application.VentanaRackCad
                 .OrderBy(m => m.Bounds.Left).ThenBy(m => m.Bounds.Top).ToList();
 
         /// <summary>
-        /// The monitor that holds most of a rectangle, and the main one when two hold the same (scaled, two monitors may overlap for AutoCAD); when
-        /// it touches none, the closest one. -1 without monitors.
+        /// The monitor that holds most of a rectangle, and the main one when two hold the same; when it touches none, the closest one. -1 without
+        /// monitors.
         /// </summary>
         public static int IndexOf(ScreenRect rect, IReadOnlyList<RackCadMonitor> monitors)
         {
@@ -73,8 +76,7 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// What the user reads: the number, and whether it is the main one or where it is from it. It has no resolution: AutoCAD is not aware of
-        /// the scaling of each monitor, so Windows gives it a scaled one (a 1920 × 1080 at 125 % reads 1536 × 864).
+        /// What the user reads: the number, and whether it is the main one or where it is from it.
         /// </summary>
         public static string NameOf(int index, IReadOnlyList<RackCadMonitor> monitors)
         {
@@ -154,18 +156,13 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// The whole palette from what can be read of it: where its content is on the screen and its outer size. Around the content there is the
-        /// same border at the top, at the bottom and on one side; the other side also has the title bar, which in a palette is vertical. Null
-        /// when the two do not match (a palette rolled up by «Auto-hide» gives a false corner): nothing is decided over a false reading.
+        /// Whether a window is the palette around its content, both in the units of AutoCAD: a little larger, for its border and its title bar. It
+        /// is not while «Auto-hide» has the palette rolled up, and then its corner is false: nothing is decided over a false reading.
         /// </summary>
-        public static ScreenRect? Outer(ScreenRect content, int width, int height, bool titleAtLeft, double scale)
+        public static bool IsFrameOf(ScreenRect whole, double width, double height, double scale)
         {
-            var most = LargestFrame * (scale > 0 ? scale : 1);
-            if (content.Width <= 0 || content.Height <= 0) return null;
-            if (width < content.Width || width - content.Width > most || height < content.Height || height - content.Height > most) return null;
-            var border = (height - content.Height) / 2;
-            var title = width - content.Width - border;
-            return new ScreenRect(content.Left - (titleAtLeft ? title : border), content.Top - border, width, height);
+            bool Around(int all, double content) => content > 0 && all >= content - 1 && all - content <= LargestFrame * (scale > 0 ? scale : 1);
+            return Around(whole.Width, width) && Around(whole.Height, height);
         }
 
         internal static bool Overlaps(ScreenRect a, ScreenRect b) => Overlap(a, b) > 0;

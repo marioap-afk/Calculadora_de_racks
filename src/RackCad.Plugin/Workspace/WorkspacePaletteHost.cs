@@ -158,11 +158,11 @@ namespace RackCad.Plugin.Workspace
             }
         }
 
-        // I-80: the one reading of the palette, in device pixels: the units of Size, of the screen point of the root control and of the screens,
-        // so monitors with different scaling compare alike. Null when there is nothing to trust: a window not on a screen yet, or rolled up.
+        // I-80: the one reading of the palette, in pixels of the screen, as the monitors are: so those with different scaling compare alike (A-3:
+        // AutoCAD and .NET inside it give them changed). Null when there is nothing to trust: a window not on a screen yet, or rolled up.
         // T6 smoke (2026-11-27): the getter of PaletteSet.Location of AutoCAD 2025 gives the RIGHT edge as its Y (a floating palette at
         // 60,60-1350,920 read {X=60,Y=1350}), so every RACKCAD sent a palette that was on the screen to 80,80 and the position the user left
-        // was lost on the next session. The corner is therefore read where WPF shows the RackCad window; Location is only written. The getter of
+        // was lost on the next session. The place is therefore read from its window; Location is only written. The getter of
         // DockEnabled never gives what was set (Top while it floats, its side while it is docked; I-80), so nothing is asked to it.
         private RackCadPaletteReading ReadPalette()
         {
@@ -172,23 +172,15 @@ namespace RackCad.Plugin.Workspace
             if (!docked && _palette.RolledUp) return null;
 
             var scale = target.TransformToDevice.M11;
-            var corner = _root.PointToScreen(new System.Windows.Point(0, 0));
-            var content = new ScreenRect(Pixels(corner.X), Pixels(corner.Y), Pixels(_root.ActualWidth * scale), Pixels(_root.ActualHeight * scale));
-            var size = _palette.Size;
-            var titleAtLeft = _palette.TitleBarLocation == PaletteSetTitleBarLocation.Left;
-            var whole = docked ? content : RackCadPaletteLayout.Outer(content, size.Width, size.Height, titleAtLeft, scale);
-            if (whole is not ScreenRect rect) return null;
-
-            var monitors = new System.Collections.Generic.List<RackCadMonitor>();
-            foreach (var screen in System.Windows.Forms.Screen.AllScreens)
-                monitors.Add(new RackCadMonitor(screen.DeviceName, RectOf(screen.Bounds), RectOf(screen.WorkingArea), screen.Primary));
+            var whole = RackCadScreen.WholeWindow(_palette.Handle); // docked, the one of AutoCAD
+            if (!docked && !RackCadPaletteLayout.IsFrameOf(whole.InAutoCad, _root.ActualWidth * scale, _root.ActualHeight * scale, scale)) return null;
             return new RackCadPaletteReading
             {
-                Rect = rect,
+                Rect = docked ? RackCadScreen.Window(_palette.Handle).OnScreen : whole.OnScreen,
                 IsDocked = docked,
-                TitleAtLeft = titleAtLeft,
-                Monitors = monitors,
-                Scale = scale,
+                TitleAtLeft = _palette.TitleBarLocation == PaletteSetTitleBarLocation.Left,
+                Monitors = RackCadScreen.Monitors(),
+                Scale = scale * whole.Factor,
                 LockUi = ReadLockUi(),
             };
         }
@@ -207,13 +199,19 @@ namespace RackCad.Plugin.Workspace
             }
         }
 
-        // The corner and then the size, which always changes: AutoCAD 2025 leaves the palette exactly there, also at negative coordinates, but it
-        // only remembers the corner for its next session when the size changes after it (I-80). Hence the pixel more, for a move that keeps it.
         private void PlacePalette(ScreenRect rect)
+            => RackCadPaletteUnits.Place(rect, RackCadScreen.Monitors(), () => RackCadScreen.WholeWindow(_palette.Handle), WritePalette);
+
+        // In the units of AutoCAD. The corner and then the size, which always changes: AutoCAD 2025 only remembers the corner for its next session
+        // when the size changes after it (I-80). Hence the pixel more, for a move that keeps it. And the corner again: each change of size pushes
+        // the palette inside the monitor AutoCAD believes in, which is not the real one when their scaling is different (A-3).
+        private void WritePalette(ScreenRect rect)
         {
-            _palette.Location = new System.Drawing.Point(rect.Left, rect.Top);
+            var corner = new System.Drawing.Point(rect.Left, rect.Top);
+            _palette.Location = corner;
             _palette.Size = new System.Drawing.Size(rect.Width, rect.Height + 1);
             _palette.Size = new System.Drawing.Size(rect.Width, rect.Height);
+            _palette.Location = corner;
         }
 
         RackCadPaletteReading IRackCadPaletteSurface.Read()
@@ -271,10 +269,6 @@ namespace RackCad.Plugin.Workspace
                 throw;
             }
         }
-
-        private static int Pixels(double value) => (int)System.Math.Round(value);
-
-        private static ScreenRect RectOf(System.Drawing.Rectangle area) => new ScreenRect(area.X, area.Y, area.Width, area.Height);
 
         // The palette was shown or hidden (closing it hides it): the controller mirrors the panel visibility.
         private void OnPaletteStateChanged(object sender, PaletteSetStateEventArgs e)

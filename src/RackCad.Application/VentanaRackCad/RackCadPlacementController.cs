@@ -20,7 +20,7 @@ namespace RackCad.Application.VentanaRackCad
         Reset,
     }
 
-    /// <summary>I-80: what can be read of the palette now, in device pixels.</summary>
+    /// <summary>I-80: what can be read of the palette now, in pixels of the screen.</summary>
     public sealed record RackCadPaletteReading
     {
         /// <summary>The whole palette when it floats; its content when it is docked.</summary>
@@ -34,7 +34,7 @@ namespace RackCad.Application.VentanaRackCad
 
         public IReadOnlyList<RackCadMonitor> Monitors { get; init; } = Array.Empty<RackCadMonitor>();
 
-        /// <summary>Device pixels of one device-independent unit.</summary>
+        /// <summary>Pixels of the screen of one device-independent unit.</summary>
         public double Scale { get; init; } = 1;
 
         /// <summary>

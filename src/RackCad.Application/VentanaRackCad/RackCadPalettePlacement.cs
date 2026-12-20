@@ -50,12 +50,11 @@ namespace RackCad.Application.VentanaRackCad
             var width = Math.Max(1, palette.Width);
             var height = Math.Max(1, palette.Height);
             palette = new ScreenRect(palette.Left, palette.Top, width, height);
-            var gaps = GapsOf(there);
-            var seen = there.Select(m => m.WorkArea).Concat(gaps).ToList();
+            var seen = there.Select(m => m.WorkArea).ToList();
 
             var usable = Sees(seen, palette, Math.Min(width, Scaled(RackCadPaletteLayout.MinimumWidth, scale)), Math.Min(height, Scaled(RackCadPaletteLayout.MinimumHeight, scale)));
             var touched = there.Where(m => RackCadPaletteLayout.Overlaps(palette, m.Bounds)).ToList();
-            var only = touched.Count == 1 && !gaps.Any(g => RackCadPaletteLayout.Overlaps(palette, g)) ? touched[0].WorkArea : (ScreenRect?)null;
+            var only = touched.Count == 1 ? touched[0].WorkArea : (ScreenRect?)null;
             var tooLarge = only is ScreenRect one
                 && (width > one.Width + RackCadPaletteLayout.Tolerance || height > one.Height + RackCadPaletteLayout.Tolerance);
             if (usable && !tooLarge && TitleIsReachable(seen, palette, titleAtLeft, scale)) return null;
@@ -76,27 +75,6 @@ namespace RackCad.Application.VentanaRackCad
             var strip = new ScreenRect(titleAtLeft ? palette.Left : palette.Right - width, palette.Top, width, palette.Height);
             return Sees(seen, strip, Math.Max(1, width - Scaled(Border, scale)), Math.Min(palette.Height, Scaled(MinimumTitle, scale)));
         }
-
-        // The holes between two monitors that are side by side or one over the other. Windows lets no monitor be apart from the rest, so a hole is
-        // not real: AutoCAD knows one scaling only, and Windows gives it the size of a monitor with another scaling changed, and its corner not.
-        private static List<ScreenRect> GapsOf(IReadOnlyList<RackCadMonitor> monitors)
-        {
-            var gaps = new List<ScreenRect>();
-            foreach (var a in monitors)
-                foreach (var b in monitors)
-                {
-                    var side = Between(a.Bounds.Right, b.Bounds.Left, Math.Max(a.WorkArea.Top, b.WorkArea.Top), Math.Min(a.WorkArea.Bottom, b.WorkArea.Bottom));
-                    if (side is ScreenRect beside) gaps.Add(beside);
-                    var over = Between(a.Bounds.Bottom, b.Bounds.Top, Math.Max(a.WorkArea.Left, b.WorkArea.Left), Math.Min(a.WorkArea.Right, b.WorkArea.Right));
-                    if (over is ScreenRect o) gaps.Add(new ScreenRect(o.Top, o.Left, o.Height, o.Width));
-                }
-
-            gaps.RemoveAll(g => monitors.Any(m => RackCadPaletteLayout.Overlaps(g, m.Bounds)));
-            return gaps;
-        }
-
-        private static ScreenRect? Between(int from, int to, int start, int end)
-            => to > from && end > start ? new ScreenRect(from, start, to - from, end - start) : null;
 
         /// <summary>Whether a piece of a rectangle of at least this size is seen, in one or over several of the regions of the screen together.</summary>
         internal static bool Sees(IEnumerable<ScreenRect> regions, ScreenRect within, int width, int height)

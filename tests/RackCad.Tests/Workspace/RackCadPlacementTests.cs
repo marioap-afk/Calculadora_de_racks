@@ -16,9 +16,9 @@ public class RackCadPlacementTests
     private static RackCadMonitor Monitor(string id, int left, int top, int width, int height, bool primary = false, int taskbar = 48)
         => new(id, new ScreenRect(left, top, width, height), new ScreenRect(left, top, width, height - taskbar), primary);
 
-    // The desk where the probe ran: the main one, and another at its left that Windows gives scaled (physically 1920 × 1080 at 125 %).
+    // The main one, and another at its left, smaller.
     private static readonly RackCadMonitor Main = Monitor("MAIN", 0, 0, 1920, 1080, primary: true);
-    private static readonly RackCadMonitor Left = Monitor("LEFT", -1920, 0, 1536, 864);
+    private static readonly RackCadMonitor Left = Monitor("LEFT", -1536, 0, 1536, 864);
     private static readonly RackCadMonitor Portrait = Monitor("PORTRAIT", 1920, -400, 1080, 1920);
     private static readonly RackCadMonitor Above = Monitor("ABOVE", 200, -1440, 2560, 1440);
 
@@ -146,7 +146,7 @@ public class RackCadPlacementTests
     public void TheMonitorOfAWindowIsTheOneWithMostOfItAndTheClosestWhenItIsInNone()
     {
         var monitors = RackCadPaletteLayout.Ordered(new[] { Main, Left, Portrait });
-        Assert.Equal(0, RackCadPaletteLayout.IndexOf(new ScreenRect(-1000, 100, 1200, 600), monitors)); // 616 in LEFT, 200 in MAIN
+        Assert.Equal(0, RackCadPaletteLayout.IndexOf(new ScreenRect(-1000, 100, 1200, 600), monitors)); // 1000 in LEFT, 200 in MAIN
         Assert.Equal(1, RackCadPaletteLayout.IndexOf(new ScreenRect(1700, 100, 300, 600), monitors));
         Assert.Equal(2, RackCadPaletteLayout.IndexOf(new ScreenRect(5000, 100, 600, 600), monitors));
         Assert.Equal(0, RackCadPaletteLayout.IndexOf(new ScreenRect(-9000, 100, 600, 600), monitors));
@@ -158,8 +158,7 @@ public class RackCadPlacementTests
     [Fact]
     public void WhenTwoMonitorsHoldTheSameOfAWindowItIsInTheMainOne()
     {
-        // The main one at 125 % and another at 100 % at its left: for AutoCAD the second reaches over the first (worked out, not measured).
-        var wide = Monitor("WIDE", -1920, 0, 2400, 1350);
+        var wide = Monitor("WIDE", -1920, 0, 2400, 1350); // it reaches over the main one, as two that show the same do
         var (palette, menu) = At(new ScreenRect(20, 100, 400, 600), Main, wide);
         Assert.Equal("Flotando en Monitor 2 (principal)", menu.Describe().Where);
         Does(menu, RackCadPlacementAction.Maximize);
@@ -192,7 +191,7 @@ public class RackCadPlacementTests
     {
         var (palette, menu) = At(new ScreenRect(1220, 332, 700, 700), Main, Left); // against the right and bottom edges
         Does(menu, RackCadPlacementAction.MoveToMonitor, "LEFT");
-        Assert.Equal(new ScreenRect(-1920 + 1536 - 700, 816 - 700, 700, 700), palette.Rect);
+        Assert.Equal(new ScreenRect(-700, 816 - 700, 700, 700), palette.Rect);
         Does(menu, RackCadPlacementAction.MoveToMonitor, "MAIN");
         Assert.Equal(new ScreenRect(1220, 332, 700, 700), palette.Rect);
 
@@ -770,7 +769,7 @@ public class RackCadPlacementTests
         Does(menu, RackCadPlacementAction.MoveToMonitor, "LEFT");
         Does(menu, RackCadPlacementAction.Maximize);
         Does(menu, RackCadPlacementAction.Reset);
-        Assert.Equal(new ScreenRect(-1920 + 468, 108, 600, 600), palette.Rect);
+        Assert.Equal(new ScreenRect(-1536 + 468, 108, 600, 600), palette.Rect);
         Assert.Equal(RackCadPlacementController.AlreadyNormalText, Entry(menu, RackCadPlacementAction.Restore).BlockedReason); // nothing older is kept
     }
 
@@ -908,31 +907,19 @@ public class RackCadPlacementTests
     // ------------------------------------------------------------------ the frame of the palette
 
     [Theory]
-    [InlineData(false, 306, 206)] // measured: title bar at the right, the content starts at the border
-    [InlineData(true, 325, 206)] // and at the left, after the title bar
-    public void TheWholePaletteIsMeasuredFromItsContentWithItsTitleBarAtEitherSide(bool titleAtLeft, int x, int y)
-        => Assert.Equal(Normal, RackCadPaletteLayout.Outer(new ScreenRect(x, y, 669, 688), 700, 700, titleAtLeft, 1));
+    [InlineData(700, 700, 669, 688, 1)] // measured: a border of 6 and a title bar of 19
+    [InlineData(875, 875, 836, 860, 1.25)]
+    [InlineData(1400, 1400, 1338, 1376, 2)]
+    public void AWindowALittleLargerThanTheContentIsThePalette(int width, int height, double contentWidth, double contentHeight, double scale)
+        => Assert.True(RackCadPaletteLayout.IsFrameOf(new ScreenRect(-1920, 0, width, height), contentWidth, contentHeight, scale));
 
     [Theory]
-    [InlineData(1.25)]
-    [InlineData(1.5)]
-    [InlineData(2)]
-    public void TheFrameOfAPaletteIsFollowedWithAnotherScaling(double scale)
-    {
-        int Px(double units) => (int)Math.Round(units * scale);
-        var content = new ScreenRect(300 + Px(6), 200 + Px(6), Px(669), Px(688));
-        var whole = RackCadPaletteLayout.Outer(content, Px(669) + Px(31), Px(688) + Px(12), false, scale);
-        Assert.NotNull(whole);
-        Assert.InRange(whole!.Value.Left, 299, 301);
-        Assert.InRange(whole.Value.Top, 199, 201);
-    }
-
-    [Theory]
-    [InlineData(22, 618)] // measured: rolled up by «Auto-hide», the size is the one of the strip and the content keeps its own
+    [InlineData(22, 618)] // measured: rolled up by «Auto-hide», the window is the strip and the content keeps its size
     [InlineData(0, 0)]
     [InlineData(900, 700)]
+    [InlineData(640, 900)]
     public void AReadingThatDoesNotMatchTheFrameOfAPaletteIsNotUsed(int width, int height)
-        => Assert.Null(RackCadPaletteLayout.Outer(new ScreenRect(3, 3, 609, 608), width, height, false, 1));
+        => Assert.False(RackCadPaletteLayout.IsFrameOf(new ScreenRect(3, 3, width, height), 609, 608, 1));
 
     // ------------------------------------------------------------------ H175: the window that is shown again
 
@@ -972,14 +959,13 @@ public class RackCadPlacementTests
     }
 
     [Fact]
-    public void AWindowOverTheHoleWindowsLeavesBetweenTwoMonitorsOfDifferentScalingStays()
+    public void AWindowSharedWithTheMonitorAtTheLeftStaysAndOneFarFromAllComesBack()
     {
-        // The real desk: the other monitor ends at -384 for AutoCAD, and on the table it touches the main one.
         foreach (var titleAtLeft in new[] { true, false })
         {
-            Assert.Null(Kept(new ScreenRect(-200, 100, 900, 800), titleAtLeft, Main, Left));
+            Assert.Null(Kept(new ScreenRect(-200, 100, 900, 700), titleAtLeft, Main, Left));
             Assert.Null(Kept(new ScreenRect(-900, 60, 1200, 700), titleAtLeft, Main, Left));
-            Assert.Null(Kept(new ScreenRect(-300, 50, 2100, 900), titleAtLeft, Main, Left)); // larger than the main one, and shared over the hole
+            Assert.Null(Kept(new ScreenRect(-300, 50, 2100, 700), titleAtLeft, Main, Left)); // larger than the main one, and shared
             Assert.Equal(new ScreenRect(80, 80, 900, 800), Kept(new ScreenRect(-9000, 100, 900, 800), titleAtLeft, Main, Left));
         }
     }
@@ -1015,7 +1001,7 @@ public class RackCadPlacementTests
     {
         foreach (var titleAtLeft in new[] { true, false })
         {
-            Assert.Equal(new ScreenRect(-1920, 100, 1536, 600), Kept(new ScreenRect(-3300, 100, 1600, 600), titleAtLeft, Main, Left)); // 220 seen
+            Assert.Equal(new ScreenRect(-1536, 100, 1536, 600), Kept(new ScreenRect(-2916, 100, 1600, 600), titleAtLeft, Main, Left)); // 220 seen
             Assert.Equal(new ScreenRect(80, 32, 900, 1000), Kept(new ScreenRect(-200, 900, 900, 1000), titleAtLeft, Main)); // it fits: to the main one
         }
     }

@@ -1,0 +1,201 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RackCad.Application.VentanaRackCad;
+using Xunit;
+
+namespace RackCad.Tests;
+
+/// <summary>
+/// I-80 (A-3): the palette on monitors of different scaling. The desks are invented, all but the first; the double of Windows does what the real one
+/// was measured to do with AutoCAD 2025 (evidence of I-80, §10): it gives each monitor to AutoCAD divided by its factor, with the same corner, and it
+/// stretches the palette by the monitor where AutoCAD is, until the palette covers a monitor of another scaling.
+/// </summary>
+public class RackCadPaletteUnitsTests
+{
+    private sealed class Desk : IRackCadPaletteSurface
+    {
+        private readonly double[] _factors;
+        private readonly int _autoCad;
+        private ScreenRect _rect = new(60, 60, 600, 600); // in the units of AutoCAD
+
+        public Desk(int autoCad, params (int Left, int Top, int Width, int Height, int Percent)[] monitors)
+        {
+            // AutoCAD knows the scaling of the main monitor, the one with its corner at 0,0.
+            var main = monitors.Single(m => m is { Left: 0, Top: 0 }).Percent;
+            _factors = monitors.Select(m => m.Percent / (double)main).ToArray();
+            _autoCad = autoCad;
+            Monitors = monitors.Select((m, i) => new RackCadMonitor(
+                "M" + i, new ScreenRect(m.Left, m.Top, m.Width, m.Height), new ScreenRect(m.Left, m.Top, m.Width, m.Height - 48 * m.Percent / 100), m is { Left: 0, Top: 0 },
+                new ScreenRect(m.Left, m.Top, (int)Math.Round(m.Width / _factors[i]), (int)Math.Round(m.Height / _factors[i])))).ToList();
+        }
+
+        public List<RackCadMonitor> Monitors { get; }
+
+        public int Writes { get; private set; }
+
+        public int Smallest { get; set; } = 1;
+
+        public void Write(ScreenRect rect)
+        {
+            Writes++;
+            _rect = rect with { Width = Math.Max(Smallest, rect.Width), Height = Math.Max(Smallest, rect.Height) };
+        }
+
+        public RackCadSeenWindow Read()
+        {
+            var by = _autoCad;
+            for (var i = 0; i < Monitors.Count; i++)
+            {
+                var m = Monitors[i].InAutoCad;
+                if (_rect.Left <= m.Left && _rect.Top <= m.Top && _rect.Right >= m.Right && _rect.Bottom >= m.Bottom) by = i;
+            }
+
+            var corner = Monitors[by].Bounds;
+            int Stretched(int value) => (int)Math.Round(value * _factors[by]);
+            return new RackCadSeenWindow(_rect, new ScreenRect(
+                corner.Left + Stretched(_rect.Left - corner.Left), corner.Top + Stretched(_rect.Top - corner.Top), Stretched(_rect.Width), Stretched(_rect.Height)));
+        }
+
+        public ScreenRect Place(ScreenRect target)
+        {
+            RackCadPaletteUnits.Place(target, Monitors, Read, Write);
+            return Read().OnScreen;
+        }
+
+        RackCadPaletteReading IRackCadPaletteSurface.Read() => new() { Rect = Read().OnScreen, Monitors = Monitors, Scale = Read().Factor };
+
+        void IRackCadPaletteSurface.Place(ScreenRect rect) => Place(rect);
+
+        void IRackCadPaletteSurface.Float() => throw new InvalidOperationException("it floats");
+
+        void IRackCadPaletteSurface.Dock(bool left) => throw new InvalidOperationException("it floats");
+    }
+
+    private static readonly (int, int, int, int, int) Laptop = (-1920, 0, 1920, 1080, 125), Big = (0, 0, 1920, 1080, 100);
+
+    /// <summary>The desk of the Owner: AutoCAD on one of the two, the main one at 100 % and the laptop at 125 %.</summary>
+    [Theory]
+    [InlineData(1, 1919)] // all the width but the unit that keeps Windows from stretching it; it was 1536 × 816
+    [InlineData(0, 1920)]
+    public void MaximizedOnTheLaptopItFillsItWhereverAutoCadIs(int autoCad, int width)
+    {
+        var desk = new Desk(autoCad, Laptop, Big);
+        Assert.Equal(new ScreenRect(-1920, 0, 1536, 864), desk.Monitors[0].InAutoCad); // what AutoCAD reads
+        Assert.Equal(new ScreenRect(-width, 0, width, 1020), desk.Place(desk.Monitors[0].WorkArea));
+        Assert.Equal(1, desk.Writes);
+    }
+
+    public static IEnumerable<object[]> Desks()
+    {
+        var desks = new[]
+        {
+            new[] { Laptop, Big },
+            new[] { (1920, 0, 1920, 1080, 150), Big }, // the laptop at the right
+            new[] { (0, 1080, 1920, 1200, 125), Big }, // and below
+            new[] { (0, 0, 1920, 1080, 125), (1920, 0, 1920, 1080, 100) }, // the laptop is the main one
+            new[] { (0, 0, 2560, 1600, 150), (-1920, -200, 1920, 1080, 100), (2560, 0, 1920, 1080, 100) }, // and between the other two
+            new[] { (0, 0, 1920, 1080, 100), (1920, 0, 1920, 1080, 100), (-1920, 0, 1920, 1080, 125) }, // two monitors and the laptop
+            OneOfEachScaling,
+            new[] { (0, 0, 1920, 1080, 100), (1920, 0, 2560, 1440, 100) }, // the same scaling
+        };
+        for (var d = 0; d < desks.Length; d++)
+            for (var autoCad = 0; autoCad < desks[d].Length; autoCad++)
+                if (desks[d] != OneOfEachScaling || autoCad != 1) // that one has its own test
+                    yield return new object[] { d, autoCad, desks[d] };
+    }
+
+    private static readonly (int, int, int, int, int)[] OneOfEachScaling = { (0, 0, 3840, 2160, 150), (3840, 300, 1920, 1080, 100), (-1080, 0, 1080, 1920, 125) };
+
+    [Theory]
+    [MemberData(nameof(Desks))]
+    public void WhateverTheMonitorsAndWhereverAutoCadIsThePaletteEndsWhereItIsAsked(int number, int autoCad, (int, int, int, int, int)[] monitors)
+    {
+        var desk = new Desk(autoCad, monitors);
+        var wrong = new List<string>();
+        foreach (var from in desk.Monitors)
+        foreach (var to in desk.Monitors)
+        {
+            var area = to.WorkArea;
+            foreach (var target in new[]
+                     {
+                         area, RackCadPaletteLayout.Arrange(RackCadPaletteArrangement.LeftHalf, to), RackCadPaletteLayout.Arrange(RackCadPaletteArrangement.RightHalf, to),
+                         RackCadPaletteLayout.Center(700, 640, to), new ScreenRect(area.Left - 300, area.Top + 100, 700, 640), new ScreenRect(area.Right - 400, area.Bottom - 350, 401, 351),
+                     })
+            {
+                desk.Place(from.WorkArea);
+                var before = desk.Writes;
+                var there = desk.Place(target);
+                if (!RackCadPaletteLayout.Same(there, target) || desk.Writes > before + 2) wrong.Add($"desk {number}, AutoCAD in {autoCad}: {from.Id} to {target} ended in {there}, {desk.Writes - before} times");
+            }
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    [Theory]
+    [MemberData(nameof(Desks))]
+    public void TheMenuFillsEveryMonitorAndGivesTheSizeOfTheUserBack(int number, int autoCad, (int, int, int, int, int)[] monitors)
+    {
+        var desk = new Desk(autoCad, monitors);
+        var menu = new RackCadPlacementController(desk);
+        foreach (var monitor in desk.Monitors)
+        {
+            var normal = desk.Place(RackCadPaletteLayout.Center(700, 640, monitor));
+            foreach (var (action, arrangement) in new[]
+                     {
+                         (RackCadPlacementAction.Maximize, RackCadPaletteArrangement.Maximized), (RackCadPlacementAction.LeftHalf, RackCadPaletteArrangement.LeftHalf),
+                         (RackCadPlacementAction.RightHalf, RackCadPaletteArrangement.RightHalf),
+                     })
+            {
+                var what = $"desk {number}, AutoCAD in {autoCad}, {action} in {monitor.Id}: ";
+                var done = menu.Run(action);
+                var there = desk.Read().OnScreen;
+                Assert.True(done.Done && RackCadPaletteLayout.Same(there, RackCadPaletteLayout.Arrange(arrangement, monitor)), what + there + done.Message);
+                Assert.Null(RackCadPalettePlacement.KeepOnScreen(there, false, desk.Read().Factor, desk.Monitors)); // asking for RACKCAD again leaves it there
+                Assert.True(menu.Run(RackCadPlacementAction.Restore).Done, what + "it does not come back");
+                Assert.True(RackCadPaletteLayout.Same(desk.Read().OnScreen, normal), what + "it comes back to " + desk.Read().OnScreen);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Three scalings at once, and AutoCAD on the monitor with the least: for AutoCAD the window that fills the largest one is over the other two as
+    /// well, and Windows stretches it by them. It is not got, so it is said, and the window is never lost.
+    /// </summary>
+    [Fact]
+    public void WhatWindowsDoesNotLetBeIsSaidAndTheWindowIsNotLost()
+    {
+        var desk = new Desk(1, OneOfEachScaling);
+        var menu = new RackCadPlacementController(desk);
+        desk.Place(RackCadPaletteLayout.Center(700, 640, desk.Monitors[0]));
+        var before = desk.Writes;
+        var result = menu.Run(RackCadPlacementAction.Maximize);
+        Assert.Equal((false, RackCadPlacementController.ElsewhereText), (result.Done, result.Message));
+        Assert.InRange(desk.Writes - before, 1, 6); // it does not insist
+        Assert.Null(RackCadPalettePlacement.KeepOnScreen(desk.Read().OnScreen, false, desk.Read().Factor, desk.Monitors));
+        Assert.True(menu.Run(RackCadPlacementAction.Restore).Done);
+    }
+
+    [Fact]
+    public void WithOneScalingTheUnitsAreTheSameAndItIsAskedOnce()
+    {
+        var desk = new Desk(0, Big, (1920, 0, 1920, 1080, 100));
+        ScreenRect? asked = null;
+        RackCadPaletteUnits.Place(desk.Monitors[1].WorkArea, desk.Monitors, desk.Read, rect => desk.Write((asked = rect).Value));
+        Assert.Equal(desk.Monitors[1].WorkArea, asked);
+        Assert.Equal(1, desk.Writes);
+    }
+
+    [Fact]
+    public void WhatAutoCadDoesNotDoIsNotAskedAgain()
+    {
+        var desk = new Desk(1, Laptop, Big) { Smallest = 325 };
+        Assert.Equal((325, 325), (desk.Place(new ScreenRect(-1500, 200, 300, 320)).Width, desk.Read().OnScreen.Height));
+        Assert.Equal(1, desk.Writes);
+    }
+
+    [Fact]
+    public void AWindowWithNoSizeYetHasTheUnitsOfAutoCad() => Assert.Equal(1, new RackCadSeenWindow(default, default).Factor);
+}
