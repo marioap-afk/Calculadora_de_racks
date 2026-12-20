@@ -173,7 +173,7 @@ namespace RackCad.UI
         /// <summary>What the last «Aplicar» did when it wrote nothing.</summary>
         public EditorStatusMessage Status { get => _status; private set => SetProperty(ref _status, value); }
 
-        public bool HasErrorRows => _plan != null && _plan.Rows.Any(row => row.State == RackRenameRowState.Error);
+        public bool HasErrorRows => _plan != null && _plan.RackIdsWithErrors.Count > 0;
 
         // ---------------------------------------------------------------- gestures
 
@@ -211,7 +211,7 @@ namespace RackCad.UI
         /// <summary>«Quitar los que tienen error»: the only way they leave the batch, besides by hand.</summary>
         public void RemoveWithErrors()
         {
-            if (_plan != null) Include(_plan.Rows.Where(row => row.State == RackRenameRowState.Error).Select(row => row.RackId).ToList(), isIncluded: false);
+            if (_plan != null) Include(_plan.RackIdsWithErrors, isIncluded: false);
         }
 
         /// <summary>Moves those racks one place up (-1) or down (1), together; the order is then the one of the table.</summary>

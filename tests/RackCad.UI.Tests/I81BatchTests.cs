@@ -96,6 +96,26 @@ namespace RackCad.UI.Tests
             Assert.StartsWith("Quitado. ", rig.Batch.Items[1].StateText); // and it still says why it could not
         }
 
+        /// <summary>A wrong start is not an error of the racks: taking them out would empty the batch and mend nothing.</summary>
+        [Fact]
+        public void AnOptionThatIsWrongDoesNotTakeTheRacksOut()
+        {
+            var rig = I81BatchRig.Of(1, 1, 1);
+            rig.Batch.Start = string.Empty;
+            Assert.False(rig.Batch.HasErrorRows);
+            rig.Batch.RemoveWithErrors();
+            rig.Batch.Start = "1";
+            Assert.Equal(new[] { "1", "2", "3" }, rig.NewNames);
+
+            rig.Lock("B");
+            rig.Select("A", "B", "C");
+            rig.Batch.Start = string.Empty;
+            Assert.True(rig.Batch.HasErrorRows);
+            rig.Batch.RemoveWithErrors();
+            rig.Batch.Start = "1";
+            Assert.Equal(new[] { "1", "—", "2" }, rig.NewNames);
+        }
+
         [Fact]
         public void ARackWithWorkTheWindowHasNotWrittenIsNotRenamed()
         {

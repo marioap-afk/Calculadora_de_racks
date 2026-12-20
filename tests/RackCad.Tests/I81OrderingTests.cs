@@ -74,6 +74,8 @@ namespace RackCad.Tests
             Assert.InRange(In("top", 0, 50).X, 0.00999999, 0.0099999999);
             Assert.Equal("top bottom", Order(RackRenameOrder.LeftToRight, In("bottom", 0, 0), In("top", 0, 50)));
             Assert.Equal("bottom top", Order(RackRenameOrder.LeftToRight, In("bottom", 0, 0), In("top", 0, 50.001)));
+            foreach (var far in new[] { 200000.0, 1e6, 1e9 }) // and a third one, however far, changes nothing between those two
+                Assert.Equal("top bottom far", Order(RackRenameOrder.LeftToRight, In("bottom", 0, 0), In("top", 0, 50), In("far", far, 0)));
         }
 
         [Fact]

@@ -86,10 +86,6 @@ namespace RackCad.Application.Renaming
             double Along(RackRenamePick pick) => sign * (horizontal ? pick.X : pick.Y);
             double Across(RackRenamePick pick) => horizontal ? -pick.Y : pick.X; // ties read naturally: downwards, or to the right
 
-            // A centre that was moved or turned is off by some of the last bits of its coordinates, so a jump of just the tolerance may come back a little short.
-            var largest = picks.Count == 0 ? 0.0 : picks.Max(pick => Math.Max(Math.Abs(pick.X), Math.Abs(pick.Y)));
-            var jump = Tolerance - 8 * (Math.BitIncrement(largest) - largest);
-
             var racks = ByRack(picks);
             var places = racks
                 .Select(rack =>
@@ -101,7 +97,7 @@ namespace RackCad.Application.Renaming
 
             // What is still level goes by the moment it was picked and, inside one window, by its age: never by the order AutoCAD lists it.
             IEnumerable<RackRenamePick> Level(IReadOnlyList<RackRenamePick> some)
-                => Grouped(some, Along, jump).SelectMany(row => Grouped(row, Across, jump).SelectMany(same => same.OrderBy(pick => pick.Turn).ThenBy(pick => pick.Created)));
+                => Grouped(some, Along).SelectMany(row => Grouped(row, Across).SelectMany(same => same.OrderBy(pick => pick.Turn).ThenBy(pick => pick.Created)));
 
             return new RackRenameOrdered(Level(places).Select(pick => pick.RackId).ToList(), common == null && racks.Count > 1
                 ? "Los racks elegidos no comparten una misma clase de vista: cada uno se ordena por la suya (planta, frontal o lateral)."
@@ -109,12 +105,12 @@ namespace RackCad.Application.Renaming
         }
 
         /// <summary>Ordered by that value and split where it jumps that much, so rows do not depend on which rack is looked at first.</summary>
-        private static IEnumerable<IReadOnlyList<RackRenamePick>> Grouped(IReadOnlyList<RackRenamePick> picks, Func<RackRenamePick, double> value, double jump)
+        private static IEnumerable<IReadOnlyList<RackRenamePick>> Grouped(IReadOnlyList<RackRenamePick> picks, Func<RackRenamePick, double> value)
         {
             var group = new List<RackRenamePick>();
             foreach (var pick in picks.OrderBy(value))
             {
-                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= jump)
+                if (group.Count > 0 && value(pick) - value(group[group.Count - 1]) >= Tolerance - NoiseOf(pick, group[group.Count - 1]))
                 {
                     yield return group;
                     group = new List<RackRenamePick>();
@@ -124,6 +120,14 @@ namespace RackCad.Application.Renaming
             }
 
             if (group.Count > 0) yield return group;
+        }
+
+        // A centre that was moved or turned is off by some of the last bits of its coordinates, so a jump of just the tolerance may come back a little
+        // short. It is what those two may have lost: the rest of the selection says nothing about them.
+        private static double NoiseOf(RackRenamePick one, RackRenamePick other)
+        {
+            var largest = new[] { one.X, one.Y, other.X, other.Y }.Max(Math.Abs);
+            return Math.Min(8 * (Math.BitIncrement(largest) - largest), Tolerance / 2);
         }
 
         private static List<RackRenamePick> FirstTurns(IReadOnlyList<RackRenamePick> picks)
