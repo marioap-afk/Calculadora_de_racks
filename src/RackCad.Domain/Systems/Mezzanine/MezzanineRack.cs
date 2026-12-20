@@ -45,6 +45,11 @@ namespace RackCad.Domain.Systems.Mezzanine
         Chipboard = 0,
         Sheet = 1,
         Grating = 2,
+        Mdf = 3,
+        Resindek = 4,
+
+        /// <summary>Losacero: the steel deck with its concrete.</summary>
+        SteelDeck = 5,
     }
 
     /// <summary>Whether a front has floor inside the rack at the height of a floor.</summary>

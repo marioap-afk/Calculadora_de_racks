@@ -96,7 +96,7 @@ namespace RackCad.UI.VentanaRackCad
         private MezzanineGrid Grid => Assembly.Grid;
 
         /// <summary>The mezzanine can be drawn: it has no errors and every box of the tab was read.</summary>
-        public bool IsValid => _errors.Count == 0 && AllCells.OfType<MezzanineBox>().All(box => box.Unread == null);
+        public bool IsValid => _errors.Count == 0 && AllCells.OfType<MezzanineBox>().All(box => box.Unread == null || box.IsOfView);
 
         /// <summary>The name of the mezzanine; in blank, RackCad gives it the next one of the drawing.</summary>
         public string NameText

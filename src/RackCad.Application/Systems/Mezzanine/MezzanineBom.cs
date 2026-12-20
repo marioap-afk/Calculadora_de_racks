@@ -190,12 +190,10 @@ namespace RackCad.Application.Systems.Mezzanine
             var rack = assembly.Rack;
             for (var floor = 0; floor < rack.FloorCount; floor++)
             {
-                var area = 0.0;
                 for (var line = 0; line < rack.Lines.Count; line++)
                     for (var cell = 0; cell < rack.CellCount; cell++)
                     {
                         if (!MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor)) continue;
-                        area += PitchOf(assembly, cell) * rack.Lines[line].Depth;
                         if (MezzanineRules.JoistsIn(rack.InsideJoists, PitchOf(assembly, cell)) is > 0 and var inside) yield return Joist(rack.Lines[line].Depth, inside);
                     }
 
@@ -204,9 +202,7 @@ namespace RackCad.Application.Systems.Mezzanine
                     var one = rack.Aisles[aisle];
                     for (var cell = 0; cell < rack.CellCount; cell++)
                     {
-                        if (!MezzanineRules.HasFloor(rack, aisle, cell, floor) && !MezzanineRules.HasFloorOver(rack, aisle, cell, floor)) continue;
-                        area += PitchOf(assembly, cell) * one.Width;
-                        if (one.Use == MezzanineAisleUse.Separator) continue; // it rests on the racks at its sides
+                        if (!MezzanineRules.HasFloor(rack, aisle, cell, floor)) continue; // the one over the separators rests on the racks at its sides
                         if (one.Support == MezzanineAisleSupport.Joists && MezzanineRules.JoistsIn(one.Joists, PitchOf(assembly, cell)) is > 0 and var joists) yield return Joist(one.Width, joists);
                     }
 
@@ -215,7 +211,8 @@ namespace RackCad.Application.Systems.Mezzanine
                         yield return Piece(Floor, AisleBeamId, "Viga IPR 6×4 de poste a poste", beams.Key, beams.Count());
                 }
 
-                var meters = (int)Math.Round(area * SquareInchInMeters, MidpointRounding.AwayFromZero);
+                var (racks, aisles) = MezzanineAreas.Of(assembly, floor);
+                var meters = (int)Math.Round(racks + aisles, MidpointRounding.AwayFromZero);
                 if (meters > 0)
                     yield return Piece(Floor, "CUBIERTA_PISO_" + (floor + 1), "Cubierta del Piso " + (floor + 1) + ", " + MezzanineCatalog.LabelOf(rack.Floors[floor].Deck) + " (m²)", 0.0, meters);
             }

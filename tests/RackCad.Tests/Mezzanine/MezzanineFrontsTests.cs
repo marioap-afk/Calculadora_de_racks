@@ -104,6 +104,40 @@ namespace RackCad.Tests
             Assert.Equal("b-----------b", Rises(gate with { Accesses = new[] { gate.Accesses[0] with { Side = MezzanineSide.Bottom } } }, 0, Up));
         }
 
+        // What was said of a front is kept while there is no place for it, and says nothing: neither the posts nor the notices look at it.
+        [Fact]
+        public void WhatCannotBeChosenHasNoForce()
+        {
+            var fronts = Enumerable.Range(2, 10).ToArray();
+            var plain = MezzanineEditing.WithType(Bare(), "m2", type => type with { Sections = type.Sections.Select((section, at) => at < 3 ? section : new[] { new MezzanineLevel(40, MezzanineBeam.Step, 4, MezzanineSurface.Grating) }).ToArray() });
+            var walled = With(Bare(), 5, Down, 2, MezzanineEnd.Wall, fronts);
+            var rack = walled with { Types = plain.Types };
+            var shown = fronts.Where(cell => MezzanineRails.TakesRails(rack, 5, cell, 2, Down)).ToArray();
+            Assert.InRange(shown.Length, 1, 9);
+            Assert.Equal(10, rack.Openings.Count);
+
+            // With the railing again in the ones that can be chosen, it is as if nobody had said anything.
+            var again = With(rack, 5, Down, 2, MezzanineEnd.Railing, shown);
+            Assert.Equal(10 - shown.Length, again.Openings.Count);
+            Assert.Equal(Rises(plain, 5, Down), Rises(again, 5, Down));
+            Assert.NotEqual(Rises(plain, 5, Down), Rises(rack, 5, Down));
+
+            string[] Notices(int cell) => MezzanineRules.NoticesOf(rack with { Accesses = new[] { new MezzanineAccess("e1", MezzanineAccessKind.PalletGate, "Puerta 1", MezzanineSide.Bottom, cell, 0, 3, 60) } }).Where(text => text.Contains("Pared")).ToArray();
+            Assert.Single(Notices(shown[0]));
+            Assert.Empty(Notices(fronts.Except(shown).First()));
+        }
+
+        [Fact]
+        public void TheLinesHaveRailingWhereItIsAsked()
+        {
+            static string Has(MezzanineRailing railing) => string.Concat(Enumerable.Range(Ground, 4).Select(floor => MezzanineRails.LinesHaveRailing(Example() with { Railing = railing }, floor) ? 'b' : '-'));
+            var rails = Example().Railing;
+            Assert.Equal(("bbbb", "b---"), (Has(rails), Has(rails with { LongFaces = false }))); // over the ground they brace
+            Assert.Equal("bb-b", Has(MezzanineEditing.WithRailLevel(Example(), 1, level => level with { BeamsBy = MezzanineRailBeams.None }).Railing));
+            var posts = rails with { Kind = MezzanineRailingKind.Posts };
+            Assert.Equal(("---b", "----", "----"), (Has(posts), Has(posts with { LongFaces = false }), Has(posts with { Rise = 0 })));
+        }
+
         [Fact]
         public void ACutThroughAnEntranceIsNotEqualToTheOthers()
         {
@@ -130,6 +164,10 @@ namespace RackCad.Tests
             Assert.Equal(new[] { ("Puerta", Middle(2, 2), 24.0), ("Pared", Middle(5, 6), 24), ("Pared", Middle(8, 8), 24), ("Elevador", Middle(9, 9), 30), ("Elevador", Middle(10, 10), 30) }, Names(rack, 1).ToArray());
             Assert.All(Drawn(rack, 1), shape => Assert.True(shape.IsArea));
 
+            // With floor at the other side too there is no railing to replace: it is not drawn there, and it is again when that floor goes.
+            var closed = MezzanineEditing.WithAisleFloor(rack, new[] { (0, 2) }, 0, true);
+            Assert.Equal((4, 5), (Drawn(closed, 1).Count, Drawn(MezzanineEditing.WithAisleFloor(closed, new[] { (0, 2) }, 0, false), 1).Count));
+
             // The way through, two arrows that come in.
             Assert.Equal(("Entrada", Middle(3, 3), 24.0), Assert.Single(Names(rack, 0)));
             var arrows = Drawn(rack, 0);
@@ -139,7 +177,8 @@ namespace RackCad.Tests
             Assert.Empty(Names(rack, 3));
 
             // It is in the box of its view, and the BOM is the one of the same mezzanine with nothing there.
-            foreach (var plan in new[] { 0, 1 }) Assert.True(Plan(rack, plan).MaxY > Names(rack, plan).Max(name => name.Y) + 3);
+            foreach (var plan in new[] { 0, 1 })
+                Assert.True(Plan(rack, plan).Plan.Flatten().Instances.Single(piece => piece.Text?.StartsWith("Mezzanine: ") == true).Insertion.Y >= Names(rack, plan).Max(name => name.Y) + 3 + 18); // the title, over it
             static string Bom(MezzanineRack one) => string.Join("\n", MezzanineBom.Build(one, MezzanineTestKit.Catalog).Components.Select(it => it.Description + "~" + it.Length + "~" + it.Quantity));
             Assert.Equal(Bom(rack with { Openings = rack.Openings.Select(one => one with { End = MezzanineEnd.Other }).ToArray() }), Bom(rack));
         }
@@ -171,11 +210,49 @@ namespace RackCad.Tests
             line = new MezzanineAssembly(narrow, MezzanineTestKit.Catalog).LineYs[2];
             Assert.Equal(At(-line, -line + 20), Span(With(narrow, 2, Up, Ground, MezzanineEnd.Elevator, 4), 0));
 
+            // Where the next line has no front there, it is not what limits it: under C, D starts at the second cell.
+            var beside = MezzanineEditing.WithAisle(Bare(), 4, aisle => aisle with { Width = 20 });
+            var under = new MezzanineAssembly(beside, MezzanineTestKit.Catalog) is var two ? -(two.LineYs[3] + two.DepthOf(3)) : 0;
+            Assert.Equal(At(under, under - 36), Span(With(beside, 3, Down, 2, MezzanineEnd.Elevator, 0), 3));
+
             // At the hole of an aisle, in the aisle; at a front with nothing inside, in the rack, between its posts.
             var hole = MezzanineEditing.WithAisleFloor(Bare(), new[] { (2, 4) }, 0, false);
             Assert.Equal(At(-assembly.LineYs[2], -assembly.LineYs[2] + 36), Span(With(hole, 2, Up, 0, MezzanineEnd.Elevator, 4), 1));
             var column = MezzanineEditing.WithType(Bare(), "co", type => type with { Inside = new[] { MezzanineInside.No, MezzanineInside.No, MezzanineInside.No } });
             Assert.Equal(At(-assembly.LineYs[5] - 3, -assembly.LineYs[5] - 3 - (32.68 - 6)), Span(With(column, 5, Up, 0, MezzanineEnd.Elevator, 5), 1));
+        }
+
+        // Two faces that look at each other across a hole: an elevator that both say is one; two other things share the room.
+        [Fact]
+        public void WhatTwoFacesSayOfTheSameHoleFitsInIt()
+        {
+            static (double, double)[] Spans(MezzanineRack rack) => Drawn(rack, 1).Where(shape => shape.IsArea).Select(shape => (Math.Round(Math.Max(shape.Y1, shape.Y2), 2), Math.Round(Math.Min(shape.Y1, shape.Y2), 2))).OrderByDescending(span => span.Item1).ToArray();
+            static (double, double) At(double from, double to) => (Math.Round(from, 2), Math.Round(to, 2));
+            var hole = MezzanineEditing.WithAisleFloor(Bare(), new[] { (4, 4) }, 0, false);
+            var assembly = new MezzanineAssembly(hole, MezzanineTestKit.Catalog);
+            var (top, bottom) = (-(assembly.LineYs[3] + assembly.DepthOf(3)), -assembly.LineYs[4]);
+            Assert.Equal((true, true), (MezzanineRails.TakesRails(hole, 3, 4, 0, Down), MezzanineRails.TakesRails(hole, 4, 4, 0, Up)));
+
+            Assert.Equal(new[] { At(top, top - 36) }, Spans(With(With(hole, 3, Down, 0, MezzanineEnd.Elevator, 4), 4, Up, 0, MezzanineEnd.Elevator, 4)));
+            Assert.Equal("Elevador", Assert.Single(Names(With(With(hole, 3, Down, 0, MezzanineEnd.Elevator, 4), 4, Up, 0, MezzanineEnd.Elevator, 4), 1)).Text);
+            Assert.Equal(new[] { At(bottom + 36, bottom) }, Spans(With(hole, 4, Up, 0, MezzanineEnd.Elevator, 4))); // one side alone says it
+            var half = (top - bottom) / 2 - 1;
+            Assert.Equal(new[] { At(top, top - half), At(bottom + half, bottom) }, Spans(With(With(hole, 3, Down, 0, MezzanineEnd.Elevator, 4), 4, Up, 0, MezzanineEnd.Mezzanine, 4)));
+            Assert.Equal(new[] { At(top, top - half), At(bottom + 3, bottom) }, Spans(With(With(hole, 3, Down, 0, MezzanineEnd.Elevator, 4), 4, Up, 0, MezzanineEnd.Door, 4)));
+            Assert.Equal(2, Spans(With(With(hole, 3, Down, 0, MezzanineEnd.Wall, 4), 4, Up, 0, MezzanineEnd.Wall, 4)).Length); // two walls are two
+
+            // With no front between them, the two faces are the ones of the lines that have one.
+            var wide = MezzanineEditing.WithFronts(MezzanineEditing.WithAisleFloor(hole, new[] { (5, 4) }, 0, false), new[] { (4, 4) }, null);
+            Assert.Single(Spans(With(With(wide, 3, Down, 0, MezzanineEnd.Mezzanine, 4), 5, Up, 0, MezzanineEnd.Mezzanine, 4)));
+
+            // Over the ground each line of posts has its own at its side: they do not look at each other.
+            var posts = MezzanineEditing.WithKind(MezzanineEditing.WithKind(Bare(), 2, MezzanineLineKind.Posts), 3, MezzanineLineKind.Posts);
+            Assert.Equal(2, Drawn(With(With(posts, 2, Up, Ground, MezzanineEnd.Elevator, 4), 3, Up, Ground, MezzanineEnd.Elevator, 4), 0).Count);
+
+            // Inside a rack, its two faces.
+            var column = MezzanineEditing.WithFronts(MezzanineEditing.WithType(Bare(), "co", type => type with { Inside = new[] { MezzanineInside.No, MezzanineInside.No, MezzanineInside.No } }), new[] { (4, 5) }, "co");
+            var inside = With(With(column, 4, Up, 0, MezzanineEnd.Elevator, 5), 4, Down, 0, MezzanineEnd.Elevator, 5);
+            Assert.Equal(new[] { At(-assembly.LineYs[4] - 3, -assembly.LineYs[4] - 3 - (32.68 - 6)) }, Spans(inside));
         }
 
         // As at the ends of the aisles: the stair or the gate is what is drawn, and it is said.

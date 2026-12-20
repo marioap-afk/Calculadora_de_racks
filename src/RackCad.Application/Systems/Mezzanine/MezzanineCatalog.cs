@@ -29,7 +29,8 @@ namespace RackCad.Application.Systems.Mezzanine
         public static IReadOnlyList<MezzanineSurface> Surfaces { get; } =
             new[] { MezzanineSurface.Grating, MezzanineSurface.Sheet, MezzanineSurface.Mdf, MezzanineSurface.None };
 
-        public static IReadOnlyList<MezzanineDeck> Decks { get; } = new[] { MezzanineDeck.Chipboard, MezzanineDeck.Sheet, MezzanineDeck.Grating };
+        public static IReadOnlyList<MezzanineDeck> Decks { get; } =
+            new[] { MezzanineDeck.Chipboard, MezzanineDeck.Mdf, MezzanineDeck.Resindek, MezzanineDeck.Grating, MezzanineDeck.SteelDeck, MezzanineDeck.Sheet };
 
         /// <summary>The id of the larguero; null for «Ninguno».</summary>
         public static string IdOf(MezzanineBeam beam) => beam switch
@@ -104,6 +105,9 @@ namespace RackCad.Application.Systems.Mezzanine
         {
             MezzanineDeck.Chipboard => "Aglomerado 38 mm",
             MezzanineDeck.Sheet => "Lámina antiderrapante",
+            MezzanineDeck.Mdf => "MDF",
+            MezzanineDeck.Resindek => "Resindek",
+            MezzanineDeck.SteelDeck => "Losacero",
             _ => "Rejilla",
         };
 

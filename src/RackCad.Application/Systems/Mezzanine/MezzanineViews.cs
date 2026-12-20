@@ -332,7 +332,8 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var cell = 0; cell < rack.CellCount; cell++) sheet.Measure(PlanView, assembly.PostXs[cell], -width, assembly.PostXs[cell + 1], -width, minY + width - 24);
             sheet.Measure(PlanView, left, -width, right, -width, minY + width - 48);
             sheet.Measure(PlanView, left, 0, left, -width, minX - left - 24);
-            sheet.Text(NameOf(rack) + ": " + Lower(CaptionOf(rack, key)), PlanView, (left + right) / 2, maxY + 18, TitleHeight);
+            sheet.Text(NameOf(rack) + ": " + Lower(CaptionOf(rack, key)) + (floor >= 0 && MezzanineAreas.Of(assembly, floor) is var (racks, aisles) ? " · " + MezzanineAreas.Text(racks + aisles) : string.Empty),
+                PlanView, (left + right) / 2, maxY + 18, TitleHeight);
             return sheet.View(rack, key, minX - 48, minY - 72, maxX + 48, maxY + 36);
         }
 
@@ -462,6 +463,9 @@ namespace RackCad.Application.Systems.Mezzanine
                     sheet.Area(MezzanineShapeKind.Floor, assembly.PostXs[first], bottom, assembly.PostXs[last + 1], top);
                     for (var cell = first; cell <= last; cell++) Joists(sheet, assembly, cell, rack.InsideJoists, top, bottom);
                 }
+
+                foreach (var (first, last) in MezzanineRules.RunsOf(cells.Where(cell => MezzanineRules.HasFloorAcross(rack, line, cell, floor))))
+                    sheet.Area(MezzanineShapeKind.Floor, assembly.PostXs[first], bottom, assembly.PostXs[last + 1], top);
             }
 
             for (var aisle = 0; aisle <= rack.Lines.Count; aisle++)
@@ -560,24 +564,52 @@ namespace RackCad.Application.Systems.Mezzanine
                     var runs = new List<(int First, int Last, MezzanineEnd End, bool IsOver)>();
                     for (var cell = 0; cell < rack.CellCount; cell++)
                     {
-                        var end = MezzanineRails.FrontAt(rack, line, cell, floor, face);
-                        if (end is MezzanineEnd.Railing or MezzanineEnd.Other || !MezzanineRails.TakesRails(rack, line, cell, floor, face) || MezzanineRails.IsReached(rack, line, cell, floor, face)) continue;
+                        if (!(OpeningAt(rack, line, cell, floor, face) is MezzanineEnd end)) continue;
                         var isOver = MezzanineRails.IsOver(rack, line, cell, floor, face);
+                        if (isOver && IsSameAcross(end, FacingAt(rack, line, cell, floor, face))) continue; // drawn from the other side
                         if (end is MezzanineEnd.Wall or MezzanineEnd.Mezzanine && runs.Count > 0 && runs[runs.Count - 1] is var run && (run.Last, run.End, run.IsOver) == (cell - 1, end, isOver)) runs[runs.Count - 1] = run with { Last = cell };
                         else runs.Add((cell, cell, end, isOver));
                     }
 
-                    foreach (var (first, last, end, isOver) in runs) AddPlanOpening(sheet, assembly, line, face, first, last, end, isOver);
+                    foreach (var (first, last, end, isOver) in runs)
+                        AddPlanOpening(sheet, assembly, line, face, first, last, end, isOver, Enumerable.Range(first, last - first + 1).Any(cell => FacingAt(rack, line, cell, floor, face) is MezzanineEnd facing && !IsSameAcross(end, facing)));
                 }
         }
 
-        private static void AddPlanOpening(Sheet sheet, MezzanineAssembly assembly, int line, MezzanineFace face, int first, int last, MezzanineEnd end, bool isOver)
+        // What is drawn at a face in place of the railing; null for nothing: a stair or a gate that arrives there is drawn in its place.
+        private static MezzanineEnd? OpeningAt(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face) =>
+            MezzanineRails.FrontAt(rack, line, cell, floor, face) is var end && end != MezzanineEnd.Railing && end != MezzanineEnd.Other
+            && MezzanineRails.TakesRails(rack, line, cell, floor, face) && !MezzanineRails.IsReached(rack, line, cell, floor, face) ? end : null;
+
+        // What is drawn at the face that looks at another one across the same hole, which may be inside the rack; null for nothing.
+        private static MezzanineEnd? FacingAt(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face)
+        {
+            var isOver = MezzanineRails.IsOver(rack, line, cell, floor, face);
+            if (IsInside(rack, line, face, isOver)) return OpeningAt(rack, line, cell, floor, face == MezzanineFace.Up ? MezzanineFace.Down : MezzanineFace.Up);
+            for (var next = isOver ? line - 1 : line + 1; next >= 0 && next < rack.Lines.Count; next += isOver ? -1 : 1)
+            {
+                if (!MezzanineRules.Has(rack, next, cell)) continue;
+                var facing = isOver && rack.Lines[next].Kind == MezzanineLineKind.Rack ? MezzanineFace.Down : MezzanineFace.Up;
+                return MezzanineRails.IsOver(rack, next, cell, floor, facing) != isOver ? OpeningAt(rack, next, cell, floor, facing) : null;
+            }
+
+            return null;
+        }
+
+        // An elevator, or another mezzanine, that both sides of a hole say is there is one only.
+        private static bool IsSameAcross(MezzanineEnd end, MezzanineEnd? facing) => end is MezzanineEnd.Elevator or MezzanineEnd.Mezzanine && end == facing;
+
+        // Whether what there is at a face is inside its rack, where there is no floor.
+        private static bool IsInside(MezzanineRack rack, int line, MezzanineFace face, bool isOver) => rack.Lines[line].Kind == MezzanineLineKind.Rack && isOver != (face == MezzanineFace.Up);
+
+        private static void AddPlanOpening(Sheet sheet, MezzanineAssembly assembly, int line, MezzanineFace face, int first, int last, MezzanineEnd end, bool isOver, bool isShared)
         {
             var rack = assembly.Rack;
             var (x1, x2) = (assembly.PostXs[first] + rack.PostPeralte / 2, assembly.PostXs[last + 1] - rack.PostPeralte / 2);
-            var isInside = rack.Lines[line].Kind == MezzanineLineKind.Rack && isOver != (face == MezzanineFace.Up);
+            var isInside = IsInside(rack, line, face, isOver);
             var y = isInside ? isOver ? -BackOf(assembly, line) + MezzanineRules.PostDepth : -assembly.LineYs[line] - MezzanineRules.PostDepth : isOver ? -assembly.LineYs[line] : -BackOf(assembly, line);
-            var depth = Math.Min(isInside ? assembly.DepthOf(line) - 2 * MezzanineRules.PostDepth : FreeFrom(assembly, line, first, last, isOver), end == MezzanineEnd.Wall ? WallDepth : end == MezzanineEnd.Door ? DoorDepth : end == MezzanineEnd.Entrance ? ArrowLength : BoxDepth);
+            var free = isInside ? assembly.DepthOf(line) - 2 * MezzanineRules.PostDepth : FreeFrom(assembly, line, first, last, isOver);
+            var depth = Math.Min(isShared ? free / 2 - 1 : free, end == MezzanineEnd.Wall ? WallDepth : end == MezzanineEnd.Door ? DoorDepth : end == MezzanineEnd.Entrance ? ArrowLength : BoxDepth);
             double Out(double distance) => isOver ? y + distance : y - distance;
             var middle = (x1 + x2) / 2;
             if (end != MezzanineEnd.Entrance) sheet.Area(MezzanineShapeKind.AisleEnd, x1, Out(0), x2, Out(depth));
@@ -723,6 +755,7 @@ namespace RackCad.Application.Systems.Mezzanine
             void Deck(MezzanineShapeKind kind, double x1, double x2) => sheet.Area(kind, x1, top, x2, top + MezzanineAssembly.DeckThickness);
             for (var line = 0; line < rack.Lines.Count; line++)
             {
+                if (MezzanineRules.HasFloorAcross(rack, line, cell, floor)) Deck(MezzanineShapeKind.Floor, assembly.LineYs[line], BackOf(assembly, line));
                 if (!MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor)) continue;
                 Deck(MezzanineShapeKind.Floor, assembly.LineYs[line], BackOf(assembly, line));
                 if (HasJoists(rack.InsideJoists)) sheet.Area(MezzanineShapeKind.Joist, assembly.LineYs[line] + MezzanineRules.PostDepth, top - JoistHeight, BackOf(assembly, line) - MezzanineRules.PostDepth, top);

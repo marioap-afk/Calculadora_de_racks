@@ -170,56 +170,55 @@ namespace RackCad.Application.Systems.Mezzanine
         private static MezzanineRack WithFondos(MezzanineRack rack, int line, int count)
         {
             var (first, last) = MezzanineRules.RackOf(rack, line);
-            for (; last - first + 1 > Math.Max(1, count); last--)
-            {
-                var (gone, stays) = (rack.Lines[last].Id, rack.Lines[last - 1].Id);
-                rack = rack with { Accesses = rack.Accesses.Select(access => MezzanineRules.IsAtSide(access) && !access.InAisle && access.At == last ? access with { At = last - 1 } : access).ToArray() };
-                rack = WithBackOf(RemoveLine(WithBackOf(rack, stays, null), last), gone, stays, rack);
-            }
-
+            for (; last - first + 1 > Math.Max(1, count); last--) rack = RemoveLine(rack, last);
             for (; last - first + 1 < count && rack.Lines.Count < MezzanineRules.MaxLines; last++)
             {
                 var one = rack.Lines[last];
                 var copy = one with { Id = NextLineId(rack), Name = FondoName(rack, rack.Lines[first].Name) };
                 var before = last > first ? rack.Aisles[last] : Between(rack, MezzanineAisleUse.Separator, SelectiveRackDefaults.DefaultSeparator);
-                rack = WithBackOf(WithBackOf(Inserted(rack, copy, before, last), one.Id, null), one.Id, copy.Id, rack);
+                rack = WithFace(WithFace(Inserted(rack, copy, before, last), MezzanineFace.Down, one.Id, null), MezzanineFace.Down, one.Id, copy.Id, rack);
             }
 
             return rack;
         }
 
-        // The back face of a line: without what was chosen for it or, from another mezzanine, with what another line had there. The last fondo is the one that has it.
-        private static MezzanineRack WithBackOf(MezzanineRack rack, int line, int? to, MezzanineRack from = null)
+        // A face of a line: without what was chosen for it or, from another mezzanine, with what it had there given to another line. The first and the last fondo of a rack
+        // are the ones that have its faces.
+        private static MezzanineRack WithFace(MezzanineRack rack, MezzanineFace side, int line, int? to, MezzanineRack from = null)
         {
-            bool IsBack(int id, MezzanineFace face) => id == line && face == MezzanineFace.Down;
+            bool IsIt(int id, MezzanineFace face) => id == line && face == side;
             return to == null
-                ? rack with { Overrides = rack.Overrides.Where(one => !IsBack(one.LineId, one.Face)).ToArray(), Openings = rack.Openings.Where(one => !IsBack(one.LineId, one.Face)).ToArray() }
+                ? rack with { Overrides = rack.Overrides.Where(one => !IsIt(one.LineId, one.Face)).ToArray(), Openings = rack.Openings.Where(one => !IsIt(one.LineId, one.Face)).ToArray() }
                 : rack with
                 {
-                    Overrides = rack.Overrides.Concat(from.Overrides.Where(one => IsBack(one.LineId, one.Face)).Select(one => one with { LineId = to.Value })).ToArray(),
-                    Openings = rack.Openings.Concat(from.Openings.Where(one => IsBack(one.LineId, one.Face)).Select(one => one with { LineId = to.Value })).ToArray(),
+                    Overrides = rack.Overrides.Concat(from.Overrides.Where(one => IsIt(one.LineId, one.Face)).Select(one => one with { LineId = to.Value })).ToArray(),
+                    Openings = rack.Openings.Concat(from.Openings.Where(one => IsIt(one.LineId, one.Face)).Select(one => one with { LineId = to.Value })).ToArray(),
                 };
         }
 
         /// <summary>
         /// The mezzanine without a line nor the aisle before it (after it, for the first one, and for the first fondo of a rack, whose other ones stay where it was); the
-        /// last line stays.
+        /// last line stays. The fondo beside the first or the last one of a rack takes what was chosen for that face of the rack, and the stairs and gates beside it.
         /// </summary>
         public static MezzanineRack RemoveLine(MezzanineRack rack, int line)
         {
             if (rack.Lines.Count < 2) return rack;
-            var isFirstFondo = MezzanineRules.RackOf(rack, line) is var fondos && fondos.First == line && fondos.Last > line;
+            var fondos = MezzanineRules.RackOf(rack, line);
+            var (isFirstFondo, isLastFondo) = (fondos.First == line && fondos.Last > line, fondos.Last == line && fondos.First < line);
             var (aisle, last) = (isFirstFondo ? line + 1 : Math.Max(1, line), rack.Lines.Count - 2);
             MezzanineAccess Moved(MezzanineAccess one) => !MezzanineRules.IsAtSide(one) ? one
-                : !one.InAisle ? one with { At = Math.Min(one.At > line ? one.At - 1 : one.At, last) }
+                : !one.InAisle ? one with { At = Math.Min(one.At > line || (one.At == line && isLastFondo) ? one.At - 1 : one.At, last) }
                 : last == 0 ? one with { At = 0, InAisle = false } // a single line has no aisles
                 : one with { At = Math.Min(one.At > aisle ? one.At - 1 : one.At, last) };
-            return Without(rack, rack.Lines[line].Id) with
+            var less = Without(rack, rack.Lines[line].Id) with
             {
                 Lines = rack.Lines.Where((_, at) => at != line).ToArray(),
                 Aisles = rack.Aisles.Where((_, at) => at != aisle).ToArray(),
                 Accesses = rack.Accesses.Select(Moved).ToArray(),
             };
+            if (!isFirstFondo && !isLastFondo) return less;
+            var (face, heir) = isFirstFondo ? (MezzanineFace.Up, rack.Lines[line + 1].Id) : (MezzanineFace.Down, rack.Lines[line - 1].Id);
+            return Tidy(WithFace(WithFace(less, face, heir, null), face, rack.Lines[line].Id, heir, rack));
         }
 
         /// <summary>
@@ -596,12 +595,11 @@ namespace RackCad.Application.Systems.Mezzanine
             }
         }
 
-        // «A-2», «A-3»…: the first one that no line is called, after the name of the first fondo. One so long that it does not fit in its box takes the name of a new rack.
+        // «A-2», «A-3»…: the first one that no line is called, after the whole name of the first fondo, as «R-1» may be what another rack is called. One so long that it does not fit in its box takes the name of a new rack.
         private static string FondoName(MezzanineRack rack, string first)
         {
-            var name = Regex.Replace(first, "-[0-9]+$", string.Empty);
             for (var fondo = 2; ; fondo++)
-                if (name + "-" + fondo.ToString(CultureInfo.InvariantCulture) is string one && rack.Lines.All(line => !Same(line.Name, one))) return one.Length <= MaxLineName ? one : NextLineName(rack, MezzanineLineKind.Rack);
+                if (first + "-" + fondo.ToString(CultureInfo.InvariantCulture) is string one && rack.Lines.All(line => !Same(line.Name, one))) return one.Length <= MaxLineName ? one : NextLineName(rack, MezzanineLineKind.Rack);
         }
 
         private static string NewId(string prefix, IEnumerable<string> taken)

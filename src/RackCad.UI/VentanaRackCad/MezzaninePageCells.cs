@@ -109,7 +109,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!isAll && cells == null) return "Escribe frentes de 1 a " + count().ToString(CultureInfo.InvariantCulture) + ", como «3, 7 a 9», o «" + AllCells + "».";
                 set(cells);
                 return null;
-            }, null);
+            }, null) { IsOfView = true };
 
         private const string AllCells = "todos";
 
@@ -136,6 +136,9 @@ namespace RackCad.UI.VentanaRackCad
         public string Problem { get; private set; } = string.Empty;
 
         internal string Unread => _unread;
+
+        /// <summary>Whether it only says what the page shows, so a text that cannot be read does not keep the mezzanine from being drawn.</summary>
+        internal bool IsOfView { get; private init; }
 
         /// <summary>Told when the box was read, or could not be.</summary>
         internal Action WasRead { get; set; }
@@ -191,12 +194,14 @@ namespace RackCad.UI.VentanaRackCad
     public sealed class MezzanineList : MezzanineCell
     {
         private readonly Func<object> _get;
+        private readonly Func<bool> _hasNone;
         private readonly Action<object> _set;
 
-        private MezzanineList(string name, IReadOnlyList<MezzanineOption> options, Func<object> get, Action<object> set, Func<bool> enabled) : base(name, enabled)
+        private MezzanineList(string name, IReadOnlyList<MezzanineOption> options, Func<object> get, Func<bool> hasNone, Action<object> set, Func<bool> enabled) : base(name, enabled)
         {
             Options = options;
             _get = get;
+            _hasNone = hasNone;
             _set = set;
         }
 
@@ -209,7 +214,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var values = get().Distinct().Take(2).ToList();
                 return values.Count == 1 ? values[0] : (object)null;
-            }, value => set((T)value), enabled);
+            }, () => !get().Any(), value => set((T)value), enabled);
 
         public IReadOnlyList<MezzanineOption> Options { get; }
 
@@ -224,7 +229,8 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        public string Hint => Selected == null ? "varía" : string.Empty;
+        /// <summary>What is said where nothing is chosen: that its places differ, or that there is none.</summary>
+        public string Hint => Selected != null ? string.Empty : _hasNone() ? "no hay" : "varía";
 
         internal override void Refresh()
         {

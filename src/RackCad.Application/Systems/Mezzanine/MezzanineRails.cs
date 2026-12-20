@@ -124,13 +124,14 @@ namespace RackCad.Application.Systems.Mezzanine
             rack.Accesses.Any(access => access.InAisle && access.Side == side && access.At == aisle && Reaches(access, floor));
 
         /// <summary>
-        /// Whether the end of a line at a post has a wall or another mezzanine behind it at the last floor: the aisles that end there, at its sides, all give to one.
-        /// Nobody can fall from it, so its posts do not rise. Where a stair or a gate arrives there is no wall.
+        /// Whether the end of a line at a post has a wall or another mezzanine behind it at the last floor: the aisles that end there, at its sides, all give to one. The ones
+        /// of a fondo are the ones of its whole rack, as between its fondos there are none. Nobody can fall from it, so its posts do not rise. Where a stair or a gate arrives there is no wall.
         /// </summary>
         public static bool IsBacked(MezzanineRack rack, int line, int post, MezzanineSide side)
         {
             var top = rack.FloorCount - 1;
-            var ends = new[] { line, line + 1 }.Select(aisle => (Aisle: aisle, End: EndAt(rack, aisle, side, top))).Where(one => one.End?.Post == post).ToList();
+            var (first, last) = MezzanineRules.RackOf(rack, line);
+            var ends = new[] { first, last + 1 }.Select(aisle => (Aisle: aisle, End: EndAt(rack, aisle, side, top))).Where(one => one.End?.Post == post).ToList();
             return ends.Count > 0 && ends.All(one => one.End.Value.End is MezzanineEnd.Wall or MezzanineEnd.Mezzanine && !HasAccess(rack, one.Aisle, side, top));
         }
 
@@ -153,8 +154,15 @@ namespace RackCad.Application.Systems.Mezzanine
         /// its levels and the celosía of its cabeceras.</para>
         /// </summary>
         public static bool IsAlong(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face) =>
-            Has(rack) && TakesRails(rack, line, cell, floor, face) && LevelAt(rack, floor).BeamsBy != MezzanineRailBeams.None && (floor == Ground || rack.Railing.LongFaces)
+            Has(rack) && TakesRails(rack, line, cell, floor, face) && LinesHaveRailing(rack, floor)
             && FrontAt(rack, line, cell, floor, face) == MezzanineEnd.Railing && !IsReached(rack, line, cell, floor, face);
+
+        /// <summary>
+        /// Whether the mezzanine has railing along the lines at a floor, wherever it is a place for it (<see cref="TakesRails"/>): its largueros, or only the posts that rise
+        /// over the last one.
+        /// </summary>
+        public static bool LinesHaveRailing(MezzanineRack rack, int floor) => (floor == Ground || rack.Railing.LongFaces)
+            && (Has(rack) ? LevelAt(rack, floor).BeamsBy != MezzanineRailBeams.None : floor == rack.FloorCount - 1 && rack.Railing.Rise > 0.0);
 
         /// <summary>
         /// Whether the face of a front is a place for rails, or for what there is instead of them: at a floor, someone walks at one of its sides and at the other there is
@@ -206,10 +214,11 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>
         /// Whether a face that looks at nothing has a wall or another mezzanine there at the last floor: nobody can fall from it, so that front does not ask its posts to rise.
-        /// Where a stair or a gate arrives there is no wall, as at the ends of the aisles (<see cref="IsBacked"/>).
+        /// Where a stair or a gate arrives there is no wall, as at the ends of the aisles (<see cref="IsBacked"/>), nor where its load levels close that front and there is
+        /// nothing to choose (<see cref="TakesRails"/>).
         /// </summary>
         internal static bool IsWalled(MezzanineRack rack, int line, int cell, MezzanineFace face) =>
-            FrontAt(rack, line, cell, rack.FloorCount - 1, face) is MezzanineEnd.Wall or MezzanineEnd.Mezzanine && !IsReached(rack, line, cell, rack.FloorCount - 1, face);
+            TakesRails(rack, line, cell, rack.FloorCount - 1, face) && FrontAt(rack, line, cell, rack.FloorCount - 1, face) is MezzanineEnd.Wall or MezzanineEnd.Mezzanine && !IsReached(rack, line, cell, rack.FloorCount - 1, face);
 
         /// <summary>
         /// Whether what there is at a face instead of the railing is at its upper side, as the plan is read: where nothing is walked on. At the ground, outside the mezzanine.
@@ -291,6 +300,10 @@ namespace RackCad.Application.Systems.Mezzanine
         // At the other side of a face: the floor of the aisle, or what the rack across a separator has.
         private static Side Beyond(MezzanineRack rack, int aisle, int next, int cell, int floor) => MezzanineRules.HasFloor(rack, aisle, cell, floor) ? Side.Walked
             : !MezzanineRules.IsEdge(rack, aisle) && rack.Aisles[aisle].Use == MezzanineAisleUse.Separator ? Inside(rack, next, cell, floor) : Side.Nothing;
+
+        /// <summary>Whether there is anything over and under a line in a cell: the floor of the aisle, or the floor or the load levels of the rack across a separator.</summary>
+        internal static (bool Over, bool Under) SomethingBeside(MezzanineRack rack, int line, int cell, int floor) =>
+            (Beyond(rack, line, line - 1, cell, floor) != Side.Nothing, Beyond(rack, line + 1, line + 1, cell, floor) != Side.Nothing);
 
         // ------------------------------------------------------------------ how high
 

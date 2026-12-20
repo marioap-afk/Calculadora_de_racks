@@ -56,6 +56,11 @@ namespace RackCad.Tests
             Assert.Equal(Text(Example()), Text(Fondos(Example(), 1, 1)));
             Assert.Equal(Text(Example()), Text(Fondos(Example(), 1, 0)));
             Assert.Equal(Text(Example()), Text(Fondos(Example(), 0, 2))); // a line of posts has none
+
+            // Nor is one a fondo of the rack beside it, though there is a separator between them.
+            var beside = MezzanineEditing.WithAisle(Example(), 1, aisle => aisle with { Use = MezzanineAisleUse.Separator });
+            Assert.Equal(new[] { (0, 0), (1, 1) }, new[] { 0, 1 }.Select(line => MezzanineRules.RackOf(beside, line)).ToArray());
+            Assert.Equal("P1=A=A-2 B C D E", Names(Fondos(beside, 1, 2)));
         }
 
         [Fact]
@@ -81,7 +86,7 @@ namespace RackCad.Tests
                 return Fondos(rack, 1, 2).Lines[2].Name;
             }
 
-            Assert.Equal(("Norte-2", "A-3", "A-3", "Diez let.-2", "A"), (Second("Norte"), Second("A-2"), Second("A", "a-2"), Second("Diez let."), Second("Doce letras."))); // one that does not fit is called as a new rack
+            Assert.Equal(("Norte-2", "R-1-2", "A-3", "Diez let.-2", "A"), (Second("Norte"), Second("R-1"), Second("A", "a-2"), Second("Diez let."), Second("Doce letras."))); // one that does not fit is called as a new rack
         }
 
         // The stairs and gates of after it move with their line or their aisle.
@@ -100,6 +105,7 @@ namespace RackCad.Tests
             // One beside a fondo that goes is beside the one that stays.
             var last = Fondos(Example(), 1, 3) with { Accesses = new[] { Beside(MezzanineSide.Left, 3, false) } };
             Assert.Equal((2, 1), (Fondos(last, 1, 2).Accesses[0].At, Fondos(last, 1, 1).Accesses[0].At));
+            Assert.Equal((2, 1), (MezzanineEditing.RemoveLine(last, 3).Accesses[0].At, MezzanineEditing.RemoveLine(last with { Accesses = new[] { Beside(MezzanineSide.Left, 1, false) } }, 1).Accesses[0].At));
         }
 
         // The back face of the rack is the one of its last fondo.
@@ -115,6 +121,19 @@ namespace RackCad.Tests
             Assert.Equal("EUpTube E-3DownNone EUpWall E-3DownDoor", Chosen(three));
             Assert.Equal("EUpTube E-2DownNone EUpWall E-2DownDoor", Chosen(Fondos(three, 5, 2)));
             Assert.Equal("EUpTube EDownNone EUpWall EDownDoor", Chosen(Fondos(three, 5, 1)));
+
+            // What was said of a face that looked at the other fondo goes with it: the back is one, and it is the one the rack had.
+            var inner = MezzanineEditing.WithBeam(MezzanineEditing.WithFrontEnd(three, new[] { (6, 4, Down) }, 0, MezzanineEnd.Wall), new[] { (6, 4) }, 0, Down, MezzanineBeam.Tube);
+            Assert.Equal("EUpTube E-2DownNone EUpWall E-2DownDoor", Chosen(Fondos(inner, 5, 2)));
+
+            // The same when it is taken away from its row, at either side; the one in the middle takes only what is its own.
+            Assert.Equal("EUpTube E-2DownNone EUpWall E-2DownDoor", Chosen(MezzanineEditing.RemoveLine(inner, 7)));
+            Assert.Equal("EUpTube E-3DownNone EUpWall E-3DownDoor", Chosen(MezzanineEditing.RemoveLine(inner, 6)));
+            Assert.Equal("E-3DownNone E-2DownTube E-2UpTube E-3DownDoor E-2DownWall E-2UpWall", Chosen(MezzanineEditing.RemoveLine(inner, 5)));
+
+            // Where the fondo that is left has no front, there is nothing to say.
+            var shorter = MezzanineEditing.WithFronts(three, new[] { (6, 4) }, null);
+            Assert.Equal("EUpTube EUpWall", Chosen(MezzanineEditing.RemoveLine(shorter, 7)));
         }
 
         [Fact]
@@ -161,11 +180,58 @@ namespace RackCad.Tests
             Assert.Equal(("P1 A B-2=B-3 C D E", 50.0, 2), (Names(less), less.Aisles[2].Width, less.Accesses[0].At));
             Assert.Equal("P1 A B=B-3 C D E", Names(MezzanineEditing.RemoveLine(rack, 3)));
             Assert.Equal("P1 A B=B-2 C D E", Names(MezzanineEditing.RemoveLine(rack, 4)));
-            Assert.Equal("P1 A B-2=B-3=B-4 C D E", Names(Fondos(less, 2, 3)));
+            Assert.Equal("P1 A B-2=B-3=B-2-2 C D E", Names(Fondos(less, 2, 3)));
 
             // A new line goes after an aisle as the last one, whatever is between the last two.
             var last = MezzanineEditing.AddLine(Fondos(MezzanineEditing.WithAisle(Example(), 5, aisle => aisle with { Width = 44 }), 5, 2), MezzanineLineKind.Rack);
             Assert.Equal(("P1 A B C D E=E-2 F", 44.0), (Names(last), last.Aisles[7].Width));
+        }
+
+        // ------------------------------------------------------------------ its railing
+
+        private static string Rises(MezzanineRack rack, int line, MezzanineFace face) =>
+            string.Concat(Enumerable.Range(0, rack.CellCount + 1).Select(post => MezzanineRules.HasRailing(rack, line, post, face) ? 'b' : '-'));
+
+        // The ends of a rack have the same behind whatever its fondos: the aisles at its sides.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void AWallBehindTheRackIsBehindAllItsFondos(int fondos)
+        {
+            var rack = Example() with { Accesses = Array.Empty<MezzanineAccess>() };
+            foreach (var aisle in Enumerable.Range(1, 5)) rack = MezzanineEditing.WithAisle(rack, aisle, one => one with { Left = new[] { MezzanineEnd.Wall, MezzanineEnd.Wall, MezzanineEnd.Wall }, Right = new[] { MezzanineEnd.Wall, MezzanineEnd.Wall, MezzanineEnd.Wall } });
+            const string none = "-------------";
+            Assert.Equal((none, none), (Rises(rack, 1, Up), Rises(rack, 1, Down)));
+            var many = Fondos(rack, 1, fondos);
+            foreach (var line in Enumerable.Range(1, fondos))
+            {
+                Assert.Equal((line, none, none), (line, Rises(many, line, Up), Rises(many, line, Down)));
+                Assert.False(MezzanineRails.CanRise(many, line, MezzanineSide.Left));
+            }
+
+            // With a wall at one side of the rack alone, all of them rise at that end.
+            var half = MezzanineEditing.WithAisle(many, fondos + 1, one => one with { Left = new[] { MezzanineEnd.Wall, MezzanineEnd.Wall, MezzanineEnd.Railing } });
+            foreach (var line in Enumerable.Range(1, fondos)) Assert.Equal((line, "b------------"), (line, Rises(half, line, Up)));
+        }
+
+        // The load levels of the other fondo go on from this one as its floor does.
+        [Fact]
+        public void NothingRisesBetweenAFondoAndTheLevelsOfTheOther()
+        {
+            var rack = Fondos(Example() with { Accesses = Array.Empty<MezzanineAccess>() }, 1, 2);
+            MezzanineRack Above(int line)
+            {
+                var own = MezzanineEditing.WithOwnType(rack, Enumerable.Range(0, 12).Select(cell => (line, cell)).ToList());
+                var result = MezzanineEditing.WithType(own.Rack, own.Id, type => type with { Sections = type.Sections.Select((section, at) => at < 3 ? section : new[] { new MezzanineLevel(40, MezzanineBeam.Step, 4, MezzanineSurface.Grating) }).ToArray() });
+                Assert.Null(MezzanineRules.StructureProblem(result));
+                return result;
+            }
+
+            var above = Above(2);
+            var open = MezzanineEditing.WithAisle(above, 2, aisle => aisle with { Use = MezzanineAisleUse.Aisle, Floors = aisle.Floors.Select(cell => (IReadOnlyList<bool>)new[] { false, false, false }).ToArray() });
+            Assert.Equal(("b-----------b", "bbbbbbbbbbbbb"), (Rises(above, 1, Down), Rises(open, 1, Down))); // at its ends, the whole cabecera
+            Assert.Equal("b-----------b", Rises(Above(1), 2, Up));
         }
 
         // ------------------------------------------------------------------ the floor goes on over the separators

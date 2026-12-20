@@ -161,7 +161,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ what can be changed there
 
-        private string SelectionShape => _isAisles + string.Concat(_selection.Select(one => "|" + one.At + "," + one.Cell)) + LinesShape + TypesShape + _rack.FloorCount
+        private string SelectionShape => _isAisles + string.Concat(_selection.Select(one => "|" + one.At + "," + one.Cell)) + LinesShape + UsesShape + TypesShape + _rack.FloorCount
             + string.Concat(_rack.Floors.Select(floor => "|" + floor.Height)); // the heights are in the names of the marks
 
         private IReadOnlyList<MezzanineBlock> AisleBlocks()
@@ -169,6 +169,9 @@ namespace RackCad.UI.VentanaRackCad
             var cells = _selection.ToList();
             var aisles = cells.Select(one => one.At).Where(at => !MezzanineRules.IsEdge(_rack, at)).Distinct().ToList();
             var isOne = cells.All(one => one.At == cells[0].At);
+
+            // The marks say what there is in the ones that can be changed or, where there is none, in all of them.
+            IEnumerable<(int At, int Cell)> Marked() => cells.Where(one => IsMarked(one.At) || !cells.Any(any => IsMarked(any.At)));
             var blocks = new List<MezzanineBlock>
             {
                 new MezzanineTitle(isOne ? AisleName(cells[0].At) : "Pasillos"),
@@ -182,12 +185,25 @@ namespace RackCad.UI.VentanaRackCad
                         MezzanineEditing.WithAisle(one, at, aisle => aisle with { Use = use })))).With("Uso", 280)));
             blocks.Add(new MezzanineTitle(aisles.Count > 0 ? "Pisos del pasillo" : "Da a otra estructura con piso", isMain: false));
             blocks.Add(new MezzanineFields(Enumerable.Range(0, _rack.FloorCount).Select(floor => (MezzanineCell)new MezzanineCheck("Piso " + (floor + 1) + " en lo seleccionado",
-                "Piso " + (floor + 1) + " · " + MezzanineNumbers.Plain(_rack.Floors[floor].Height) + " in", () => cells.Select(one => _rack.Aisles[one.At].Floors[one.Cell][floor]),
+                "Piso " + (floor + 1) + " · " + MezzanineNumbers.Plain(_rack.Floors[floor].Height) + " in", () => Marked().Select(one => IsFloorShown(one.At, one.Cell, floor)),
                 isOn => Change(rack => MezzanineEditing.WithAisleFloor(rack, cells, floor, isOn)),
-                () => cells.Any(one => MezzanineRules.IsEdge(_rack, one.At) || _rack.Aisles[one.At].Use == MezzanineAisleUse.Aisle)) { Width = 280 }).ToArray()));
+                () => cells.Any(one => IsMarked(one.At))) { Width = 280 }).ToArray()));
+            if (aisles.Count > 0) blocks.Add(new MezzanineNote(() => AreaText(floor => cells.Sum(one => MezzanineAreas.OfAisle(Assembly, one.At, one.Cell, floor)))));
             blocks.Add(new MezzanineNote(aisles.Count > 0 ? "Quita un piso en algunas celdas para dejar el hueco de una escalera."
                 : "Con piso al otro lado, la cara de la orilla lleva larguero de piso y no lleva barandal."));
             return blocks;
+        }
+
+        // Whether the floors of an aisle are marked by hand: between two fondos the floor goes on by itself.
+        private bool IsMarked(int aisle) => MezzanineRules.IsEdge(_rack, aisle) || _rack.Aisles[aisle].Use == MezzanineAisleUse.Aisle;
+
+        private bool IsFloorShown(int aisle, int cell, int floor) => IsMarked(aisle) ? _rack.Aisles[aisle].Floors[cell][floor] : MezzanineRules.HasFloorOver(_rack, aisle, cell, floor);
+
+        // «Piso aquí: Piso 1, 12.3 m²; Piso 2, 12.3 m²»
+        private string AreaText(Func<int, double> metersAt)
+        {
+            var floors = Enumerable.Range(0, _rack.FloorCount).Select(floor => (Floor: floor, Meters: metersAt(floor))).Where(one => one.Meters > 0.0).ToList();
+            return floors.Count == 0 ? "Aquí no hay piso." : "Piso aquí: " + string.Join("; ", floors.Select(one => "Piso " + (one.Floor + 1) + ", " + MezzanineAreas.Text(one.Meters))) + ".";
         }
 
         private IReadOnlyList<MezzanineBlock> FrontBlocks()
@@ -200,6 +216,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 new MezzanineTitle(fronts.Count == 1 ? "Línea " + _rack.Lines[fronts[0].At].Name + " · celda " + (fronts[0].Cell + 1) : "Selección"),
                 new MezzanineNote("Se aplicará a: " + (fronts.Count == 1 ? "1 frente" : fronts.Count + " frentes")),
+                new MezzanineNote(() => AreaText(floor => fronts.Sum(front => MezzanineAreas.OfFront(Assembly, front.At, front.Cell, floor)))),
             };
             if (racks.Count > 0)
             {

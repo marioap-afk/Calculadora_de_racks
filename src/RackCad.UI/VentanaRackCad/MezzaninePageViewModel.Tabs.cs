@@ -32,7 +32,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             MezzanineTab.Mezzanine => LinesShape + FramesShape + "/" + _rack.CellCount + UsesShape,
             MezzanineTab.Fronts => Type.Id + Type.Source + string.Join("|", Type.Sections.Select(section => section.Count)) + string.Concat(_sources.Select(set => "|" + set.Source)) + PeraltesShape,
-            MezzanineTab.Floors => LinesShape + _rack.FloorCount + PeraltesShape,
+            MezzanineTab.Floors => LinesShape + UsesShape + _rack.FloorCount + PeraltesShape,
             MezzanineTab.Frames => LinesShape + FramesShape,
             MezzanineTab.Ends => LinesShape + _rack.FloorCount + "," + _rack.CellCount + _rack.Railing.Kind + UsesShape + RailedFacesShape + string.Concat(_rack.Accesses.Select(one => "|" + one.Id + one.Name + MezzanineRules.IsAtSide(one))) + PeraltesShape,
             MezzanineTab.Bom => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_rack).ToString(CultureInfo.InvariantCulture), // a list that is only read
@@ -90,6 +90,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var frames = _rack.Frames.Select(frame => (frame.Id, frame.Name)).ToList();
             var posts = _rack.Posts.Select(frame => (frame.Id, frame.Name)).ToList();
+            var racks = Enumerable.Range(0, _rack.Lines.Count).Count(line => _rack.Lines[line].Kind == MezzanineLineKind.Rack && MezzanineRules.RackOf(_rack, line).First == line);
             MezzanineTableRow Row(MezzanineLine line)
             {
                 var (id, of) = (line.Id, " de la línea " + line.Name);
@@ -107,7 +108,7 @@ namespace RackCad.UI.VentanaRackCad
                         kind => Change(rack => MezzanineEditing.WithKind(rack, LineAt(id), kind)), () => first == last),
                     line.Kind == MezzanineLineKind.Posts ? new MezzanineText("no lleva", isSoft: true)
                         : !isFirst ? new MezzanineText("fondo " + (LineAt(id) - first + 1).ToString(CultureInfo.InvariantCulture) + " de " + _rack.Lines[first].Name, isSoft: true)
-                        : MezzanineBox.Number("Cuántos fondos" + of, () => Fondos(id), count => Change(rack => MezzanineEditing.WithFondos(rack, new[] { LineAt(id) }, (int)count)), 1, MezzanineRules.MaxFondos, isWhole: true),
+                        : MezzanineBox.Number("Cuántos fondos" + of, () => Fondos(id), count => Change(rack => MezzanineEditing.WithFondos(rack, new[] { LineAt(id) }, (int)count)), 1, Math.Min(MezzanineRules.MaxFondos, MezzanineRules.MaxLines - _rack.Lines.Count + last - first + 1), isWhole: true),
                     MezzanineBox.Number("Primera celda" + of, () => Run().First + 1, first => Change(rack => MezzanineEditing.WithSpan(rack, LineAt(id), (int)first - 1, Math.Max(1, Run().Span))),
                         least: 1, most: _rack.CellCount, isWhole: true),
                     MezzanineBox.Number("Frentes" + of, () => Run().Count, count => Change(rack => MezzanineEditing.WithSpan(rack, LineAt(id), Run().First, (int)count)), least: 0, most: MezzanineRules.MaxCells, isWhole: true),
@@ -131,7 +132,7 @@ namespace RackCad.UI.VentanaRackCad
                     MezzanineBox.Number("Celdas a lo largo", () => _rack.CellCount, cells => Change(rack => MezzanineEditing.WithCells(rack, (int)cells)), 1, MezzanineRules.MaxCells, isWhole: true).With("Celdas a lo largo"),
                     MezzanineBox.Number("Largo del larguero", () => _rack.BeamLength, length => Change(rack => rack with { BeamLength = length }), least: LeastBeam).With("Largo del larguero (in)", 135),
                     MezzanineBox.Number("Fondos de cada rack", () => Same(Racks.Select(line => (double?)Fondos(line.Id))), count => Change(rack => MezzanineEditing.WithFondos(rack,
-                        Enumerable.Range(0, rack.Lines.Count).Where(line => MezzanineRules.RackOf(rack, line).First == line).ToList(), (int)count)), 1, MezzanineRules.MaxFondos, isWhole: true, enabled: () => Racks.Any()).With("Fondos de cada rack"),
+                        Enumerable.Range(0, rack.Lines.Count).Where(line => MezzanineRules.RackOf(rack, line).First == line).ToList(), (int)count)), 1, racks == 0 ? MezzanineRules.MaxFondos : Math.Min(MezzanineRules.MaxFondos, (MezzanineRules.MaxLines - _rack.Lines.Count + Racks.Count()) / racks), isWhole: true, enabled: () => Racks.Any()).With("Fondos de cada rack"),
                     MezzanineBox.Number("Fondo de cabecera", () => _rack.Depth, depth => Change(rack => MezzanineEditing.WithDepth(rack, depth)), least: LeastBeam).With("Fondo de cabecera (in)", 135),
                     MezzanineList.Of("Cabecera de todos los racks", frames, () => Racks.Select(line => line.FrameId), frame => Change(rack => rack with
                     {
@@ -152,6 +153,7 @@ namespace RackCad.UI.VentanaRackCad
                     ("Largo total", () => Inches(Assembly.Length)),
                     ("Ancho total", () => Inches(Assembly.Width)),
                     ("Altura automática de las cabeceras", () => Inches(Assembly.Height)),
+                    ("Piso, entre todos los pisos", () => MezzanineAreas.Text(MezzanineAreas.Total(Assembly))),
                 }.Select(one => new MezzanineTableRow(new MezzanineText(one.Name), new MezzanineText(one.Text, isStrong: true, isNumber: true)))),
             };
         }
@@ -346,7 +348,7 @@ namespace RackCad.UI.VentanaRackCad
                     isEdge ? new MezzanineText(string.Empty) : MezzanineBox.Number("Ancho, " + name, () => _rack.Aisles[at].Width, width => ChangeAisle(one => one with { Width = width })),
                     isEdge ? new MezzanineText("Da a otra estructura:", isSoft: true) : MezzanineList.Of("Uso, " + name, AisleUses, () => new[] { _rack.Aisles[at].Use }, use => ChangeAisle(one => one with { Use = use })),
                 };
-                cells.AddRange(Enumerable.Range(0, _rack.FloorCount).Select(floor => new MezzanineCheck("Piso " + (floor + 1) + ", " + name, string.Empty, () => _rack.Aisles[at].Floors.Select(cell => cell[floor]),
+                cells.AddRange(Enumerable.Range(0, _rack.FloorCount).Select(floor => new MezzanineCheck("Piso " + (floor + 1) + ", " + name, string.Empty, () => Enumerable.Range(0, _rack.CellCount).Select(cell => IsFloorShown(at, cell, floor)),
                     isOn => Change(rack => MezzanineEditing.WithAisleFloor(rack, Enumerable.Range(0, rack.CellCount).Select(cell => (at, cell)).ToList(), floor, isOn)), () => isEdge || IsAisle())));
                 if (!isEdge)
                 {
@@ -382,6 +384,9 @@ namespace RackCad.UI.VentanaRackCad
                 return Range(all.Min(one => one.Count), all.Max(one => one.Count)) + " por frente, a " + Range(all.Min(Apart), all.Max(Apart)) + " in";
             }
 
+            static MezzanineText Meters(Func<double> get, bool isStrong = false) => new MezzanineText(() => MezzanineAreas.Number(get()), isStrong: isStrong, isNumber: true);
+            IEnumerable<(double Racks, double Aisles)> AllFloors() => Enumerable.Range(0, _rack.FloorCount).Select(floor => MezzanineAreas.Of(Assembly, floor));
+
             IReadOnlyList<int> Between() => Enumerable.Range(1, _rack.Lines.Count - 1).ToList();
             IReadOnlyList<int> OnJoists() => Between().Where(at => IsOnJoists(_rack.Aisles[at])).ToList();
             static bool IsOnJoists(MezzanineAisle aisle) => aisle.Use == MezzanineAisleUse.Aisle && aisle.Support == MezzanineAisleSupport.Joists;
@@ -398,7 +403,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 new MezzanineTitle("Pisos"),
                 new MezzanineNote("Un piso va a la misma altura en todas las líneas, para que se camine parejo. Los niveles de carga de cada frente se acomodan debajo."),
-                new MezzanineTable(new[] { ("Piso", 64.0), ("Altura (in)", 90), ("Desde el anterior (in)", 100), ("Cubierta", 190), ("Peralte del larguero (in)", 110), ("", 80) },
+                new MezzanineTable(new[] { ("Piso", 64.0), ("Altura (in)", 90), ("Desde el anterior (in)", 90), ("Cubierta", 180), ("Peralte del larguero (in)", 100), ("En los racks (m²)", 78), ("En los pasillos (m²)", 78), ("Total (m²)", 78), ("", 80) },
                     Enumerable.Range(0, _rack.FloorCount).Select(floor => new MezzanineTableRow(
                         new MezzanineText("Piso " + (floor + 1), isStrong: true),
                         FloorHeight(floor),
@@ -406,7 +411,12 @@ namespace RackCad.UI.VentanaRackCad
                         MezzanineList.Of("Cubierta del Piso " + (floor + 1), MezzanineCatalog.Decks.Select(deck => (deck, MezzanineCatalog.LabelOf(deck))), () => new[] { _rack.Floors[floor].Deck },
                             deck => Change(rack => MezzanineEditing.WithFloor(rack, floor, one => one with { Deck = deck }))),
                         FloorPeralte(floor),
-                        new MezzanineButtons(new MezzanineButton("Quitar el Piso " + (floor + 1), "Quitar", () => Change(rack => MezzanineEditing.RemoveFloor(rack, floor)), () => _rack.FloorCount > 1))))),
+                        Meters(() => MezzanineAreas.Of(Assembly, floor).Racks),
+                        Meters(() => MezzanineAreas.Of(Assembly, floor).Aisles),
+                        Meters(() => MezzanineAreas.Of(Assembly, floor) is var (racks, aisles) ? racks + aisles : 0.0, isStrong: true),
+                        new MezzanineButtons(new MezzanineButton("Quitar el Piso " + (floor + 1), "Quitar", () => Change(rack => MezzanineEditing.RemoveFloor(rack, floor)), () => _rack.FloorCount > 1))))
+                        .Append(new MezzanineTableRow(new MezzanineText("Todos", isStrong: true), new MezzanineText(string.Empty), new MezzanineText(string.Empty), new MezzanineText(string.Empty), new MezzanineText(string.Empty),
+                            Meters(() => AllFloors().Sum(area => area.Racks)), Meters(() => AllFloors().Sum(area => area.Aisles)), Meters(() => MezzanineAreas.Total(Assembly), isStrong: true), new MezzanineText(string.Empty)) { StandsOut = true })),
                 new MezzanineFields(new MezzanineButtons(new MezzanineButton("Agregar piso", "Agregar piso", () => Change(MezzanineEditing.AddFloor), () => _rack.FloorCount < MezzanineRules.MaxFloors))),
                 new MezzanineTitle("Pasillos"),
                 new MezzanineNote("La marca pone o quita el piso en todo el pasillo. Para quitarlo solo en unas celdas, usa la pestaña «Matriz»."),
@@ -678,8 +688,8 @@ namespace RackCad.UI.VentanaRackCad
             var levels = Levels.Where(floor => RailedCells(shown, floor).Any()).Reverse().ToList();
             string NameOf((int Line, MezzanineFace Face) one) => "Línea " + Line(one.Line).Name + (Line(one.Line).Kind == MezzanineLineKind.Posts ? ", de postes" : one.Face == MezzanineFace.Up ? ", cara de arriba" : ", cara de abajo");
             static string LevelName(int floor) => floor == MezzanineRails.Ground ? "Planta baja" : "Piso " + (floor + 1);
-            string LabelOf(int floor, MezzanineEnd end) => end != MezzanineEnd.Railing || floor != MezzanineRails.Ground ? MezzanineCatalog.LabelOf(end)
-                : _rack.Railing.Kind == MezzanineRailingKind.Rails && MezzanineRails.LevelAt(_rack, floor).BeamsBy != MezzanineRailBeams.None ? "Largueros" : "Nada";
+            string LabelOf(int floor, MezzanineEnd end) => end != MezzanineEnd.Railing ? MezzanineCatalog.LabelOf(end)
+                : !MezzanineRails.LinesHaveRailing(_rack, floor) ? "Nada" : floor == MezzanineRails.Ground ? "Largueros" : MezzanineCatalog.LabelOf(end);
             MezzanineEnd EndAt(int cell, int floor) => MezzanineRails.FrontAt(_rack, LineAt(shown.Line), cell, floor, shown.Face);
             IReadOnlyList<int> Chosen(int floor) => RailedCells(shown, floor).Where(cell => ShownCells == null || ShownCells.Contains(cell)).ToList();
 

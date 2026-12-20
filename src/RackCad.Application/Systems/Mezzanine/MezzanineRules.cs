@@ -120,6 +120,10 @@ namespace RackCad.Application.Systems.Mezzanine
         public static bool HasFloorOver(MezzanineRack rack, int aisle, int cell, int floor) =>
             !IsEdge(rack, aisle) && rack.Aisles[aisle].Use == MezzanineAisleUse.Separator && HasInside(TypeAt(rack, aisle - 1, cell), floor) && HasInside(TypeAt(rack, aisle, cell), floor);
 
+        /// <summary>Whether the floor goes on over a line of posts: where the aisles at both its sides have it. Its two halves meet on the larguero of the line.</summary>
+        public static bool HasFloorAcross(MezzanineRack rack, int line, int cell, int floor) =>
+            rack.Lines[line].Kind == MezzanineLineKind.Posts && HasFloor(rack, line, cell, floor) && HasFloor(rack, line + 1, cell, floor);
+
         /// <summary>Whether a type has floor inside at the height of a floor: what it says, or the rule: no load levels right above.</summary>
         public static bool HasInside(MezzanineFrontType type, int floor) => type != null && type.Inside[floor] switch
         {
@@ -283,8 +287,8 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>
         /// Whether the post of a face rises as railing (in a line of posts, its only one, asked at <see cref="MezzanineFace.Up"/>). At an end of the
         /// line the whole cabecera rises, where the line says so and it has neither a wall nor another mezzanine behind; on the long faces, the post of the face with no floor in front of the last floor, on
-        /// either of its fronts, unless that front has a wall or another mezzanine there. Only where someone walks: at a front with the last floor, inside it or at one of its sides. The floor inside the rack at the
-        /// other side of a separator goes on from this one, so nothing rises between them. A post that carries rails over the last floor rises too
+        /// either of its fronts, unless that front has a wall or another mezzanine there. Only where someone walks: at a front with the last floor, inside it or at one of its sides. The rack at the
+        /// other side of a separator goes on from this one, with its floor or its load levels, so nothing rises between them. A post that carries rails over the last floor rises too
         /// (<see cref="MezzanineRails"/>).
         /// </summary>
         public static bool HasRailing(MezzanineRack rack, int line, int post, MezzanineFace face)
@@ -301,17 +305,13 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var cell = post - 1; cell <= post; cell++)
             {
                 if (!Has(rack, line, cell) || !IsWalked(cell) || MezzanineRails.IsWalled(rack, line, cell, face)) continue;
-                var before = HasFloor(rack, line, cell, top) || GoesOn(line, line - 1, cell);
-                var after = HasFloor(rack, line + 1, cell, top) || GoesOn(line + 1, line + 1, cell);
+                var (before, after) = MezzanineRails.SomethingBeside(rack, line, cell, top);
                 if (isPost ? !before || !after : face == MezzanineFace.Up ? !before : !after) return true;
             }
 
             return false;
 
             bool IsWalked(int cell) => HasFloor(rack, line, cell, top) || HasFloor(rack, line + 1, cell, top) || HasInside(TypeAt(rack, line, cell), top);
-
-            bool GoesOn(int aisle, int next, int cell) =>
-                !IsEdge(rack, aisle) && rack.Aisles[aisle].Use == MezzanineAisleUse.Separator && HasInside(TypeAt(rack, next, cell), top);
         }
 
         // ------------------------------------------------------------------ between the lines
@@ -393,7 +393,7 @@ namespace RackCad.Application.Systems.Mezzanine
 
             foreach (var access in rack.Accesses)
                 foreach (var floor in Enumerable.Range(0, rack.FloorCount))
-                    if (MezzanineRails.FaceOpened(rack, access, floor) is (int line, MezzanineFace face) && MezzanineRails.FrontAt(rack, line, access.At, floor, face) is var there && there != MezzanineEnd.Railing && there != MezzanineEnd.Other)
+                    if (MezzanineRails.FaceOpened(rack, access, floor) is (int line, MezzanineFace face) && MezzanineRails.TakesRails(rack, line, access.At, floor, face) && MezzanineRails.FrontAt(rack, line, access.At, floor, face) is var there && there != MezzanineEnd.Railing && there != MezzanineEnd.Other)
                         notices.Add("«" + access.Name + "» llega a la línea " + rack.Lines[line].Name + " en la celda " + (access.At + 1) + ", donde el Piso " + (floor + 1) + " dice «" + MezzanineCatalog.LabelOf(there) + "». Ahí solo se dibuja «" + access.Name + "».");
 
             // The largueros over the ground are all that braces a line of single posts there.
