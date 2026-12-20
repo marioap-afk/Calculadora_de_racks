@@ -24,7 +24,7 @@ introduces: []
 discovery_ref: docs/automation/evidence/I-81-evidence.md §2
 freeze_ref: docs/initiatives/I-81-freeze.md
 freeze_delta_ref:
-amendment_refs: []
+amendment_refs: [docs/automation/decisions/I-81.md §8 A-1, docs/automation/decisions/I-81.md §8 A-2, docs/automation/decisions/I-81.md §20 A-3]
 ov_assignment_ref: docs/initiatives/I-81-freeze.md §7
 decision_refs: [docs/automation/decisions/I-81.md]
 evidence_ref: docs/automation/evidence/I-81-evidence.md

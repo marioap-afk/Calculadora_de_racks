@@ -184,18 +184,18 @@ rack. El Excel no está en el repositorio ni en este equipo: ID66 y H23 quedan *
 
 ## 3. Implementación: RED y GREEN
 
-Un solo gate: la orden completa. Cada criterio de N-1 a N-28 tiene pruebas, y cada RED previsto en el Freeze §6 se demostró **sobre el código terminado**:
-se aplica al producto el error descrito, se compila, se corren las pruebas de I-81 y se restaura el archivo. Una mutación que no pone nada en rojo es una
-prueba que no prueba lo que dice: pasó tres veces (CA-11b, CA-19a y CA-19c, todas del orden) y cada una tiene ya su prueba.
+Un solo gate: la orden completa. El RED de las clases automatizables se demuestra **sobre el código terminado**: se aplica al producto el error descrito,
+se compila, se corren las pruebas de I-81 y se restaura el archivo. Una mutación que no pone nada en rojo es una prueba que no prueba lo que dice: pasó tres
+veces (CA-11b, CA-19a y CA-19c, todas del orden) y cada una tiene ya su prueba.
 
-Motor y reglas del producto, 83 mutaciones sobre `b4fee90bc` en un worktree aparte; CA-19a y CA-19c, sobre el commit que añade sus pruebas. Pruebas en rojo
-por mutación:
+Motor y reglas del producto: 83 mutaciones sobre `b4fee90bc`, en un worktree aparte. CA-19a y CA-19c se repitieron sobre `774e88b58`, el commit que añade sus
+dos pruebas. El producto (`src/`) es el mismo en los dos commits. Pruebas en rojo por mutación:
 
 | Criterio | Mutación → pruebas en rojo |
 |---|---|
 | N-1, N-2, N-3 | Recortar 5, sin desbordamiento 4; base 26 con cero 17; recortar espacios 11 |
 | N-4 | Contar el literal 2; solo extremos 4 |
-| N-5 | Comparar por parejas 1; punto de inserción 1; sin tolerancia en el sitio 4; redondeos del salto 1, 1, 2, 5 y 11; recortar coordenadas 3 |
+| N-5 | Comparar por parejas 1; seguir la enumeración 1; sin tolerancia en el sitio 4; redondeos del salto 1, 1, 2, 5 y 11; recortar coordenadas 3 |
 | N-6, N-7 | Orden de la selección final 5; agrupar por nombre 143; solo lo elegido 30 |
 | N-8 | Saltar el rack con error 33; leer vacío como «sin datos» 10; las otras cuatro 2, 2, 6 y 2 |
 | N-10, N-11 | Reescribir con el almacén 5; elegir solo por el texto 5; cambiar la primera 2; la tercera 2 |
@@ -206,8 +206,12 @@ por mutación:
 | N-22, N-23, N-26, N-28 | Tipo sin decidir 16; leer por fila 1; confirmar sin releer 2; `SyncName` 1 y motor que conoce la ventana 1 |
 | Hallazgos de la conformidad | CA-01 a CA-16, CC-02, CC-14, CC-19, CC-22 y A-2: todas con alguna prueba en rojo |
 
-Las de la ventana (N-9, N-14, N-15, N-16, N-19, N-24, N-25 y los hallazgos de la conformidad) se registran con la evidencia del Candidato. N-27 es físico:
-solo lo demuestra AutoCAD.
+Las de la ventana (N-9, N-14, N-15, N-16, N-19, N-24, N-25 y los hallazgos de la conformidad) se registran con la evidencia del Candidato, en §9. N-27 es
+físico: solo lo demuestra AutoCAD.
+
+El otro RED de N-5, usar el punto de inserción, tampoco lo ven las pruebas Core: reciben el centro ya calculado. Lo calcula el adaptador
+(`RackRenameDrawing.cs`, líneas 84 a 87) y lo demuestra AutoCAD con un caso donde los dos criterios dan órdenes distintos: un rack reflejado se inserta en 0 y ocupa
+de −301 a 0, y una cabecera estrecha se inserta en −100. Por el punto de inserción iría primero la cabecera; la orden pone primero el rack reflejado.
 
 GREEN focal sobre el mismo código: Core 425 correctas de 425 (`RackCad.Tests.I81*` y la guarda de cierre de sincronía), ventanas 55 de 55, build Debug del
 Plugin con 0 avisos y 0 errores.
