@@ -38,6 +38,12 @@ namespace RackCad.Application.VentanaRackCad
         public double Scale { get; init; } = 1;
 
         /// <summary>
+        /// Pixels of the screen of one unit of AutoCAD, which keeps the size of the palette in its units: the same size has other pixels once AutoCAD
+        /// is on a monitor of another scaling.
+        /// </summary>
+        public double Stretch { get; init; } = 1;
+
+        /// <summary>
         /// The value of LOCKUI; null when AutoCAD did not give it. AutoCAD does not stop a program that moves a locked window, so RackCad respects
         /// it itself.
         /// </summary>
@@ -103,7 +109,7 @@ namespace RackCad.Application.VentanaRackCad
         internal const string NotDockedNowText = "AutoCAD no acopló la ventana.";
 
         private readonly IRackCadPaletteSurface _surface;
-        private ScreenRect? _normal;
+        private Remembered _normal;
 
         // The last size RackCad gave the window, as AutoCAD left it, for as long as the window has it.
         private GivenSize _given;
@@ -143,7 +149,7 @@ namespace RackCad.Application.VentanaRackCad
 
             var arranges = action == RackCadPlacementAction.Maximize || action == RackCadPlacementAction.LeftHalf || action == RackCadPlacementAction.RightHalf;
             var docks = action == RackCadPlacementAction.DockLeft || action == RackCadPlacementAction.DockRight;
-            if (now.IsOfTheUser && (arranges || docks)) _normal = now.Reading.Rect;
+            if (now.IsOfTheUser && (arranges || docks)) _normal = Remembered.Of(now.Reading);
             if (docks) return DockTo(now, action == RackCadPlacementAction.DockLeft);
 
             if (now.Reading.IsDocked)
@@ -151,38 +157,39 @@ namespace RackCad.Application.VentanaRackCad
                 _surface.Float();
                 var floating = ReadNow();
                 if (floating is { Reading.IsDocked: true }) return new RackCadPlacementResult(false, ElsewhereText); // a size would stretch it over the drawing
-                if (floating != null && IsNewNormal(floating, now)) _normal = NormalFrom(floating.Reading.Rect, now);
+                if (floating != null && IsNewNormal(floating, now)) _normal = new Remembered(NormalFrom(floating.Reading.Rect, now), floating.Reading.Stretch);
             }
 
             var (target, whole) = TargetOf(now, action, monitorId);
             var cut = !RackCadPaletteLayout.SameSize(whole, target);
             var keepsSize = IsMove(action) || action == RackCadPlacementAction.Center; // the others give it one
-            if (now.IsOfTheUser && cut && keepsSize) _normal = now.Reading.Rect;
+            if (now.IsOfTheUser && cut && keepsSize) _normal = Remembered.Of(now.Reading);
             var arrangement = arranges || now.Arrangement != RackCadPaletteArrangement.Free && IsMove(action) ? ArrangementFor(action, now) : RackCadPaletteArrangement.Free;
-            GivenSize Given(ScreenRect rect, bool inPlace)
-                => arrangement != RackCadPaletteArrangement.Free ? new GivenSize(arrangement, rect, inPlace)
-                : now.SizedFor != RackCadPaletteArrangement.Free && keepsSize && RackCadPaletteLayout.SameSize(whole, now.Reading.Rect) ? new GivenSize(now.SizedFor, rect, InPlace: false)
-                : cut ? new GivenSize(RackCadPaletteArrangement.Free, rect, InPlace: false)
+            GivenSize Given(Remembered size, bool inPlace)
+                => arrangement != RackCadPaletteArrangement.Free ? new GivenSize(arrangement, size, inPlace)
+                : now.SizedFor != RackCadPaletteArrangement.Free && keepsSize && RackCadPaletteLayout.SameSize(whole, now.Reading.Rect) ? new GivenSize(now.SizedFor, size, InPlace: false)
+                : cut ? new GivenSize(RackCadPaletteArrangement.Free, size, InPlace: false)
                 : null;
 
             _surface.Place(target);
             var after = ReadNow();
-            if (after == null || after.Reading.IsDocked || !RackCadPaletteLayout.SameCorner(after.Reading.Rect, target))
+            var floats = after is { Reading.IsDocked: false };
+            var inItsCorner = floats && RackCadPaletteLayout.SameCorner(after.Reading.Rect, target);
+            var isOurs = inItsCorner || floats && RackCadPaletteLayout.SameSize(after.Reading.Rect, target);
+            if (isOurs) _given = Given(Remembered.Of(after.Reading), inItsCorner);
+            if (!inItsCorner || !RackCadPaletteLayout.TookSize(after.Reading.Rect, target, after.Reading.Scale))
             {
                 // AutoCAD did something else. The window is never left where the user cannot reach it, and the size it took is still not the user's.
-                if (after != null && !after.Reading.IsDocked)
+                if (floats && Reachable(after.Reading.Rect, after) is var safe && safe != after.Reading.Rect)
                 {
-                    var safe = Reachable(after.Reading.Rect, after);
-                    if (RackCadPaletteLayout.SameSize(after.Reading.Rect, target)) _given = Given(safe, inPlace: false);
-                    if (safe != after.Reading.Rect) _surface.Place(safe);
+                    _surface.Place(safe);
+                    if (isOurs && _surface.Read() is { } rescued) _given = Given(Remembered.Of(rescued), inPlace: false);
                 }
 
                 return new RackCadPlacementResult(false, ElsewhereText);
             }
 
-            _given = Given(after.Reading.Rect, inPlace: true);
-            if (!RackCadPaletteLayout.TookSize(after.Reading.Rect, target, after.Reading.Scale)) return new RackCadPlacementResult(false, ElsewhereText);
-            if (_given == null && _normal is ScreenRect normal && (!keepsSize || RackCadPaletteLayout.SameSize(normal, target))) _normal = null;
+            if (_given == null && _normal != null && (!keepsSize || RackCadPaletteLayout.SameSize(_normal.Rect, target))) _normal = null;
             return new RackCadPlacementResult(true, string.Empty);
         }
 
@@ -191,10 +198,11 @@ namespace RackCad.Application.VentanaRackCad
             if (now.SizedFor != RackCadPaletteArrangement.Free)
             {
                 // A docked palette takes the width it floated with: a maximized one would cover the drawing, also when the user dragged it.
-                _normal ??= DefaultIn(now);
+                _normal ??= new Remembered(DefaultIn(now), now.Reading.Stretch);
                 var placed = NormalIn(now);
                 _surface.Place(placed);
-                _given = RackCadPaletteLayout.SameSize(placed, _normal.Value) ? null : new GivenSize(RackCadPaletteArrangement.Free, placed, InPlace: false);
+                _given = RackCadPaletteLayout.SameSize(placed, _normal.Rect) || _surface.Read() is not { } cut ? null
+                    : new GivenSize(RackCadPaletteArrangement.Free, Remembered.Of(cut), InPlace: false);
             }
 
             _surface.Dock(left);
@@ -209,7 +217,7 @@ namespace RackCad.Application.VentanaRackCad
             (ScreenRect, ScreenRect) Whole(ScreenRect target) => (target, target);
 
             // Docked, or cut to its monitor, it goes with its normal size and not with the one it has.
-            var current = now.Reading.IsDocked || now.IsCut ? _normal ?? DefaultIn(now) : now.Reading.Rect;
+            var current = now.Reading.IsDocked || now.IsCut ? _normal?.Rect ?? DefaultIn(now) : now.Reading.Rect;
             switch (action)
             {
                 case RackCadPlacementAction.MoveToMonitor:
@@ -222,11 +230,11 @@ namespace RackCad.Application.VentanaRackCad
                 case RackCadPlacementAction.RightHalf:
                     return Whole(RackCadPaletteLayout.Arrange(ArrangementFor(action, now), now.Here, now.MinimumWidth));
                 case RackCadPlacementAction.Center:
-                    var size = now.Arrangement == RackCadPaletteArrangement.Maximized ? _normal ?? DefaultIn(now) : current;
+                    var size = now.Arrangement == RackCadPaletteArrangement.Maximized ? _normal?.Rect ?? DefaultIn(now) : current;
                     return (RackCadPaletteLayout.Center(size.Width, size.Height, now.Here), size);
                 case RackCadPlacementAction.Restore:
                 case RackCadPlacementAction.Undock:
-                    return _normal is ScreenRect normal ? (NormalIn(now), normal) : Whole(DefaultIn(now));
+                    return _normal != null ? (NormalIn(now), _normal.Rect) : Whole(DefaultIn(now));
                 case RackCadPlacementAction.Reset:
                     return Whole(DefaultIn(now));
                 default:
@@ -268,9 +276,9 @@ namespace RackCad.Application.VentanaRackCad
                     return to == now.Index && !now.Reading.IsDocked && RackCadPaletteLayout.Contains(now.Here.WorkArea, now.Reading.Rect) ? AlreadyThereText : string.Empty;
                 case RackCadPlacementAction.Restore:
                     if (now.Reading.IsDocked) return string.Empty; // the same as «Desacoplar»
-                    if (_normal is not ScreenRect normal) return now.Arrangement == RackCadPaletteArrangement.Free ? AlreadyNormalText : NoNormalText;
+                    if (_normal == null) return now.Arrangement == RackCadPaletteArrangement.Free ? AlreadyNormalText : NoNormalText;
                     if (!RackCadPaletteLayout.Same(NormalIn(now), now.Reading.Rect)) return string.Empty;
-                    return RackCadPaletteLayout.SameSize(normal, now.Reading.Rect) ? AlreadyNormalText : DoesNotFitText;
+                    return RackCadPaletteLayout.SameSize(_normal.Rect, now.Reading.Rect) ? AlreadyNormalText : DoesNotFitText;
                 default:
                     return string.Empty;
             }
@@ -290,8 +298,8 @@ namespace RackCad.Application.VentanaRackCad
         // Just out of the frame of AutoCAD. Without a normal geometry (AutoCAD restored it docked, or the user docked it by hand), or with a size
         // the user gave it since, what AutoCAD kept is the normal one.
         private bool IsNewNormal(Now floating, Now docked)
-            => _normal is not ScreenRect normal
-               || !RackCadPaletteLayout.SameSize(normal, floating.Reading.Rect) && !floating.HasGivenSize && !Fills(floating.Reading.Rect, docked.Here);
+            => _normal == null
+               || !_normal.IsSizeOf(floating.Reading) && !floating.HasGivenSize && !Fills(floating.Reading.Rect, docked.Here);
 
         // The size it floated with, in the center of its monitor. A size that fills the monitor is not a normal one.
         private static ScreenRect NormalFrom(ScreenRect floating, Now now)
@@ -304,7 +312,7 @@ namespace RackCad.Application.VentanaRackCad
         // one. The memory never changes on the way, so going through a smaller monitor loses nothing.
         private ScreenRect NormalIn(Now now)
         {
-            var normal = _normal.Value;
+            var normal = _normal.Rect;
             var from = RackCadPaletteLayout.IndexOf(normal, now.Monitors);
             return !now.Reading.IsDocked && from != now.Index ? RackCadPaletteLayout.MoveTo(normal, now.Monitors[from], now.Here) : Reachable(normal, now);
         }
@@ -335,9 +343,22 @@ namespace RackCad.Application.VentanaRackCad
             }
         }
 
+        // A place and a size of the window, and what Windows did to it then. Whether it still has that size is asked in the units of AutoCAD: when
+        // AutoCAD goes to a monitor of another scaling the window has other pixels, and nobody resized it.
+        private sealed record Remembered(ScreenRect Rect, double Stretch)
+        {
+            public static Remembered Of(RackCadPaletteReading reading) => new(reading.Rect, reading.Stretch);
+
+            public bool IsSizeOf(RackCadPaletteReading now)
+            {
+                int InPixelsOfNow(int pixels) => (int)Math.Round(pixels / Stretch * now.Stretch);
+                return RackCadPaletteLayout.SameSize(Rect with { Width = InPixelsOfNow(Rect.Width), Height = InPixelsOfNow(Rect.Height) }, now.Rect);
+            }
+        }
+
         // A size RackCad gave the window: the arrangement it is for (free: its own size, cut to a monitor), the window as AutoCAD left it, and
         // whether that is also the place of the arrangement. A half that was centered still has the size of a half.
-        private sealed record GivenSize(RackCadPaletteArrangement For, ScreenRect Rect, bool InPlace);
+        private sealed record GivenSize(RackCadPaletteArrangement For, Remembered Window, bool InPlace);
 
         // One reading of the palette with what every rule needs from it.
         private sealed class Now
@@ -380,10 +401,10 @@ namespace RackCad.Application.VentanaRackCad
 
                 // With the size RackCad gave it, it is what RackCad made it: a cut window that fills its monitor was not maximized, and a maximized
                 // one is still so when the taskbar changes or when it is dragged. Else its geometry says it, so it is known after a restart.
-                if (reading.IsDocked || given != null && !RackCadPaletteLayout.SameSize(given.Rect, reading.Rect)) given = null;
+                if (reading.IsDocked || given != null && !given.Window.IsSizeOf(reading)) given = null;
                 var cut = given?.For == RackCadPaletteArrangement.Free;
                 var arrangement = reading.IsDocked || cut ? RackCadPaletteArrangement.Free
-                    : given is { InPlace: true } && RackCadPaletteLayout.SameCorner(given.Rect, reading.Rect) ? given.For
+                    : given is { InPlace: true } && RackCadPaletteLayout.Same(given.Window.Rect, reading.Rect) ? given.For
                     : RackCadPaletteLayout.ArrangementOf(reading.Rect, monitors[index], minimum);
                 var dragged = arrangement == RackCadPaletteArrangement.Free && given?.For == RackCadPaletteArrangement.Maximized;
                 if (dragged) arrangement = RackCadPaletteArrangement.Maximized;

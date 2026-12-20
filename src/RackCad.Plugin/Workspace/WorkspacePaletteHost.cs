@@ -181,6 +181,7 @@ namespace RackCad.Plugin.Workspace
                 TitleAtLeft = _palette.TitleBarLocation == PaletteSetTitleBarLocation.Left,
                 Monitors = RackCadScreen.Monitors(),
                 Scale = scale * whole.Factor,
+                Stretch = whole.Factor,
                 LockUi = ReadLockUi(),
             };
         }

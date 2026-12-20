@@ -848,7 +848,7 @@ public class WorkspacePaletteHostSourceGuardTests
         InOrderIn(reading, "System.Windows.PresentationSource.FromVisual(_root)", "== null) return null;",
             "if (!docked && _palette.RolledUp) return null;", "RackCadScreen.WholeWindow(_palette.Handle)",
             "if (!docked && !RackCadPaletteLayout.IsFrameOf(whole.InAutoCad, ", "return null;",
-            "Rect = docked ? RackCadScreen.Window(_palette.Handle).OnScreen : whole.OnScreen,", "Monitors = RackCadScreen.Monitors(),", "Scale = scale * whole.Factor,");
+            "Rect = docked ? RackCadScreen.Window(_palette.Handle).OnScreen : whole.OnScreen,", "Monitors = RackCadScreen.Monitors(),", "Scale = scale * whole.Factor,", "Stretch = whole.Factor,");
         Assert.DoesNotMatch(new Regex(@"System\.Windows\.Forms|PointToScreen|SystemParameters"), code); // inside AutoCAD they give the monitors of another scaling changed
         Assert.DoesNotMatch(new Regex(@"_palette\.\w+\s*=(?!=)"), reading);
         Assert.Equal(1, Src.Count(code, @"\bDockEnabled\b")); // only set, once: its getter never gives what was set (measured)

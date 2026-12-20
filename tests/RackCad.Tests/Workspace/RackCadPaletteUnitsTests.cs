@@ -10,14 +10,16 @@ namespace RackCad.Tests;
 /// <summary>
 /// I-80 (A-3): the palette on monitors of different scaling. The desks are invented, all but the first; the double of Windows does what the real one
 /// was measured to do with AutoCAD 2025 (evidence of I-80, §10): it gives each monitor to AutoCAD divided by its factor, with the same corner, and it
-/// stretches the palette by the monitor where AutoCAD is, until the palette covers a monitor of another scaling.
+/// stretches the palette by the monitor where AutoCAD is, until the palette covers a monitor of another scaling. Then Windows stretches it by that
+/// one, or not, by its history; the double always does.
 /// </summary>
 public class RackCadPaletteUnitsTests
 {
     private sealed class Desk : IRackCadPaletteSurface
     {
         private readonly double[] _factors;
-        private readonly int _autoCad;
+        private int _autoCad;
+        private bool _docked;
         private ScreenRect _rect = new(60, 60, 600, 600); // in the units of AutoCAD
 
         public Desk(int autoCad, params (int Left, int Top, int Width, int Height, int Percent)[] monitors)
@@ -64,13 +66,24 @@ public class RackCadPaletteUnitsTests
             return Read().OnScreen;
         }
 
-        RackCadPaletteReading IRackCadPaletteSurface.Read() => new() { Rect = Read().OnScreen, Monitors = Monitors, Scale = Read().Factor };
+        /// <summary>The user takes AutoCAD to another monitor. The palette keeps its units, and with them it gets other pixels.</summary>
+        public void TakeAutoCadTo(int monitor) => _autoCad = monitor;
+
+        public void Drag(int x, int y) => _rect = _rect with { Left = _rect.Left + x, Top = _rect.Top + y };
+
+        RackCadPaletteReading IRackCadPaletteSurface.Read()
+        {
+            var by = _docked ? _factors[_autoCad] : Read().Factor;
+            var frame = Monitors[_autoCad].WorkArea;
+            return new() { Rect = _docked ? frame with { Width = 300 } : Read().OnScreen, IsDocked = _docked, Monitors = Monitors, Scale = by, Stretch = by };
+        }
 
         void IRackCadPaletteSurface.Place(ScreenRect rect) => Place(rect);
 
-        void IRackCadPaletteSurface.Float() => throw new InvalidOperationException("it floats");
+        // It comes out with the size it floated with, where AutoCAD chooses.
+        void IRackCadPaletteSurface.Float() => (_docked, _rect) = (false, _rect with { Left = Monitors[_autoCad].InAutoCad.Left + 80, Top = Monitors[_autoCad].InAutoCad.Top + 80 });
 
-        void IRackCadPaletteSurface.Dock(bool left) => throw new InvalidOperationException("it floats");
+        void IRackCadPaletteSurface.Dock(bool left) => _docked = true;
     }
 
     private static readonly (int, int, int, int, int) Laptop = (-1920, 0, 1920, 1080, 125), Big = (0, 0, 1920, 1080, 100);
@@ -161,15 +174,74 @@ public class RackCadPaletteUnitsTests
     }
 
     /// <summary>
-    /// Three scalings at once, and AutoCAD on the monitor with the least: for AutoCAD the window that fills the largest one is over the other two as
-    /// well, and Windows stretches it by them. It is not got, so it is said, and the window is never lost.
+    /// AutoCAD goes from one monitor of the Owner to the other, and Windows gives the window other pixels. Nobody resized it: the size the user had
+    /// comes back, docked in between or maximized and dragged.
     /// </summary>
-    [Fact]
-    public void WhatWindowsDoesNotLetBeIsSaidAndTheWindowIsNotLost()
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(0, 1)]
+    public void TheSizeOfTheUserComesBackAfterAutoCadGoesToAnotherMonitor(int from, int to)
     {
-        var desk = new Desk(1, OneOfEachScaling);
+        foreach (var dock in new[] { true, false })
+        foreach (var maximize in new[] { true, false })
+        {
+            var desk = new Desk(from, Laptop, Big);
+            var menu = new RackCadPlacementController(desk);
+            var normal = desk.Place(RackCadPaletteLayout.Center(700, 650, desk.Monitors[1]));
+            Assert.True(menu.Run(dock ? RackCadPlacementAction.DockRight : RackCadPlacementAction.Maximize).Done);
+            desk.TakeAutoCadTo(to);
+            Assert.DoesNotContain("Maximizada", menu.Describe().Where); // it is docked, or it no longer fills its monitor
+            if (!dock) desk.Drag(60, 40);
+            if (maximize) Assert.True(menu.Run(RackCadPlacementAction.Maximize).Done);
+            Assert.True(menu.Run(RackCadPlacementAction.Restore).Done);
+
+            var there = desk.Read().OnScreen;
+            Assert.True(RackCadPaletteLayout.SameSize(there, normal), $"docked {dock}, maximized {maximize}: {there}");
+            if (dock && !maximize) Assert.True(RackCadPaletteLayout.SameCorner(there, normal), there.ToString());
+        }
+    }
+
+    [Fact]
+    public void ASizeTheUserGaveSinceIsStillTheNormalOne()
+    {
+        var desk = new Desk(1, Laptop, Big);
         var menu = new RackCadPlacementController(desk);
-        desk.Place(RackCadPaletteLayout.Center(700, 640, desk.Monitors[0]));
+        desk.Place(RackCadPaletteLayout.Center(700, 650, desk.Monitors[1]));
+        menu.Run(RackCadPlacementAction.Maximize);
+        desk.TakeAutoCadTo(0);
+        desk.Write(new ScreenRect(100, 100, 640, 480));
+        var resized = desk.Read().OnScreen;
+        menu.Run(RackCadPlacementAction.Maximize);
+        menu.Run(RackCadPlacementAction.Restore);
+        Assert.True(RackCadPaletteLayout.Same(desk.Read().OnScreen, resized), desk.Read().OnScreen.ToString());
+    }
+
+    /// <summary>Over a whole monitor of another scaling and well past all its edges, the size is not for one monitor: it is not cut.</summary>
+    [Fact]
+    public void AWindowSharedBetweenMonitorsKeepsItsSize()
+    {
+        var desk = new Desk(1, Laptop, Big);
+        var over = new ScreenRect(-2000, -100, 1800, 1100);
+        Assert.Equal(over, RackCadPaletteUnits.InAutoCad(over, new RackCadSeenWindow(over, over), desk.Monitors));
+    }
+
+    public static IEnumerable<object[]> DesksWithALimit()
+    {
+        yield return new object[] { OneOfEachScaling };
+        yield return new object[] { new[] { (0, 0, 2880, 1800, 200), (-480, -2160, 3840, 2160, 100) } }; // it ended over both, with its title bar past them
+    }
+
+    /// <summary>
+    /// AutoCAD is on the monitor with the least scaling, and for it the window that fills the largest one is over a whole other as well: Windows
+    /// stretches it by that one. It is not got, so it is said, and the window is never lost.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(DesksWithALimit))]
+    public void WhatWindowsDoesNotLetBeIsSaidAndTheWindowIsNotLost((int, int, int, int, int)[] monitors)
+    {
+        var desk = new Desk(1, monitors);
+        var menu = new RackCadPlacementController(desk);
+        desk.Place(RackCadPaletteLayout.Center(700, 640, desk.Monitors.OrderByDescending(m => m.Bounds.Width).First()));
         var before = desk.Writes;
         var result = menu.Run(RackCadPlacementAction.Maximize);
         Assert.Equal((false, RackCadPlacementController.ElsewhereText), (result.Done, result.Message));
