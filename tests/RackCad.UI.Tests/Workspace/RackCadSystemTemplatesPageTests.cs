@@ -157,6 +157,12 @@ namespace RackCad.UI.Tests
             page.OpenBeam("T2");
             Assert.True(rig.Window.IsSteelBeamPage);
             Assert.Equal(("T2", 1.0, false), (rig.Window.SteelBeam.Beam.TemplateId, rig.Window.SteelBeam.Beam.Content.CopeRadius, rig.Window.SteelBeam.IsEditing));
+
+            // With a beam that is not in the drawing it does not take its place, and says it.
+            rig.Window.SteelBeam.Change(one => one with { Length = 77 });
+            page.OpenBeam("T1");
+            Assert.Equal(("T2", 77.0), (rig.Window.SteelBeam.Beam.TemplateId, rig.Window.SteelBeam.Beam.Length));
+            Assert.StartsWith("No se abrió la plantilla. ", rig.Window.ActionMessage);
         }
 
         [Fact]

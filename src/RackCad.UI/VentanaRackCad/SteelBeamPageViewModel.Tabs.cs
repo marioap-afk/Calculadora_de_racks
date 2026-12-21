@@ -229,7 +229,7 @@ namespace RackCad.UI.VentanaRackCad
         private void ChangeKind(SteelBeamEndKind kind)
         {
             var section = SectionNow;
-            _rememberedEnds[(_isRight, EndNow.Kind)] = EndNow;
+            foreach (var isRight in _endsTogether ? new[] { false, true } : new[] { _isRight }) _rememberedEnds[(isRight, EndNow.Kind)] = EndNow;
             var before = _rememberedEnds.TryGetValue((_isRight, kind), out var had) ? had : null;
             ChangeEnd(end => end with
             {
@@ -365,7 +365,7 @@ namespace RackCad.UI.VentanaRackCad
             yield return WhichEnd();
             if (SectionNow?.TakesCopes != true && !hasCopes)
             {
-                yield return new MezzanineNote(SectionNow?.TakesStiffeners == true ? "El despatinado es para una viga con el alma vertical."
+                yield return new MezzanineNote(() => SectionNow?.TakesStiffeners == true ? "El despatinado es para una viga con el alma vertical."
                     : "Un " + (SectionNow == null ? "perfil así" : SteelBeamRules.FamilyName(SectionNow.Definition.Family)) + " no se despatina: no tiene patines que recortar. Elige un IPR (W), un S o un canal.");
                 yield break;
             }
@@ -405,7 +405,7 @@ namespace RackCad.UI.VentanaRackCad
             var count = Content.Stiffeners.Count;
             if (SectionNow?.TakesStiffeners != true && count == 0)
             {
-                yield return new MezzanineNote("Un " + (SectionNow == null ? "perfil así" : SteelBeamRules.FamilyName(SectionNow.Definition.Family)) + " no lleva atiesadores: no tiene alma y patines donde ponerlos. Elige un IPR (W), un S o un canal.");
+                yield return new MezzanineNote(() => "Un " + (SectionNow == null ? "perfil así" : SteelBeamRules.FamilyName(SectionNow.Definition.Family)) + " no lleva atiesadores: no tiene alma y patines donde ponerlos. Elige un IPR (W), un S o un canal.");
                 yield break;
             }
 
@@ -420,15 +420,16 @@ namespace RackCad.UI.VentanaRackCad
                 });
             if (count == 0) yield break;
 
+            var isLying = SectionNow?.IsUpright == false;
             var where = new List<MezzanineCell>
             {
-                MezzanineList.Of("Desde dónde se miden los atiesadores", Froms, () => new[] { One().From }, from => ChangeOne(one => one with { From = from, At = 0 })).With("Se miden desde", Half),
+                MezzanineList.Of("Desde dónde se miden los atiesadores", Froms, () => new[] { One().From }, from => ChangeOne(one => one with { From = from, At = from == SteelBeamFrom.Center ? 0 : one.From == SteelBeamFrom.Center ? 12 : one.At })).With("Se miden desde", Half), // at zero they would be out of the beam
                 Place("Distancia de los atiesadores", One().From, () => One().At, value => ChangeOne(one => one with { At = value })),
                 Count("Cuántos lugares", "Lugares de los atiesadores", () => One().Count, value => ChangeOne(one => one with { Count = value })),
             };
             if (One().Count > 1) where.Add(Measure("Cada", "Separación de los atiesadores", () => One().Spacing, value => ChangeOne(one => one with { Spacing = value }), 0.0625, SteelBeamRules.MostLength));
             if (SectionNow?.Definition.Family != StructuralSectionFamily.Channel)
-                where.Add(MezzanineList.Of("Lados del alma", new[] { (SteelBeamStiffenerSides.Both, "Los dos"), (SteelBeamStiffenerSides.Front, "Uno, al frente"), (SteelBeamStiffenerSides.Back, "Uno, atrás") }, () => new[] { One().Sides },
+                where.Add(MezzanineList.Of("Lados del alma", new[] { (SteelBeamStiffenerSides.Both, "Los dos"), (SteelBeamStiffenerSides.Front, isLying ? "Uno, arriba" : "Uno, al frente"), (SteelBeamStiffenerSides.Back, isLying ? "Uno, abajo" : "Uno, atrás") }, () => new[] { One().Sides },
                     sides => ChangeOne(one => one with { Sides = sides })).With("Lados del alma", Whole));
             yield return new MezzanineTitle("Dónde", isMain: false);
             yield return new MezzanineFields(where.ToArray());
@@ -437,7 +438,7 @@ namespace RackCad.UI.VentanaRackCad
             plate.AddRange(OrOwn("Ancho", "Ancho del atiesador", "Hasta la orilla del patín", () => One().Width, value => ChangeOne(one => one with { Width = value }), () => _parts?.WidthOf(One()) ?? 3));
             plate.AddRange(OrOwn("Alto", "Alto del atiesador", "De patín a patín", () => One().Height, value => ChangeOne(one => one with { Height = value }), () => _parts?.HeightOf(One()) ?? 6));
             if (One().Height != null)
-                plate.Add(MezzanineList.Of("Patín del atiesador", new[] { (SteelBeamFlange.Top, "El patín de arriba"), (SteelBeamFlange.Bottom, "El patín de abajo") }, () => new[] { One().Against }, against => ChangeOne(one => one with { Against = against })).With("Pegado a", Half));
+                plate.Add(MezzanineList.Of("Patín del atiesador", new[] { (SteelBeamFlange.Top, Flange(true)), (SteelBeamFlange.Bottom, Flange(false)) }, () => new[] { One().Against }, against => ChangeOne(one => one with { Against = against })).With("Pegado a", Half));
             plate.Add(Measure("Chaflán, junto al alma", "Chaflán del atiesador", () => One().Clip, value => ChangeOne(one => one with { Clip = value }), 0, 12, One().Height == null ? Whole : Half));
             yield return new MezzanineTitle("La placa", isMain: false);
             yield return new MezzanineFields(plate.ToArray());
@@ -519,7 +520,7 @@ namespace RackCad.UI.VentanaRackCad
             var isInWeb = One().Place == SteelBeamHolePlace.Web;
             var isSlot = One().SlotLength != null;
             var places = SectionNow?.Definition.Family == StructuralSectionFamily.Angle && isInWeb ? new[] { (SteelBeamHolePlace.Web, "El ala vertical del ángulo") }
-                : new[] { (SteelBeamHolePlace.Web, "El alma"), (SteelBeamHolePlace.TopFlange, "El patín de arriba"), (SteelBeamHolePlace.BottomFlange, "El patín de abajo"), (SteelBeamHolePlace.BothFlanges, "Los dos patines") };
+                : new[] { (SteelBeamHolePlace.Web, "El alma"), (SteelBeamHolePlace.TopFlange, Flange(true)), (SteelBeamHolePlace.BottomFlange, Flange(false)), (SteelBeamHolePlace.BothFlanges, "Los dos patines") };
             var holes = new List<MezzanineCell>
             {
                 MezzanineList.Of("Dónde van los troqueles", places, () => new[] { One().Place }, place => ChangeOne(one =>
@@ -547,7 +548,7 @@ namespace RackCad.UI.VentanaRackCad
             };
             if (isInWeb)
                 where.AddRange(OrOwn("Altura", "Altura del grupo", "Centrado en el alma", () => One().Top, value => ChangeOne(one => one with { Top = value }), () => Math.Max(0, Math.Round((SectionNow?.Depth ?? 12) / 2 - (One().Rows - 1) / 2.0 * One().RowSpacing, 4)), 0)
-                    .Select((cell, at) => at == 0 ? cell : cell.With("La primera fila, desde arriba (in)")));
+                    .Select((cell, at) => at == 0 ? cell : cell.With(SectionNow?.IsUpright == false ? "La primera fila, desde el frente (in)" : "La primera fila, desde arriba (in)")));
             where.Add(Count("Repetir el grupo", "Veces que se repite el grupo", () => One().Count, value => ChangeOne(one => one with { Count = value })));
             if (One().Count > 1) where.Add(Measure("Cada", "Separación entre grupos", () => One().Every, value => ChangeOne(one => one with { Every = value }), 0.0625, SteelBeamRules.MostLength));
             yield return new MezzanineTitle("Dónde va el grupo", isMain: false);
@@ -555,11 +556,14 @@ namespace RackCad.UI.VentanaRackCad
             yield return new MezzanineNote(isInWeb ? "La distancia es a la primera columna; desde el centro, a la mitad del grupo." : "A lo ancho siempre van centrados en el patín. La distancia es al primero; desde el centro, a la mitad del grupo.");
         }
 
+        // «El patín de arriba», as the section is placed.
+        private string Flange(bool isFirst) => "El " + (SectionNow?.FlangeName(isFirst) ?? (isFirst ? "patín de arriba" : "patín de abajo"));
+
         private string TextOfGroup(int at)
         {
             var one = Content.HoleGroups[at];
-            var place = one.Place switch { SteelBeamHolePlace.Web => "Alma", SteelBeamHolePlace.TopFlange => "Patín de arriba", SteelBeamHolePlace.BottomFlange => "Patín de abajo", _ => "Los dos patines" };
-            return place + ": " + (one.Count > 1 ? one.Count + " grupos de " : string.Empty) + one.Rows + " × " + one.Columns + (one.SlotLength is double length ? ", óvalo " + SteelBeamNumbers.Inches(one.Diameter) + " × " + SteelBeamNumbers.Inches(length) : ", Ø " + SteelBeamNumbers.Inches(one.Diameter));
+            var place = one.Place switch { SteelBeamHolePlace.Web => "Alma", SteelBeamHolePlace.TopFlange => Flange(true).Substring(3), SteelBeamHolePlace.BottomFlange => Flange(false).Substring(3), _ => "Los dos patines" };
+            return char.ToUpperInvariant(place[0]) + place.Substring(1) + ": " + (one.Count > 1 ? one.Count + " grupos de " : string.Empty) + one.Rows + " × " + one.Columns + (one.SlotLength is double length ? ", óvalo " + SteelBeamNumbers.Inches(one.Diameter) + " × " + SteelBeamNumbers.Inches(length) : ", Ø " + SteelBeamNumbers.Inches(one.Diameter));
         }
 
         // ------------------------------------------------------------------ «BOM»

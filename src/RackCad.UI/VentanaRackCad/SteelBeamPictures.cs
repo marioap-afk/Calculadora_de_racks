@@ -90,6 +90,15 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
+        // The lateral of an end. The outline of the section is open where a plate starts to hide it: here it is filled whole, under the rest.
+        private static void DrawLateral(SteelBeamSheet sheet, SteelBeamFrame frame, SteelBeamParts parts, SteelBeamView view)
+        {
+            var side = view.Kind == SteelBeamViewKind.LateralRight ? -1 : 1;
+            if (!view.Shapes.Any(shape => shape.Kind == SteelBeamShapeKind.Profile && shape.IsClosed && !shape.IsHidden)) // that one is filled already
+                foreach (var contour in parts.Section.Contour()) sheet.Figure(SteelBeamLooks.Steel, contour.Select(point => frame.At(new Point2D(side * point.X, point.Y))).ToArray(), true);
+            Draw(sheet, frame, view);
+        }
+
         // ------------------------------------------------------------------ «Viga»
 
         private static SteelBeamSheet LongViews(SteelBeamParts parts)
@@ -116,7 +125,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var view = SteelBeamViews.Build(parts, isRight ? SteelBeamViewKind.LateralRight : SteelBeamViewKind.LateralLeft);
             var sheet = new SteelBeamSheet("Vista " + SteelBeamViews.LabelOf(view.Kind).ToLowerInvariant(), HalfWidth, 230);
-            Draw(sheet, SteelBeamFrame.Fit(view.Bounds.MinX, view.Bounds.MaxX, view.Bounds.MinY, view.Bounds.MaxY, HalfWidth, 230, 40, 34, 40, 14), view);
+            DrawLateral(sheet, SteelBeamFrame.Fit(view.Bounds.MinX, view.Bounds.MaxX, view.Bounds.MinY, view.Bounds.MaxY, HalfWidth, 230, 40, 34, 40, 14), parts, view);
             sheet.Title(SteelBeamViews.LabelOf(view.Kind));
             return sheet;
         }
@@ -150,7 +159,7 @@ namespace RackCad.UI.VentanaRackCad
             var (left, right) = (Math.Min(Z(box.MinZ), Z(box.MaxZ)), Math.Max(Z(box.MinZ), Z(box.MaxZ)));
             var frame = SteelBeamFrame.Fit(view.Bounds.MinX, view.Bounds.MaxX, view.Bounds.MinY, view.Bounds.MaxY, MainWidth, H, 112, 52, 112, 66);
             var (x0, x1, y0, y1) = (frame.X(view.Bounds.MinX), frame.X(view.Bounds.MaxX), frame.Y(view.Bounds.MaxY), frame.Y(view.Bounds.MinY));
-            Draw(sheet, frame, view);
+            DrawLateral(sheet, frame, parts, view);
             DrawHoles(sheet, frame, parts, plate, hole => new Point2D(Z(hole.Z), hole.Y));
 
             sheet.Line(SteelBeamLooks.Level, x0 - 8, frame.Y(0), MainWidth - 6, frame.Y(0));
@@ -333,7 +342,7 @@ namespace RackCad.UI.VentanaRackCad
 
             Say(top, 0, 1);
             Say(bottom, -height, -1);
-            var left = height - (top?.Depth ?? 0) - (bottom?.Depth ?? 0);
+            var left = height - (top?.Depth ?? parts.Section.FlangeThickness) - (bottom?.Depth ?? parts.Section.FlangeThickness);
             sheet.Title(top == null && bottom == null ? "Este extremo no está despatinado" : "El despatinado, de lado · quedan " + SteelBeamNumbers.Inches(Math.Round(left, 4)) + " de alma");
             return sheet;
         }
@@ -368,7 +377,7 @@ namespace RackCad.UI.VentanaRackCad
             var (gusset, placed) = (parts.Beam.Content.Gussets[group], parts.Gussets.Where(one => one.Group == group).ToArray());
             var one = placed.FirstOrDefault(each => !each.IsAbove) ?? placed[0];
             var sheet = new SteelBeamSheet("El cartabón, de lado", MainWidth, H);
-            var frame = DrawEnd(sheet, parts, one.IsRight, Math.Max(20, Math.Max(parts.Section.Height, gusset.Along * 1.5)), 0, 0, 100, 40, 100, 44);
+            var frame = DrawEnd(sheet, parts, one.IsRight, Math.Max(20, Math.Max(parts.Section.Height, gusset.Along * 1.5)), 0, 0, 100, one.IsAbove ? 84 : 40, 100, 44);
             var (corner, along, tall) = (one.Triangle[0], one.Triangle[1], one.Triangle[2]);
             var outside = one.IsRight ? 1 : -1;
             var edge = frame.Y(tall.Y) + (one.IsAbove ? -16 : 16);
@@ -387,6 +396,8 @@ namespace RackCad.UI.VentanaRackCad
         // ------------------------------------------------------------------ «Troqueles»
 
         // The web, or a flange, on its own plane: along the beam, and across it as each hole says it is.
+        private static double Up(SteelBeamSection section, bool isInWeb, double across) => isInWeb || section.IsUpright ? -across : across;
+
         private static void DrawPart(SteelBeamSheet sheet, SteelBeamFrame frame, SteelBeamParts parts, bool isInWeb, bool isTop, int marked, double from, double to)
         {
             var section = parts.Section;
@@ -396,11 +407,11 @@ namespace RackCad.UI.VentanaRackCad
             var (start, end) = (Math.Max(from, Cut(false)), Math.Min(to, parts.Beam.Length - Cut(true)));
             if (end <= start) return;
             sheet.Box(SteelBeamLooks.Steel, frame.X(start), frame.Y(high), frame.X(end), frame.Y(low));
-            var lines = isInWeb ? (family == StructuralSectionFamily.Angle ? new[] { -section.Depth + section.FlangeThickness } : new[] { -section.FlangeThickness, -section.Depth + section.FlangeThickness })
+            var lines = isInWeb ? new[] { section.WebRoom.From, section.WebRoom.To }.Where(at => at > 1e-6 && at < section.Depth - 1e-6).Select(at => -at).ToArray()
                 : family switch
                 {
                     StructuralSectionFamily.HssRectangular => new[] { -section.FlangeWidth / 2 + section.WebThickness, section.FlangeWidth / 2 - section.WebThickness },
-                    StructuralSectionFamily.Channel => new[] { section.FlangeWidth / 2 - section.WebThickness },
+                    StructuralSectionFamily.Channel => new[] { Up(section, false, section.AcrossSide * (section.WebThickness - section.FlangeWidth / 2)) },
                     _ => new[] { -section.WebThickness / 2, section.WebThickness / 2 },
                 };
             foreach (var y in lines) sheet.Line(SteelBeamLooks.SteelHidden, frame.X(start), frame.Y(y), frame.X(end), frame.Y(y));
@@ -411,7 +422,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var look = hole.Group == marked ? SteelBeamLooks.Marked : SteelBeamLooks.Hole;
                 var least = hole.Group == marked ? 2.6 : 1.6;
-                var (x, y, radius) = (frame.X(hole.X), frame.Y(-hole.Across), Math.Max(least, hole.Height / 2 * frame.Scale));
+                var (x, y, radius) = (frame.X(hole.X), frame.Y(Up(section, isInWeb, hole.Across)), Math.Max(least, hole.Height / 2 * frame.Scale));
                 if (hole.Length <= hole.Height + 1e-9) sheet.Circle(look, x, y, radius);
                 else sheet.Figure(look, Slot(x, y, Math.Max(radius, hole.Length / 2 * frame.Scale), radius), true);
             }
@@ -432,21 +443,18 @@ namespace RackCad.UI.VentanaRackCad
             var isTop = group.Place != SteelBeamHolePlace.BottomFlange;
             var holes = parts.GroupHoles.Where(hole => hole.Group == at && (isInWeb || hole.IsTop == isTop)).ToArray();
             var sheet = new SteelBeamSheet("El grupo de troqueles, de cerca", MainWidth, H);
-            // The first time it is repeated.
-            var columns = Places(holes.Select(hole => hole.X));
-            if (group.From == SteelBeamFrom.RightEnd) Array.Reverse(columns);
-            columns = columns.Take(group.Columns).OrderBy(x => x).ToArray();
-            var across = Places(holes.Select(hole => hole.Across));
+            // The first time it is repeated: its holes come before the ones of the others, whose columns may be among its own.
+            var columns = Places(holes.Select(hole => Math.Round(hole.X, 6)).Distinct().Take(group.Columns));
+            var rows = Places(holes.Select(hole => Up(section, isInWeb, hole.Across))).Reverse().ToArray(); // from the top
             var length = group.SlotLength ?? group.Diameter;
             var room = Math.Max(6, (isInWeb ? section.Depth : section.FlangeWidth) / 2);
             var (from, to) = (columns[0] - length / 2 - room, columns[^1] + length / 2 + room);
             var (low, high) = isInWeb ? (-section.Depth, 0.0) : (-section.FlangeWidth / 2, section.FlangeWidth / 2);
-            var frame = SteelBeamFrame.Fit(from, to, Math.Min(low, -across[^1] - group.Diameter / 2), Math.Max(high, -across[0] + group.Diameter / 2), MainWidth, H, 96, 50, 96, 66);
+            var frame = SteelBeamFrame.Fit(from, to, Math.Min(low, rows[^1] - group.Diameter / 2), Math.Max(high, rows[0] + group.Diameter / 2), MainWidth, H, 96, 50, 96, 66);
             DrawPart(sheet, frame, parts, isInWeb, isTop, at, from, to);
 
             var (x0, x1, y1) = (frame.X(from), frame.X(to), frame.Y(low));
-            var rows = across.Select(value => -value).ToArray(); // from the top
-            if (isInWeb) sheet.Down(frame.Y(0), frame.Y(rows[0]), x0 - 8, "baja " + SteelBeamNumbers.Inches(Math.Round(-rows[0], 4)), isLeft: true);
+            if (isInWeb) sheet.Down(frame.Y(0), frame.Y(rows[0]), x0 - 8, (section.IsUpright ? "baja " : "del frente ") + SteelBeamNumbers.Inches(Math.Round(-rows[0], 4)), isLeft: true);
             else if (section.FlangeWidth / 2 - rows[0] is var edge && edge > 0) sheet.Down(frame.Y(high), frame.Y(rows[0]), x0 - 8, "orilla " + SteelBeamNumbers.Inches(Math.Round(edge, 4)), isLeft: true);
             if (rows.Length > 1) sheet.Down(frame.Y(rows[0]), frame.Y(rows[1]), x0 - 8, "cada " + SteelBeamNumbers.Inches(Math.Round(rows[0] - rows[1], 4)), isLeft: true);
             if (columns.Length > 1) sheet.Across(frame.X(columns[0]), frame.X(columns[1]), y1 + 14, "cada " + SteelBeamNumbers.Inches(Math.Round(columns[1] - columns[0], 4)));
@@ -455,7 +463,7 @@ namespace RackCad.UI.VentanaRackCad
                 : "el primero a " + SteelBeamNumbers.Inches(Math.Round(parts.FromFace(group.From == SteelBeamFrom.RightEnd, first), 4)) + " del extremo " + (group.From == SteelBeamFrom.RightEnd ? "derecho" : "izquierdo");
             sheet.Text(where, MainWidth / 2, H - 14, SteelBeamLooks.Measure);
             sheet.Down(frame.Y(high), frame.Y(low), x1 + 10, isInWeb ? "peralte " + SteelBeamNumbers.Inches(section.Depth) : "patín " + SteelBeamNumbers.Inches(section.FlangeWidth));
-            sheet.Title((isInWeb ? "En el alma" : group.Place == SteelBeamHolePlace.BothFlanges ? "En los dos patines" : isTop ? "En el patín de arriba" : "En el patín de abajo") + " · "
+            sheet.Title((isInWeb ? "En el alma" : group.Place == SteelBeamHolePlace.BothFlanges ? "En los dos patines" : "En el " + section.FlangeName(isTop)) + " · "
                 + (group.SlotLength is double slot ? "óvalo de " + SteelBeamNumbers.Inches(group.Diameter) + " × " + SteelBeamNumbers.Inches(slot) : "Ø " + SteelBeamNumbers.Inches(group.Diameter)));
             return sheet;
         }
@@ -491,7 +499,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var strips = new List<(string Name, bool IsInWeb, bool IsTop, double Height)> { (section.Definition.Family == StructuralSectionFamily.Angle ? "Ala vertical" : "Alma", true, false, section.Depth) };
-            if (hasFlanges) strips.AddRange(new[] { ("Patín de arriba", false, true, section.FlangeWidth), ("Patín de abajo", false, false, section.FlangeWidth) });
+            if (hasFlanges) strips.AddRange(new[] { true, false }.Select(isTop => ("P" + section.FlangeName(isTop).Substring(1), false, isTop, section.FlangeWidth)));
             var all = new SteelBeamSheet("Dónde van los troqueles", WideWidth, 28 + strips.Sum(strip => strip.Height * scale + 28));
             var y = 28.0;
             all.Text("Dónde van los grupos, en toda la viga", 10, 14, SteelBeamLooks.Title, 0, 12, true);

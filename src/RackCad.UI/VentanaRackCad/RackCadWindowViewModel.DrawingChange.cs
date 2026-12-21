@@ -91,6 +91,7 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var pair in _cabeceraDrafts.Where(p => p.Key.Session == session && !p.Value.Editor.IsNewRack).ToList()) // T7 cab: a new one is not in the drawing
                 marked += Mark(pair.Value.Editor.DrawingChange, pair.Key, EditCabeceraHere);
             TemplatesDrawingChanged(session); // I-76: the page says it, with «Volver a leer del dibujo»
+            SteelBeam?.DrawingChanged(session); // I-88: and so does the page «Viga»
             if (marked > 0) RackList.RefreshStates();
         }
 

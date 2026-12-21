@@ -159,7 +159,7 @@ namespace RackCad.Tests
             var left = View(beam, SteelBeamViewKind.LateralLeft);
             Assert.Equal(6, left.Shapes.Count(shape => shape.IsCircle));
             Assert.Equal(5, Round(left.Shapes.Where(shape => shape.Kind == SteelBeamShapeKind.Plate).Max(shape => shape.Points.Max(point => point.X)))); // the front is at the right
-            Assert.All(left.Shapes.Where(shape => shape.Kind == SteelBeamShapeKind.Profile), shape => Assert.True(shape.IsHidden)); // behind the plate
+            Assert.Contains(left.Shapes, shape => shape.Kind == SteelBeamShapeKind.Profile && shape.IsHidden); // behind the plate
 
             var right = View(beam, SteelBeamViewKind.LateralRight);
             Assert.Equal(0, right.Shapes.Count(shape => shape.IsCircle)); // a bearing plate is seen on its edge
@@ -222,6 +222,17 @@ namespace RackCad.Tests
 
         // ------------------------------------------------------------------ the BOM
 
+        // Each end in three dimensions has its tip at its side, as in the frontal.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EachEndInThreeDimensionsHasItsTipAtItsSide(bool isRight)
+        {
+            var beam = Beam.With(content => content with { Right = content.Left });
+            double Middle(SteelBeamShapeKind kind) => SteelBeamIsometric.Build(beam.Parts(), isRight).Where(face => face.Kind == kind).SelectMany(face => face.Points).Average(point => point.X);
+            Assert.Equal(isRight, Middle(SteelBeamShapeKind.Plate) > Middle(SteelBeamShapeKind.Profile));
+        }
+
         [Fact]
         public void TheBomHasTheBeamWithItsPieces()
         {
@@ -233,7 +244,7 @@ namespace RackCad.Tests
                 "Perfil estructural|W21X44|291.625|1",
                 "Placa|Placa de extremo 3/8\" × 8\" × 27\", 6 barrenos Ø 13/16\" (3 × 2, paso 3\", gramil 5 1/2\")|0|1",
                 "Placa|Placa de apoyo 1/2\" × 11 1/2\" × 8\", 4 barrenos Ø 13/16\" (2 × 2, paso 4\", gramil 8 1/2\")|0|1",
-                "Atiesador|Atiesador 1/4\" × 3\" × 19.8\"|0|6",
+                "Atiesador|Atiesador 1/4\" × 3\" × 19.8\", chaflán 3/4\"|0|6",
                 "Cartabón|Cartabón 3/8\" × 6\" × 6\"|0|2",
             }, beam.Pieces.Select(piece => FormattableString.Invariant($"{piece.Category}|{piece.Description}|{piece.Length}|{piece.Quantity}")));
         }
@@ -245,7 +256,7 @@ namespace RackCad.Tests
             var one = SteelBeamBom.Build(beam, SteelBeamTestKit.Catalog).Components[0];
             Assert.Equal("W21X44, con placa de extremo y 2 ángulos de conexión (troqueles: 9 en el alma y 4 en los patines; despatinado derecho arriba 3 5/8\" × 1\" y abajo 3 5/8\" × 1\")", one.Description);
             var angles = Assert.Single(one.Pieces, piece => piece.Category == SteelBeamBom.Angle);
-            Assert.Equal((2, 14.5, "Ángulo de conexión L4X4X3/8, 5 filas de barrenos Ø 13/16\" cada 3\", gramil 2 1/4\" y 2 1/4\", atornillado"), (angles.Quantity, angles.Length, angles.Description));
+            Assert.Equal((2, 14.5, "Ángulo de conexión L4X4X3/8, 5 filas de barrenos Ø 13/16\" cada 3\", orilla 1 1/4\", gramil 2 1/4\" y 2 1/4\", atornillado"), (angles.Quantity, angles.Length, angles.Description));
             Assert.Equal(292 - 0.375 - 0.5, one.Pieces[0].Length);
         }
 

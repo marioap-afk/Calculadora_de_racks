@@ -178,6 +178,8 @@ namespace RackCad.Application.Persistence
             var kind = SteelBeamDocument.Known(Kind, where + nameof(Kind));
             if (kind is SteelBeamEndKind.EndPlate or SteelBeamEndKind.BearingPlate && Plate == null) throw SteelBeamDocument.Missing(where + nameof(Plate));
             if (kind == SteelBeamEndKind.WebAngles && Angles == null) throw SteelBeamDocument.Missing(where + nameof(Angles));
+            if (TopCopeDepth != null && TopCopeLength == null) throw SteelBeamDocument.Missing(where + nameof(TopCopeLength));
+            if (BottomCopeDepth != null && BottomCopeLength == null) throw SteelBeamDocument.Missing(where + nameof(BottomCopeLength));
             return new SteelBeamEnd(kind, Plate?.ToDomain(where + nameof(Plate) + "."), Angles?.ToDomain(where + nameof(Angles) + "."))
             {
                 TopCope = TopCopeLength is double top ? new SteelBeamCope(top, TopCopeDepth ?? throw SteelBeamDocument.Missing(where + nameof(TopCopeDepth))) : null,
@@ -312,7 +314,7 @@ namespace RackCad.Application.Persistence
             Shift = SteelBeamDocument.Known(Shift, where + nameof(Shift)),
             ShiftOffset = ShiftOffset ?? throw SteelBeamDocument.Missing(where + nameof(ShiftOffset)),
             FromEnd = FromEnd ?? throw SteelBeamDocument.Missing(where + nameof(FromEnd)),
-            Holes = HoleDiameter is not double diameter ? null : new SteelBeamHoles(diameter,
+            Holes = HoleDiameter is not double diameter ? (HoleRows ?? HoleColumns ?? HolePitch ?? HoleGage ?? HoleFirstRow ?? HoleLowerRow) == null ? null : throw SteelBeamDocument.Missing(where + nameof(HoleDiameter)) : new SteelBeamHoles(diameter,
                 HoleRows ?? throw SteelBeamDocument.Missing(where + nameof(HoleRows)), HoleColumns ?? throw SteelBeamDocument.Missing(where + nameof(HoleColumns)),
                 HolePitch ?? throw SteelBeamDocument.Missing(where + nameof(HolePitch)), HoleGage ?? throw SteelBeamDocument.Missing(where + nameof(HoleGage)), HoleFirstRow, HoleLowerRow),
         };
@@ -406,7 +408,7 @@ namespace RackCad.Application.Persistence
             Thickness = Thickness ?? throw SteelBeamDocument.Missing(where + nameof(Thickness)),
             Along = Along ?? throw SteelBeamDocument.Missing(where + nameof(Along)),
             Tall = Tall ?? throw SteelBeamDocument.Missing(where + nameof(Tall)),
-            Plate = PlateThickness is double thickness ? new SteelBeamGussetPlate(thickness, PlateWidth) : null,
+            Plate = PlateThickness is double thickness ? new SteelBeamGussetPlate(thickness, PlateWidth) : PlateWidth == null ? null : throw SteelBeamDocument.Missing(where + nameof(PlateThickness)),
         };
     }
 

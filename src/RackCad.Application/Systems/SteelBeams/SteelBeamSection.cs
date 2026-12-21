@@ -36,16 +36,27 @@ namespace RackCad.Application.Systems.SteelBeams
         private SteelBeamSection(StructuralSectionDefinition definition, SteelBeamContent content)
         {
             Definition = definition;
-            (Depth, FlangeWidth, WebThickness, FlangeThickness) = MeasuresOf(definition);
+            var (depth, width, web, flange) = MeasuresOf(definition);
+            (WebThickness, FlangeThickness) = (web, flange);
 
             // As StructuralSectionPlanBuilder does with an instance: first the mirror, then the turn.
             var turn = content.Mirrored ? Transform2D.MirrorAboutY.Then(Transform2D.RotationDegrees(content.Rotation)) : Transform2D.RotationDegrees(content.Rotation);
             var lies = content.Rotation % 180 != 0;
-            (Height, Width) = lies ? (FlangeWidth, Depth) : (Depth, FlangeWidth);
+            (Height, Width) = lies ? (width, depth) : (depth, width);
             _place = turn.Then(Transform2D.Translation(0, -Height / 2));
-            Boxes = BoxesOf(definition.Family).Select(box => Placed(box.Part, box.MinU, box.MinV, box.MaxU, box.MaxV)).ToArray();
-            IsUpright = content.Rotation % 180 == 0;
+            Boxes = BoxesOf(definition.Family, depth, width).Select(box => Placed(box.Part, box.MinU, box.MinV, box.MaxU, box.MaxV)).ToArray();
+            _lies = lies;
+
+            // The walls of a tube and the legs of an angle are called by where they are; the web and the flanges of the others are the same ones however they are turned.
+            IsUpright = !lies || definition.Family is StructuralSectionFamily.HssRectangular or StructuralSectionFamily.Angle;
+            (Depth, FlangeWidth) = IsUpright ? (Height, Width) : (depth, width);
+            var (up, across) = (Place(0, 1), Place(1, 0));
+            var middle = Place(0, 0);
+            IsTurnedOver = IsUpright ? up.Y < middle.Y : up.X < middle.X;
+            AcrossSide = (IsUpright ? across.X - middle.X : across.Y - middle.Y) < 0 ? -1 : 1;
         }
+
+        private readonly bool _lies;
 
         /// <summary>The section of that content, or null when the catalog does not have it or does not give its measures.</summary>
         public static SteelBeamSection Of(SteelBeamContent content, StructuralSectionCatalog catalog)
@@ -59,9 +70,10 @@ namespace RackCad.Application.Systems.SteelBeams
 
         public string Designation => Definition.DisplayName;
 
-        /// <summary>The depth of the section, before it is turned.</summary>
+        /// <summary>From one flange to the other, both included: up and down, or across a section that lies down. In a tube and in an angle, always up and down.</summary>
         public double Depth { get; }
 
+        /// <summary>What a flange measures from edge to edge, or the horizontal walls of a tube, or the horizontal leg of an angle.</summary>
         public double FlangeWidth { get; }
 
         public double WebThickness { get; }
@@ -76,25 +88,46 @@ namespace RackCad.Application.Systems.SteelBeams
 
         public IReadOnlyList<SteelBeamSectionBox> Boxes { get; }
 
-        /// <summary>It is placed with its depth upright, not lying down.</summary>
+        /// <summary>Its web is upright, not lying down.</summary>
         public bool IsUpright { get; }
+
+        /// <summary>The flange that is the top one in the table is not the first one in the beam: the top one, or the front one of a section that lies down.</summary>
+        internal bool IsTurnedOver { get; }
+
+        /// <summary>Whether what is at the right of the table is towards the front (up, in one that lies down), or -1 when it is not.</summary>
+        public int AcrossSide { get; }
+
+        /// <summary>How its first flange is called in the beam, or its second one.</summary>
+        public string FlangeName(bool isFirst) => IsUpright ? isFirst ? "patín de arriba" : "patín de abajo" : isFirst ? "patín del frente" : "patín de atrás";
 
         /// <summary>It has flanges over and under an upright web: what a cope and the web angles need.</summary>
         public bool TakesCopes => TakesStiffeners && IsUpright;
 
-        /// <summary>What a hole of a group goes through: the web, or the leg or the two walls that take its place.</summary>
-        internal IReadOnlyList<SteelBeamSectionBox> WebBoxes => Definition.Family == StructuralSectionFamily.HssRectangular ? new[] { Boxes[2], Boxes[3] } : new[] { Boxes[0] };
-
-        /// <summary>The top flange or wall, before the section is turned, and the bottom one; null in an angle, which has none.</summary>
-        internal SteelBeamSectionBox FlangeBox(bool isTop) => Definition.Family switch
+        /// <summary>What a hole of a group goes through: the web, or the upright leg or the two upright walls that take its place.</summary>
+        internal IReadOnlyList<SteelBeamSectionBox> WebBoxes => Definition.Family switch
         {
-            StructuralSectionFamily.Angle => null,
-            StructuralSectionFamily.HssRectangular => Boxes[isTop ? 0 : 1],
-            _ => Boxes[isTop ? 1 : 2],
+            StructuralSectionFamily.HssRectangular => _lies ? new[] { Boxes[0], Boxes[1] } : new[] { Boxes[2], Boxes[3] },
+            StructuralSectionFamily.Angle => new[] { Boxes[_lies ? 1 : 0] },
+            _ => new[] { Boxes[0] },
         };
 
-        /// <summary>What is free of flanges for the holes of the web: from the top of the section, before it is turned.</summary>
-        internal (double From, double To) WebRoom => (Definition.Family == StructuralSectionFamily.Angle ? 0 : FlangeThickness, Depth - FlangeThickness);
+        /// <summary>The first flange as the section is placed (<see cref="FlangeName"/>), or the second one; null in an angle, which has none.</summary>
+        internal SteelBeamSectionBox FlangeBox(bool isFirst) => Definition.Family switch
+        {
+            StructuralSectionFamily.Angle => null,
+            StructuralSectionFamily.HssRectangular => (_lies ? new[] { Boxes[2], Boxes[3] } : new[] { Boxes[0], Boxes[1] }).OrderByDescending(box => box.MaxY).ElementAt(isFirst ? 0 : 1),
+            _ => Boxes[isFirst != IsTurnedOver ? 1 : 2],
+        };
+
+        /// <summary>What is free of flanges for the holes of the web, measured as <see cref="SteelBeamPlacedGroupHole.Across"/>. In an angle, its other leg is at one of the two ends.</summary>
+        public (double From, double To) WebRoom => Definition.Family != StructuralSectionFamily.Angle ? (FlangeThickness, Depth - FlangeThickness)
+            : Boxes[_lies ? 0 : 1].MaxY > -1e-6 ? (FlangeThickness, Depth) : (0, Depth - FlangeThickness);
+
+        /// <summary>
+        /// Where a hole is, from how far across it is: in the web, from the top of the beam, or from its front when it lies down; in a flange, from its middle to the front, or up. It
+        /// is its Y when it goes from the back to the front, and its Z when it goes up.
+        /// </summary>
+        internal double MiddleOf(bool isInWeb, double across) => IsUpright ? isInWeb ? -across : across : isInWeb ? Width / 2 - across : across - Height / 2;
 
         private bool IsChannel => Definition.Family == StructuralSectionFamily.Channel;
 
@@ -183,9 +216,9 @@ namespace RackCad.Application.Systems.SteelBeams
         }
 
         // Before the turn: the web of a channel and the corner of an angle at the back, as the engine of sections has them.
-        private IReadOnlyList<(SteelBeamSectionPart Part, double MinU, double MinV, double MaxU, double MaxV)> BoxesOf(StructuralSectionFamily family)
+        private IReadOnlyList<(SteelBeamSectionPart Part, double MinU, double MinV, double MaxU, double MaxV)> BoxesOf(StructuralSectionFamily family, double depth, double width)
         {
-            var (b, d, w, f) = (FlangeWidth / 2, Depth / 2, WebThickness, FlangeThickness);
+            var (b, d, w, f) = (width / 2, depth / 2, WebThickness, FlangeThickness);
             switch (family)
             {
                 case StructuralSectionFamily.HssRectangular:

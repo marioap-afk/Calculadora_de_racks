@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using RackCad.Application.Persistence;
+using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 
@@ -59,6 +60,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (SteelBeam == null) return;
                 SteelBeam.HostChanged();
+                if (_steelBeamAsked != Panel.PresentedSession) _steelBeamAsked = null;
                 if (!IsSteelBeamPage || _inFlight != null || _shortcutAsking || !(Panel.PresentedSession is SessionId session) || _steelBeamAsked == session) return;
                 SteelBeam.ReadTemplates();
             });
@@ -138,8 +140,14 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the library and «Plantillas de dibujo»
 
-        void ISteelBeamPageHost.SaveSteelBeamToLibrary() => BeginLibrarySave(new RackCadLibrarySaveSource(SteelBeam, SteelBeam.Beam.Name, "Viga",
-            () => ChangesNote(!SteelBeam.IsEditing, SteelBeam.IsDirty), name => (RackProject.ForSteelBeam(SteelBeam.Beam with { Name = name }), null), SteelBeam.LibraryRefusal));
+        void ISteelBeamPageHost.SaveSteelBeamToLibrary()
+        {
+            // What is saved is what the page shows then, but of this beam: with another one in the page it would go under the name of this one.
+            var loaded = SteelBeam.Loaded;
+            BeginLibrarySave(new RackCadLibrarySaveSource(SteelBeam, SteelBeam.Beam.Name, "Viga", () => ChangesNote(!SteelBeam.IsEditing, SteelBeam.IsDirty),
+                name => (RackProject.ForSteelBeam(SteelBeam.Beam with { Name = name }), null),
+                () => SteelBeam.Loaded != loaded ? "La página «Viga» ya tiene otra viga: vuelve a ella y pulsa «Guardar en biblioteca…» otra vez." : SteelBeam.LibraryRefusal()));
+        }
 
         // A beam of the library, as a new one of the page.
         private void OpenLibrarySteelBeam(RackProject project, string name)
@@ -149,14 +157,14 @@ namespace RackCad.UI.VentanaRackCad
             if (refusal != null) Say("No se abrió «" + name + "»: " + refusal, failed: true);
         }
 
-        /// <summary>A beam template of «Plantillas de dibujo»: the page «Viga», with a new beam that follows it.</summary>
-        public void OpenSteelBeamTemplate(string id)
+        /// <summary>A beam template of «Plantillas de dibujo»: the page «Viga», with a new beam that follows it, or with the one it has when it already does.</summary>
+        private void OpenSteelBeamTemplate(SessionId session, string id, IReadOnlyList<SteelBeamTemplateEntry> templates)
         {
             Contained(() =>
             {
-                SteelBeam.Shown();
-                SteelBeam.StartFromTemplate(id);
-                ShowPage(RackCadWindowPage.Viga);
+                var refusal = SteelBeam.StartFromTemplate(id, templates, session);
+                ShowPage(RackCadWindowPage.Viga); // where the changes are, when it was not opened
+                if (refusal != null) Say("No se abrió la plantilla. " + refusal, failed: true);
             });
         }
 
@@ -196,8 +204,12 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (_steelBeamReadComes) return null;
             _steelBeamAsked = Panel.PresentedSession;
-            return AskSteelBeam(SteelBeamOperation.Templates, null, null, null, (id, session) => _steelBeamDoor.RequestSteelBeam(new RackDoorRequest(id, session, null)));
+            var refusal = AskSteelBeam(SteelBeamOperation.Templates, null, null, null, (id, session) => _steelBeamDoor.RequestSteelBeam(new RackDoorRequest(id, session, null)));
+            if (refusal != null) _steelBeamAsked = null; // AutoCAD was busy: the next change of the window asks again, once this call is over
+            return refusal;
         }
+
+        string ISteelBeamPageHost.RequestSteelBeam(string rackId) => _steelBeamReadComes ? null : RequestSteelBeamRead(rackId);
 
         string ISteelBeamPageHost.RequestSteelBeamWrite(SteelBeamWriteRequest request, SteelBeamOperation operation)
         {

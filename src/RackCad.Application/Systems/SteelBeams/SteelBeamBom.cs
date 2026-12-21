@@ -77,9 +77,11 @@ namespace RackCad.Application.Systems.SteelBeams
         /// <summary>What is done to the section itself: its holes, those of the bolted angles among them, and what is cut of its ends; empty for nothing.</summary>
         public static string WorkOf(SteelBeamParts parts)
         {
-            var inWeb = parts.GroupHoles.Where(hole => hole.IsInWeb).Select(hole => (hole.Group, hole.X, hole.Across)).Distinct().Count()
+            // Two groups with a hole at the same place are one hole.
+            (bool, double, double) PlaceOf(SteelBeamPlacedGroupHole hole) => (hole.IsTop, Math.Round(hole.X, 4), Math.Round(hole.Across, 4));
+            var inWeb = parts.GroupHoles.Where(hole => hole.IsInWeb).Select(PlaceOf).Distinct().Count()
                 + parts.Angles.Where(angle => angle.IsFront && angle.WebHoleX != null).Sum(angle => angle.Rows.Count);
-            var inFlanges = parts.GroupHoles.Count(hole => !hole.IsInWeb);
+            var inFlanges = parts.GroupHoles.Where(hole => !hole.IsInWeb).Select(PlaceOf).Distinct().Count();
             var holes = new[] { inWeb > 0 ? inWeb + " en el alma" : null, inFlanges > 0 ? inFlanges + " en los patines" : null }.Where(text => text != null).ToArray();
             var work = new List<string>();
             if (holes.Length > 0) work.Add("troqueles: " + string.Join(" y ", holes));
@@ -99,12 +101,12 @@ namespace RackCad.Application.Systems.SteelBeams
             foreach (var angle in parts.Angles)
             {
                 var angles = parts.EndAt(angle.IsRight).Angles;
-                yield return (Angle, "Ángulo de conexión " + parts.NameOf(angles.SectionId) + ", " + angles.Rows + (angles.Rows == 1 ? " fila" : " filas") + " de barrenos Ø " + SteelBeamNumbers.Inches(angles.HoleDiameter)
-                    + (angles.Rows > 1 ? " cada " + SteelBeamNumbers.Inches(angles.Pitch) : string.Empty) + ", gramil " + SteelBeamNumbers.Inches(angles.OtherGage)
+                yield return (Angle, "Ángulo de conexión " + parts.NameOf(angles.SectionId) + (Math.Abs(angle.WebLeg - angle.OtherLeg) < 1e-6 ? string.Empty : angles.LongLegOnWeb ? ", el ala larga en el alma" : ", el ala corta en el alma") + ", " + angles.Rows + (angles.Rows == 1 ? " fila" : " filas") + " de barrenos Ø " + SteelBeamNumbers.Inches(angles.HoleDiameter)
+                    + (angles.Rows > 1 ? " cada " + SteelBeamNumbers.Inches(angles.Pitch) : string.Empty) + ", orilla " + SteelBeamNumbers.Inches(angles.FirstRow) + ", gramil " + SteelBeamNumbers.Inches(angles.OtherGage)
                     + (angles.IsBolted ? " y " + SteelBeamNumbers.Inches(angles.WebGage) + ", atornillado" : ", soldado"), angles.Height);
             }
 
-            foreach (var one in parts.Stiffeners) yield return (Stiffener, "Atiesador " + TextOf(one.Thickness, one.Width, one.Height), 0);
+            foreach (var one in parts.Stiffeners) yield return (Stiffener, "Atiesador " + TextOf(one.Thickness, one.Width, one.Height) + (parts.Beam.Content.Stiffeners[one.Group].Clip is var clip && clip > 0 ? ", chaflán " + SteelBeamNumbers.Inches(clip) : string.Empty), 0);
             foreach (var one in parts.Gussets.Select(gusset => parts.Beam.Content.Gussets[gusset.Group])) yield return (Gusset, "Cartabón " + TextOf(one.Thickness, one.Along, one.Tall), 0);
             foreach (var one in parts.GussetPlates)
                 yield return (Plate, "Placa de cartabón " + SteelBeamSizes.ThicknessText(parts.Beam.Content.Gussets[one.Group].Plate.Thickness) + " × " + SteelBeamNumbers.Inches(one.Width) + " × " + SteelBeamNumbers.Inches(Math.Round(one.Length * 16) / 16), 0);
@@ -116,7 +118,10 @@ namespace RackCad.Application.Systems.SteelBeams
               + (holes.Rows > 1 ? ", paso " + SteelBeamNumbers.Inches(holes.Pitch) : string.Empty) + (holes.Columns > 1 ? ", gramil " + SteelBeamNumbers.Inches(holes.Gage) : string.Empty)
               + (holes.FirstRow is double first ? ", orilla " + SteelBeamNumbers.Inches(first) : string.Empty) + (holes.LowerRow is double lower ? ", y una fila a " + SteelBeamNumbers.Inches(lower) + " de abajo" : string.Empty) + ")";
 
-        // What tells two beams of the same section apart in the total of the drawing: the same content always gives the same mark.
-        private static string MarkOf(SteelBeamContent content) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(SteelBeamDocument.TextOf(content)))).Substring(0, 6);
+        // What tells two beams of the same section apart in the total of the drawing: the same content always gives the same mark. The beam that receives it is not a part of it.
+        private static string MarkOf(SteelBeamContent content) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(SteelBeamDocument.TextOf(content with
+        {
+            Left = content.Left with { ReceivingSectionId = null }, Right = content.Right with { ReceivingSectionId = null },
+        })))).Substring(0, 6);
     }
 }

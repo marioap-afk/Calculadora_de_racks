@@ -67,6 +67,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private SteelBeamTab _tab;
         private string _shape;
+        private string _place; // what the cells of the tab are about: another one has other cells, although they are called the same
+        private int _loaded; // how many beams the page has had
         private bool _isRight; // the end the tabs of the ends show
         private bool _endsTogether; // what is changed in an end is changed in the other: both are the same
         private int _stiffener;
@@ -77,7 +79,7 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isByTwoPoints;
 
         /// <summary>What «Deshacer» brings back: the beam and, where another one took its place, which one was opened and how it was written.</summary>
-        private sealed record PastSteelBeam(SteelBeam Beam, bool WasReplaced = false, OpenedSteelBeam Opened = null, SteelBeam Clean = null);
+        private sealed record PastSteelBeam(SteelBeam Beam, bool WasTogether, bool WasReplaced = false, OpenedSteelBeam Opened = null, SteelBeam Clean = null);
 
         internal SteelBeamPageViewModel(ISteelBeamPageHost host, Func<StructuralSectionCatalog> loadCatalog)
         {
@@ -136,6 +138,9 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the beam
 
+        /// <summary>Another number is another beam in the page, not a change of the one it had.</summary>
+        internal int Loaded => _loaded;
+
         /// <summary>The beam the page shows.</summary>
         public SteelBeam Beam => _beam;
 
@@ -162,7 +167,7 @@ namespace RackCad.UI.VentanaRackCad
             if (!HasBeam) return;
             var changed = change(_beam);
             if (Equals(changed, _beam)) return;
-            Remember(new PastSteelBeam(_beam));
+            Remember(new PastSteelBeam(_beam, _endsTogether));
             Show(changed);
         }
 
@@ -186,10 +191,11 @@ namespace RackCad.UI.VentanaRackCad
             if (last.WasReplaced)
             {
                 (_opened, _clean) = (last.Opened, last.Clean);
-                _shape = null;
+                _loaded++;
                 ViewsChanged();
             }
 
+            _endsTogether = last.WasTogether;
             Show(last.Beam);
         }
 
@@ -202,7 +208,8 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>A beam of the library, as a new one; the reason when the page has something else to write.</summary>
         internal string OpenNew(SteelBeam beam)
         {
-            Shown();
+            // Only the catalog: the templates are asked for when the page is shown, and a request that waits would refuse this very beam.
+            if (_catalog == null) ReadCatalog();
             if (!HasBeam) return CatalogNotice;
             if (OpenRefusal() is string refusal) return refusal;
             Replace(beam);
@@ -211,7 +218,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private void Replace(SteelBeam beam)
         {
-            var had = new PastSteelBeam(_beam, true, _opened, _clean);
+            var had = new PastSteelBeam(_beam, _endsTogether, true, _opened, _clean);
             _opened = null;
             Load(beam);
             Remember(had);
@@ -223,21 +230,31 @@ namespace RackCad.UI.VentanaRackCad
         {
             _past.Clear();
             _clean = beam;
-            _shape = null;
+            _loaded++;
             _rememberedEnds.Clear();
             _customSizes.Clear();
             (_stiffener, _gusset, _group) = (0, 0, 0);
             _endsTogether = Equals(beam.Content.Left, beam.Content.Right);
-            Blocks = Array.Empty<MezzanineBlock>();
             CloseQuestion();
             ViewsChanged();
             Show(beam);
-            ShowSection();
+        }
+
+        // What the drawing did to the beams it has is done to the ones «Deshacer» would bring back too: one that was as the drawing had it still is.
+        private void SettlePast(Func<SteelBeam, SteelBeam> settle, bool onlyTheOneShown = false)
+        {
+            var from = onlyTheOneShown ? _past.FindLastIndex(past => past.WasReplaced) + 1 : 0;
+            for (var at = from; at < _past.Count; at++)
+            {
+                var past = _past[at];
+                _past[at] = past with { Beam = settle(past.Beam), Clean = past.Clean == null ? null : settle(past.Clean) };
+            }
         }
 
         private void Show(SteelBeam beam)
         {
-            if (_beam?.Content.SectionId != beam.Content.SectionId) _rememberedEnds.Clear(); // they were for the other section
+            var isOther = _beam?.Content.SectionId != beam.Content.SectionId;
+            if (isOther) _rememberedEnds.Clear(); // they were for the other section
             _beam = beam;
             _endsTogether &= Equals(beam.Content.Left, beam.Content.Right);
             _parts = SteelBeamParts.Of(beam, _catalog);
@@ -245,7 +262,9 @@ namespace RackCad.UI.VentanaRackCad
             _stiffener = Math.Max(0, Math.Min(_stiffener, beam.Content.Stiffeners.Count - 1));
             _gusset = Math.Max(0, Math.Min(_gusset, beam.Content.Gussets.Count - 1));
             _group = Math.Max(0, Math.Min(_group, beam.Content.HoleGroups.Count - 1));
+            if (_asked != null && !SteelBeamTemplates.SameId(_asked.Id, beam.TemplateId)) CloseQuestion(); // the question was about the template it had
             Refresh();
+            if (isOther && Section == null) ShowSection(); // a template or «Deshacer» brought it: the list is of another family, or of another search
             RefreshTemplates();
             foreach (var name in new[] { nameof(Beam), nameof(HasBeam), nameof(NameText), nameof(Errors), nameof(HasErrors), nameof(ErrorsTitle), nameof(SectionText) }) OnPropertyChanged(name);
         }
@@ -308,8 +327,6 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (_tab == value) return;
                 _tab = value;
-                _shape = null;
-                Blocks = Array.Empty<MezzanineBlock>();
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(IsBeamTab));
                 Refresh();
@@ -321,6 +338,15 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>The parts of the tab.</summary>
         public IReadOnlyList<MezzanineBlock> Blocks { get; private set; } = Array.Empty<MezzanineBlock>();
+
+        private string PlaceOf() => _loaded + "/" + _tab + "/" + _tab switch
+        {
+            SteelBeamTab.Ends or SteelBeamTab.Copes => _isRight.ToString(),
+            SteelBeamTab.Stiffeners => _stiffener + " de " + _beam.Content.Stiffeners.Count,
+            SteelBeamTab.Gussets => _gusset + " de " + _beam.Content.Gussets.Count,
+            SteelBeamTab.Holes => _group + " de " + _beam.Content.HoleGroups.Count,
+            _ => string.Empty,
+        };
 
         private IEnumerable<MezzanineCell> AllCells => Blocks.SelectMany(block => block.Cells);
 
@@ -336,6 +362,13 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(NoNoticesText));
             if (HasBeam)
             {
+                var place = PlaceOf();
+                if (place != _place)
+                {
+                    (_place, _shape) = (place, null);
+                    Blocks = Array.Empty<MezzanineBlock>(); // what could not be read was about the other place
+                }
+
                 var made = BlocksOf();
                 var shape = ShapeOf(made);
                 if (shape == _shape) foreach (var cell in AllCells) cell.Refresh();

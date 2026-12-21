@@ -216,6 +216,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnSaveToLibraryClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.SaveToLibrary);
 
+        private void OnRereadClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.Reread);
+
         private void OnTemplateUpdateClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.UpdateTemplate);
 
         private void OnTemplateBackClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.BackToTemplate);

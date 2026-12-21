@@ -31,6 +31,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The read of the templates of the drawing.</summary>
         string RequestSteelBeamTemplates();
 
+        /// <summary>The read of a beam of the drawing, with its templates.</summary>
+        string RequestSteelBeam(string rackId);
+
         /// <summary>«Guardar en biblioteca…»: the page of the library, with this beam.</summary>
         void SaveSteelBeamToLibrary();
 
@@ -87,6 +90,7 @@ namespace RackCad.UI.VentanaRackCad
         private SteelBeamRead _lastRead;
         private string _status = string.Empty;
         private bool _statusFailed;
+        private bool _isStale;
 
         // ------------------------------------------------------------------ the beam of the drawing opened in the page
 
@@ -164,11 +168,13 @@ namespace RackCad.UI.VentanaRackCad
             if (refusal != null) Say(refusal, failed: true);
         }
 
-        /// <summary>«Dejar de editarla»: the page lets the beam go and keeps what it shows as a new one, not written; the drawing does not change.</summary>
+        /// <summary>«Copiar como nueva»: the page lets the beam go and keeps what it shows as a new one, not written; the drawing does not change.</summary>
         public void StopEditing()
         {
             if (!IsEditing || !CanLetGo) return;
+            var name = OpenedName;
             LetGo();
+            if (_beam.Name == name) Show(_beam with { Name = string.Empty }); // it is another beam: RackCad gives it the next name of the drawing, unless it is written
             Say(string.Empty, failed: false);
         }
 
@@ -294,14 +300,21 @@ namespace RackCad.UI.VentanaRackCad
                     _opened = new OpenedSteelBeam(answer.RackId, session, answer.Beam.Name);
                     var changed = !Equals(_beam, _sent);
                     _clean = answer.Beam;
+                    // What the drawing gave it is not a change to undo.
+                    SettlePast(beam => beam with { Name = beam.Name == _sent.Name ? answer.Beam.Name : beam.Name, Length = beam.Length == _sent.Length ? answer.Beam.Length : beam.Length }, onlyTheOneShown: true);
                     // What was changed while it was written stays, over what the drawing has.
                     Show(changed ? _beam with { Name = _beam.Name == _sent.Name ? answer.Beam.Name : _beam.Name, Length = _beam.Length == _sent.Length ? answer.Beam.Length : _beam.Length } : answer.Beam);
                 }
                 else TemplateWritten();
 
+                TemplateReachedPast();
                 if (_operation == SteelBeamOperation.Insert) CloseViews();
             }
-            else if (IsEditing) LetGoIfGone(answer.Message);
+            else
+            {
+                if (IsEditing) LetGoIfGone(answer.Message);
+                _isStale |= answer.Message == SteelBeamDoorTexts.TemplateGone;
+            }
 
             Say(answer.Message, answer.Failed);
         }
@@ -319,7 +332,27 @@ namespace RackCad.UI.VentanaRackCad
         {
             ReadCatalog();
             RaiseDoor();
-            ReadTemplates();
+            if (_isStale) Reread(quiet: true);
+            else ReadTemplates();
+        }
+
+        /// <summary>Something that is not the page changed the drawing since it was read: a «U», another command.</summary>
+        public bool IsStale => _isStale;
+
+        internal void DrawingChanged(SessionId session)
+        {
+            if (_isStale || (_templatesSession != session && _opened?.Session != session)) return;
+            _isStale = true;
+            RaiseDoor();
+        }
+
+        /// <summary>«Volver a leer del dibujo»: the beam opened, when the page has nothing to write of it, with the templates; or only these.</summary>
+        public void Reread() => Reread(quiet: false);
+
+        private void Reread(bool quiet)
+        {
+            var refusal = DoorRefusal ?? (IsEditing && !IsDirty && _host.IsPresented(_opened.Session) ? _host.RequestSteelBeam(OpenedRackId) : _host.RequestSteelBeamTemplates());
+            if (refusal != null && !quiet) Say(refusal, failed: true);
         }
 
         /// <summary>Asks for the templates of the drawing presented, unless they are there.</summary>
@@ -376,7 +409,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             nameof(IsEditing), nameof(OpenedRackId), nameof(OpenedName), nameof(IsDirty), nameof(StateText), nameof(CanUpdate), nameof(UpdateTip), nameof(CanInsert), nameof(InsertReason), nameof(IsWaiting),
             nameof(CanLetGo), nameof(CanUndo), nameof(CanSaveToLibrary), nameof(StatusText), nameof(HasStatus), nameof(StatusFailed), nameof(TemplateStateText), nameof(IsOffTemplate), nameof(CanWriteTemplate),
-            nameof(CanSaveTemplate), nameof(CanChangeTemplate), nameof(UpdateTemplateText), nameof(TemplateTip), nameof(CanConfirmTemplate),
+            nameof(CanSaveTemplate), nameof(CanChangeTemplate), nameof(IsStale), nameof(UpdateTemplateText), nameof(TemplateTip), nameof(CanConfirmTemplate),
         };
 
         private void RaiseDoor()

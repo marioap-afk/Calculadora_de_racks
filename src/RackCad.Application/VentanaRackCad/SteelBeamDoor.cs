@@ -73,8 +73,11 @@ namespace RackCad.Application.VentanaRackCad
     /// <summary>The views of the beams of a drawing, each with its envelope, in the order of its blocks, and the register of its templates.</summary>
     public sealed record SteelBeamDrawing(IReadOnlyList<RackEmbedDocument> Views, DrawingTemplatesRegister Register);
 
-    /// <summary>A beam of the drawing that is written: its data, and its views by their place in <see cref="SteelBeamDrawing.Views"/>.</summary>
-    public sealed record SteelBeamRackWrite(string RackId, SteelBeam Beam, string DesignJson, IReadOnlyList<(int Index, SteelBeamViewKind Kind)> Views);
+    /// <summary>
+    /// A beam of the drawing that is written: its data, and its views by their place in <see cref="SteelBeamDrawing.Views"/>. Its lines are drawn again only when they may be others
+    /// (<see cref="Redraws"/>): a template that is renamed or deleted only changes what its beams say, also of one whose section the catalog does not have.
+    /// </summary>
+    public sealed record SteelBeamRackWrite(string RackId, SteelBeam Beam, string DesignJson, IReadOnlyList<(int Index, SteelBeamViewKind Kind)> Views, bool Redraws = true);
 
     /// <summary>
     /// What a write does to the drawing: whether it can and, if not, why; the beam of the page with its name and its design, the views that are added, every beam that is redrawn
@@ -217,6 +220,7 @@ namespace RackCad.Application.VentanaRackCad
 
             // Every beam that is redrawn: the one of the page, and the others that follow the template of the action.
             var racks = new List<SteelBeamRackWrite>();
+            var looked = new List<string>(); // the ones whose length gives them something to look at
             if (isOfDrawing) racks.Add(new SteelBeamRackWrite(request.RackId.Trim(), own, ownJson, ViewsOf(request.RackId, drawing)));
             foreach (var one in beams.Where(one => before != null && SteelBeamTemplates.SameId(one.Beam?.TemplateId, before.Id) && !(isOfDrawing && SteelBeamTemplates.SameId(one.RackId, request.RackId))))
             {
@@ -228,15 +232,20 @@ namespace RackCad.Application.VentanaRackCad
                 {
                     beam = SteelBeamTemplates.Follow(beam, after);
                     if (SteelBeamRules.ErrorsOf(beam, catalog).FirstOrDefault() is string error) return SteelBeamWritePlan.Refused(SteelBeamDoorTexts.CannotTake(name, beam.Length, error));
+                    if (SteelBeamRules.LengthNoticesOf(beam, catalog).Count > 0) looked.Add(name);
                 }
 
-                racks.Add(new SteelBeamRackWrite(one.RackId, beam, SteelBeamDesign.JsonOf(beam, project), ViewsOf(one.RackId, drawing)));
+                racks.Add(new SteelBeamRackWrite(one.RackId, beam, SteelBeamDesign.JsonOf(beam, project), ViewsOf(one.RackId, drawing), action == SteelBeamTemplateAction.Save));
             }
 
             if (before != null && beams.Where(one => one.Beam == null).Select(one => one.Name).ToArray() is { Length: > 0 } unread) notes.Add(SteelBeamDoorTexts.Unread(unread));
 
-            // The register gets what changed, and the template a written beam brings when it did not have it.
-            var changes = action != SteelBeamTemplateAction.None || (own?.TemplateId != null && !register.Beams.Any(one => SteelBeamTemplates.SameId(one.Id, own.TemplateId)));
+            if (looked.Count > 0) notes.Add(SteelBeamDoorTexts.LookAt(looked));
+            if (own != null && request.IsNew && request.ByTwoPoints && SteelBeamRules.LengthNoticesOf(own, catalog) is { Count: > 0 } notices) notes.Add("Con ese largo hay avisos. " + string.Join(" ", notices));
+
+            // The register gets what changed, and a template the drawing had only in a beam: the one written brings it, or was the last one to carry it.
+            var brought = own?.TemplateId ?? request.Beam?.TemplateId;
+            var changes = action != SteelBeamTemplateAction.None || (templates.Any(one => SteelBeamTemplates.SameId(one.Id, brought)) && !register.Beams.Any(one => SteelBeamTemplates.SameId(one.Id, brought)));
             return new SteelBeamWritePlan(true, null)
             {
                 Beam = own,
@@ -258,7 +267,12 @@ namespace RackCad.Application.VentanaRackCad
             {
                 if (!canJoin) return beam;
                 var carried = SteelBeamTemplates.CarriedBy(beam);
-                if (SteelBeamTemplates.NameRefusal(carried.Name, carried.Id, templates) != null) return SteelBeamTemplates.LetGo(beam);
+                if (SteelBeamTemplates.NameRefusal(carried.Name, carried.Id, templates) != null)
+                {
+                    notes.Add("El dibujo ya tiene otra plantilla «" + carried.Name + "»: la viga no sigue ninguna.");
+                    return SteelBeamTemplates.LetGo(beam);
+                }
+
                 templates.Add(carried);
                 return beam;
             }

@@ -151,7 +151,7 @@ namespace RackCad.UI.VentanaRackCad
         public event Action<string> OpenRackRequested;
 
         /// <summary>I-88: a beam template opens in the page «Viga», where it is changed.</summary>
-        public event Action<string> OpenBeamRequested;
+        public event Action<string, IReadOnlyList<SteelBeamTemplateEntry>> OpenBeamRequested;
 
         /// <summary>I-88: what a beam template has, in one line; the window gives it, which has the catalog of sections.</summary>
         internal Func<SteelBeamContent, string> BeamText { get; set; } = _ => string.Empty;
@@ -166,7 +166,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public void OpenBeam(string id)
         {
-            if (id != null) OpenBeamRequested?.Invoke(id);
+            if (id != null && _snapshot != null) OpenBeamRequested?.Invoke(id, _snapshot.Beams);
         }
 
         // ------------------------------------------------------------------ the state of the page

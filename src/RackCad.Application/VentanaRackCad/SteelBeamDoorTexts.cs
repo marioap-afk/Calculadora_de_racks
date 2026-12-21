@@ -80,6 +80,9 @@ namespace RackCad.Application.VentanaRackCad
         public static string CannotTake(string name, double length, string error) =>
             Capital(Named(name)) + ", que mide " + SteelBeamNumbers.Inches(length) + ", no puede tomar esta plantilla: " + error + " No se escribió nada.";
 
+        /// <summary>The beams whose length is short for what their template has now: they are drawn, and the page says what of.</summary>
+        public static string LookAt(IReadOnlyList<string> names) => "Por su largo, revisa los avisos de " + string.Join(", ", names.Select(Named)) + ": ábrela" + (names.Count == 1 ? string.Empty : "s") + " en la página.";
+
         public static string Unread(IReadOnlyList<string> names) => "No se leyeron los datos de " + string.Join(", ", names.Select(Named)) + ": si " + (names.Count == 1 ? "sigue" : "siguen")
             + " esa plantilla, no " + (names.Count == 1 ? "cambió." : "cambiaron.");
 

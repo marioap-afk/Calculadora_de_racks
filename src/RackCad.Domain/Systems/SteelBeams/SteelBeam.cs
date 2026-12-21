@@ -59,14 +59,17 @@ namespace RackCad.Domain.Systems.SteelBeams
         Back,
     }
 
-    /// <summary>Which flange a stiffener that does not reach both is against.</summary>
+    /// <summary>Which flange a stiffener that does not reach both is against, as the section is placed; in one that lies down, the top one is the front one.</summary>
     public enum SteelBeamFlange
     {
         Top = 0,
         Bottom,
     }
 
-    /// <summary>Which part of the section a group of holes goes through. In a tube, the web is its two sides and a flange, its top or its bottom.</summary>
+    /// <summary>
+    /// Which part of the section a group of holes goes through, as it is placed: in a tube, the web is its two sides and a flange, its top or its bottom. In a section that lies
+    /// down, the top flange is the front one.
+    /// </summary>
     public enum SteelBeamHolePlace
     {
         Web = 0,
@@ -266,7 +269,7 @@ namespace RackCad.Domain.Systems.SteelBeams
 
         public double At { get; init; }
 
-        /// <summary>Of a group in the web: from the top of the section to its first row; null for centred.</summary>
+        /// <summary>Of a group in the web: from the top of the section (its front edge, lying down) to its first row; null for centred.</summary>
         public double? Top { get; init; }
 
         public int Count { get; init; } = 1;

@@ -33,7 +33,7 @@ namespace RackCad.Application.Systems.SteelBeams
         /// <summary>An end plate that fits that section: between its flanges, with its holes at both sides of the web, or past a tube, an angle or a channel.</summary>
         public static SteelBeamPlate EndPlateFor(SteelBeamSection section)
         {
-            var isOpen = section != null && section.TakesStiffeners && section.Definition.Family != StructuralSectionFamily.Channel && section.Height == section.Depth;
+            var isOpen = section != null && section.TakesStiffeners && section.Definition.Family != StructuralSectionFamily.Channel && section.IsUpright;
             var gage = isOpen || section == null ? 5.5 : Up(section.Width + 2, 0.5);
             var height = Math.Max(4, Math.Floor(((section?.Height ?? 21) - 2) * 2) / 2);
             var rows = Math.Max(1, Math.Min(6, (int)Math.Floor((height - 3) / 3) + 1));

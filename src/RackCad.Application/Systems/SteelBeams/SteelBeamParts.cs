@@ -42,7 +42,7 @@ namespace RackCad.Application.Systems.SteelBeams
 
     /// <summary>
     /// A hole of a group in its place, through one piece of the section. <see cref="Middle"/> is its Y when it goes from the back to the front, and its Z when it is
-    /// <see cref="IsVertical"/>; <see cref="Across"/> is how far it is from the top of the section, in the web, or from its middle, in a flange, before the section is turned.
+    /// <see cref="IsVertical"/>; <see cref="Across"/> is how far it is from the top of the beam, in the web, or from the middle of a flange (<see cref="SteelBeamSection.MiddleOf"/>).
     /// </summary>
     public sealed record SteelBeamPlacedGroupHole(int Group, bool IsInWeb, bool IsTop, double X, double Middle, bool IsVertical, double Across, double Length, double Height, SteelBeamSectionBox Through)
     {
@@ -103,6 +103,34 @@ namespace RackCad.Application.Systems.SteelBeams
 
         public IReadOnlyList<SteelBeamPlacedGroupHole> GroupHoles { get; }
 
+        private IReadOnlyList<(int One, int Other)> _groupClashes;
+
+        /// <summary>The groups of holes with one that is over another: of the same group, or of two of them (the first one has the lower number).</summary>
+        internal IReadOnlyList<(int One, int Other)> GroupClashes => _groupClashes ??= ClashesOf();
+
+        // By their places along the beam, so each hole is only looked at with the ones by its side.
+        private IReadOnlyList<(int One, int Other)> ClashesOf()
+        {
+            var clashes = new HashSet<(int, int)>();
+            foreach (var piece in GroupHoles.GroupBy(hole => hole.Through))
+            {
+                var holes = piece.OrderBy(hole => hole.MinX).ToArray();
+                for (var one = 0; one < holes.Length; one++)
+                    for (var other = one + 1; other < holes.Length && holes[other].MinX < holes[one].MaxX - 1e-6; other++)
+                    {
+                        var (a, b) = (holes[one], holes[other]);
+                        var groups = (Math.Min(a.Group, b.Group), Math.Max(a.Group, b.Group));
+                        if (clashes.Contains(groups)) continue;
+                        // A slotted hole is its middle line with a round end at each tip; a round one is only its middle.
+                        var along = Math.Max(0, Math.Abs(a.X - b.X) - (a.Length - a.Height + b.Length - b.Height) / 2);
+                        var across = a.Middle - b.Middle;
+                        if (Math.Sqrt(along * along + across * across) < (a.Height + b.Height) / 2 - 1e-6) clashes.Add(groups);
+                    }
+            }
+
+            return clashes.OrderBy(pair => pair).ToArray();
+        }
+
         public SteelBeamEnd EndAt(bool isRight) => isRight ? Beam.Content.Right : Beam.Content.Left;
 
         public SteelBeamPlacedPlate PlateAt(bool isRight) => Plates.FirstOrDefault(plate => plate.IsRight == isRight);
@@ -112,8 +140,8 @@ namespace RackCad.Application.Systems.SteelBeams
         /// <summary>What was cut of that end; null when nothing was, or when the section does not take copes.</summary>
         public SteelBeamCope CopeAt(bool isRight, bool isTop) => !Section.TakesCopes ? null : isTop ? EndAt(isRight).TopCope : EndAt(isRight).BottomCope;
 
-        /// <summary>The section of the beam that receives that end; null when it is not said or the catalog does not have it.</summary>
-        public SteelBeamSection ReceiverAt(bool isRight) => Section.TakesCopes && EndAt(isRight).ReceivingSectionId is { } id ? SteelBeamSection.Of(new SteelBeamContent { SectionId = id }, _catalog) : null;
+        /// <summary>The section of the beam that receives that end; null when it is not said, or the catalog does not have it, or it is a channel, whose flanges are only at one side.</summary>
+        public SteelBeamSection ReceiverAt(bool isRight) => Section.TakesCopes && EndAt(isRight).ReceivingSectionId is { } id && SteelBeamSection.Of(new SteelBeamContent { SectionId = id }, _catalog) is { Definition.Family: not StructuralSectionFamily.Channel } receiver ? receiver : null;
 
         /// <summary>From an outer face of the beam to that X.</summary>
         public double FromFace(bool isRight, double x) => isRight ? Beam.Length - x : x;
@@ -268,7 +296,7 @@ namespace RackCad.Application.Systems.SteelBeams
         private IEnumerable<SteelBeamPlacedStiffener> StiffenersOf(SteelBeamStiffener stiffener, int group)
         {
             var (width, height) = (WidthOf(stiffener), HeightOf(stiffener));
-            var top = stiffener.Height == null || stiffener.Against == SteelBeamFlange.Top ? Section.Clear / 2 : -Section.Clear / 2 + height;
+            var top = stiffener.Height == null || (stiffener.Against == SteelBeamFlange.Top) != Section.IsTurnedOver ? Section.Clear / 2 : -Section.Clear / 2 + height;
             var clip = Math.Max(0, Math.Min(stiffener.Clip, Math.Min(width, height / 2) * 0.9));
             foreach (var x in PlacesOf(stiffener))
                 foreach (var side in Section.SidesOf(stiffener.Sides))
@@ -326,9 +354,8 @@ namespace RackCad.Application.Systems.SteelBeams
                     {
                         var middle = (row - (group.Rows - 1) / 2.0) * group.RowSpacing;
                         var across = !isInWeb ? middle : group.Top is double top ? top + row * group.RowSpacing : Section.Depth / 2 + middle;
-                        var at = isInWeb ? Section.Place(0, Section.Depth / 2 - across) : Section.Place(across, 0);
                         foreach (var (box, isTop) in through)
-                            yield return new SteelBeamPlacedGroupHole(index, isInWeb, isTop, place + step, isVertical ? at.X : at.Y, isVertical, across, length, group.Diameter, box);
+                            yield return new SteelBeamPlacedGroupHole(index, isInWeb, isTop, place + step, Section.MiddleOf(isInWeb, across), isVertical, across, length, group.Diameter, box);
                     }
                 }
         }

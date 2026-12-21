@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Geometry;
 using RackCad.Application.StructuralSections;
 using RackCad.Domain.Systems.SteelBeams;
 
@@ -73,6 +74,10 @@ namespace RackCad.Application.Systems.SteelBeams
             // With every measure right, what only the pieces in their place say.
             var parts = SteelBeamParts.Of(beam, catalog);
             if (parts.CutLength < 1) errors.Add("Las placas de los extremos no dejan largo para el perfil.");
+            foreach (var plate in parts.Plates.Where(plate => plate.Box.MinZ >= section.Width / 2 || plate.Box.MaxZ <= -section.Width / 2 || (plate.Kind == SteelBeamEndKind.EndPlate && (plate.Box.MinY >= 0 || plate.Box.MaxY <= -section.Height))))
+                errors.Add(EndName(plate.IsRight) + ": la placa no toca la viga: revisa su altura y cuánto se corre.");
+            if (parts.PlateAt(false) is { Kind: SteelBeamEndKind.BearingPlate } first && parts.PlateAt(true) is { Kind: SteelBeamEndKind.BearingPlate } last && first.Box.MaxX > last.Box.MinX)
+                errors.Add("Las dos placas de apoyo se enciman: la viga es muy corta para ellas.");
             foreach (var plate in parts.Plates.Where(plate => plate.Kind == SteelBeamEndKind.BearingPlate && plate.Plate.FromEnd + plate.Plate.Height > beam.Length))
                 errors.Add(EndName(plate.IsRight) + ": la placa de apoyo no cabe en el largo de la viga.");
             if (content.Stiffeners.Count > 0 && !section.TakesStiffeners)
@@ -110,6 +115,12 @@ namespace RackCad.Application.Systems.SteelBeams
                 if (content.HoleGroups[at].Place != SteelBeamHolePlace.Web && section.FlangeBox(true) == null) errors.Add("Troqueles " + (at + 1) + ": un ángulo no tiene patines; ponlos en el alma.");
             return errors;
         }
+
+        /// <summary>
+        /// The notices a beam has because of its length: the ones the same beam would not have if it were very long. They are what the page could not say of a beam that follows a
+        /// template, or of one whose length comes from two points.
+        /// </summary>
+        public static IReadOnlyList<string> LengthNoticesOf(SteelBeam beam, StructuralSectionCatalog catalog) => NoticesOf(beam, catalog).Except(NoticesOf(beam with { Length = MostLength }, catalog)).ToArray();
 
         /// <summary>What is worth a look in a beam that can be drawn.</summary>
         public static IReadOnlyList<string> NoticesOf(SteelBeam beam, StructuralSectionCatalog catalog) => NoticesOf(SteelBeamParts.Of(beam, catalog));
@@ -187,7 +198,8 @@ namespace RackCad.Application.Systems.SteelBeams
 
             if (angles.IsBolted && angles.WebGage - angles.Setback < least - 1e-6) notices.Add("los barrenos del alma quedan muy cerca de la punta de la viga.");
             if (parts.GroupHoles.Any(hole => hole.IsInWeb && parts.FromFace(isRight, hole.X) - hole.Length / 2 < angle.WebLeg && hole.Middle + hole.Height / 2 > angle.MinY && hole.Middle - hole.Height / 2 < angle.MaxY)) notices.Add("hay troqueles del alma debajo de los ángulos.");
-            if (parts.Stiffeners.Any(one => parts.FromFace(isRight, one.X) - one.Thickness / 2 < angle.WebLeg)) notices.Add("hay un atiesador encima de los ángulos.");
+            if (parts.Stiffeners.Any(one => parts.FromFace(isRight, one.X) - one.Thickness / 2 < angle.WebLeg && parts.AnglesAt(isRight).Any(each => Meet(RangeOf(one.Outline, point => point.X), RangeOf(each.Outline, point => point.Y))
+                && Meet(RangeOf(one.Outline, point => point.Y), (each.MinY, each.MaxY))))) notices.Add("hay un atiesador encima de los ángulos.");
             return notices;
         }
 
@@ -226,9 +238,21 @@ namespace RackCad.Application.Systems.SteelBeams
         }
 
         /// <summary>What is to say of a group of stiffeners.</summary>
-        public static IReadOnlyList<string> StiffenerNoticesOf(SteelBeamParts parts, int group) =>
-            parts.Section.TakesStiffeners && parts.WidthOf(parts.Beam.Content.Stiffeners[group]) > parts.Section.Outstand + 1e-3
-                ? new[] { "salen del patín, que deja " + SteelBeamNumbers.Inches(parts.Section.Outstand) + " desde el alma." } : Array.Empty<string>();
+        public static IReadOnlyList<string> StiffenerNoticesOf(SteelBeamParts parts, int group)
+        {
+            var notices = new List<string>();
+            if (!parts.Section.TakesStiffeners) return notices;
+            if (parts.WidthOf(parts.Beam.Content.Stiffeners[group]) > parts.Section.Outstand + 1e-3) notices.Add("salen del patín, que deja " + SteelBeamNumbers.Inches(parts.Section.Outstand) + " desde el alma.");
+            var others = parts.Stiffeners.Where(other => other.Group != group && parts.Stiffeners.Any(one => one.Group == group && Meet((one.MinX, one.MaxX), (other.MinX, other.MaxX))
+                && Meet(RangeOf(one.Outline, point => point.X), RangeOf(other.Outline, point => point.X)) && Meet(RangeOf(one.Outline, point => point.Y), RangeOf(other.Outline, point => point.Y)))).Select(other => other.Group + 1).Distinct().ToArray();
+            if (others.Length > 0) notices.Add("se enciman con los del grupo " + SteelBeamNumbers.Listed(others) + ".");
+            return notices;
+        }
+
+        private static (double Min, double Max) RangeOf(IReadOnlyList<Point2D> outline, Func<Point2D, double> of) => (outline.Min(of), outline.Max(of));
+
+        // Two ranges that share something more than an edge.
+        private static bool Meet((double Min, double Max) one, (double Min, double Max) other) => one.Min < other.Max - 1e-6 && other.Min < one.Max - 1e-6;
 
         /// <summary>What is to say of a group of gussets.</summary>
         public static IReadOnlyList<string> GussetNoticesOf(SteelBeamParts parts, int group)
@@ -236,6 +260,8 @@ namespace RackCad.Application.Systems.SteelBeams
             var notices = new List<string>();
             var gusset = parts.Beam.Content.Gussets[group];
             var tall = parts.TallOf(gusset);
+            if (parts.Gussets.Any(one => one.Group == group && (one.MaxZ > parts.Section.Width / 2 + 1e-6 || one.MinZ < -parts.Section.Width / 2 - 1e-6)))
+                notices.Add("los de las orillas se salen de la viga, que mide " + SteelBeamNumbers.Inches(parts.Section.Width) + " de ancho.");
             foreach (var isRight in parts.Gussets.Where(one => one.Group == group).Select(one => one.IsRight).Distinct())
             {
                 var plate = parts.PlateAt(isRight);
@@ -281,7 +307,7 @@ namespace RackCad.Application.Systems.SteelBeams
                 double Web(SteelBeamPlacedGroupHole hole) => section.Definition.Family switch
                 {
                     StructuralSectionFamily.HssRectangular => section.FlangeWidth / 2 - section.WebThickness - Math.Abs(hole.Across),
-                    StructuralSectionFamily.Channel => hole.Across + section.FlangeWidth / 2 - section.WebThickness,
+                    StructuralSectionFamily.Channel => section.AcrossSide * hole.Across + section.FlangeWidth / 2 - section.WebThickness, // its web is at one edge
                     _ => Math.Abs(hole.Across) - section.WebThickness / 2,
                 };
                 Say(hole => Edge(hole) < radius - 1e-6, "se sale del patín, que mide " + SteelBeamNumbers.Inches(section.FlangeWidth) + " de ancho.", "se salen del patín, que mide " + SteelBeamNumbers.Inches(section.FlangeWidth) + " de ancho.");
@@ -296,8 +322,22 @@ namespace RackCad.Application.Systems.SteelBeams
                 && Math.Min(parts.FromFace(isRight, hole.MinX), parts.FromFace(isRight, hole.MaxX)) < cope.Length
                 && (hole.IsInWeb ? (isTop ? hole.Across - radius < cope.Depth : hole.Across + radius > section.Depth - cope.Depth) : hole.IsTop == isTop)));
             Say(hole => !IsOff(hole) && IsCut(hole), "cae donde se despatinó.", "caen donde se despatinó.");
-            Say(hole => parts.Stiffeners.Any(stiffener => Math.Abs(stiffener.X - hole.X) < hole.Length / 2 + stiffener.Thickness / 2 + (hole.IsInWeb ? 0 : NutRoom)), one.Place == SteelBeamHolePlace.Web ? "cae sobre un atiesador." : "queda junto a un atiesador: no entra la tuerca.", one.Place == SteelBeamHolePlace.Web ? "caen sobre un atiesador." : "quedan junto a un atiesador: no entra la tuerca.");
-            if ((one.Rows > 1 && one.RowSpacing < one.Diameter) || (one.Columns > 1 && one.ColumnSpacing < (one.SlotLength ?? one.Diameter)) || (one.Count > 1 && one.Every < one.Diameter)) notices.Add("se enciman: sepáralos más.");
+            // One that does not reach both flanges is only by some of the holes. Up and down, or across a section that lies down.
+            bool IsByStiffener(SteelBeamPlacedGroupHole hole, SteelBeamPlacedStiffener stiffener)
+            {
+                var room = hole.IsInWeb ? 0 : NutRoom;
+                if (Math.Abs(stiffener.X - hole.X) >= hole.Length / 2 + stiffener.Thickness / 2 + room) return false;
+                var (alongDepth, across) = section.IsUpright ? (RangeOf(stiffener.Outline, point => point.Y), RangeOf(stiffener.Outline, point => point.X)) : (RangeOf(stiffener.Outline, point => point.X), RangeOf(stiffener.Outline, point => point.Y));
+                var own = (hole.Middle - radius - room, hole.Middle + radius + room);
+                if (hole.IsInWeb) return Meet(alongDepth, own);
+                var flange = section.IsUpright ? (hole.Through.MinY - 1, hole.Through.MaxY + 1) : (hole.Through.MinZ - 1, hole.Through.MaxZ + 1); // the nut is on its inner face
+                return Meet(across, own) && Meet(alongDepth, flange);
+            }
+
+            Say(hole => parts.Stiffeners.Any(stiffener => IsByStiffener(hole, stiffener)), one.Place == SteelBeamHolePlace.Web ? "cae sobre un atiesador." : "queda junto a un atiesador: no entra la tuerca.", one.Place == SteelBeamHolePlace.Web ? "caen sobre un atiesador." : "quedan junto a un atiesador: no entra la tuerca.");
+            if (parts.GroupClashes.Contains((group, group))) notices.Add("se enciman: sepáralos más.");
+            var others = parts.GroupClashes.Where(pair => pair.One != pair.Other && (pair.One == group || pair.Other == group)).Select(pair => (pair.One == group ? pair.Other : pair.One) + 1).ToArray();
+            if (others.Length > 0) notices.Add("se enciman con los del grupo " + SteelBeamNumbers.Listed(others) + ".");
             return notices;
         }
 
@@ -329,6 +369,7 @@ namespace RackCad.Application.Systems.SteelBeams
             if (!Between(holes.Rows, 1, MostCount) || !Between(holes.Columns, 1, MostCount)) yield return "los barrenos van de 1 a " + MostCount + " filas y columnas.";
             if (!Between(holes.Pitch, 0, MostMeasure) || !Between(holes.Gage, 0, MostMeasure) || (holes.FirstRow is double first && !Between(first, 0, MostMeasure)) || (holes.LowerRow is double lower && !Between(lower, 0, MostMeasure)))
                 yield return "la separación de los barrenos no se puede dibujar.";
+            else if ((holes.Rows > 1 && holes.Pitch <= 0) || (holes.Columns > 1 && holes.Gage <= 0)) yield return NoSpacingError;
         }
 
         private static IEnumerable<string> AngleErrors(SteelBeamWebAngles angles)
@@ -338,6 +379,7 @@ namespace RackCad.Application.Systems.SteelBeams
             if (!Between(angles.HoleDiameter, 0.05, 12)) yield return DiameterError;
             if (!Between(angles.Rows, 1, MostCount)) yield return "los barrenos de los ángulos van de 1 a " + MostCount + " filas.";
             if (!Between(angles.Pitch, 0, MostMeasure) || !Between(angles.FirstRow, 0, MostMeasure) || !Measure(angles.OtherGage) || !Measure(angles.WebGage)) yield return "la separación de los barrenos no se puede dibujar.";
+            else if (angles.Rows > 1 && angles.Pitch <= 0) yield return NoSpacingError;
         }
 
         private static IEnumerable<string> CopeErrors(SteelBeamEnd end)
@@ -353,6 +395,7 @@ namespace RackCad.Application.Systems.SteelBeams
             if (!Between(group.Rows, 1, MostCount) || !Between(group.Columns, 1, MostCount) || !Between(group.Count, 1, MostGroupHoles)) yield return "sus filas, sus columnas y sus veces empiezan en 1, y las filas y columnas llegan a " + MostCount + ".";
             else if (group.Rows * group.Columns * group.Count > MostGroupHoles) yield return "son más de " + MostGroupHoles + " troqueles: divídelos en varios grupos.";
             if (!Between(group.RowSpacing, 0, MostMeasure) || !Between(group.ColumnSpacing, 0, MostLength) || !Between(group.Every, 0, MostLength)) yield return "su separación no se puede dibujar.";
+            else if ((group.Rows > 1 && group.RowSpacing <= 0) || (group.Columns > 1 && group.ColumnSpacing <= 0) || (group.Count > 1 && group.Every <= 0)) yield return "hay troqueles en el mismo lugar: escribe cada cuánto van.";
             if (!Between(group.At, group.From == SteelBeamFrom.Center ? -MostLength : 0, MostLength) || (group.Top is double top && !Between(top, 0, MostMeasure))) yield return "su lugar no se puede dibujar.";
         }
 
@@ -374,6 +417,8 @@ namespace RackCad.Application.Systems.SteelBeams
             if (!Between(gusset.Spacing, 0, MostMeasure) || (gusset.Count > 1 && gusset.Spacing <= gusset.Thickness)) yield return "se enciman: la separación tiene que ser mayor que su espesor.";
             if (gusset.Plate is { } plate && (!Between(plate.Thickness, 0.01, MostThickness) || (plate.Width is double width && !Measure(width)))) yield return "la placa que los cierra necesita un espesor de 0.01 a " + SteelBeamNumbers.Plain(MostThickness) + " in y un ancho de más de 0.";
         }
+
+        private const string NoSpacingError = "hay barrenos en el mismo lugar: escribe cada cuánto van.";
 
         private const string DiameterError = "el diámetro de los barrenos va de 0.05 a 12 in.";
 

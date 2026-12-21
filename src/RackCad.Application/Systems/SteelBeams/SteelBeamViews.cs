@@ -240,15 +240,17 @@ namespace RackCad.Application.Systems.SteelBeams
             SteelBeamShape Box(SteelBeamShapeKind kind, double z1, double z2, double minY, double maxY, bool isHidden) => Rectangle(kind, Math.Min(X(z1), X(z2)), minY, Math.Max(X(z1), X(z2)), maxY, isHidden);
             var plate = parts.PlateAt(isRight);
             var isCovered = plate?.Kind == SteelBeamEndKind.EndPlate;
+            // An end plate hides what is behind it and nothing else: a flange that goes past it is seen.
+            var cover = isCovered ? new Bounds2D(Math.Min(X(plate.Box.MinZ), X(plate.Box.MaxZ)), Math.Min(plate.Box.MinY, plate.Box.MaxY), Math.Max(X(plate.Box.MinZ), X(plate.Box.MaxZ)), Math.Max(plate.Box.MinY, plate.Box.MaxY)) : (Bounds2D?)null;
             foreach (var contour in parts.Section.Contour())
-                yield return new SteelBeamShape(SteelBeamShapeKind.Profile, contour.Select(point => new Point2D(X(point.X), point.Y)).ToArray(), true, isCovered);
+                foreach (var shape in Behind(new SteelBeamShape(SteelBeamShapeKind.Profile, contour.Select(point => new Point2D(X(point.X), point.Y)).ToArray(), true, false), cover)) yield return shape;
 
             // The tip of the web, where a flange was cut.
             foreach (var isTop in new[] { true, false })
                 if (parts.CopeAt(isRight, isTop) is { } cope && cope.Length > parts.FromFace(isRight, isRight ? parts.ProfileEnd : parts.ProfileStart))
                 {
                     var (web, y) = (parts.Section.WebBoxes[0], isTop ? -cope.Depth : -parts.Section.Height + cope.Depth);
-                    yield return Line(SteelBeamShapeKind.Profile, X(web.MinZ), y, X(web.MaxZ), y, isCovered);
+                    foreach (var shape in Behind(Line(SteelBeamShapeKind.Profile, X(web.MinZ), y, X(web.MaxZ), y, false), cover)) yield return shape;
                 }
 
             if (plate != null)
@@ -264,18 +266,52 @@ namespace RackCad.Application.Systems.SteelBeams
                 foreach (var y in angle.Rows) yield return Circle(X(angle.OtherHoleZ), y, parts.EndAt(isRight).Angles.HoleDiameter / 2, false);
             }
 
-            // The nearest stiffeners are seen between the flanges, or behind the angles; behind an end plate they would only be more hidden lines.
-            if (!isCovered && parts.Stiffeners.Count > 0)
+            // The nearest stiffeners are seen between the flanges, or behind the angles; what an end plate hides of them would only be more hidden lines.
+            if (parts.Stiffeners.Count > 0)
             {
                 var nearest = isRight ? parts.Stiffeners.Max(one => one.X) : parts.Stiffeners.Min(one => one.X);
                 foreach (var one in parts.Stiffeners.Where(one => one.X == nearest))
-                    yield return new SteelBeamShape(SteelBeamShapeKind.Stiffener, one.Outline.Select(point => new Point2D(X(point.X), point.Y)).ToArray(), true, parts.AnglesAt(isRight).Any());
+                    foreach (var shape in Behind(new SteelBeamShape(SteelBeamShapeKind.Stiffener, one.Outline.Select(point => new Point2D(X(point.X), point.Y)).ToArray(), true, parts.AnglesAt(isRight).Any()), cover)
+                                 .Where(shape => !isCovered || !shape.IsHidden)) yield return shape;
             }
 
             foreach (var one in parts.Gussets.Where(one => one.IsRight == isRight))
-                yield return Box(SteelBeamShapeKind.Gusset, one.MinZ, one.MaxZ, one.Triangle.Min(point => point.Y), one.Triangle.Max(point => point.Y), isCovered);
+                foreach (var shape in Behind(Box(SteelBeamShapeKind.Gusset, one.MinZ, one.MaxZ, one.Triangle.Min(point => point.Y), one.Triangle.Max(point => point.Y), false), cover)) yield return shape;
             foreach (var one in parts.GussetPlates.Where(one => one.IsRight == isRight))
-                yield return Box(SteelBeamShapeKind.Gusset, -one.Width / 2, one.Width / 2, one.Outline.Min(point => point.Y), one.Outline.Max(point => point.Y), isCovered);
+                foreach (var shape in Behind(Box(SteelBeamShapeKind.Gusset, -one.Width / 2, one.Width / 2, one.Outline.Min(point => point.Y), one.Outline.Max(point => point.Y), false), cover)) yield return shape;
+        }
+
+        // An outline with that rectangle in front of it: whole when all of it is hidden or seen, or cut where the rectangle starts and stops covering it.
+        private static IEnumerable<SteelBeamShape> Behind(SteelBeamShape shape, Bounds2D? cover)
+        {
+            if (cover is not { } front) return new[] { shape };
+            const double Near = 1e-6;
+            bool Covers(Point2D point) => point.X > front.MinX - Near && point.X < front.MaxX + Near && point.Y > front.MinY - Near && point.Y < front.MaxY + Near;
+
+            var pieces = new List<(List<Point2D> Points, bool IsHidden)>();
+            for (var at = 0; at < shape.Points.Count - (shape.IsClosed ? 0 : 1); at++)
+            {
+                var (one, other) = (shape.Points[at], shape.Points[(at + 1) % shape.Points.Count]);
+                Point2D On(double cut) => new Point2D(one.X + (other.X - one.X) * cut, one.Y + (other.Y - one.Y) * cut);
+                IEnumerable<double> Cuts(double from, double to, params double[] places) => Math.Abs(to - from) < 1e-9 ? Array.Empty<double>() : places.Select(place => (place - from) / (to - from));
+                var cuts = Cuts(one.X, other.X, front.MinX, front.MaxX).Concat(Cuts(one.Y, other.Y, front.MinY, front.MaxY)).Where(cut => cut > 1e-9 && cut < 1 - 1e-9).Append(0).Append(1).Distinct().OrderBy(cut => cut).ToArray();
+                for (var part = 0; part + 1 < cuts.Length; part++)
+                {
+                    var isHidden = Covers(On((cuts[part] + cuts[part + 1]) / 2));
+                    if (pieces.Count == 0 || pieces[^1].IsHidden != isHidden) pieces.Add((new List<Point2D> { On(cuts[part]) }, isHidden));
+                    pieces[^1].Points.Add(On(cuts[part + 1]));
+                }
+            }
+
+            if (pieces.Count == 1) return new[] { shape with { IsHidden = shape.IsHidden || pieces[0].IsHidden } };
+            if (shape.IsClosed && pieces[0].IsHidden == pieces[^1].IsHidden)
+            {
+                // The outline starts in the middle of a piece.
+                pieces[^1].Points.AddRange(pieces[0].Points.Skip(1));
+                pieces.RemoveAt(0);
+            }
+
+            return pieces.Select(piece => new SteelBeamShape(shape.Kind, piece.Points, false, shape.IsHidden || piece.IsHidden)).ToArray();
         }
 
         // ------------------------------------------------------------------ the shapes

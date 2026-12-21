@@ -33,6 +33,7 @@ namespace RackCad.UI.VentanaRackCad
         private SessionId? _templatesSession;
         private SteelBeamTemplateQuestion _question;
         private string _questionName = string.Empty;
+        private SteelBeamTemplate _asked; // the template the question is about; null for a new one
 
         /// <summary>The templates of the drawing presented, as they were last read; none while they were not.</summary>
         public IReadOnlyList<SteelBeamTemplateEntry> Templates => _templates ?? Array.Empty<SteelBeamTemplateEntry>();
@@ -45,10 +46,13 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>What there is to say of the template of the beam.</summary>
         public string TemplateStateText => !HasBeam ? string.Empty
+            : _templates == null ? (_beam.TemplateId == null ? string.Empty : "Sigue a «" + _beam.TemplateName + "». ") + UnreadText
             : _beam.TemplateId == null ? Templates.Count == 0 ? "Esta viga no sigue ninguna plantilla." : "Esta viga no sigue ninguna."
             : FollowedTemplate is not { } entry ? "Sigue a «" + _beam.TemplateName + "», que se agrega al dibujo con la viga."
             : IsOffTemplate ? "Cambiaste algo: ya no es igual a «" + entry.Template.Name + "». Si la escribes así, deja de seguirla."
             : "Igual que «" + entry.Template.Name + "»; " + entry.UsesText + " del dibujo.";
+
+        private const string UnreadText = "Todavía no se leen las plantillas del dibujo.";
 
         // ------------------------------------------------------------------ choosing one
 
@@ -94,25 +98,26 @@ namespace RackCad.UI.VentanaRackCad
             if (FollowedTemplate is { } entry) Change(beam => SteelBeamTemplates.Follow(beam, entry.Template));
         }
 
-        /// <summary>From «Plantillas de dibujo»: a new beam with that template; false, with the reason said, when the page has something else to write.</summary>
-        internal bool StartFromTemplate(string id)
+        /// <summary>
+        /// From «Plantillas de dibujo», which has just read them: a new beam with that template, or the one of the page when it already follows it. The reason when the page has
+        /// something else to write, or null.
+        /// </summary>
+        internal string StartFromTemplate(string id, IReadOnlyList<SteelBeamTemplateEntry> templates, SessionId session)
         {
-            if (Templates.FirstOrDefault(entry => SteelBeamTemplates.SameId(entry.Template.Id, id)) is not { } entry || !HasBeam) return false;
-            if (SteelBeamTemplates.SameId(_beam.TemplateId, id)) return true; // the page already has it
-            if (OpenRefusal() is string refusal)
-            {
-                Say(refusal, failed: true);
-                return false;
-            }
-
+            if (_catalog == null) ReadCatalog();
+            if (!HasBeam) return CatalogNotice;
+            if (!_request.HasValue) TakeTemplates(templates, session);
+            if (SteelBeamTemplates.SameId(_beam.TemplateId, id) && FollowedTemplate != null) return null;
+            if (OpenRefusal() is string refusal) return refusal;
+            if (Templates.FirstOrDefault(entry => SteelBeamTemplates.SameId(entry.Template.Id, id)) is not { } entry) return SteelBeamDoorTexts.TemplateGone;
             Replace(SteelBeamTemplates.Follow(new SteelBeam { Length = _beam.Length }, entry.Template));
-            return true;
+            return null;
         }
 
         // ------------------------------------------------------------------ writing one
 
         /// <summary>Why a template cannot be written now; null when it can. The beam opened goes with it, so it has to be of the drawing presented.</summary>
-        private string TemplateRefusal => DoorRefusal ?? (_templates == null ? "Todavía no se leen las plantillas del dibujo." : IsEditing && !_host.IsPresented(_opened.Session) ? SteelBeamDoorTexts.OtherDrawingOf(OpenedName) : null);
+        private string TemplateRefusal => DoorRefusal ?? (_templates == null ? UnreadText : IsEditing && !_host.IsPresented(_opened.Session) ? SteelBeamDoorTexts.OtherDrawingOf(OpenedName) : null);
 
         /// <summary>A template of the drawing can be renamed or deleted: the one the beam follows.</summary>
         public bool CanChangeTemplate => TemplateRefusal == null && FollowedTemplate != null;
@@ -130,8 +135,10 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
-                var count = FollowedTemplate?.Beams.Count(one => !(IsEditing && string.Equals(one.RackId, OpenedRackId, StringComparison.OrdinalIgnoreCase))) ?? 0;
-                return "Actualizar plantilla" + (count == 0 ? string.Empty : count == 1 ? " y su otra viga" : " y sus otras " + count + " vigas");
+                bool IsOwn(SteelBeamOfDrawing one) => IsEditing && string.Equals(one.RackId, OpenedRackId, StringComparison.OrdinalIgnoreCase);
+                var count = FollowedTemplate?.Beams.Count(one => !IsOwn(one)) ?? 0;
+                var others = FollowedTemplate?.Beams.Any(IsOwn) == true;
+                return "Actualizar plantilla" + (count == 0 ? string.Empty : count == 1 ? others ? " y su otra viga" : " y su viga" : (others ? " y sus otras " : " y sus ") + count + " vigas");
             }
         }
 
@@ -163,6 +170,22 @@ namespace RackCad.UI.VentanaRackCad
             Show(Now(_beam));
         }
 
+        // The beams of the drawing that follow the template were written with it, whichever the page has now; the ones «Deshacer» would bring back are as they are there.
+        private void TemplateReachedPast()
+        {
+            if (_sentTemplate == null) return;
+            bool Follows(SteelBeam beam) => SteelBeamTemplates.SameId(beam.TemplateId, _sentTemplate.Id);
+            if (_sentAction == SteelBeamTemplateAction.Rename) SettlePast(beam => Follows(beam) ? beam with { TemplateName = _sentTemplate.Name } : beam);
+            else if (_sentAction == SteelBeamTemplateAction.Delete) SettlePast(beam => Follows(beam) ? SteelBeamTemplates.LetGo(beam) : beam);
+            else if (_sentAction == SteelBeamTemplateAction.Save)
+                for (var at = 0; at < _past.Count; at++)
+                    if (_past[at] is { Opened: not null, Clean: { } clean } past && Follows(clean))
+                    {
+                        var now = SteelBeamTemplates.Follow(clean, _sentTemplate);
+                        _past[at] = past with { Beam = Equals(past.Beam, clean) ? now : past.Beam, Clean = now };
+                    }
+        }
+
         // ------------------------------------------------------------------ the questions
 
         public SteelBeamTemplateQuestion Question => _question;
@@ -174,8 +197,8 @@ namespace RackCad.UI.VentanaRackCad
         public string QuestionText => _question switch
         {
             SteelBeamTemplateQuestion.Save => "Nombre de la plantilla nueva",
-            SteelBeamTemplateQuestion.Rename => "Nombre nuevo de «" + FollowedTemplate?.Template.Name + "». Sus vigas la siguen igual.",
-            SteelBeamTemplateQuestion.Delete => "¿Eliminar la plantilla «" + FollowedTemplate?.Template.Name + "»? " + (FollowedTemplate?.Beams.Count > 0 ? "Las vigas que la siguen quedan como están, con lo suyo." : "No la usa ninguna viga."),
+            SteelBeamTemplateQuestion.Rename => "Nombre nuevo de «" + _asked?.Name + "». Sus vigas la siguen igual.",
+            SteelBeamTemplateQuestion.Delete => "¿Eliminar la plantilla «" + _asked?.Name + "»? " + (FollowedTemplate?.Beams.Count > 0 ? "Las vigas que la siguen quedan como están, con lo suyo." : "No la usa ninguna viga."),
             _ => string.Empty,
         };
 
@@ -195,7 +218,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Why the name written cannot be used; empty when it can, or while nothing is written.</summary>
         public string QuestionProblem => IsAskingName && _questionName.Trim().Length > 0 ? NameRefusal ?? string.Empty : string.Empty;
 
-        private string NameRefusal => SteelBeamTemplates.NameRefusal(_questionName, _question == SteelBeamTemplateQuestion.Rename ? _beam?.TemplateId : null, Templates.Select(entry => entry.Template));
+        private string NameRefusal => SteelBeamTemplates.NameRefusal(_questionName, _asked?.Id, Templates.Select(entry => entry.Template));
 
         public bool CanConfirmTemplate => _question switch
         {
@@ -209,6 +232,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (question == SteelBeamTemplateQuestion.Save ? !CanSaveTemplate : !CanChangeTemplate) return;
             _question = question;
+            _asked = question == SteelBeamTemplateQuestion.Save ? null : FollowedTemplate.Template;
             _questionName = question == SteelBeamTemplateQuestion.Rename ? FollowedTemplate.Template.Name : question == SteelBeamTemplateQuestion.Save ? NextName() : string.Empty;
             RaiseQuestion();
         }
@@ -223,7 +247,7 @@ namespace RackCad.UI.VentanaRackCad
         public void CloseQuestion()
         {
             if (!IsAsking) return;
-            _question = SteelBeamTemplateQuestion.None;
+            (_question, _asked) = (SteelBeamTemplateQuestion.None, null);
             RaiseQuestion();
         }
 
@@ -231,11 +255,11 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (!CanConfirmTemplate) return;
             var (question, name) = (_question, _questionName.Trim());
-            var followed = FollowedTemplate?.Template;
+            var asked = _asked;
             CloseQuestion();
             if (question == SteelBeamTemplateQuestion.Save) WriteTemplate(SteelBeamTemplateAction.Save, new SteelBeamTemplate(Guid.NewGuid().ToString(), name, _beam.Content));
-            else if (question == SteelBeamTemplateQuestion.Rename) WriteTemplate(SteelBeamTemplateAction.Rename, followed with { Name = name });
-            else WriteTemplate(SteelBeamTemplateAction.Delete, followed);
+            else if (question == SteelBeamTemplateQuestion.Rename) WriteTemplate(SteelBeamTemplateAction.Rename, asked with { Name = name });
+            else WriteTemplate(SteelBeamTemplateAction.Delete, asked);
         }
 
         private void RaiseQuestion()
@@ -249,7 +273,8 @@ namespace RackCad.UI.VentanaRackCad
         private void TakeTemplates(IReadOnlyList<SteelBeamTemplateEntry> templates, SessionId? session)
         {
             (_templates, _templatesSession) = (templates, session);
-            if (_templates == null) CloseQuestion();
+            _isStale = false;
+            if (_templates == null || (_asked != null && !_templates.Any(entry => SteelBeamTemplates.SameId(entry.Template.Id, _asked.Id)))) CloseQuestion();
             RefreshTemplates();
         }
     }

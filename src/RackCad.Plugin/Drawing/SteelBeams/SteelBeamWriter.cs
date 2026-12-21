@@ -39,14 +39,18 @@ namespace RackCad.Plugin.Drawing.SteelBeams
                     var blockTable = (BlockTable)transaction.GetObject(database.BlockTableId, OpenMode.ForRead);
                     foreach (var rack in plan.Racks)
                     {
-                        var parts = SteelBeamParts.Of(rack.Beam, catalog);
+                        var parts = rack.Redraws ? SteelBeamParts.Of(rack.Beam, catalog) : null;
                         foreach (var (index, kind) in rack.Views)
                         {
                             var (blockId, embed) = blocks[index];
                             var definition = (BlockTableRecord)transaction.GetObject(blockId, OpenMode.ForWrite);
-                            foreach (var entityId in definition.Cast<ObjectId>().ToArray()) transaction.GetObject(entityId, OpenMode.ForWrite).Erase();
-                            Append(database, transaction, definition, SteelBeamViews.Build(parts, kind), layers);
-                            Repaint(transaction, definition);
+                            if (rack.Redraws)
+                            {
+                                foreach (var entityId in definition.Cast<ObjectId>().ToArray()) transaction.GetObject(entityId, OpenMode.ForWrite).Erase();
+                                Append(database, transaction, definition, SteelBeamViews.Build(parts, kind), layers);
+                                Repaint(transaction, definition);
+                            }
+
                             RackBlockData.Write(transaction, blockId, SteelBeamDesign.PayloadOf(rack.DesignJson, embed.Id, rack.Beam.Name, kind, embed));
                             if (!string.Equals(embed.Name?.Trim(), rack.Beam.Name, StringComparison.Ordinal)) definition.Name = SteelBeamBlockNames.Free(rack.Beam.Name, kind, name => blockTable.Has(name));
                         }
