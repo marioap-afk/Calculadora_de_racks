@@ -191,7 +191,7 @@ namespace RackCad.UI.VentanaRackCad
 
             RackList = new RackListViewModel(panel.BrowserSummaryPort, panel.PilotEditPort, panel.Browser, DraftStateOf);
             RackList.RackOpened += () => ShowPage(PageOfTheActiveRack); // I-79 Lote 15: the tower opened in its page, there
-            RackList.RackClosed += () => ShowPage(RackCadWindowPage.Rack);
+            RackList.RackClosed += asks => ShowPage(asks ? RackCadWindowPage.Rack : PageOfTheActiveRack);
             // The header counts the racks of the list: it follows every reading of it, also «Volver a leer la lista» (O-1 of the smoke).
             RackList.PropertyChanged += (_, e) =>
             {

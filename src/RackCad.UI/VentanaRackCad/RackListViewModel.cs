@@ -91,8 +91,11 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Raised after the user opened a rack of the list, so the window shows the page of the rack.</summary>
         public event Action RackOpened;
 
-        /// <summary>I-79 Lote 15: «Cerrar» of a rack; the window shows the page of the rack, where a protected draft asks.</summary>
-        public event Action RackClosed;
+        /// <summary>
+        /// I-79 Lote 15: «Cerrar» of a rack, with whether its tab is still there because its draft asks first. The window shows the page of the rack,
+        /// where that question is, or else the page of the rack that is now the active one.
+        /// </summary>
+        public event Action<bool> RackClosed;
 
         // ------------------------------------------------------------------ what the side column shows
 
@@ -253,7 +256,7 @@ namespace RackCad.UI.VentanaRackCad
             if (tab == null) return;
             _browser.CloseTab(tab.RackId);
             Rebuild();
-            RackClosed?.Invoke();
+            RackClosed?.Invoke(_browser.Tabs.Any(t => string.Equals(t.RackId, rackId, StringComparison.OrdinalIgnoreCase)));
         }
 
         /// <summary>"Abrir" of the rack selected in AutoCAD while the selection is not followed.</summary>

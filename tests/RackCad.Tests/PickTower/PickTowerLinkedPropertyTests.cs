@@ -277,6 +277,20 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void ATowerSavedBeforeLote15KeepsItsWidthWhenAVariableGivesItsPallet()
+        {
+            // Its width was written: a pallet that a variable gives does not move it, on reading the drawing either. A new one follows its pallet.
+            var old = RoundTrip(Link(Draft(Tower() with { IsFrontWidthCalculated = false }), X, 40, PickTowerLinkedProperties.PalletFront).Rack);
+            Assert.Equal((48.0, false), (old.FrontWidth, old.IsFrontWidthCalculated));
+            var read = Resolve(old, Lengths(44));
+            Assert.True(read.IsSuccess);
+            Assert.Equal((44.0, 48.0, false), (read.Design.PalletFront, read.Design.FrontWidth, read.Design.IsFrontWidthCalculated));
+
+            var now = Resolve(RoundTrip(Link(Draft(), X, 40, PickTowerLinkedProperties.PalletFront).Rack), Lengths(44));
+            Assert.Equal((44.0, 52.0, true), (now.Design.PalletFront, now.Design.FrontWidth, now.Design.IsFrontWidthCalculated));
+        }
+
+        [Fact]
         public void WhatTheTowerDoesNotTakeIsRefusedWithItsReasonAndTheDraftStays()
         {
             // What the window says when it is written in the field.
@@ -430,6 +444,13 @@ namespace RackCad.Tests
             Assert.Equal("Cambia su estructura: lleva piso en los pasillos.", PickTowerStructureCounts.Notice(off, rack));
             Assert.Equal("Cambia su estructura: el poste pasa a «OTRO».", PickTowerStructureCounts.Notice(rack, PickTowerEditing.WithPost(rack, "OTRO")));
             Assert.Equal("Cambia su estructura: el poste pasa a ser el de siempre.", PickTowerStructureCounts.Notice(PickTowerEditing.WithPost(rack, "OTRO"), rack));
+
+            // Lote 15: a variable that takes the reinforcement away, or gives it, changes the posts and the plates; with no tunnel there is no derived post.
+            var alone = rack with { DerivedPostReinforced = false };
+            Assert.Equal("Cambia su estructura: sus postes derivados van sin reforzar.", PickTowerStructureCounts.Notice(rack, alone));
+            Assert.Equal("Cambia su estructura: sus postes derivados van reforzados.", PickTowerStructureCounts.Notice(alone, rack));
+            var plain = PickTowerEditing.WithTunnel(rack, false);
+            Assert.Null(PickTowerStructureCounts.Notice(plain, plain with { DerivedPostReinforced = false }));
 
             // With no aisle there is no floor to come or go.
             static PickTowerRack Loaded(PickTowerRack of) => PickTowerEditing.WithUse(of, Enumerable.Range(1, of.Fronts.Count), PickTowerFrontUse.Loaded);

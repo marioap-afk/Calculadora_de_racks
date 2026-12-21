@@ -33,7 +33,9 @@ namespace RackCad.UI.Tests
             page.FrontWidth.Text = "54";
             page.PalletFront.Text = "44";
             Assert.Equal(("54", string.Empty, 54.0, false), (page.FrontWidth.Text, page.FrontWidth.Placeholder, page.Rack!.FrontWidth, page.Rack.IsFrontWidthCalculated));
-            Assert.Equal("Fijado a mano. La tarima pide 52\": bórralo para que se calcule.", page.FrontWidth.Note);
+            Assert.Equal("Fijo. La tarima pide 52\": bórralo para que se calcule.", page.FrontWidth.Note);
+            page.FrontWidth.Text = "52";
+            Assert.Equal(("52", false, "Fijo, y es el de la tarima + 8 in: bórralo para que la siga."), (page.FrontWidth.Text, page.Rack!.IsFrontWidthCalculated, page.FrontWidth.Note));
             page.FrontWidth.Text = string.Empty;
             Assert.Equal((52.0, true, "52"), (page.Rack!.FrontWidth, page.Rack.IsFrontWidthCalculated, page.FrontWidth.Placeholder));
         }
@@ -79,21 +81,19 @@ namespace RackCad.UI.Tests
             }
 
             OpenTower(rig);
-            Assert.Equal((RackCadWindowPage.TorrePicking, "TOR-1"), (rig.Window.Page, rig.Page.OpenedRackId));
+            Assert.Equal((RackCadWindowPage.TorrePicking, "TOR-1", true), (rig.Window.Page, rig.Page.OpenedRackId, rig.Window.ShowBomOfTower));
 
-            // Selecting it in the drawing while it is edited keeps its page, which used to give way to the page of the rack and its «Editar aquí».
-            Select("TOR-1");
-            Assert.Equal(RackCadWindowPage.TorrePicking, rig.Window.Page);
+            // Selecting it again in the drawing while it is edited keeps its page, which used to give way to the page of the rack and its «Editar aquí».
             Select(null);
             Select("TOR-1");
             Assert.Equal(RackCadWindowPage.TorrePicking, rig.Window.Page);
 
             // Another rack has the page of the rack; the tower again, its page, with nothing read again.
             Select("DIN-1");
-            Assert.Equal((RackCadWindowPage.Rack, "DIN-1"), (rig.Window.Page, rig.Panel.Browser.ActiveRackId));
+            Assert.Equal((RackCadWindowPage.Rack, "DIN-1", false), (rig.Window.Page, rig.Panel.Browser.ActiveRackId, rig.Window.ShowBomOfTower));
             var reads = rig.Door.TowerReads.Count;
             Select("TOR-1");
-            Assert.Equal((RackCadWindowPage.TorrePicking, "TOR-1", reads), (rig.Window.Page, rig.Panel.Browser.ActiveRackId, rig.Door.TowerReads.Count));
+            Assert.Equal((RackCadWindowPage.TorrePicking, "TOR-1", reads, true), (rig.Window.Page, rig.Panel.Browser.ActiveRackId, rig.Door.TowerReads.Count, rig.Window.ShowBomOfTower));
             Assert.True(rig.Page.IsEditingTower);
 
             // And from the list, the same.
@@ -101,6 +101,22 @@ namespace RackCad.UI.Tests
             Assert.Equal(RackCadWindowPage.Rack, rig.Window.Page);
             rig.Window.OpenRack("TOR-1");
             Assert.Equal(RackCadWindowPage.TorrePicking, rig.Window.Page);
+
+            // Closing another tab leaves the tower active, in its page; «Ver su BOM» of its page goes to its BOM, as the one of the page of a rack.
+            rig.Window.RackList.Close("DIN-1");
+            Assert.Equal((RackCadWindowPage.TorrePicking, "TOR-1"), (rig.Window.Page, rig.Panel.Browser.ActiveRackId));
+            rig.Window.ShowBomOfActiveRack();
+            Assert.Equal(RackCadWindowPage.Bom, rig.Window.Page);
+            rig.Window.OpenRack("TOR-1");
+            Assert.Equal(RackCadWindowPage.TorrePicking, rig.Window.Page);
+
+            // Closed in its page, the tower has the page of the rack again, without «Ver su BOM» of the page of the tower.
+            rig.Page.RequestClose();
+            Assert.Equal((RackCadWindowPage.Rack, false), (rig.Window.Page, rig.Window.ShowBomOfTower));
+            rig.Window.OpenRack("TOR-1");
+            Assert.Equal((RackCadWindowPage.Rack, true), (rig.Window.Page, rig.Window.ShowPickTowerOffer));
+            OpenTower(rig);
+            reads = rig.Door.TowerReads.Count; // «Editar aquí» reads it again
 
             // A tower that is not the one opened has the page of the rack and offers «Editar aquí», as a Dinámico that is not open in the window.
             Select("TOR-2");

@@ -404,5 +404,52 @@ namespace RackCad.Tests
             var posts = Enumerable.Range(0, single.Lines.Count).Sum(line => single.Cut(line).LooseInstances.Count(piece => piece.Role == HeaderBlockRole.Post));
             Assert.Equal((35, 35, 0), (posts, Count(PickTowerBom.Build(single), SystemBomBuilder.DerivedPost), Count(PickTowerBom.Build(single), SystemBomBuilder.ReinforcedPost)));
         }
+
+        public static TheoryData<string> Shapes => new TheoryData<string>
+        {
+            "narrow tunnel", "no tunnel", "formed and narrow", "one header a side", "a header over the tunnel of its own height", "blank fronts", "the template",
+        };
+
+        // Other towers than the example, made to fit when they do not.
+        private static PickTowerRack Shape(string name)
+        {
+            var example = Example();
+            var key = new PickTowerHeaderKey(6, PickTowerHeaderZone.Tunnel, 1);
+            var rack = name switch
+            {
+                "narrow tunnel" => PickTowerEditing.WithTunnelWidth(example, 150),
+                "no tunnel" => PickTowerEditing.WithTunnel(example, false),
+                "formed and narrow" => PickTowerEditing.WithTunnelWidth(PickTowerEditing.WithConstruction(example, FrameConstruction.Formed), 150),
+                "one header a side" => PickTowerEditing.WithStructure(example, old => old with { HeadersA = 1, HeadersB = 1 }),
+                "a header over the tunnel of its own height" => PickTowerEditing.WithHeaderHeight(example, new[] { key }, 300),
+                "blank fronts" => PickTowerEditing.WithUse(example, new[] { 2, 3, 4 }, PickTowerFrontUse.Blank),
+                _ => PickTowerTestKit.Everything(),
+            };
+            return PickTowerRules.Check(rack).Any(issue => issue.IsError) ? PickTowerRules.WithoutWhatDoesNotFit(rack) : rack;
+        }
+
+        [Theory]
+        [MemberData(nameof(Shapes))]
+        public void EachDerivedPostTheCutsDrawIsCountedOnceWhateverTheShapeOfTheTower(string shape)
+        {
+            // Lote 15: the BOM knows the post of the reinforcement because it has no plate of its own where the engine draws it, after its primary one.
+            foreach (var reinforced in new[] { true, false })
+            {
+                var rack = Shape(shape) with { DerivedPostReinforced = reinforced };
+                Assert.DoesNotContain(PickTowerRules.Check(rack), issue => issue.IsError);
+                var plans = Plans(rack);
+                var cuts = plans.Layout.Lines.Select(line => plans.Cut(line.Line).LooseInstances.ToList()).ToList(); // the lines there are: none at a blank front
+                var (posts, plates) = (cuts.Sum(cut => cut.Count(piece => piece.Role == HeaderBlockRole.Post)), cuts.Sum(cut => cut.Count(piece => piece.Role == HeaderBlockRole.BasePlate)));
+                Assert.Equal(reinforced ? 2 * plates : plates, posts);
+                Assert.Equal(shape == "no tunnel", posts == 0);
+
+                var bom = PickTowerBom.Build(plans);
+                var counted = bom.Components.Where(component => component.Category == (reinforced ? SystemBomBuilder.ReinforcedPost : SystemBomBuilder.DerivedPost)).ToList();
+                Assert.DoesNotContain(bom.Components, component => component.Category == (reinforced ? SystemBomBuilder.DerivedPost : SystemBomBuilder.ReinforcedPost));
+                int Of(string piece) => counted.Sum(component => component.Quantity * component.Pieces.Where(line => line.Category == piece).Sum(line => line.Quantity));
+                var each = reinforced && rack.Construction == FrameConstruction.Formed ? 2 : 1;
+                Assert.Equal((plates, posts, plates * each), (counted.Sum(component => component.Quantity), Of(BomBuilder.Post), Of(BomBuilder.BasePlate)));
+            }
+        }
     }
 }

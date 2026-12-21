@@ -1124,7 +1124,8 @@ namespace RackCad.UI.VentanaRackCad
             FrontWidth.ShowEmptyAs(Draft.IsFrontWidthCalculated ? Draft.FrontWidth : null);
             FrontWidth.Note = Draft.IsFrontWidthCalculated ? "Frente de tarima + 8 in; escribe una medida para fijarlo."
                 : _editor.IsLinked(PickTowerLinkedProperties.FrontWidth) ? string.Empty
-                : "Fijado a mano. La tarima pide " + PickTowerNumbers.Inches(PickTowerWidths.Calculated(Draft)) + ": bórralo para que se calcule.";
+                : Math.Abs(PickTowerWidths.Calculated(Draft) - Draft.FrontWidth) < 1e-9 ? "Fijo, y es el de la tarima + 8 in: bórralo para que la siga."
+                : "Fijo. La tarima pide " + PickTowerNumbers.Inches(PickTowerWidths.Calculated(Draft)) + ": bórralo para que se calcule.";
         }
 
         private void ShowTunnels()

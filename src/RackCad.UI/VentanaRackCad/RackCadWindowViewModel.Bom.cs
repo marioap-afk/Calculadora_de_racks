@@ -63,7 +63,10 @@ namespace RackCad.UI.VentanaRackCad
             Panel.Browser.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(WorkspaceBrowserViewModel.ActiveRackId) || string.IsNullOrEmpty(e.PropertyName))
+                {
                     OnPropertyChanged(nameof(CanShowBomOfRack));
+                    OnPropertyChanged(nameof(ShowBomOfTower)); // I-79 Lote 15
+                }
             };
         }
 

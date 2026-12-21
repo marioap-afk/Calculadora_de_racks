@@ -78,9 +78,10 @@ namespace RackCad.Tests
         // ------------------------------------------------------------------ what there is and where
 
         [Theory]
-        [InlineData(FrameConstruction.StructuralBolted, RackTroquel.Redondo, Round, RoundAngle, 0.875, 4.0, 6.8125)]
-        [InlineData(FrameConstruction.Formed, RackTroquel.GotaDeAgua, Escalon, Angle, 0.6053, 2.0, 4.9375)]
-        public void EveryPostOfTheAisleHasALargueroAtTheNearestHole(FrameConstruction construction, RackTroquel troquel, string edge, string inner, double hole, double pitch, double rise)
+        [InlineData(FrameConstruction.StructuralBolted, RackTroquel.Redondo, Round, RoundAngle, 0.875, 4.0, 6.8125, 1.584)]
+        [InlineData(FrameConstruction.Formed, RackTroquel.GotaDeAgua, Escalon, Angle, 0.6053, 2.0, 4.9375, 3.0)]
+        public void EveryPostOfTheAisleHasALargueroAtTheNearestHole(FrameConstruction construction, RackTroquel troquel, string edge, string inner, double hole, double pitch, double rise,
+            double primary)
         {
             var plans = Plans(Example(construction));
             var floors = plans.Floors;
@@ -93,7 +94,8 @@ namespace RackCad.Tests
             foreach (var stretch in floors.Stretches)
             {
                 var beams = floors.Beams.Where(beam => beam.Front == stretch.Front && beam.Level == stretch.Level && !beam.IsRail).ToList();
-                Assert.Equal(posts.Select(post => post.Position), beams.Select(beam => beam.Position));
+                // Lote 15: a derived post is reinforced, and its largueros hang from its primary profile, which starts that far before its place.
+                Assert.Equal(posts.Select(post => post.IsLoose ? post.Position - primary : post.Position), beams.Select(beam => beam.Position), new Tolerant());
                 Assert.Equal(posts.Select(post => post.IsRight), beams.Select(beam => beam.IsRight));
                 Assert.Equal((0.0, plans.Layout.TotalDepth), (stretch.From, stretch.To));
                 Assert.Equal((edge, edge), (beams[0].BeamId, beams[^1].BeamId));
@@ -108,6 +110,45 @@ namespace RackCad.Tests
                 Assert.Equal(stretch.Elevation + rise + Sheet, stretch.Under, 6); // the cover is on the entrepaños
                 Assert.Equal(stretch.Under + 1.5, stretch.Walked, 6);
             }
+        }
+
+        [Theory]
+        [InlineData(FrameConstruction.StructuralBolted, true, 1.584)]
+        [InlineData(FrameConstruction.StructuralBolted, false, 0.0)]
+        [InlineData(FrameConstruction.Formed, true, 3.0)]
+        [InlineData(FrameConstruction.Formed, false, 0.0)]
+        public void ALargueroOfTheFloorHangsFromThePrimaryProfileOfAReinforcedDerivedPost(FrameConstruction construction, bool reinforced, double before)
+        {
+            // I-79 Lote 15: as the intermediate largueros of the Dinámico (I-72, decisions §38). The two channels of a structural post have nothing at the
+            // place between them, and the one of a formed post that holds is the one with the base plate.
+            var plans = Plans(Example(construction) with { DerivedPostReinforced = reinforced });
+            Assert.Empty(Others(plans));
+            var loose = plans.Layout.PostsOf(6).Where(post => post.IsLoose).Select(post => post.Position).ToList();
+            var cut = plans.Cut(6).LooseInstances.ToList();
+            var held = 0;
+            foreach (var beam in plans.Floors.Beams.Where(beam => beam.Front == 7))
+            {
+                if (loose.FirstOrDefault(place => Math.Abs(beam.Position - place) < 4) is var place && place == 0) continue;
+                Assert.Equal(place - before, beam.Position, 6);
+                Assert.Contains(cut, piece => piece.Role == HeaderBlockRole.Post && !piece.MirroredX && Math.Abs(piece.ConnectionAnchor.X - beam.Position) < 1e-6);
+                Assert.Contains(cut, piece => piece.Role == HeaderBlockRole.BasePlate && Math.Abs(piece.ConnectionAnchor.X - beam.Position) < 1e-6);
+                held++;
+            }
+
+            Assert.Equal(3, held); // the post over the tunnel, at the three levels of the aisle
+            Assert.Equal(reinforced ? 2 : 1, cut.Count(piece => piece.Role == HeaderBlockRole.Post && Math.Abs(piece.ConnectionAnchor.X - loose[0]) < 4));
+
+            // The entrepaños go from it, and its line in the plan is where the larguero is.
+            var panels = plans.Floors.Panels.Where(one => one.Front == 7 && one.Level == 1).ToList();
+            Assert.Contains(panels, one => Math.Abs(one.From - (loose[0] - before)) < 1e-6);
+            Assert.Contains(panels, one => Math.Abs(one.To - (loose[0] - before)) < 1e-6);
+        }
+
+        private sealed class Tolerant : IEqualityComparer<double>
+        {
+            public bool Equals(double x, double y) => Math.Abs(x - y) < 1e-6;
+
+            public int GetHashCode(double obj) => 0;
         }
 
         [Fact]
@@ -429,9 +470,10 @@ namespace RackCad.Tests
 
         // Inward from the post, the rest point of the angle and the one of the escalón, in the section and in the plan, and where the entrepaño is on top.
         [Theory]
-        [InlineData(FrameConstruction.Formed, 0.0313, -0.125, 1.4688, 1.625, 4.9375)] // of 3 rivets
-        [InlineData(FrameConstruction.StructuralBolted, -0.053, -0.0375, 1.553, 1.5375, 6.8125)] // of round troquel, as the blocks of the Owner have them (Lote 13)
-        public void TheEntrepanosHangFromTheRestPointsOfTheTwoLarguerosOfEachField(FrameConstruction construction, double angleCut, double anglePlan, double stepCut, double stepPlan, double rise)
+        [InlineData(FrameConstruction.Formed, 0.0313, -0.125, 1.4688, 1.625, 4.9375, 3.0)] // of 3 rivets
+        [InlineData(FrameConstruction.StructuralBolted, -0.053, -0.0375, 1.553, 1.5375, 6.8125, 1.584)] // of round troquel, as the blocks of the Owner have them (Lote 13)
+        public void TheEntrepanosHangFromTheRestPointsOfTheTwoLarguerosOfEachField(FrameConstruction construction, double angleCut, double anglePlan, double stepCut, double stepPlan, double rise,
+            double primary)
         {
             // An escalón at each end and one with an angle at each post in between. Its escalón looks to side B, mirrored on the right post of a header:
             // within a header the two escalones look at each other, over a separator the two angles, and from a loose post between two separators its escalón
@@ -445,7 +487,9 @@ namespace RackCad.Tests
                 var middle = (plans.Lines[stretch.Front - 1] + plans.Lines[stretch.Front]) / 2;
                 var room = plans.Floors.Beams.First(beam => beam.Front == stretch.Front && !beam.IsRail).Length - MezzaninePanels.DefaultWidth;
                 var panels = plans.Floors.Panels.Where(one => one.Front == stretch.Front && one.Level == stretch.Level).ToList();
-                Assert.Equal(posts.Zip(posts.Skip(1), (from, to) => (from.Position, to.Position)), panels.Select(one => (one.From, one.To)));
+                // Lote 15: the larguero of a reinforced derived post is on its primary profile.
+                double At(PickTowerPost post) => Math.Round(post.IsLoose ? post.Position - primary : post.Position, 6);
+                Assert.Equal(posts.Zip(posts.Skip(1), (from, to) => (At(from), At(to))), panels.Select(one => (Math.Round(one.From, 6), Math.Round(one.To, 6))));
                 for (var i = 0; i < panels.Count; i++)
                 {
                     var (from, to, one) = (posts[i], posts[i + 1], panels[i]);
@@ -619,7 +663,7 @@ namespace RackCad.Tests
             var moved = PickTowerTestKit.Load(folder => Rewrite(folder, "connection-layout.csv", row => row.StartsWith(post + ",TROQUEL_LARGUERO,PLANTA,", StringComparison.Ordinal) ? Moved(row, x: 0.3) : row));
             var after = Plans(Example(FrameConstruction.Formed), moved);
             var posts = before.Layout.PostsOf(6).ToList();
-            double Toward(double at) => posts.Single(one => Math.Abs(one.Position - at) < 1e-6).IsRight ? -0.3 : 0.3;
+            double Toward(double at) => posts.Single(one => Math.Abs(one.Position - at) < 4).IsRight ? -0.3 : 0.3; // a reinforced derived post holds it 3 in before
             Assert.Equal(before.Floors.Panels.Count, after.Floors.Panels.Count);
             foreach (var (was, now) in before.Floors.Panels.Zip(after.Floors.Panels))
             {

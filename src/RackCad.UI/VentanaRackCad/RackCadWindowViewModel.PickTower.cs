@@ -77,6 +77,7 @@ namespace RackCad.UI.VentanaRackCad
         // The tower opened has changes, or not, or AutoCAD writes it: the list, the pages that redraw racks and «Actualizar todo» follow it.
         private void OnPickTowerChanged(object sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(PickTowerPageViewModel.IsEditingTower)) OnPropertyChanged(nameof(ShowBomOfTower));
             if (e.PropertyName != nameof(PickTowerPageViewModel.IsDirty) && e.PropertyName != nameof(PickTowerPageViewModel.IsWaiting)) return;
             var state = (PickTower.OpenedRackId, PickTower.IsDirty, PickTower.IsWriting);
             if (state == _towerState) return;
@@ -119,6 +120,7 @@ namespace RackCad.UI.VentanaRackCad
         // ask again what could not be read.
         private void PresentPickTower()
         {
+            OnPropertyChanged(nameof(ShowBomOfTower));
             GiveTowerTemplates();
             NeedTowerVariables();
         }
@@ -211,6 +213,12 @@ namespace RackCad.UI.VentanaRackCad
         private RackCadWindowPage PageOfTheActiveRack => Panel.PresentedSession is { } session && IsTowerOpened(session, Panel.Browser.ActiveRackId)
             ? RackCadWindowPage.TorrePicking
             : RackCadWindowPage.Rack;
+
+        /// <summary>
+        /// Lote 15: over the tower opened and active, «Ver su BOM», as the page of a rack has it over the editor of a Push Back or a Dinámico. «Llevar al
+        /// almacén…» is not there: a tower does not go to the warehouse (Lote 4).
+        /// </summary>
+        public bool ShowBomOfTower => PageOfTheActiveRack == RackCadWindowPage.TorrePicking;
 
         private bool PickTowerDraftState(SessionId session, string rackId, out bool writing, out bool dirty)
         {

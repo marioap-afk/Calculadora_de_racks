@@ -105,6 +105,7 @@ namespace RackCad.Application.Systems.PickTower
             var frame = plans.Frame(_rack.Height);
             PostId = DynamicFrontGeometry.PostId(frame, _catalog);
             Troquel = RackTroqueles.OfPost(_catalog, PostId);
+            if (_rack.DerivedPostReinforced) _primaryMate = DynamicDerivedPostGeometry.PrimaryMate(frame, _catalog, PostId);
             var rules = HeaderConstructionRules.For(_rack.Construction);
             var peralte = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = DynamicFrontGeometry.PostPeralte(frame, _catalog, PostId) };
             _hole = SelectivePostGeometry.Resolve(_catalog.ConnectionLayout.FindConnectionLayout(PostId, rules.PostBeamPoint, FrontalView), peralte);
@@ -124,6 +125,17 @@ namespace RackCad.Application.Systems.PickTower
 
         private readonly Point2D _hole;
         private readonly Point2D _holeInPlan;
+
+        // I-79 Lote 15: how far before its place the primary profile of a reinforced derived post starts; none when the posts are not reinforced.
+        private readonly Point2D? _primaryMate;
+
+        /// <summary>
+        /// The posts of a line where the largueros of a floor hang: a reinforced derived post holds them on its primary profile, as it holds the
+        /// intermediate largueros of the Dinámico (I-72, decisions §38), and not on the place between its two profiles.
+        /// </summary>
+        private List<PickTowerPost> PostsOf(int line) => _plans.Layout.PostsOf(line)
+            .Select(post => post.IsLoose && _primaryMate is { } mate ? post with { Position = DynamicDerivedPostGeometry.Resolve(post.Position, true, mate).PrimaryOrigin.X } : post)
+            .ToList();
 
         /// <summary>The post of the tower, and its troquel.</summary>
         public string PostId { get; }
@@ -214,8 +226,8 @@ namespace RackCad.Application.Systems.PickTower
             var over = new List<(int Front, int Level, int Below)>();
             foreach (var cells in Cells().GroupBy(cell => cell.Front))
             {
-                var posts = _plans.Layout.PostsOf(cells.Key - 1).ToList();
-                var after = _plans.Layout.PostsOf(cells.Key).ToList();
+                var posts = PostsOf(cells.Key - 1);
+                var after = PostsOf(cells.Key);
                 var floors = cells.OrderBy(cell => cell.Level).Select(cell => Placed(cells.Key, cell.Level, posts, after)).ToList();
                 for (var n = 0; n < floors.Count; n++)
                 {

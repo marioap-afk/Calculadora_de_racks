@@ -770,8 +770,15 @@
                     <ContentControl x:Name="StructuralSectionPage" Focusable="False"
                                     Visibility="{Binding IsStructuralSectionPage, Converter={StaticResource FlagToVisibility}}" />
                     <!-- I-79: «Nuevo › Torre de picking», the cross-section of a picking tower (PickTowerPageView, placed here by the code-behind). -->
-                    <ContentControl x:Name="PickTowerPage" Focusable="False"
-                                    Visibility="{Binding IsPickTowerPage, Converter={StaticResource FlagToVisibility}}" />
+                    <!-- Lote 15: over the tower opened and active, «Ver su BOM», as over the editor of a Push Back in the page of the rack. -->
+                    <DockPanel x:Name="PickTowerPageHost" Visibility="{Binding IsPickTowerPage, Converter={StaticResource FlagToVisibility}}">
+                        <Button x:Name="ShowBomOfTowerButton" DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="10,6,10,0" Padding="10,3"
+                                Style="{StaticResource SecondaryButtonStyle}" Content="Ver su BOM" AutomationProperties.Name="Ver el BOM de esta torre"
+                                ToolTip="Abre «BOM y lista de racks» con esta torre elegida."
+                                Visibility="{Binding ShowBomOfTower, Converter={StaticResource FlagToVisibility}}" Click="OnShowBomOfRackClick" />
+                        <ContentControl x:Name="PickTowerPage" Focusable="False"
+                                        Visibility="{Binding IsPickTowerPage, Converter={StaticResource FlagToVisibility}}" />
+                    </DockPanel>
                     <!-- I-78 L05: «Nuevo › Mezzanine», a modular mezzanine (MezzaninePageView, placed here by the code-behind). -->
                     <ContentControl x:Name="MezzaninePage" Focusable="False"
                                     Visibility="{Binding IsMezzaninePage, Converter={StaticResource FlagToVisibility}}" />

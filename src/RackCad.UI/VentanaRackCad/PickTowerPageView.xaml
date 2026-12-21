@@ -770,7 +770,7 @@
                             <CheckBox x:Name="TowerReinforcedBox" Content="Reforzar el poste derivado" IsChecked="{Binding DerivedPostReinforced}" IsEnabled="{Binding CanWriteReinforced}"
                                       ToolTip="Donde se juntan dos separadores sin cabecera, el poste lleva otro al lado, como en el Dinámico y el Push Back. Va reforzado salvo que se pida lo contrario."
                                       AutomationProperties.Name="Reforzar el poste derivado" />
-                            <ContentControl Content="{Binding ReinforcedLink}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                            <ContentControl Content="{Binding ReinforcedLink}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False" Width="190" HorizontalAlignment="Left"
                                             Visibility="{Binding ReinforcedLink.InSight, Converter={StaticResource UtFlagToVisibility}, FallbackValue=Collapsed}" />
                         </StackPanel>
                         <TextBlock Text="Módulos" Style="{StaticResource GroupTitle}" Margin="0,0,0,2" />
