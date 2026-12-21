@@ -331,14 +331,14 @@ namespace RackCad.UI.Tests
             var first = rig.Door.CabeceraWrites.Single();
 
             // Esc in the jig: RACKCABECERANUEVO placed nothing.
-            rig.Door.Written(RackDoorRules.AnswerForNewRack(first.RequestId, first.RackId, 0, null));
+            rig.Door.Written(RackDoorRules.AnswerForNewCabecera(first.RequestId, first.RackId, 0, null));
             Assert.True(editor.IsNewRack);
             Assert.False(editor.IsWriting);
             Assert.True(editor.IsDirty);
             Assert.Equal("Nave A", editor.Name);
             Assert.Equal(BracingPattern.XBracing, editor.Editor.Configuration.BracingPanels[0].Arrangement);
             Assert.True(editor.MessageIsError);
-            Assert.StartsWith("AutoCAD no insertó el rack nuevo", editor.Message, StringComparison.Ordinal);
+            Assert.StartsWith("AutoCAD no insertó la cabecera nueva", editor.Message, StringComparison.Ordinal); // I-85
             Assert.Equal("Sin insertar, con cambios", Assert.Single(rig.Window.Drafts).StatusText);
             Assert.Contains("Nave A (Borrador 1, Cabecera nueva)", rig.Window.UnwrittenWorkOf(Session));
 
@@ -349,6 +349,27 @@ namespace RackCad.UI.Tests
             var second = rig.Door.CabeceraWrites.Last();
             Assert.Equal(2, rig.Door.CabeceraWrites.Count);
             Assert.Equal((first.RackId, "Nave A", true), (second.RackId, second.Name, second.NewRack));
+        }
+
+        // I-85: without a name in its draft, the cancelled cabecera is still named as a cabecera, not as «el rack nuevo».
+        [Fact]
+        public void ACancelledJigOfAnUnnamedCabeceraNamesItAsACabecera()
+        {
+            var rig = new Rig();
+            var editor = rig.StartNew();
+            Change(editor);
+            editor.Name = string.Empty;
+            editor.InsertView();
+            editor.InsertPanel!.Mark(Lateral);
+            editor.InsertPanel!.Insert();
+            var first = rig.Door.CabeceraWrites.Single();
+
+            rig.Door.Written(RackDoorRules.AnswerForNewCabecera(first.RequestId, first.RackId, 0, null));
+            Assert.True(editor.IsNewRack);
+            Assert.True(editor.IsDirty);
+            Assert.True(editor.MessageIsError);
+            Assert.Equal("AutoCAD no insertó la cabecera nueva: se canceló la colocación o no se pudo preparar. El borrador sigue en la ventana; "
+                + "revisa la línea de órdenes de AutoCAD.", editor.Message);
         }
 
         [Fact]

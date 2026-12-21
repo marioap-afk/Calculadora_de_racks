@@ -1,12 +1,14 @@
 # Project Handoff
 
-> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-20**.
+> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-21**.
 > La arquitectura se consulta en [ARCHITECTURE.md](ARCHITECTURE.md), el proceso en
 > [WORKFLOW.md](WORKFLOW.md), el plan en [ROADMAP.md](ROADMAP.md), los procedimientos en
 > [guias/](guias/) y la historia anterior en
 > [archivo/transicion-2026-07/handoff-historial-2026-07.md](archivo/transicion-2026-07/handoff-historial-2026-07.md).
 
 ## 1. Resumen y estado actual
+
+**2026-12-21 · I-82 a I-87.** [Entrega conjunta validada](automation/evidence/I-82-I-87-conjunta.md) de Rendimiento, BOM, biblioteca de variables y ajustes de interfaz. Queda pendiente la rueda sobre la vista previa de Perfil estructural en AutoCAD.
 
 RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar racks industriales
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin

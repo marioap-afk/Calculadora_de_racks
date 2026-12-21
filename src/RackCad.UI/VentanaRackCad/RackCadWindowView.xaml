@@ -89,44 +89,64 @@
         <Border Grid.Row="0" Padding="12,8" BorderThickness="0,0,0,1"
                 Background="{DynamicResource ShellSurfaceBrush}" BorderBrush="{DynamicResource ShellBorderBrush}">
             <DockPanel LastChildFill="True">
-                <!-- I-80 (ID78): «Posición y tamaño». It is the first of the header, so a narrow window cuts the others before it: it is the way
-                     to make the window wide again. Hidden until the host gives the window its placement (UsePlacement). -->
-                <Button x:Name="PlacementButton" DockPanel.Dock="Right" Padding="8,5" Margin="8,0,0,0" Visibility="Collapsed"
-                        Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center"
-                        ToolTip="Posición y tamaño de la ventana" AutomationProperties.Name="Posición y tamaño de la ventana"
-                        Click="OnPlacementClick" KeyDown="OnPlacementKeyDown">
-                    <Path Data="M 0.75,3.75 H 10.25 V 11.25 H 0.75 Z M 3.75,3.75 V 0.75 H 13.25 V 8.25 H 10.25" Width="14" Height="12"
-                          Stroke="{DynamicResource ShellTextPrimaryBrush}" StrokeThickness="1.5" />
-                </Button>
-                <!-- T6 at: «Actualizar todo (N)», outside the racks: every draft with changes of this drawing, in one operation (one «U»). -->
-                <Button x:Name="UpdateAllButton" DockPanel.Dock="Right" Padding="10,3" Margin="8,0,0,0"
-                        Style="{StaticResource PrimaryButtonStyle}" Content="{Binding UpdateAllLabel}" IsEnabled="{Binding CanUpdateAll}"
-                        Visibility="{Binding ShowUpdateAll, Converter={StaticResource FlagToVisibility}}"
-                        ToolTip="{Binding UpdateAllToolTip}" ToolTipService.ShowOnDisabled="True"
-                        AutomationProperties.Name="Actualizar todo: escribir en el dibujo todos los borradores con cambios"
-                        Click="OnUpdateAllClick" />
-                <!-- T4 ut (UT-09): «Ayuda» opens «Órdenes y atajos», a page of the window, without a sixth section in the column. -->
-                <Button x:Name="HelpButton" DockPanel.Dock="Right" Content="Ayuda" Padding="10,3" Margin="8,0,0,0"
-                        AutomationProperties.Name="Ayuda: órdenes y atajos" ToolTip="Órdenes y atajos de RackCad, sin bloquear AutoCAD."
-                        Click="OnHelpClick">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsAyudaPage}" Value="True">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource ShellSelectionPrimaryBrush}" />
-                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
-                <Button x:Name="SideToggleButton" DockPanel.Dock="Right" Padding="10,3" Margin="8,0,0,0"
-                        Style="{StaticResource SecondaryButtonStyle}" Content="{Binding SideToggleText}"
-                        AutomationProperties.Name="Ocultar o mostrar la lista" Click="OnSideToggleClick" />
-                <CheckBox x:Name="SidePinCheck" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center"
-                          Content="Fijar la lista" IsChecked="{Binding SidePinned, Mode=TwoWay}"
-                          AutomationProperties.Name="Fijar la lista"
-                          ToolTip="Fijada, la lista se queda. Sin fijar, se oculta sola al abrir un rack o una sección." />
+                <!-- I-82: the gestures of the header wrap to a second row in a narrow window instead of being cut (H189): «Mostrar la lista»
+                     stays whole at the minimum width, and so does «Rendimiento». Left to right as before: the switch of the list, the pages and
+                     «Posición y tamaño» at the right end. -->
+                <WrapPanel x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <CheckBox x:Name="SidePinCheck" Margin="8,2,0,2" VerticalAlignment="Center"
+                              Content="Fijar la lista" IsChecked="{Binding SidePinned, Mode=TwoWay}"
+                              AutomationProperties.Name="Fijar la lista"
+                              ToolTip="Fijada, la lista se queda. Sin fijar, se oculta sola al abrir un rack o una sección." />
+                    <Button x:Name="SideToggleButton" Padding="10,3" Margin="8,2,0,2"
+                            Style="{StaticResource SecondaryButtonStyle}" Content="{Binding SideToggleText}"
+                            AutomationProperties.Name="Ocultar o mostrar la lista" Click="OnSideToggleClick" />
+                    <!-- I-82: «Rendimiento» opens its page, like «Ayuda». -->
+                    <Button x:Name="PerformanceButton" Content="Rendimiento" Padding="10,3" Margin="8,2,0,2"
+                            AutomationProperties.Name="Rendimiento del dibujo: analizar y aligerar" ToolTip="Analizar el dibujo y aligerarlo, sin bloquear AutoCAD."
+                            Click="OnPerformanceClick">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRendimientoPage}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource ShellSelectionPrimaryBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <!-- T4 ut (UT-09): «Ayuda» opens «Órdenes y atajos», a page of the window, without a sixth section in the column. -->
+                    <Button x:Name="HelpButton" Content="Ayuda" Padding="10,3" Margin="8,2,0,2"
+                            AutomationProperties.Name="Ayuda: órdenes y atajos" ToolTip="Órdenes y atajos de RackCad, sin bloquear AutoCAD."
+                            Click="OnHelpClick">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAyudaPage}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource ShellSelectionPrimaryBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <!-- T6 at: «Actualizar todo (N)», outside the racks: every draft with changes of this drawing, in one operation (one «U»). -->
+                    <Button x:Name="UpdateAllButton" Padding="10,3" Margin="8,2,0,2"
+                            Style="{StaticResource PrimaryButtonStyle}" Content="{Binding UpdateAllLabel}" IsEnabled="{Binding CanUpdateAll}"
+                            Visibility="{Binding ShowUpdateAll, Converter={StaticResource FlagToVisibility}}"
+                            ToolTip="{Binding UpdateAllToolTip}" ToolTipService.ShowOnDisabled="True"
+                            AutomationProperties.Name="Actualizar todo: escribir en el dibujo todos los borradores con cambios"
+                            Click="OnUpdateAllClick" />
+                    <!-- I-80 (ID78): «Posición y tamaño», the way to make the window wide again. The header wraps, so a narrow window never cuts it
+                         (I-82). Hidden until the host gives the window its placement (UsePlacement). -->
+                    <Button x:Name="PlacementButton" Padding="8,5" Margin="8,2,0,2" Visibility="Collapsed"
+                            Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center"
+                            ToolTip="Posición y tamaño de la ventana" AutomationProperties.Name="Posición y tamaño de la ventana"
+                            Click="OnPlacementClick" KeyDown="OnPlacementKeyDown">
+                        <Path Data="M 0.75,3.75 H 10.25 V 11.25 H 0.75 Z M 3.75,3.75 V 0.75 H 13.25 V 8.25 H 10.25" Width="14" Height="12"
+                              Stroke="{DynamicResource ShellTextPrimaryBrush}" StrokeThickness="1.5" />
+                    </Button>
+                </WrapPanel>
                 <WrapPanel VerticalAlignment="Center">
                     <TextBlock Text="RackCad" FontSize="15" FontWeight="Bold" Margin="0,0,10,0"
                                Foreground="{DynamicResource ShellTextPrimaryBrush}" />
@@ -761,6 +781,10 @@
                                             Visibility="{Binding IsConfiguracionPage, Converter={StaticResource FlagToVisibility}}" />
                     <vr:RackCadHelpPage xmlns:vr="clr-namespace:RackCad.UI.VentanaRackCad" x:Name="AyudaPage"
                                         Visibility="{Binding IsAyudaPage, Converter={StaticResource FlagToVisibility}}" />
+                    <!-- I-82: «Rendimiento», behind its button of the header; its context is the view-model of the page. -->
+                    <Grid x:Name="RendimientoPageHost" Visibility="{Binding IsRendimientoPage, Converter={StaticResource FlagToVisibility}}">
+                        <local:RackCadPerformancePage x:Name="RendimientoPage" DataContext="{Binding Performance}" />
+                    </Grid>
                     <!-- T5 lg: «Nuevo › Larguero», the page of its own view-model (made the first time it opens). -->
                     <Grid x:Name="LargueroPageHost" Visibility="{Binding IsLargueroPage, Converter={StaticResource FlagToVisibility}}">
                         <local:LargueroWorkbenchView x:Name="LargueroPage" DataContext="{Binding LargueroWorkbench}" />

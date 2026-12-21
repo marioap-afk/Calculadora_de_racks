@@ -34,15 +34,16 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void I05_TotalDelDibujo_UneComponentesPorCategoriaLongitudYReceta_IgnorandoPerfilYDescripcion()
+        public void I05_TotalDelDibujo_SeparaComponentesConPerfilODescripcionDistintos()
         {
-            // Camas de distinto BFR y de distinto sistema: misma categoria y longitud, sin piezas. Colapsan bajo la primera.
+            // Camas de distinto BFR y de distinto sistema: misma categoria y longitud, sin piezas. Desde I-83 (H81) son dos partidas.
             var rows = Rows(Unzip(ConsolidatedBomXlsxExporter.ToXlsx(Drawing(
                 Tree("D", "Dinámico", 2, Comp("Cama", string.Empty, "Cama · BFR 2\"", 96, 1)),
                 Tree("P", "Push Back", 1, Comp("Cama", "Cama", "Cama", 96, 3)))))["xl/worksheets/sheet2.xml"]);
 
-            var row = Assert.Single(rows.Skip(1));
-            Assert.Equal("Componente||Cama · BFR 2\"|96|5", string.Join("|", new[] { row[0].Raw, row[2].Raw, row[3].Raw, row[4].Raw, row[5].Raw }));
+            Assert.Equal(
+                new[] { "Componente||Cama · BFR 2\"|96|2", "Componente|Cama|Cama|96|3" },
+                rows.Skip(1).Select(row => string.Join("|", new[] { row[0].Raw, row[2].Raw, row[3].Raw, row[4].Raw, row[5].Raw })));
         }
 
         // T4 bom (BM-04, cambio declarado del formato, aceptado por el Owner): el CSV del dibujo gana la ultima columna «Cantidad_total»,
@@ -81,21 +82,22 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void I17_XlsxDeUnRack_SinTablaNiDinamicaYMismoContenido()
+        public void I17_XlsxDeUnRack_ConTablaSinDinamicaYMismoContenido()
         {
+            // Desde I-83 (H82) la hoja es una tabla nativa de Excel; las celdas son las de siempre y sigue sin tabla dinamica.
             var parts = Unzip(BomXlsxExporter.ToXlsx(new BillOfMaterials(new List<BomLine> { Line("Poste", "P1", "Poste 132", 132, 4) })));
 
             Assert.Equal(
-                new[] { "[Content_Types].xml", "_rels/.rels", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml" },
+                new[] { "[Content_Types].xml", "_rels/.rels", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/tables/table1.xml", "xl/workbook.xml", "xl/worksheets/_rels/sheet1.xml.rels", "xl/worksheets/sheet1.xml" },
                 parts.Keys.OrderBy(k => k, System.StringComparer.Ordinal));
 
             static string T(string reference, string text, bool bold) =>
                 "<c r=\"" + reference + "\"" + (bold ? " s=\"1\"" : string.Empty) + " t=\"inlineStr\"><is><t xml:space=\"preserve\">" + text + "</t></is></c>";
 
-            var expected = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"" + Ns + "\"><sheetData>"
+            var expected = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"" + Ns + "\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheetData>"
                 + "<row r=\"1\">" + T("A1", "Categoria", true) + T("B1", "Perfil", true) + T("C1", "Descripcion", true) + T("D1", "Longitud (in)", true) + T("E1", "Cantidad", true) + "</row>"
                 + "<row r=\"2\">" + T("A2", "Poste", false) + T("B2", "P1", false) + T("C2", "Poste 132", false)
-                + "<c r=\"D2\" t=\"n\"><v>132</v></c><c r=\"E2\" t=\"n\"><v>4</v></c></row></sheetData></worksheet>";
+                + "<c r=\"D2\" t=\"n\"><v>132</v></c><c r=\"E2\" t=\"n\"><v>4</v></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\"/></tableParts></worksheet>";
 
             Assert.Equal(expected, parts["xl/worksheets/sheet1.xml"]);
         }

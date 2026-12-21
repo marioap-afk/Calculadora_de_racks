@@ -106,7 +106,8 @@ namespace RackCad.Application.BomItems
             Pieces = new List<BomLine> { new BomLine { Category = piece.Category, ProfileId = piece.Id, Description = piece.Label, Length = length, Quantity = 1 } },
         };
 
-        // The same piece the rack draws, or another item with it, is one line, with the rule of the total of the drawing.
+        // The same piece the rack draws, or another item with it, is one line, by category, length and recipe (ConsolidatedBomBuilder.KeyOf;
+        // the total of the drawing also looks at profile and description since I-83).
         private static void Join(List<BomComponent> components, BomComponent more)
         {
             var key = ConsolidatedBomBuilder.KeyOf(more);
