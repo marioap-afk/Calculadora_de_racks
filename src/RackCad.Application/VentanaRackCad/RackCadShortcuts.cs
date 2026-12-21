@@ -27,6 +27,12 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>I-78 L05: RACKEDITAR on a mezzanine: the page «Mezzanine» with it, read inside the command.</summary>
         MezzanineRack,
+
+        /// <summary>I-88: RACKVIGA, the page «Viga», which reads the templates of the drawing.</summary>
+        SteelBeam,
+
+        /// <summary>I-88: RACKEDITAR on a beam: the page «Viga» with it, read inside the command.</summary>
+        SteelBeamRack,
     }
 
     /// <summary>
@@ -85,6 +91,7 @@ namespace RackCad.Application.VentanaRackCad
             "RACKVARIABLESLEER", "RACKSELECTIVOABRIR", "RACKDINAMICOABRIR", "RACKPUSHBACKABRIR", "RACKCANTILEVERABRIR", "RACKCAMAABRIR",
             "RACKCABECERAABRIR", // T7 cab
             "RACKMEZZANINEABRIR", // I-78 L05: RACKEDITAR on a mezzanine
+            "RACKVIGAABRIR", // I-88: RACKVIGA, and RACKEDITAR on a beam
         };
 
         /// <summary>The command of a text the door hands to AutoCAD («RACKSELECTIVOABRIR » → RACKSELECTIVOABRIR) when it is one of <see cref="InlineReads"/>; null otherwise.</summary>
@@ -124,6 +131,8 @@ namespace RackCad.Application.VentanaRackCad
                 : ask.Target == RackCadShortcutTarget.StructuralSection ? "«Nuevo» › «Perfil estructural» en la ventana RackCad" // T7 per
                 : ask.Target == RackCadShortcutTarget.Mezzanine ? "«Nuevo» › «Mezzanine» en la ventana RackCad" // I-78 L05
                 : ask.Target == RackCadShortcutTarget.MezzanineRack ? "el mezzanine en «Mezzanine» de la ventana RackCad" // I-78 L05
+                : ask.Target == RackCadShortcutTarget.SteelBeam ? "«Nuevo» › «Viga» en la ventana RackCad" // I-88
+                : ask.Target == RackCadShortcutTarget.SteelBeamRack ? "la viga en «Viga» de la ventana RackCad" // I-88
                 : "«Propiedades» del rack en la ventana RackCad";
             if (ask == null || !ask.Taken) return "RackCad: " + NotOpenedText;
             var said = (ask.Said ?? string.Empty).Trim();

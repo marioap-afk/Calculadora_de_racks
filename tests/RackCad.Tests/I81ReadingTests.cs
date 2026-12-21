@@ -184,6 +184,16 @@ namespace RackCad.Tests
             Refuses(drawing, "todavía no renombra un mezzanine: cámbiale el nombre en su página «Mezzanine»");
         }
 
+        [Fact]
+        public void ABeamIsRefusedWithTheWayToRenameIt()
+        {
+            // I-88: as the mezzanine, its views are its own words.
+            var drawing = new I81Drawing();
+            drawing.Add(I81RenameKit.SteelBeam, "bad", "V", "viga-frontal", 0);
+            drawing.Add(I81RenameKit.SteelBeam, "bad", "V", "viga-planta", 0);
+            Refuses(drawing, "todavía no renombra una viga: cámbiale el nombre en su página «Viga»");
+        }
+
         [Theory]
         [InlineData(I81RenameKit.PushBack, "de lado", 0, "qué vista dibuja")]
         [InlineData(I81RenameKit.Selective, "lateral", -1, "qué vista dibuja")]

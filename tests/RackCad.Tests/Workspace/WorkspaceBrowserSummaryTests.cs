@@ -216,6 +216,15 @@ public class WorkspaceBrowserSummaryTests
         Assert.Equal(new[] { "corte del mezzanine", "frontal de línea", "planta del mezzanine" }, rig.Summaries.Read(S1, "R-8").Views);
     }
 
+    // I-88: nor the ones of a beam.
+    [Fact]
+    public void TheViewsOfABeamAreNamedInItsWords()
+    {
+        var rig = new Rig();
+        foreach (var view in new[] { "viga-frontal", "viga-planta", "viga-lateral-izquierda", "viga-lateral-derecha" }) rig.Facts[S1].Add(new BrowserRackFact(true, "V-8", "viga", view, "Viga 1", 0));
+        Assert.Equal(new[] { "frontal", "planta", "lateral derecha", "lateral izquierda" }, rig.Summaries.Read(S1, "V-8").Views);
+    }
+
     // ------------------------------------------------------------------ INV-F3T2-05 and 06: memory by (session, rack), no inventory
 
     [Fact]

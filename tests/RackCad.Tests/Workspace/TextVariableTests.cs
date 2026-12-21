@@ -302,7 +302,7 @@ namespace RackCad.Tests
 
             // The kinds this version knows are the ones of the envelope, all of them.
             var kinds = typeof(RackEmbedDocument).GetFields().Where(field => field.IsLiteral && field.Name.StartsWith("Kind", StringComparison.Ordinal)).Select(field => (string)field.GetValue(null)).ToList();
-            Assert.Equal(7, kinds.Count); // I-78 Lote 5: mezzanine
+            Assert.Equal(8, kinds.Count); // I-78 Lote 5: mezzanine; I-88: viga
             Assert.All(kinds, kind => Assert.True(RackEmbedDocument.IsKnownKind(kind.ToUpperInvariant()), kind));
             Assert.False(RackEmbedDocument.IsKnownKind(null));
         }

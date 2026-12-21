@@ -73,6 +73,12 @@ namespace RackCad.Application.Persistence
         public MezzanineDocument Mezzanine { get; set; }
 
         /// <summary>
+        /// A loose steel BEAM (I-88, ADR-0085): schema-versioned, with its own ExtensionData; set when Kind is SteelBeam. Never written when null, as the mezzanine.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SteelBeamDocument SteelBeam { get; set; }
+
+        /// <summary>
         /// The calculated items of the BOM of a Dinámico, a Push Back or a Cantilever (I-77-L02, ADR-0063), outside the design that is drawn; a
         /// Selectivo has them in its own document. In a drawing each one has its formula with the identities of its variables; in a file of the
         /// library, with their names (ADR-0057). No schema moves for them, and a rack without items writes no such member.

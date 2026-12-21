@@ -173,6 +173,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             var mezzanine = RackCad.Application.Systems.Mezzanine.MezzanineViewWords.LabelOf(view, section); // I-78 L05: its own words
             if (mezzanine != null) return mezzanine;
+            if (RackCad.Application.Systems.SteelBeams.SteelBeamViewWords.LabelOf(view) is string beam) return beam; // I-88: and those of a beam
             if (string.Equals(view, RackEmbedDocument.ViewLateral, StringComparison.OrdinalIgnoreCase))
                 return "Vista lateral · corte en el poste " + (section + 1).ToString(CultureInfo.InvariantCulture);
             if (string.Equals(view, RackEmbedDocument.ViewPlanta, StringComparison.OrdinalIgnoreCase)) return "Vista en planta";

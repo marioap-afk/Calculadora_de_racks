@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
@@ -108,6 +109,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>I-76: the frente and level templates of the drawing with the racks that use them.</summary>
         public IReadOnlyList<DrawingSystemTemplateEntry> Systems { get; init; } = Array.Empty<DrawingSystemTemplateEntry>();
+
+        /// <summary>I-88: the templates of beams with the beams that follow them. The page only lists them: the page «Viga» is the one that changes them.</summary>
+        public IReadOnlyList<SteelBeamTemplateEntry> Beams { get; init; } = Array.Empty<SteelBeamTemplateEntry>();
 
         /// <summary>The variables of the drawing as they were read with the templates (I-74 Lote 21): what their fields can be linked to.</summary>
         public ProjectVariablesReadResult Variables { get; init; }

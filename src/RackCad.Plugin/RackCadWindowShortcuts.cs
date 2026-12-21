@@ -53,6 +53,7 @@ namespace RackCad.Plugin
                 case "RACKCAMAABRIR": new RackCadCamaDoorCommands().ReadCama(); break;
                 case "RACKCABECERAABRIR": new RackCadCabeceraDoorCommands().ReadCabecera(); break; // T7 cab
                 case "RACKMEZZANINEABRIR": new RackMezzanineCommands().ReadMezzanine(); break; // I-78 L05: RACKEDITAR on a mezzanine
+                case "RACKVIGAABRIR": new RackVigaCommands().ReadBeam(); break; // I-88: RACKVIGA, and RACKEDITAR on a beam
             }
         }
 

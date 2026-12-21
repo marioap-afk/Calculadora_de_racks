@@ -11,6 +11,7 @@ using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.SteelBeams;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
@@ -66,9 +67,11 @@ namespace RackCad.Application.VentanaRackCad
             var systemUses = new List<TemplateSystemUse>();
             var unread = new List<string>();
             var mezzanines = new List<(string Template, string Name)>(); // I-78 L05
+            var beams = new List<SteelBeamOfDrawing>(); // I-88
             foreach (var rack in racks ?? Enumerable.Empty<TemplateRackSource>())
             {
                 if (rack?.Kind == RackEmbedDocument.KindMezzanine) mezzanines.AddRange(MezzanineSources.TemplatesOf(rack.DesignJson).Select(template => (template, NameOf(rack))));
+                if (rack?.Kind == RackEmbedDocument.KindSteelBeam) beams.Add(SteelBeamTemplates.BeamOf(rack.RackId, NameOf(rack), rack.DesignJson));
                 var cabeceras = MayUseTemplates(rack);
                 var systems = MayUseSystems(rack);
                 if (!cabeceras && !systems) continue;
@@ -118,7 +121,7 @@ namespace RackCad.Application.VentanaRackCad
                 .ToList();
             var notice = unread.Count == 0 ? null
                 : "No se pudo leer " + UpdateAllText.List(unread.Select(UpdateAllText.Quoted)) + ": si usan una plantilla, aquí no aparecen y no se actualizan.";
-            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, systemEntries, unread)) { Systems = systemEntries, Variables = variables };
+            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, systemEntries, unread)) { Systems = systemEntries, Variables = variables, Beams = SteelBeamTemplates.Of(register, beams) };
         }
 
         /// <summary>The templates of the drawing without where they are used (the list the editor of a rack offers); none when the register cannot be read.</summary>

@@ -7,6 +7,7 @@ using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
+using RackCad.Domain.Systems.SteelBeams;
 using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.Persistence
@@ -29,6 +30,12 @@ namespace RackCad.Application.Persistence
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<DrawingSystemTemplateDocument> Sistemas { get; set; }
+
+        /// <summary>
+        /// The templates of loose steel beams (I-88, ADR-0085). Not written while there are none; a build before them keeps them as one more thing it does not know.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<SteelBeamTemplateDocument> Vigas { get; set; }
 
         /// <summary>
         /// The variables and formulas of the templates (I-74 Lote 21, ADR-0066): by the id of the template, and by the token of the field. They are
@@ -56,8 +63,9 @@ namespace RackCad.Application.Persistence
         private readonly DrawingTemplatesDocument _document;
 
         private DrawingTemplatesRegister(DrawingTemplatesDocument document, IReadOnlyList<DrawingCabeceraTemplate> cabeceras, string json, string error,
-            IReadOnlyList<DrawingSystemTemplate> systems = null, IReadOnlyDictionary<string, TemplateLinks> links = null)
+            IReadOnlyList<DrawingSystemTemplate> systems = null, IReadOnlyDictionary<string, TemplateLinks> links = null, IReadOnlyList<SteelBeamTemplate> beams = null)
         {
+            Beams = beams ?? Array.Empty<SteelBeamTemplate>();
             _document = document;
             Links = links ?? NoLinks;
             Cabeceras = cabeceras;
@@ -75,6 +83,9 @@ namespace RackCad.Application.Persistence
 
         /// <summary>The frente and level templates (I-76).</summary>
         public IReadOnlyList<DrawingSystemTemplate> Systems { get; }
+
+        /// <summary>The templates of loose steel beams (I-88).</summary>
+        public IReadOnlyList<SteelBeamTemplate> Beams { get; }
 
         /// <summary>The links of the templates it has, by the id of the template (compared without case); only those with some (I-74 Lote 21).</summary>
         public IReadOnlyDictionary<string, TemplateLinks> Links { get; }
@@ -121,6 +132,15 @@ namespace RackCad.Application.Persistence
                     systems.Add(template);
                 }
 
+                var beams = new List<SteelBeamTemplate>();
+                foreach (var stored in document.Vigas ?? new List<SteelBeamTemplateDocument>())
+                {
+                    var template = stored?.ToDomain();
+                    if (template == null) return Unreadable("una plantilla de viga está incompleta.");
+                    if (beams.Any(one => string.Equals(one.Id, template.Id, StringComparison.OrdinalIgnoreCase))) return Unreadable("dos plantillas tienen el mismo identificador.");
+                    beams.Add(template);
+                }
+
                 // The links of a template that is no longer there (a build before them deleted it) are of nobody: the next write drops them.
                 var links = new Dictionary<string, TemplateLinks>(StringComparer.OrdinalIgnoreCase);
                 foreach (var pair in document.Vinculos ?? new Dictionary<string, Dictionary<string, SelectivePropertyValueDocument>>())
@@ -130,7 +150,7 @@ namespace RackCad.Application.Persistence
                     if (TemplateLinks.Of(pair.Value) is { IsEmpty: false } some) links[id] = some;
                 }
 
-                return new DrawingTemplatesRegister(document, templates, json, null, systems, links);
+                return new DrawingTemplatesRegister(document, templates, json, null, systems, links, beams);
             }
             catch (Exception ex) when (ex is JsonException || ex is InvalidOperationException || ex is NotSupportedException || ex is ArgumentException)
             {
@@ -159,7 +179,23 @@ namespace RackCad.Application.Persistence
             {
                 Cabeceras = formed.Select(DrawingCabeceraTemplateDocument.From).Where(t => t != null).ToList(),
                 Sistemas = sistemas.Count == 0 ? null : sistemas,
+                Vigas = _document.Vigas,
                 Vinculos = vinculos.Count == 0 ? null : vinculos,
+                Extensions = _document.Extensions,
+            }, Options);
+        }
+
+        /// <summary>The text that stores these templates of beams (I-88) and everything else it held, as it was.</summary>
+        public string WithBeams(IEnumerable<SteelBeamTemplate> beams)
+        {
+            if (!IsReadable) throw new InvalidOperationException(Error);
+            var vigas = beams.Select(beam => SteelBeamTemplateDocument.FromDomain(beam, _document.Vigas?.FirstOrDefault(one => string.Equals(one.Id?.Trim(), beam.Id, StringComparison.OrdinalIgnoreCase)))).ToList();
+            return JsonSerializer.Serialize(new DrawingTemplatesDocument
+            {
+                Cabeceras = _document.Cabeceras,
+                Sistemas = _document.Sistemas,
+                Vigas = vigas.Count == 0 ? null : vigas,
+                Vinculos = _document.Vinculos,
                 Extensions = _document.Extensions,
             }, Options);
         }

@@ -30,6 +30,9 @@ namespace RackCad.Tests
         /// <summary>I-78 Lote 5: in the envelope and with its name decided, but the command refuses it (its views are not in RackViewCodec), so it is not in <see cref="Kinds"/>.</summary>
         public const string Mezzanine = RackEmbedDocument.KindMezzanine;
 
+        /// <summary>I-88: the same.</summary>
+        public const string SteelBeam = RackEmbedDocument.KindSteelBeam;
+
         /// <summary>The systems the command renames.</summary>
         public static readonly string[] Kinds = { Selective, Dynamic, PushBack, Cabecera, Cama, Cantilever };
 
@@ -46,6 +49,7 @@ namespace RackCad.Tests
                 Cama => "Cama",
                 Cantilever => "Cantilever",
                 Mezzanine => "Mezzanine",
+                SteelBeam => "Viga",
                 _ => null,
             };
 
@@ -79,6 +83,8 @@ namespace RackCad.Tests
                     return new RackProjectStore().Serialize(RackProject.ForCantilever(cantilever));
                 case Mezzanine:
                     return new RackProjectStore().Serialize(RackProject.ForMezzanine(MezzanineTestKit.Example() with { Name = name }));
+                case SteelBeam:
+                    return new RackProjectStore().Serialize(RackProject.ForSteelBeam(SteelBeamTestKit.Beam() with { Name = name }));
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "No hay un diseño de prueba de ese tipo.");
             }

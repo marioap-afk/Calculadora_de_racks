@@ -202,6 +202,8 @@ namespace RackCad.Tests
             // I-78 Lote 5 (ADR-0077): the envelope of each view of a mezzanine; a new one gives none, by omission of the parameter.
             new ComposeCall("src/RackCad.Application/Systems/Mezzanine/MezzanineDesign.cs", "PayloadOf", "source"),
             new ComposeCall("src/RackCad.Application/Systems/PushBack/Pilot/PushBackPilotUpdatePlan.cs", "ComposeMemberEnvelope", "source"),
+            // I-88 (ADR-0085): the envelope of each view of a beam, as the one of a mezzanine.
+            new ComposeCall("src/RackCad.Application/Systems/SteelBeams/SteelBeamDesign.cs", "PayloadOf", "source"),
             new ComposeCall("src/RackCad.Application/Views/Placement/RackProjectionEnvelopeName.cs", "WithLogicalName", "source"),
             new ComposeCall("src/RackCad.Application/Views/Preparation/RackInsertedViewSource.cs", "Edited", "source"),
             new ComposeCall("src/RackCad.Application/Views/Preparation/RackViewEnvelopeComposition.cs", "Compose", "source"),
