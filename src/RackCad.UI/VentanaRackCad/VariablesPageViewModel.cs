@@ -820,6 +820,7 @@ namespace RackCad.UI.VentanaRackCad
                 return false;
             }
 
+            CloseLibrary(); // I-84: a new read closes the lists of the library, which were of the read before
             _read = read;
             _context = SelectiveLinkedContext.Of(_products?.Invoke()).WithDimensionStyles(read.DimensionStyles);
             _choiceOptions.Remove(VariableType.ChoiceDimensionStyle); // the styles are of the drawing: they come with each read (I-74 Lote 18)
@@ -1682,6 +1683,7 @@ namespace RackCad.UI.VentanaRackCad
             RaiseState();
             RaiseInspector();
             RaiseRepair();
+            RaiseLibrary(); // I-84
         }
     }
 }

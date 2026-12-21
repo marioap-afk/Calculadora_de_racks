@@ -135,6 +135,78 @@
                                                Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                                 </StackPanel>
                             </Border>
+                            <!-- I-84 (ID26): «Exportar…» — the variables of the drawing, each chosen or not. -->
+                            <Border x:Name="ExportPanel" Style="{StaticResource Alert}" BorderBrush="{DynamicResource ShellBorderBrush}"
+                                    Visibility="{Binding IsExporting, Converter={StaticResource FlagToVisibility}}" AutomationProperties.Name="Exportar variables">
+                                <StackPanel>
+                                    <TextBlock Text="Exportar variables" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding ExportNote}" Style="{StaticResource HintText}" />
+                                    <ItemsControl x:Name="ExportRows" ItemsSource="{Binding ExportEntries}" Margin="0,6,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type local:LibraryExportItem}">
+                                                <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay}" Margin="0,1,0,1" AutomationProperties.Name="{Binding AutomationName}">
+                                                    <TextBlock Foreground="{DynamicResource ShellTextPrimaryBrush}">
+                                                        <Run Text="{Binding Name, Mode=OneWay}" /> <Run Text="·" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                                        <Run Text="{Binding TypeText, Mode=OneWay}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                                    </TextBlock>
+                                                </CheckBox>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <WrapPanel Margin="0,6,0,0">
+                                        <Button x:Name="ExportSaveButton" Content="Guardar archivo…" Margin="0,0,8,0" Padding="12,3" Style="{StaticResource PrimaryButtonStyle}"
+                                                IsEnabled="{Binding CanSaveExport}" AutomationProperties.Name="Guardar el archivo de variables" Click="OnExportSaveClick" />
+                                        <Button x:Name="ExportCancelButton" Content="Cancelar" Padding="12,3" Style="{StaticResource SecondaryButtonStyle}"
+                                                AutomationProperties.Name="Cancelar la exportación" Click="OnLibraryCancelClick" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <!-- I-84 (ID26): «Importar…» — the preview: what is added, left out or needs a decision. Nothing goes to the draft until «Agregar al borrador». -->
+                            <Border x:Name="ImportPanel" Style="{StaticResource Alert}"
+                                    Visibility="{Binding IsImporting, Converter={StaticResource FlagToVisibility}}" AutomationProperties.Name="Importar variables">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding ImportTitle}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding ImportNote}" Style="{StaticResource HintText}" />
+                                    <ItemsControl x:Name="ImportRows" ItemsSource="{Binding ImportEntries}" Margin="0,6,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type local:LibraryImportItem}">
+                                                <Grid Margin="0,2,0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="2*" />
+                                                        <ColumnDefinition Width="3*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsChosen, Mode=TwoWay}" VerticalAlignment="Top"
+                                                              AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.ItemStatus="{Binding Text}">
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}">
+                                                                <Run Text="{Binding TypeText, Mode=OneWay}" /> <Run Text="·" /> <Run Text="{Binding DefinitionShown, Mode=OneWay}" />
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </CheckBox>
+                                                    <StackPanel Grid.Column="1" Margin="8,0,8,0">
+                                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                                        <TextBlock Text="{Binding Warning}" Style="{StaticResource ErrorText}" />
+                                                    </StackPanel>
+                                                    <ComboBox Grid.Column="2" MinWidth="170" VerticalAlignment="Top" ItemsSource="{Binding Choices}" DisplayMemberPath="Label"
+                                                              SelectedItem="{Binding Choice, Mode=TwoWay}" AutomationProperties.Name="{Binding ChoiceAutomationName}"
+                                                              Visibility="{Binding HasChoices, Converter={StaticResource FlagToVisibility}}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock x:Name="ImportSummaryText" Text="{Binding ImportSummary}" Margin="0,4,0,0" FontWeight="SemiBold" Style="{StaticResource OptionalText}"
+                                               Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                    <TextBlock x:Name="ImportErrorsText" Text="{Binding ImportErrors}" Style="{StaticResource ErrorText}" />
+                                    <WrapPanel Margin="0,6,0,0">
+                                        <Button x:Name="ImportConfirmButton" Content="Agregar al borrador" Margin="0,0,8,0" Padding="12,3" Style="{StaticResource PrimaryButtonStyle}"
+                                                IsEnabled="{Binding CanConfirmImport}" AutomationProperties.Name="Agregar las variables importadas al borrador" Click="OnImportConfirmClick" />
+                                        <Button x:Name="ImportCancelButton" Content="Cancelar" Padding="12,3" Style="{StaticResource SecondaryButtonStyle}"
+                                                AutomationProperties.Name="Cancelar la importación" Click="OnLibraryCancelClick" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
                             <Grid x:Name="VariablesGrid">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -178,6 +250,13 @@
                                                     </ContextMenu>
                                                 </Button.ContextMenu>
                                             </Button>
+                                            <!-- I-84 (ID26): the library of variables of a client, to a portable file and back into the draft. -->
+                                            <Button x:Name="ExportVariablesButton" Content="Exportar…" Margin="8,8,0,4" Padding="10,3"
+                                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanExport}"
+                                                    AutomationProperties.Name="Exportar variables a un archivo" Click="OnExportVariablesClick" />
+                                            <Button x:Name="ImportVariablesButton" Content="Importar…" Margin="8,8,0,4" Padding="10,3"
+                                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanImport}"
+                                                    AutomationProperties.Name="Importar variables de un archivo" Click="OnImportVariablesClick" />
                                         </WrapPanel>
                                         <Grid Margin="0,4,0,0">
                                             <Grid.ColumnDefinitions>
