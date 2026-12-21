@@ -252,7 +252,7 @@ namespace RackCad.Application.Systems.PickTower
             }
 
             var left = Heights(view, detail, layout.Modules.Where(module => module.IsHeader).Select(module => line.Spans[module.Index].Top), loose);
-            var right = Elevations(plans, view, detail, total, loose);
+            var right = Elevations(plans, view, detail, total, loose, key.Number);
             return View(key, drawn.Headers, loose, -left, -BottomMargin, total + right, top + TopMargin) with { Lines = plans.Floors.LateralLines(key.Number).ToList() };
         }
 
@@ -270,11 +270,11 @@ namespace RackCad.Application.Systems.PickTower
         }
 
         // Lote 15, «Detallado»: the elevation of each level over the floor, at the right of the view, the lowest one nearest; it says how far to the right
-        // the view takes.
-        private static double Elevations(PickTowerPlans plans, string view, DimensionDetail detail, double x, ICollection<HeaderBlockInstance> loose)
+        // the view takes. In the cut of an aisle with a floor, the height that is walked on, the one its name says.
+        private static double Elevations(PickTowerPlans plans, string view, DimensionDetail detail, double x, ICollection<HeaderBlockInstance> loose, int aisle = 0)
         {
             if (detail != DimensionDetail.Detailed) return RightMargin;
-            var levels = Enumerable.Range(1, Math.Max(0, plans.Rack.LevelCount - 1)).Select(plans.Layout.ElevationOf).ToList();
+            var levels = Enumerable.Range(1, Math.Max(0, plans.Rack.LevelCount - 1)).Select(level => HeightOf(plans, aisle, level)).ToList();
             for (var i = 0; i < levels.Count; i++) loose.Add(Measure(view, x, 0, x, levels[i], 30 + i * HeightStep));
             return RightMargin + levels.Count * HeightStep;
         }
@@ -284,12 +284,19 @@ namespace RackCad.Application.Systems.PickTower
         {
             for (var level = 0; level < plans.Rack.LevelCount; level++)
             {
-                var floor = plans.Floors.Stretches.FirstOrDefault(one => one.Front == aisle && one.Level == level);
-                var elevation = floor?.Walked ?? (level == 0 ? 0 : plans.Layout.ElevationOf(level));
-                var name = PickTowerRules.LevelName(level) + (level == 0 ? string.Empty : (floor == null ? " " : ", piso ") + PickTowerNumbers.Inches(elevation));
+                var floor = FloorOf(plans, aisle, level) != null;
+                var elevation = HeightOf(plans, aisle, level);
+                var name = PickTowerRules.LevelName(level) + (level == 0 ? string.Empty : (floor ? ", piso " : " ") + PickTowerNumbers.Inches(elevation));
                 loose.Add(Text(name, view, -56, elevation + TextHeight, TextHeight));
             }
         }
+
+        private static PickTowerFloorStretch FloorOf(PickTowerPlans plans, int aisle, int level) =>
+            plans.Floors.Stretches.FirstOrDefault(one => one.Front == aisle && one.Level == level);
+
+        // The height of a level in a view: in the cut of an aisle with a floor there, the one that is walked on.
+        private static double HeightOf(PickTowerPlans plans, int aisle, int level) =>
+            FloorOf(plans, aisle, level)?.Walked ?? (level == 0 ? 0 : plans.Layout.ElevationOf(level));
 
         // ------------------------------------------------------------------ the front view
 
@@ -338,13 +345,15 @@ namespace RackCad.Application.Systems.PickTower
             if (detail >= DimensionDetail.Minimal)
             {
                 loose.Add(Measure(view, 0, 0, total, 0, -48));
-                loose.Add(Measure(view, 0, 0, 0, length, -60));
+                loose.Add(Measure(view, 0, 0, 0, length, detail == DimensionDetail.Detailed ? -96 : -60));
             }
 
+            // The chain of the fronts goes outside their numbers, and the whole length (above) outside it: with a style that writes the texts
+            // horizontal, a chain at 18 in of the numbers would put its texts on them.
             if (detail == DimensionDetail.Detailed)
             {
                 foreach (var module in plans.Layout.Modules) loose.Add(Measure(view, module.Start, 0, module.End, 0, -30));
-                for (var front = 1; front <= rack.Fronts.Count; front++) loose.Add(Measure(view, 0, plans.Lines[front - 1], 0, plans.Lines[front], -42));
+                for (var front = 1; front <= rack.Fronts.Count; front++) loose.Add(Measure(view, 0, plans.Lines[front - 1], 0, plans.Lines[front], -60));
             }
 
             return View(key, drawn.Headers, loose, -LeftMargin, -BottomMargin, total + RightMargin, length + TopMargin) with { Lines = plans.Floors.PlanLines(level).ToList() };

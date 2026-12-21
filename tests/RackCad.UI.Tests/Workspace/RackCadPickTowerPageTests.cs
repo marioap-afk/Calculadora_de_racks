@@ -167,7 +167,7 @@ namespace RackCad.UI.Tests
                         new BrowserRackListEntry("TOR-2", "Torre 4", "picktower", new[] { "corte" }), // Lote 5 (review): another tower
                     }),
                 };
-                Panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), Summary, new WorkspacePilotEditPortDouble());
+                Panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), Summary, Pilot);
                 Window = new RackCadWindowViewModel(Panel, Classic, new SettingsDouble(), withDoor ? Door : null, catalog ?? SharedCatalog);
                 Window.Refresh();
             }
@@ -175,6 +175,8 @@ namespace RackCad.UI.Tests
             public WorkspacePortDouble Host { get; }
 
             public WorkspaceBrowserSummaryPortDouble Summary { get; }
+
+            public WorkspacePilotEditPortDouble Pilot { get; } = new(); // Lote 15 (review): a draft that asks before its tab closes
 
             public WorkspacePanelViewModel Panel { get; }
 

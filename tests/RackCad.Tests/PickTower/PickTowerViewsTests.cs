@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using RackCad.Application.Bom;
 using RackCad.Application.Drawing;
 using RackCad.Application.Systems.Dynamic;
@@ -449,8 +452,51 @@ namespace RackCad.Tests
             var kept = PickTowerDesign.Read(PickTowerDesign.JsonOf(noCuts with { Dimensions = DimensionDetail.Minimal })).PickTower;
             Assert.Equal((DimensionDetail.Minimal, (DimensionViewVisibility?)(DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta)), (kept.Dimensions, kept.DimensionViews));
 
+            // The review of the dimensions: in the cut of an aisle with a floor the elevation is the height walked on, the one the name of the level says;
+            // in a plan the chain of the fronts goes outside their numbers (at -24), and the whole length outside the chain.
+            var aisle = rack.Fronts.Select((front, i) => (front, i)).First(one => one.front.Use == PickTowerFrontUse.Aisle).i + 1;
+            var plansOf = Plans(detailed);
+            var walked = plansOf.Floors.Stretches.Where(one => one.Front == aisle).ToDictionary(one => one.Level, one => one.Walked);
+            Assert.NotEmpty(walked);
+            var inTheAisle = Dimensions(detailed, Cut(aisle)).Where(piece => piece.DimensionOffset > 0).OrderBy(piece => piece.ConnectionAnchor.Y).Select(piece => piece.ConnectionAnchor.Y);
+            Assert.Equal(Enumerable.Range(1, levels).Select(level => walked.TryGetValue(level, out var height) ? height : layout.ElevationOf(level)), inTheAisle);
+            var named = Pieces(plansOf, Cut(aisle)).Where(piece => piece.Role == HeaderBlockRole.Annotation && piece.Text.Contains(", piso ")).ToList();
+            Assert.Equal(walked.Keys.Count(level => level > 0), named.Count);
+            Assert.All(named, label => Assert.Contains(inTheAisle, height => Math.Abs(height + PickTowerViews.TextHeight - label.Insertion.Y) < 1e-9));
+            var vertical = Dimensions(detailed, plan).Where(piece => piece.Insertion.X == 0 && piece.ConnectionAnchor.X == 0).ToList();
+            Assert.Equal((fronts, 1), (vertical.Count(piece => piece.DimensionOffset == -60), vertical.Count(piece => piece.DimensionOffset == -96)));
+            Assert.Equal(-60, Assert.Single(Dimensions(rack, plan), piece => piece.Insertion.X == 0 && piece.ConnectionAnchor.X == 0).DimensionOffset);
+
             // The texts stay: the names of the levels and the numbers of the fronts are not dimensions.
             Assert.Equal(Pieces(Plans(rack), face).Count(piece => piece.Role != HeaderBlockRole.Dimension), Pieces(Plans(none), face).Count(piece => piece.Role != HeaderBlockRole.Dimension));
+        }
+
+        // The review of the dimensions: «Estándar» is pinned by the place of every dimension and the box of every view, not only by how many. The
+        // fingerprints were taken with the code of 0907bb579, the one before the dimensions.
+        [Fact]
+        public void TheDimensionsOfStandardAreInThePlaceTheyHadBeforeTheDimensionsCouldBeChosen()
+        {
+            var everything = PickTowerTestKit.Everything() with { Dimensions = DimensionDetail.Standard, DimensionViews = null };
+            Assert.Equal(new[] { "318089A1BEFDC2EE 2153", "4305F4BAA90ACE0E 2153", "7174EC7F8100206F 1031" },
+                new[] { Example(), PickTowerEditing.WithConstruction(Example(), FrameConstruction.Formed), everything }.Select(rack => Fingerprint(Plans(rack))));
+        }
+
+        // Every view of the tower, its box and the two points and the offset of each of its dimensions, in a short hash.
+        private static string Fingerprint(PickTowerPlans plans)
+        {
+            static string N(double value) => Math.Round(value, 6).ToString("0.######", CultureInfo.InvariantCulture);
+            var text = new StringBuilder();
+            foreach (var key in PickTowerViews.KeysOf(plans.Rack))
+            {
+                var view = PickTowerViews.Build(plans, key);
+                text.Append(key.Kind).Append(' ').Append(key.Number).Append(": ").Append(N(view.MinX)).Append(' ').Append(N(view.MinY)).Append(' ').Append(N(view.MaxX)).Append(' ')
+                    .Append(N(view.MaxY)).Append('\n');
+                foreach (var piece in view.Plan.Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Dimension))
+                    text.Append(N(piece.Insertion.X)).Append(',').Append(N(piece.Insertion.Y)).Append(' ').Append(N(piece.ConnectionAnchor.X)).Append(',')
+                        .Append(N(piece.ConnectionAnchor.Y)).Append(' ').Append(N(piece.DimensionOffset)).Append('\n');
+            }
+
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16] + " " + text.Length.ToString(CultureInfo.InvariantCulture);
         }
 
         public static TheoryData<string> Shapes => new TheoryData<string>

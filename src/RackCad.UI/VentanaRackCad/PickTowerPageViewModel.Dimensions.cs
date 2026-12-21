@@ -13,7 +13,8 @@ namespace RackCad.UI.VentanaRackCad
     /// </summary>
     public sealed partial class PickTowerPageViewModel
     {
-        internal const string DimensionsHint = "Estándar: las de siempre. Mínimo: solo las medidas totales. Detallado: además, cada frente y la elevación de cada nivel.";
+        internal const string DimensionsHint =
+            "Estándar: las de siempre. Mínimo: las medidas totales y la altura mayor. Detallado: además, cada frente, cada módulo en la planta y la elevación de cada nivel.";
 
         private IReadOnlyList<SelectiveChoiceItem> _dimensionChoices = Array.Empty<SelectiveChoiceItem>();
 

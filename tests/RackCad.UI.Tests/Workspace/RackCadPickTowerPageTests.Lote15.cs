@@ -83,7 +83,8 @@ namespace RackCad.UI.Tests
 
             list.SelectedValue = "Detailed";
             Assert.Equal((DimensionDetail.Detailed, true), (page.Rack!.Dimensions, page.IsDirty));
-            Assert.Equal("Detailed", Assert.Single(page.DimensionChoices).SelectedValue);
+            Assert.Same(list, Assert.Single(page.DimensionChoices)); // a ComboBox whose list is replaced from its own commit aborts AutoCAD
+            Assert.Equal("Detailed", list.SelectedValue);
             page.DimensionsLateral = false;
             Assert.Equal((DimensionViewVisibility?)(DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta), page.Rack!.DimensionViews);
             Assert.Equal((true, false, true), (page.DimensionsFrontal, page.DimensionsLateral, page.DimensionsPlanta));
@@ -105,7 +106,31 @@ namespace RackCad.UI.Tests
                 Assert.False(shown.Page.DimensionsPlanta);
                 var choices = Descendants<ItemsControl>(tower).Single(items => items.Name == "TowerDimensionChoices");
                 Assert.Same(shown.Page.DimensionChoices, choices.ItemsSource);
+
+                // Through the ComboBox itself: the item and the list stay, and the box shows the option.
+                var item = Assert.Single(shown.Page.DimensionChoices);
+                var combo = Assert.Single(Descendants<ComboBox>(choices));
+                combo.SelectedValue = "Minimal";
+                Lay(view);
+                Assert.Equal(DimensionDetail.Minimal, shown.Page.Rack!.Dimensions);
+                Assert.Same(item, Assert.Single(shown.Page.DimensionChoices));
+                Assert.Same(shown.Page.DimensionChoices, choices.ItemsSource);
+                Assert.Equal(("Minimal", "Mínimo"), ((string)combo.SelectedValue, ((SelectiveChoiceOption)combo.SelectedItem).Label));
             });
+        }
+
+        // The review (m-2.2): «Cerrar» of a tab whose draft is protected keeps the tab, and its question is in the page of the rack; the page of
+        // the tower, where the window goes after closing another tab, would hide it.
+        [Fact]
+        public void ClosingTheTabOfATowerWhoseDraftAsksShowsThePageOfTheRackWhereItAsks()
+        {
+            var rig = new Rig();
+            OpenTower(rig);
+            rig.Pilot.Set(new SessionId(7), "TOR-1", WorkspacePilotEditPortDouble.View(PilotFieldState.Dirty, isProtected: true));
+            rig.Window.RackList.Close("TOR-1");
+            Assert.Contains(rig.Panel.Browser.Tabs, tab => tab.RackId == "TOR-1");
+            Assert.Equal((RackCadWindowPage.Rack, "TOR-1"), (rig.Window.Page, rig.Panel.Browser.ActiveRackId));
+            Assert.True(rig.Page.IsEditingTower); // nothing was discarded
         }
 
         // «Al seleccionar el rack no aparece en RackCad automáticamente como en los otros sistemas».
