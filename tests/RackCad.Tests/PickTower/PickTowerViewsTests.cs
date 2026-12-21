@@ -435,6 +435,12 @@ namespace RackCad.Tests
             // «Mínimo», the whole measures; «Ninguna», none; «Detallado», also each front, each module of the plan and the elevation of each level.
             var minimal = rack with { Dimensions = DimensionDetail.Minimal };
             Assert.Equal((2, 2, 2), (Count(minimal, cut), Count(minimal, face), Count(minimal, plan)));
+            var tall = PickTowerTestKit.Everything() with { Dimensions = DimensionDetail.Standard, DimensionViews = null }; // headers of more than one height
+            bool IsHeight(HeaderBlockInstance piece) => piece.Insertion.X == 0 && piece.ConnectionAnchor.X == 0 && piece.DimensionOffset <= -120;
+            var cutsOfTall = PickTowerViews.KeysOf(tall).Where(key => key.Kind == PickTowerViewKind.Section).ToList();
+            Assert.Contains(cutsOfTall, key => Dimensions(tall, key).Count(IsHeight) > 1);
+            Assert.All(cutsOfTall, key => Assert.Equal(Dimensions(tall, key).Where(IsHeight).Max(piece => piece.ConnectionAnchor.Y),
+                Assert.Single(Dimensions(tall with { Dimensions = DimensionDetail.Minimal }, key), IsHeight).ConnectionAnchor.Y));
             var none = rack with { Dimensions = DimensionDetail.None };
             Assert.Equal((0, 0, 0), (Count(none, cut), Count(none, face), Count(none, plan)));
             var detailed = rack with { Dimensions = DimensionDetail.Detailed };

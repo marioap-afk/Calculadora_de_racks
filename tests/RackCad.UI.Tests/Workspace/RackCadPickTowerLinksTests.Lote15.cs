@@ -34,11 +34,22 @@ namespace RackCad.UI.Tests
             Assert.True(page.DimensionsLateralLink.CommitByEnter(), page.DimensionsLateralLink.Error);
             Assert.Equal((false, false, true, true), (page.CanWriteDimensionsLateral, page.DimensionsLateral, page.DimensionsFrontal, page.DimensionsPlanta));
             Assert.Equal((DimensionViewVisibility?)(DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta), page.Rack!.DimensionViews);
-            Assert.True(page.CanWriteDimensionsFrontal); // only the box with the variable
+            Assert.True(page.CanWriteDimensionsFrontal); // only the boxes with a variable
+            page.DimensionsPlantaLink.Open();
+            page.DimensionsPlantaLink.Type("=SI");
+            Assert.True(page.DimensionsPlantaLink.CommitByEnter(), page.DimensionsPlantaLink.Error);
+            Assert.Equal((false, false, true), (page.CanWriteDimensionsPlanta, page.DimensionsPlanta, page.CanWriteDimensionsFrontal));
+
+            // The box of the reinforcement of «Avanzado», the same.
+            Assert.True(page.CanWriteReinforced);
+            page.ReinforcedLink.Open();
+            page.ReinforcedLink.Type("=SI");
+            Assert.True(page.ReinforcedLink.CommitByEnter(), page.ReinforcedLink.Error);
+            Assert.Equal((false, false), (page.CanWriteReinforced, page.DerivedPostReinforced));
 
             // The register changes: the tower and the page follow it.
             page.TakeVariables(DimensionsRegister("Minimal", true), Session);
-            Assert.Equal((DimensionDetail.Minimal, true), (page.Rack!.Dimensions, page.DimensionsLateral));
+            Assert.Equal((DimensionDetail.Minimal, true, true, true), (page.Rack!.Dimensions, page.DimensionsLateral, page.DimensionsPlanta, page.DerivedPostReinforced));
             Assert.Same(list, Assert.Single(page.DimensionChoices));
             Assert.Equal("Minimal", list.ValueInForce);
         }

@@ -1,5 +1,6 @@
 #nullable enable
 using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Workspace;
@@ -104,6 +105,8 @@ namespace RackCad.UI.Tests
                 Assert.All(boxes, box => Assert.Equal((true, true), (box.IsChecked, box.IsEnabled)));
                 boxes[2].IsChecked = false;
                 Assert.False(shown.Page.DimensionsPlanta);
+                shown.Page.DimensionsFrontal = false; // and the page tells its boxes
+                Assert.Equal((false, true, false), (boxes[0].IsChecked, boxes[1].IsChecked, boxes[2].IsChecked));
                 var choices = Descendants<ItemsControl>(tower).Single(items => items.Name == "TowerDimensionChoices");
                 Assert.Same(shown.Page.DimensionChoices, choices.ItemsSource);
 
@@ -116,6 +119,26 @@ namespace RackCad.UI.Tests
                 Assert.Same(item, Assert.Single(shown.Page.DimensionChoices));
                 Assert.Same(shown.Page.DimensionChoices, choices.ItemsSource);
                 Assert.Equal(("Minimal", "Mínimo"), ((string)combo.SelectedValue, ((SelectiveChoiceOption)combo.SelectedItem).Label));
+            });
+        }
+
+        // The review (m-1): «Ver su BOM» of the page of the tower, only when the tower is the one opened in it; it goes to its BOM.
+        [Fact]
+        public void TheButtonOfItsBomIsOnThePageOfATowerOpenedThere()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig();
+                var view = new RackCadWindowView(rig.Window);
+                rig.Window.OpenPickTowerPage(); // a new tower, in no drawing
+                Lay(view);
+                var button = (Button)view.FindName("ShowBomOfTowerButton");
+                Assert.Equal((RackCadWindowPage.TorrePicking, Visibility.Collapsed), (rig.Window.Page, button.Visibility));
+                OpenTower(rig);
+                Lay(view);
+                Assert.Equal((RackCadWindowPage.TorrePicking, Visibility.Visible), (rig.Window.Page, button.Visibility));
+                Click(button);
+                Assert.Equal((RackCadWindowPage.Bom, "TOR-1"), (rig.Window.Page, rig.Panel.Browser.ActiveRackId));
             });
         }
 
@@ -166,8 +189,17 @@ namespace RackCad.UI.Tests
             rig.Window.OpenRack("TOR-1");
             Assert.Equal(RackCadWindowPage.TorrePicking, rig.Window.Page);
 
-            // Closing another tab leaves the tower active, in its page; «Ver su BOM» of its page goes to its BOM, as the one of the page of a rack.
+            // With two tabs kept (a preview gives way to the next rack): the tab of the tower, chosen in the browser, shows its page; closing another
+            // tab leaves the tower active, in its page; «Ver su BOM» of its page goes to its BOM, as the one of the page of a rack.
+            rig.Panel.Browser.PinTab("TOR-1");
+            rig.Window.OpenRack("DIN-1");
+            rig.Panel.Browser.PinTab("DIN-1");
+            Assert.Equal(new[] { "DIN-1", "TOR-1" }, rig.Panel.Browser.Tabs.Select(tab => tab.RackId).OrderBy(id => id));
+            Assert.Equal(RackCadWindowPage.Rack, rig.Window.Page);
+            rig.Panel.Browser.ActivateTab("TOR-1");
+            Assert.Equal(RackCadWindowPage.TorrePicking, rig.Window.Page);
             rig.Window.RackList.Close("DIN-1");
+            Assert.Equal(new[] { "TOR-1" }, rig.Panel.Browser.Tabs.Select(tab => tab.RackId));
             Assert.Equal((RackCadWindowPage.TorrePicking, "TOR-1"), (rig.Window.Page, rig.Panel.Browser.ActiveRackId));
             rig.Window.ShowBomOfActiveRack();
             Assert.Equal(RackCadWindowPage.Bom, rig.Window.Page);
