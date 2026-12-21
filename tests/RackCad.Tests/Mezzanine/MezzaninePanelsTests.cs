@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Systems.Mezzanine;
@@ -67,6 +69,14 @@ namespace RackCad.Tests
             Assert.Equal(lineA + 1.625, inside.PlanStart, 6); // the plan with its own points
             Assert.Equal(32.68 - 2 * 1.625, inside.PlanLength, 6);
 
+            // The plan puts the largueros on the troquel of the post, as the Selectivo does; the one of the back face is its mirror. Today the troquel of the post
+            // is on its face, so a copy of the catalog moves it to see that both ends come in.
+            var post = MezzanineRules.FrameAt(assembly.Rack, 1, 4).PostId;
+            var moved = Field(new MezzanineAssembly(Example(), CatalogWith(post + ",TROQUEL_LARGUERO,PLANTA,0,", post + ",TROQUEL_LARGUERO,PLANTA,0.5,")), 0, 4, false, 1);
+            Assert.Equal(lineA + 0.5 + 1.625, moved.PlanStart, 6);
+            Assert.Equal(32.68 - 2 * (0.5 + 1.625), moved.PlanLength, 6);
+            Assert.Equal((inside.Start, inside.Length), (moved.Start, moved.Length)); // the cut does not use it
+
             // In the aisle before A: from the step of the larguero of P1 to the angle of the one of A.
             var aisle = Field(assembly, 0, 4, true, 1);
             Assert.Equal(MezzanineBeam.Step, MezzanineRules.BeamAt(assembly.Rack, 0, 4, 0, Up));
@@ -118,9 +128,34 @@ namespace RackCad.Tests
             Assert.Empty(MezzaninePanels.NoticesOf(mixed));
             Assert.Equal(Enumerable.Range(0, 6).Select(one => Math.Round(middle - room / 2 + room * (one + 0.75) / 6, 6)), Along(Field(mixed, 0, 4, true, 1))); // the first keeps its turn
 
+            // ...and the second goes to the place nearest to its turn (a quarter) where none meets the first: no nearer one would do.
+            var (six, four) = (Field(mixed, 0, 4, true, 1).Along, Field(mixed, 0, 4, false, 1).Along);
+            var at = (four[0] - (middle - room / 2)) * 4 / room;
+            bool Clears(double place) => Enumerable.Range(0, 4).All(one => six.All(b => Math.Abs(middle - room / 2 + room * (one + place) / 4 - b) >= Width - 1e-6));
+            Assert.True(Clears(at));
+            Assert.NotEqual(0.25, at, 6);
+            Assert.DoesNotContain(Enumerable.Range(20, 61).Select(step => step / 100.0), place => Math.Abs(place - 0.25) < Math.Abs(at - 0.25) - 1e-9 && Clears(place));
+
             // Many more at one side than at the other meet over the larguero wherever they go: the page says it.
             var crowded = MezzanineEditing.WithAisle(Example(), 1, one => one with { Joists = new MezzanineJoists(false, 7, 18) });
-            Assert.Contains(MezzanineRules.NoticesOf(crowded, Catalog), notice => notice.StartsWith("Piso 1, línea A, celda", StringComparison.Ordinal) && notice.Contains("se enciman"));
+            Assert.Contains(MezzanineRules.NoticesOf(crowded, Catalog), notice => notice.StartsWith("Piso 1, línea A, cara de arriba, celda", StringComparison.Ordinal)
+                && notice.EndsWith("se enciman. Pon el mismo número de los dos lados, o menos.", StringComparison.Ordinal));
+            var between = MezzanineRules.NoticesOf(MezzanineEditing.WithAisle(Example(), 2, one => one with { Joists = new MezzanineJoists(false, 7, 18) }), Catalog);
+            Assert.Contains(between, notice => notice.StartsWith("Piso 1, línea A, cara de abajo, celda", StringComparison.Ordinal) && notice.Contains("se enciman"));
+            Assert.Contains(between, notice => notice.StartsWith("Piso 1, línea B, cara de arriba, celda", StringComparison.Ordinal) && notice.Contains("se enciman"));
+
+            // As many at each side, but so many that half their spacing is less than their width: only fewer clear each other.
+            var many = MezzanineEditing.WithJoists(Example(), one => one with { ByDistance = false, PerCell = 16 }) with { InsideJoists = new MezzanineJoists(false, 16, 18) };
+            Assert.Contains(MezzanineRules.NoticesOf(many, Catalog), notice => notice.StartsWith("Piso 1, línea A, cara de arriba, celda", StringComparison.Ordinal)
+                && notice.EndsWith("se enciman. Pon menos de los dos lados.", StringComparison.Ordinal));
+            Assert.DoesNotContain(MezzanineRules.NoticesOf(many, Catalog), notice => notice.Contains("no caben"));
+
+            // More than fit side by side in the cell: they meet each other at the same side, and the page says it.
+            var packed = Example() with { InsideJoists = new MezzanineJoists(false, 40, 18) };
+            Assert.True(MezzanineRules.JoistsIn(packed.InsideJoists, 92.5) * Width > 92.5 - Width);
+            Assert.Contains(MezzanineRules.NoticesOf(packed, Catalog), notice => notice.StartsWith("Piso 1, dentro de la línea A, celda", StringComparison.Ordinal)
+                && notice.EndsWith(": no caben tantos entrepaños, y se enciman unos con otros. Pon menos.", StringComparison.Ordinal));
+            Assert.DoesNotContain(MezzaninePanels.NoticesOf(new MezzanineAssembly(Example(), Catalog)), notice => notice.Contains("no caben"));
         }
 
         [Fact]
@@ -131,10 +166,24 @@ namespace RackCad.Tests
             var assembly = new MezzanineAssembly(rack, Catalog);
             Assert.DoesNotContain(assembly.Panels, field => field.Floor == 0 && field.Cell == 0 && field.InAisle && field.Index == 1);
             Assert.Contains(assembly.Panels, field => field.Floor == 0 && field.Cell == 1 && field.InAisle && field.Index == 1);
-            Assert.Contains("Piso 1, línea A, celda 1: su larguero «" + MezzanineCatalog.LabelOf(MezzanineBeam.Tube) + "» no tiene dónde apoyar los entrepaños de ese lado, y ahí no se ponen.",
+            Assert.Contains("Piso 1, línea A, cara de arriba, celda 1: su larguero «" + MezzanineCatalog.LabelOf(MezzanineBeam.Tube) + "» no tiene dónde apoyar los entrepaños de ese lado, y ahí no se ponen.",
                 MezzanineRules.NoticesOf(rack, Catalog));
-            Assert.Contains("Piso 1, línea A, celda 1: no lleva larguero, y ahí no se ponen entrepaños.",
+            Assert.Contains("Piso 1, línea A, cara de arriba, celda 1: no lleva larguero, y ahí no se ponen entrepaños.",
                 MezzanineRules.NoticesOf(MezzanineEditing.WithBeam(Example(), new[] { (1, 0) }, 0, Up, MezzanineBeam.None), Catalog));
+
+            // An escalón on the back face looks at the inside only: the inside keeps its entrepaños, the aisle after it has none, and the page says which face.
+            var back = MezzanineEditing.WithBeam(Example(), new[] { (1, 4) }, 0, MezzanineFace.Down, MezzanineBeam.Step);
+            var backPanels = new MezzanineAssembly(back, Catalog).Panels;
+            Assert.Contains(backPanels, field => field.Floor == 0 && field.Cell == 4 && !field.InAisle && field.Index == 1);
+            Assert.DoesNotContain(backPanels, field => field.Floor == 0 && field.Cell == 4 && field.InAisle && field.Index == 2);
+            Assert.Contains("Piso 1, línea A, cara de abajo, celda 5: su larguero «" + MezzanineCatalog.LabelOf(MezzanineBeam.Step) + "» no tiene dónde apoyar los entrepaños de ese lado, y ahí no se ponen.",
+                MezzanineRules.NoticesOf(back, Catalog));
+
+            // An aisle held by IPR beams has none, at any floor and cell, and nothing to say about them.
+            var ipr = MezzanineEditing.WithAisle(Example(), 1, one => one with { Support = MezzanineAisleSupport.Beam });
+            Assert.DoesNotContain(new MezzanineAssembly(ipr, Catalog).Panels, field => field.InAisle && field.Index == 1);
+            Assert.Contains(new MezzanineAssembly(ipr, Catalog).Panels, field => field.InAisle && field.Index == 2);
+            Assert.DoesNotContain(MezzaninePanels.NoticesOf(new MezzanineAssembly(ipr, Catalog)), notice => notice.Contains("entrepaños"));
 
             // A line of posts with floor only before it takes the invertido, whose step looks at that floor.
             var before = MezzanineEditing.WithAisleFloor(MezzanineEditing.WithAisleFloor(Example(), new[] { (3, 0) }, 0, false), new[] { (2, 0) }, 0, true);
@@ -196,6 +245,26 @@ namespace RackCad.Tests
             Assert.Equal(assembly.Panels.Select(field => Math.Round(field.Length, 2)).Distinct().OrderBy(length => length), counted.Select(one => one.Length).Distinct().OrderBy(length => length));
             Assert.Equal(counted.Where(one => Math.Abs(one.Length - Math.Round(32.68 - 2 * 1.4688, 2)) < 1e-9).Sum(one => one.Quantity),
                 assembly.Panels.Where(field => !field.InAisle).Sum(field => field.Along.Count));
+        }
+
+        // A copy of the shipped catalog with one text of connection-layout.csv changed; the loaded catalogs are shared, so they are never changed in place.
+        private static RackCatalog CatalogWith(string text, string instead)
+        {
+            var folder = Path.Combine(Path.GetTempPath(), "rackcad-entrepano-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(CatalogDirectory.Resolve())) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+                var layout = Path.Combine(folder, "connection-layout.csv");
+                var csv = File.ReadAllText(layout, Encoding.Latin1);
+                Assert.Equal(1, csv.Split(text).Length - 1);
+                File.WriteAllText(layout, csv.Replace(text, instead), Encoding.Latin1);
+                return new JsonRackCatalogProvider(folder).Load();
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
         }
     }
 }

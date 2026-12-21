@@ -74,7 +74,10 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>The entrepaños of every floor, floor by floor, cell by cell and across.</summary>
         public static IReadOnlyList<MezzaninePanelField> Of(MezzanineAssembly assembly) => Collect(assembly, null);
 
-        /// <summary>What the entrepaños ask to look at: a larguero with nowhere to rest them, and a larguero where those of its two sides meet.</summary>
+        /// <summary>
+        /// What the entrepaños ask to look at: a larguero with nowhere to rest them, a larguero where those of its two sides meet, and a field with more than fit
+        /// in its cell side by side.
+        /// </summary>
         public static IReadOnlyList<string> NoticesOf(MezzanineAssembly assembly)
         {
             var notices = new List<string>();
@@ -85,27 +88,40 @@ namespace RackCad.Application.Systems.Mezzanine
                 return notices;
             }
 
-            var unheld = new List<(int Floor, int Cell, int Line, MezzanineBeam Beam)>();
+            string Cells<T>(IEnumerable<T> group, Func<T, int> cell) => MezzanineRules.CellsText(group.Select(cell).Distinct().OrderBy(one => one).ToList());
+            var unheld = new List<(int Floor, int Cell, MezzaninePanelSupport Support, MezzanineBeam Beam)>();
             var fields = Collect(assembly, unheld);
-            foreach (var group in unheld.GroupBy(one => (one.Floor, one.Line, one.Beam)).OrderBy(group => group.Key.Floor).ThenBy(group => group.Key.Line))
-                notices.Add("Piso " + (group.Key.Floor + 1) + ", línea " + rack.Lines[group.Key.Line].Name + ", celda " + MezzanineRules.CellsText(group.Select(one => one.Cell).Distinct().OrderBy(cell => cell).ToList())
+            foreach (var group in unheld.GroupBy(one => (one.Floor, one.Support, one.Beam)).OrderBy(group => group.Key.Floor).ThenBy(group => group.Key.Support.Line).ThenBy(group => group.Key.Support.Face))
+                notices.Add("Piso " + (group.Key.Floor + 1) + ", " + NameOf(rack, group.Key.Support) + ", celda " + Cells(group, one => one.Cell)
                     + (group.Key.Beam == MezzanineBeam.None ? ": no lleva larguero, y ahí no se ponen entrepaños."
                         : ": su larguero «" + MezzanineCatalog.LabelOf(group.Key.Beam) + "» no tiene dónde apoyar los entrepaños de ese lado, y ahí no se ponen."));
 
+            // Over a larguero with an angle, where the two sides meet wherever they go; as many at each side, they only clear each other with fewer.
             var width = WidthOf(assembly.Catalog);
-            var met = new List<(int Floor, int Line, int Cell)>();
+            var met = new List<(int Floor, MezzaninePanelSupport Support, int Cell, bool AsMany)>();
             foreach (var cell in fields.GroupBy(field => (field.Floor, field.Cell)))
                 foreach (var shared in cell.SelectMany(field => new[] { (Support: field.Left, Field: field), (Support: field.Right, Field: field) }).GroupBy(one => one.Support).Where(one => one.Count() > 1))
                 {
                     var sides = shared.Select(one => one.Field).ToList();
-                    if (sides[0].Along.Any(a => sides[1].Along.Any(b => Math.Abs(a - b) < width - 1e-6))) met.Add((cell.Key.Floor, shared.Key.Line, cell.Key.Cell));
+                    if (Clearance(sides[0].Along, sides[1].Along) < width - 1e-6) met.Add((cell.Key.Floor, shared.Key, cell.Key.Cell, sides[0].Along.Count == sides[1].Along.Count));
                 }
 
-            foreach (var group in met.GroupBy(one => (one.Floor, one.Line)).OrderBy(group => group.Key.Floor).ThenBy(group => group.Key.Line))
-                notices.Add("Piso " + (group.Key.Floor + 1) + ", línea " + rack.Lines[group.Key.Line].Name + ", celda " + MezzanineRules.CellsText(group.Select(one => one.Cell).Distinct().OrderBy(cell => cell).ToList())
-                    + ": los entrepaños de los dos lados de su larguero se enciman. Pon el mismo número de los dos lados, o menos.");
+            foreach (var group in met.GroupBy(one => (one.Floor, one.Support)).OrderBy(group => group.Key.Floor).ThenBy(group => group.Key.Support.Line).ThenBy(group => group.Key.Support.Face))
+                notices.Add("Piso " + (group.Key.Floor + 1) + ", " + NameOf(rack, group.Key.Support) + ", celda " + Cells(group, one => one.Cell)
+                    + ": los entrepaños de los dos lados de su larguero se enciman. "
+                    + (group.All(one => one.AsMany) ? "Pon menos de los dos lados." : "Pon el mismo número de los dos lados, o menos."));
+
+            // More than fit side by side in their cell: each one is as wide as the piece.
+            var crowded = fields.Where(field => field.Along.Count > 1 && field.Along[1] - field.Along[0] < width - 1e-6).ToList();
+            foreach (var group in crowded.GroupBy(field => (field.Floor, field.InAisle, field.Index)).OrderBy(group => group.Key.Floor).ThenBy(group => group.Key.Index).ThenBy(group => group.Key.InAisle))
+                notices.Add("Piso " + (group.Key.Floor + 1) + ", " + (group.Key.InAisle ? "pasillo entre " + rack.Lines[group.Key.Index - 1].Name + " y " + rack.Lines[group.Key.Index].Name : "dentro de la línea " + rack.Lines[group.Key.Index].Name)
+                    + ", celda " + Cells(group, field => field.Cell) + ": no caben tantos entrepaños, y se enciman unos con otros. Pon menos.");
             return notices;
         }
+
+        // «línea A, cara de arriba»; a line of posts has one larguero only.
+        private static string NameOf(MezzanineRack rack, MezzaninePanelSupport support) =>
+            "línea " + rack.Lines[support.Line].Name + (rack.Lines[support.Line].Kind == MezzanineLineKind.Posts ? string.Empty : support.Face == MezzanineFace.Up ? ", cara de arriba" : ", cara de abajo");
 
         /// <summary>The height the origin of an entrepaño goes at in a front: the one of the top of the larguero it rests on, seen from the front.</summary>
         public static double FrontTop(MezzanineAssembly assembly, MezzaninePanelSupport support, int cell, int floor)
@@ -118,7 +134,7 @@ namespace RackCad.Application.Systems.Mezzanine
         public static IEnumerable<MezzaninePanelSupport> SupportsOf(MezzanineRack rack, int line) => MezzanineRules.FacesOf(rack.Lines[line].Kind).Select(face => new MezzaninePanelSupport(line, face));
 
         // Each field that has floor and two lines to hold it; the ones whose largueros have nowhere to rest them go to unheld.
-        private static IReadOnlyList<MezzaninePanelField> Collect(MezzanineAssembly assembly, List<(int Floor, int Cell, int Line, MezzanineBeam Beam)> unheld)
+        private static IReadOnlyList<MezzaninePanelField> Collect(MezzanineAssembly assembly, List<(int Floor, int Cell, MezzaninePanelSupport Support, MezzanineBeam Beam)> unheld)
         {
             var fields = new List<MezzaninePanelField>();
             var (rack, catalog) = (assembly.Rack, assembly.Catalog);
@@ -134,8 +150,8 @@ namespace RackCad.Application.Systems.Mezzanine
                         var (from, to) = (Rest(assembly, left, cell, floor, Lateral, +1), Rest(assembly, right, cell, floor, Lateral, -1));
                         if (from == null || to == null || to.Value.X <= from.Value.X)
                         {
-                            if (from == null) unheld?.Add((floor, cell, left.Line, BeamOf(rack, left, cell, floor).Beam));
-                            if (to == null) unheld?.Add((floor, cell, right.Line, BeamOf(rack, right, cell, floor).Beam));
+                            if (from == null) unheld?.Add((floor, cell, left, BeamOf(rack, left, cell, floor).Beam));
+                            if (to == null) unheld?.Add((floor, cell, right, BeamOf(rack, right, cell, floor).Beam));
                             continue;
                         }
 
