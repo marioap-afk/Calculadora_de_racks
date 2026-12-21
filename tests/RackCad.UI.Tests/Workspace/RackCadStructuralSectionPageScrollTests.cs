@@ -214,7 +214,14 @@ namespace RackCad.UI.Tests
                 Assert.Equal(Visibility.Collapsed, view.StructuralSectionPage.Visibility);
                 rig.Door.Answered(StructuralSectionDoorRules.Inserted(request.RequestId, request.Section, "RACKCAD_SECCION_W12X26", "RackCad: W12X26 insertada", true));
                 RunPending();
+                LayIn(view, 1000, ShortHeight);
 
+                // Back on the page, it is where the user left it: a scroll asked while it was hidden would be applied by this layout.
+                rig.Window.OpenStructuralSectionPage();
+                LayIn(view, 1000, ShortHeight);
+                RunPending();
+                LayIn(view, 1000, ShortHeight);
+                Assert.Equal(Visibility.Visible, view.StructuralSectionPage.Visibility);
                 Assert.Equal(0, page.SectionPageScroll.VerticalOffset);
                 Assert.False(rig.Window.ActionFailed, rig.Window.ActionMessage);
                 Assert.StartsWith("AutoCAD insertó «W12X26»", page.SectionStatusText.Text);
