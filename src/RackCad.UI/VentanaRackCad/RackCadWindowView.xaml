@@ -120,6 +120,21 @@
                         </Style>
                     </Button.Style>
                 </Button>
+                <!-- I-82: «Rendimiento» opens its page, like «Ayuda». It goes before the switch of the list, so a narrow window keeps it. -->
+                <Button x:Name="PerformanceButton" DockPanel.Dock="Right" Content="Rendimiento" Padding="10,3" Margin="8,0,0,0"
+                        AutomationProperties.Name="Rendimiento del dibujo: analizar y aligerar" ToolTip="Analizar el dibujo y aligerarlo, sin bloquear AutoCAD."
+                        Click="OnPerformanceClick">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsRendimientoPage}" Value="True">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ShellSelectionPrimaryBrush}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
                 <Button x:Name="SideToggleButton" DockPanel.Dock="Right" Padding="10,3" Margin="8,0,0,0"
                         Style="{StaticResource SecondaryButtonStyle}" Content="{Binding SideToggleText}"
                         AutomationProperties.Name="Ocultar o mostrar la lista" Click="OnSideToggleClick" />
@@ -761,6 +776,10 @@
                                             Visibility="{Binding IsConfiguracionPage, Converter={StaticResource FlagToVisibility}}" />
                     <vr:RackCadHelpPage xmlns:vr="clr-namespace:RackCad.UI.VentanaRackCad" x:Name="AyudaPage"
                                         Visibility="{Binding IsAyudaPage, Converter={StaticResource FlagToVisibility}}" />
+                    <!-- I-82: «Rendimiento», behind its button of the header; its context is the view-model of the page. -->
+                    <Grid x:Name="RendimientoPageHost" Visibility="{Binding IsRendimientoPage, Converter={StaticResource FlagToVisibility}}">
+                        <local:RackCadPerformancePage x:Name="RendimientoPage" DataContext="{Binding Performance}" />
+                    </Grid>
                     <!-- T5 lg: «Nuevo › Larguero», the page of its own view-model (made the first time it opens). -->
                     <Grid x:Name="LargueroPageHost" Visibility="{Binding IsLargueroPage, Converter={StaticResource FlagToVisibility}}">
                         <local:LargueroWorkbenchView x:Name="LargueroPage" DataContext="{Binding LargueroWorkbench}" />
