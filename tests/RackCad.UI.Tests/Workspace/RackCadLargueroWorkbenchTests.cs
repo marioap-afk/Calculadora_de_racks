@@ -212,7 +212,8 @@ namespace RackCad.UI.Tests
 
             // The search, without case, accents or separators.
             workbench.SearchText = "ESCALON INVERTIDO";
-            Assert.Equal(new[] { "Escalón", "Escalón invertido calibre 14", "Escalón invertido con ángulo" }, workbench.Rows.Select(r => r.Label).ToArray());
+            Assert.Equal(new[] { "Escalón", "Escalón invertido calibre 14", "Escalón invertido calibre 14 troquel redondo", "Escalón invertido con ángulo", "Escalón invertido con ángulo troquel redondo" },
+                workbench.Rows.Select(r => r.Label).ToArray()); // I-79 Lote 13: the two inverted ones of troquel redondo
             workbench.SearchText = "nada que coincida";
             Assert.Empty(workbench.Rows);
             Assert.Equal("Ninguna sección coincide con el filtro.", workbench.NoMatchText);
