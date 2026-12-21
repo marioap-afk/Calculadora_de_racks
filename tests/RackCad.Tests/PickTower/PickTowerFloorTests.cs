@@ -427,13 +427,16 @@ namespace RackCad.Tests
 
         // ------------------------------------------------------------------ the entrepaños (Lote 12)
 
-        [Fact]
-        public void TheEntrepanosHangFromTheRestPointsOfTheTwoLarguerosOfEachField()
+        // Inward from the post, the rest point of the angle and the one of the escalón, in the section and in the plan, and where the entrepaño is on top.
+        [Theory]
+        [InlineData(FrameConstruction.Formed, 0.0313, -0.125, 1.4688, 1.625, 4.9375)] // of 3 rivets
+        [InlineData(FrameConstruction.StructuralBolted, -0.053, -0.0375, 1.553, 1.5375, 6.8125)] // of round troquel, as the blocks of the Owner have them (Lote 13)
+        public void TheEntrepanosHangFromTheRestPointsOfTheTwoLarguerosOfEachField(FrameConstruction construction, double angleCut, double anglePlan, double stepCut, double stepPlan, double rise)
         {
-            // On posts of gota de agua: an escalón at each end and one with an angle at each post in between. Its escalón looks to side B, mirrored on the
-            // right post of a header: within a header the two escalones look at each other, over a separator the two angles, and from a loose post between
-            // two separators its escalón and the angle of the next one.
-            var plans = Plans(Example(FrameConstruction.Formed));
+            // An escalón at each end and one with an angle at each post in between. Its escalón looks to side B, mirrored on the right post of a header:
+            // within a header the two escalones look at each other, over a separator the two angles, and from a loose post between two separators its escalón
+            // and the angle of the next one.
+            var plans = Plans(Example(construction));
             Assert.Empty(plans.Issues);
             var posts = plans.Layout.PostsOf(6).ToList();
             Assert.Equal(6, plans.Floors.Stretches.Count);
@@ -446,18 +449,18 @@ namespace RackCad.Tests
                 for (var i = 0; i < panels.Count; i++)
                 {
                     var (from, to, one) = (posts[i], posts[i + 1], panels[i]);
-                    static (double Cut, double Plan) Inside(bool angle) => angle ? (0.0313, -0.125) : (1.4688, 1.625); // APOYO_ANGULO or APOYO_ESCALON, inward
+                    (double Cut, double Plan) Inside(bool angle) => angle ? (angleCut, anglePlan) : (stepCut, stepPlan); // APOYO_ANGULO or APOYO_ESCALON, inward
                     var (start, end) = (Inside(from.IsRight), Inside(!to.IsRight));
                     Assert.Equal((Math.Round(one.From + start.Cut, 4), Math.Round(one.To - end.Cut - one.From - start.Cut, 4)), (Math.Round(one.Start, 4), Math.Round(one.Length, 4)));
                     Assert.Equal((Math.Round(one.From + start.Plan, 4), Math.Round(one.To - end.Plan - one.From - start.Plan, 4)), (Math.Round(one.PlanStart, 4), Math.Round(one.PlanLength, 4)));
-                    Assert.Equal((stretch.Elevation, stretch.Elevation + 4.9375), (one.Elevation, Math.Round(one.Top, 6)));
+                    Assert.Equal((stretch.Elevation, stretch.Elevation + rise), (one.Elevation, Math.Round(one.Top, 6)));
 
                     // Shared out in the length of the larguero less the width of one; the ones of the two sides of an angle a quarter apart, so they do not meet.
                     var place = i % 2 == 0 ? 0.25 : 0.75;
                     Assert.Equal(Enumerable.Range(0, 3).Select(j => Math.Round(middle - room / 2 + room * (j + place) / 3, 6)), one.Along.Select(y => Math.Round(y, 6)));
                 }
 
-                Assert.Equal(stretch.Elevation + 4.9375 + Sheet + 1.5, stretch.Walked, 6);
+                Assert.Equal(stretch.Elevation + rise + Sheet + 1.5, stretch.Walked, 6);
             }
         }
 

@@ -406,6 +406,9 @@ namespace RackCad.UI.Tests
             page.Direction = page.Directions.Single(o => o.Value);
             Assert.True(page.Rack!.FrontAt(3).At(2).Through.LoadedAtB);
             Assert.StartsWith("← ", page.MatrixCell(3, 2).Text);
+            // Lote 13: it was «Cama corrida»; the Owner says it is a Dinámico.
+            Assert.Equal("Dinámico de lado a lado", page.Loads.Single(o => o.Value == PickTowerLoad.Through).Label);
+            Assert.Contains("Dinámico de lado a lado, de B hacia A, ", page.MatrixCell(3, 2).Name, StringComparison.Ordinal);
 
             // A level whole: the crossing bed does not go on the floor, and the page says it.
             page.ChooseFront(5, extend: false);
