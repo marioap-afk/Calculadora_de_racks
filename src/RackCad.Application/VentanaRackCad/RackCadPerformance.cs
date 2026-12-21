@@ -68,10 +68,32 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>«Analizar»: reads the drawing, changes nothing, and shows the result in the page.</summary>
         public const string Analyze = "RACKRENDIMIENTO";
 
-        /// <summary>«Aligerar»: with a request of the page, checks it again and erases in one transaction; typed by hand, analyses.</summary>
+        /// <summary>«Aligerar»: with a request of the page, checks it again and erases in one transaction; typed by hand, analyses and asks once.</summary>
         public const string Lighten = "RACKALIGERAR";
 
-        public const string ChooseText = "Elige en la página «Rendimiento» de la ventana RackCad qué definiciones borrar, confirma y pulsa «Borrar las elegidas».";
+        public const string ChooseText = "Elige en la página «Rendimiento» de la ventana RackCad qué definiciones borrar, confirma y pulsa «Borrar las elegidas»; o responde «Todas» en la línea de órdenes.";
+
+        public const string NothingToEraseText = "No hay ninguna definición que se pueda borrar sin duda: no se borró nada.";
+
+        public const string KeptText = "No se borró nada.";
+
+        public const string AllKeyword = "Todas";
+
+        public const string NoneKeyword = "Ninguna";
+
+        /// <summary>The one question of RACKALIGERAR typed by hand. Its default, «Ninguna», erases nothing.</summary>
+        public static string TypedQuestion(int count)
+            => (count == 1 ? "¿Borrar la definición listada?" : "¿Borrar las " + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " definiciones listadas?")
+               + " Un solo U lo deshace y el dibujo no se guarda [Todas/Ninguna] <Ninguna>: ";
+
+        /// <summary>The candidates as RACKALIGERAR lists them before its question: every one, by name, with its content.</summary>
+        public static IReadOnlyList<string> CandidateLines(DrawingPerformanceReport report)
+        {
+            if (report == null) throw new ArgumentNullException(nameof(report));
+            return report.Candidates
+                .Select(c => "Se puede borrar: " + c.Name + " (" + c.EntityCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + (c.EntityCount == 1 ? " entidad dentro)." : " entidades dentro)."))
+                .ToList();
+        }
 
         /// <summary>Why the page cannot ask for this cleanup; null when it can.</summary>
         public static string? RefusalOf(RackCadLightenRequest? request)

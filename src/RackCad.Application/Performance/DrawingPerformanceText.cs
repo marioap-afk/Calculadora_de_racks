@@ -19,6 +19,7 @@ namespace RackCad.Application.Performance
             "Aligerar borra solo definiciones de bloque sin uso que elijas, con un solo U para deshacerlo, y no guarda el dibujo.",
             "No borra capas, tipos de línea, estilos, RegApps, diccionarios ni geometría; no ejecuta PURGE, AUDIT ni OVERKILL; no toca referencias externas.",
             "Las capas, los tipos de línea y los estilos sin uso solo se cuentan: borrarlos queda fuera de esta versión.",
+            "Un nombre se busca en los datos de RackCad del dibujo; si otra aplicación o una rutina usa un bloque por su nombre sin insertarlo, RackCad no lo sabe: revisa la lista antes de confirmar.",
         };
 
         public static string Bytes(long bytes)

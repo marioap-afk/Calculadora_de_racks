@@ -83,6 +83,11 @@ namespace RackCad.Application.Performance
                 + ". Un solo U lo deshace. El archivo no se guardó: su tamaño cambia solo cuando tú lo guardes.";
         }
 
+        /// <summary>The message of a written cleanup whose analysis afterwards failed: what was erased is said, without numbers of after.</summary>
+        public static string WrittenWithoutAfterText(int erased)
+            => (erased == 1 ? "Se borró 1 definición de bloque sin uso" : "Se borraron " + erased.ToString(CultureInfo.InvariantCulture) + " definiciones de bloque sin uso")
+               + ", pero no se pudo volver a analizar el dibujo: pulsa «Analizar». Un solo U lo deshace. El archivo no se guardó.";
+
         private static string Lower(string text)
             => string.IsNullOrEmpty(text) ? text : char.ToLowerInvariant(text[0]) + text.Substring(1);
     }

@@ -256,6 +256,42 @@ namespace RackCad.UI.Tests
             }));
         }
 
+        /// <summary>
+        /// H189 and I-82: in the narrowest window, with the list folded and every gesture of the header shown, nothing of the header is cut: it
+        /// wraps to another row. «Mostrar la lista» is the way back to the list, and «Rendimiento» and «Posición y tamaño» must stay whole too.
+        /// </summary>
+        [Theory]
+        [InlineData(300)]
+        [InlineData(269)]
+        public void NoGestureOfTheHeaderIsCutInTheNarrowestWindow(double width)
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig();
+                var view = new RackCadWindowView(rig.Window);
+                rig.Window.SideCollapsed = true;
+                view.PlacementButton.Visibility = Visibility.Visible; // as UsePlacement leaves it
+                view.UpdateAllButton.Visibility = Visibility.Visible; // as a drawing with drafts to write shows it
+                view.UpdateAllButton.Content = "Actualizar todo (12)";
+                Lay(view, width);
+
+                var shown = view.HeaderActions.Children.OfType<FrameworkElement>().Where(e => e.Visibility == Visibility.Visible).ToList();
+                Assert.Equal(6, shown.Count);
+                foreach (var part in shown)
+                {
+                    var bounds = part.TransformToAncestor(view).TransformBounds(new Rect(0, 0, part.ActualWidth, part.ActualHeight));
+                    var name = AutomationProperties(part);
+                    Assert.True(part.ActualWidth >= part.DesiredSize.Width - part.Margin.Left - part.Margin.Right - 0.5, name + " se recorta: " + part.ActualWidth);
+                    Assert.True(bounds.Left >= -0.5 && bounds.Right <= width + 0.5, name + " sale de la ventana: " + bounds);
+                }
+
+                Assert.Contains(view.SideToggleButton, shown);
+                Assert.Contains(view.PerformanceButton, shown);
+            });
+
+            static string AutomationProperties(FrameworkElement part) => System.Windows.Automation.AutomationProperties.GetName(part);
+        }
+
         // ------------------------------------------------------------------ helpers of the view
 
         private sealed class BindingErrors : TraceListener

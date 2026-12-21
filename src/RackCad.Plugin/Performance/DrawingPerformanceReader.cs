@@ -29,6 +29,13 @@ namespace RackCad.Plugin.Performance
             typeof(Solid), typeof(Face), typeof(DBPoint), typeof(Region), typeof(Solid3d),
         };
 
+        // Kinds that derive from a known one but carry more than geometry: a table (a BlockReference with its own *T block and its style), a
+        // multi-insert of a block, and a proxy.
+        private static readonly RXClass[] Excluded =
+        {
+            RXObject.GetClass(typeof(Table)), RXObject.GetClass(typeof(MInsertBlock)), RXObject.GetClass(typeof(ProxyEntity)),
+        };
+
         internal static DrawingPerformanceReport Analyze(Document document) => DrawingPerformanceAnalyzer.Analyze(Read(document));
 
         internal static DrawingPerformanceFacts Read(Document document)
@@ -121,12 +128,9 @@ namespace RackCad.Plugin.Performance
             return result;
         }
 
-        private static int ReferencesOf(BlockTableRecord record)
-        {
-            var count = record.GetBlockReferenceIds(true, true).Count;
-            if (record.IsDynamicBlock) count += record.GetAnonymousBlockIds().Count;
-            return count;
-        }
+        // The references that point to the definition itself. The anonymous representations of a dynamic block are not references (a dynamic
+        // block is protected anyway).
+        private static int ReferencesOf(BlockTableRecord record) => record.GetBlockReferenceIds(true, true).Count;
 
         private static BlockDefinitionFact WithContent(Transaction transaction, BlockTableRecord record, BlockDefinitionFact fact, IReadOnlyList<RXClass> known)
         {
@@ -135,7 +139,7 @@ namespace RackCad.Plugin.Performance
             {
                 if (child.IsNull || child.IsErased) continue;
                 var cls = child.ObjectClass;
-                if (!known.Any(k => cls.IsDerivedFrom(k)) || cls.IsDerivedFrom(RXObject.GetClass(typeof(ProxyEntity))))
+                if (!known.Any(k => cls.IsDerivedFrom(k)) || Excluded.Any(e => cls.IsDerivedFrom(e)))
                 {
                     unknown++;
                     continue;
@@ -217,25 +221,42 @@ namespace RackCad.Plugin.Performance
             }
         }
 
+        // RackCad writes a JSON in pieces of 255 characters, all in one Xrecord: the pieces of an Xrecord are joined, so a name cut between two
+        // pieces is still found. The texts of a dictionary are also joined in order, for data split between its Xrecords.
         private static void CollectStrings(Transaction transaction, ObjectId id, List<string> texts, int depth)
         {
-            if (id.IsNull || id.IsErased || depth > 16) return;
+            var joined = TextOf(transaction, id, texts, depth);
+            if (joined.Length > 0) texts.Add(joined);
+        }
+
+        private static string TextOf(Transaction transaction, ObjectId id, List<string> texts, int depth)
+        {
+            if (id.IsNull || id.IsErased || depth > 16) return string.Empty;
             var dbObject = transaction.GetObject(id, OpenMode.ForRead);
             if (dbObject is Xrecord xrecord)
             {
                 using (var data = xrecord.Data)
                 {
-                    if (data == null) return;
-                    foreach (var value in data.AsArray())
-                    {
-                        if (value.Value is string text && text.Length > 0) texts.Add(text);
-                    }
+                    if (data == null) return string.Empty;
+                    return string.Concat(data.AsArray().Select(value => value.Value as string ?? string.Empty));
                 }
             }
-            else if (dbObject is DBDictionary dictionary)
+
+            if (dbObject is DBDictionary dictionary)
             {
-                foreach (DBDictionaryEntry entry in dictionary) CollectStrings(transaction, entry.Value, texts, depth + 1);
+                var parts = new List<string>();
+                foreach (DBDictionaryEntry entry in dictionary)
+                {
+                    var part = TextOf(transaction, entry.Value, texts, depth + 1);
+                    if (part.Length == 0) continue;
+                    parts.Add(part);
+                    texts.Add(part);
+                }
+
+                return parts.Count > 1 ? string.Concat(parts) : string.Empty;
             }
+
+            return string.Empty;
         }
 
         // ------------------------------------------------------------------ the file and the names of the library

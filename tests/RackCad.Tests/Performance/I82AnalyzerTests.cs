@@ -152,6 +152,28 @@ namespace RackCad.Tests.Performance
             Assert.Equal(mentioned, DrawingPerformanceAnalyzer.NamesMentioned(new[] { name }, new[] { text }).Count == 1);
         }
 
+        [Theory]
+        [InlineData("{\"bloque\":\"PEQUE\\u00D1A\"}", "PEQUEÑA")]
+        [InlineData("{\"b\":\"R\\u0026D 1\"}", "R&D 1")]
+        [InlineData("{\"b\":\"O\\u0027BRIEN\"}", "O'BRIEN")]
+        [InlineData("{\"b\":\"a\\/b\"}", "a/b")]
+        public void ANameEscapedInTheJsonOfRackCadIsStillMentioned(string text, string name)
+        {
+            Assert.Single(DrawingPerformanceAnalyzer.NamesMentioned(new[] { name }, new[] { text }));
+        }
+
+        [Theory]
+        [InlineData("sin escapes", "sin escapes")]
+        [InlineData("\\u00F1", "ñ")]
+        [InlineData("a\\\\b", "a\\b")]
+        [InlineData("corto \\u00F", "corto \\u00F")]
+        [InlineData("fin \\", "fin \\")]
+        [InlineData("\\q", "\\q")]
+        public void TheEscapesOfJsonAreDecodedAndAnythingElseIsKept(string text, string decoded)
+        {
+            Assert.Equal(decoded, DrawingPerformanceAnalyzer.UnescapeJson(text));
+        }
+
         [Fact]
         public void TheFileLineSaysTheSavedSizeAndTheUnsavedChanges()
         {

@@ -65,6 +65,10 @@ namespace RackCad.Tests.Performance
             var code = Source(Commands);
             Assert.Contains("[CommandMethod(\"RACKRENDIMIENTO\", CommandFlags.Modal | CommandFlags.NoUndoMarker)]", code);
             Assert.Contains("[CommandMethod(\"RACKALIGERAR\", CommandFlags.Modal)]", code);
+
+            // Typed by hand, only the keyword «Todas», answered, erases: the default is «Ninguna», and any other answer erases nothing.
+            Assert.Contains("options.Keywords.Default = RackCadPerformanceCommands.NoneKeyword;", code);
+            Assert.Contains("!string.Equals(answer.StringResult, RackCadPerformanceCommands.AllKeyword, StringComparison.Ordinal)", code);
         }
     }
 }

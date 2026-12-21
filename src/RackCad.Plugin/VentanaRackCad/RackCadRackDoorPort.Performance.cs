@@ -11,7 +11,7 @@ namespace RackCad.Plugin.VentanaRackCad
     public sealed partial class RackCadRackDoorPort : IRackCadPerformancePort
     {
         /// <summary>A cleanup of the page that waits for RACKALIGERAR: the request and the drawing it is for.</summary>
-        internal sealed record PendingLighten(RackCadLightenRequest Request, long Document);
+        internal sealed record PendingLighten(RackCadLightenRequest Request, long Document, DateTime KeptAt);
 
         private static PendingLighten _pendingLighten;
 
@@ -29,16 +29,20 @@ namespace RackCad.Plugin.VentanaRackCad
             if (refusal != null) return RackCadClassicResult.Without(RackCadClassicStatus.Failed, refusal);
             return Send(
                 RackCadPerformanceCommands.Lighten + " ",
-                document => _pendingLighten = new PendingLighten(request, KeyOf(document)),
+                document => _pendingLighten = new PendingLighten(request, KeyOf(document), DateTime.UtcNow),
                 () => _pendingLighten = null);
         }
 
-        /// <summary>The cleanup that waits, taken once by its command; null when there is none.</summary>
+        // AutoCAD runs the command it was handed at once; a request it never ran (Esc, another command first) must not be used by a RACKALIGERAR
+        // typed much later, which would erase without the user confirming again (review of the candidate, point 3).
+        private static readonly TimeSpan PendingLife = TimeSpan.FromSeconds(30);
+
+        /// <summary>The cleanup that waits, taken once by its command; null when there is none, or when it waited too long.</summary>
         internal static PendingLighten TakePendingLighten()
         {
             var pending = _pendingLighten;
             _pendingLighten = null;
-            return pending;
+            return pending != null && DateTime.UtcNow - pending.KeptAt <= PendingLife ? pending : null;
         }
 
         /// <summary>A new number for an analysis of that drawing, which becomes its last one.</summary>

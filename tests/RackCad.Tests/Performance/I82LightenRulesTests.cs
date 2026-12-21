@@ -73,12 +73,32 @@ namespace RackCad.Tests.Performance
         }
 
         [Fact]
+        public void AFailedAnalysisAfterWritingSaysWhatWasErasedWithoutNumbers()
+        {
+            var text = DrawingLightenRules.WrittenWithoutAfterText(2);
+            Assert.StartsWith("Se borraron 2 definiciones de bloque sin uso", text);
+            Assert.Contains("Un solo U lo deshace", text);
+            Assert.DoesNotContain("→", text);
+        }
+
+        [Fact]
         public void ThePageCannotAskWithoutAnAnalysisOrAChoice()
         {
             Assert.Equal("Antes hay que analizar el dibujo.", RackCadPerformanceCommands.RefusalOf(null));
             Assert.Equal("Antes hay que analizar el dibujo.", RackCadPerformanceCommands.RefusalOf(new RackCadLightenRequest(0, Choose(("A", "UNO")))));
             Assert.Equal(DrawingLightenRules.NothingChosenText, RackCadPerformanceCommands.RefusalOf(new RackCadLightenRequest(3, Choose())));
             Assert.Null(RackCadPerformanceCommands.RefusalOf(new RackCadLightenRequest(3, Choose(("A", "UNO")))));
+        }
+
+        [Fact]
+        public void TypedByHandItListsEveryCandidateAndItsQuestionErasesNothingByDefault()
+        {
+            var report = Fresh(Unused("A", "UNO", 1), Unused("B", "DOS", 4), Unused("C", "*U1") with { IsAnonymous = true });
+            Assert.Equal(new[] { "Se puede borrar: DOS (4 entidades dentro).", "Se puede borrar: UNO (1 entidad dentro)." }, RackCadPerformanceCommands.CandidateLines(report));
+            Assert.Equal("¿Borrar las 2 definiciones listadas? Un solo U lo deshace y el dibujo no se guarda [Todas/Ninguna] <Ninguna>: ", RackCadPerformanceCommands.TypedQuestion(2));
+            Assert.StartsWith("¿Borrar la definición listada?", RackCadPerformanceCommands.TypedQuestion(1));
+            Assert.Equal("Todas", RackCadPerformanceCommands.AllKeyword);
+            Assert.Equal("Ninguna", RackCadPerformanceCommands.NoneKeyword);
         }
 
         [Fact]

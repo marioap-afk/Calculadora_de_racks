@@ -127,13 +127,60 @@ namespace RackCad.Application.Performance
         public static IReadOnlyCollection<string> NamesMentioned(IEnumerable<string> blockNames, IEnumerable<string> texts)
         {
             var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var all = (texts ?? Array.Empty<string>()).Where(t => !string.IsNullOrEmpty(t)).ToList();
+            // RackCad writes its JSON escaped (System.Text.Json turns «ñ», «&» or «'» into \uXXXX): each text is compared as it is and decoded.
+            var all = (texts ?? Array.Empty<string>()).Where(t => !string.IsNullOrEmpty(t))
+                .SelectMany(t => { var decoded = UnescapeJson(t); return decoded == t ? new[] { t } : new[] { t, decoded }; })
+                .ToList();
             foreach (var name in (blockNames ?? Array.Empty<string>()).Where(n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 if (all.Any(text => ContainsWhole(text, name))) found.Add(name);
             }
 
             return found;
+        }
+
+        /// <summary>
+        /// The JSON escapes of a text decoded (\uXXXX, \", \\, \/, \b, \f, \n, \r, \t); anything that is not a whole escape is left as it is.
+        /// </summary>
+        public static string UnescapeJson(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.IndexOf('\\') < 0) return text ?? string.Empty;
+            var result = new System.Text.StringBuilder(text.Length);
+            for (var i = 0; i < text.Length; i++)
+            {
+                var c = text[i];
+                if (c != '\\' || i + 1 >= text.Length)
+                {
+                    result.Append(c);
+                    continue;
+                }
+
+                var next = text[i + 1];
+                switch (next)
+                {
+                    case '"': result.Append('"'); i++; continue;
+                    case '\\': result.Append('\\'); i++; continue;
+                    case '/': result.Append('/'); i++; continue;
+                    case 'b': result.Append('\b'); i++; continue;
+                    case 'f': result.Append('\f'); i++; continue;
+                    case 'n': result.Append('\n'); i++; continue;
+                    case 'r': result.Append('\r'); i++; continue;
+                    case 't': result.Append('\t'); i++; continue;
+                    case 'u':
+                        if (i + 5 < text.Length && int.TryParse(text.Substring(i + 2, 4), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var code))
+                        {
+                            result.Append((char)code);
+                            i += 5;
+                            continue;
+                        }
+
+                        break;
+                }
+
+                result.Append(c);
+            }
+
+            return result.ToString();
         }
 
         private static bool ContainsWhole(string text, string name)

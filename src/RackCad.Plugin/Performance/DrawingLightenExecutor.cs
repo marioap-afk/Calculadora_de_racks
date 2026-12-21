@@ -70,7 +70,19 @@ namespace RackCad.Plugin.Performance
                     "AutoCAD no pudo borrar las definiciones (" + ex.Message + "): no se borró nada.", Array.Empty<string>(), before, null);
             }
 
-            var after = DrawingPerformanceReader.Analyze(document);
+            // The definitions are already erased (one «U» undoes it): a failure reading the drawing again is said, not thrown.
+            DrawingPerformanceReport after;
+            try
+            {
+                after = DrawingPerformanceReader.Analyze(document);
+            }
+            catch (System.Exception ex)
+            {
+                RackLog.Exception("RACKALIGERAR, al analizar después de borrar", ex);
+                return new DrawingLightenOutcome(DrawingLightenOutcomeKind.Written,
+                    DrawingLightenRules.WrittenWithoutAfterText(erased.Count), erased, before, null);
+            }
+
             return new DrawingLightenOutcome(DrawingLightenOutcomeKind.Written,
                 DrawingLightenRules.WrittenText(before, after, erased.Count), erased, before, after);
         }
