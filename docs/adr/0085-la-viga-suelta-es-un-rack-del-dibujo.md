@@ -1,6 +1,6 @@
 # ADR-0085: Una viga suelta es un rack del dibujo, y su plantilla vive en el registro de plantillas
 
-- **Estado:** propuesto. El producto sigue en bocetos: el Owner no ha aprobado programarlo ([decisiones de I-88](../automation/decisions/I-88.md) §6)
+- **Estado:** propuesto. El producto lo aprobó el Owner sobre un boceto el 2026-12-21 ([decisiones de I-88](../automation/decisions/I-88.md) §10)
 - **Fecha:** 2026-12-21
 - **Decisores:** Owner (pidió vigas y columnas sueltas en módulos separados, y pidió la plantilla); sesión de I-88 (redactó)
 - **Iniciativa relacionada:** I-88, rama `feature/i88-columnas-y-vigas`
@@ -18,7 +18,7 @@ plantilla.
    propia clase: el Owner las quiere separadas.
 2. **Guarda la intención, no lo calculado.** El perfil va por su `sectionId` del catálogo AISC (ADR-0020). El largo de corte, las medidas automáticas del
    atiesador, las vistas y el BOM se calculan. «Automático» se guarda como ausencia, para que siga al perfil si cambia.
-3. **Una sola geometría.** `SteelBeamParts` resuelve cada placa, barreno, atiesador y cartabón en las coordenadas de la viga. El dibujo, el BOM, la vista previa y
+3. **Una sola geometría.** `SteelBeamParts` resuelve cada placa, ángulo, recorte, barreno, atiesador y cartabón en las coordenadas de la viga. El dibujo, el BOM, la vista previa y
    los avisos leen de ahí; ninguno repite la cuenta.
 4. **Coordenadas de la viga:** X a lo largo, desde la cara exterior del extremo izquierdo; Y hacia arriba, con cero en lo más alto del perfil; Z hacia el
    frente. El largo se mide entre caras exteriores, con las placas de extremo incluidas.
