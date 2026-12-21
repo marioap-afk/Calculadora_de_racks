@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-78-L05
 title: Mezzanine modulado — un mezzanine hecho con cabeceras y largueros de rack
 type: feature
-status: claimed
+status: integrated
 workflow: V2
 conceptual_initiative: I-78
 delivery_unit: I-78-L05 (Lote 05)
@@ -156,6 +156,7 @@ La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, t
 
 ## 8. Resultado
 
-**READY FOR OWNER VALIDATION** (2026-12-19; con los entrepaños del piso, 2026-12-20). La página, el dibujo, el guardado y el BOM están hechos como se describe en §3, sin las zonas HSS/IPR. El
+**INTEGRADO** el 2026-12-20, por orden del Owner («Listo, funciona bien la versión preliminar, aún le falta mucho pero está usable, integra en main»), con su Owner Validation; antes, **READY FOR OWNER VALIDATION** (2026-12-19; con los entrepaños
+del piso, 2026-12-20). La página, el dibujo, el guardado y el BOM están hechos como se describe en §3, sin las zonas HSS/IPR. El
 Candidato, su DLL, las pruebas y lo que el proceso corto omite están en la [evidencia](../automation/evidence/I-78-L05-evidence.md); las revisiones
-independientes, en las decisiones §8.2. Nada está en `main`: la integración la ordena el Owner.
+independientes, en las decisiones §8.2. El merge `--no-ff` y su CI están en el tag `integration/I-78-L05`. Lo que el Owner pida después va en otro lote.

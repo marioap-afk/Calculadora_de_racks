@@ -16,6 +16,7 @@ considerala por nivel». Y las de este Candidato: «Existe alguna opción para e
 sentido», «un mezzanine no tiene por qué ser una fila sencilla, pueden ser dos fondos o X fondos» y «algo que sería muy útil sería medir los m2 de piso».
 Y la de los entrepaños, con su bloque y sus tablas: «el programa debe de tomar la Y de inicio perfil y la X del escalón o ángulo», y a «¿Empiezo a meter el entrepaño al programa?»:
 «Sí, empieza».
+Y la que aprueba e integra: «Listo, funciona bien la versión preliminar, aún le falta mucho pero está usable, integra en main».
 
 ## 2. El Candidato
 
@@ -115,6 +116,9 @@ El detalle está en las [decisiones](../decisions/I-78.md) §8.2.
    La prueba de la página que la CI de `426a9b469` encontró se pudo haber visto antes corriendo las pruebas de la página en local, que no abren ventanas; ahora se corrieron.
 2. **Lo que el proceso corto no hace:** Discovery con DC-01 a DC-09, revisión del Architect, Freeze, y READY-01 a READY-09 con su conformidad.
 3. **Las correcciones de las revisiones no tuvieron una segunda revisión independiente.** Llevan sus pruebas.
+4. **Owner Validation sin detalle caso por caso.** El Owner aprobó la versión preliminar con el DLL del Candidato y no dijo cuáles de los 19 casos probó.
+5. **Sin commit de reclamo.** El lote abrió con su contrato (`f5b8350af`), como el proceso corto; no tiene `Claim-Id`.
+6. **`main` se trajo con un merge** (`7b30decde`) y no con un rebase, porque la rama ya estaba publicada. Después `main` no avanzó: el merge a `main` no tiene choques.
 
 ## 6. Métricas (INITIATIVE_LIFECYCLE §11)
 
@@ -132,3 +136,10 @@ El detalle está en las [decisiones](../decisions/I-78.md) §8.2.
 | Invalidaciones de Freeze | No aplica: no hay Freeze |
 | Hallazgos escapados después del merge | No aplica todavía |
 | Duración activa del Owner | UNKNOWN (no declarada) |
+
+## 7. Owner Validation e integración
+
+- **Owner Validation: APROBADA** (2026-12-20), en el chat: «Listo, funciona bien la versión preliminar, aún le falta mucho pero está usable, integra en main». Con el DLL de `D:\i78-l05k-ov`, el del Candidato `c02652bc31d006b31a0fce8cd1fe8c5bbe35bcb9`
+  (SHA-256 `C5CCFEFE67D576EC9705829DB628A6EBB0EFAFBDB7629C51769D9E7480CAEFA7`). Es la misma frase la que ordena integrar.
+- **Cierre documental:** este commit; solo toca `docs/` frente al Candidato y se acredita con su CI (ADR-0083).
+- **Merge, CI de `main` y cobertura del Candidato:** en el tag anotado `integration/I-78-L05`, que se crea después de las dos compuertas.
