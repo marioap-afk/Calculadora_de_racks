@@ -7,6 +7,8 @@ namespace RackCad.Application.Bom
     /// <para>"Por rack" quantities are for ONE copy of the rack, so "Cantidad total" = Cantidad × Copias, computed here and
     /// nowhere else. "Total del dibujo" gets no such column: <see cref="ConsolidatedBomBuilder"/> already multiplied it.</para>
     /// <para>With calculated items (I-77) both tables have one more column at the end, «Calculadas»: how many of «Cantidad» come from them.</para>
+    /// <para>With a rack that has parts (a picking tower, I-79 Lote 14) "Por rack" has «Parte» at the very end (a rack of another system says its
+    /// system), "Resumen" filters by it too, and the sheet "Por parte" is the total of the drawing part by part, for the client.</para>
     /// <para>"Resumen" is a native PivotTable over that table. It opens with no filter selected, so a row can add a component
     /// and its own pieces when they share description and length; the sheet warns about it and nothing is hidden or merged.</para></summary>
     public static class ConsolidatedBomXlsxExporter
@@ -17,19 +19,27 @@ namespace RackCad.Application.Bom
         /// <summary>Stable name of the summary PivotTable.</summary>
         public const string SummaryPivotName = "ResumenBOM";
 
+        /// <summary>The name of the sheet of the total part by part (I-79 Lote 14), only when some rack has parts.</summary>
+        public const string PartsSheetName = "Por parte";
+
         public static byte[] ToXlsx(ConsolidatedBom consolidated)
-            => XlsxWriter.Build(new[]
+        {
+            var parts = consolidated?.HasParts == true;
+            var sheets = new List<XlsxSheet>
             {
                 new XlsxSheet("Por rack", PerRackRows(consolidated), new XlsxTableDefinition(DetailTableName)),
                 new XlsxSheet("Total del dibujo", GrandTotalRows(consolidated)),
-                new XlsxSheet("Resumen", SummaryPivot())
-            });
+            };
+            if (parts) sheets.Add(new XlsxSheet(PartsSheetName, PartRows(consolidated)));
+            sheets.Add(new XlsxSheet("Resumen", SummaryPivot(parts)));
+            return XlsxWriter.Build(sheets);
+        }
 
-        private static XlsxPivotDefinition SummaryPivot()
+        private static XlsxPivotDefinition SummaryPivot(bool parts)
             => new XlsxPivotDefinition(
                 SummaryPivotName,
                 DetailTableName,
-                new[] { "Rack", "Nivel" },
+                parts ? new[] { "Rack", "Parte", "Nivel" } : new[] { "Rack", "Nivel" },
                 new[] { "Descripcion", "Longitud (in)" },
                 "Cantidad total",
                 "Suma de Cantidad total",
@@ -46,9 +56,11 @@ namespace RackCad.Application.Bom
         private static List<IReadOnlyList<XlsxCell>> PerRackRows(ConsolidatedBom consolidated)
         {
             var marks = consolidated?.HasCalculated == true;
+            var parts = consolidated?.HasParts == true;
             var rows = new List<IReadOnlyList<XlsxCell>>
             {
-                BomXlsxExporter.Header(BomXlsxExporter.Marked(marks, "Rack", "Tipo", "Copias", "Nivel", "Categoria", "Perfil", "Descripcion", "Longitud (in)", "Cantidad", "Cantidad total"))
+                BomXlsxExporter.Header(BomXlsxExporter.Parted(parts,
+                    BomXlsxExporter.Marked(marks, "Rack", "Tipo", "Copias", "Nivel", "Categoria", "Perfil", "Descripcion", "Longitud (in)", "Cantidad", "Cantidad total")))
             };
 
             if (consolidated == null)
@@ -68,20 +80,23 @@ namespace RackCad.Application.Bom
                 {
                     foreach (var component in rack.Bom.Components)
                     {
-                        rows.Add(Row(rack.Name, rack.Kind, copies, "Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity,
-                            marks ? component.Calculated : (int?)null));
+                        var part = parts ? ConsolidatedBom.PartOf(rack, component) : null;
+                        rows.Add(BomXlsxExporter.WithPart(Row(rack.Name, rack.Kind, copies, "Componente", component.Category, component.ProfileId, component.Description, component.Length,
+                            component.Quantity, marks ? component.Calculated : (int?)null), part));
                         foreach (var piece in component.Pieces)
                         {
-                            rows.Add(Row(rack.Name, rack.Kind, copies, "Pieza", piece.Category, piece.ProfileId, piece.Description, piece.Length, piece.Quantity * component.Quantity,
-                                marks ? piece.Quantity * component.Calculated : (int?)null));
+                            rows.Add(BomXlsxExporter.WithPart(Row(rack.Name, rack.Kind, copies, "Pieza", piece.Category, piece.ProfileId, piece.Description, piece.Length,
+                                piece.Quantity * component.Quantity, marks ? piece.Quantity * component.Calculated : (int?)null), part));
                         }
                     }
                 }
                 else
                 {
+                    var part = parts ? ConsolidatedBom.PartOf(rack, null) : null;
                     foreach (var line in rack.Bom.Lines)
                     {
-                        rows.Add(Row(rack.Name, rack.Kind, copies, "Pieza", line.Category, line.ProfileId, line.Description, line.Length, line.Quantity, marks ? line.Calculated : (int?)null));
+                        rows.Add(BomXlsxExporter.WithPart(Row(rack.Name, rack.Kind, copies, "Pieza", line.Category, line.ProfileId, line.Description, line.Length, line.Quantity,
+                            marks ? line.Calculated : (int?)null), part));
                     }
                 }
             }
@@ -114,6 +129,38 @@ namespace RackCad.Application.Bom
             }
 
             return rows;
+        }
+
+        // I-79 Lote 14: the total of the drawing part by part, each as the sheet "Total del dibujo" lists the whole one.
+        private static List<IReadOnlyList<XlsxCell>> PartRows(ConsolidatedBom consolidated)
+        {
+            var marks = consolidated?.HasCalculated == true;
+            var rows = new List<IReadOnlyList<XlsxCell>>
+            {
+                BomXlsxExporter.Header(BomXlsxExporter.Marked(marks, "Parte", "Nivel", "Categoria", "Perfil", "Descripcion", "Longitud (in)", "Cantidad"))
+            };
+            foreach (var part in consolidated?.Parts ?? new List<string>())
+            {
+                foreach (var component in ConsolidatedBomBuilder.OfPart(consolidated, part).GrandTotal.Components)
+                {
+                    rows.Add(PartRow(part, BomXlsxExporter.Row("Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity,
+                        marks ? component.Calculated : (int?)null)));
+                    foreach (var piece in component.Pieces)
+                    {
+                        rows.Add(PartRow(part, BomXlsxExporter.Row("Pieza", piece.Category, piece.ProfileId, piece.Description, piece.Length, piece.Quantity * component.Quantity,
+                            marks ? piece.Quantity * component.Calculated : (int?)null)));
+                    }
+                }
+            }
+
+            return rows;
+        }
+
+        private static IReadOnlyList<XlsxCell> PartRow(string part, IReadOnlyList<XlsxCell> row)
+        {
+            var cells = new List<XlsxCell> { XlsxCell.Str(part) };
+            cells.AddRange(row);
+            return cells;
         }
 
         private static IReadOnlyList<XlsxCell> Row(string rack, string kind, int copies, string level, string category, string profileId, string description, double length, int quantity, int? calculated)

@@ -18,7 +18,8 @@ namespace RackCad.Application.Systems.PickTower
     /// I-79 (Lote 7, ADR-0076): the BOM of a tower, with the components the BOM of RackCad already has. The headers, the separators and the loose
     /// posts are counted line of posts by line of posts, each with the height it is drawn with; the beams and the beds come from the BOM of the
     /// Dinámico and of the Push Back, one bed at a time; the safety elements (Lote 9) and the floors of the aisles (Lote 11) are the pieces the
-    /// views draw. The tunnel beams are not drawn and not counted. Pallets never are.
+    /// views draw. The tunnel beams are not drawn and not counted. Pallets never are. Each component says its part (Lote 14, <see cref="BomParts"/>):
+    /// the structure, each Push Back and Dinámico by its pallets deep, the «Paso de gato» and the safety; equal pieces of two parts are two lines.
     /// </summary>
     public static class PickTowerBom
     {
@@ -40,8 +41,23 @@ namespace RackCad.Application.Systems.PickTower
         internal static BillOfMaterials Build(PickTowerPlans plans)
         {
             plans.Require();
-            return new BillOfMaterials(Merged(Structure(plans).Concat(Beds(plans)).Concat(plans.Floors.Components()).Concat(Safety(plans))));
+            var parted = In(BomParts.Structure, Structure(plans)).Concat(Beds(plans)).Concat(In(BomParts.Walkway, plans.Floors.Components()))
+                .Concat(In(BomParts.Safety, Safety(plans)));
+            return new BillOfMaterials(Merged(parted, RanksOf(plans)));
         }
+
+        // Lote 14: the parts in the order the BOM lists them: the structure, the Push Back and then the Dinámico from the shortest, the floors and the safety.
+        private static Func<string, (int, int)> RanksOf(PickTowerPlans plans)
+        {
+            var ranks = new Dictionary<string, (int, int)>(StringComparer.Ordinal) { [BomParts.Structure] = (0, 0), [BomParts.Walkway] = (3, 0), [BomParts.Safety] = (4, 0) };
+            foreach (var key in BedCounts(plans).Keys) ranks[PartOf(key)] = (key.Kind == PickTowerBedKind.PushBack ? 1 : 2, key.Pallets);
+            return part => part != null && ranks.TryGetValue(part, out var rank) ? rank : (5, 0);
+        }
+
+        /// <summary>The part of the components of a bed: a Push Back or a Dinámico of its pallets deep (the one from side to side is a Dinámico).</summary>
+        internal static string PartOf(PickTowerBedKey key) => key.Kind == PickTowerBedKind.PushBack ? BomParts.PushBack(key.Pallets) : BomParts.Dynamic(key.Pallets);
+
+        private static IEnumerable<BomComponent> In(string part, IEnumerable<BomComponent> components) => components.Select(component => Times(component, 1, part));
 
         /// <summary>The heads of the table of the pieces of the structure.</summary>
         internal static IReadOnlyList<string> Heads { get; } = new[] { "Pieza", "Descripción", "Medida", "Cantidad" };
@@ -78,19 +94,27 @@ namespace RackCad.Application.Systems.PickTower
         private static IEnumerable<BomComponent> Safety(PickTowerPlans plans) =>
             SystemBomBuilder.SafetyComponents(plans.Safety.Pieces.Select(piece => (piece.ElementId, piece.Length)), plans.Catalog);
 
+        // Each bed with its largueros in the part of its system; its entrance guides are of the safety, as the page «Seguridad» puts them.
         private static IEnumerable<BomComponent> Beds(PickTowerPlans plans)
+        {
+            foreach (var pair in BedCounts(plans))
+            {
+                var bed = plans.BedOf(pair.Key);
+                var bom = bed.PushBack != null ? PushBackBomBuilder.Build(bed.PushBack, plans.Catalog) : SystemBomBuilder.Build(bed.Dynamic, plans.Catalog);
+                foreach (var component in bom.Components.Where(component => BedCategories.Contains(component.Category)))
+                    yield return Times(component, pair.Value, component.Category == SelectiveBomBuilder.Safety ? BomParts.Safety : PartOf(pair.Key));
+            }
+        }
+
+        // How many of each bed the tower has, in the order of its fronts and levels.
+        private static Dictionary<PickTowerBedKey, int> BedCounts(PickTowerPlans plans)
         {
             var counts = new Dictionary<PickTowerBedKey, int>();
             for (var front = 1; front <= plans.Rack.Fronts.Count; front++)
                 for (var level = 0; level < plans.Rack.LevelCount; level++)
                     foreach (var key in plans.BedsAt(front, level))
                         counts[key] = counts.TryGetValue(key, out var known) ? known + 1 : 1;
-            foreach (var pair in counts)
-            {
-                var bed = plans.BedOf(pair.Key);
-                var bom = bed.PushBack != null ? PushBackBomBuilder.Build(bed.PushBack, plans.Catalog) : SystemBomBuilder.Build(bed.Dynamic, plans.Catalog);
-                foreach (var component in bom.Components.Where(component => BedCategories.Contains(component.Category))) yield return Times(component, pair.Value);
-            }
+            return counts;
         }
 
         private static double LengthOf(HeaderBlockInstance piece) => Math.Round(PickTowerPlans.Parameter(piece, SelectiveRackDefaults.LengthParam), 4);
@@ -120,7 +144,7 @@ namespace RackCad.Application.Systems.PickTower
         private static BomLine Piece(string category, string id, RackCatalog catalog, double length) =>
             new BomLine { Category = category, ProfileId = id, Description = catalog.DescribeId(id) ?? id, Length = length, Quantity = 1 };
 
-        private static BomComponent Times(BomComponent source, int count) => new BomComponent
+        private static BomComponent Times(BomComponent source, int count, string part = null) => new BomComponent
         {
             Category = source.Category,
             ProfileId = source.ProfileId,
@@ -128,22 +152,26 @@ namespace RackCad.Application.Systems.PickTower
             Length = source.Length,
             Quantity = source.Quantity * count,
             Pieces = source.Pieces,
+            Part = part ?? source.Part,
         };
 
-        // Equal components of different lines, fronts and levels are one line of the BOM; the order is the one they came in, by category.
-        private static IReadOnlyList<BomComponent> Merged(IEnumerable<BomComponent> components)
+        // Equal components of different lines, fronts and levels are one line of the BOM; the order is the one they came in, by category. With the
+        // ranks of the parts (Lote 14), the same piece in two parts is two lines, and the parts go in their order, each by category.
+        private static IReadOnlyList<BomComponent> Merged(IEnumerable<BomComponent> components, Func<string, (int, int)> ranks = null)
         {
             var merged = new List<BomComponent>();
             var known = new Dictionary<string, BomComponent>(StringComparer.Ordinal);
             foreach (var component in components)
             {
-                var signature = Signature(component);
+                var signature = (ranks == null ? string.Empty : component.Part + "#") + Signature(component);
                 if (known.TryGetValue(signature, out var same)) same.Quantity += component.Quantity;
                 else merged.Add(known[signature] = component);
             }
 
             var order = merged.Select(component => component.Category).Distinct().ToList();
-            return merged.OrderBy(component => order.IndexOf(component.Category)).ToList();
+            return ranks == null
+                ? merged.OrderBy(component => order.IndexOf(component.Category)).ToList()
+                : merged.OrderBy(component => ranks(component.Part)).ThenBy(component => order.IndexOf(component.Category)).ToList();
         }
 
         private static string Signature(BomComponent component) => string.Join("|",

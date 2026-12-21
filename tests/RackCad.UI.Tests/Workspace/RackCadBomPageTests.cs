@@ -30,7 +30,7 @@ namespace RackCad.UI.Tests
     /// rack of the drawing or of the draft of its editor, follows the side column, says what prevents the total, exports next to the drawing
     /// with no dialog, and RACKLISTA / RACKBOMTOTAL open it.
     /// </summary>
-    public class RackCadBomPageTests
+    public partial class RackCadBomPageTests
     {
         private static readonly SessionId Session = new(7);
         private static readonly DateTime At = new(2026, 11, 26, 10, 42, 0);

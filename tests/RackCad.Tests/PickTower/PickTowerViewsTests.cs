@@ -337,8 +337,8 @@ namespace RackCad.Tests
             Assert.Equal(new[] { 11 * 6 - 3, 11 * 2, 3 }, ended.Components.Where(component => component.Category == BomBuilder.Cabecera).Select(component => component.Quantity)
                 .OrderByDescending(quantity => quantity).ToArray());
 
-            // One line per different piece: nothing is listed twice.
-            Assert.Equal(bom.Components.Count, bom.Components.Select(component => (component.Category, component.ProfileId, component.Description, component.Length,
+            // One line per different piece of each part (Lote 14): nothing is listed twice in a part.
+            Assert.Equal(bom.Components.Count, bom.Components.Select(component => (component.Part, component.Category, component.ProfileId, component.Description, component.Length,
                 string.Join(";", component.Pieces.Select(piece => piece.Category + piece.ProfileId + piece.Length + "x" + piece.Quantity)))).Distinct().Count());
 
             Assert.Throws<ArgumentException>(() => PickTowerBom.Build(Example() with { Height = 0 }, PickTowerTestKit.Catalog));

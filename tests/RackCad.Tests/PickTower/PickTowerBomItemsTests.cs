@@ -106,6 +106,18 @@ namespace RackCad.Tests
             var counted = Build(Item("=Rack.Frentes * N"));
             Assert.Null(counted.Error);
             Assert.Equal(34 * 3, Components(counted.Bom, SelectiveBomBuilder.Separador) - Components(plain.Bom, SelectiveBomBuilder.Separador));
+
+            // Lote 14: an item of a piece the tower does not draw is one more line, of «Otras partidas»; one of a piece it draws, with its length,
+            // joins that line and stays in its part.
+            var added = Assert.Single(counted.Bom.Components, component => component.Calculated > 0);
+            Assert.Equal((BomParts.Others, 34 * 3), (counted.Bom.PartOf(added), added.Calculated));
+            Assert.Equal(plain.Bom.Parts.Append(BomParts.Others), counted.Bom.Parts);
+            var separator = plain.Bom.Components.First(component => component.Category == SystemBomBuilder.Separator);
+            var same = Item("=Rack.Frentes * N");
+            same.PieceId = separator.ProfileId;
+            same.Length = separator.Length;
+            var joined = Assert.Single(Build(same).Bom.Components, component => component.Calculated > 0);
+            Assert.Equal((BomParts.Structure, separator.Quantity + 34 * 3), (joined.Part, joined.Quantity));
         }
 
         // ------------------------------------------------------------------ what a write puts in the views

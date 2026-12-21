@@ -127,6 +127,7 @@ namespace RackCad.Application.BomItems
                 Quantity = same.Quantity + more.Quantity,
                 Calculated = same.Calculated + more.Calculated,
                 Pieces = same.Pieces,
+                Part = same.Part, // I-79 Lote 14: an item of a piece the tower draws stays in the part of that piece
             };
         }
     }

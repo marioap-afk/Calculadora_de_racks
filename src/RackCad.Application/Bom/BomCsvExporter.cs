@@ -6,7 +6,7 @@ namespace RackCad.Application.Bom
     /// <summary>Renders a <see cref="BillOfMaterials"/> as RFC-4180 CSV (InvariantCulture numbers). A component BOM
     /// exports two levels (a "Componente" row per component, then its "Pieza" rows with TOTAL quantities = per-unit ×
     /// component qty); a flat/piece BOM keeps the classic single-level columns. A BOM with calculated items (I-77) has
-    /// one more column at the end, «Calculadas»: how many of «Cantidad» come from them.</summary>
+    /// one more column at the end, «Calculadas»: how many of «Cantidad» come from them. A BOM with parts (I-79 Lote 14) has «Parte» at the very end.</summary>
     public static class BomCsvExporter
     {
         // RFC-4180 mandates CRLF; use it explicitly for header AND rows (AppendLine is OS-dependent).
@@ -19,14 +19,18 @@ namespace RackCad.Application.Bom
             if (bom != null && bom.IsComponentBased)
             {
                 var marks = bom.HasCalculated;
-                builder.Append("Nivel,Categoria,Perfil,Descripcion,Longitud_in,Cantidad").Append(marks ? ",Calculadas" : string.Empty).Append(NewLine);
+                var parts = bom.HasParts;
+                builder.Append("Nivel,Categoria,Perfil,Descripcion,Longitud_in,Cantidad").Append(marks ? ",Calculadas" : string.Empty).Append(parts ? ",Parte" : string.Empty)
+                    .Append(NewLine);
                 foreach (var component in bom.Components)
                 {
-                    AppendRow(builder, "Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity, marks ? component.Calculated : (int?)null);
+                    var part = parts ? bom.PartOf(component) : null;
+                    AppendRow(builder, "Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity, marks ? component.Calculated : (int?)null,
+                        part);
                     foreach (var piece in component.Pieces)
                     {
                         AppendRow(builder, "Pieza", piece.Category, piece.ProfileId, piece.Description, piece.Length, piece.Quantity * component.Quantity,
-                            marks ? piece.Quantity * component.Calculated : (int?)null);
+                            marks ? piece.Quantity * component.Calculated : (int?)null, part);
                     }
                 }
 
@@ -50,7 +54,8 @@ namespace RackCad.Application.Bom
             return builder.ToString();
         }
 
-        private static void AppendRow(StringBuilder builder, string level, string category, string profileId, string description, double length, int quantity, int? calculated)
+        private static void AppendRow(StringBuilder builder, string level, string category, string profileId, string description, double length, int quantity, int? calculated,
+            string part)
         {
             builder.Append(Escape(level)).Append(',')
                 .Append(Escape(category)).Append(',')
@@ -59,6 +64,7 @@ namespace RackCad.Application.Bom
                 .Append(length.ToString("0.##", CultureInfo.InvariantCulture)).Append(',')
                 .Append(quantity.ToString(CultureInfo.InvariantCulture))
                 .Append(calculated.HasValue ? "," + calculated.Value.ToString(CultureInfo.InvariantCulture) : string.Empty)
+                .Append(part != null ? "," + Escape(part) : string.Empty)
                 .Append(NewLine);
         }
 

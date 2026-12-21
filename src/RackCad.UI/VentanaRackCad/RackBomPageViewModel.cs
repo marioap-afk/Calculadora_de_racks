@@ -77,8 +77,10 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isExpanded;
 
         public RackBomComponentItem(string category, string description, string length, string quantity, IReadOnlyList<RackBomPieceItem> pieces, int position, bool expanded,
-            string calculated = null)
+            string calculated = null, string part = null, string partHead = null)
         {
+            Part = part ?? string.Empty;
+            PartHead = partHead ?? string.Empty;
             Calculated = calculated ?? string.Empty;
             Category = category;
             Description = description;
@@ -105,11 +107,20 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The position of the component in the BOM (1, 2…), for its unique name.</summary>
         public int Position { get; }
 
+        /// <summary>I-79 Lote 14: the part of the rack it belongs to; empty in a BOM without parts.</summary>
+        public string Part { get; }
+
+        /// <summary>The title of its part over the first component of each one, when every part is shown; empty otherwise.</summary>
+        public string PartHead { get; }
+
+        public bool HasPartHead => PartHead.Length > 0;
+
         public bool HasPieces => Pieces.Count > 0;
 
         public string NoPiecesText => HasPieces ? string.Empty : "Sin piezas en el BOM: la cama es un componente cerrado. En el Excel sale solo como «Componente».";
 
-        public string ToggleName => (IsExpanded ? "Plegar " : "Desplegar ") + "componente " + Position.ToString(CultureInfo.InvariantCulture) + ": " + Category + " " + Description;
+        public string ToggleName => (IsExpanded ? "Plegar " : "Desplegar ") + "componente " + Position.ToString(CultureInfo.InvariantCulture) + ": " + Category + " " + Description
+                                    + (Part.Length > 0 ? ", de «" + Part + "»" : string.Empty);
 
         public bool IsExpanded
         {
@@ -238,6 +249,13 @@ namespace RackCad.UI.VentanaRackCad
         private string _sortKey = SortKind;
         private int _sortDirection = 1;
         private string _category = AllCategories;
+        private string _part = AllParts;
+        private string _totalPart = AllParts;
+        private IReadOnlyList<RackBomOption> _partOptions = Array.Empty<RackBomOption>();
+        private IReadOnlyList<RackBomOption> _totalPartOptions = Array.Empty<RackBomOption>();
+        private string _partsOf = string.Empty;
+        private string _totalPartsOf = string.Empty;
+        private (ConsolidatedBom Whole, string Part, ConsolidatedBom Shown) _ofPart;
         private readonly HashSet<string> _expandedComponents = new(StringComparer.Ordinal);
         private readonly HashSet<string> _expandedTotal = new(StringComparer.Ordinal);
 
@@ -260,6 +278,7 @@ namespace RackCad.UI.VentanaRackCad
         internal const string SortCopies = "copies";
         internal const string SortPieces = "pieces";
         private const string AllCategories = "";
+        private const string AllParts = "";
 
         private sealed class DrawingState
         {
@@ -669,10 +688,11 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var rack = SelectedRack;
                 if (rack == null || _inspected == null) return string.Empty;
-                var pieces = _inspected.TotalPieces;
-                var first = _inspected.IsComponentBased
-                    ? N(_inspected.TotalComponents) + " componentes y " + N(pieces) + " piezas por copia"
-                    : N(pieces) + " piezas por copia";
+                var shown = ShownPart.Length == 0 ? _inspected : _inspected.OfPart(ShownPart);
+                var pieces = shown.TotalPieces;
+                var first = (ShownPart.Length == 0 ? string.Empty : "«" + ShownPart + "»: ") + (_inspected.IsComponentBased
+                    ? N(shown.TotalComponents) + " componentes y " + N(pieces) + " piezas por copia"
+                    : N(pieces) + " piezas por copia");
                 if (ShowsDraft) return first + " · del borrador: no entra en el total.";
                 var copies = Math.Max(1, rack.Copies);
                 return first + (copies > 1 ? " · × " + N(copies) + " copias = " + N((long)pieces * copies) + " piezas en el dibujo." : " · 1 copia en el dibujo.");
@@ -682,6 +702,27 @@ namespace RackCad.UI.VentanaRackCad
         public string FlatNote => IsFlat ? "Pieza suelta: su BOM son sus piezas. En el total entra como un componente «" + SelectedRack?.KindLabel + "» por copia." : string.Empty;
 
         public IReadOnlyList<RackBomComponentItem> Components => _components;
+
+        /// <summary>I-79 Lote 14: the BOM of the rack has parts (a picking tower): the inspector can show one part only.</summary>
+        public bool HasParts => _inspected?.HasParts == true;
+
+        public IReadOnlyList<RackBomOption> PartOptions => _partOptions;
+
+        /// <summary>The part the inspector shows; empty for all of them.</summary>
+        public string SelectedPart
+        {
+            get => ShownPart;
+            set
+            {
+                var next = value ?? AllParts;
+                if (string.Equals(ShownPart, next, StringComparison.Ordinal)) return;
+                _part = next;
+                RebuildInspector();
+            }
+        }
+
+        // The part chosen, when the BOM of the rack has it; all of them otherwise.
+        private string ShownPart => _part.Length > 0 && _inspected != null && _inspected.Parts.Contains(_part, StringComparer.Ordinal) ? _part : AllParts;
 
         public IReadOnlyList<RackBomPieceItem> FlatLines => _flatLines;
 
@@ -720,6 +761,38 @@ namespace RackCad.UI.VentanaRackCad
 
         public IReadOnlyList<RackBomOption> CategoryOptions => _categoryOptions;
 
+        /// <summary>I-79 Lote 14: some rack of the total has parts (a picking tower): the total can be the one of one part.</summary>
+        public bool HasTotalParts => Reading?.Total?.HasParts == true;
+
+        public IReadOnlyList<RackBomOption> TotalPartOptions => _totalPartOptions;
+
+        // The total the tab shows: the whole drawing, or the one of the part chosen, made once for each reading and part.
+        private ConsolidatedBom ShownTotal
+        {
+            get
+            {
+                var whole = Reading?.Total;
+                if (whole == null || _totalPart.Length == 0 || !whole.Parts.Contains(_totalPart, StringComparer.Ordinal)) return whole;
+                if (!ReferenceEquals(_ofPart.Whole, whole) || !string.Equals(_ofPart.Part, _totalPart, StringComparison.Ordinal))
+                    _ofPart = (whole, _totalPart, ConsolidatedBomBuilder.OfPart(whole, _totalPart));
+                return _ofPart.Shown;
+            }
+        }
+
+        /// <summary>The part whose total is shown; empty for the whole drawing.</summary>
+        public string SelectedTotalPart
+        {
+            get => _totalPart;
+            set
+            {
+                var next = value ?? AllParts;
+                if (string.Equals(_totalPart, next, StringComparison.Ordinal)) return;
+                _totalPart = next;
+                OnPropertyChanged(nameof(SelectedTotalPart));
+                RebuildTotal();
+            }
+        }
+
         public string SelectedCategory
         {
             get => _category;
@@ -739,7 +812,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
-                var all = Reading?.Total?.GrandTotal.Components.Count ?? 0;
+                var all = ShownTotal?.GrandTotal.Components.Count ?? 0;
                 if (all == 0) return string.Empty;
                 return _category.Length == 0 ? N(all) + " partidas" : N(_totalItems.Count) + " de " + N(all) + " partidas";
             }
@@ -749,13 +822,14 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
-                var total = Reading?.Total;
+                var total = ShownTotal;
                 if (total == null) return string.Empty;
-                return N(total.GrandTotal.TotalPieces) + " piezas en " + N(total.TotalCopies) + " copias de " + N(total.RackCount) + " racks";
+                return N(total.GrandTotal.TotalPieces) + " piezas" + (ReferenceEquals(total, Reading?.Total) ? string.Empty : " de «" + _totalPart + "»") + " en " + N(total.TotalCopies)
+                       + " copias de " + N(total.RackCount) + " racks";
             }
         }
 
-        public string TotalFooterQuantity => Reading?.Total == null ? string.Empty : N(Reading.Total.GrandTotal.TotalComponents);
+        public string TotalFooterQuantity => ShownTotal == null ? string.Empty : N(ShownTotal.GrandTotal.TotalComponents);
 
         public void ExpandAllTotal() => SetExpandedTotal(true);
 
@@ -1434,19 +1508,26 @@ namespace RackCad.UI.VentanaRackCad
 
             var components = new List<RackBomComponentItem>();
             var lines = new List<RackBomPieceItem>();
+            RebuildPartOptions();
             if (_inspected != null)
             {
                 if (_inspected.IsComponentBased)
                 {
+                    // I-79 Lote 14: the components of the part chosen, or every part under its title; a position is the one in the whole BOM.
+                    var shown = ShownPart;
+                    var titled = new HashSet<string>(StringComparer.Ordinal);
                     var position = 0;
                     foreach (var component in _inspected.Components)
                     {
                         position++;
+                        var part = _inspected.PartOf(component);
+                        if (shown.Length > 0 && !string.Equals(part, shown, StringComparison.Ordinal)) continue;
+                        var head = part != null && shown.Length == 0 && titled.Add(part) ? PartTitle(_inspected.OfPart(part), part) : null;
                         var key = ComponentKey(rack.RackId, position);
                         var pieces = component.Pieces.Select(p => new RackBomPieceItem(p.Category, p.Description, p.ProfileId, L(p.Length), N(p.Quantity),
                             N((long)p.Quantity * component.Quantity))).ToList();
                         var item = new RackBomComponentItem(component.Category, component.Description, component.Length > 0 ? L(component.Length) + " in" : string.Empty,
-                            "× " + N(component.Quantity), pieces, position, _expandedComponents.Contains(key), CalculatedText(component));
+                            "× " + N(component.Quantity), pieces, position, _expandedComponents.Contains(key), CalculatedText(component), part, head);
                         item.Toggled += OnComponentToggled;
                         components.Add(item);
                     }
@@ -1460,6 +1541,21 @@ namespace RackCad.UI.VentanaRackCad
             _components = components;
             _flatLines = lines;
             RaiseInspector();
+        }
+
+        // The title of a part over its first component: «Push Back de 4 de fondo · 6 componentes, 240 piezas por copia».
+        private static string PartTitle(BillOfMaterials part, string name) => name + " · " + N(part.TotalComponents) + " componentes, " + N(part.TotalPieces) + " piezas por copia";
+
+        // The options of «Parte» of the inspector: made again only when the parts change, never while its own list commits a choice (the
+        // trap of a ComboBox that replaces its own list).
+        private void RebuildPartOptions()
+        {
+            var key = PartsKey(_inspected?.Parts);
+            if (string.Equals(_partsOf, key, StringComparison.Ordinal)) return;
+            _partsOf = key;
+            _partOptions = _inspected?.HasParts != true ? Array.Empty<RackBomOption>()
+                : new[] { new RackBomOption(AllParts, "Todas las partes") }.Concat(_inspected.Parts.Select(part => new RackBomOption(part, part))).ToList();
+            OnPropertyChanged(nameof(PartOptions));
         }
 
         // I-77 (ADR-0063, P-6): what a formula counts is told apart from what the rack draws.
@@ -1486,7 +1582,9 @@ namespace RackCad.UI.VentanaRackCad
         private void RebuildTotal()
         {
             foreach (var old in _totalItems) old.Toggled -= OnTotalToggled;
-            var total = Reading?.Total;
+            RebuildTotalPartOptions();
+            // I-79 Lote 14: the total of the part chosen, made as the whole one is.
+            var total = ShownTotal;
             var items = new List<RackBomTotalItem>();
             var options = new List<RackBomOption>();
             if (total != null)
@@ -1527,7 +1625,31 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CategoryOptions));
             OnPropertyChanged(nameof(SelectedCategory));
             OnPropertyChanged(nameof(TotalShownText));
+            OnPropertyChanged(nameof(TotalFooterText));
+            OnPropertyChanged(nameof(TotalFooterQuantity));
         }
+
+        // The options of «Parte» of the total: made again only for another reading; a part the new one does not have goes back to the whole drawing.
+        private void RebuildTotalPartOptions()
+        {
+            var whole = Reading?.Total;
+            var parts = whole?.Parts ?? Array.Empty<string>();
+            var key = PartsKey(parts);
+            if (string.Equals(_totalPartsOf, key, StringComparison.Ordinal)) return;
+            _totalPartsOf = key;
+            _totalPartOptions = parts.Count == 0 ? Array.Empty<RackBomOption>()
+                : new[] { new RackBomOption(AllParts, "Todo el dibujo") }.Concat(parts.Select(part => new RackBomOption(part, part))).ToList();
+            if (_totalPart.Length > 0 && !parts.Contains(_totalPart, StringComparer.Ordinal))
+            {
+                _totalPart = AllParts;
+                OnPropertyChanged(nameof(SelectedTotalPart));
+            }
+
+            OnPropertyChanged(nameof(TotalPartOptions));
+            OnPropertyChanged(nameof(HasTotalParts));
+        }
+
+        private static string PartsKey(IReadOnlyList<string> parts) => parts == null || parts.Count == 0 ? string.Empty : "#" + string.Join(((char)0x01).ToString(), parts);
 
         private void OnTotalToggled(RackBomTotalItem item)
         {
@@ -1631,6 +1753,8 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(IsFlat));
             OnPropertyChanged(nameof(RackSummary));
             OnPropertyChanged(nameof(FlatNote));
+            OnPropertyChanged(nameof(HasParts));
+            OnPropertyChanged(nameof(SelectedPart));
             OnPropertyChanged(nameof(Components));
             OnPropertyChanged(nameof(FlatLines));
             OnPropertyChanged(nameof(CanExportRack));

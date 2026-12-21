@@ -583,10 +583,21 @@
                                             <Button x:Name="CollapseAllButton" Content="Plegar todo" Style="{StaticResource SmallButton}" Margin="0,0,6,4"
                                                     AutomationProperties.Name="Plegar todos los componentes del rack" Click="OnCollapseAllClick" />
                                         </WrapPanel>
+                                        <!-- I-79 Lote 14: a tower shows one part of its BOM, or all of them under their titles. -->
+                                        <StackPanel x:Name="PartPanel" Orientation="Horizontal" Margin="0,0,0,6"
+                                                    Visibility="{Binding HasParts, Converter={StaticResource FlagToVisibility}}">
+                                            <TextBlock Text="Parte" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                            <ComboBox x:Name="PartFilter" MinWidth="220" ItemsSource="{Binding PartOptions}" DisplayMemberPath="Label"
+                                                      SelectedValuePath="Key" SelectedValue="{Binding SelectedPart, Mode=TwoWay}"
+                                                      AutomationProperties.Name="Ver una parte del BOM del rack" />
+                                        </StackPanel>
                                         <ItemsControl x:Name="ComponentList" ItemsSource="{Binding Components}" AutomationProperties.Name="Componentes del rack">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Margin="0,1">
+                                                        <TextBlock Text="{Binding PartHead}" FontWeight="Bold" Margin="0,8,0,2" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource ShellTextPrimaryBrush}"
+                                                                   Visibility="{Binding HasPartHead, Converter={StaticResource FlagToVisibility}}" />
                                                         <ToggleButton IsChecked="{Binding IsExpanded, Mode=TwoWay}" HorizontalContentAlignment="Stretch" Padding="4,3"
                                                                       Background="Transparent" BorderThickness="0" AutomationProperties.Name="{Binding ToggleName}">
                                                             <Grid>
@@ -685,6 +696,13 @@
                     <TextBlock x:Name="NoTotalText" Text="{Binding NoTotalText}" Style="{StaticResource PageText}" />
                     <StackPanel Visibility="{Binding HasTotal, Converter={StaticResource FlagToVisibility}}">
                         <WrapPanel Margin="0,0,0,6">
+                            <!-- I-79 Lote 14: the total of one part of the towers (a rack of another system is its system). -->
+                            <StackPanel x:Name="TotalPartPanel" Orientation="Horizontal" Visibility="{Binding HasTotalParts, Converter={StaticResource FlagToVisibility}}">
+                                <TextBlock Text="Parte" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                <ComboBox x:Name="TotalPartFilter" MinWidth="220" Margin="0,0,10,0" ItemsSource="{Binding TotalPartOptions}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Key" SelectedValue="{Binding SelectedTotalPart, Mode=TwoWay}"
+                                          AutomationProperties.Name="Filtrar el total por parte" />
+                            </StackPanel>
                             <TextBlock Text="Componente" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                             <ComboBox x:Name="CategoryFilter" MinWidth="200" Margin="0,0,10,0" ItemsSource="{Binding CategoryOptions}" DisplayMemberPath="Label"
                                       SelectedValuePath="Key" SelectedValue="{Binding SelectedCategory, Mode=TwoWay}"

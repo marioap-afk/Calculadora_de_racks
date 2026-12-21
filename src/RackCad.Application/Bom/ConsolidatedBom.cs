@@ -42,6 +42,18 @@ namespace RackCad.Application.Bom
 
         public int RackCount => Racks.Count;
         public int TotalCopies => Racks.Sum(r => Math.Max(1, r.Copies));
+
+        /// <summary>I-79 Lote 14: some rack has parts (a picking tower): only then the page and the files of the drawing have «Parte».</summary>
+        public bool HasParts => Racks.Any(rack => rack?.Bom?.HasParts == true);
+
+        /// <summary>The parts of the drawing, in the order of its racks; empty when no rack has parts.</summary>
+        public IReadOnlyList<string> Parts => !HasParts ? (IReadOnlyList<string>)Array.Empty<string>()
+            : Racks.Where(rack => rack?.Bom != null).SelectMany(rack => rack.Bom.HasParts ? rack.Bom.Parts : new[] { ConsolidatedBomBuilder.KindOf(rack) })
+                .Distinct(StringComparer.Ordinal).ToList();
+
+        /// <summary>The part of a component of a rack: its own in a rack with parts, and the system of the rack in any other.</summary>
+        public static string PartOf(ConsolidatedRackBom rack, BomComponent component)
+            => rack?.Bom?.HasParts == true ? rack.Bom.PartOf(component) : ConsolidatedBomBuilder.KindOf(rack);
     }
 
     public static class ConsolidatedBomBuilder
@@ -93,6 +105,27 @@ namespace RackCad.Application.Bom
             return new ConsolidatedBom(list, new BillOfMaterials(order.Select(k => byKey[k]).ToList()));
         }
 
+        /// <summary>
+        /// I-79 Lote 14: the total of the drawing of ONE part (<see cref="ConsolidatedBom.Parts"/>): the components of that part of each rack
+        /// with parts, and every rack of another system whose system it is, ×copies, merged as the whole total is.
+        /// </summary>
+        public static ConsolidatedBom OfPart(ConsolidatedBom consolidated, string part)
+        {
+            var racks = new List<ConsolidatedRackBom>();
+            foreach (var rack in consolidated?.Racks ?? new List<ConsolidatedRackBom>())
+            {
+                if (rack?.Bom == null) continue;
+                var bom = rack.Bom.HasParts ? rack.Bom.OfPart(part) : string.Equals(KindOf(rack), part, StringComparison.Ordinal) ? rack.Bom : null;
+                if (bom == null || (bom.Components.Count == 0 && bom.Lines.Count == 0)) continue;
+                racks.Add(new ConsolidatedRackBom { Name = rack.Name, Kind = rack.Kind, Copies = rack.Copies, Bom = bom });
+            }
+
+            return Build(racks);
+        }
+
+        /// <summary>The words of the system of a rack, as its BOM names it in the total: «Rack» when it has none.</summary>
+        internal static string KindOf(ConsolidatedRackBom rack) => string.IsNullOrWhiteSpace(rack?.Kind) ? "Rack" : rack.Kind;
+
         /// <summary>A rack's components: its own for a component BOM; for a flat BOM (cama, standalone cabecera) the whole
         /// rack is ONE component (kind-labelled) whose pieces are its lines.</summary>
         private static IReadOnlyList<BomComponent> ComponentsOf(ConsolidatedRackBom rack)
@@ -106,7 +139,7 @@ namespace RackCad.Application.Bom
             {
                 new BomComponent
                 {
-                    Category = string.IsNullOrWhiteSpace(rack.Kind) ? "Rack" : rack.Kind,
+                    Category = KindOf(rack),
                     ProfileId = string.Empty,
                     Description = rack.Name,
                     Length = 0.0,

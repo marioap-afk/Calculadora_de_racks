@@ -35,6 +35,12 @@ namespace RackCad.Application.Bom
 
         /// <summary>The pieces of ONE unit of this component (per-unit recipe). Flattened ×Quantity for the piece total.</summary>
         public IReadOnlyList<BomLine> Pieces { get; set; } = new List<BomLine>();
+
+        /// <summary>
+        /// I-79 Lote 14: the part of the rack it belongs to («Estructura», «Push Back de 4 de fondo», «Paso de gato»…), so the BOM can be shown and
+        /// filtered by part (<see cref="BomParts"/>); null in a rack whose BOM has no parts, which is every one but the picking tower today.
+        /// </summary>
+        public string Part { get; set; }
     }
 
     /// <summary>
@@ -74,6 +80,23 @@ namespace RackCad.Application.Bom
 
         /// <summary>Total number of component units (across all component groups); 0 for a piece-only BOM.</summary>
         public int TotalComponents => Components.Sum(c => c.Quantity);
+
+        /// <summary>I-79 Lote 14: some component says its part (a picking tower): only then the BOM, its page and its files have «Parte».</summary>
+        public bool HasParts => Components.Any(component => !string.IsNullOrWhiteSpace(component?.Part));
+
+        /// <summary>The parts of the BOM, in the order of its components; empty when it has none.</summary>
+        public IReadOnlyList<string> Parts => HasParts ? Components.Select(PartOf).Distinct(StringComparer.Ordinal).ToList() : (IReadOnlyList<string>)Array.Empty<string>();
+
+        /// <summary>
+        /// The part of one of its components: its own, or <see cref="BomParts.Others"/> for one that says none in a BOM with parts (a calculated
+        /// item of a piece the rack does not draw); null in a BOM without parts.
+        /// </summary>
+        public string PartOf(BomComponent component)
+            => component == null || !HasParts ? null : string.IsNullOrWhiteSpace(component.Part) ? BomParts.Others : component.Part.Trim();
+
+        /// <summary>The BOM of one part: its components, with their pieces and their total; empty for a part it does not have.</summary>
+        public BillOfMaterials OfPart(string part)
+            => new BillOfMaterials(Components.Where(component => string.Equals(PartOf(component), part, StringComparison.Ordinal)).ToList());
 
         /// <summary>Sum each component's per-unit pieces ×Quantity into one flat piece total, grouped by (Category, ProfileId, Length).</summary>
         private static IReadOnlyList<BomLine> FlattenToPieceTotals(IReadOnlyList<BomComponent> components)

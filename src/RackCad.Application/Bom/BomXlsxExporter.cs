@@ -5,7 +5,7 @@ namespace RackCad.Application.Bom
     /// <summary>Renders a <see cref="BillOfMaterials"/> as a real <c>.xlsx</c> (one sheet). A component BOM exports two
     /// levels (a "Componente" row per component, then its "Pieza" rows with TOTAL quantities = per-unit × component qty);
     /// a flat/piece BOM keeps the classic single-level columns. Same data as <see cref="BomCsvExporter"/>, in Excel,
-    /// with the same «Calculadas» when there are calculated items (I-77).</summary>
+    /// with the same «Calculadas» when there are calculated items (I-77) and the same «Parte» when the BOM has parts (I-79 Lote 14).</summary>
     public static class BomXlsxExporter
     {
         public static byte[] ToXlsx(BillOfMaterials bom)
@@ -19,15 +19,17 @@ namespace RackCad.Application.Bom
             if (bom != null && bom.IsComponentBased)
             {
                 var marks = bom.HasCalculated;
-                rows.Add(Header(Marked(marks, "Nivel", "Categoria", "Perfil", "Descripcion", "Longitud (in)", "Cantidad")));
+                var parts = bom.HasParts;
+                rows.Add(Header(Parted(parts, Marked(marks, "Nivel", "Categoria", "Perfil", "Descripcion", "Longitud (in)", "Cantidad"))));
                 foreach (var component in bom.Components)
                 {
-                    rows.Add(Row("Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity,
-                        marks ? component.Calculated : (int?)null));
+                    var part = parts ? bom.PartOf(component) : null;
+                    rows.Add(WithPart(Row("Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity,
+                        marks ? component.Calculated : (int?)null), part));
                     foreach (var piece in component.Pieces)
                     {
-                        rows.Add(Row("Pieza", piece.Category, piece.ProfileId, piece.Description, piece.Length, piece.Quantity * component.Quantity,
-                            marks ? piece.Quantity * component.Calculated : (int?)null));
+                        rows.Add(WithPart(Row("Pieza", piece.Category, piece.ProfileId, piece.Description, piece.Length, piece.Quantity * component.Quantity,
+                            marks ? piece.Quantity * component.Calculated : (int?)null), part));
                     }
                 }
 
@@ -66,6 +68,22 @@ namespace RackCad.Application.Bom
             if (!marks) return titles;
             var all = new List<string>(titles) { "Calculadas" };
             return all.ToArray();
+        }
+
+        /// <summary>The titles, with «Parte» at the very end when the BOM has parts (I-79 Lote 14): without them, the file is the one of always.</summary>
+        internal static string[] Parted(bool parts, string[] titles)
+        {
+            if (!parts) return titles;
+            var all = new List<string>(titles) { "Parte" };
+            return all.ToArray();
+        }
+
+        /// <summary>A row with its part at the end when the table has the column (<paramref name="part"/> not null).</summary>
+        internal static IReadOnlyList<XlsxCell> WithPart(IReadOnlyList<XlsxCell> row, string part)
+        {
+            if (part == null) return row;
+            var cells = new List<XlsxCell>(row) { XlsxCell.Str(part) };
+            return cells;
         }
 
         /// <summary>A row of two levels, with how many of its quantity are calculated when the table says it.</summary>

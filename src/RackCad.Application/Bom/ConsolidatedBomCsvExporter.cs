@@ -7,7 +7,8 @@ namespace RackCad.Application.Bom
     /// followed by the drawing-wide grand total (piece level). InvariantCulture numbers, CRLF line endings.
     /// T4 bom (BM-04, a declared change of the format): the last column, «Cantidad_total», says what the Excel of the drawing says: in a
     /// row of a rack it is «Cantidad» (of ONE copy) × its copies, and in a row of «TOTAL DEL DIBUJO», already multiplied, it is «Cantidad».
-    /// With calculated items (I-77) there is one more column at the end, «Calculadas»: how many of «Cantidad» come from them.</summary>
+    /// With calculated items (I-77) there is one more column at the end, «Calculadas»: how many of «Cantidad» come from them. With a rack that has parts
+    /// (a picking tower, I-79 Lote 14) «Parte» goes at the very end: a rack of another system says its system, and «TOTAL DEL DIBUJO» says none.</summary>
     public static class ConsolidatedBomCsvExporter
     {
         private const string NewLine = "\r\n";
@@ -16,7 +17,9 @@ namespace RackCad.Application.Bom
         {
             var builder = new StringBuilder();
             var marks = consolidated?.HasCalculated == true;
-            builder.Append("Rack,Tipo,Copias,Nivel,Categoria,Perfil,Descripcion,Longitud_in,Cantidad,Cantidad_total").Append(marks ? ",Calculadas" : string.Empty).Append(NewLine);
+            var parts = consolidated?.HasParts == true;
+            builder.Append("Rack,Tipo,Copias,Nivel,Categoria,Perfil,Descripcion,Longitud_in,Cantidad,Cantidad_total").Append(marks ? ",Calculadas" : string.Empty)
+                .Append(parts ? ",Parte" : string.Empty).Append(NewLine);
 
             if (consolidated == null)
             {
@@ -35,19 +38,22 @@ namespace RackCad.Application.Bom
                 {
                     foreach (var component in rack.Bom.Components)
                     {
-                        Row(builder, rack.Name, rack.Kind, copies, "Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity, marks ? component.Calculated : (int?)null);
+                        var part = parts ? ConsolidatedBom.PartOf(rack, component) : null;
+                        Row(builder, rack.Name, rack.Kind, copies, "Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity, marks ? component.Calculated : (int?)null,
+                            part);
                         foreach (var piece in component.Pieces)
                         {
                             Row(builder, rack.Name, rack.Kind, copies, "Pieza", piece.Category, piece.ProfileId, piece.Description, piece.Length, piece.Quantity * component.Quantity,
-                                marks ? piece.Quantity * component.Calculated : (int?)null);
+                                marks ? piece.Quantity * component.Calculated : (int?)null, part);
                         }
                     }
                 }
                 else
                 {
+                    var part = parts ? ConsolidatedBom.PartOf(rack, null) : null;
                     foreach (var line in rack.Bom.Lines)
                     {
-                        Row(builder, rack.Name, rack.Kind, copies, "Pieza", line.Category, line.ProfileId, line.Description, line.Length, line.Quantity, marks ? line.Calculated : (int?)null);
+                        Row(builder, rack.Name, rack.Kind, copies, "Pieza", line.Category, line.ProfileId, line.Description, line.Length, line.Quantity, marks ? line.Calculated : (int?)null, part);
                     }
                 }
             }
@@ -55,18 +61,20 @@ namespace RackCad.Application.Bom
             // Grand total, by component (each component + its pieces ×component qty).
             foreach (var component in consolidated.GrandTotal.Components)
             {
-                Row(builder, "TOTAL DEL DIBUJO", string.Empty, 0, "Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity, marks ? component.Calculated : (int?)null);
+                Row(builder, "TOTAL DEL DIBUJO", string.Empty, 0, "Componente", component.Category, component.ProfileId, component.Description, component.Length, component.Quantity, marks ? component.Calculated : (int?)null,
+                    parts ? string.Empty : null);
                 foreach (var piece in component.Pieces)
                 {
                     Row(builder, "TOTAL DEL DIBUJO", string.Empty, 0, "Pieza", piece.Category, piece.ProfileId, piece.Description, piece.Length, piece.Quantity * component.Quantity,
-                                marks ? piece.Quantity * component.Calculated : (int?)null);
+                                marks ? piece.Quantity * component.Calculated : (int?)null, parts ? string.Empty : null);
                 }
             }
 
             return builder.ToString();
         }
 
-        private static void Row(StringBuilder builder, string rack, string kind, int copies, string level, string category, string profileId, string description, double length, int quantity, int? calculated)
+        private static void Row(StringBuilder builder, string rack, string kind, int copies, string level, string category, string profileId, string description, double length, int quantity, int? calculated,
+            string part)
         {
             builder.Append(Escape(rack)).Append(',')
                 .Append(Escape(kind)).Append(',')
@@ -79,6 +87,7 @@ namespace RackCad.Application.Bom
                 .Append(quantity.ToString(CultureInfo.InvariantCulture)).Append(',')
                 .Append(((long)quantity * (copies > 0 ? copies : 1)).ToString(CultureInfo.InvariantCulture))
                 .Append(calculated.HasValue ? "," + calculated.Value.ToString(CultureInfo.InvariantCulture) : string.Empty)
+                .Append(part != null ? "," + Escape(part) : string.Empty)
                 .Append(NewLine);
         }
 
