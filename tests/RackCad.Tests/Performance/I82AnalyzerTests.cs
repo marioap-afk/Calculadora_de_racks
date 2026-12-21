@@ -6,7 +6,7 @@ using RackCad.Application.Performance;
 using RackCad.Application.VentanaRackCad;
 using Xunit;
 
-namespace RackCad.Tests.Performance
+namespace RackCad.Tests
 {
     /// <summary>I-82: what «Analizar» counts, and which unused block definitions «Aligerar» may offer.</summary>
     public sealed class I82AnalyzerTests

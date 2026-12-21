@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace RackCad.Tests.Performance
+namespace RackCad.Tests
 {
     /// <summary>
     /// I-82: the static frontier of the two commands, which run only inside AutoCAD. What may be erased is proved by behaviour in

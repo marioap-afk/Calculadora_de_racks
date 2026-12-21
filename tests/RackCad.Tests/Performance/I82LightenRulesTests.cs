@@ -3,9 +3,9 @@ using System.Linq;
 using RackCad.Application.Performance;
 using RackCad.Application.VentanaRackCad;
 using Xunit;
-using static RackCad.Tests.Performance.I82AnalyzerTests;
+using static RackCad.Tests.I82AnalyzerTests;
 
-namespace RackCad.Tests.Performance
+namespace RackCad.Tests
 {
     /// <summary>I-82: «Aligerar» checks the choice again against the drawing as it is, all or nothing.</summary>
     public sealed class I82LightenRulesTests

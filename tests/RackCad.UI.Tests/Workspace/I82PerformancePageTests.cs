@@ -226,8 +226,9 @@ namespace RackCad.UI.Tests
 
                 Assert.Equal("Rendimiento del dibujo: analizar y aligerar", Name(view.PerformanceButton));
                 Assert.Equal(Visibility.Visible, view.PerformanceButton.Visibility);
-                Assert.True(view.PerformanceButton.ActualWidth >= view.PerformanceButton.DesiredSize.Width - 0.5,
-                    "«Rendimiento» se recorta: " + view.PerformanceButton.ActualWidth + " de " + view.PerformanceButton.DesiredSize.Width);
+                var performanceMargin = view.PerformanceButton.Margin.Left + view.PerformanceButton.Margin.Right; // DesiredSize counts the margin
+                Assert.True(view.PerformanceButton.ActualWidth + performanceMargin >= view.PerformanceButton.DesiredSize.Width - 0.5,
+                    "«Rendimiento» se recorta: " + view.PerformanceButton.ActualWidth + " + " + performanceMargin + " de " + view.PerformanceButton.DesiredSize.Width);
                 Assert.Equal(Visibility.Collapsed, view.RendimientoPageHost.Visibility);
 
                 Click(view.PerformanceButton);
