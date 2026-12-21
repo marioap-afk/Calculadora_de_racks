@@ -706,9 +706,11 @@ namespace RackCad.Tests
             var calls = EnvelopeSourceGuards.ComposeCallsOutsideComposer(EnvelopeSourceGuards.ProductionSources());
 
             // las nueve de antes, la composicion del nombre logico de I-55 G16, el PREPARE puro de I-64 F4-T4A1 y la fuente editada de la vista
-            // nueva de I-64 A-14 (B-1), y el sobre renombrado de I-81
-            Assert.Equal(13, calls.Count);
+            // nueva de I-64 A-14 (B-1), el sobre renombrado de I-81 y la envoltura de cada vista del mezzanine de I-78 Lote 5 (ADR-0077)
+            Assert.Equal(14, calls.Count);
             Assert.Single(calls, call => call.Path == "src/RackCad.Application/Renaming/RackRenameSnapshot.cs" && call.Member == "Renamed" && call.FirstArgument == "source");
+            Assert.Single(calls, call => call.Path == "src/RackCad.Application/Systems/Mezzanine/MezzanineDesign.cs"
+                                         && call.Member == "PayloadOf" && call.FirstArgument == "source");
             Assert.Single(calls, call => call.Path == "src/RackCad.Application/Views/Preparation/RackInsertedViewSource.cs"
                                          && call.Member == "Edited" && call.FirstArgument == "source");
             Assert.DoesNotContain(calls, call => call.FirstArgument == "null");

@@ -5,12 +5,13 @@ using System.Text;
 using System.Text.Json;
 using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Mezzanine;
 
 namespace RackCad.Application.Renaming
 {
     /// <summary>
-    /// The copy of the logical name that some designs keep inside (I-81 §2.7): the Selectivo in its root, the cabecera in its frame and the
-    /// Cantiléver in its line. Dinámico, Push Back and the cama keep none.
+    /// The copy of the logical name that some designs keep inside (I-81 §2.7): the Selectivo in its root, the cabecera in its frame, the
+    /// Cantiléver in its line and the mezzanine in its own part (I-78 Lote 5). Dinámico, Push Back and the cama keep none.
     ///
     /// <para>It changes the text of that name and nothing else: the rest of the JSON stays character by character, so data of a newer version nested
     /// in the design — which a typed read and write loses, because <c>JsonExtensionData</c> is not recursive — is still there afterwards.</para>
@@ -35,6 +36,7 @@ namespace RackCad.Application.Renaming
             if (Is(kind, RackEmbedDocument.KindSelective)) return new SelectivePalletDesignStore().Deserialize(designJson).Name;
             if (Is(kind, RackEmbedDocument.KindCabecera)) return LooseCabecera.Read(designJson)?.Header?.Name;
             if (Is(kind, RackEmbedDocument.KindCantilever)) return new RackProjectStore().Deserialize(designJson)?.CantileverLineDesign?.Name;
+            if (Is(kind, RackEmbedDocument.KindMezzanine)) return MezzanineDesign.Read(designJson).Mezzanine.Name;
             return null;
         }
 
@@ -76,6 +78,7 @@ namespace RackCad.Application.Renaming
             if (Is(kind, RackEmbedDocument.KindSelective)) return new[] { new[] { NameMember } };
             if (Is(kind, RackEmbedDocument.KindCantilever)) return new[] { new[] { "Cantilever", "Line", NameMember } };
             if (Is(kind, RackEmbedDocument.KindCabecera)) return CabeceraPaths;
+            if (Is(kind, RackEmbedDocument.KindMezzanine)) return new[] { new[] { "Mezzanine", NameMember } };
             return Is(kind, RackEmbedDocument.KindDynamic) || Is(kind, RackEmbedDocument.KindPushBack) || Is(kind, RackEmbedDocument.KindCama)
                 ? Array.Empty<string[]>()
                 : null;

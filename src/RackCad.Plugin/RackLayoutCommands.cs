@@ -67,6 +67,8 @@ namespace RackCad.Plugin
                     return;
                 }
 
+                if (SaysItIsAMezzanine(editor, embed)) return; // I-78 L05
+
                 // The warehouse layout is a top-down arrangement, so it works on the rack's PLANTA view (found by GUID —
                 // the user may have clicked any view of the rack).
                 var plantaBlocks = RackCommandSupport.FindRackBlocks(document, embed.Id).Where(IsPlantaViewBlock).ToList();
@@ -122,6 +124,16 @@ namespace RackCad.Plugin
             {
                 RackCommandSupport.Report(ex);
             }
+        }
+
+        private static bool IsMezzanine(RackEmbedDocument embed) => string.Equals(embed?.Kind, RackEmbedDocument.KindMezzanine, StringComparison.OrdinalIgnoreCase);
+
+        // I-78 L05: a mezzanine is already the arrangement of its racks: said, not «draw its planta first».
+        private static bool SaysItIsAMezzanine(Editor editor, RackEmbedDocument embed)
+        {
+            if (!IsMezzanine(embed)) return false;
+            editor.WriteMessage("\nRackCad: " + RackCad.Application.VentanaRackCad.MezzanineDoorRules.NoWarehouseText);
+            return true;
         }
 
         private static bool IsPlantaViewBlock((ObjectId BlockId, RackEmbedDocument Embed) block) => RackCommandSupport.IsPlantaView(block.Embed);

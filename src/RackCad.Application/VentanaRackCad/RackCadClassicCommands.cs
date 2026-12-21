@@ -26,6 +26,7 @@ namespace RackCad.Application.VentanaRackCad
         DesignLibrary,
         ClassicMenu,
         Help,
+        Mezzanine, // I-78 L05: «Nuevo › Mezzanine» opens its page; RACKMEZZANINE
     }
 
     /// <summary>How a request to run a classic flow ended. A refusal is a value, never a thrown exception.</summary>
@@ -133,6 +134,7 @@ namespace RackCad.Application.VentanaRackCad
                 case RackCadClassicAction.DesignLibrary: return LibraryCommand + " ";
                 case RackCadClassicAction.ClassicMenu: return ClassicMenuCommand + " ";
                 case RackCadClassicAction.Help: return "RACKAYUDA ";
+                case RackCadClassicAction.Mezzanine: return MezzanineDoorRules.OpenCommand + " "; // I-78 L05
                 default: throw new ArgumentOutOfRangeException(nameof(action), action, "The action has no classic command.");
             }
         }

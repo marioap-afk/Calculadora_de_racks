@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Shared;
 
 namespace RackCad.Application.Persistence
@@ -89,6 +90,7 @@ namespace RackCad.Application.Persistence
                 case RackEmbedDocument.KindCabecera: return "Cabecera";
                 case RackEmbedDocument.KindCama: return "Cama de rodamiento";
                 case RackEmbedDocument.KindCantilever: return "Cantilever";
+                case RackEmbedDocument.KindMezzanine: return "Mezzanine";
 
                 // Push Back has no case here and lists as its raw kind. That is an ADJACENT gap, not this
                 // initiative's: I-37D adds Cantilever only, and fixing a neighbouring system's label "on the way
@@ -105,8 +107,8 @@ namespace RackCad.Application.Persistence
         private static (string Label, int Count) DescribeViews(IReadOnlyList<RackEmbedDocument> documents)
         {
             var viewGroups = documents
-                .GroupBy(document => NormalizeView(document.View), StringComparer.OrdinalIgnoreCase)
-                .Select(views => (View: views.Key, Count: views.Select(document => (document.Section, Right: IsRightFrontal(document.View))).Distinct().Count()))
+                .GroupBy(document => MezzanineViewWords.KindOf(document.View, document.Section) ?? NormalizeView(document.View), StringComparer.OrdinalIgnoreCase)
+                .Select(views => (View: views.Key, Count: views.Select(document => (document.Section, Other: IsRightFrontal(document.View) || IsLowerFrontal(document))).Distinct().Count()))
                 .OrderBy(views => ViewOrder(views.View))
                 .ThenBy(views => views.View, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -123,6 +125,9 @@ namespace RackCad.Application.Persistence
 
         private static bool IsRightFrontal(string view) =>
             string.Equals(view?.Trim(), RackViewCodec.SelectiveRightFrontal, StringComparison.OrdinalIgnoreCase);
+
+        // I-78 L05: so is the frontal of the other face of a line of a mezzanine.
+        private static bool IsLowerFrontal(RackEmbedDocument document) => MezzanineViewWords.KeyOf(document.View, document.Section)?.Kind == MezzanineViewKind.FrontDown;
 
         private static int ViewOrder(string view)
         {

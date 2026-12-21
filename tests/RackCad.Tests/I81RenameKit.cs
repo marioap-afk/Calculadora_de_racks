@@ -27,6 +27,10 @@ namespace RackCad.Tests
         public const string Cama = RackEmbedDocument.KindCama;
         public const string Cantilever = RackEmbedDocument.KindCantilever;
 
+        /// <summary>I-78 Lote 5: in the envelope and with its name decided, but the command refuses it (its views are not in RackViewCodec), so it is not in <see cref="Kinds"/>.</summary>
+        public const string Mezzanine = RackEmbedDocument.KindMezzanine;
+
+        /// <summary>The systems the command renames.</summary>
         public static readonly string[] Kinds = { Selective, Dynamic, PushBack, Cabecera, Cama, Cantilever };
 
         public static RackCatalog Catalog => LinkedPropertyContractCases.Catalog;
@@ -41,6 +45,7 @@ namespace RackCad.Tests
                 Cabecera => "Cabecera",
                 Cama => "Cama",
                 Cantilever => "Cantilever",
+                Mezzanine => "Mezzanine",
                 _ => null,
             };
 
@@ -72,6 +77,8 @@ namespace RackCad.Tests
                     var cantilever = CantileverRoundTwoCharacterizationTests.Reference();
                     cantilever.Name = name;
                     return new RackProjectStore().Serialize(RackProject.ForCantilever(cantilever));
+                case Mezzanine:
+                    return new RackProjectStore().Serialize(RackProject.ForMezzanine(MezzanineTestKit.Example() with { Name = name }));
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "No hay un diseño de prueba de ese tipo.");
             }

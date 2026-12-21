@@ -153,6 +153,8 @@ namespace RackCad.Application.Systems.PushBack
                          "$.StructuralHeader",
                          // I-77-L02 (ADR-0063): the calculated items of the BOM. The pilot does not know them and leaves them as they are.
                          "$.BomItems",
+                         // I-78 Lote 5 (ADR-0077): the wrapper slot of a mezzanine; inactive in a Push Back project, and never present.
+                         "$.Mezzanine",
                      })
             {
                 rows.Add(new PushBackOwnershipRow(

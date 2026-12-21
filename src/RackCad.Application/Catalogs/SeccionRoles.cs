@@ -8,7 +8,10 @@ namespace RackCad.Application.Catalogs
         Post,
         Truss,
         Beam,
-        Spacer
+        Spacer,
+
+        /// <summary>I-78: an entrepaño of a mezzanine floor, which rests on the step of two largueros that face each other.</summary>
+        FloorPanel
     }
 
     /// <summary>
@@ -37,6 +40,9 @@ namespace RackCad.Application.Catalogs
                     return SeccionRole.Beam;
                 case "SEPARADOR":
                     return SeccionRole.Spacer;
+                case "ENTREPANO":
+                case "ENTREPAÑO":
+                    return SeccionRole.FloorPanel;
                 default:
                     return SeccionRole.Unknown;
             }

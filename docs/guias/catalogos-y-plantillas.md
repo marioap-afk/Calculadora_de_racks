@@ -15,7 +15,7 @@ Fuente versionada (lo que se edita en el repositorio):
 
 ```
 assets/catalogs/
-  secciones.csv                 TODOS los perfiles estructurales en una hoja (columna rol: POSTE | CELOSIA | LARGUERO)
+  secciones.csv                 TODOS los perfiles estructurales en una hoja (columna rol: POSTE | CELOSIA | LARGUERO | SEPARADOR | ENTREPANO)
   mensulas.csv                  Ménsulas (conector de extremo del larguero)   (Excel/CSV)
   base-plates.csv               Placas base (con peralte estandar)            (Excel/CSV)
   lattice-plates.csv            Placas de celosia de la cabecera estructural  (Excel/CSV)
@@ -448,6 +448,17 @@ Campos comunes **mas**:
 Perfil del separador que une cabeceras a lo largo del tramo (SISTEMA DINÁMICO) o fondos adyacentes (SELECTIVO doble profundidad). Vive en `secciones.csv` con rol `SEPARADOR` y el provider lo carga en `RackCatalog.SpacerProfiles`; el dibujo sale de `blocks.csv` + `connection-layout.csv` y su `id` es la constante `SeparatorCatalogId`. El BOM del selectivo usa su `displayName` desde ahí. (El antiguo `spacers-profiles.csv`, huérfano, se eliminó.)
 
 Campos comunes **mas**: `family`, `width`, `depth`, `thickness`, `units`, `gauge`, `weightPerMeter`.
+
+### Entrepanos del piso (`secciones.csv`, rol `ENTREPANO`)
+
+El entrepano en el que se apoya el piso de un mezzanine (I-78). Vive en `secciones.csv` con rol `ENTREPANO` (tambien vale `ENTREPAÑO`) y el provider lo carga en
+`RackCatalog.FloorPanelProfiles`; ninguna otra lista lo ve, y `ESTRUCTURAL` en esa fila es un error. `width` es su ancho a lo largo de la celda, fijo; `thickness`, el de
+su lamina: la cubierta va encima. Sus bloques `_LATERAL` y `_PLANTA` tienen el parametro `LONGITUD`; `_FRONTAL`, no. Su punto `ORIGEN_ENTREPANO` (rol `Entrepano`) es su
+origen en las tres vistas.
+
+Cuelga de los largueros de piso: su origen va en la X del punto `APOYO_ESCALON` o `APOYO_ANGULO` del larguero (rol `Larguero`) que mira hacia ese lado, y en la Y de su
+`INICIO_PERFIL`; `LONGITUD` es la distancia de un apoyo al que tiene enfrente. Hacia que lado mira un apoyo lo dice la vista `LATERAL`: si su X es mayor que la de
+`INICIO_PERFIL`, hacia el escalon. Un larguero sin apoyos (el tubo, el de canal, el tope) no lleva entrepanos. Cada vista usa sus propios puntos.
 
 ### Puntos de conexion (`connection-points.csv`) — definicion
 

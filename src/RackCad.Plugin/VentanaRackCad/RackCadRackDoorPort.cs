@@ -180,6 +180,7 @@ namespace RackCad.Plugin.VentanaRackCad
             AbandonUpdateAll(requestId); // T6 at: «Actualizar todo» (RackCadRackDoorPort.UpdateAll.cs)
             AbandonTemplates(requestId); // I-76: the page «Plantillas» (RackCadRackDoorPort.Templates.cs)
             AbandonStructuralSection(requestId); // T7 per: the page «Perfil estructural» (RackCadRackDoorPort.StructuralSection.cs)
+            AbandonMezzanine(requestId); // I-78 L05: the page «Mezzanine» (RackCadRackDoorPort.Mezzanine.cs)
         }
 
         /// <summary>The read of a Selectivo that waits, taken once by its command; null when there is none.</summary>

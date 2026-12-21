@@ -380,6 +380,11 @@ sección «Variables y fórmulas». Modifica la pantalla de ADR-0066; lo guardad
 amplió el 2026-12-18 con sus dos órdenes: «Ninguno» en las listas que ya existían, y una frontal por cada lado del fondo. No reemplaza a ninguno. Registro
 en [`docs/automation/decisions/I-78.md`](../automation/decisions/I-78.md).
 
+**ADR-0077 nació `aceptado` el 2026-12-18** con el Lote 5 de I-78, por la misma delegación, sobre el boceto que el Owner aprobó («Está excelente ahora,
+solo la zona de HSS/IPR no la desarrolles»): un mezzanine modulado es un solo rack guardado, y cada una de sus líneas se arma como un Selectivo. No
+reemplaza a ninguno. Los números 0072 a 0076 son de ramas sin integrar de I-78 (rechazadas) y de I-79. Registro en
+[`docs/automation/decisions/I-78.md`](../automation/decisions/I-78.md) §8.
+
 **ADR-0078 nació `aceptado` el 2026-12-18** con el Lote 25 de I-74, por la misma delegación, a pedido del Owner («que en la plantilla de el peralte
 según el rack o según la plantilla, como en el alto, y si está según el rack, que el rack pueda usar variables»): la plantilla de cabecera elige el
 peralte de sus postes, y toda plantilla guardada queda en «El de cada rack». Modifica ADR-0061 (el peralte ya no es siempre de cada lugar) y la lista

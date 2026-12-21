@@ -2650,7 +2650,9 @@ hace sin orden del Owner.
   la etiqueta (`RackRenameLabels`); la copia podría usar la misma regla.
 - **`RACKLISTA` no traduce Push Back.** `RackListBuilder.KindLabel` enseña el tipo interno, `pushback`.
 - **Después de un `U`, la lista de la ventana RackCad conserva el nombre deshecho** hasta pulsar «Volver a leer la lista».
-- **Mezzanine (I-78) y torre de picking (I-79)** salen bloqueados en `RACKRENOMBRAR` hasta que cada uno decida dónde guarda su nombre.
+- **Mezzanine (I-78) y torre de picking (I-79)** salen bloqueados en `RACKRENOMBRAR` hasta que cada uno decida dónde guarda su nombre. El mezzanine
+  ya lo decidió (`Mezzanine.Name`, I-78 Lote 5), pero la orden lo rechaza y dice dónde cambiarlo: sus vistas no están en `RackViewCodec` y sus bloques
+  se nombran con `MezzanineBlockNames`.
 - **FOUNDATIONS «Expressions»** dice que `Length` es el único tipo de variable; hoy hay también números y sí/no (ADR-0060, ADR-0080).
 
 ## I-78 — después del cierre (2026-12-18)
@@ -2662,6 +2664,42 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
 - **Detalles de la frontal derecha** ([decisiones](automation/decisions/I-78.md) §7): el tope de una sola cara sale en las dos frontales; con postes
   distintos adelante y atrás, la derecha usa el troquel (estructural) o el perfil (formado) general.
 - **La matriz no se separa por lado:** el Owner lo decidió («Con las frontales basta»). No volver a proponerlo.
+
+## I-78 Lote 5 — lo que el mezzanine modulado deja para después (2026-12-18)
+
+- **Zonas con columnas HSS o vigas IPR.** El Owner las dejó fuera al aprobar el boceto («solo la zona de HSS/IPR no la desarrolles»). No se hacen sin su orden.
+- **Variables en los campos del mezzanine** (ADR-0068, «nada debe quedar sin variable»): alturas, separaciones, anchos y listas. Es el lote que sigue.
+- **Otros tipos de barandal.** El Owner dijo que el de separadores «no siempre es ese […] pero es una de las opciones que usamos, podemos empezar con ese». Los demás
+  entran como otro valor de «Tipo de barandal».
+- **Postes que suben sin llevar nada:** en la orilla de un hueco, con una cabecera mucho más alta que el último piso, su celosía ya cierra y los postes suben de todos modos.
+  Hace falta que la regla del poste sepa hasta dónde llega la celosía. Es raro: nadie ha pedido una cabecera así.
+- **Qué cortes son iguales:** con cabeceras muy altas, o dos cabeceras iguales con otro nombre, se marca un corte de más. Y dos cortes con las mismas piezas cuentan como iguales
+  aunque las cotas de altura vayan en otro lugar (una celda con piso en la orilla y sin línea junto a él): «solo los distintos» dibuja uno de los dos.
+- **Postes de distinta altura en el último piso:** los largueros que dan estabilidad van a la misma altura en todas las líneas, hasta donde termina el poste más corto que los lleva.
+- **El claro entre dos fondos, en el extremo del rack.** Son 12 in con piso entre dos cabeceras. Hoy no lleva barandal; falta que el Owner diga si se cierra.
+- ~~**Los polines del piso** (los «entrepaños»).~~ Hechos el 2026-12-20 con el bloque y las tablas del Owner (decisión 26).
+- **El espesor de cada cubierta.** Todas se dibujan de 1.5 in; una losacero es más gruesa.
+- **Guardar un mezzanine en la biblioteca de diseños** y usarlo como punto de partida de otro. Hoy se copia con RACKDUPLICAR.
+- **Renombrar mezzanines con `RACKRENOMBRAR`.** Ya sabe dónde guarda su nombre; falta que la orden lea sus vistas (sus palabras propias), sus bloques y su
+  rótulo. Hoy lo rechaza con el motivo y el nombre se cambia en su página, con «Actualizar».
+- **Postes que el catálogo no tiene:** el omega calibre 12 y el poste CPS de troquel redondo, que además necesita sus largueros de piso (invertido y con ángulo).
+- **Bloques que faltan:** cubierta, escalera, puerta de tarima, red y viga de pasillo. Se dibujan con líneas en capas `RACKCAD_MEZZANINE_*`
+  y ya se cuentan; con el bloque solo cambia el dibujo.
+- **Cubierta sobre un larguero de piso de tubo:** si una cara lleva tubo puesto a mano, la cubierta se dibuja con el peralte del escalón (4.94" sobre el
+  troquel) y no con el del tubo (3.19"). Solo cambia el dibujo del corte; el BOM cuenta igual.
+- **El punto de inserción con un UCS girado, en otras dos órdenes:** la del perfil estructural (`StructuralSectionCommandFlow.cs`) y la del Cantiléver
+  (`RackCantileverCommands.cs`) piden el punto en el UCS y lo usan como del mundo. El mezzanine ya lo convierte. Es una línea en cada una.
+- **Un bloque de la biblioteca no se estira:** `LARGUERO_ESCALON_INVERTIDO_CAL14_3_REMACHES_PLANTA`. Con cualquier `LONGITUD`, sus líneas miden 12" y quedan
+  junto al poste derecho, también en la planta del Selectivo. Los otros largueros (frontal y planta) sí se estiran: se midieron uno por uno con 60" y 92.5".
+  Se corrige en el DWG de la biblioteca, que mantiene el Owner.
+
+## I-78 Lote 5 — después del cierre (2026-12-20)
+
+- **«Aún le falta mucho»** (el Owner, al aprobar): es una versión preliminar. Lo que pida va en un lote nuevo desde `main`.
+- **La cubierta donde no hay entrepaños.** Tiene una sola altura en todo el piso: sobre una viga IPR, sobre los separadores y en el piso de al lado queda
+  0.0747 in (2 mm) sobre lo que la carga. Si el Owner prefiere bajarla ahí, es un cambio aparte (decisión 26).
+- **El `LEEME.txt` de la carpeta de los entrepaños** todavía menciona `FIN_ENTREPANO`, que el programa no usa. Es del Owner, fuera del repositorio.
+- **El bloque del larguero invertido en planta** ya se estira: el Owner lo corrigió en la biblioteca el 2026-12-19.
 
 ## I-78 — hacia un módulo de mezzanine (2026-12-18, propuesta sin código)
 

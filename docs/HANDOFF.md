@@ -12,6 +12,18 @@ RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar ra
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
 
+**I-78, Lote 5 — mezzanine modulado — INTEGRADO** el **2026-12-20**, por orden del Owner («Listo, funciona bien la versión preliminar, aún le falta mucho pero está usable, integra en main»).
+Un mezzanine se arma con racks ([ADR-0077](adr/0077-el-mezzanine-es-racks.md)): cada línea es un Selectivo, con sus cabeceras y sus largueros.
+- página «Nuevo › Mezzanine» de la ventana RackCad: celdas, líneas de racks y de puros postes, tipos de frente con sus niveles, pisos, pasillos con piso y racks
+  de 1 a 10 fondos;
+- barandal por nivel con celosía, postes solos reforzados, y qué hay al final de cada pasillo y en cada frente (barandal, entrada, puerta, elevador, pared…);
+- el piso se apoya en los entrepaños del bloque del Owner, colgados de los apoyos de los largueros, y lleva su cubierta (MDF, Resindek, losacero…); los metros
+  cuadrados por piso;
+- vistas (plantas, cortes, laterales y frontales por cara), guardado en el dibujo, «Actualizar» y BOM.
+
+Sin las zonas HSS/IPR, que el Owner dejó fuera. Lo pendiente está en [ideas-futuras](ideas-futuras.md), en las secciones del Lote 5.
+[Contrato](initiatives/I-78-L05-mezzanine-modulado.md), [decisiones](automation/decisions/I-78.md) y [evidencia](automation/evidence/I-78-L05-evidence.md).
+
 **I-81 — `RACKRENOMBRAR`, renombrado secuencial de racks — INTEGRADA** el **2026-12-20**, por orden del Owner («Funciona bien […] intenta integrar en main»).
 Es el ID80 del Excel:
 - se eligen decenas o cientos de racks de los seis sistemas, por cualquiera de sus vistas, y una tabla enseña el nombre de hoy y el nuevo antes de escribir;
@@ -1772,6 +1784,10 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-78, Lote 5 (2026-12-20) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Listo, funciona bien la versión preliminar, aún le falta mucho pero está usable, integra en main». La hizo con el DLL que se le
+entregó, el del Candidato `c02652bc3` (SHA-256 `C5CCFEFE…80CAEFA7`), sin detalle de los 19 casos de la [guía](automation/decisions/I-78.md) §8.1. Lo aprobó
+como versión preliminar: lo que pida después va en otro lote ([decisiones](automation/decisions/I-78.md) §8.3).
+
 **I-81 (2026-12-20) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Funciona bien», sobre la [guía](automation/evidence/I-81-ov-guide.md) de diez casos y
 sin detalle caso por caso. La hizo con el DLL de `68c665dd3`. El Candidato integrado une ese código con el `main` del día, que trae I-80 y el cálculo de Push
 Back; el Owner dejó al autor decidir qué repetir, y la validación no se repitió ([decisiones](automation/decisions/I-81.md) §24).
@@ -2435,10 +2451,13 @@ picking): hasta entonces `RACKRENOMBRAR` lo enseña bloqueado.
 Lo que dejó fuera está en [ideas-futuras](ideas-futuras.md), «I-80 — después del cierre». La ventana independiente y los perfiles por monitor (ID79) siguen
 diferidos por el Owner.
 
-### I-78: sigue el mezzanine modulado
+### I-78: el mezzanine modulado está en `main` (2026-12-20); la iniciativa sigue abierta
 
-El larguero de un solo lado está en `main`. Lo siguiente, por orden del Owner, es el mezzanine **modulado**: filas hechas con cabeceras y largueros de
-rack, con HSS o IPR solo en ciertas zonas. Va en un lote propio desde `main`. Los Lotes 2, 3 y 4 de I-78 (ramas `feature/i78-l02-mezzanine`,
+El larguero de un solo lado (Lote 1) y el mezzanine modulado (Lote 5) están en `main`. El Owner aprobó el mezzanine como versión preliminar («aún le falta
+mucho»): lo que pida después va en un lote nuevo desde `main`. Lo que ya se sabe que falta está en [ideas-futuras](ideas-futuras.md), en las secciones del Lote 5;
+el lote previsto es el de variables de sus campos (ADR-0068). **Para I-79:** su rama agrega otro sistema en las mismas listas de órdenes, sobres y ayuda (la torre
+es la clase 7 y el mezzanine la 8): al traer `main` se juntan las dos listas, y `RACKRENOMBRAR` pide que la torre diga dónde guarda su nombre. Puede usar los mismos
+largueros de piso y entrepaños (rol `ENTREPANO`, `MezzaninePanels`). Los Lotes 2, 3 y 4 de I-78 (ramas `feature/i78-l02-mezzanine`,
 `feature/i78-l03-mezzanine-guardado` y `feature/i78-l04-mezzanine-sistema`) **no se integran**: el Owner los rechazó el 2026-12-18, porque no eran eso.
 
 ### Sin trabajo activo de I-74 (Lotes 02 a 26) ni de I-77

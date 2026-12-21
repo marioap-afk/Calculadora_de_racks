@@ -80,6 +80,9 @@ namespace RackCad.Application.Systems.Shared
                 case HeaderBlockRole.LatticePlate:
                     // ADR-0053: the celosía of a structural cabecera cannot be drawn without its lattice plates.
                     return RackHeaderBlockRequirementRoleResult.Classified(RequirementRole.Required);
+                case HeaderBlockRole.FloorPanel:
+                    // I-78: the floor of a mezzanine rests on its entrepaños.
+                    return RackHeaderBlockRequirementRoleResult.Classified(RequirementRole.Required);
                 default:
                     return RackHeaderBlockRequirementRoleResult.Unknown();
             }

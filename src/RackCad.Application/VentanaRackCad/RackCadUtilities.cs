@@ -41,7 +41,7 @@ namespace RackCad.Application.VentanaRackCad
         public static IReadOnlyList<string> Runnable { get; } = new[]
         {
             "RACKMENU", "RACKSELECTIVO", "RACKCABECERA", "QUICKCABECERA", "RACKSISTEMADINAMICO", "QUICKCAMA", "RACKCANTILEVER",
-            "RACKPUSHBACK", "RACKSECCION",
+            "RACKPUSHBACK", "RACKSECCION", "RACKMEZZANINE",
             "RACKEDITAR", "RACKDUPLICAR", "RACKRENOMBRAR", "RACKPROPIEDADES", "RACKPROYECTAR", "RACKVARIABLES",
             "RACKLAYOUT", "RACKRELLENAR",
             "RACKLISTA", "RACKBOMTOTAL",

@@ -35,6 +35,8 @@ namespace RackCad.UI.VentanaRackCad
         PerfilEstructural, // T7 per: «Nuevo › Perfil estructural», the inspector of RACKSECCION; under «Nuevo», not a section of the column
 
         Plantillas, // I-76: «Plantillas de dibujo»; a section of the column only with the door of the page
+
+        Mezzanine, // I-78 L05: «Nuevo › Mezzanine», a modular mezzanine; under «Nuevo», not a section of the column
     }
 
     /// <summary>One section of the side column as the window shows it: a plain value.</summary>
@@ -121,7 +123,7 @@ namespace RackCad.UI.VentanaRackCad
         private sealed record DoorRequest(long Id, bool IsWrite, SessionId Session, string RackId, string SentJson, string SentName, bool Started = false,
             bool IsSelective = false, bool IsCabecera = false, bool IsVariables = false, bool IsBom = false,
             bool IsWarehouse = false, bool IsCama = false, bool IsCantilever = false, bool IsPushBack = false, bool IsReread = false,
-            bool IsSection = false, bool IsTemplates = false); // I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
+            bool IsSection = false, bool IsTemplates = false, bool IsMezzanine = false); // I-78 L05: IsMezzanine, the page «Mezzanine». I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
 
         private sealed class DraftKeyComparer : IEqualityComparer<(SessionId Session, string RackId)>
         {
@@ -206,12 +208,14 @@ namespace RackCad.UI.VentanaRackCad
                 new RackCadNewSystemCard(RackCadClassicAction.NewFlowBed, "Cama", "Camas de rodamiento: riel, rodillos y frenos."),
                 new RackCadNewSystemCard(RackCadClassicAction.NewLarguero, "Larguero", "Larguero (perfil y ménsulas); vista y BOM."),
                 new RackCadNewSystemCard(RackCadClassicAction.StructuralSection, "Perfil estructural", "Perfiles W, HSS, C, L y S del catálogo AISC, en esta ventana."), // T7 per: opens the page
+                new RackCadNewSystemCard(RackCadClassicAction.Mezzanine, "Mezzanine", "Racks y postes con pasillos y pisos: matriz, niveles, cabeceras y BOM, en esta ventana."), // I-78 L05: opens the page
             };
             WireBom(); // T4 bom
             WireWarehouse(); // T5 al: the page «Almacén» (RackCadWindowViewModel.Warehouse.cs)
             WireShortcuts(); // T6 rl: RACKVARIABLES and RACKPROPIEDADES open their page (RackCadWindowViewModel.Shortcuts.cs)
             WireRename(); // I-81: RACKRENOMBRAR (RackCadWindowViewModel.Rename.cs)
             WireStructuralSection(); // T7 per: «Nuevo › Perfil estructural» (RackCadWindowViewModel.StructuralSection.cs)
+            WireMezzanine(); // I-78 L05: «Nuevo › Mezzanine» (RackCadWindowViewModel.Mezzanine.cs)
             RebuildSections();
             Present();
         }
@@ -380,6 +384,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (_inFlight == null) return string.Empty;
                 if (_inFlight.IsSection) return StructuralSectionWaitingText; // T7 per: the page «Perfil estructural»
+                if (_inFlight.IsMezzanine) return MezzanineWaitingText; // I-78 L05: the page «Mezzanine»
                 if (IsUpdateAllRequest(_inFlight)) return UpdateAllWaitingText; // T6 at
                 if (_inFlight.Started) return _inFlight.IsVariables ? VariablesWriteTakenText : _inFlight.IsTemplates ? TemplatesWriteTakenText : _inFlight.IsBom ? BomTakenText : _inFlight.IsWarehouse ? WarehouseTakenText : WriteTakenText; // T4 va, bom; T5 al
                 var what = _inFlight.IsVariables ? (_inFlight.IsWrite ? "Esperando a que AutoCAD escriba las variables." : "Esperando a que AutoCAD lea las variables.")
@@ -697,6 +702,12 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            if (request.Started && request.IsMezzanine) // I-78 L05: AutoCAD asks the point of the page «Mezzanine», or writes the mezzanine
+            {
+                Say(Mezzanine.WaitingText, failed: true);
+                return;
+            }
+
             if (request.Started)
             {
                 Say(request.IsBom ? BomTakenText : request.IsWarehouse ? WarehouseTakenText : WriteTakenText, failed: true); // T4 bom; T5 al
@@ -723,6 +734,7 @@ namespace RackCad.UI.VentanaRackCad
             else if (request.IsTemplates) StopWaitingTemplates(request); // I-76
             else if (request.IsPushBack) StopPushBackWrite(request, StoppedWrite); // T5 pb
             else if (request.IsSection) StructuralSectionStopped(StructuralSectionDoorRules.StoppedText); // T7 per: the page «Perfil estructural» says it
+            else if (request.IsMezzanine) MezzanineStopped(drawingClosed: false); // I-78 L05: the page «Mezzanine» says it
             else if (request.IsWrite && !request.IsSelective && _dynamicDrafts.TryGetValue((request.Session, request.RackId), out var entry))
             {
                 entry.Editor.EndWriting();
@@ -999,6 +1011,7 @@ namespace RackCad.UI.VentanaRackCad
                 .Concat(UnwrittenCamaNames(session)) // T5 cm
                 .Concat(UnwrittenCantileverNames(session)) // T5 ct
                 .Concat(UnwrittenPushBackNames(session)) // T5 pb
+                .Concat(UnwrittenMezzanineNames(session)) // I-78 L05
                 .Concat(_selectiveDrafts
                     .Where(p => p.Key.Session == session && (p.Value.Editor.IsDirty || p.Value.Editor.IsWriting))
                     .Select(p => SelectiveNameOf(p.Value)))
@@ -1043,12 +1056,14 @@ namespace RackCad.UI.VentanaRackCad
                 if (orphan.IsBom) BomStopped(); // T4 bom
                 else if (orphan.IsWarehouse) WarehouseStopped(orphan); // T5 al
                 else if (orphan.IsSection) StructuralSectionStopped(StructuralSectionDoorRules.DrawingClosedText); // T7 per
+                else if (orphan.IsMezzanine) MezzanineStopped(drawingClosed: true); // I-78 L05
                 else if (!orphan.IsWrite) Say("Se cerró el dibujo del rack que se estaba leyendo: no se abrió nada.", failed: true);
             }
 
             ForgetDimensionStylesOfDeadSessions(session => IsAlive(port, session));
             PruneCabeceraDrafts(port); // T4 cb
             PruneCamaDrafts(port); // T5 cm
+            PruneMezzanineOpened(session => IsAlive(port, session)); // I-78 L05: the mezzanine opened in the page
             PruneCantileverDrafts(port); // T5 ct
             PrunePushBackDrafts(port); // T5 pb
             PruneVariables(port); // T4 va
@@ -1151,7 +1166,8 @@ namespace RackCad.UI.VentanaRackCad
                 dirty = selective.Editor.IsDirty;
             }
             else if (CantileverDraftState(session, rackId, out writing, out dirty)) { } // T5 ct: a Cantilever line
-            else if (!CabeceraDraftState(session, rackId, out writing, out dirty) && !CamaDraftState(session, rackId, out writing, out dirty) && !PushBackDraftState(session, rackId, out writing, out dirty)) // T4 cb; T5 cm, pb
+            else if (!CabeceraDraftState(session, rackId, out writing, out dirty) && !CamaDraftState(session, rackId, out writing, out dirty) && !PushBackDraftState(session, rackId, out writing, out dirty)
+                     && !MezzanineDraftState(session, rackId, out writing, out dirty)) // T4 cb; T5 cm, pb; I-78 L05
             {
                 return null;
             }
@@ -1213,6 +1229,7 @@ namespace RackCad.UI.VentanaRackCad
             RaiseCabecera(); // T4 cb
             RaiseCama(); // T5 cm
             RaiseCantilever(); // T5 ct
+            RaiseMezzanineOffer(); // I-78 L05
             OnPropertyChanged(nameof(HasRackEditor));
             OnPropertyChanged(nameof(ShowPanel));
             OnPropertyChanged(nameof(PanelToggleText));
@@ -1305,6 +1322,7 @@ namespace RackCad.UI.VentanaRackCad
             OnUtilityPageShown(page); // T4 ut: «Órdenes y atajos», the folder of the library, the settings
             RaiseLargueroPage(); // T5 lg: «Nuevo › Larguero»
             StructuralSectionPageShown(page); // T7 per: «Nuevo › Perfil estructural», which reads the catalogue when shown
+            MezzaninePageShown(page); // I-78 L05: «Nuevo › Mezzanine»
             if (page == RackCadWindowPage.Bom) Contained(BomPageShown); // T4 bom: the first time for a drawing, it reads it
             WarehousePageShown(page); // T5 al: «Almacén», the first time for a drawing, reads the planta of its seed
         }
@@ -1485,6 +1503,7 @@ namespace RackCad.UI.VentanaRackCad
                 case RackCadClassicAction.ClassicMenu: return "Se pidió a AutoCAD abrir el menú clásico de RackCad.";
                 case RackCadClassicAction.Help: return "Se pidió a AutoCAD abrir la ayuda de RackCad.";
                 case RackCadClassicAction.StructuralSection: return "Se pidió a AutoCAD abrir el generador de perfiles estructurales.";
+                case RackCadClassicAction.Mezzanine: return "Se pidió a AutoCAD abrir la página «Mezzanine»."; // I-78 L05
                 default: return "Se pidió a AutoCAD abrir el editor. Al insertar el rack, pulsa «Volver a leer la lista» para verlo en ella.";
             }
         }

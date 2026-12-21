@@ -1,10 +1,12 @@
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.FlowBed;
 using RackCad.Domain.Systems.Larguero;
+using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.PushBack;
 
 namespace RackCad.Application.Persistence
@@ -86,5 +88,12 @@ namespace RackCad.Application.Persistence
                && !string.IsNullOrWhiteSpace(design.StationTopology.ColumnBaseTemplate.ColumnSectionId)
                && design.StationTopology.ColumnBaseTemplate.Base != null
                && !string.IsNullOrWhiteSpace(design.StationTopology.ColumnBaseTemplate.Base.SectionId);
+
+        /// <summary>
+        /// Whether a mezzanine is worth opening (I-78 Lote 5, ADR-0077): its parts match. One that a rule refuses to draw still opens, so the page can
+        /// say what to correct.
+        /// </summary>
+        public static bool IsUsableMezzanine(MezzanineRack rack)
+            => MezzanineRules.IsWhole(rack);
     }
 }

@@ -138,6 +138,8 @@ namespace RackCad.Tests
             ["Dynamic/DynamicSystemFrontalBuilder.cs"] = 1,
             ["Dynamic/DynamicSystemLateralBuilder.cs"] = 2,
             ["Dynamic/DynamicSystemPlantaBuilder.cs"] = 2,
+            ["Mezzanine/MezzanineAssembly.cs"] = 1, // I-78 (Lote 5): the mezzanine is of formed posts only, a value and not a branch
+            ["Mezzanine/MezzanineCatalog.cs"] = 1, // I-78 (Lote 5): the posts it offers are the formed ones
             ["PushBack/PushBackEditableState.cs"] = 2,
             ["PushBack/PushBackEditorDesignAssembler.cs"] = 1,
             ["PushBack/PushBackTroquelGrid.cs"] = 1,

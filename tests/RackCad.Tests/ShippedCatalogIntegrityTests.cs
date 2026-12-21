@@ -78,6 +78,9 @@ namespace RackCad.Tests
             // con ángulo, tubo 1.9), taking the beam profiles from 4 to 8. Append-only; no existing row changed.
             Assert.Equal(8, catalog.BeamProfiles.Count);
             Assert.Single(catalog.SpacerProfiles);
+
+            // I-78: the entrepaño of the mezzanine floor goes to its own list, and to none of the others.
+            Assert.Equal("ENTREPANO_DE_LAMINA_CALIBRE_14", Assert.Single(catalog.FloorPanelProfiles).Id);
         }
 
         [Fact]
@@ -91,7 +94,8 @@ namespace RackCad.Tests
             // both marked ESTRUCTURAL. The typed lists asserted in ShippedSecciones_SplitByRoleIsUnchanged do NOT
             // move: those two rows are routed to the structural lists (StructuralCatalogTests).
             // I-72 A-2: +2 ESTRUCTURAL rows for the CPS 4" post and the 2" angle.
-            Assert.Equal(16, rows.Count);
+            // I-78: +1 row from the Owner, the entrepaño of the mezzanine floor (rol ENTREPANO), routed to its own list.
+            Assert.Equal(17, rows.Count);
             Assert.All(rows, row => Assert.True(SeccionRoles.IsRecognized(row.Rol), "rol no reconocido: " + row.Rol));
         }
 

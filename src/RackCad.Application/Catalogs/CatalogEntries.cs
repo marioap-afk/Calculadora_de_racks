@@ -324,6 +324,9 @@ namespace RackCad.Application.Catalogs
         public IReadOnlyList<ProfileCatalogEntry> SpacerProfiles { get; set; } = new List<ProfileCatalogEntry>();
         public IReadOnlyList<ProfileCatalogEntry> StructuralSpacerProfiles { get; set; } = new List<ProfileCatalogEntry>();
 
+        /// <summary>I-78: the entrepaños of a mezzanine floor (rol ENTREPANO): they rest on the step of two largueros that face each other.</summary>
+        public IReadOnlyList<ProfileCatalogEntry> FloorPanelProfiles { get; set; } = new List<ProfileCatalogEntry>();
+
         /// <summary>Safety accessories (protectores, desviadores, topes, guardas, parrillas) — for selection + BOM.</summary>
         public IReadOnlyList<SafetyElementCatalogEntry> SafetyElements { get; set; } = new List<SafetyElementCatalogEntry>();
         public IReadOnlyList<ConnectionPointCatalogEntry> ConnectionPoints { get; set; } = new List<ConnectionPointCatalogEntry>();

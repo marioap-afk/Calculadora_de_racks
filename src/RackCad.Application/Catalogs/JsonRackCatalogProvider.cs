@@ -103,10 +103,11 @@ namespace RackCad.Application.Catalogs
             var structuralPosts = new List<ProfileCatalogEntry>();
             var structuralTruss = new List<ProfileCatalogEntry>();
             var structuralSpacers = new List<ProfileCatalogEntry>();
+            var floorPanels = new List<ProfileCatalogEntry>();
 
             if (secciones.Count > 0)
             {
-                SplitSecciones(secciones, posts, truss, beams, spacers, structuralPosts, structuralTruss, structuralSpacers);
+                SplitSecciones(secciones, posts, truss, beams, spacers, structuralPosts, structuralTruss, structuralSpacers, floorPanels);
             }
             else
             {
@@ -146,6 +147,7 @@ namespace RackCad.Application.Catalogs
                 BeamProfiles = beams,
                 SpacerProfiles = spacers,
                 StructuralSpacerProfiles = structuralSpacers,
+                FloorPanelProfiles = floorPanels,
                 Mensulas = ReadArray<MensulaCatalogEntry>(MensulasFile),
                 SafetyElements = ReadArray<SafetyElementCatalogEntry>(SafetyElementsFile),
                 ConnectionPoints = ReadArray<ConnectionPointCatalogEntry>(ConnectionPointsFile),
@@ -197,7 +199,8 @@ namespace RackCad.Application.Catalogs
             List<ProfileCatalogEntry> spacers,
             List<ProfileCatalogEntry> structuralPosts,
             List<ProfileCatalogEntry> structuralTruss,
-            List<ProfileCatalogEntry> structuralSpacers)
+            List<ProfileCatalogEntry> structuralSpacers,
+            List<ProfileCatalogEntry> floorPanels)
         {
             foreach (var row in secciones)
             {
@@ -223,6 +226,9 @@ namespace RackCad.Application.Catalogs
                         break;
                     case SeccionDestination.StructuralSpacers:
                         structuralSpacers.Add(ToProfile(row));
+                        break;
+                    case SeccionDestination.FloorPanels:
+                        floorPanels.Add(ToProfile(row));
                         break;
                     // SeccionDestination.Dropped: unknown rol (unchanged behavior) or a rejected construccion.
                 }

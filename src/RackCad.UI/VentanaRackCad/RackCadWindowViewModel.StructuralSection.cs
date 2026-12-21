@@ -50,6 +50,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (card == null) return;
             if (card.Action == RackCadClassicAction.StructuralSection) OpenStructuralSectionPage();
+            else if (card.Action == RackCadClassicAction.Mezzanine) OpenMezzaninePage(); // I-78 L05: «Mezzanine» opens its page
             else Run(card.Action);
         }
 

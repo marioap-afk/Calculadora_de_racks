@@ -5,6 +5,7 @@ using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Systems.FlowBed;
 using RackCad.Application.Systems.Larguero;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.Systems.Selective;
 
@@ -71,6 +72,7 @@ namespace RackCad.Application.BomItems
             Add(catalog.Mensulas, _ => LargueroBomBuilder.Mensula);
             Add(catalog.SpacerProfiles, _ => SelectiveBomBuilder.Separador);
             Add(catalog.StructuralSpacerProfiles, _ => SelectiveBomBuilder.Separador);
+            Add(catalog.FloorPanelProfiles, _ => MezzanineBom.Floor);
             Add(catalog.FlowBedProfiles, entry => BedCategory(((FlowBedComponentCatalogEntry)entry).Role));
             return pieces;
         }
