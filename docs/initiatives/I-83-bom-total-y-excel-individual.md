@@ -66,8 +66,8 @@ Owner en el encargo nocturno del 2026-12-20 (caso (d) de [WORKFLOW](../WORKFLOW.
 
 Invariantes:
 
-1. Dos componentes que difieren en perfil o descripción (sin contar espacios al principio o al final), o en la descripción de alguna pieza, no se
-   juntan en el total.
+1. Dos componentes que difieren en perfil o descripción, o en la descripción de alguna pieza, no se juntan en el total. No cuentan como
+   diferencia las mayúsculas ni los espacios al principio o al final (una pieza personalizada es la misma con cualquier mayúscula, I-77 Lote 3).
 2. Dos componentes iguales en todo eso se juntan, aunque sus piezas vengan en otro orden o una pieza venga partida en dos renglones iguales.
 3. La cantidad del total es la suma de cantidad × copias de cada rack; «Calculadas» suma igual. Las cantidades de las piezas no cambian.
 4. «Por rack» y «Resumen» del Excel consolidado no cambian (contrato de I-68), ni el CSV consolidado salvo por las partidas que ya no se juntan.

@@ -693,7 +693,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var rack = SelectedRack;
                 if (rack == null || _inspected == null) return string.Empty;
-                return "Solo este rack" + (ShowsDraft ? ", del borrador" : string.Empty) + ": Excel de una hoja, como hoy (D-2 de I-68). El archivo va junto al dibujo con su nombre: «"
+                return "Solo este rack" + (ShowsDraft ? ", del borrador" : string.Empty) + ": Excel de una hoja, con la tabla de Excel RackCadBOMRack y sus filtros. El archivo va junto al dibujo con su nombre: «"
                        + RackBomFiles.RackFileName(Reading?.DrawingName, rack, Reading?.Racks, ShowsDraft, RackBomFiles.Excel) + "».";
             }
         }
@@ -1214,7 +1214,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 fileName = RackBomFiles.RackFileName(reading.DrawingName, rack, reading.Racks, export.Draft, extension);
                 content = export.Excel ? BomXlsxExporter.ToXlsx(bom) : Text(BomCsvExporter.ToCsv(bom));
-                detail = (export.Excel ? "Una hoja «Lista de materiales», como hoy (D-2 de I-68)" : "Componentes y piezas, con la cantidad de una copia del rack")
+                detail = (export.Excel ? "Una hoja «Lista de materiales» (tabla RackCadBOMRack, con filtros)" : "Componentes y piezas, con la cantidad de una copia del rack")
                          + (export.Draft ? ", del borrador del editor (no está escrito en el dibujo)." : ". Del BOM de las " + at + ".");
             }
 
@@ -1510,7 +1510,7 @@ namespace RackCad.UI.VentanaRackCad
                     var joins = origin?.JoinsDescriptions == true;
                     var joinNote = joins
                         ? "Esta partida junta descripciones distintas: " + string.Join(" y ", origin.Descriptions.Select(d => "«" + d + "»"))
-                          + ". Hoy el total une por categoría, largo y piezas, sin mirar perfil ni descripción, y se queda con la primera (hallazgo de I-68). La suma no cambia."
+                          + ". Son racks sueltos con las mismas piezas: el total los cuenta como una sola partida y se queda con el primer nombre. La suma no cambia."
                         : string.Empty;
                     var pieces = component.Pieces.Select(p => new RackBomPieceItem(p.Category, p.Description, p.ProfileId, L(p.Length), N(p.Quantity),
                         N((long)p.Quantity * component.Quantity))).ToList();
