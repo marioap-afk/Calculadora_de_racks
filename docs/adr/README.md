@@ -111,6 +111,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0080](0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md) | Un solo tipo de variable de número, en pulgadas en una medida y sin unidad en una cantidad, y unidades entre corchetes, también [cm] y [m] | aceptado |
 | [0083](0083-el-cierre-documental-se-acredita-con-su-ci.md) | El cierre documental se acredita con la CI de su propio SHA | aceptado |
 | [0084](0084-las-pruebas-del-editor-clasico-no-son-obligatorias.md) | Las pruebas del editor clásico no son obligatorias | aceptado |
+| [0085](0085-la-viga-suelta-es-un-rack-del-dibujo.md) | Una viga suelta es un rack del dibujo, y su plantilla vive en el registro de plantillas | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,

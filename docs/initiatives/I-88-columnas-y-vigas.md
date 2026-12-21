@@ -6,7 +6,7 @@ type: feature
 status: claimed
 workflow: V2
 conceptual_initiative: I-88
-delivery_unit: I-88 (boceto al Owner y primer lote del módulo)
+delivery_unit: I-88 (boceto al Owner y primer lote: la página «Viga»)
 archetype: NEW ARCHITECTURE
 materiality: [M-02, M-06]
 branch: feature/i88-columnas-y-vigas
@@ -20,11 +20,11 @@ coordination_strategy: rama propia desde main aa6b06bf0; no cambia el código de
 context_packs: []
 consumes: [I-36 (catálogo de secciones estructurales AISC y su geometría), I-64 (ventana RackCad y su página «Perfil estructural»)]
 extends: []
-introduces: [Módulo «Columnas y vigas»]
+introduces: [Viga suelta como rack del dibujo, plantilla de viga del dibujo]
 discovery_ref: docs/initiatives/I-88-columnas-y-vigas.md §3
 freeze_ref:
 freeze_delta_ref:
-amendment_refs: []
+amendment_refs: [docs/initiatives/I-88-columnas-y-vigas.md §4.1]
 ov_assignment_ref: docs/initiatives/I-88-columnas-y-vigas.md §9
 decision_refs: [docs/automation/decisions/I-88.md]
 evidence_ref:
@@ -74,12 +74,33 @@ Orden del Owner, literal: «Para poder poner las columnas y vigas, me gustaría 
 - **Fuera:** cambiar el código de la torre o del mezzanine. Que la torre tome sus vigas del módulo será un lote posterior de I-79, cuando la torre esté en
   `main`. También quedan fuera el cálculo estructural, los precios y la Owner Validation y la integración, que son del Owner.
 
+### 4.1 Enmienda (2026-12-21): el alcance del primer lote
+
+Las respuestas del Owner a los bocetos ([decisiones](../automation/decisions/I-88.md) §3 a §5) cambian el objetivo: **insertar vigas y columnas solas**, en
+módulos distintos, empezando por las vigas. La torre y el mezzanine no se deciden aquí. Donde §2 y §3 hablan de ellos, valen como el origen de la
+iniciativa, no como su alcance.
+
+**Este lote hace la viga:**
+
+1. La página «Nuevo › Viga»: un perfil del catálogo AISC (W, S, HSS, C o L), su posición y su largo.
+2. En cada extremo, placa de extremo, placa de apoyo o nada: medidas, espesor (calibres, fracciones o personalizado), a qué altura va, corrida a un lado, y
+   sus barrenos (diámetro, filas, columnas, paso, gramil y orilla), con vista previa acotada y avisos.
+3. Atiesadores y cartabones, con su vista previa acotada.
+4. Las vistas frontal, planta y lateral de cada extremo; insertar con un punto o con dos, reabrir, actualizar en su lugar con un solo «U», copiar y guardar
+   en la biblioteca. Sale en la lista de racks y en el BOM, sin peso.
+5. La plantilla de viga del dibujo: guardar, tomar, actualizar con todas sus vigas, renombrar y eliminar.
+
+**Queda para lotes posteriores:** ménsulas, perfiles propios de RackCad (largueros), la página «Columna», los marcos rígidos y conectar la torre y el mezzanine.
+
+**No cambia** el catálogo AISC, la página «Perfil estructural», la torre ni el mezzanine.
+
 ## 5. Fundaciones y evolución
 
 ```text
 Consumes: catálogo de secciones estructurales (I-36, ADR-0020 a ADR-0023); ventana RackCad (I-64)
 Extends:
-Introduces: módulo «Columnas y vigas» (se precisa con el boceto aprobado)
+Extends (aditivo): registro de plantillas del dibujo (ADR-0061), con las plantillas de viga
+Introduces: la viga suelta como rack del dibujo (ADR-0085)
 ```
 
 ## 6. Discovery, decisiones y Freeze
@@ -96,7 +117,10 @@ Introduces: módulo «Columnas y vigas» (se precisa con el boceto aprobado)
 
 ## 8. Gates funcionales
 
-Se fijan con el alcance de la fase 2.
+1. Modelo, reglas, vistas y BOM puros, con sus pruebas.
+2. Persistencia, plantilla y dibujo en AutoCAD.
+3. Página «Viga».
+4. Candidato: Core Full y UI Full locales, builds Debug, CI verde y revisión final.
 
 ## 9. Owner Validation
 
