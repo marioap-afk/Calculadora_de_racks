@@ -20,3 +20,9 @@
 ## 3. Rondas del Candidato
 
 Pendiente.
+
+## Validación conjunta del 2026-12-21
+
+Tipo «Push Back» en RACKLISTA y aviso al cancelar una cabecera nueva.
+
+Versión individual 8f83c6d43. Prevalece el [registro de validación conjunta](I-82-I-87-conjunta.md) para el candidato final y la autorización de integración.

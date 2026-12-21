@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-84
 title: Biblioteca de variables por cliente — exportar e importar un conjunto de variables de proyecto
 type: feature
-status: claimed
+status: integrated
 workflow: V2
 conceptual_initiative: I-84
 delivery_unit: I-84 (una sola unidad; ID26 del Excel del Owner; «Exportar…» e «Importar…» en la página «Variables»)
@@ -131,3 +131,7 @@ Con el DLL Debug del Candidato de este worktree y la guía de §8. No la ejecuta
 ## 8. Resultado
 
 Se completa al preparar el Candidato.
+
+## Cierre conjunto del 2026-12-21
+
+Biblioteca de variables en JSON con dependencias y vista previa de conflictos. [Validación y alcance final](../automation/evidence/I-82-I-87-conjunta.md).

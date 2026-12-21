@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-82
 title: Rendimiento del dibujo, analizar y aligerar
 type: feature
-status: active
+status: integrated
 workflow: V2
 conceptual_initiative: I-82
 delivery_unit: I-82 (una sola unidad funcional; ID85 y primera entrega de ID82 del Excel del Owner)
@@ -127,3 +127,7 @@ Con el DLL del Candidato, en una **copia** de un dibujo:
 ## 11. Evidencia y entrega
 
 Evidencia en `docs/automation/evidence/I-82-evidence.md`. La integración a `main` es solo por orden del Owner.
+
+## Cierre conjunto del 2026-12-21
+
+Rendimiento del dibujo, análisis y limpieza selectiva. Incluye H189, «Mostrar la lista» a ancho reducido. [Validación y alcance final](../automation/evidence/I-82-I-87-conjunta.md).

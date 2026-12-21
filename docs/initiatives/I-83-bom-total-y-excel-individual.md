@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-83
 title: BOM, «Total del dibujo» sin juntar partidas distintas y Excel del rack con tabla
 type: fix
-status: active
+status: integrated
 workflow: V2
 conceptual_initiative: I-83
 delivery_unit: I-83 (una sola unidad funcional; hallazgos H81 y H82 del Owner)
@@ -103,3 +103,7 @@ sirven: ver los límites del §4):
 | OV-1 | Página BOM › «Total del dibujo» | Las dos camas salen en partidas separadas, cada una con su descripción y su suma |
 | OV-2 | Exportar el total a Excel | «Total del dibujo» tiene las mismas partidas que la página; «Por rack» y «Resumen» como hoy |
 | OV-3 | Exportar el BOM de un rack a Excel | La hoja es una tabla de Excel con filtros; los números se suman en Excel |
+
+## Cierre conjunto del 2026-12-21
+
+BOM consolidado por identidad de partida y tabla nativa de Excel para un rack. [Validación y alcance final](../automation/evidence/I-82-I-87-conjunta.md).

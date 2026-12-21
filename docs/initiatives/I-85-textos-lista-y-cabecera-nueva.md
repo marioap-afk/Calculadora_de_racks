@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-85
 title: Textos, «Push Back» en RACKLISTA y la cabecera nueva cancelada
 type: fix
-status: active
+status: integrated
 workflow: V2
 conceptual_initiative: I-85
 delivery_unit: I-85 (una sola unidad funcional; dos textos)
@@ -85,3 +85,7 @@ Una iniciativa y una sola unidad de entrega. Es el frente D del encargo nocturno
 
 En AutoCAD, con el DLL Debug del worktree: RACKLISTA en un dibujo con un Push Back dice «Push Back»; en la ventana RackCad, «Nuevo › Cabecera»,
 «Insertar en el dibujo…» y Esc en el jig, con nombre y sin nombre: el mensaje dice «la cabecera nueva». No hay AutoCAD real en el encargo nocturno.
+
+## Cierre conjunto del 2026-12-21
+
+Tipo «Push Back» en RACKLISTA y aviso al cancelar una cabecera nueva. [Validación y alcance final](../automation/evidence/I-82-I-87-conjunta.md).

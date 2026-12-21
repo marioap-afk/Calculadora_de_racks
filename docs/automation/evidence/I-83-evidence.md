@@ -19,3 +19,9 @@
 ## 3. Rondas del Candidato
 
 Pendiente.
+
+## Validación conjunta del 2026-12-21
+
+BOM consolidado por identidad de partida y tabla nativa de Excel para un rack.
+
+Versión individual d3c91b812. Prevalece el [registro de validación conjunta](I-82-I-87-conjunta.md) para el candidato final y la autorización de integración.
