@@ -69,8 +69,13 @@ namespace RackCad.UI.VentanaRackCad
 
             FrontCount = Linkable(PickTowerField.Count("Frentes", PickTowerRules.MaxFronts, field => Read(field, () => Edit(() => PutFrontCount(field.Whole))),
                 "Cuántos frentes tiene la torre a lo largo."), PickTowerLinkedProperties.Fronts, count => PutFrontCount((int)Math.Round(count)));
-            FrontWidth = Length("Largo de larguero", PickTowerLinkedProperties.FrontWidth, (rack, v) => rack with { FrontWidth = v },
-                "El de todos los frentes; un frente puede llevar el suyo.");
+            // Lote 15: as the height, it follows the front of the pallet until it is written.
+            FrontWidth = Linkable(PickTowerField.Length("Largo de larguero", field =>
+            {
+                if (field.HasProblem) Changed();
+                else Write(rack => PickTowerWidths.With(rack, field.Value));
+            }, "El de todos los frentes. Vacío, es el frente de la tarima + 8 in; escrito, se queda fijo. Un frente puede llevar el suyo.", isOptional: true),
+                PickTowerLinkedProperties.FrontWidth);
             PalletFront = Length("Frente de tarima", PickTowerLinkedProperties.PalletFront, (rack, v) => rack with { PalletFront = v });
             PalletDepth = Length("Fondo de tarima", PickTowerLinkedProperties.PalletDepth, (rack, v) => rack with { PalletDepth = v },
                 "Lo que ocupa cada tarima a lo largo de la cama.");
@@ -211,6 +216,16 @@ namespace RackCad.UI.VentanaRackCad
             set
             {
                 if (Draft.DrawPallets != value) Write(rack => rack with { DrawPallets = value });
+            }
+        }
+
+        /// <summary>Lote 15, «Avanzado»: the derived posts go reinforced, as in the Dinámico and the Push Back; on in a new tower.</summary>
+        public bool DerivedPostReinforced
+        {
+            get => Draft.DerivedPostReinforced;
+            set
+            {
+                if (Draft.DerivedPostReinforced != value) Write(rack => rack with { DerivedPostReinforced = value });
             }
         }
 
@@ -993,7 +1008,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             var rack = Draft;
             yield return (FrontCount, rack.Fronts.Count);
-            yield return (FrontWidth, rack.FrontWidth);
+            yield return (FrontWidth, rack.IsFrontWidthCalculated ? null : rack.FrontWidth);
             yield return (PalletFront, rack.PalletFront);
             yield return (PalletDepth, rack.PalletDepth);
             yield return (PalletHeight, rack.PalletHeight);
@@ -1021,6 +1036,7 @@ namespace RackCad.UI.VentanaRackCad
             CrossTunnelBeam.IsEnabled = Draft.CrossTunnels.Count > 0;
             TunnelClear.IsEnabled = TunnelBeam.IsEnabled || CrossTunnelBeam.IsEnabled;
             ShowHeight();
+            ShowFrontWidth();
             EnableFloors();
             LinkFields();
             foreach (var (field, value) in Boxes()) field.Show(value);
@@ -1061,7 +1077,7 @@ namespace RackCad.UI.VentanaRackCad
 
             foreach (var name in new[]
             {
-                nameof(Rack), nameof(IsValid), nameof(DrawPallets), nameof(HasTunnel), nameof(CanAddLevel), nameof(HasOwnDepths),
+                nameof(Rack), nameof(IsValid), nameof(DrawPallets), nameof(DerivedPostReinforced), nameof(HasTunnel), nameof(CanAddLevel), nameof(HasOwnDepths),
                 nameof(TotalDepthText), nameof(Errors), nameof(HasErrors), nameof(HasNoPreview), nameof(Warnings), nameof(HasWarnings), nameof(CountLines), nameof(HasCount),
                 nameof(TotalText), nameof(CutsText), nameof(Calculated), nameof(HasFloors),
             })
@@ -1100,6 +1116,15 @@ namespace RackCad.UI.VentanaRackCad
                 : Draft.IsHeightCalculated ? "La calculan los niveles; escribe una medida para fijarla."
                 : _editor.IsLinked(PickTowerLinkedProperties.Height) ? string.Empty
                 : "Fijada a mano. Los niveles piden " + PickTowerNumbers.Inches(PickTowerHeights.Calculated(Draft)) + ": bórrala para que la calculen.";
+        }
+
+        // Lote 15: where the length of the beams comes from: the front of the pallet, or who wrote it. An empty box shows the number it has.
+        private void ShowFrontWidth()
+        {
+            FrontWidth.ShowEmptyAs(Draft.IsFrontWidthCalculated ? Draft.FrontWidth : null);
+            FrontWidth.Note = Draft.IsFrontWidthCalculated ? "Frente de tarima + 8 in; escribe una medida para fijarlo."
+                : _editor.IsLinked(PickTowerLinkedProperties.FrontWidth) ? string.Empty
+                : "Fijado a mano. La tarima pide " + PickTowerNumbers.Inches(PickTowerWidths.Calculated(Draft)) + ": bórralo para que se calcule.";
         }
 
         private void ShowTunnels()

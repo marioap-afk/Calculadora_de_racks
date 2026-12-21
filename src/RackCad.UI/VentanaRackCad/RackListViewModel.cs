@@ -91,6 +91,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Raised after the user opened a rack of the list, so the window shows the page of the rack.</summary>
         public event Action RackOpened;
 
+        /// <summary>I-79 Lote 15: «Cerrar» of a rack; the window shows the page of the rack, where a protected draft asks.</summary>
+        public event Action RackClosed;
+
         // ------------------------------------------------------------------ what the side column shows
 
         public IReadOnlyList<RackListGroup> Groups => _groups;
@@ -250,7 +253,7 @@ namespace RackCad.UI.VentanaRackCad
             if (tab == null) return;
             _browser.CloseTab(tab.RackId);
             Rebuild();
-            RackOpened?.Invoke();
+            RackClosed?.Invoke();
         }
 
         /// <summary>"Abrir" of the rack selected in AutoCAD while the selection is not followed.</summary>

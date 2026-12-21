@@ -55,6 +55,7 @@ namespace RackCad.Application.Systems.PickTower
                 PalletDepth = 38,
                 PalletHeight = 48,
                 FrontWidth = PickTowerRack.DefaultFrontWidth,
+                IsFrontWidthCalculated = true, // Lote 15: 40 in of pallet and 8 in
                 Levels = new double[] { 109, 189, 269 },
                 Fronts = fronts,
                 CrossTunnels = new[] { new PickTowerCrossTunnel(PickTowerSide.B, 9, 13), new PickTowerCrossTunnel(PickTowerSide.B, 23, 27) },

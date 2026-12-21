@@ -95,7 +95,7 @@ namespace RackCad.Tests
                 "picktower.hasTunnel", "picktower.tunnelWidth", "picktower.tunnelClear", "picktower.tunnelBeam", "picktower.crossTunnelBeam", "picktower.upperHeaderDepth",
                 "picktower.level.elevation", "picktower.front.width", "picktower.cell.pallets", "picktower.through.pallets",
                 "picktower.header.height", "picktower.floors.has", "picktower.level.floor", "picktower.floors.peralte", "picktower.floors.joists", "picktower.floors.rails",
-                "picktower.floors.railHeight", "picktower.post", "picktower.safety.botaVariante", "picktower.safety.botaLado", "picktower.safetyPost.botaLado", "picktower.safety.lateralVariante",
+                "picktower.floors.railHeight", "picktower.post", "picktower.reinforced", "picktower.safety.botaVariante", "picktower.safety.botaLado", "picktower.safetyPost.botaLado", "picktower.safety.lateralVariante",
                 "picktower.safetyPost.lateralLado", "picktower.safety.desviadorVariante", "picktower.safety.desviadorLado", "picktower.safety.desviadorLongitud",
                 "picktower.safety.desviadorPrimerNivel", "picktower.safetyPostLevel.desviador", "picktower.safetyPost.defensaA", "picktower.safetyPost.defensaB",
                 "picktower.cell.guia",
@@ -130,7 +130,7 @@ namespace RackCad.Tests
             var cases = new (PropertyId Property, ProjectVariablesDocument Register, Func<PickTowerRack, object> Read, object Given)[]
             {
                 (PickTowerLinkedProperties.Fronts, Numbers(40), rack => rack.Fronts.Count, 40),
-                (PickTowerLinkedProperties.FrontWidth, Lengths(51.5), rack => rack.FrontWidth, 51.5),
+                (PickTowerLinkedProperties.FrontWidth, Lengths(51.5), rack => (rack.FrontWidth, rack.IsFrontWidthCalculated), (51.5, false)),
                 (PickTowerLinkedProperties.PalletFront, Lengths(41), rack => rack.PalletFront, 41.0),
                 (PickTowerLinkedProperties.PalletDepth, Lengths(37), rack => rack.PalletDepth, 37.0),
                 (PickTowerLinkedProperties.PalletHeight, Lengths(45), rack => rack.PalletHeight, 45.0),
@@ -158,6 +158,7 @@ namespace RackCad.Tests
                 (PickTowerLinkedProperties.FloorJoists, Numbers(0), rack => rack.Floors.Joists, 0),
                 (PickTowerLinkedProperties.FloorRails, Numbers(2), rack => rack.Floors.Rails, 2),
                 (PickTowerLinkedProperties.FloorRailHeight, Lengths(42), rack => rack.Floors.RailHeight, 42.0),
+                (PickTowerLinkedProperties.Reinforced, YesNo(false), rack => rack.DerivedPostReinforced, false), // Lote 15, after the post (in its own test)
             };
             Assert.Equal(PickTowerLinkedProperties.All.Where(measure => PickTowerSafetyProperties.FamilyOf(measure) == null && measure != PickTowerLinkedProperties.Post), // those, in PickTowerSafetyLinkTests; the post, in its own
                 cases.Select(item => SelectivePlace.BaseOf(item.Property)));
@@ -251,6 +252,28 @@ namespace RackCad.Tests
             Assert.Null(Write(draft, PickTowerLinkedProperties.Empty, PickTowerLinkedProperties.Height));
             Assert.False(draft.IsLinked(PickTowerLinkedProperties.Height));
             Assert.Equal((PickTowerHeights.Calculated(draft.Rack), true), (draft.Rack.Height, draft.Rack.IsHeightCalculated));
+        }
+
+        [Fact]
+        public void TheWidthFollowsThePalletAVariableGivesAndOneOfItsOwnIsWritten()
+        {
+            // Lote 15: a pallet that a variable makes wider makes the beams longer: its front and 8 in.
+            var draft = Draft();
+            Assert.Equal((true, 48.0), (draft.Rack.IsFrontWidthCalculated, draft.Rack.FrontWidth));
+            Assert.Equal(PickTowerLinkedProperties.Empty, draft.ValueOf(PickTowerLinkedProperties.FrontWidth));
+            Link(draft, X, 42, PickTowerLinkedProperties.PalletFront);
+            Assert.Equal((true, 50.0), (draft.Rack.IsFrontWidthCalculated, draft.Rack.FrontWidth));
+            Assert.Null(Write(draft, 44, PickTowerLinkedProperties.PalletFront));
+            Assert.Equal((true, 52.0), (draft.Rack.IsFrontWidthCalculated, draft.Rack.FrontWidth));
+
+            // A variable in the width is a width by hand, which the pallet does not move; empty again, and the pallet gives it.
+            Link(draft, N, 51, PickTowerLinkedProperties.FrontWidth);
+            Assert.Equal((51.0, false), (draft.Rack.FrontWidth, draft.Rack.IsFrontWidthCalculated));
+            Assert.Null(Write(draft, 45, PickTowerLinkedProperties.PalletFront));
+            Assert.Equal(51.0, draft.Rack.FrontWidth);
+            Assert.Null(Write(draft, PickTowerLinkedProperties.Empty, PickTowerLinkedProperties.FrontWidth));
+            Assert.False(draft.IsLinked(PickTowerLinkedProperties.FrontWidth));
+            Assert.Equal((53.0, true), (draft.Rack.FrontWidth, draft.Rack.IsFrontWidthCalculated));
         }
 
         [Fact]

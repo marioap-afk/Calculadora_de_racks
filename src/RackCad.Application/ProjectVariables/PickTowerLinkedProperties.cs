@@ -159,6 +159,9 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The post of the headers of a formed tower (Lote 11), as in the other systems.</summary>
         public static readonly PropertyId Post = PropertyId.Parse("picktower.post");
 
+        /// <summary>«Reforzar el poste derivado» (Lote 15), as in the Dinámico.</summary>
+        public static readonly PropertyId Reinforced = PropertyId.Parse("picktower.reinforced");
+
         // The floors of the aisles (Lote 11).
         public static readonly PropertyId HasFloors = PropertyId.Parse("picktower.floors.has");
         public static readonly PropertyId FloorPeralte = PropertyId.Parse("picktower.floors.peralte");
@@ -182,7 +185,9 @@ namespace RackCad.Application.ProjectVariables
         private static readonly IReadOnlyList<PickTowerLinkedProperty> Rows = new[]
         {
             Whole(Fronts, PickTowerRules.MaxFronts, rack => rack.Fronts.Count, PickTowerEditing.WithFrontsTo, "Frentes", "número de frentes", 0),
-            Length(FrontWidth, rack => rack.FrontWidth, (rack, value) => rack with { FrontWidth = value }, "Largo de larguero", "largo de larguero", false, 1),
+            // Lote 15: as the height, an empty one is the one the pallet asks for.
+            new PickTowerLinkedProperty(FrontWidth, VariableType.Length, LinkedPropertyDomain.Positive, null, Measure, Noun("Largo de larguero", "largo de larguero", false, 1),
+                (rack, _) => rack.IsFrontWidthCalculated ? Empty : rack.FrontWidth, (rack, _, value) => PickTowerWidths.With(rack, value == Empty ? null : value), automatic: Empty),
             Length(PalletFront, rack => rack.PalletFront, (rack, value) => rack with { PalletFront = value }, "Frente de tarima", "frente de tarima", false, 2),
             Length(PalletDepth, rack => rack.PalletDepth, (rack, value) => rack with { PalletDepth = value }, "Fondo de tarima", "fondo de tarima", false, 3),
             Length(PalletHeight, rack => rack.PalletHeight, (rack, value) => rack with { PalletHeight = value }, "Alto de tarima", "alto de tarima", false, 4),
@@ -241,7 +246,9 @@ namespace RackCad.Application.ProjectVariables
                 "Altura del barandal", "altura del barandal", true, 28),
             new PickTowerLinkedProperty(Post, VariableType.ChoicePost, LinkedPropertyDomain.Choice, null, Measure, Noun("Poste", "poste", false, 29),
                 (rack, _) => ChoiceCodes.OfOrNull(rack.PostId) ?? 0.0, (rack, _, value) => PickTowerEditing.WithPost(rack, ChoiceCodes.TextOf(value) ?? rack.PostId), misfit: PostMisfit),
-        }.Concat(PickTowerSafetyProperties.Rows(FirstOrder + 30)).ToList();
+            YesNo(Reinforced, rack => rack.DerivedPostReinforced, (rack, value) => rack with { DerivedPostReinforced = value }, "Reforzar el poste derivado",
+                "reforzar el poste derivado", 30), // Lote 15; the safety goes last, one place further
+        }.Concat(PickTowerSafetyProperties.Rows(FirstOrder + 31)).ToList();
 
         private static readonly IReadOnlyDictionary<PropertyId, PickTowerLinkedProperty> ById = Rows.ToDictionary(row => row.PropertyId);
 

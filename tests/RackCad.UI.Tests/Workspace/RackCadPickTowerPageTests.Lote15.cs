@@ -1,0 +1,111 @@
+#nullable enable
+using System.Linq;
+using System.Windows.Controls;
+using RackCad.Application.Systems.PickTower;
+using RackCad.Application.Workspace;
+using RackCad.Domain.Systems.PickTower;
+using RackCad.UI.VentanaRackCad;
+using Xunit;
+
+namespace RackCad.UI.Tests
+{
+    /// <summary>
+    /// I-79 Lote 15, what the Owner asked with the DLL of the Lote 14: the length of the beams is the front of the pallet and 8 in until it is written,
+    /// the derived posts go reinforced unless somebody asks otherwise, and the tower opened in its page is shown there when it is chosen in the list or
+    /// selected in the drawing, as the other editors of the window show their rack.
+    /// </summary>
+    public partial class RackCadPickTowerPageTests
+    {
+        // «El frente se tiene que calcular automáticamente, recuerda que es el frente de la tarima + 8"».
+        [Fact]
+        public void TheLengthOfTheBeamsFollowsThePalletUntilItIsWrittenByHand()
+        {
+            var page = new Rig().Page;
+            Assert.Equal((string.Empty, "48", 48.0, true), (page.FrontWidth.Text, page.FrontWidth.Placeholder, page.Rack!.FrontWidth, page.Rack.IsFrontWidthCalculated));
+            Assert.Equal("Frente de tarima + 8 in; escribe una medida para fijarlo.", page.FrontWidth.Note);
+
+            page.PalletFront.Text = "42";
+            Assert.Equal((string.Empty, "50", 50.0), (page.FrontWidth.Text, page.FrontWidth.Placeholder, page.Rack!.FrontWidth));
+            page.ChooseCell(3, 1, extend: false);
+            Assert.Equal((string.Empty, "50"), (page.Width.Text, page.Width.Placeholder)); // a front with none of its own has the one of the tower
+
+            // By hand: the pallet does not move it any more, and the page says what it asks for.
+            page.FrontWidth.Text = "54";
+            page.PalletFront.Text = "44";
+            Assert.Equal(("54", string.Empty, 54.0, false), (page.FrontWidth.Text, page.FrontWidth.Placeholder, page.Rack!.FrontWidth, page.Rack.IsFrontWidthCalculated));
+            Assert.Equal("Fijado a mano. La tarima pide 52\": bórralo para que se calcule.", page.FrontWidth.Note);
+            page.FrontWidth.Text = string.Empty;
+            Assert.Equal((52.0, true, "52"), (page.Rack!.FrontWidth, page.Rack.IsFrontWidthCalculated, page.FrontWidth.Placeholder));
+        }
+
+        // «Postes derivados siempre van reforzados, a menos que se pida lo contrario».
+        [Fact]
+        public void TheDerivedPostsGoReinforcedUnlessTheBoxOfAvanzadoIsCleared()
+        {
+            var rig = new Rig();
+            var page = rig.Page;
+            Assert.True(page.DerivedPostReinforced);
+            Assert.True(page.CanWriteReinforced);
+
+            page.DerivedPostReinforced = false;
+            Assert.Equal((false, true), (page.Rack!.DerivedPostReinforced, page.IsDirty));
+            page.DerivedPostReinforced = true;
+            Assert.True(page.Rack!.DerivedPostReinforced);
+
+            // The box is the one of «Avanzado», bound to the page.
+            StaTestRunner.Run(() =>
+            {
+                var shown = new Rig();
+                var view = new RackCadWindowView(shown.Window);
+                shown.Window.OpenPickTowerPage();
+                var tower = (PickTowerPageView)view.PickTowerPage.Content;
+                See(shown, tower, view, PickTowerPageViewModel.AdvancedTabIndex);
+                var box = Descendants<CheckBox>(tower).Single(check => check.Name == "TowerReinforcedBox");
+                Assert.Equal((true, true), (box.IsChecked, box.IsEnabled));
+                box.IsChecked = false;
+                Assert.False(shown.Page.Rack!.DerivedPostReinforced);
+            });
+        }
+
+        // «Al seleccionar el rack no aparece en RackCad automáticamente como en los otros sistemas».
+        [Fact]
+        public void TheTowerOpenedInItsPageIsShownThereWhenItIsChosenOrSelected()
+        {
+            var rig = new Rig();
+            void Select(string? rack)
+            {
+                rig.Host.Snapshot = WorkspacePanelFixtures.Ready(session: 7, selection: rack == null ? SelectionContext.None : SelectionContext.One(rack));
+                rig.Window.Refresh();
+            }
+
+            OpenTower(rig);
+            Assert.Equal((RackCadWindowPage.TorrePicking, "TOR-1"), (rig.Window.Page, rig.Page.OpenedRackId));
+
+            // Selecting it in the drawing while it is edited keeps its page, which used to give way to the page of the rack and its «Editar aquí».
+            Select("TOR-1");
+            Assert.Equal(RackCadWindowPage.TorrePicking, rig.Window.Page);
+            Select(null);
+            Select("TOR-1");
+            Assert.Equal(RackCadWindowPage.TorrePicking, rig.Window.Page);
+
+            // Another rack has the page of the rack; the tower again, its page, with nothing read again.
+            Select("DIN-1");
+            Assert.Equal((RackCadWindowPage.Rack, "DIN-1"), (rig.Window.Page, rig.Panel.Browser.ActiveRackId));
+            var reads = rig.Door.TowerReads.Count;
+            Select("TOR-1");
+            Assert.Equal((RackCadWindowPage.TorrePicking, "TOR-1", reads), (rig.Window.Page, rig.Panel.Browser.ActiveRackId, rig.Door.TowerReads.Count));
+            Assert.True(rig.Page.IsEditingTower);
+
+            // And from the list, the same.
+            rig.Window.OpenRack("DIN-1");
+            Assert.Equal(RackCadWindowPage.Rack, rig.Window.Page);
+            rig.Window.OpenRack("TOR-1");
+            Assert.Equal(RackCadWindowPage.TorrePicking, rig.Window.Page);
+
+            // A tower that is not the one opened has the page of the rack and offers «Editar aquí», as a Dinámico that is not open in the window.
+            Select("TOR-2");
+            Assert.Equal((RackCadWindowPage.Rack, true), (rig.Window.Page, rig.Window.ShowPickTowerOffer));
+            Assert.Equal(reads, rig.Door.TowerReads.Count);
+        }
+    }
+}

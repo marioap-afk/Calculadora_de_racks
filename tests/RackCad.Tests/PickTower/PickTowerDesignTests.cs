@@ -128,10 +128,16 @@ namespace RackCad.Tests
         /// <summary><see cref="Full"/> with what a tower has only sometimes (Lotes 8 and 9): a cabecera template of the drawing, a field of a variable and safety elements.</summary>
         internal static PickTowerRack Everything()
         {
-            var rack = Full() with { CabeceraTemplate = Template(FrameConstruction.Formed, eachPostHeight: true), Safety = PickTowerSafetyRules.Defaults(Catalog) };
+            // Lote 15: its width follows its pallet, which a variable gives, and its derived posts are alone.
+            var rack = Full() with
+            {
+                CabeceraTemplate = Template(FrameConstruction.Formed, eachPostHeight: true), Safety = PickTowerSafetyRules.Defaults(Catalog), IsFrontWidthCalculated = true,
+                DerivedPostReinforced = false,
+            };
             var draft = new PickTowerDraftEditor(rack);
             Assert.True(VariableId.TryParse(G8ContractTestSupport.IdA, out var variable));
-            Assert.Null(draft.Run(() => draft.SetSource(new[] { PickTowerLinkedProperties.FrontWidth }, LinkedPropertyEditState.Reference(1.0, variable), 50, "V")));
+            Assert.Null(draft.Run(() => draft.SetSource(new[] { PickTowerLinkedProperties.PalletFront }, LinkedPropertyEditState.Reference(1.0, variable), 41, "V")));
+            Assert.Equal(49, draft.Rack.FrontWidth);
             return draft.Rack;
         }
 
@@ -234,6 +240,29 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void ATowerSavedBeforeLote15OpensAsItWasDrawnAndANewOneHasTheRule()
+        {
+            // A tower of Lote 14 says neither: its derived posts stay alone and its width as written, so opening and drawing it again changes nothing.
+            var wrapper = Wrapper(PickTowerDesign.JsonOf(Full()));
+            var tower = wrapper["PickTower"]!.AsObject();
+            Assert.True((bool)tower["DerivedPostReinforced"]!);
+            Assert.False(tower.ContainsKey("IsFrontWidthCalculated")); // Full has its width by hand
+            tower.Remove("DerivedPostReinforced");
+            var read = PickTowerDesign.Read(wrapper.ToJsonString()).PickTower;
+            Assert.Equal((false, false, 50.0), (read.DerivedPostReinforced, read.IsFrontWidthCalculated, read.FrontWidth));
+            Assert.Same(read, PickTowerWidths.Settled(read));
+            var json = PickTowerDesign.JsonOf(read);
+            Assert.DoesNotContain("DerivedPostReinforced", json);
+            Assert.DoesNotContain("IsFrontWidthCalculated", json);
+
+            // A new tower has the rule of the Owner: reinforced, and the front of its pallet and 8 in.
+            var example = PickTowerExample.Create();
+            Assert.Equal((true, true, 48.0, 40.0), (example.DerivedPostReinforced, example.IsFrontWidthCalculated, example.FrontWidth, example.PalletFront));
+            var saved = Wrapper(PickTowerDesign.JsonOf(example))["PickTower"]!;
+            Assert.Equal((true, true), ((bool)saved["DerivedPostReinforced"]!, (bool)saved["IsFrontWidthCalculated"]!));
+        }
+
+        [Fact]
         public void EveryFieldOfTheTowerHasItsPlaceInTheDocument()
         {
             // A field added to the tower and forgotten in the document would be dropped on save: this is the alarm. When it fails, add the field to
@@ -272,9 +301,10 @@ namespace RackCad.Tests
             static string[] Keys(JsonNode node) => node.AsObject().Select(member => member.Key).ToArray();
             var tower = wrapper["PickTower"]!;
             Assert.Equal(new[] { "SchemaVersion", "Name", "Construction", "PostId", "Height", "IsHeightCalculated", "HeadersA", "HeadersB", "HeaderDepth", "SeparatorDepth", "HasTunnel",
-                "TunnelWidth", "TunnelClear", "TunnelBeam", "CrossTunnelBeam", "UpperHeaderDepth", "ModuleDepths", "HeaderHeights", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth", "Levels", "Fronts",
-                "CrossTunnels", "Floors", "DrawPallets" }, Keys(tower));
-            Assert.Equal(new[] { "CabeceraTemplate", "PropertyValues", "SafetySelections" }, Keys(Wrapper(PickTowerDesign.JsonOf(PickTowerTestKit.Everything()))["PickTower"]!).Except(Keys(tower)));
+                "TunnelWidth", "TunnelClear", "TunnelBeam", "CrossTunnelBeam", "UpperHeaderDepth", "ModuleDepths", "HeaderHeights", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth",
+                "DerivedPostReinforced", "Levels", "Fronts", "CrossTunnels", "Floors", "DrawPallets" }, Keys(tower));
+            Assert.Equal(new[] { "IsFrontWidthCalculated", "CabeceraTemplate", "PropertyValues", "SafetySelections" },
+                Keys(Wrapper(PickTowerDesign.JsonOf(PickTowerTestKit.Everything()))["PickTower"]!).Except(Keys(tower)));
             Assert.Equal("2.0", (string)tower["SchemaVersion"]!);
             Assert.Equal("Formed", (string)tower["Construction"]!);
             Assert.Equal(new[] { "Index", "Depth" }, Keys(tower["ModuleDepths"]![0]!));

@@ -26,7 +26,7 @@ namespace RackCad.UI.Tests
     /// views; «Insertar en el dibujo…» is a request of the door with the rules of «Perfil estructural» (RACKTORREINSERTAR). Lote 8 (ADR-0079): its
     /// head is the one of the editors of the other systems; its variables and templates are in <see cref="RackCadPickTowerLinksTests"/>.
     /// </summary>
-    public class RackCadPickTowerPageTests
+    public partial class RackCadPickTowerPageTests
     {
         private static readonly SessionId Session = new(7);
 
@@ -256,8 +256,10 @@ namespace RackCad.UI.Tests
             var page = rig.Page;
 
             Assert.Equal("Torre 1", page.NameText);
+            // Lote 15: the length of the beams is the one its pallet asks for, so its box is empty and shows it.
             Assert.Equal(new[] { "34", "48", "40", "38", "48" },
-                new[] { page.FrontCount, page.FrontWidth, page.PalletFront, page.PalletDepth, page.PalletHeight }.Select(f => f.Text).ToArray());
+                new[] { page.FrontCount, page.FrontWidth, page.PalletFront, page.PalletDepth, page.PalletHeight }.Select(f => f.Text.Length > 0 ? f.Text : f.Placeholder).ToArray());
+            Assert.Equal(string.Empty, page.FrontWidth.Text);
             Assert.Equal(new[] { "3", "3", "40", "40", "292", "86.6", "21", "18", "48" },
                 new[] { page.HeadersA, page.HeadersB, page.HeaderDepth, page.SeparatorDepth, page.TunnelWidth, page.TunnelClear, page.TunnelBeam, page.CrossTunnelBeam, page.UpperHeaderDepth }
                     .Select(f => f.Text).ToArray());

@@ -266,14 +266,16 @@ namespace RackCad.Tests
             var plans = Plans(Example());
             int Posts(int level) => plans.PlanOf(level).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post);
 
-            // Each line: eight headers of two posts and the loose one over the tunnel; on the floor, six headers, and three in the eight lines inside a tunnel.
-            Assert.Equal(35 * 17, Posts(1));
+            // Each line: eight headers of two posts and the loose one over the tunnel, reinforced (Lote 15); on the floor, six headers, and three in the eight
+            // lines inside a tunnel.
+            Assert.Equal(35 * 18, Posts(1));
+            Assert.Equal(35 * 17, Plans(Example() with { DerivedPostReinforced = false }).PlanOf(1).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post));
             Assert.Equal(27 * 12 + 8 * 6, Posts(0));
 
             // A level lower than the free height of the tunnels does not show the posts that stand over them either.
             var cells = Enumerable.Range(1, 34).SelectMany(front => new[] { new PickTowerCellKey(front, 1, PickTowerSide.A), new PickTowerCellKey(front, 1, PickTowerSide.B) });
             var low = Plans(PickTowerEditing.WithLoad(Example() with { Levels = new[] { 60.0, 180, 260 } }, cells, PickTowerLoad.Nothing));
-            Assert.Equal((27 * 12 + 8 * 6, 35 * 17), (low.PlanOf(1).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post),
+            Assert.Equal((27 * 12 + 8 * 6, 35 * 18), (low.PlanOf(1).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post),
                 low.PlanOf(2).Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.Post)));
 
             // The beams of a level: the ones of its beds, in their fronts, none in an aisle.
@@ -322,8 +324,14 @@ namespace RackCad.Tests
             Assert.Equal(new[] { 186, 70, 24 }, headers.Select(header => header.Quantity).ToArray());
             Assert.Equal(new[] { 324.0, 216.4, 219.4 }, headers.Select(header => Math.Round(header.Pieces.Where(piece => piece.Category == BomBuilder.Post).Max(piece => piece.Length), 1)).ToArray());
 
-            var posts = bom.Components.Single(component => component.Category == SystemBomBuilder.DerivedPost);
-            Assert.Equal((35, 216.4), (posts.Quantity, Math.Round(posts.Length, 1))); // the one between the two separators over the tunnel
+            // The one between the two separators over the tunnel, reinforced (Lote 15): two posts on one plate, as the structural ones of the Dinámico.
+            var posts = bom.Components.Single(component => component.Category == SystemBomBuilder.ReinforcedPost);
+            Assert.Equal((35, 216.4), (posts.Quantity, Math.Round(posts.Length, 1)));
+            Assert.Equal(new[] { (BomBuilder.Post, 216.4, 1), (BomBuilder.Post, 216.4, 1), (BomBuilder.BasePlate, 0.0, 1) },
+                posts.Pieces.Select(piece => (piece.Category, Math.Round(piece.Length, 1), piece.Quantity)).ToArray());
+            Assert.DoesNotContain(bom.Components, component => component.Category == SystemBomBuilder.DerivedPost);
+            var alone = PickTowerBom.Build(Example() with { DerivedPostReinforced = false }, PickTowerTestKit.Catalog).Components.Single(component => component.Category == SystemBomBuilder.DerivedPost);
+            Assert.Equal((35, 216.4, 2), (alone.Quantity, Math.Round(alone.Length, 1), alone.Pieces.Count)); // as before: one post and its plate
 
             // 32 loaded fronts: two levels with a Push Back per side and one bed that crosses.
             Assert.Equal((128 + 32, 128, 128), (Count(bom, SystemBomBuilder.Cama), Count(bom, PushBackBomBuilder.HighEndBeam), Count(bom, PushBackBomBuilder.RearTope)));
@@ -381,8 +389,20 @@ namespace RackCad.Tests
 
             var bom = PickTowerBom.Build(plans);
             Assert.Equal(drawn[HeaderBlockRole.Separator], Count(bom, SystemBomBuilder.Separator));
-            Assert.Equal(drawn[HeaderBlockRole.Post], Count(bom, SystemBomBuilder.DerivedPost));
             Assert.Equal(280, Count(bom, BomBuilder.Cabecera));
+
+            // Lote 15: each derived post is two posts on the plate the lateral draws; the BOM buys one plate for the pair when the header is structural, and one
+            // under each when it is formed, as the BOM of the Dinámico.
+            int Of(string piece) => bom.Components.Where(component => component.Category == SystemBomBuilder.ReinforcedPost)
+                .Sum(component => component.Quantity * component.Pieces.Where(line => line.Category == piece).Sum(line => line.Quantity));
+            Assert.Equal((70, 35), (drawn[HeaderBlockRole.Post], drawn[HeaderBlockRole.BasePlate]));
+            Assert.Equal((70, construction == FrameConstruction.Formed ? 70 : 35, 35), (Of(BomBuilder.Post), Of(BomBuilder.BasePlate), Count(bom, SystemBomBuilder.ReinforcedPost)));
+            Assert.Equal(0, Count(bom, SystemBomBuilder.DerivedPost));
+
+            // Not reinforced, one post on each plate.
+            var single = Plans(Example() with { Construction = construction, DerivedPostReinforced = false });
+            var posts = Enumerable.Range(0, single.Lines.Count).Sum(line => single.Cut(line).LooseInstances.Count(piece => piece.Role == HeaderBlockRole.Post));
+            Assert.Equal((35, 35, 0), (posts, Count(PickTowerBom.Build(single), SystemBomBuilder.DerivedPost), Count(PickTowerBom.Build(single), SystemBomBuilder.ReinforcedPost)));
         }
     }
 }

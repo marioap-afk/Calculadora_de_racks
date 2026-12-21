@@ -97,6 +97,7 @@ namespace RackCad.UI.VentanaRackCad
             _hasBrokenLink = false;
             if (_variables != null) _links.SetOptions(LinkedPropertyOptions.ForPickTower(_variables, out _));
             OnPropertyChanged(nameof(DrawPalletsLink));
+            OnPropertyChanged(nameof(ReinforcedLink));
             OnPropertyChanged(nameof(HasTunnelLink));
             OnPropertyChanged(nameof(HasFloorsLink));
             OnPropertyChanged(nameof(GuideLink));
@@ -113,12 +114,15 @@ namespace RackCad.UI.VentanaRackCad
 
             _links.PlaceBeside(PickTowerLinkedProperties.DrawPallets,
                 _links.LinkBeside("kDrawPallets", SelectiveEditorViewModel.YesNoLinkLabel, PickTowerLinkedProperties.DrawPallets), nameof(DrawPalletsLink));
+            _links.PlaceBeside(PickTowerLinkedProperties.Reinforced, // Lote 15
+                _links.LinkBeside("kReinforced", SelectiveEditorViewModel.YesNoLinkLabel, PickTowerLinkedProperties.Reinforced), nameof(ReinforcedLink));
             _links.PlaceBeside(PickTowerLinkedProperties.HasTunnel,
                 _links.LinkBeside("kHasTunnel", SelectiveEditorViewModel.YesNoLinkLabel, PickTowerLinkedProperties.HasTunnel), nameof(HasTunnelLink));
             _links.PlaceBeside(PickTowerLinkedProperties.HasFloors,
                 _links.LinkBeside("kHasFloors", SelectiveEditorViewModel.YesNoLinkLabel, PickTowerLinkedProperties.HasFloors), nameof(HasFloorsLink));
             OnPropertyChanged(nameof(CanWriteHasFloors));
             OnPropertyChanged(nameof(CanWriteDrawPallets));
+            OnPropertyChanged(nameof(CanWriteReinforced));
             OnPropertyChanged(nameof(CanWriteHasTunnel));
             ShowHeaderChoices();
         }
@@ -172,6 +176,12 @@ namespace RackCad.UI.VentanaRackCad
         public SelectiveLinkedFieldItem DrawPalletsLink => (_links.Beside(PickTowerLinkedProperties.DrawPallets) as SelectiveElementFieldItem)?.Linked;
 
         public SelectiveLinkedFieldItem HasTunnelLink => (_links.Beside(PickTowerLinkedProperties.HasTunnel) as SelectiveElementFieldItem)?.Linked;
+
+        /// <summary>The field of the variable of «Reforzar el poste derivado» (Lote 15).</summary>
+        public SelectiveLinkedFieldItem ReinforcedLink => (_links.Beside(PickTowerLinkedProperties.Reinforced) as SelectiveElementFieldItem)?.Linked;
+
+        /// <summary>No variable gives «Reforzar el poste derivado».</summary>
+        public bool CanWriteReinforced => _links.ByHand(PickTowerLinkedProperties.Reinforced);
 
         /// <summary>No variable gives «Mostrar tarimas».</summary>
         public bool CanWriteDrawPallets => _links.ByHand(PickTowerLinkedProperties.DrawPallets);

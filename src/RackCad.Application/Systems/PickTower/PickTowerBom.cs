@@ -5,6 +5,7 @@ using System.Linq;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
+using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
@@ -85,8 +86,9 @@ namespace RackCad.Application.Systems.PickTower
                 foreach (var component in BomBuilder.SystemComponents(headers, plans.Catalog)) yield return Times(component, count);
 
                 var drawn = plans.Cut(line.Line).LooseInstances;
-                foreach (var group in drawn.Where(piece => piece.Role == HeaderBlockRole.Post).GroupBy(piece => (piece.PieceId, Length: LengthOf(piece))))
-                    yield return LoosePost(plans, group.Key.PieceId, group.Key.Length, group.Count() * count);
+                foreach (var group in LoosePosts(drawn).GroupBy(post => (post.Primary.PieceId, Length: LengthOf(post.Primary),
+                             Reinforcement: post.Reinforcement == null ? 0 : LengthOf(post.Reinforcement))))
+                    yield return LoosePost(plans, group.Key.PieceId, group.Key.Length, group.Key.Reinforcement, group.Count() * count);
                 foreach (var group in drawn.Where(piece => piece.Role == HeaderBlockRole.Separator).GroupBy(piece => (piece.PieceId, Length: LengthOf(piece))))
                     yield return Single(SystemBomBuilder.Separator, group.Key.PieceId, plans.Catalog, group.Key.Length, group.Count() * count);
             }
@@ -121,14 +123,48 @@ namespace RackCad.Application.Systems.PickTower
 
         private static double LengthOf(HeaderBlockInstance piece) => Math.Round(PickTowerPlans.Parameter(piece, SelectiveRackDefaults.LengthParam), 4);
 
-        // A post alone, with its base plate: as the BOM of the Dinámico counts its own.
-        private static BomComponent LoosePost(PickTowerPlans plans, string postId, double height, int quantity)
+        /// <summary>
+        /// Lote 15: the loose posts of a lateral, each with its reinforcement or null. The engine of the Dinámico draws a reinforced one as its post on
+        /// a base plate and, right after it, the second post with no plate of its own.
+        /// </summary>
+        internal static IEnumerable<(HeaderBlockInstance Primary, HeaderBlockInstance Reinforcement)> LoosePosts(IReadOnlyList<HeaderBlockInstance> drawn)
         {
-            var post = Single(SystemBomBuilder.DerivedPost, postId, plans.Catalog, height, quantity);
-            post.Description = SystemBomBuilder.DerivedPost;
+            var plates = drawn.Where(piece => piece.Role == HeaderBlockRole.BasePlate).Select(piece => piece.ConnectionAnchor).ToList();
+            HeaderBlockInstance primary = null;
+            foreach (var post in drawn.Where(piece => piece.Role == HeaderBlockRole.Post))
+            {
+                if (primary != null && !plates.Any(at => Math.Abs(at.X - post.ConnectionAnchor.X) < 1e-6 && Math.Abs(at.Y - post.ConnectionAnchor.Y) < 1e-6))
+                {
+                    yield return (primary, post);
+                    primary = null;
+                    continue;
+                }
+
+                if (primary != null) yield return (primary, null);
+                primary = post;
+            }
+
+            if (primary != null) yield return (primary, null);
+        }
+
+        // A post alone, with its base plate, and with its reinforcement (Lote 15): as the BOM of the Dinámico counts its own, two posts on one plate
+        // when the header is structural and a plate under each when it is formed.
+        private static BomComponent LoosePost(PickTowerPlans plans, string postId, double height, double reinforcement, int quantity)
+        {
+            var reinforced = reinforcement > 0;
+            var category = reinforced ? SystemBomBuilder.ReinforcedPost : SystemBomBuilder.DerivedPost;
+            var post = Single(category, postId, plans.Catalog, height, quantity);
+            post.Description = category;
             var pieces = new List<BomLine> { Piece(BomBuilder.Post, postId, plans.Catalog, height) };
+            if (reinforced) pieces.Add(Piece(BomBuilder.Post, postId, plans.Catalog, reinforcement));
             var plateId = DynamicFrontGeometry.PlateId(plans.Frame(plans.Rack.Height), plans.Catalog);
-            if (!string.IsNullOrWhiteSpace(plateId)) pieces.Add(Piece(BomBuilder.BasePlate, plateId, plans.Catalog, 0));
+            if (!string.IsNullOrWhiteSpace(plateId))
+            {
+                var plate = Piece(BomBuilder.BasePlate, plateId, plans.Catalog, 0);
+                if (reinforced && HeaderConstructionRules.For(plans.Rack.Construction).ReinforcementHasOwnBasePlate) plate.Quantity = 2;
+                pieces.Add(plate);
+            }
+
             post.Pieces = pieces;
             return post;
         }

@@ -764,6 +764,15 @@
             <TabItem x:Name="AdvancedTab" Header="Avanzado">
                 <ScrollViewer x:Name="TowerAdvancedScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="TowerAdvanced" Margin="10">
+                        <!-- Lote 15: the derived posts, as in «Avanzado» of the Dinámico; on unless somebody asks otherwise. -->
+                        <TextBlock Text="Poste derivado" Style="{StaticResource GroupTitle}" Margin="0,0,0,2" />
+                        <StackPanel Margin="0,0,0,8" HorizontalAlignment="Left">
+                            <CheckBox x:Name="TowerReinforcedBox" Content="Reforzar el poste derivado" IsChecked="{Binding DerivedPostReinforced}" IsEnabled="{Binding CanWriteReinforced}"
+                                      ToolTip="Donde se juntan dos separadores sin cabecera, el poste lleva otro al lado, como en el Dinámico y el Push Back. Va reforzado salvo que se pida lo contrario."
+                                      AutomationProperties.Name="Reforzar el poste derivado" />
+                            <ContentControl Content="{Binding ReinforcedLink}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                            Visibility="{Binding ReinforcedLink.InSight, Converter={StaticResource UtFlagToVisibility}, FallbackValue=Collapsed}" />
+                        </StackPanel>
                         <TextBlock Text="Módulos" Style="{StaticResource GroupTitle}" Margin="0,0,0,2" />
                         <TextBlock Style="{StaticResource UtText}"
                                    Text="Las cabeceras y los separadores van en orden, del lado A al lado B. Cambia el fondo de cualquiera; los de arriba del túnel cambian también su ancho. Borra un fondo para volver al calculado." />

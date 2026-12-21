@@ -203,6 +203,15 @@ namespace RackCad.UI.VentanaRackCad
 
         private string TowerName => string.IsNullOrWhiteSpace(PickTower.OpenedName) ? PickTower.OpenedRackId : PickTower.OpenedName.Trim();
 
+        /// <summary>
+        /// Lote 15 (D-158): the page that shows the active rack. The editor of a tower is the page «Torre de picking», so the tower opened there is
+        /// shown there when it is chosen in the list or selected in the drawing, as the editor of a Dinámico or a Push Back opened in the window
+        /// shows its rack in the page of the rack. Any other rack, or a tower that is not the one opened, has the page of the rack and its offer.
+        /// </summary>
+        private RackCadWindowPage PageOfTheActiveRack => Panel.PresentedSession is { } session && IsTowerOpened(session, Panel.Browser.ActiveRackId)
+            ? RackCadWindowPage.TorrePicking
+            : RackCadWindowPage.Rack;
+
         private bool PickTowerDraftState(SessionId session, string rackId, out bool writing, out bool dirty)
         {
             writing = dirty = false;

@@ -190,7 +190,8 @@ namespace RackCad.UI.VentanaRackCad
             WireUpdateAllDoor(door); // T6 at: «Actualizar todo» (RackCadWindowViewModel.UpdateAll.cs)
 
             RackList = new RackListViewModel(panel.BrowserSummaryPort, panel.PilotEditPort, panel.Browser, DraftStateOf);
-            RackList.RackOpened += () => ShowPage(RackCadWindowPage.Rack);
+            RackList.RackOpened += () => ShowPage(PageOfTheActiveRack); // I-79 Lote 15: the tower opened in its page, there
+            RackList.RackClosed += () => ShowPage(RackCadWindowPage.Rack);
             // The header counts the racks of the list: it follows every reading of it, also «Volver a leer la lista» (O-1 of the smoke).
             RackList.PropertyChanged += (_, e) =>
             {
@@ -1143,7 +1144,7 @@ namespace RackCad.UI.VentanaRackCad
 
             if (isNew && Panel.Browser.FollowSelection
                 && string.Equals(selected, Panel.Browser.ActiveRackId, StringComparison.OrdinalIgnoreCase) && !WarehouseKeepsPage) // T5 al (AL-S15)
-                ShowPage(RackCadWindowPage.Rack);
+                ShowPage(PageOfTheActiveRack); // I-79 Lote 15: a tower opened in its page is shown there
         }
 
         private static bool IsAlive(IWorkspaceBrowserSummaryPort port, SessionId session)
@@ -1461,7 +1462,7 @@ namespace RackCad.UI.VentanaRackCad
                 {
                     var active = Panel.Browser.ActiveRackId;
                     var changed = !string.Equals(active, _lastActiveRack, StringComparison.Ordinal);
-                    if (active != null && changed && !_bomKeepsPage && !WarehouseKeepsPage) ShowPage(RackCadWindowPage.Rack); // T4 bom: «Ver en el dibujo» stays on the BOM; T5 al: «Almacén» too (AL-S15)
+                    if (active != null && changed && !_bomKeepsPage && !WarehouseKeepsPage) ShowPage(PageOfTheActiveRack); // T4 bom: «Ver en el dibujo» stays on the BOM; T5 al: «Almacén» too (AL-S15); I-79 Lote 15
                     _lastActiveRack = active;
                     OnPropertyChanged(nameof(NoRackText));
                     if (changed)

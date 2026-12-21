@@ -42,9 +42,10 @@ namespace RackCad.Tests
             var bom = Bom();
             var structure = bom.OfPart(BomParts.Structure);
 
-            Assert.Equal(new[] { BomBuilder.Cabecera, SystemBomBuilder.DerivedPost, SystemBomBuilder.Separator }.OrderBy(c => c),
+            // Lote 15: its derived posts go reinforced.
+            Assert.Equal(new[] { BomBuilder.Cabecera, SystemBomBuilder.ReinforcedPost, SystemBomBuilder.Separator }.OrderBy(c => c),
                 structure.Components.Select(component => component.Category).Distinct().OrderBy(c => c));
-            foreach (var category in new[] { BomBuilder.Cabecera, SystemBomBuilder.DerivedPost, SystemBomBuilder.Separator })
+            foreach (var category in new[] { BomBuilder.Cabecera, SystemBomBuilder.ReinforcedPost, SystemBomBuilder.Separator })
                 Assert.Equal(Count(bom, category), Count(structure, category));
 
             // The 128 Push Back beds with their largueros, high ends and topes; the 32 beds from side to side are Dinámicos.
@@ -77,10 +78,11 @@ namespace RackCad.Tests
             var bom = Bom();
             var parts = bom.Parts.Select(bom.OfPart).ToList();
 
-            // The whole tower, as the Lote 13 counted it before it had parts (compared line by line with its DLL): nothing dropped or counted twice.
-            Assert.Equal((13787, 4680), (bom.TotalPieces, bom.TotalComponents));
+            // The whole tower, as the Lote 13 counted it before it had parts (compared line by line with its DLL): nothing dropped or counted twice. Lote 15:
+            // and the second post of each of its 35 derived posts, which go reinforced on the plate of the first (its headers are structural).
+            Assert.Equal((13787 + 35, 4680), (bom.TotalPieces, bom.TotalComponents));
             Assert.Equal(new[] { ("Cabecera", 280), ("Cama", 160), ("Larguero", 138), ("Larguero IN/OUT", 192), ("Larguero intermedio", 1376), ("Larguero troquel redondo", 128),
-                    ("Piso", 423), ("Poste derivado", 35), ("Seguridad", 452), ("Separador", 1368), ("Tope posterior", 128) },
+                    ("Piso", 423), ("Poste reforzado", 35), ("Seguridad", 452), ("Separador", 1368), ("Tope posterior", 128) },
                 bom.Components.GroupBy(component => component.Category).Select(group => (group.Key, group.Sum(component => component.Quantity))).OrderBy(pair => pair.Key, StringComparer.Ordinal));
 
             Assert.Equal(bom.TotalPieces, parts.Sum(part => part.TotalPieces));

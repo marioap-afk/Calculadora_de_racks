@@ -87,6 +87,19 @@ namespace RackCad.Application.Persistence
 
         public double? FrontWidth { get; set; }
 
+        /// <summary>
+        /// Lote 15: the width follows the front of the pallet. Written only when it does: a tower saved before has its width as written, so opening it
+        /// never changes it.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? IsFrontWidthCalculated { get; set; }
+
+        /// <summary>
+        /// Lote 15: the derived posts go reinforced. Written only when they do: a tower saved before has them alone, and opens and draws as it was.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? DerivedPostReinforced { get; set; }
+
         public List<double> Levels { get; set; }
 
         public List<PickTowerFrontDocument> Fronts { get; set; }
@@ -155,6 +168,8 @@ namespace RackCad.Application.Persistence
                 PalletDepth = rack.PalletDepth,
                 PalletHeight = rack.PalletHeight,
                 FrontWidth = rack.FrontWidth,
+                IsFrontWidthCalculated = rack.IsFrontWidthCalculated ? true : null,
+                DerivedPostReinforced = rack.DerivedPostReinforced ? true : null,
                 Levels = (rack.Levels ?? Array.Empty<double>()).ToList(),
                 Fronts = (rack.Fronts ?? Array.Empty<PickTowerFront>()).Select(front => PickTowerFrontDocument.FromDomain(front, rack.LevelCount)).ToList(),
                 CrossTunnels = (rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>())
@@ -200,6 +215,8 @@ namespace RackCad.Application.Persistence
                 PalletDepth = PalletDepth ?? throw Missing(nameof(PalletDepth)),
                 PalletHeight = PalletHeight ?? throw Missing(nameof(PalletHeight)),
                 FrontWidth = FrontWidth ?? throw Missing(nameof(FrontWidth)),
+                IsFrontWidthCalculated = IsFrontWidthCalculated ?? false,
+                DerivedPostReinforced = DerivedPostReinforced ?? false,
                 Levels = levels,
                 Fronts = Each(Fronts ?? throw Missing(nameof(Fronts)), nameof(Fronts), (front, where) => front.ToDomain(where, levels.Length + 1)),
                 CrossTunnels = Each(CrossTunnels ?? throw Missing(nameof(CrossTunnels)), nameof(CrossTunnels), (tunnel, where) => new PickTowerCrossTunnel(

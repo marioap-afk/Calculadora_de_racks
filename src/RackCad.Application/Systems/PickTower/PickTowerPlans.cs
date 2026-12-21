@@ -362,7 +362,7 @@ namespace RackCad.Application.Systems.PickTower
                 HeaderPostCatalogId = RackCabeceraTemplateChoice.PostOf(PickTowerCabeceraTemplate.Of(Rack), PickTowerPosts.ChosenOf(Rack, _catalog)?.Id),
                 PostPeralte = structural ? PickTowerPosts.ChosenOf(Rack, _catalog)?.Width ?? PickTowerPosts.StructuralWidth : PickTowerCabeceraTemplate.PeralteOf(Rack) ?? 0,
                 ManualHeaderHeightOverride = height,
-                DerivedPostReinforced = false,
+                DerivedPostReinforced = Rack.DerivedPostReinforced, // Lote 15: the rule of the Dinámico and the Push Back
                 AllowsNonNestedDepthRanges = true,
             };
             foreach (var front in fronts)

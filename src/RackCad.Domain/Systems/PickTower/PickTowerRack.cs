@@ -260,6 +260,18 @@ namespace RackCad.Domain.Systems.PickTower
         /// <summary>The length of the beams of a front; a front may have its own.</summary>
         public double FrontWidth { get; init; } = DefaultFrontWidth;
 
+        /// <summary>
+        /// Lote 15: the length of the beams is the one the front of a pallet asks for, and follows it (<c>PickTowerWidths</c>), as in the Dinámico and
+        /// the Push Back; false: it was written by hand, or the tower comes from before it was calculated.
+        /// </summary>
+        public bool IsFrontWidthCalculated { get; init; }
+
+        /// <summary>
+        /// Lote 15: the derived posts, the ones where two separators meet with no header between them, go with a second post beside them, as in the
+        /// Dinámico and the Push Back. Always, unless somebody asks otherwise; a tower saved before has them alone, as it was drawn.
+        /// </summary>
+        public bool DerivedPostReinforced { get; init; } = true;
+
         /// <summary>The elevation of the lower end of the beds of each level over the floor, from the bottom up. The floor is not in the list.</summary>
         public IReadOnlyList<double> Levels { get; init; } = Array.Empty<double>();
 
