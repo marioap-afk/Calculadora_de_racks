@@ -2,14 +2,18 @@ using System.Collections.Generic;
 
 namespace RackCad.Application.Bom
 {
-    /// <summary>Renders a <see cref="BillOfMaterials"/> as a real <c>.xlsx</c> (one sheet). A component BOM exports two
+    /// <summary>Renders a <see cref="BillOfMaterials"/> as a real <c>.xlsx</c> (one sheet, written as a native Excel table with filters,
+    /// I-83 H82; no PivotTable). A component BOM exports two
     /// levels (a "Componente" row per component, then its "Pieza" rows with TOTAL quantities = per-unit × component qty);
     /// a flat/piece BOM keeps the classic single-level columns. Same data as <see cref="BomCsvExporter"/>, in Excel,
     /// with the same «Calculadas» when there are calculated items (I-77) and the same «Parte» when the BOM has parts (I-79 Lote 14).</summary>
     public static class BomXlsxExporter
     {
+        /// <summary>Stable name of the native table of the sheet (I-83, H82). Distinct from the consolidated one, so both can be told apart.</summary>
+        public const string TableName = "RackCadBOMRack";
+
         public static byte[] ToXlsx(BillOfMaterials bom)
-            => XlsxWriter.Build(new[] { new XlsxSheet("Lista de materiales", Rows(bom)) });
+            => XlsxWriter.Build(new[] { new XlsxSheet("Lista de materiales", Rows(bom), new XlsxTableDefinition(TableName)) });
 
         /// <summary>The BOM sheet rows (header + data), reused by the consolidated exporter's per-rack blocks.</summary>
         internal static List<IReadOnlyList<XlsxCell>> Rows(BillOfMaterials bom)

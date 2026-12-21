@@ -106,9 +106,10 @@ namespace RackCad.Application.BomItems
             Pieces = new List<BomLine> { new BomLine { Category = piece.Category, ProfileId = piece.Id, Description = piece.Label, Length = length, Quantity = 1 } },
         };
 
-        // The same piece the rack draws, or another item with it, is one line, with the rule of the total of the drawing. I-79 Lote 14: a
-        // piece a tower draws in two of its parts (the same larguero in a Push Back and in the paso de gato) cannot say which part the item is
-        // of: the item is its own line, of «Otras partidas», and another item of that piece joins it.
+        // The same piece the rack draws, or another item with it, is one line, by category, length and recipe (ConsolidatedBomBuilder.KeyOf;
+        // the total of the drawing also looks at profile and description since I-83). I-79 Lote 14: a piece a tower draws in two of its parts
+        // (the same larguero in a Push Back and in the paso de gato) cannot say which part the item is of: the item is its own line, of «Otras
+        // partidas», and another item of that piece joins it.
         private static void Join(List<BomComponent> components, BomComponent more)
         {
             var key = ConsolidatedBomBuilder.KeyOf(more);

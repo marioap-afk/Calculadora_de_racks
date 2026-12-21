@@ -1,0 +1,137 @@
+<UserControl x:Class="RackCad.UI.VentanaRackCad.RackCadPerformancePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.Name="Rendimiento del dibujo"
+             FontFamily="Segoe UI"
+             FontSize="12">
+    <!-- The page «Rendimiento» of the RackCad window (I-82), behind «Rendimiento» of the header. Its context is the view-model of the page
+         (RackCadPerformancePageViewModel). Everything wraps, so it reads at the width of a docked palette. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RackCad.UI;component/VentanaRackCad/RackCadUtilityStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="14,10">
+            <TextBlock Text="Rendimiento del dibujo" Style="{StaticResource UtPageTitle}" />
+            <TextBlock x:Name="PerformanceIntroText" Text="{Binding Intro}" Style="{StaticResource UtText}" />
+            <WrapPanel Margin="0,0,0,8">
+                <Button x:Name="AnalyzeButton" Content="Analizar" Padding="12,4" Margin="0,0,8,4" Style="{StaticResource PrimaryButtonStyle}"
+                        AutomationProperties.Name="Analizar el dibujo, solo lectura"
+                        ToolTip="Lee el dibujo y enseña lo que tiene. No cambia nada." Click="OnAnalyzeClick" />
+                <Button x:Name="LightenButton" Content="Aligerar…" Padding="12,4" Margin="0,0,8,4" Style="{StaticResource SecondaryButtonStyle}"
+                        AutomationProperties.Name="Aligerar: elegir definiciones sin uso para borrar"
+                        ToolTip="Analiza otra vez y deja elegir qué definiciones sin uso borrar. Nada se borra sin tu confirmación." Click="OnLightenClick" />
+            </WrapPanel>
+
+            <TextBlock x:Name="NoAnalysisText" Text="{Binding NoAnalysisText}" Style="{StaticResource UtPlain}"
+                       Visibility="{Binding HasNoAnalysis, Converter={StaticResource UtFlagToVisibility}}" />
+
+            <StackPanel x:Name="AnalysisPanel" Visibility="{Binding HasAnalysis, Converter={StaticResource UtFlagToVisibility}}">
+                <Border x:Name="OutcomePanel" Style="{StaticResource UtBanner}" Margin="0,0,0,8"
+                        Visibility="{Binding HasOutcome, Converter={StaticResource UtFlagToVisibility}}">
+                    <TextBlock x:Name="OutcomeText" Text="{Binding OutcomeText}" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource ShellTextPrimaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding OutcomeFailed}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource ShellStatusErrorBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+
+                <StackPanel x:Name="BeforePanel" Visibility="{Binding HasBefore, Converter={StaticResource UtFlagToVisibility}}" Margin="0,0,0,8">
+                    <TextBlock Text="Antes de aligerar" Style="{StaticResource UtBlockTitle}" />
+                    <ItemsControl x:Name="BeforeLineList" ItemsSource="{Binding BeforeLines}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,2" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <TextBlock x:Name="AnalysisTitle" Text="{Binding Title}" Style="{StaticResource UtBlockTitle}" />
+                <ItemsControl x:Name="LineList" ItemsSource="{Binding Lines}" Focusable="False" AutomationProperties.Name="Análisis del dibujo">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,2" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- «Aligerar»: the choice and the confirmation. Erasing happens in RACKALIGERAR, which checks the choice again. -->
+                <Border x:Name="ChoosePanel" Style="{StaticResource UtBanner}" Margin="0,10,0,0"
+                        Visibility="{Binding IsChoosing, Converter={StaticResource UtFlagToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="Aligerar: elige qué borrar" Style="{StaticResource UtBlockTitle}" />
+                        <TextBlock x:Name="NoCandidatesText" Text="{Binding NoCandidatesText}" Style="{StaticResource UtPlain}"
+                                   Visibility="{Binding HasNoCandidates, Converter={StaticResource UtFlagToVisibility}}" />
+                        <StackPanel Visibility="{Binding HasCandidates, Converter={StaticResource UtFlagToVisibility}}">
+                            <WrapPanel Margin="0,0,0,4">
+                                <Button x:Name="ChooseAllButton" Content="Elegir todas" Padding="8,2" Margin="0,0,6,4" Style="{StaticResource SecondaryButtonStyle}" Click="OnChooseAllClick" />
+                                <Button x:Name="ChooseNoneButton" Content="Ninguna" Padding="8,2" Margin="0,0,8,4" Style="{StaticResource SecondaryButtonStyle}" Click="OnChooseNoneClick" />
+                                <TextBlock x:Name="ChosenText" Text="{Binding ChosenText}" VerticalAlignment="Center" Margin="0,0,0,4"
+                                           Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                            </WrapPanel>
+                            <ItemsControl x:Name="CandidateList" ItemsSource="{Binding Candidates}" AutomationProperties.Name="Definiciones que se pueden borrar">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay}" Margin="0,1" AutomationProperties.Name="{Binding Name}">
+                                            <TextBlock TextWrapping="Wrap">
+                                                <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                                <Run Text=" · " />
+                                                <Run Text="{Binding Detail, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <CheckBox x:Name="ConfirmCheck" Margin="0,8,0,0" IsChecked="{Binding Confirmed, Mode=TwoWay}" AutomationProperties.Name="Confirmar el borrado">
+                                <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="EraseButton" Content="Borrar las elegidas" Padding="12,4" Margin="0,0,8,4" Style="{StaticResource UtDangerButton}"
+                                        IsEnabled="{Binding CanErase}" ToolTip="{Binding EraseBlockedText}" ToolTipService.ShowOnDisabled="True"
+                                        AutomationProperties.Name="Borrar las definiciones elegidas" Click="OnEraseClick" />
+                                <TextBlock x:Name="EraseBlockedText" Text="{Binding EraseBlockedText}" Style="{StaticResource UtOptional}" VerticalAlignment="Center" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel x:Name="ProtectedPanel" Margin="0,10,0,0" Visibility="{Binding HasProtected, Converter={StaticResource UtFlagToVisibility}}">
+                    <TextBlock Text="Sin uso, pero se protegen" Style="{StaticResource UtBlockTitle}" />
+                    <ItemsControl x:Name="ProtectedList" ItemsSource="{Binding Protected}" Focusable="False" AutomationProperties.Name="Definiciones protegidas">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,3">
+                                    <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                    <Run Text=": " />
+                                    <Run Text="{Binding Reason, Mode=OneWay}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock Text="Lo que no hace" Style="{StaticResource UtBlockTitle}" Margin="0,12,0,4" />
+            <ItemsControl x:Name="LimitList" ItemsSource="{Binding Limits}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,2" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

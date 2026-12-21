@@ -61,6 +61,7 @@ namespace RackCad.UI.VentanaRackCad
         private void OnUtilityPageShown(RackCadWindowPage page)
         {
             OnPropertyChanged(nameof(IsAyudaPage));
+            OnPropertyChanged(nameof(IsRendimientoPage)); // I-82
             if (page != RackCadWindowPage.Biblioteca) return;
             RefreshUtilitySettings();
             Library.Read();

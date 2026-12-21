@@ -2825,3 +2825,7 @@ Fuera de esta propuesta: el cálculo estructural y las cargas (diferidos por el 
 - **Fuente:** I-74-L03, smoke técnico (OV-05).
 - **Hecho:** tras cambiar un valor rechazado por uno bueno, el texto rojo «Comprobado: 1 problema. …» sigue hasta «Actualizar».
 - **Qué haría falta:** borrarlo al cambiar el borrador de «Variables».
+
+## I-87 · Pendiente en AutoCAD, 2026-12-21
+
+Comprobar la rueda sobre la vista previa de Perfil estructural con la paleta baja, primero con foco en un campo y luego en el dibujo. Comparar anchos estrecho y amplio. En las pruebas WPF la página ya se desplaza. La entrega hace visible la respuesta de inserción y deja abierta la reproducción del problema de la rueda en AutoCAD.

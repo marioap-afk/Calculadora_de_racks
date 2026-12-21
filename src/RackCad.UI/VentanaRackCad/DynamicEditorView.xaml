@@ -115,7 +115,7 @@
                          while AutoCAD writes. -->
                     <Button x:Name="InsertViewButton" Content="{Binding InsertViewLabel}" Margin="0,12,8,4" Padding="12,4" VerticalAlignment="Top"
                             IsEnabled="{Binding CanOpenInsertPanel}"
-                            ToolTip="Escribe el borrador en las vistas del dibujo y después inserta las vistas que elijas, enlazadas al rack."
+                            ToolTip="{Binding InsertViewToolTip}"
                             AutomationProperties.ItemStatus="{Binding InsertPanelStatus}"
                             AutomationProperties.Name="Insertar vistas del rack" Click="OnInsertViewClick">
                         <Button.Style>

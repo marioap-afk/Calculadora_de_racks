@@ -34,6 +34,28 @@ public class CabeceraDoorTests
 
     // ------------------------------------------------------------------ the rules
 
+    // I-85: a new cabecera whose placement was cancelled is named as a cabecera, with a name in its draft or without one.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Nave A")]
+    public void ACancelledNewCabeceraIsNamedAsACabeceraWithOrWithoutAName(string? name)
+    {
+        var answer = RackDoorRules.AnswerForNewCabecera(6, "CAB-1", 0, name!);
+
+        Assert.Equal((6L, "CAB-1", false, (string?)null), (answer.RequestId, answer.RackId, answer.Written, answer.Name));
+        Assert.Equal("AutoCAD no insertó la cabecera nueva: se canceló la colocación o no se pudo preparar. El borrador sigue en la ventana; "
+            + "revisa la línea de órdenes de AutoCAD.", answer.Message);
+        Assert.DoesNotContain("rack", answer.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(RackDoorRules.AnswerForNewRack(6, "CAB-1", 0, name!) with { Message = answer.Message }, answer); // only the words change
+    }
+
+    [Theory]
+    [InlineData(1, null)]
+    [InlineData(2, "Cabecera 3")]
+    public void APlacedNewCabeceraKeepsTheAnswerOfTheOtherNewRacks(int placed, string? name)
+        => Assert.Equal(RackDoorRules.AnswerForNewRack(6, "CAB-1", placed, name!), RackDoorRules.AnswerForNewCabecera(6, "CAB-1", placed, name!));
+
     [Fact]
     public void ACabeceraOpensWithItsHeaderAsItIsAndShowsTheNameOfTheEnvelopeWhenItHasNone()
     {
@@ -256,7 +278,8 @@ public class CabeceraDoorTests
             "RackCad.UI.VentanaRackCad.CabeceraDoorInsertion.NewRackRequest(write.RackId, write.Cabecera, write.InsertViews)",
             "var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);",
             "RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,",
-            "RackDoorRules.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count,");
+            "RackDoorRules.AnswerForNewCabecera(pending.RequestId, pending.RackId, placed.Count,");
+        Assert.DoesNotContain("RackDoorRules.AnswerForNewRack(", nuevo, StringComparison.Ordinal); // I-85: the answer names the cabecera
         Assert.DoesNotMatch(new Regex(@"new\s+RackDesignWritten\s*\([^;]*,\s*true\s*,"), nuevo);
 
         // The request of a new rack is the one of the classic configurator opened from «Nuevo»: the cabecera, the identity of the window, no

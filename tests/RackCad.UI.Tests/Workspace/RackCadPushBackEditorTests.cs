@@ -750,5 +750,65 @@ namespace RackCad.UI.Tests
                 Assert.Empty(errors.Messages);
             }));
         }
+
+        // I-86: the help of «Insertar en el dibujo…» of a new Push Back (of one or two ways) speaks of no views of the drawing; once
+        // AutoCAD placed it, the button is «Insertar vista…» with the help it always had.
+        [Fact]
+        public void TheHelpOfInsertOfANewPushBackSpeaksOfNoViewsOfTheDrawingAndAfterTheInsertIsTheOneOfEditing()
+        {
+            StaTestRunner.Run(() => WithBindingErrors(errors =>
+            {
+                var rig = new Rig();
+                rig.Window.StartNewPushBack();
+                var editor = rig.Window.NewPushBackEditor!;
+                var view = new PushBackEditorView(editor);
+                Lay(view);
+
+                Assert.Equal("Insertar en el dibujo…", view.InsertViewButton.Content);
+                Assert.Equal(PushBackEditorViewModel.NewRackInsertToolTip, view.InsertViewButton.ToolTip);
+                Assert.DoesNotContain("vistas del dibujo", (string)view.InsertViewButton.ToolTip);
+
+                // Of two ways it is still a new rack, with the same help.
+                Assert.False(editor.IsTwoSided);
+                editor.TwoWay = true;
+                Lay(view);
+                Assert.True(editor.IsTwoSided);
+                Assert.Equal(PushBackEditorViewModel.NewRackInsertToolTip, view.InsertViewButton.ToolTip);
+
+                var raised = new List<string?>();
+                editor.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+                editor.InsertView();
+                editor.InsertPanel!.Mark(RackViewAddress.Whole(DimensionViewKind.Planta));
+                editor.InsertPanel.Insert();
+                rig.Door.AnswerLastWrite(true, "AutoCAD insertó el rack nuevo «Push Back 1» con 1 vista.", "Push Back 1");
+                Lay(view);
+
+                Assert.False(editor.IsNewRack);
+                Assert.Contains(nameof(PushBackEditorViewModel.InsertViewToolTip), raised);
+                Assert.Equal("Insertar vista…", view.InsertViewButton.Content);
+                Assert.Equal("Escribe el borrador en las vistas del dibujo y después inserta las vistas que elijas, enlazadas al rack.",
+                    view.InsertViewButton.ToolTip);
+                Assert.Empty(errors.Messages);
+            }));
+        }
+
+        [Fact]
+        public void TheHelpOfInsertViewOfAPushBackOfTheDrawingIsTheOneItAlwaysHad()
+        {
+            StaTestRunner.Run(() => WithBindingErrors(errors =>
+            {
+                foreach (var editor in new[] { new Rig().OpenEditor(), new Rig().OpenEditor("PB-2", "pb-20-ab", "PB 2") })
+                {
+                    var view = new PushBackEditorView(editor);
+                    Lay(view);
+                    Assert.False(editor.IsNewRack);
+                    Assert.Equal("Insertar vista…", view.InsertViewButton.Content);
+                    Assert.Equal("Escribe el borrador en las vistas del dibujo y después inserta las vistas que elijas, enlazadas al rack.",
+                        view.InsertViewButton.ToolTip);
+                }
+
+                Assert.Empty(errors.Messages);
+            }));
+        }
     }
 }

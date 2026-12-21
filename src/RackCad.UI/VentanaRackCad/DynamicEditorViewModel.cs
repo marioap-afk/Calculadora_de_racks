@@ -915,6 +915,15 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Insertar vista…» for a rack of the drawing; «Insertar en el dibujo…» for a new one.</summary>
         public string InsertViewLabel => _isNewRack ? "Insertar en el dibujo…" : "Insertar vista…";
 
+        /// <summary>The help of the button (I-86, as the one of the cabecera): a new rack has no views in the drawing to write yet.</summary>
+        public string InsertViewToolTip => _isNewRack ? NewRackInsertToolTip : InsertViewsToolTip;
+
+        internal const string NewRackInsertToolTip =
+            "Coloca el rack nuevo en el dibujo con las vistas que elijas, en su orden; si no le pones nombre, toma el automático.";
+
+        internal const string InsertViewsToolTip =
+            "Escribe el borrador en las vistas del dibujo y después inserta las vistas que elijas, enlazadas al rack.";
+
         /// <summary>The views can be inserted now (T4 ins: the panel enables «Insertar N vistas» with this and at least one view marked).</summary>
         public bool CanInsertView => string.IsNullOrEmpty(InsertViewBlockedText);
 
@@ -980,6 +989,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(IsNewRack));
             OnPropertyChanged(nameof(OffersReopen));
             OnPropertyChanged(nameof(InsertViewLabel));
+            OnPropertyChanged(nameof(InsertViewToolTip));
             RaiseState();
         }
 
