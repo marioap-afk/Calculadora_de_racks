@@ -581,14 +581,14 @@ namespace RackCad.UI.Tests
             var page = new Rig().Page;
             page.Tab = MezzanineTab.Ends;
             string Row(string name) => ((MezzanineText)page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).First(row => row.Cells[0] is MezzanineText text && text.Text == name).Cells[^1]).Text;
-            const string three = "separadores a 4.2, 26.2, 48.2; largueros a 6.5, 28.5, 48.5";
+            const string three = "separadores a 4.1, 26.1, 48.1; largueros a 6.4, 28.4, 48.4"; // over the larguero, its entrepaños and the cover
             Assert.Equal(new[] { three, three, three, "largueros a 41.5, 79.5" }, new[] { "Piso 3", "Piso 2", "Piso 1", "Planta baja" }.Select(Row).ToArray());
 
             // Each level has its own; the others do not change.
             Box(page, "Separadores del barandal, Piso 2").Text = "4";
             Box(page, "Cuántos largueros de barandal, Piso 2").Text = "2";
             Box(page, "Altura del barandal, Piso 2").Text = "60";
-            Assert.Equal((three, "separadores a 4.2, 22.2, 42.2, 60.2; largueros a 6.5, 60.5"), (Row("Piso 3"), Row("Piso 2")));
+            Assert.Equal((three, "separadores a 4.1, 22.1, 42.1, 60.1; largueros a 6.4, 60.4"), (Row("Piso 3"), Row("Piso 2")));
             Choose(List(page, "Largueros del barandal, Piso 1"), "No lleva");
             Assert.Equal((false, false, true), (Box(page, "Cuántos largueros de barandal, Piso 1").IsEnabled, Box(page, "Claro entre largueros, Piso 1").IsEnabled, Box(page, "Altura del barandal, Piso 1").IsEnabled));
             Box(page, "Separadores del barandal, Piso 1").Text = "0";
@@ -603,7 +603,7 @@ namespace RackCad.UI.Tests
 
             // Of what they are is the same on every level.
             Choose(List(page, "Separador del barandal"), "Estructural");
-            Assert.StartsWith("separadores a 6.1, 28.1, 48.1;", Row("Piso 3"));
+            Assert.StartsWith("separadores a 6, 28, 48;", Row("Piso 3"));
             Choose(List(page, "Larguero del barandal"), "Tubo 1.9\"");
             Assert.False(List(page, "Peralte del larguero del barandal").IsEnabled); // the tube has one
             Assert.DoesNotContain("Ninguno", List(page, "Larguero del barandal").Options.Select(option => option.Label));
@@ -622,7 +622,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { true, true, true, true }, On());
             page.Change(rack => rack with { Railing = rack.Railing with { LongFaces = false } });
             Assert.Equal(new[] { true, false, true, false }, On());
-            Assert.StartsWith("separadores a 6.1", Row("Piso 3"));
+            Assert.StartsWith("separadores a 6,", Row("Piso 3"));
             Assert.DoesNotContain("largueros", Row("Piso 3"));
             page.Change(rack => rack with { Railing = rack.Railing with { Ends = false } });
             Assert.Equal(new[] { false, false, false, false }, On());
