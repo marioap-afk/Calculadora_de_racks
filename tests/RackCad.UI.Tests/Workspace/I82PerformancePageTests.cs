@@ -253,7 +253,7 @@ namespace RackCad.UI.Tests
                 Assert.True(view.RendimientoPage.EraseButton.IsEnabled);
                 Click(view.RendimientoPage.EraseButton);
                 Assert.Equal("BASURA", Assert.Single(Assert.Single(rig.Door.Requests).Choices).Name);
-                Assert.Contains(Descendants<TextBlock>(view.RendimientoPage.ProtectedList), t => t.Text.Contains("POSTE"));
+                Assert.Contains(Descendants<TextBlock>(view.RendimientoPage.ProtectedList), t => t.Inlines.OfType<System.Windows.Documents.Run>().Any(r => r.Text.Contains("POSTE"))); // the line is made of Runs
             }));
         }
 
