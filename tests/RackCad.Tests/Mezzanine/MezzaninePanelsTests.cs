@@ -108,7 +108,17 @@ namespace RackCad.Tests
             Assert.Equal(Enumerable.Range(0, 4).Select(one => Math.Round(first - length / 2 + length * (one + 0.5) / 4, 6)), Along(alone));
             Assert.Empty(MezzaninePanels.NoticesOf(assembly));
 
-            // Many more at one side than at the other meet over the larguero: the page says it.
+            // Not as many at one side as at the other: by distance in the aisles (six) and four inside, the second side moves to where none meets.
+            var mixed = new MezzanineAssembly(MezzanineEditing.WithJoists(Example(), one => one with { ByDistance = true, Distance = 18 }), Catalog);
+            Assert.Equal((6, 4), (Field(mixed, 0, 4, true, 1).Along.Count, Field(mixed, 0, 4, false, 1).Along.Count));
+            foreach (var cell in mixed.Panels.GroupBy(field => (field.Floor, field.Cell)))
+                foreach (var one in cell)
+                    foreach (var other in cell.Where(other => other.Left == one.Right))
+                        Assert.All(one.Along, a => Assert.All(other.Along, b => Assert.True(Math.Abs(a - b) >= Width - 1e-6, (one.Index, other.Index, a, b).ToString())));
+            Assert.Empty(MezzaninePanels.NoticesOf(mixed));
+            Assert.Equal(Enumerable.Range(0, 6).Select(one => Math.Round(middle - room / 2 + room * (one + 0.75) / 6, 6)), Along(Field(mixed, 0, 4, true, 1))); // the first keeps its turn
+
+            // Many more at one side than at the other meet over the larguero wherever they go: the page says it.
             var crowded = MezzanineEditing.WithAisle(Example(), 1, one => one with { Joists = new MezzanineJoists(false, 7, 18) });
             Assert.Contains(MezzanineRules.NoticesOf(crowded, Catalog), notice => notice.StartsWith("Piso 1, línea A, celda", StringComparison.Ordinal) && notice.Contains("se enciman"));
         }

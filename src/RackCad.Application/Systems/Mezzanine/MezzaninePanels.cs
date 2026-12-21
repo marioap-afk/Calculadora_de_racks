@@ -46,7 +46,8 @@ namespace RackCad.Application.Systems.Mezzanine
     /// height of the top of the larguero (INICIO_PERFIL) and on the rest point of the larguero that looks at it (APOYO_ESCALON, or APOYO_ANGULO on the other
     /// side of a larguero with an angle); LONGITUD goes from one rest point to the other. The catalog says which way each rest point looks, so a larguero with
     /// none toward a floor (a tube) holds no entrepaño there. Where a larguero holds entrepaños at both its sides, the hooks of the two sides would meet over it,
-    /// so the ones of one side go a quarter of their spacing to the left and the others a quarter to the right.
+    /// so the ones of one side go a quarter of their spacing to the left and the others a quarter to the right; with not as many at one side as at the other, the
+    /// second side goes to the place nearest to that where none meets the first, and the page says it where there is none.
     /// </summary>
     public static class MezzaninePanels
     {
@@ -144,6 +145,18 @@ namespace RackCad.Application.Systems.Mezzanine
                         var place = !shared ? 0.5 : slots[(inAisle, index)] % 2 == 0 ? 0.25 : 0.75;
                         var (middle, length) = ((assembly.PostXs[cell] + assembly.PostXs[cell + 1]) / 2, assembly.LengthOf(cell));
                         var room = Math.Max(0.0, length - width);
+                        List<double> Spread(double at) => Enumerable.Range(0, count).Select(one => middle - room / 2 + room * (one + at) / count).ToList();
+
+                        // The ones at the other side of a larguero with an angle are already placed: where these meet them, they go to the place nearest
+                        // to their turn where none does; and where there is none, as far from them as they can.
+                        var before = fields.LastOrDefault(one => one.Floor == floor && one.Cell == cell && one.Right == left);
+                        if (before != null && IsShared(assembly, left, cell, floor) && Clearance(Spread(place), before.Along) < width - 1e-6)
+                        {
+                            var turn = place;
+                            place = Enumerable.Range(20, 61).Select(step => step / 100.0).Select(at => (At: at, Gap: Clearance(Spread(at), before.Along)))
+                                .OrderByDescending(one => one.Gap >= width - 1e-6).ThenBy(one => one.Gap >= width - 1e-6 ? Math.Abs(one.At - turn) : -one.Gap).First().At;
+                        }
+
                         fields.Add(new MezzaninePanelField(floor, cell, inAisle, index, left, right)
                         {
                             Start = from.Value.X,
@@ -151,7 +164,7 @@ namespace RackCad.Application.Systems.Mezzanine
                             PlanStart = hasPlan ? planFrom.Value.X : from.Value.X,
                             PlanLength = hasPlan ? planTo.Value.X - planFrom.Value.X : to.Value.X - from.Value.X,
                             Top = assembly.FloorY(floor) + Math.Max(from.Value.Y, to.Value.Y),
-                            Along = Enumerable.Range(0, count).Select(one => middle - room / 2 + room * (one + place) / count).ToList(),
+                            Along = Spread(place),
                         });
                     }
 
@@ -177,6 +190,10 @@ namespace RackCad.Application.Systems.Mezzanine
         // The larguero of a line toward the next one: the back face of a rack, the only larguero of a line of posts.
         private static MezzaninePanelSupport BackOf(MezzanineRack rack, int line) =>
             new MezzaninePanelSupport(line, rack.Lines[line].Kind == MezzanineLineKind.Rack ? MezzanineFace.Down : MezzanineFace.Up);
+
+        // How near the ones of one side come to the ones of the other, along the cell.
+        private static double Clearance(IReadOnlyList<double> one, IReadOnlyList<double> other) =>
+            one.Count == 0 || other.Count == 0 ? double.PositiveInfinity : one.Min(a => other.Min(b => Math.Abs(a - b)));
 
         // Each field gets a number across, one after the other; two that share a larguero are always next to each other, so one is even and the other odd.
         private static Dictionary<(bool InAisle, int Index), int> SlotsOf(MezzanineRack rack)
