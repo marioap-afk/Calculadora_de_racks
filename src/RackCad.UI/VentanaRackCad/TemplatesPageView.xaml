@@ -133,6 +133,23 @@
                     </Grid>
                 </Border>
             </DataTemplate>
+            <!-- I-88: one beam template: it opens in the page «Viga». -->
+            <DataTemplate x:Key="BeamRow" DataType="{x:Type local:TemplateRowItem}">
+                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ShellBorderBrush}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="31*" />
+                            <ColumnDefinition Width="33*" />
+                            <ColumnDefinition Width="17*" />
+                            <ColumnDefinition Width="19*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Content="{Binding Name}" Style="{StaticResource LinkButton}" Margin="0,2,10,2" VerticalAlignment="Center" Click="OnOpenBeamClick" />
+                        <TextBlock Grid.Column="1" Text="{Binding What}" Style="{StaticResource PlainText}" />
+                        <TextBlock Grid.Column="2" Text="{Binding Uses}" Style="{StaticResource PlainText}" />
+                        <TextBlock Grid.Column="3" Text="{Binding State}" Style="{StaticResource PlainText}" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
             <!-- I-74 Lote 24 (ADR-0070): the table of a frente or level template, with its variables in it. -->
             <Style x:Key="MutedWhenAll" TargetType="TextBlock">
                 <Setter Property="Text" Value="varía" />
@@ -747,6 +764,12 @@
                             <TextBlock Style="{StaticResource QuietText}" Margin="0,8,0,0"
                                        Text="Una plantilla dice si cada nivel lleva parrilla y tope; la pieza es la que eligió cada rack en «Extremos y seguridad»." />
                         </StackPanel>
+
+                        <!-- I-88: «Vigas», which are changed in the page «Viga». -->
+                        <TextBlock Text="Vigas" Style="{StaticResource CardTitle}" Margin="0,16,0,4" />
+                        <ItemsControl x:Name="BeamList" ItemsSource="{Binding BeamRows}" ItemTemplate="{StaticResource BeamRow}"
+                                      AutomationProperties.Name="Plantillas de viga del dibujo" Focusable="False" />
+                        <TextBlock x:Name="BeamEmptyText" Text="{Binding BeamEmptyText}" Style="{StaticResource OptionalText}" />
                     </StackPanel>
 
                     <!-- I-76: the detail of a frente or level template: what it carries, level by level, and where it is used. -->

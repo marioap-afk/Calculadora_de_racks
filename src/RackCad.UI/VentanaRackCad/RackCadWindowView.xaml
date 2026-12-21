@@ -610,6 +610,7 @@
                         </Border>
                         <local:RackCadCamaOfferPanel x:Name="CamaOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowCamaOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- T5 cm: «Editar aquí» of a cama -->
                         <local:RackCadMezzanineOfferPanel x:Name="MezzanineOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowMezzanineOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- I-78 L05: «Editar aquí» of a mezzanine -->
+                        <local:RackCadSteelBeamOfferPanel x:Name="SteelBeamOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowSteelBeamOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- I-88: «Editar aquí» of a beam -->
                         <!-- T5 ct (1 of 3): a Cantilever line can be edited here, with its door and the same rules (dolor 19). -->
                         <Border x:Name="CantileverOfferPanel" DockPanel.Dock="Top" Style="{StaticResource Banner}" Margin="10,8,10,0"
                                 Visibility="{Binding ShowCantileverOffer, Converter={StaticResource FlagToVisibility}}">
@@ -795,6 +796,9 @@
                     <!-- I-78 L05: «Nuevo › Mezzanine», a modular mezzanine (MezzaninePageView, placed here by the code-behind). -->
                     <ContentControl x:Name="MezzaninePage" Focusable="False"
                                     Visibility="{Binding IsMezzaninePage, Converter={StaticResource FlagToVisibility}}" />
+                    <!-- I-88: «Nuevo › Viga», a loose steel beam (SteelBeamPageView, placed here by the code-behind). -->
+                    <ContentControl x:Name="SteelBeamPage" Focusable="False"
+                                    Visibility="{Binding IsSteelBeamPage, Converter={StaticResource FlagToVisibility}}" />
                 </Grid>
             </DockPanel>
         </Grid>

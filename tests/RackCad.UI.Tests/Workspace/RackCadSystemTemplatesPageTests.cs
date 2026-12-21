@@ -7,9 +7,11 @@ using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.Selective;
+using RackCad.Domain.Systems.SteelBeams;
 using RackCad.UI.VentanaRackCad;
 using Xunit;
 using static RackCad.UI.Tests.SelectiveTemplatesEditorTests;
@@ -128,6 +130,33 @@ namespace RackCad.UI.Tests
             page.Systems.AskDelete();
             Assert.False(page.Systems.DeleteIsInUse);
             Assert.StartsWith("El mezzanine «Norte»", page.Systems.DeleteText);
+        }
+
+        // I-88: the page lists the beam templates with the beams that follow them; they are changed in the page «Viga», which it opens.
+        [Fact]
+        public void TheBeamTemplatesAreListedAndOpenInThePageOfTheBeam()
+        {
+            var content = new SteelBeamContent { SectionId = "AISC-W-W21X44" };
+            var rig = new Rig();
+            var page = rig.Show();
+            Assert.Empty(page.BeamRows);
+            Assert.Contains("Guardar como plantilla…", page.BeamEmptyText);
+
+            var beam = new SteelBeam { Name = "Viga 1", Length = 240, Content = content, TemplateId = "T1", TemplateName = "V-1" };
+            rig.Door.Racks.Add(new TemplateRackSource("VIG-1", "Viga 1", SteelBeamDesign.JsonOf(beam), RackEmbedDocument.KindSteelBeam));
+            rig.Door.Register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithBeams(new[] { new SteelBeamTemplate("T1", "V-1", content), new SteelBeamTemplate("T2", "Trabe", content with { CopeRadius = 1 }) }));
+            rig.Window.ShowPage(RackCadWindowPage.Nuevo);
+            page = rig.Show();
+            Assert.Equal(new[] { ("Trabe", "No la usa ninguna viga"), ("V-1", "La usa 1 viga") }, page.BeamRows.Select(row => (row.Name, row.Uses)).ToArray());
+            Assert.Equal("W21X44", page.BeamRows[0].What);
+            page.Search = "trabe";
+            Assert.Equal("Trabe", Assert.Single(page.BeamRows).Name);
+            page.Search = "nada";
+            Assert.Equal("Ninguna coincide con la búsqueda.", page.BeamEmptyText);
+
+            page.OpenBeam("T2");
+            Assert.True(rig.Window.IsSteelBeamPage);
+            Assert.Equal(("T2", 1.0, false), (rig.Window.SteelBeam.Beam.TemplateId, rig.Window.SteelBeam.Beam.Content.CopeRadius, rig.Window.SteelBeam.IsEditing));
         }
 
         [Fact]

@@ -8,9 +8,11 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.SteelBeams;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -148,6 +150,25 @@ namespace RackCad.UI.VentanaRackCad
 
         public event Action<string> OpenRackRequested;
 
+        /// <summary>I-88: a beam template opens in the page «Viga», where it is changed.</summary>
+        public event Action<string> OpenBeamRequested;
+
+        /// <summary>I-88: what a beam template has, in one line; the window gives it, which has the catalog of sections.</summary>
+        internal Func<SteelBeamContent, string> BeamText { get; set; } = _ => string.Empty;
+
+        /// <summary>I-88: the beam templates of the drawing; the search applies to them too.</summary>
+        public IReadOnlyList<TemplateRowItem> BeamRows => (_snapshot?.Beams ?? Array.Empty<SteelBeamTemplateEntry>())
+            .Where(entry => Search.Trim() is var search && (search.Length == 0 || entry.Template.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)))
+            .Select(entry => new TemplateRowItem(entry.Template.Id, entry.Template.Name, BeamText(entry.Template.Content), char.ToUpperInvariant(entry.UsesText[0]) + entry.UsesText.Substring(1), "Al día", false)).ToList();
+
+        public string BeamEmptyText => !IsLoaded || BeamRows.Count > 0 ? string.Empty
+            : _snapshot.Beams.Count > 0 ? "Ninguna coincide con la búsqueda." : "Ninguna todavía. En «Nuevo» › «Viga», describe una y pulsa «Guardar como plantilla…».";
+
+        public void OpenBeam(string id)
+        {
+            if (id != null) OpenBeamRequested?.Invoke(id);
+        }
+
         // ------------------------------------------------------------------ the state of the page
 
         public bool IsLoaded => _snapshot != null;
@@ -201,6 +222,8 @@ namespace RackCad.UI.VentanaRackCad
                 if (!SetProperty(ref _search, value ?? string.Empty)) return;
                 OnPropertyChanged(nameof(Rows));
                 OnPropertyChanged(nameof(EmptyText));
+                OnPropertyChanged(nameof(BeamRows)); // I-88
+                OnPropertyChanged(nameof(BeamEmptyText));
                 _systems.RaiseAll();
             }
         }

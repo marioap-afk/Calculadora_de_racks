@@ -390,7 +390,7 @@ namespace RackCad.UI.Tests
             Fill(rig);
             rig.Window.ShowPage(RackCadWindowPage.Biblioteca);
 
-            Assert.Equal(new[] { "Todos los sistemas (4)", "Selectivo (1)", "Push Back (0)", "Dinámico (1)", "Cantilever (0)", "Cabecera (0)", "Cama (1)", "Larguero (1)" },
+            Assert.Equal(new[] { "Todos los sistemas (4)", "Selectivo (1)", "Push Back (0)", "Dinámico (1)", "Cantilever (0)", "Cabecera (0)", "Cama (1)", "Larguero (1)", "Viga (0)" },
                 rig.Library.KindOptions.Select(o => o.Label).ToArray());
 
             rig.Library.SearchText = "DINÁMICO";
@@ -827,9 +827,9 @@ namespace RackCad.UI.Tests
 
             Assert.Equal(new[] { "Diseñar", "Editar y copiar", "Almacén (layout)", "Reportes", "Ayuda" }, help.Groups.Select(g => g.Name).ToArray());
             Assert.Equal(new[] { "RACKCAD", "RACKMENU", "RACKSELECTIVO", "RACKCABECERA", "QUICKCABECERA", "RACKSISTEMADINAMICO", "QUICKCAMA", "RACKCANTILEVER",
-                    "RACKPUSHBACK", "RACKSECCION", "RACKMEZZANINE" }, // I-78: RACKMEZZANINE, after RACKSECCION
+                    "RACKPUSHBACK", "RACKSECCION", "RACKMEZZANINE", "RACKVIGA" }, // I-78: RACKMEZZANINE, after RACKSECCION; I-88: and RACKVIGA
                 help.Groups[0].Rows.Select(r => r.Command).ToArray());
-            Assert.Equal("22 órdenes", help.CountText); // I-78 RACKMEZZANINE and I-81 RACKRENOMBRAR: 20 -> 22
+            Assert.Equal("23 órdenes", help.CountText); // I-78 RACKMEZZANINE and I-81 RACKRENOMBRAR: 20 -> 22; I-88 RACKVIGA: 23
 
             var rows = RackCadHelpViewModel.AllRows.ToDictionary(r => r.Command);
             Assert.Equal("Ventana RackCad (no bloquea AutoCAD): secciones y lista de racks del dibujo.", rows["RACKCAD"].Summary);
@@ -884,15 +884,15 @@ namespace RackCad.UI.Tests
 
             help.SearchText = "rva";
             Assert.Equal(new[] { "RACKVARIABLES" }, help.Groups.SelectMany(g => g.Rows).Select(r => r.Command).ToArray());
-            Assert.Equal("Mostrando 1 de 22", help.CountText);
+            Assert.Equal("Mostrando 1 de 23", help.CountText);
 
             // «catalogo» finds «catálogo», and capitals do not count.
             help.SearchText = "catalogo aisc";
-            Assert.Equal(new[] { "RACKSECCION" }, help.Groups.SelectMany(g => g.Rows).Select(r => r.Command).ToArray());
+            Assert.Equal(new[] { "RACKSECCION", "RACKVIGA" }, help.Groups.SelectMany(g => g.Rows).Select(r => r.Command).ToArray());
 
             help.SearchText = "zzz";
             Assert.True(help.NoMatch);
-            Assert.Equal("Mostrando 0 de 22", help.CountText);
+            Assert.Equal("Mostrando 0 de 23", help.CountText);
         }
 
         [Fact]

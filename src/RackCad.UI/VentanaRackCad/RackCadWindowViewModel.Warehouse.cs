@@ -52,6 +52,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!ShowTakeToWarehouse) return string.Empty;
                 if (string.Equals(RackList.KindOf(Panel.Browser.ActiveRackId), RackEmbedDocument.KindMezzanine, StringComparison.OrdinalIgnoreCase))
                     return char.ToUpperInvariant(MezzanineDoorRules.NoWarehouseText[0]) + MezzanineDoorRules.NoWarehouseText.Substring(1); // I-78 L05
+                if (IsSteelBeamRack) return char.ToUpperInvariant(SteelBeamDoorTexts.NoWarehouse[0]) + SteelBeamDoorTexts.NoWarehouse.Substring(1); // I-88
                 if (!ActiveRackHasPlanta) return "Sin vista en planta: insértala con «Insertar vista…» (o RACKEDITAR) para usar este rack como semilla.";
                 return Warehouse?.HasRequestInFlight == true
                     ? "«Almacén» espera a AutoCAD (lee la planta o coloca): espera a que termine."

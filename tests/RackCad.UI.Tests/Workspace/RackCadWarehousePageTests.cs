@@ -669,6 +669,16 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void LlevarAlAlmacenSaysThatABeamIsCopied()
+        {
+            var rig = new Rig(extra: new BrowserRackListEntry("VIG-1", "Viga 1", RackEmbedDocument.KindSteelBeam, new[] { "viga-planta" })); // I-88
+            rig.Window.OpenRack("VIG-1");
+            Assert.True(rig.Window.ShowTakeToWarehouse);
+            Assert.False(rig.Window.CanTakeToWarehouse);
+            Assert.Equal("Una viga no se acomoda en el almacén (RACKLAYOUT): cópiala con COPIA o con RACKDUPLICAR.", rig.Window.TakeToWarehouseReason);
+        }
+
+        [Fact]
         public void LlevarAlAlmacenOpensTheSectionWithTheRackAsTheSeedAndReadsIt()
         {
             var rig = new Rig();

@@ -66,7 +66,7 @@ namespace RackCad.UI.VentanaRackCad
         // estructural» (the crumb «Nuevo › Perfil estructural»).
         private bool IsUnderNuevo(RackCadWindowPage section) =>
             section == RackCadWindowPage.Nuevo && (_page == RackCadWindowPage.Larguero || _page == RackCadWindowPage.PerfilEstructural // T7 per: and «Nuevo › Perfil estructural»
-                                                || _page == RackCadWindowPage.Mezzanine); // I-78 L05: and «Nuevo › Mezzanine»
+                                                || _page == RackCadWindowPage.Mezzanine || _page == RackCadWindowPage.Viga); // I-78 L05: and «Nuevo › Mezzanine»; I-88: and «Nuevo › Viga»
 
         private static RackCatalog LoadRackCatalog() => JsonRackCatalogProvider.FromBaseDirectory().Load();
     }

@@ -55,6 +55,7 @@ namespace RackCad.UI.VentanaRackCad
                 ["RACKPUSHBACK"] = ("Nuevo", RackCadWindowPage.Nuevo),
                 ["RACKSECCION"] = ("Nuevo › Perfil estructural", RackCadWindowPage.PerfilEstructural), // T7 per: RACKSECCION opens that page
                 ["RACKMEZZANINE"] = ("Nuevo › Mezzanine", RackCadWindowPage.Mezzanine), // I-78 L05: RACKMEZZANINE opens that page
+                ["RACKVIGA"] = ("Nuevo › Viga", RackCadWindowPage.Viga), // I-88: RACKVIGA opens that page
                 ["RACKEDITAR"] = ("Página del rack: «Editar aquí» (Selectivo y Dinámico)", null),
                 ["RACKVARIABLES"] = ("Variables", RackCadWindowPage.Variables),
                 ["RACKPROPIEDADES"] = ("Página del rack: su pestaña «Propiedades»", null), // T6 rl
