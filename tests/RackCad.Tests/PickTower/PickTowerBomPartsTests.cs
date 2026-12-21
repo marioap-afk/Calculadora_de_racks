@@ -77,6 +77,12 @@ namespace RackCad.Tests
             var bom = Bom();
             var parts = bom.Parts.Select(bom.OfPart).ToList();
 
+            // The whole tower, as the Lote 13 counted it before it had parts (compared line by line with its DLL): nothing dropped or counted twice.
+            Assert.Equal((13787, 4680), (bom.TotalPieces, bom.TotalComponents));
+            Assert.Equal(new[] { ("Cabecera", 280), ("Cama", 160), ("Larguero", 138), ("Larguero IN/OUT", 192), ("Larguero intermedio", 1376), ("Larguero troquel redondo", 128),
+                    ("Piso", 423), ("Poste derivado", 35), ("Seguridad", 452), ("Separador", 1368), ("Tope posterior", 128) },
+                bom.Components.GroupBy(component => component.Category).Select(group => (group.Key, group.Sum(component => component.Quantity))).OrderBy(pair => pair.Key, StringComparer.Ordinal));
+
             Assert.Equal(bom.TotalPieces, parts.Sum(part => part.TotalPieces));
             Assert.Equal(bom.TotalComponents, parts.Sum(part => part.TotalComponents));
             Assert.Equal(bom.Components.Count, parts.Sum(part => part.Components.Count));
@@ -94,6 +100,14 @@ namespace RackCad.Tests
 
             Assert.Equal(rows.Count, rows.Select(row => string.Join("|", row.Take(3))).Distinct().Count());
             Assert.Contains(rows, row => row[0] == SelectiveBomBuilder.Safety);
+
+            // The table is the one of always: the structure, the floors and the safety in the order of their categories, with no part first. Its rows
+            // are the components of those three parts of the BOM, in the same order.
+            var bom = PickTowerBom.Build(plans);
+            Assert.Equal(bom.Components.Where(component => component.Part is BomParts.Structure or BomParts.Walkway or BomParts.Safety)
+                    .Select(component => string.Join("|", component.Category, component.Description ?? string.Empty, component.Length > 0 ? PickTowerNumbers.Inches(component.Length) : string.Empty,
+                        PickTowerNumbers.Count(component.Quantity))),
+                rows.Select(row => string.Join("|", row)));
         }
 
         [Fact]

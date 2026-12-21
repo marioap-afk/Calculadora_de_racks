@@ -41,8 +41,10 @@ namespace RackCad.Application.Systems.PickTower
         internal static BillOfMaterials Build(PickTowerPlans plans)
         {
             plans.Require();
-            var parted = In(BomParts.Structure, Structure(plans)).Concat(Beds(plans)).Concat(In(BomParts.Walkway, plans.Floors.Components()))
-                .Concat(In(BomParts.Safety, Safety(plans)));
+            // The entrance guides of the beds go after the rest of the safety, as in the table of the structure of the drawing.
+            var beds = Beds(plans).ToList();
+            var parted = In(BomParts.Structure, Structure(plans)).Concat(beds.Where(component => component.Part != BomParts.Safety))
+                .Concat(In(BomParts.Walkway, plans.Floors.Components())).Concat(In(BomParts.Safety, Safety(plans))).Concat(beds.Where(component => component.Part == BomParts.Safety));
             return new BillOfMaterials(Merged(parted, RanksOf(plans)));
         }
 

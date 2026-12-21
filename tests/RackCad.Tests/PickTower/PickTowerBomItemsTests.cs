@@ -118,6 +118,23 @@ namespace RackCad.Tests
             same.Length = separator.Length;
             var joined = Assert.Single(Build(same).Bom.Components, component => component.Calculated > 0);
             Assert.Equal((BomParts.Structure, separator.Quantity + 34 * 3), (joined.Part, joined.Quantity));
+
+            // A piece the tower draws in two parts, the larguero IN/OUT of its Push Back and of its Dinámico: the item cannot say which, so it is
+            // its own line of «Otras partidas», the two of the parts stay as they were, and a second item of it joins the first one.
+            var twice = plain.Bom.Components.Where(component => component.Category == SystemBomBuilder.InOutBeam)
+                .GroupBy(ConsolidatedBomBuilder.KeyOf).First(group => group.Select(component => component.Part).Distinct().Count() > 1).ToList();
+            BomItemDocument Of(BomComponent drawn, string formula)
+            {
+                var item = Item(formula);
+                (item.PieceId, item.Length) = (drawn.ProfileId, drawn.Length);
+                return item;
+            }
+
+            var both = Build(Of(twice[0], "=Rack.Frentes"), Of(twice[0], "=Rack.Frentes * N")).Bom;
+            var own = Assert.Single(both.Components, component => component.Calculated > 0);
+            Assert.Equal((BomParts.Others, 34 + 34 * 3, 34 + 34 * 3), (both.PartOf(own), own.Quantity, own.Calculated));
+            Assert.Equal(twice.Select(component => (component.Part, component.Quantity)),
+                both.Components.Where(component => component.Calculated == 0 && ConsolidatedBomBuilder.KeyOf(component) == ConsolidatedBomBuilder.KeyOf(twice[0])).Select(component => (component.Part, component.Quantity)));
         }
 
         // ------------------------------------------------------------------ what a write puts in the views

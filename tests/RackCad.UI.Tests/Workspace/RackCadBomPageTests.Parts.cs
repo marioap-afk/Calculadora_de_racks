@@ -131,6 +131,35 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void TheFilesOfADrawingWithATowerSayTheyHaveTheParts()
+        {
+            var rig = TowerRig();
+            var reading = WithTower();
+
+            rig.Bom.ExportDrawing(excel: true);
+            Assert.Equal(ConsolidatedBomXlsxExporter.ToXlsx(reading.Total), rig.Files.Written[@"C:\Proyectos\Planta ejemplo - BOM.xlsx"]);
+            Assert.Equal("Junto al dibujo. Cuatro hojas: «Por rack» (tabla RackCadBOM, con «Cantidad total» y «Parte»), «Total del dibujo», «Por parte» y «Resumen» (tabla dinámica ResumenBOM, con el filtro «Parte»). Del BOM de las 10:42.",
+                rig.Bom.ExportedDetail);
+            rig.Bom.ExportDrawing(excel: false);
+            Assert.Equal("Junto al dibujo. Un archivo con cada rack (cantidades de una copia y «Cantidad_total» y «Parte») y las filas «TOTAL DEL DIBUJO». Del BOM de las 10:42.",
+                rig.Bom.ExportedDetail);
+        }
+
+        [Fact]
+        public void TheRowsUnfoldedInTheTotalOfOnePartAreNotUnfoldedInAnother()
+        {
+            var rig = TowerRig();
+            rig.Bom.ShowTotalTab();
+            rig.Bom.SelectedTotalPart = PushBackPart;
+            rig.Bom.TotalItems[0].IsExpanded = true;
+            rig.Bom.SelectedTotalPart = BomParts.Walkway; // its first row is the same larguero, in the same place
+            Assert.Equal("Larguero", rig.Bom.TotalItems[0].Category);
+            Assert.False(rig.Bom.TotalItems[0].IsExpanded);
+            rig.Bom.SelectedTotalPart = PushBackPart;
+            Assert.True(rig.Bom.TotalItems[0].IsExpanded);
+        }
+
+        [Fact]
         public void ADrawingWithoutTowersHasNoParts()
         {
             var rig = new Rig();

@@ -1271,9 +1271,13 @@ namespace RackCad.UI.VentanaRackCad
 
                 fileName = RackBomFiles.DrawingFileName(reading.DrawingName, extension);
                 content = export.Excel ? ConsolidatedBomXlsxExporter.ToXlsx(reading.Total) : Text(ConsolidatedBomCsvExporter.ToCsv(reading.Total));
+                // I-79 Lote 14: with a tower, the sheet «Por parte», the filter «Parte» of «Resumen» and the column «Parte».
+                var parts = reading.Total.HasParts;
                 detail = export.Excel
-                    ? "Tres hojas: «Por rack» (tabla RackCadBOM, con «Cantidad total»), «Total del dibujo» y «Resumen» (tabla dinámica ResumenBOM). Del BOM de las " + at + "."
-                    : "Un archivo con cada rack (cantidades de una copia y «Cantidad_total») y las filas «TOTAL DEL DIBUJO». Del BOM de las " + at + ".";
+                    ? (parts
+                        ? "Cuatro hojas: «Por rack» (tabla RackCadBOM, con «Cantidad total» y «Parte»), «Total del dibujo», «Por parte» y «Resumen» (tabla dinámica ResumenBOM, con el filtro «Parte»). Del BOM de las "
+                        : "Tres hojas: «Por rack» (tabla RackCadBOM, con «Cantidad total»), «Total del dibujo» y «Resumen» (tabla dinámica ResumenBOM). Del BOM de las ") + at + "."
+                    : "Un archivo con cada rack (cantidades de una copia y «Cantidad_total»" + (parts ? " y «Parte»" : string.Empty) + ") y las filas «TOTAL DEL DIBUJO». Del BOM de las " + at + ".";
             }
             else
             {
@@ -1601,7 +1605,8 @@ namespace RackCad.UI.VentanaRackCad
                     var component = components[i];
                     if (_category.Length > 0 && !string.Equals(component.Category ?? string.Empty, _category, StringComparison.Ordinal)) continue;
                     var origin = i < provenance.Count ? provenance[i] : null;
-                    var key = (i + 1).ToString(CultureInfo.InvariantCulture) + "|" + component.Category + "|" + component.Description;
+                    // The part in the key (Lote 14): a row unfolded in the total of one part is not unfolded in another one.
+                    var key = _totalPart + "#" + (i + 1).ToString(CultureInfo.InvariantCulture) + "|" + component.Category + "|" + component.Description;
                     var names = origin == null ? new List<string>() : origin.Sources.Select(s => s.RackName).Distinct(StringComparer.Ordinal).ToList();
                     var from = origin == null ? string.Empty : string.Join(" · ", origin.Sources.Select(s =>
                         s.RackName + ": " + N(s.QuantityPerCopy) + (s.Copies > 1 ? " × " + N(s.Copies) + " copias = " + N((long)s.QuantityPerCopy * s.Copies) : string.Empty)));
