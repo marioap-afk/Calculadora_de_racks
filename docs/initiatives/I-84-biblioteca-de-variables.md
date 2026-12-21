@@ -74,7 +74,7 @@ Guardar los valores típicos de un cliente y reutilizarlos en otro dibujo: expor
    - **no se importa**, si se desmarca y nada de lo elegido la usa; si la usa, va igual y dice «La usa «X»».
 4. **Nada cambia hasta «Agregar al borrador»**. Entonces las variables entran como filas **nuevas** del borrador; las referencias de sus
    fórmulas siguen a la variable donde aterrizó cada una (nueva o del dibujo). El dibujo cambia solo con «Actualizar», en su única orden
-   y con un solo «U»; «Descartar» las quita. «Cancelar» o cerrar el diálogo no cambian nada.
+   y con un solo «U»; «Descartar» descarta todo el borrador, también estas. «Cancelar» o cerrar el diálogo no cambian nada.
 5. **Se rechaza entero**, sin tocar el borrador: lo que no es JSON o no es una biblioteca, una versión del archivo o del registro más
    nueva o ilegible, un tipo o una definición desconocidos, dos variables con la misma identidad o el mismo nombre, una fórmula que usa una
    variable que no está en el archivo, fórmulas en círculo, y la decisión «No importarla» para una variable que usa otra importada.
@@ -99,10 +99,20 @@ Guardar los valores típicos de un cliente y reutilizarlos en otro dibujo: expor
 - **D-3 Conflictos.** Por defecto se agrega con otro nombre (sufijo « 2», « 3»…); nunca se reemplaza. Un nombre que termina en número
   se escribe entre llaves en una fórmula (`{Holgura 2}`), como cualquier nombre que no se lee suelto.
 - **D-4 Igualdad.** «Ya está igual» exige mismo nombre (sin mayúsculas), tipo compatible (los dos números son uno desde ADR-0080) y la
-  misma definición después de enlazar sus referencias; un número se compara por su valor, una opción sin mayúsculas.
+  misma definición después de enlazar sus referencias; un número se compara por su valor en pulgadas (`1.2[m]` = `120[cm]`), una opción sin
+  mayúsculas.
 - **D-5 Exportar** escribe lo del dibujo, no el borrador (lo que «Actualizar» todavía no escribió puede tener errores).
+- **D-6 Validación completa al leer.** Además del store, el archivo pasa en seco por el lote de la página sobre un dibujo vacío: un número
+  negativo, un Sí/No que no es 1 ni 0, una fórmula de otro tipo o un texto que la página no acepta rechazan el archivo entero. La opción
+  de una lista no se juzga ahí (depende del catálogo de destino): la vista previa avisa.
+- **D-7 Límite.** Hasta 2000 variables por archivo; más se rechaza sin recorrerlo (acota la profundidad de los recorridos de fórmulas).
+- **D-8 Vista previa viva.** Con la vista previa abierta, cualquier cambio del borrador la vuelve a calcular; la decisión de un conflicto
+  se recuerda aunque el conflicto desaparezca y vuelva.
+- **Conocido, menor:** una variable importada puede tomar el nombre de una fila que el borrador marca «Se eliminará»; si después se
+  deshace esa eliminación, el lote dice «Ya hay otra variable con este nombre» y «Actualizar» no escribe.
 - **Dudas para el Owner** (se conservó lo descrito arriba): (a) ¿el sufijo « 2» le sirve, o prefiere otro, como «(importada)»?; (b) ¿quiere
-  poder reemplazar a propósito el valor de una variable del dibujo con el del archivo (hoy no se ofrece)?
+  poder reemplazar a propósito el valor de una variable del dibujo con el del archivo (hoy no se ofrece)?; (c) ¿el límite de 2000
+  variables por archivo le basta?
 
 ## 6. Pruebas
 

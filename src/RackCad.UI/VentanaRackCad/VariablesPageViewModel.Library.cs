@@ -49,6 +49,7 @@ namespace RackCad.UI.VentanaRackCad
         private LibraryImportStatus _status;
         private IReadOnlyList<LibraryChoiceOption> _choices = NoChoices;
         private LibraryChoiceOption _choice;
+        private LibraryConflictChoice? _wanted; // the last decision of the user, kept while its variable has no conflict
 
         internal LibraryImportItem(string fileKey, string name, string typeText, string definitionShown, Action changed)
         {
@@ -111,12 +112,14 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (value == null || Equals(value, _choice)) return;
                 _choice = value;
+                _wanted = value.Choice;
                 OnPropertyChanged();
                 _changed?.Invoke();
             }
         }
 
-        internal LibraryConflictChoice? Decided => HasChoices ? _choice?.Choice : null;
+        /// <summary>What the user decided, also while a change elsewhere left this variable without its conflict: it comes back with it.</summary>
+        internal LibraryConflictChoice? Decided => _wanted;
 
         public string AutomationName => "Importar «" + Name + "»";
 
@@ -310,7 +313,7 @@ namespace RackCad.UI.VentanaRackCad
             CloseLibrary();
             Select(first);
             Recompute();
-            Say("Se agregaron " + Count(rows.Count, "variable", "variables") + " de «" + file + "» al borrador. El dibujo no cambia hasta «Actualizar»; «Descartar» las quita.", false);
+            Say("Se agregaron " + Count(rows.Count, "variable", "variables") + " de «" + file + "» al borrador. El dibujo no cambia hasta «Actualizar»; «Descartar» descarta todo el borrador, también estas.", false);
         }
 
         public void CancelLibrary()
@@ -331,7 +334,8 @@ namespace RackCad.UI.VentanaRackCad
             RaiseLibrary();
         }
 
-        // The plan over the draft of now, shown on the rows it already has (the list is never rebuilt by a click).
+        // The plan over the draft of now, shown on the rows it already has (the list is never rebuilt by a click). The page calls it on every
+        // change of its draft too, so the preview never shows a plan «Agregar al borrador» would not apply.
         private void Replan()
         {
             if (!_isImporting || _library == null) return;

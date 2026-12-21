@@ -185,7 +185,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("Alta", page.Selected!.Name);
             Assert.Equal("12", page.InspectorValueText); // it follows the variable of the drawing
             Assert.True(page.CanUpdate, page.UpdateBlockedText);
-            Assert.Equal("Se agregaron 2 variables de «Bodega.json» al borrador. El dibujo no cambia hasta «Actualizar»; «Descartar» las quita.", page.Message);
+            Assert.Equal("Se agregaron 2 variables de «Bodega.json» al borrador. El dibujo no cambia hasta «Actualizar»; «Descartar» descarta todo el borrador, también estas.", page.Message);
 
             // «Actualizar» is ONE request with the whole draft: the new formula points to the variable of the drawing by its identity.
             var write = page.BuildWrite(5)!;
@@ -256,6 +256,49 @@ namespace RackCad.UI.Tests
             page.ConfirmImport();
             Assert.Equal("50", page.Rows.Single(r => r.Name == "Alta").KeyForm);
             Assert.Contains(page.Rows, r => r.Name == "Alta 2");
+        }
+
+        [Fact]
+        public void ThePreviewFollowsTheDraftWhileItIsOpen()
+        {
+            var (page, files) = Page();
+            files.OpenText = Client();
+            page.BeginImport();
+            Assert.Equal(LibraryImportStatus.New, Item(page, "Alta").Status);
+
+            // With the preview open the user writes a variable «Alta» in the draft: the preview says it at once, before «Agregar al borrador».
+            page.NewVariable();
+            page.InspectorName = "Alta";
+            page.CommitInspectorName();
+
+            Assert.True(page.IsImporting);
+            Assert.Equal(LibraryImportStatus.Conflict, Item(page, "Alta").Status);
+            Assert.Equal("Alta 2", Item(page, "Alta").FinalName);
+        }
+
+        [Fact]
+        public void ADecisionComesBackWhenItsConflictComesBack()
+        {
+            // The draft has «Alta» = Holgura estándar + 2, as the library; the library's «Holgura estándar» is 12, the drawing's 10.
+            var (page, files) = Page();
+            page.NewVariable();
+            page.InspectorName = "Alta";
+            page.CommitInspectorName();
+            page.InspectorDefinition = "=Holgura estándar + 2";
+            page.CommitInspectorDefinition();
+            files.OpenText = Client(holgura: 12.0);
+            page.BeginImport();
+            var holgura = Item(page, "Holgura estándar");
+            var alta = Item(page, "Alta");
+            Assert.Equal(LibraryImportStatus.Conflict, alta.Status); // it would use the renamed «Holgura estándar 2»
+
+            alta.Choice = alta.Choices.Single(c => c.Choice == LibraryConflictChoice.UseExisting);
+            holgura.Choice = holgura.Choices.Single(c => c.Choice == LibraryConflictChoice.UseExisting);
+            Assert.Equal(LibraryImportStatus.Same, alta.Status); // now it is the draft's
+
+            holgura.Choice = holgura.Choices.Single(c => c.Choice == LibraryConflictChoice.Rename);
+            Assert.Equal(LibraryImportStatus.Conflict, alta.Status);
+            Assert.Equal(LibraryConflictChoice.UseExisting, alta.Choice!.Choice); // what the user chose comes back
         }
 
         [Fact]

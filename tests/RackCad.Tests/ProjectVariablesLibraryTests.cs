@@ -329,6 +329,57 @@ namespace RackCad.Tests
             Assert.EndsWith("se usan entre sí en círculo.", error);
         }
 
+        [Theory]
+        [InlineData(0, "Value", "-5", "«Holgura»: ")]          // a number below zero
+        [InlineData(3, "Value", "7", "«Con refuerzo»: ")]     // a yes/no that is not 1 or 0
+        public void AValueTheDrawingWouldRefuseIsRefusedWholeBeforeTheDraft(int entry, string field, string value, string start)
+        {
+            var root = Root();
+            Entries(root)[entry]!["Definition"]![field] = JsonNode.Parse(value);
+            var read = ProjectVariablesLibrary.Read(root.ToJsonString());
+            Assert.False(read.IsReadable);
+            Assert.StartsWith(start, read.Error);
+        }
+
+        [Fact]
+        public void AFormulaOfAnotherKindIsRefusedWhole()
+        {
+            // «Alto» is a yes/no: its formula is made the number of «Altura nivel».
+            var root = Root();
+            Entries(root)[4]!["Definition"] = JsonNode.Parse(Entries(root)[2]!["Definition"]!.ToJsonString());
+            var read = ProjectVariablesLibrary.Read(root.ToJsonString());
+            Assert.False(read.IsReadable);
+            Assert.StartsWith("«Alto»: ", read.Error);
+        }
+
+        [Fact]
+        public void ALibraryAboveTheLimitIsRefusedWithoutWalkingIt()
+        {
+            var root = Root();
+            var entries = Entries(root);
+            var model = entries[0]!.ToJsonString();
+            for (var i = entries.Count; i <= ProjectVariablesLibrary.MaxVariables; i++)
+            {
+                var copy = JsonNode.Parse(model)!.AsObject();
+                copy["VariableId"] = Guid.NewGuid().ToString();
+                copy["Name"] = "V" + i;
+                entries.Add(copy);
+            }
+
+            Assert.Equal("La biblioteca tiene 2001 variables; RackCad importa hasta 2000 de una vez.", ProjectVariablesLibrary.Read(root.ToJsonString()).Error);
+        }
+
+        [Fact]
+        public void TheSameNumberWithAnotherUnitIsTheSame()
+        {
+            var library = ProjectVariablesLibrary.Read(Export(Client(), "Altura tarima")); // 1.2[m]
+            var drawing = Drawing(null, new Row("y", "Altura tarima", "120[cm]"));
+            Assert.Equal(LibraryImportStatus.Same, Assert.Single(ProjectVariablesLibraryImport.Plan(library, null, Targets(drawing)).Entries).Status);
+
+            var other = Drawing(null, new Row("y", "Altura tarima", "121[cm]"));
+            Assert.Equal(LibraryImportStatus.Conflict, Assert.Single(ProjectVariablesLibraryImport.Plan(library, null, Targets(other)).Entries).Status);
+        }
+
         [Fact]
         public void ARefusedLibraryPlansNothing()
         {

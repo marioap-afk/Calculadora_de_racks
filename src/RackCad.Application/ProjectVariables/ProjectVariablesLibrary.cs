@@ -71,6 +71,12 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>The extension of the file, as the dialogs offer it.</summary>
         public const string Extension = ".json";
 
+        /// <summary>
+        /// The most variables a library holds. Far above a client's set, and it bounds the depth of the walks over its formulas (a chain of
+        /// tens of thousands of formulas would overflow the stack of AutoCAD, which no catch survives).
+        /// </summary>
+        public const int MaxVariables = 2000;
+
         private static readonly JsonSerializerOptions Indented = new JsonSerializerOptions
         {
             WriteIndented = true,
@@ -193,7 +199,7 @@ namespace RackCad.Application.ProjectVariables
                     return ProjectVariablesLibraryRead.Refused("Las variables de la biblioteca no se pueden leer: " + ex.Message);
                 }
 
-                var problem = Problem(variables);
+                var problem = Problem(variables) ?? DryRun(variables);
                 return problem == null ? ProjectVariablesLibraryRead.Readable(variables) : ProjectVariablesLibraryRead.Refused(problem);
             }
         }
@@ -202,6 +208,9 @@ namespace RackCad.Application.ProjectVariables
         private static string Problem(IReadOnlyList<ProjectVariable> variables)
         {
             if (variables.Count == 0) return "La biblioteca no tiene variables.";
+            if (variables.Count > MaxVariables)
+                return "La biblioteca tiene " + variables.Count.ToString(CultureInfo.InvariantCulture) + " variables; RackCad importa hasta " +
+                       MaxVariables.ToString(CultureInfo.InvariantCulture) + " de una vez.";
             var ids = new HashSet<VariableId>();
             var names = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
             foreach (var variable in variables)
@@ -225,6 +234,32 @@ namespace RackCad.Application.ProjectVariables
 
             var cycle = Cycle(variables, byId);
             return cycle == null ? null : "Las fórmulas de " + string.Join(", ", cycle.Select(v => "«" + v.Name.Trim() + "»")) + " se usan entre sí en círculo.";
+        }
+
+        // Every rule the page applies to a new variable — a number that is not negative, a yes/no that is 1 or 0, a formula of its type, a
+        // text it accepts — judged by the batch of the page over an empty drawing, with the variables of the file as new rows. A file edited by
+        // hand that breaks one is refused here, whole, instead of reaching the draft as rows that «Actualizar» refuses. The option of a list is
+        // not judged: it depends on the catalogue and the drawing it lands in, and the preview says when it is not there.
+        private static string DryRun(IReadOnlyList<ProjectVariable> variables)
+        {
+            var keyed = variables.Select(v => (v.Id.Value, v.Name)).ToList();
+            var rows = variables.Select(v => new ProjectVariableDraftRow(v.Id.Value, true, v.Name,
+                ProjectVariableFormulaText.FromDefinition(v.Definition, keyed, v.Type), Type: v.Type)).ToList();
+            var plan = ProjectVariablesBatch.Plan(ProjectVariablesReadResult.Absent(), Array.Empty<ProjectVariableScanEntry>(),
+                new ProjectVariablesBatchRequest(rows, Array.Empty<string>()));
+            var byKey = variables.ToDictionary(v => v.Id.Value, StringComparer.OrdinalIgnoreCase);
+            foreach (var error in plan.Errors)
+            {
+                if (error.Key != null && byKey.TryGetValue(error.Key, out var variable))
+                {
+                    if (VariableTypes.IsChoice(variable.Type) && error.Field == ProjectVariableDraftField.Definition) continue;
+                    return "«" + variable.Name.Trim() + "»: " + error.Text;
+                }
+
+                return error.Text;
+            }
+
+            return null;
         }
 
         // The variables of a circle of formulas, in the order the circle goes; null when there is none.
@@ -432,7 +467,8 @@ namespace RackCad.Application.ProjectVariables
             var added = _order.Where(v => entryOf[v.Id.Value].IsAdded).ToList();
             foreach (var variable in added) keyOf[variable.Id.Value] = mintKey();
             return added.Select(v => new LibraryImportRow(keyOf[v.Id.Value], entryOf[v.Id.Value].FinalName, v.Type,
-                ProjectVariablesLibraryImport.KeyFormOf(v, _byKey, key => keyOf.TryGetValue(key, out var mapped) ? mapped : null))).ToList();
+                ProjectVariablesLibraryImport.KeyFormOf(v, _byKey, key => keyOf.TryGetValue(key, out var mapped) ? mapped
+                    : throw new InvalidOperationException("Una fórmula de «" + v.Name + "» usa una variable que no se importa ni está en el dibujo.")))).ToList();
         }
 
         private static string Count(int count, string one, string many) => count.ToString(CultureInfo.InvariantCulture) + " " + (count == 1 ? one : many);
@@ -639,8 +675,14 @@ namespace RackCad.Application.ProjectVariables
             if (string.Equals(a, b, StringComparison.Ordinal)) return true;
             if (VariableTypes.IsChoice(type)) return ChoiceCodes.Same(a, b);
             if (type == VariableType.Text) return false;
-            return double.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out var x) &&
-                   double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out var y) && x.Equals(y);
+            return Number(a) is { } x && Number(b) is { } y && Math.Abs(x - y) < 1e-9;
+        }
+
+        // A number written without a formula, in inches when it carries its unit: «4», «1.2[m]», «120[cm]»; null for a formula.
+        private static double? Number(string text)
+        {
+            if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return value;
+            return ProjectVariableUnits.TryNumberWithUnit(text, out _, out var inches) ? inches : (double?)null;
         }
 
         /// <summary>

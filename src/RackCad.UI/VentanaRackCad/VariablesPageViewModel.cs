@@ -1351,6 +1351,7 @@ namespace RackCad.UI.VentanaRackCad
             _changes = BuildChanges();
             ComputeConflicts();
             FillConsumers();
+            Replan(); // I-84: the preview of an import follows the draft
             RaiseAll();
         }
 
