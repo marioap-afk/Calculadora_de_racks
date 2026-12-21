@@ -74,13 +74,15 @@ Orden del Owner, literal: «Para poder poner las columnas y vigas, me gustaría 
 - **Fuera:** cambiar el código de la torre o del mezzanine. Que la torre tome sus vigas del módulo será un lote posterior de I-79, cuando la torre esté en
   `main`. También quedan fuera el cálculo estructural, los precios y la Owner Validation y la integración, que son del Owner.
 
-### 4.1 Enmienda (2026-12-21): el alcance del primer lote
+### 4.1 Enmienda (2026-12-21): el alcance propuesto del primer lote
+
+**Sigue en bocetos.** No se programa hasta que el Owner lo diga (decisión D-18). Lo que sigue es lo que enseña el cuarto boceto y puede cambiar.
 
 Las respuestas del Owner a los bocetos ([decisiones](../automation/decisions/I-88.md) §3 a §5) cambian el objetivo: **insertar vigas y columnas solas**, en
 módulos distintos, empezando por las vigas. La torre y el mezzanine no se deciden aquí. Donde §2 y §3 hablan de ellos, valen como el origen de la
 iniciativa, no como su alcance.
 
-**Este lote hace la viga:**
+**Este lote haría la viga:**
 
 1. La página «Nuevo › Viga»: un perfil del catálogo AISC (W, S, HSS, C o L), su posición y su largo.
 2. En cada extremo, placa de extremo, placa de apoyo o nada: medidas, espesor (calibres, fracciones o personalizado), a qué altura va, corrida a un lado, y
