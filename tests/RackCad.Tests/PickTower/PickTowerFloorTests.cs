@@ -1,13 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using RackCad.Application.Bom;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Systems.Larguero;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.PickTower;
 using Xunit;
 
@@ -15,18 +19,28 @@ namespace RackCad.Tests
 {
     /// <summary>
     /// I-79 (Lote 11, ADR-0082): the floors of the aisles. A larguero at every post of the two lines of the front, hung at the nearest hole of the post,
-    /// the one that goes on its troquel; joists and a cover between them and a railing at the two ends. The BOM counts what the views draw.
+    /// the one that goes on its troquel; a cover between them and a railing at the two ends. The BOM counts what the views draw. Lote 12: the
+    /// entrepaños of the mezzanine hang between each two largueros, and the cover goes on them.
     /// </summary>
     public class PickTowerFloorTests
     {
         private const string Round = "LARGUERO_ESCALON_TROQUEL_REDONDO";
         private const string Escalon = "LARGUERO_ESCALON_CAL14_3_REMACHES";
         private const string Angle = "LARGUERO_ESCALON_CON_ANGULO_3_REMACHES";
+        private const string RoundAngle = "LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO";
+
+        /// <summary>The sheet of the entrepaños, under the cover.</summary>
+        private const double Sheet = 0.0747;
 
         private static PickTowerRack Example(FrameConstruction construction = FrameConstruction.StructuralBolted) =>
             PickTowerEditing.WithConstruction(PickTowerExample.Create(), construction);
 
-        private static PickTowerPlans Plans(PickTowerRack rack) => new PickTowerPlans(rack, PickTowerTestKit.Catalog);
+        private static PickTowerPlans Plans(PickTowerRack rack, RackCatalog catalog = null) => new PickTowerPlans(rack, catalog ?? PickTowerTestKit.Catalog);
+
+        // The round troquel has no larguero with an angle yet, and its towers say where the entrepaños cannot go (below): what the other tests look at is the rest.
+        private static bool IsUnheld(PickTowerIssue issue) => issue.Text.Contains("no tiene dónde apoyar los entrepaños", StringComparison.Ordinal);
+
+        private static List<PickTowerIssue> Others(PickTowerPlans plans) => plans.Issues.Where(issue => !IsUnheld(issue)).ToList();
 
         private static PickTowerRack With(PickTowerRack rack, Func<PickTowerFloors, PickTowerFloors> change) => PickTowerEditing.WithFloors(rack, change);
 
@@ -41,7 +55,7 @@ namespace RackCad.Tests
         {
             var plans = Plans(Example(construction));
             var floors = plans.Floors;
-            Assert.Empty(plans.Issues);
+            Assert.Empty(Others(plans));
             Assert.Equal((troquel, edge, inner), (floors.Troquel, floors.Edge.Id, floors.Inner.Id));
 
             // Two aisles and three levels: six floors, each one from side A to side B with a larguero at each post.
@@ -62,7 +76,7 @@ namespace RackCad.Tests
                 var holes = (stretch.Elevation - hole) / pitch;
                 Assert.Equal(Math.Round(holes), holes, 6);
                 Assert.InRange(Math.Abs(stretch.Elevation - plans.Layout.ElevationOf(stretch.Level)), 0, pitch / 2 + 1e-9);
-                Assert.Equal(stretch.Elevation + rise, stretch.Under, 6);
+                Assert.Equal(stretch.Elevation + rise + Sheet, stretch.Under, 6); // the cover is on the entrepaños
                 Assert.Equal(stretch.Under + 1.5, stretch.Walked, 6);
             }
         }
@@ -144,7 +158,7 @@ namespace RackCad.Tests
             Assert.Equal(new[] { (0.0, end) }, First(low, 7).Select(one => (one.From, one.To)));
             Assert.DoesNotContain(low.Floors.Beams, beam => beam.Front == 7 && beam.Level == 1 && beam.Position > end + 1e-6);
             Assert.Equal(2, First(low, 21).Length); // the other aisle has no tunnel across
-            Assert.Empty(low.Issues);
+            Assert.Empty(Others(low));
 
             // Over its free height the floor goes from face to face.
             Assert.Equal((0.0, low.Layout.TotalDepth), (Assert.Single(First(At(110, b), 7)).From, First(At(110, b), 7)[0].To));
@@ -160,10 +174,10 @@ namespace RackCad.Tests
             // With one on each side nothing is left of it, and it is not for want of a header. Two that are not drawn are not one over the other.
             const string Inside = "el piso del pasillo queda dentro de un túnel, y no se dibuja. Súbelo, o quítaselo en «Matriz».";
             var both = new[] { b, b with { Side = PickTowerSide.A } };
-            Assert.Equal("Frente 7, nivel 1: " + Inside, Assert.Single(At(60, both).Issues).Text);
+            Assert.Equal("Frente 7, nivel 1: " + Inside, Assert.Single(Others(At(60, both))).Text);
             var pair = Plans(PickTowerEditing.WithFloorAt(PickTowerEditing.WithFloorElevation(PickTowerEditing.WithFloorElevation(Example() with { CrossTunnels = both }, 1, 60), 2, 64),
                 new[] { new PickTowerFloorCell(21, 2) }, has: false));
-            Assert.Equal(new[] { "Frente 7, nivel 1: " + Inside, "Frente 7, nivel 2: " + Inside }, pair.Issues.Select(issue => issue.Text));
+            Assert.Equal(new[] { "Frente 7, nivel 1: " + Inside, "Frente 7, nivel 2: " + Inside }, Others(pair).Select(issue => issue.Text));
         }
 
         [Fact]
@@ -183,7 +197,7 @@ namespace RackCad.Tests
             var above = close.Floors.Stretches.First(one => one.Level == 2);
             var rails = close.Floors.Beams.Where(beam => beam.IsRail && beam.Level == 1).ToList();
             Assert.NotEmpty(rails);
-            Assert.All(rails, rail => Assert.True(rail.Elevation + 4.9375 <= above.Under - 4 + 1e-6));
+            Assert.All(rails, rail => Assert.True(rail.Elevation + 4.9375 <= above.Under - Sheet - 4 + 1e-6)); // under the larguero, not under its entrepaños
             Assert.Equal(2 * 2 * 3, close.Floors.Beams.Count(beam => beam.IsRail && beam.Level == 2)); // the one above keeps its three
             Assert.Empty(Plans(At(110, 189)).Issues);
         }
@@ -194,7 +208,7 @@ namespace RackCad.Tests
             var plans = Plans(With(Example(FrameConstruction.Formed), floors => floors with { EdgeBeamId = "LARGUERO_TUBO_1_9_3_REMACHES" }));
             Assert.Contains(plans.Issues, issue => !issue.IsError && issue.Text == "Piso de los pasillos: el larguero de en medio queda 1.75\" más arriba que el de las orillas, y la cubierta no se apoya en los dos. "
                 + "Elige dos que queden a la misma altura, o «Automático».");
-            Assert.All(plans.Floors.Stretches, one => Assert.Equal(4.9375, one.Under - one.Elevation, 6));
+            Assert.All(plans.Floors.Stretches, one => Assert.Equal(4.9375 + Sheet, one.Under - one.Elevation, 6));
         }
 
         [Fact]
@@ -215,29 +229,31 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void WithNoCoverSomeoneWalksOnTheLargueros()
+        public void WithNoCoverSomeoneWalksOnTheEntrepanosAndWithoutThemOnTheLargueros()
         {
             Assert.All(Plans(Example()).Floors.Stretches, one => Assert.Equal(1.5, one.Walked - one.Under, 6));
             Assert.All(Plans(With(Example(), floors => floors with { Deck = PickTowerDeck.None })).Floors.Stretches, one => Assert.Equal(one.Under, one.Walked));
+            Assert.All(Plans(With(Example(), floors => floors with { Deck = PickTowerDeck.None, Joists = 0 })).Floors.Stretches,
+                one => Assert.Equal((one.Elevation + 6.8125, one.Elevation + 6.8125), (Math.Round(one.Under, 6), Math.Round(one.Walked, 6))));
         }
 
         [Fact]
         public void WhatThePostsDoNotReachIsSaid()
         {
             var low = Plans(Example() with { Height = 300, IsHeightCalculated = false });
-            var said = Assert.Single(low.Issues);
+            var said = Assert.Single(Others(low));
             Assert.Equal((PickTowerIssueSeverity.Warning, (int?)3), (said.Severity, said.Level));
             Assert.Matches("^Frentes 7 y 21, nivel 3: el barandal del pasillo necesita cabeceras de [0-9.]+\" y llegan a 300\": se dibujan solo los travesaños que caben\\. Súbelas en «Avanzado»\\.$", said.Text);
             Assert.All(low.Floors.Beams, beam => Assert.True(beam.Elevation + 6.8125 <= 300 + 1e-6));
 
             // With the headers beside the aisles taller, as «Avanzado» writes them, it fits again.
             var aisles = new[] { 6, 7, 20, 21 }.SelectMany(line => low.Layout.Modules.Where(module => module.IsHeader).Select(module => low.Layout.KeyOf(line, module).Value));
-            Assert.Empty(Plans(PickTowerEditing.WithHeaderHeight(low.Rack, aisles, 372)).Issues);
+            Assert.Empty(Others(Plans(PickTowerEditing.WithHeaderHeight(low.Rack, aisles, 372))));
 
             // A floor no post reaches is not drawn, and it says so.
             var over = Plans(PickTowerEditing.WithFloorElevation(Example(), 3, 330));
             Assert.Equal("Frentes 7 y 21, nivel 3: ningún poste llega al piso del pasillo, y no se dibuja. Sube las cabeceras de sus líneas en «Avanzado», o quítale el piso en «Matriz».",
-                Assert.Single(over.Issues).Text);
+                Assert.Single(Others(over)).Text);
             Assert.DoesNotContain(over.Floors.Stretches, one => one.Level == 3);
         }
 
@@ -269,7 +285,7 @@ namespace RackCad.Tests
         {
             var plans = Plans(With(Example(), floors => floors with { BeamPeralte = 8 }));
             Assert.All(plans.Floors.Beams.Where(beam => !beam.IsRail), beam => Assert.Equal(6.0, beam.Peralte));
-            Assert.Equal("Piso de los pasillos: el larguero «" + plans.Floors.Edge.Label + "» no se hace con peralte 8\": va con 6\".", Assert.Single(plans.Issues).Text);
+            Assert.Equal("Piso de los pasillos: el larguero «" + plans.Floors.Edge.Label + "» no se hace con peralte 8\": va con 6\".", Assert.Single(Others(plans)).Text);
         }
 
         // ------------------------------------------------------------------ the views and the BOM
@@ -310,12 +326,29 @@ namespace RackCad.Tests
             foreach (var level in new[] { 1, 2, 3 }) Assert.Equal(2 * plans.Layout.PostsOf(6).Count(), Added(PickTowerViewKind.LevelPlan, level + 1).Count);
             Assert.Empty(Added(PickTowerViewKind.LevelPlan, 1));
 
-            // The cover and the joists have no block: boxes, and a line for each joist seen from above.
-            int Lines(PickTowerViewKind kind, int number, PickTowerLineKind what) => View(plans, kind, number).Lines.Count(line => line.Kind == what);
-            Assert.Equal((12, 12), (Lines(PickTowerViewKind.Section, 7, PickTowerLineKind.Deck), Lines(PickTowerViewKind.Section, 7, PickTowerLineKind.Joist)));
-            Assert.Equal((8, 6), (Lines(PickTowerViewKind.LevelPlan, 2, PickTowerLineKind.Deck), Lines(PickTowerViewKind.LevelPlan, 2, PickTowerLineKind.Joist)));
-            Assert.Equal((24, 0), (Lines(PickTowerViewKind.Face, 0, PickTowerLineKind.Deck), Lines(PickTowerViewKind.Face, 0, PickTowerLineKind.Joist)));
+            // The cover has no block: a box in each view, and nothing else is a line.
+            int Lines(PickTowerViewKind kind, int number) => View(plans, kind, number).Lines.Count(line => line.Kind == PickTowerLineKind.Deck);
+            Assert.Equal((12, 8, 24), (Lines(PickTowerViewKind.Section, 7), Lines(PickTowerViewKind.LevelPlan, 2), Lines(PickTowerViewKind.Face, 0)));
+            Assert.All(new[] { (PickTowerViewKind.Section, 7), (PickTowerViewKind.LevelPlan, 2), (PickTowerViewKind.Face, 0) },
+                at => Assert.All(View(plans, at.Item1, at.Item2).Lines, line => Assert.Equal(PickTowerLineKind.Deck, line.Kind)));
             Assert.Empty(View(plans, PickTowerViewKind.Section, 1).Lines);
+
+            // The entrepaños are blocks, as in the mezzanine: in the cut, one for each two largueros of the front, from one rest point to the other; in
+            // the plan of its level and at the face of their larguero, one for each along the front.
+            List<HeaderBlockInstance> Panels(PickTowerViewKind kind, int number) => View(plans, kind, number).Plan.Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.FloorPanel).ToList();
+            var inCut = Panels(PickTowerViewKind.Section, 7);
+            Assert.Equal(floors.Panels.Where(one => one.Front == 7).Select(one => (Math.Round(one.Start, 4), Math.Round(one.Top, 4), Math.Round(one.Length, 4))).OrderBy(one => one),
+                inCut.Select(piece => (Math.Round(piece.Insertion.X, 4), Math.Round(piece.Insertion.Y, 4), piece.DynamicParameters[SelectiveRackDefaults.LengthParam])).OrderBy(one => one));
+            Assert.All(inCut, piece => Assert.Equal(("ENTREPANO_DE_LAMINA_CALIBRE_14_LATERAL", false), (piece.BlockName, piece.MirroredX)));
+            var inPlan = Panels(PickTowerViewKind.LevelPlan, 2);
+            Assert.Equal(floors.Panels.Where(one => one.Level == 1).SelectMany(one => one.Along.Select(y => (Math.Round(one.PlanStart, 4), Math.Round(y, 4), Math.Round(one.PlanLength, 4)))).OrderBy(one => one),
+                inPlan.Select(piece => (Math.Round(piece.Insertion.X, 4), Math.Round(piece.Insertion.Y, 4), piece.DynamicParameters[SelectiveRackDefaults.LengthParam])).OrderBy(one => one));
+            Assert.Equal(floors.Panels.Where(one => one.From == 0).Sum(one => one.Along.Count), Panels(PickTowerViewKind.Face, 0).Count);
+            Assert.Equal(floors.Panels.Where(one => Math.Abs(one.To - plans.Layout.TotalDepth) < 1e-6).Sum(one => one.Along.Count), Panels(PickTowerViewKind.Face, 1).Count);
+            Assert.Equal(2 * 3 * 3, Panels(PickTowerViewKind.Face, 0).Count); // two aisles, three levels, three per front
+            Assert.All(Panels(PickTowerViewKind.Face, 0), piece => Assert.Empty(piece.DynamicParameters));
+            Assert.Empty(Panels(PickTowerViewKind.Section, 1));
+            Assert.Empty(Panels(PickTowerViewKind.LevelPlan, 1));
 
             // The cut of the aisle says where it is walked on; the one of a front with beds says what it said.
             string[] Texts(PickTowerPlans of, int front) => View(of, PickTowerViewKind.Section, front).Plan.Flatten().Instances.Select(piece => piece.Text).Where(text => !string.IsNullOrEmpty(text)).ToArray();
@@ -325,7 +358,7 @@ namespace RackCad.Tests
         }
 
         [Fact]
-        public void TheBomCountsTheLarguerosTheJoistsAndTheSquareMeters()
+        public void TheBomCountsTheLarguerosTheEntrepanosAndTheSquareMeters()
         {
             var plans = Plans(Example());
             var bom = PickTowerBom.Build(plans);
@@ -339,14 +372,17 @@ namespace RackCad.Tests
             var beams = added.Where(one => one.Category == LargueroBomBuilder.Larguero).ToList();
             Assert.Equal(new[] { 2 * 3 * posts.Count, 2 * 3 * 2 * 3 }.OrderBy(count => count), beams.Select(one => one.Quantity).OrderBy(count => count)); // the largueros, and the rails of 3 in
 
-            var joists = added.Where(one => one.ProfileId == PickTowerFloorPlan.JoistId).ToList();
-            Assert.Equal(2 * 3 * 3 * (posts.Count - 1), joists.Sum(one => one.Quantity)); // two aisles, three levels, three joists between each two posts
-            Assert.Equal(posts.Zip(posts.Skip(1), (from, to) => Math.Round(to.Position - from.Position, 4)).Distinct().OrderBy(length => length), joists.Select(one => one.Length).OrderBy(length => length));
+            // Two aisles, three levels and three in each header: over a separator a larguero of round troquel has nowhere to hold them (below).
+            var panels = added.Where(one => one.ProfileId == MezzaninePanels.PanelId).ToList();
+            Assert.Equal(2 * 3 * 3 * posts.Count(post => post.IsRight), panels.Sum(one => one.Quantity));
+            Assert.Equal(plans.Floors.Panels.Sum(one => one.Along.Count), panels.Sum(one => one.Quantity));
+            Assert.Equal(plans.Floors.Panels.Select(one => Math.Round(one.Length, 2)).Distinct().OrderBy(length => length), panels.Select(one => one.Length).OrderBy(length => length));
+            Assert.All(panels, one => Assert.Equal((PickTowerFloorPlan.Floor, PickTowerTestKit.Catalog.DescribeId(MezzaninePanels.PanelId)), (one.Category, one.Description)));
 
             var area = 2 * plans.Layout.TotalDepth * (plans.Lines[7] - plans.Lines[6] - 2.5) * 0.00064516;
             Assert.Equal(new[] { 1, 2, 3 }.Select(level => ("CUBIERTA_PISO_" + level, "Cubierta del Piso " + level + ", Rejilla (m²)", (int)Math.Round(area))),
                 added.Where(one => one.ProfileId.StartsWith("CUBIERTA", StringComparison.Ordinal)).Select(one => (one.ProfileId, one.Description, one.Quantity)));
-            Assert.Equal(added.Count, beams.Count + joists.Count + 3);
+            Assert.Equal(added.Count, beams.Count + panels.Count + 3);
             Assert.Equal(3 * area, plans.FloorArea, 6);
             Assert.Equal(0.0, Plans(With(Example(), _ => PickTowerFloors.Off)).FloorArea);
 
@@ -356,6 +392,128 @@ namespace RackCad.Tests
                                       - PickTowerBom.StructureRows(Plans(With(Example(), floors => floors with { IsOn = false }))).Count(row => row[0] == LargueroBomBuilder.Larguero));
             var bare = PickTowerBom.Build(With(Example(), floors => floors with { Joists = 0, Deck = PickTowerDeck.None, Rails = 0 }), PickTowerTestKit.Catalog);
             Assert.Equal(before.Components.Count + 1, bare.Components.Count);
+        }
+
+        // ------------------------------------------------------------------ the entrepaños (Lote 12)
+
+        [Fact]
+        public void TheEntrepanosHangFromTheRestPointsOfTheTwoLarguerosOfEachField()
+        {
+            // On posts of gota de agua: an escalón at each end and one with an angle at each post in between. Its escalón looks to side B, mirrored on the
+            // right post of a header: within a header the two escalones look at each other, over a separator the two angles, and from a loose post between
+            // two separators its escalón and the angle of the next one.
+            var plans = Plans(Example(FrameConstruction.Formed));
+            Assert.Empty(plans.Issues);
+            var posts = plans.Layout.PostsOf(6).ToList();
+            Assert.Equal(6, plans.Floors.Stretches.Count);
+            foreach (var stretch in plans.Floors.Stretches)
+            {
+                var middle = (plans.Lines[stretch.Front - 1] + plans.Lines[stretch.Front]) / 2;
+                var room = plans.Floors.Beams.First(beam => beam.Front == stretch.Front && !beam.IsRail).Length - MezzaninePanels.DefaultWidth;
+                var panels = plans.Floors.Panels.Where(one => one.Front == stretch.Front && one.Level == stretch.Level).ToList();
+                Assert.Equal(posts.Zip(posts.Skip(1), (from, to) => (from.Position, to.Position)), panels.Select(one => (one.From, one.To)));
+                for (var i = 0; i < panels.Count; i++)
+                {
+                    var (from, to, one) = (posts[i], posts[i + 1], panels[i]);
+                    static (double Cut, double Plan) Inside(bool angle) => angle ? (0.0313, -0.125) : (1.4688, 1.625); // APOYO_ANGULO or APOYO_ESCALON, inward
+                    var (start, end) = (Inside(from.IsRight), Inside(!to.IsRight));
+                    Assert.Equal((Math.Round(one.From + start.Cut, 4), Math.Round(one.To - end.Cut - one.From - start.Cut, 4)), (Math.Round(one.Start, 4), Math.Round(one.Length, 4)));
+                    Assert.Equal((Math.Round(one.From + start.Plan, 4), Math.Round(one.To - end.Plan - one.From - start.Plan, 4)), (Math.Round(one.PlanStart, 4), Math.Round(one.PlanLength, 4)));
+                    Assert.Equal((stretch.Elevation, stretch.Elevation + 4.9375), (one.Elevation, Math.Round(one.Top, 6)));
+
+                    // Shared out in the length of the larguero less the width of one; the ones of the two sides of an angle a quarter apart, so they do not meet.
+                    var place = i % 2 == 0 ? 0.25 : 0.75;
+                    Assert.Equal(Enumerable.Range(0, 3).Select(j => Math.Round(middle - room / 2 + room * (j + place) / 3, 6)), one.Along.Select(y => Math.Round(y, 6)));
+                }
+
+                Assert.Equal(stretch.Elevation + 4.9375 + Sheet + 1.5, stretch.Walked, 6);
+            }
+        }
+
+        // The catalog of the repository with the larguero with an angle of round troquel, as the tables of the Owner have it: the rows of the escalón of
+        // round troquel and its point APOYO_ANGULO.
+        private static RackCatalog WithTheRoundAngle() => PickTowerTestKit.Load(folder =>
+        {
+            void Add(string name, IEnumerable<string> rows) => File.AppendAllText(Path.Combine(folder, name), "\r\n" + string.Join("\r\n", rows) + "\r\n", Encoding.Latin1);
+            IEnumerable<string> Like(string name, string id) => File.ReadAllLines(Path.Combine(folder, name), Encoding.Latin1)
+                .Where(row => row.StartsWith(id + ",", StringComparison.Ordinal)).Select(row => row.Replace(id, RoundAngle, StringComparison.Ordinal));
+            Add("secciones.csv", File.ReadAllLines(Path.Combine(folder, "secciones.csv"), Encoding.Latin1).Where(row => row.StartsWith("LARGUERO," + Angle + ",", StringComparison.Ordinal))
+                .Select(row => row.Replace(Angle, RoundAngle, StringComparison.Ordinal).Replace("MENSULA_3_REMACHES_CAL_10", "MENSULA_TROQUEL_REDONDO_CAL_10", StringComparison.Ordinal)));
+            Add("blocks.csv", Like("blocks.csv", Round));
+            Add("connection-layout.csv", Like("connection-layout.csv", Round).Concat(new[]
+            {
+                RoundAngle + ",APOYO_ANGULO,LATERAL,0.0529,0,,5.1875,0,", RoundAngle + ",APOYO_ANGULO,PLANTA,0.0375,0,,0.98,0,",
+            }));
+        });
+
+        [Fact]
+        public void OnRoundTroquelTheyGoOnlyWithinAHeaderUntilTheCatalogHasItsLargueroWithAnAngle()
+        {
+            // The escalón of round troquel has a rest point toward one side only: they go between the two posts of a header, and over a separator they have none.
+            var plans = Plans(Example());
+            var posts = plans.Layout.PostsOf(6).ToList();
+            var separators = Enumerable.Range(0, posts.Count - 1).Where(i => posts[i].IsRight || !posts[i + 1].IsRight).Select(i => (i + 1) + " y " + (i + 2)).ToList();
+            Assert.True(separators.Count > 1);
+            var said = Assert.Single(plans.Issues);
+            Assert.Equal((PickTowerIssueSeverity.Warning, (int?)null), (said.Severity, said.Level));
+            Assert.Equal("Piso de los pasillos: el larguero «" + plans.Floors.Edge.Label + "» no tiene dónde apoyar los entrepaños de un lado, y entre los postes "
+                         + string.Join(", ", separators.SkipLast(1)) + " y " + separators[^1] + " (desde el lado A) no se ponen.", said.Text);
+            Assert.Equal(2 * 3 * posts.Count(post => post.IsRight), plans.Floors.Panels.Count);
+            Assert.All(plans.Floors.Panels, one => Assert.Contains(posts, post => post.Position == one.From && !post.IsRight));
+            View(plans, PickTowerViewKind.Section, 7); // a warning: the tower is still drawn
+
+            // With it they go in every field, its angle over the separators, and nothing is said.
+            var added = Plans(Example(), WithTheRoundAngle());
+            Assert.Empty(added.Issues);
+            Assert.Equal((Round, RoundAngle), (added.Floors.Edge.Id, added.Floors.Inner.Id));
+            Assert.Equal(2 * 3 * (posts.Count - 1), added.Floors.Panels.Count);
+            var over = added.Floors.Panels.First(one => posts.Any(post => post.Position == one.From && post.IsRight));
+            Assert.Equal((Math.Round(over.From - 0.0529, 4), Math.Round(over.From - 0.0375, 4)), (Math.Round(over.Start, 4), Math.Round(over.PlanStart, 4)));
+            Assert.Equal(over.Elevation + 6.8125, over.Top, 6);
+        }
+
+        [Fact]
+        public void TooManyAreSaidAndStillDrawn()
+        {
+            // Twenty in a front of 48 in: they do not fit side by side, and the ones of the two sides of an angle meet.
+            var plans = Plans(With(Example(FrameConstruction.Formed), floors => floors with { Joists = PickTowerRules.MaxFloorPieces }));
+            Assert.Equal(new[] { "los entrepaños de los dos lados de un larguero con ángulo se enciman. Pon menos por frente.", "no caben tantos entrepaños por frente, y se enciman unos con otros. Pon menos." }
+                    .SelectMany(text => new[] { 1, 2, 3 }.Select(level => "Frentes 7 y 21, nivel " + level + ": " + text)),
+                plans.Issues.Select(issue => issue.Text));
+            Assert.All(plans.Issues, issue => Assert.False(issue.IsError));
+            Assert.All(plans.Floors.Panels, one => Assert.Equal(PickTowerRules.MaxFloorPieces, one.Along.Count));
+            Assert.Contains(View(plans, PickTowerViewKind.Section, 7).Plan.Flatten().Instances, piece => piece.Role == HeaderBlockRole.FloorPanel);
+
+            // Five fit, and with the quarter apart the two sides clear each other.
+            Assert.Empty(Plans(With(Example(FrameConstruction.Formed), floors => floors with { Joists = 5 })).Issues);
+        }
+
+        [Fact]
+        public void WithoutTheirPieceTheFloorIsDrawnAndCountedWithoutThem()
+        {
+            // None asked: no entrepaño, the cover is on the largueros and the BOM has none.
+            var none = Plans(With(Example(FrameConstruction.Formed), floors => floors with { Joists = 0 }));
+            Assert.Empty(none.Issues);
+            Assert.Empty(none.Floors.Panels);
+            Assert.All(none.Floors.Stretches, one => Assert.Equal(one.Elevation + 4.9375, one.Under, 6));
+            Assert.DoesNotContain(PickTowerBom.Build(none).Components, one => one.ProfileId == MezzaninePanels.PanelId);
+            Assert.DoesNotContain(View(none, PickTowerViewKind.Section, 7).Plan.Flatten().Instances, piece => piece.Role == HeaderBlockRole.FloorPanel);
+
+            // A catalog without it says so once, as the mezzanine does, and goes on.
+            var catalog = PickTowerTestKit.Load(folder =>
+            {
+                foreach (var name in new[] { "secciones.csv", "blocks.csv", "connection-layout.csv" })
+                {
+                    var path = Path.Combine(folder, name);
+                    File.WriteAllLines(path, File.ReadAllLines(path, Encoding.Latin1).Where(row => !row.Contains(MezzaninePanels.PanelId, StringComparison.Ordinal)), Encoding.Latin1);
+                }
+            });
+            var without = Plans(Example(FrameConstruction.Formed), catalog);
+            Assert.Equal((PickTowerIssueSeverity.Warning, "Piso de los pasillos: el catálogo no tiene el entrepaño del piso («ENTREPANO_DE_LAMINA_CALIBRE_14», rol ENTREPANO): los pisos se dibujan y se cuentan sin él."),
+                (Assert.Single(without.Issues).Severity, without.Issues[0].Text));
+            Assert.Empty(without.Floors.Panels);
+            Assert.All(without.Floors.Stretches, one => Assert.Equal(one.Elevation + 4.9375, one.Under, 6));
+            Assert.Empty(Plans(With(Example(FrameConstruction.Formed), floors => floors with { Joists = 0 }), catalog).Issues);
         }
 
         // ------------------------------------------------------------------ editing and reading it

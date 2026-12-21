@@ -158,7 +158,8 @@ namespace RackCad.Domain.Systems.PickTower
         /// <summary>The one with floor at both sides; null: the escalón with an angle that goes with the troquel of the post.</summary>
         public string InnerBeamId { get; init; }
 
-        /// <summary>Joists across the front; 0: none.</summary>
+        /// <summary>The entrepaños across each front, from larguero to larguero (I-79 Lote 12: they took the place of the joists, with their name in the
+        /// file); 0: none.</summary>
         public int Joists { get; init; } = 3;
 
         public PickTowerDeck Deck { get; init; } = PickTowerDeck.Grating;

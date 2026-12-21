@@ -71,8 +71,9 @@ namespace RackCad.UI.VentanaRackCad
             static double Of(HeaderBlockInstance piece, string name) => piece.DynamicParameters.TryGetValue(name, out var value) ? value : 0;
             static bool IsEndOn(HeaderBlockInstance piece) => piece.Role == HeaderBlockRole.Tope && string.Equals(piece.View, "LATERAL", StringComparison.OrdinalIgnoreCase);
             static bool IsDiagonal(HeaderBlockInstance piece) => piece.Role == HeaderBlockRole.Diagonal && Of(piece, SelectiveRackDefaults.LengthParam) > 0;
+            static bool IsPanel(HeaderBlockInstance piece) => piece.Role == HeaderBlockRole.FloorPanel; // Lote 12: as the mezzanine shows them
             var pieces = view.Plan.Flatten().Instances;
-            var rest = pieces.Where(piece => !IsEndOn(piece) && !IsDiagonal(piece)).ToList();
+            var rest = pieces.Where(piece => !IsEndOn(piece) && !IsDiagonal(piece) && !IsPanel(piece)).ToList();
             var model = PushBackPreviewModel.Build(new HeaderRunPlan(Array.Empty<HeaderGroup>(), rest), catalog, null, BeamDepth);
             foreach (var stop in pieces.Where(IsEndOn))
             {
@@ -126,10 +127,19 @@ namespace RackCad.UI.VentanaRackCad
                 }
             }
 
-            // The cover and the joists of the floor of an aisle have no block (Lote 11): the color of the beds and a softer one.
+            // The cover of the floor of an aisle has no block (Lote 11): the color of the beds.
             foreach (var line in view.Lines)
-                Line(line.Kind == PickTowerLineKind.Deck ? In(token("ShellStatusInfoBrush"), 1.0) : line.Kind == PickTowerLineKind.Joist ? In(token("ShellTextSecondaryBrush"), 0.8)
-                    : In(primary, 0.8), line.X1, line.Y1, line.X2, line.Y2);
+                Line(line.Kind == PickTowerLineKind.Deck ? In(token("ShellStatusInfoBrush"), 1.0) : In(primary, 0.8), line.X1, line.Y1, line.X2, line.Y2);
+
+            // Its entrepaños (Lote 12), as the mezzanine shows them: a line in a plan, its C under the top of the larguero in a cut, and its end in a face.
+            var soft = In(token("ShellTextSecondaryBrush"), 0.8);
+            foreach (var panel in pieces.Where(IsPanel))
+            {
+                var (from, length) = (panel.ConnectionAnchor, Of(panel, SelectiveRackDefaults.LengthParam));
+                if (string.Equals(panel.View, "PLANTA", StringComparison.OrdinalIgnoreCase)) Line(soft, from.X, from.Y, from.X + length, from.Y);
+                else if (length > 0) Box(soft, At(from.X, from.Y - 1.5), At(from.X + length, from.Y));
+                else Box(soft, At(from.X - 1.5, from.Y - 1.5), At(from.X + 1.5, from.Y));
+            }
 
             var texts = new List<(string Text, double X, double Y, double Height, Brush Brush)>();
             foreach (var instance in view.Plan.LooseInstances)

@@ -28,7 +28,7 @@ namespace RackCad.Tests
         private static RackCatalog Catalog => PickTowerTestKit.Catalog;
 
         // The catalog of the repository with the rows the Owner will add: the post, with the points of the one of today but its first round hole, and the
-        // larguero with an angle, with the ones of the escalón of round troquel.
+        // larguero with an angle, with the ones of the escalón of round troquel and the rest point of its angle (Lote 12), as the tables of the Owner have them.
         private static RackCatalog WithTheNewPieces(string perforacion, string postId = RoundOmega) => PickTowerTestKit.Load(folder =>
         {
             string Path_(string name) => Path.Combine(folder, name);
@@ -44,6 +44,7 @@ namespace RackCad.Tests
             foreach (var (id, other) in new[] { (Omega, postId), (RoundEscalon, RoundAngle) }) Add("blocks.csv", Like("blocks.csv", id, other));
             Add("connection-layout.csv", Like("connection-layout.csv", Omega, postId, row => row.Contains("TROQUEL_LARGUERO,FRONTAL", StringComparison.Ordinal) ? row.Replace("0.6053", "0.875", StringComparison.Ordinal) : row));
             Add("connection-layout.csv", Like("connection-layout.csv", RoundEscalon, RoundAngle));
+            Add("connection-layout.csv", RoundAngle + ",APOYO_ANGULO,LATERAL,0.0529,0,,5.1875,0,", RoundAngle + ",APOYO_ANGULO,PLANTA,0.0375,0,,0.98,0,");
 
             // The validator of the catalog finds nothing in the new rows that it did not find before.
             Assert.Empty(Found().Except(before));
@@ -134,7 +135,8 @@ namespace RackCad.Tests
         {
             var id = Catalog.StructuralPostProfiles.Single(post => post.Width == 3).Id;
             var plans = new PickTowerPlans(PickTowerEditing.WithPost(PickTowerExample.Create(), id), Catalog);
-            Assert.Empty(plans.Issues);
+            Assert.Equal(new[] { "no tiene dónde apoyar los entrepaños" }, plans.Issues.Select(issue => issue.Text.Contains("no tiene dónde apoyar los entrepaños", StringComparison.Ordinal)
+                ? "no tiene dónde apoyar los entrepaños" : issue.Text)); // the round troquel has no larguero with an angle yet (Lote 12)
             Assert.Equal(id, plans.Floors.PostId);
             var posts = PickTowerBom.Build(plans).Components.SelectMany(one => one.Pieces).Where(line => line.Category == BomBuilder.Post).ToList();
             Assert.NotEmpty(posts);

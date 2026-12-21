@@ -58,11 +58,9 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>A table, on the layer of the annotations.</summary>
         Table = 0,
 
-        /// <summary>The cover of the floor of an aisle (Lote 11): no block of the library is one.</summary>
+        /// <summary>The cover of the floor of an aisle (Lote 11): no block of the library is one. Lote 12: the joists, which were lines too, are
+        /// the entrepaños of the library now, and their number 2 is not given to another kind.</summary>
         Deck = 1,
-
-        /// <summary>A joist of that floor.</summary>
-        Joist = 2,
     }
 
     /// <summary>A straight line of a view: of a table, or of a piece with no block.</summary>

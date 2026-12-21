@@ -133,7 +133,7 @@ namespace RackCad.UI.VentanaRackCad
             var next = new[]
             {
                 new SelectiveChoiceItem("floorDeck", "Cubierta", decks.Select(deck => new SelectiveChoiceOption(deck.ToString(), PickTowerFloorText.NameOf(deck))).ToList(),
-                    Draft.Floors.Deck.ToString(), "Va sobre los cargadores. En el dibujo es una línea, y en el BOM sus m² por nivel.",
+                    Draft.Floors.Deck.ToString(), "Va sobre los entrepaños. En el dibujo es una línea, y en el BOM sus m² por nivel.",
                     deck => Choose(() => Edit(rack => PickTowerEditing.WithFloors(rack, floors => floors with { Deck = Enum.Parse<PickTowerDeck>(deck) }))), !HasFloors),
                 Beam("floorEdge", "Larguero de las orillas", Draft.Floors.EdgeBeamId, (floors, id) => floors with { EdgeBeamId = id },
                     RackLargueroShape.Escalon, "El de los extremos del piso, y el de los travesaños del barandal."),

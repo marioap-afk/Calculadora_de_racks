@@ -9,6 +9,7 @@ using RackCad.Application.Geometry;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Larguero;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
@@ -34,6 +35,16 @@ namespace RackCad.Application.Systems.PickTower
         public double To => Posts[Posts.Count - 1];
     }
 
+    /// <summary>
+    /// I-79 (Lote 12): the entrepaños of a floor between two of its largueros, the one at <see cref="From"/> and the one at <see cref="To"/>, hung as
+    /// the mezzanine hangs them (<see cref="MezzaninePanels"/>): their origin on the rest point of the first one that looks at the second, at the
+    /// height of the top of the two (<see cref="Top"/>), and their LONGITUD from one rest point to the other. <see cref="Start"/> and
+    /// <see cref="Length"/> are those of the cut, <see cref="PlanStart"/> and <see cref="PlanLength"/> those of the plan, and <see cref="Along"/> the
+    /// middle of each one along its front.
+    /// </summary>
+    public sealed record PickTowerFloorPanels(int Front, int Level, double From, double To, double Elevation, double Start, double Length, double PlanStart,
+        double PlanLength, double Top, IReadOnlyList<double> Along);
+
     /// <summary>The words of the floors of the aisles.</summary>
     public static class PickTowerFloorText
     {
@@ -53,14 +64,13 @@ namespace RackCad.Application.Systems.PickTower
     /// <summary>
     /// I-79 (Lote 11, ADR-0082): the floors of the aisles of a tower, once for the views, the page and the BOM. Its largueros are the blocks RackCad
     /// already has, hung where the Selectivo hangs its own; which one goes where is the rule of the mezzanine: with floor at both sides of the post,
-    /// the escalón with an angle; at the ends of the floor, the escalón. The joists and the cover
-    /// have no block: they are lines in the views and pieces in the BOM, with the names of the mezzanine.
+    /// the escalón with an angle; at the ends of the floor, the escalón. Lote 12: the floor rests on the entrepaños of the mezzanine, hung from
+    /// the rest points of those largueros (<see cref="PickTowerFloorPanels"/>), and the cover goes on them. The cover has no block: it is lines in
+    /// the views and a piece in the BOM, with the names of the mezzanine.
     /// </summary>
     internal sealed class PickTowerFloorPlan
     {
-        /// <summary>The height of a joist and the thickness of the cover over it, as in the mezzanine (inches).</summary>
-        internal const double JoistHeight = 1.5;
-
+        /// <summary>The thickness of the cover, as in the mezzanine (inches).</summary>
         internal const double DeckThickness = 1.5;
 
         /// <summary>The least room between what is walked on and the hole of the lowest rail, as in the mezzanine (inches).</summary>
@@ -80,6 +90,7 @@ namespace RackCad.Application.Systems.PickTower
         private readonly RackCatalog _catalog;
         private readonly List<PickTowerFloorBeam> _beams = new List<PickTowerFloorBeam>();
         private readonly List<PickTowerFloorStretch> _stretches = new List<PickTowerFloorStretch>();
+        private readonly List<PickTowerFloorPanels> _panels = new List<PickTowerFloorPanels>();
         private readonly List<PickTowerIssue> _issues = new List<PickTowerIssue>();
 
         public PickTowerFloorPlan(PickTowerPlans plans)
@@ -100,8 +111,15 @@ namespace RackCad.Application.Systems.PickTower
 
             Edge = Choice(_floors.EdgeBeamId, RackLargueroShape.Escalon);
             Inner = Choice(_floors.InnerBeamId, RackLargueroShape.EscalonConAngulo);
+            _panel = _floors.Joists > 0 ? MezzaninePanels.PieceOf(_catalog) : null;
+            if (_floors.Joists > 0 && _panel == null)
+                Say("Piso de los pasillos: el catálogo no tiene el entrepaño del piso («" + MezzaninePanels.PanelId + "», rol ENTREPANO): los pisos se dibujan y se cuentan sin él.",
+                    isError: false);
             Place();
         }
+
+        /// <summary>The entrepaño of the catalog, when the floors take some and the catalog has it.</summary>
+        private readonly ProfileCatalogEntry _panel;
 
         private readonly Point2D _hole;
         private readonly Point2D _holeInPlan;
@@ -120,6 +138,9 @@ namespace RackCad.Application.Systems.PickTower
         public IReadOnlyList<PickTowerFloorBeam> Beams => _beams;
 
         public IReadOnlyList<PickTowerFloorStretch> Stretches => _stretches;
+
+        /// <summary>The entrepaños of every floor, from each larguero to the next one.</summary>
+        public IReadOnlyList<PickTowerFloorPanels> Panels => _panels;
 
         /// <summary>What is wrong in the floors, or is worth saying, that only the catalog and the place of each piece tell.</summary>
         public IReadOnlyList<PickTowerIssue> Issues => _issues;
@@ -236,6 +257,15 @@ namespace RackCad.Application.Systems.PickTower
             foreach (var group in under.Where(one => !over.Contains((one.Front, one.Next, one.Level))).GroupBy(one => (one.Level, one.Next)))
                 Say(group.Key.Level, group.Select(one => one.Front), "el barandal del pasillo llega al piso del " + PickTowerRules.LevelName(group.Key.Next).ToLowerInvariant()
                     + ": se dibujan solo los travesaños que caben. Baja su altura, o separa los dos pisos.");
+            // One for each larguero, and not one for each level: on a post of round troquel, until the catalog has its larguero with an angle, every
+            // tower has them.
+            foreach (var group in _unheld.GroupBy(one => one.Beam))
+                this.Say("Piso de los pasillos: el larguero «" + group.Key + "» no tiene dónde apoyar los entrepaños de un lado, y entre los postes " + PairsText(group.Select(one => one.Post))
+                    + " (desde el lado A) no se ponen.", isError: false);
+            foreach (var group in _met.GroupBy(one => one.Level))
+                Say(group.Key, group.Select(one => one.Front), "los entrepaños de los dos lados de un larguero con ángulo se enciman. Pon menos por frente.");
+            foreach (var group in _crowded.GroupBy(one => one.Level))
+                Say(group.Key, group.Select(one => one.Front), "no caben tantos entrepaños por frente, y se enciman unos con otros. Pon menos.");
 
             void Say(int level, IEnumerable<int> fronts, string text, bool isError = false) => _issues.Add(new PickTowerIssue(isError ? PickTowerIssueSeverity.Error : PickTowerIssueSeverity.Warning, level,
                 PickTowerRules.FrontsText(fronts.Distinct().ToList()) + ", " + PickTowerRules.LevelName(level).ToLowerInvariant() + ": " + text));
@@ -252,7 +282,7 @@ namespace RackCad.Application.Systems.PickTower
         private FloorOf Placed(int front, int level, IReadOnlyList<PickTowerPost> before, IReadOnlyList<PickTowerPost> after)
         {
             var elevation = Hole(_floors.ElevationAt(level) ?? _plans.Layout.ElevationOf(level));
-            var under = elevation + Math.Max(RiseOf(Edge), RiseOf(Inner));
+            var under = elevation + Math.Max(RiseOf(Edge), RiseOf(Inner)); // the top of the largueros; the entrepaños and the cover go over it
 
             // As the beds do, a floor with something under the free height of the tunnels stays out of the tunnel across of its front, also of one so narrow
             // that its two lines of posts go down to the ground.
@@ -261,7 +291,7 @@ namespace RackCad.Application.Systems.PickTower
             var inTunnel = before.Select(post => InTunnel(post.Module.Zone)).ToArray();
             var stands = Enumerable.Range(0, before.Count).Select(post => !inTunnel[post] && elevation >= Math.Max(before[post].Span.Base, after[post].Span.Base) - Tolerance
                 && under <= TopAt(before, after, post) + Tolerance).ToArray();
-            return new FloorOf(front, level, elevation, under, under + (_floors.Deck == PickTowerDeck.None ? 0 : DeckThickness), stands, inTunnel.Any(one => one));
+            return new FloorOf(front, level, elevation, under, under + PanelRise + (_floors.Deck == PickTowerDeck.None ? 0 : DeckThickness), stands, inTunnel.Any(one => one));
         }
 
         private void Stretch(FloorOf floor, IReadOnlyList<PickTowerPost> posts, int first, int last, Func<int, (double Room, int? Next)> roomAt,
@@ -278,7 +308,9 @@ namespace RackCad.Application.Systems.PickTower
                 _beams.Add(new PickTowerFloorBeam(front, level, posts[i].Position, posts[i].IsRight, elevation, beam.Id, LengthOf(beam), PeralteOf(beam, _floors.BeamPeralte), false));
             }
 
-            _stretches.Add(new PickTowerFloorStretch(front, level, posts.Skip(first).Take(last - first + 1).Select(post => post.Position).ToList(), elevation, floor.Under, floor.Walked));
+            _stretches.Add(new PickTowerFloorStretch(front, level, posts.Skip(first).Take(last - first + 1).Select(post => post.Position).ToList(), elevation, floor.Under + PanelRise,
+                floor.Walked));
+            Hang(floor, posts, first, last, LengthOf);
             var rails = Rails(floor.Walked);
             if (rails.Count == 0) return;
             foreach (var i in new[] { first, last })
@@ -306,21 +338,136 @@ namespace RackCad.Application.Systems.PickTower
             return Enumerable.Range(0, _floors.Rails).Select(rail => Hole(lowest + (highest - lowest) * rail / (_floors.Rails - 1))).Distinct().OrderBy(rail => rail).ToList();
         }
 
+        // ------------------------------------------------------------------ the entrepaños
+
+        private static readonly string[] Rests = { MezzaninePanels.StepRest, MezzaninePanels.AngleRest };
+
+        private readonly List<(int Level, int Front, int Post, string Beam)> _unheld = new List<(int, int, int, string)>();
+
+        // «2 y 3», «2 y 3, 4 y 5 y 6 y 7»: the posts of each field, counted from 1.
+        private static string PairsText(IEnumerable<int> fields)
+        {
+            var pairs = fields.Distinct().OrderBy(one => one).Select(one => (one + 1).ToString(CultureInfo.InvariantCulture) + " y " + (one + 2).ToString(CultureInfo.InvariantCulture)).ToList();
+            return pairs.Count == 1 ? pairs[0] : string.Join(", ", pairs.Take(pairs.Count - 1)) + " y " + pairs[^1];
+        }
+        private readonly List<(int Level, int Front)> _met = new List<(int, int)>();
+        private readonly List<(int Level, int Front)> _crowded = new List<(int, int)>();
+
+        /// <summary>What the cover rises over the top of the largueros: the sheet of the entrepaños, when there are some.</summary>
+        private double PanelRise => _panel == null ? 0 : MezzaninePanels.ThicknessOf(_catalog);
+
+        // Between each two largueros of a stretch, as many as the page says in each front, shared out in its length less the width of one. Over a
+        // larguero with rest points at both its sides, the hooks of the two sides would meet: the ones of one side go a quarter of their spacing to
+        // one end and the ones of the other side a quarter to the other end, as in the mezzanine.
+        private void Hang(FloorOf floor, IReadOnlyList<PickTowerPost> posts, int first, int last, Func<BeamProfileCatalogEntry, double> lengthOf)
+        {
+            if (_panel == null) return;
+            BeamProfileCatalogEntry BeamAt(int i) => i > first && i < last ? Inner : Edge;
+            var (count, width) = (_floors.Joists, MezzaninePanels.WidthOf(_catalog));
+            var middle = (_plans.Lines[floor.Front - 1] + _plans.Lines[floor.Front]) / 2;
+            PickTowerFloorPanels before = null;
+            for (var i = first; i < last; i++)
+            {
+                var (left, right) = ((BeamAt(i), posts[i]), (BeamAt(i + 1), posts[i + 1]));
+                var (start, end) = (Rest(left, LateralView, +1), Rest(right, LateralView, -1));
+                if (start == null || end == null || end.Value.X <= start.Value.X)
+                {
+                    if (start == null) _unheld.Add((floor.Level, floor.Front, i, left.Item1.Label));
+                    if (end == null) _unheld.Add((floor.Level, floor.Front, i, right.Item1.Label));
+                    before = null;
+                    continue;
+                }
+
+                var (planStart, planEnd) = (Rest(left, PlantaView, +1), Rest(right, PlantaView, -1));
+                var hasPlan = planStart != null && planEnd != null && planEnd.Value.X > planStart.Value.X;
+                var place = !IsShared(left) && !IsShared(right) ? 0.5 : (i - first) % 2 == 0 ? 0.25 : 0.75;
+                var room = Math.Max(0.0, Math.Min(lengthOf(left.Item1), lengthOf(right.Item1)) - width);
+                var along = Enumerable.Range(0, count).Select(one => middle - room / 2 + room * (one + place) / count).ToList();
+                var panels = new PickTowerFloorPanels(floor.Front, floor.Level, posts[i].Position, posts[i + 1].Position, floor.Elevation, start.Value.X, end.Value.X - start.Value.X,
+                    hasPlan ? planStart.Value.X : start.Value.X, hasPlan ? planEnd.Value.X - planStart.Value.X : end.Value.X - start.Value.X,
+                    floor.Elevation + Math.Max(start.Value.Y, end.Value.Y), along);
+                _panels.Add(panels);
+                if (along.Count > 1 && along[1] - along[0] < width - Tolerance) _crowded.Add((floor.Level, floor.Front));
+                if (before != null && IsShared(left) && Clearance(before.Along, along) < width - Tolerance) _met.Add((floor.Level, floor.Front));
+                before = panels;
+            }
+        }
+
+        // Whether a larguero has rest points toward both its sides: the entrepaños of the two sides hang from its top.
+        private bool IsShared((BeamProfileCatalogEntry Beam, PickTowerPost Post) at) => Rest(at, LateralView, +1) != null && Rest(at, LateralView, -1) != null;
+
+        // How near the ones of one side come to the ones of the other, along the front.
+        private static double Clearance(IReadOnlyList<double> one, IReadOnlyList<double> other) =>
+            one.Count == 0 || other.Count == 0 ? double.PositiveInfinity : one.Min(a => other.Min(b => Math.Abs(a - b)));
+
+        /// <summary>
+        /// Where the rest point of a larguero that looks that way (+1: toward side B) is in a view, from side A, with the height of the top of the larguero
+        /// over where it hangs; null when it has none. The LATERAL points say which way each one looks, from the start of its profile; the one of a right
+        /// post is mirrored, as its block.
+        /// </summary>
+        private (double X, double Y)? Rest((BeamProfileCatalogEntry Beam, PickTowerPost Post) at, string view, int toward)
+        {
+            var (beam, post) = at;
+            var layout = _catalog.ConnectionLayout;
+            var peralte = new Dictionary<string, double> { [SelectiveRackDefaults.PeralteParam] = PeralteOf(beam, _floors.BeamPeralte) };
+            var start = layout.FindConnectionLayout(beam.Id, SelectiveRackDefaults.BeamProfileStartPoint, LateralView);
+            if (start == null) return null;
+            var sign = post.IsRight ? -1 : 1;
+            var top = SelectivePostGeometry.Resolve(start, peralte);
+            foreach (var name in Rests)
+            {
+                var lateral = layout.FindConnectionLayout(beam.Id, name, LateralView);
+                if (lateral == null || Math.Sign(SelectivePostGeometry.Resolve(lateral, peralte).X - top.X) * sign != toward) continue;
+                var point = view == LateralView ? lateral : layout.FindConnectionLayout(beam.Id, name, view);
+                if (point == null) return null;
+                var origin = view == PlantaView ? post.Position + sign * _holeInPlan.X : post.Position;
+                return (origin + sign * SelectivePostGeometry.Resolve(point, peralte).X, top.Y);
+            }
+
+            return null;
+        }
+
         // ------------------------------------------------------------------ the views
 
-        /// <summary>The largueros and the rails of a front in the cut.</summary>
+        /// <summary>The largueros and the rails of a front in the cut, and its entrepaños: they are one behind the other, and one of each two largueros is seen.</summary>
         public IEnumerable<HeaderBlockInstance> Lateral(int front) =>
-            _beams.Where(beam => beam.Front == front).Select(beam => Block(beam, LateralView, new Point2D(beam.Position, beam.Elevation), beam.IsRight, hasLength: false));
+            _beams.Where(beam => beam.Front == front).Select(beam => Block(beam, LateralView, new Point2D(beam.Position, beam.Elevation), beam.IsRight, hasLength: false))
+                .Concat(_panels.Where(one => one.Front == front).SelectMany(one => PanelBlocks(LateralView, one.Length, new[] { new Point2D(one.Start, one.Top) })));
 
-        /// <summary>The ones at a face, seen from the front.</summary>
+        /// <summary>The ones at a face, seen from the front, and the entrepaños that rest on its larguero, seen from their end.</summary>
         public IEnumerable<HeaderBlockInstance> Frontal(PickTowerSide side) =>
             _beams.Where(beam => Math.Abs(beam.Position - FaceAt(side)) < Tolerance)
-                .Select(beam => Block(beam, FrontalView, new Point2D(_plans.Lines[beam.Front - 1] + _hole.X, beam.Elevation), false, hasLength: true));
+                .Select(beam => Block(beam, FrontalView, new Point2D(_plans.Lines[beam.Front - 1] + _hole.X, beam.Elevation), false, hasLength: true))
+                .Concat(_panels.Where(one => Math.Abs((side == PickTowerSide.A ? one.From : one.To) - FaceAt(side)) < Tolerance)
+                    .SelectMany(one => PanelBlocks(FrontalView, 0, one.Along.Select(x => new Point2D(x, one.Top)))));
 
-        /// <summary>The largueros of a level from above; a rail is over the larguero of its post.</summary>
+        /// <summary>The largueros of a level from above, and its entrepaños; a rail is over the larguero of its post.</summary>
         public IEnumerable<HeaderBlockInstance> Plan(int level) =>
             _beams.Where(beam => beam.Level == level && !beam.IsRail).Select(beam => Block(beam, PlantaView,
-                new Point2D(beam.Position + (beam.IsRight ? -_holeInPlan.X : _holeInPlan.X), _plans.Lines[beam.Front - 1] + _holeInPlan.Y), beam.IsRight, hasLength: true));
+                new Point2D(beam.Position + (beam.IsRight ? -_holeInPlan.X : _holeInPlan.X), _plans.Lines[beam.Front - 1] + _holeInPlan.Y), beam.IsRight, hasLength: true))
+                .Concat(_panels.Where(one => one.Level == level).SelectMany(one => PanelBlocks(PlantaView, one.PlanLength, one.Along.Select(y => new Point2D(one.PlanStart, y)))));
+
+        // Entrepaños that are equal, each with its origin on a place; none where the catalog has no block for the view.
+        private IEnumerable<HeaderBlockInstance> PanelBlocks(string view, double length, IEnumerable<Point2D> places)
+        {
+            var block = _catalog.Blocks.FindBlock(MezzaninePanels.PanelId, view)?.BlockName;
+            if (string.IsNullOrWhiteSpace(block)) yield break;
+            var origin = CatalogLookup.Local(_catalog, MezzaninePanels.PanelId, MezzaninePanels.OriginPoint, view);
+            foreach (var place in places)
+            {
+                var piece = new HeaderBlockInstance
+                {
+                    Role = HeaderBlockRole.FloorPanel,
+                    PieceId = MezzaninePanels.PanelId,
+                    BlockName = block,
+                    View = view,
+                    Insertion = new Point2D(place.X - origin.X, place.Y - origin.Y),
+                    ConnectionAnchor = place,
+                };
+                if (length > 0) piece.DynamicParameters[SelectiveRackDefaults.LengthParam] = Math.Round(length, 4);
+                yield return piece;
+            }
+        }
 
         private HeaderBlockInstance Block(PickTowerFloorBeam beam, string view, Point2D at, bool mirrored, bool hasLength)
         {
@@ -341,29 +488,17 @@ namespace RackCad.Application.Systems.PickTower
 
         private double FaceAt(PickTowerSide side) => side == PickTowerSide.A ? 0 : _plans.Layout.TotalDepth;
 
-        /// <summary>The cover and the joists of a front in the cut.</summary>
-        public IEnumerable<PickTowerLine> LateralLines(int front) => _stretches.Where(one => one.Front == front).SelectMany(one =>
-            Deck(one.From, one.Under, one.To, one.Walked).Concat(_floors.Joists > 0 ? Box(PickTowerLineKind.Joist, one.From, one.Under - JoistHeight, one.To, one.Under) : None));
+        /// <summary>The cover of a front in the cut.</summary>
+        public IEnumerable<PickTowerLine> LateralLines(int front) => _stretches.Where(one => one.Front == front).SelectMany(one => Deck(one.From, one.Under, one.To, one.Walked));
 
         /// <summary>The cover of the floors that reach a face.</summary>
         public IEnumerable<PickTowerLine> FrontalLines(PickTowerSide side) => _stretches
             .Where(one => Math.Abs((side == PickTowerSide.A ? one.From : one.To) - FaceAt(side)) < Tolerance)
             .SelectMany(one => Deck(_plans.Lines[one.Front - 1] + _hole.X, one.Under, _plans.Lines[one.Front] - _hole.X, one.Walked));
 
-        /// <summary>The cover and the joists of a level from above.</summary>
-        public IEnumerable<PickTowerLine> PlanLines(int level)
-        {
-            foreach (var one in _stretches.Where(one => one.Level == level))
-            {
-                var (from, to) = (_plans.Lines[one.Front - 1], _plans.Lines[one.Front]);
-                foreach (var line in Deck(one.From, from + _hole.X, one.To, to - _hole.X)) yield return line;
-                for (var joist = 0; joist < _floors.Joists; joist++)
-                {
-                    var y = from + (to - from) * (joist + 0.5) / _floors.Joists;
-                    yield return new PickTowerLine(one.From, y, one.To, y, PickTowerLineKind.Joist);
-                }
-            }
-        }
+        /// <summary>The cover of a level from above.</summary>
+        public IEnumerable<PickTowerLine> PlanLines(int level) => _stretches.Where(one => one.Level == level)
+            .SelectMany(one => Deck(one.From, _plans.Lines[one.Front - 1] + _hole.X, one.To, _plans.Lines[one.Front] - _hole.X));
 
         private static readonly IEnumerable<PickTowerLine> None = Array.Empty<PickTowerLine>();
 
@@ -377,21 +512,19 @@ namespace RackCad.Application.Systems.PickTower
 
         // ------------------------------------------------------------------ the BOM
 
-        /// <summary>The category of the joists and the covers, the one of the mezzanine.</summary>
+        /// <summary>The category of the entrepaños and the covers, the one of the mezzanine.</summary>
         internal const string Floor = "Piso";
-
-        internal const string JoistId = "CARGADOR_LAMINA_CAL_14";
 
         private const double SquareInchInMeters = 0.00064516;
 
-        /// <summary>Its largueros, the ones of the railings too, its joists from larguero to larguero and the square meters of each level.</summary>
+        /// <summary>Its largueros, the ones of the railings too, its entrepaños by their LONGITUD, as the mezzanine counts them, and the square meters of each level.</summary>
         public IEnumerable<BomComponent> Components()
         {
             foreach (var group in _beams.GroupBy(beam => (beam.BeamId, Length: Math.Round(beam.Length, 4), beam.Peralte)))
                 yield return LargueroBomBuilder.Component(_catalog, group.Key.BeamId, group.Key.Length, group.Key.Peralte, null, group.Count());
-            if (_floors.Joists > 0)
-                foreach (var group in _stretches.SelectMany(one => one.Posts.Zip(one.Posts.Skip(1), (from, to) => Math.Round(to - from, 4))).GroupBy(length => length))
-                    yield return Piece(JoistId, "Cargador de lámina cal. 14", group.Key, group.Count() * _floors.Joists);
+            var panel = _panels.Count == 0 ? null : _catalog.DescribeId(MezzaninePanels.PanelId);
+            foreach (var same in _panels.GroupBy(one => Math.Round(one.Length, 2)))
+                yield return Piece(MezzaninePanels.PanelId, panel, same.Key, same.Sum(one => one.Along.Count));
             if (_floors.Deck == PickTowerDeck.None) yield break;
             foreach (var level in _stretches.GroupBy(one => one.Level).OrderBy(group => group.Key))
             {

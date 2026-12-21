@@ -273,7 +273,9 @@ namespace RackCad.UI.Tests
             Assert.Same(page.Rack, page.Rack);
             Assert.True(page.IsValid);
             Assert.False(page.HasErrors);
-            Assert.False(page.HasWarnings);
+            // Lote 12: the round troquel of its posts has no larguero with an angle yet, and over the separators its floors have no entrepaños.
+            Assert.StartsWith("Piso de los pasillos: el larguero «", Assert.Single(page.Warnings), StringComparison.Ordinal);
+            Assert.Contains("no tiene dónde apoyar los entrepaños de un lado", page.Warnings[0], StringComparison.Ordinal);
             Assert.Equal(7, page.CountLines.Count);
             Assert.Equal("Piso, lado A: Picking a piso, 22 frentes × 5 = 110.", page.CountLines[0]);
             Assert.Equal("Nivel 3, de A hacia B: Cama corrida, 32 frentes × 18 = 576.", page.CountLines[6]);

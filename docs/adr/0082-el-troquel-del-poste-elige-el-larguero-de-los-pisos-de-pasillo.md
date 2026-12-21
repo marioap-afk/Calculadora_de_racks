@@ -2,7 +2,7 @@
 
 - **Estado:** aceptado por delegación (decisión 14 de las «Quince decisiones»; los tres puntos los pidió el Owner el 2026-12-19, citado en las
   [decisiones de I-79](../automation/decisions/I-79.md) §15). El Owner puede corregirlo.
-- **Fecha:** 2026-12-19
+- **Fecha:** 2026-12-19; enmendado el 2026-12-20 por el Lote 12 (abajo)
 - **Decisores:** Owner (pidió los cambios y dijo cómo son los postes y los largueros); sesión de I-79 (redactó)
 - **Iniciativa relacionada:** I-79 (Torres de picking), Lote 11, rama `feature/i79-l11-alturas-y-pisos-de-pasillo`
 
@@ -58,8 +58,17 @@ cabecera**, y un omega de troquel redondo es una cabecera formada.
   altura a la que se camina (D-122).
 - Un piso pide largueros en todos los postes de su pasillo, aunque la separación permitiera menos. Es como está en el dibujo de referencia.
 
+## Enmienda del Lote 12 (2026-12-20): los entrepaños del mezzanine
+
+El punto 6 y el segundo costo aceptado cambian; lo demás sigue igual. Con el Lote 5 de I-78 en main, el piso de un pasillo **se apoya en los entrepaños del
+mezzanine** ([ADR-0077](0077-el-mezzanine-es-racks.md)): la misma pieza del catálogo, colgada de los puntos `APOYO_ESCALON` y `APOYO_ANGULO` de los largueros con
+las reglas de `MezzaninePanels`. Ya no hay cargadores dibujados con líneas. La cubierta sigue sin bloque y va sobre los entrepaños, 0.0747 in más arriba. Se
+quita así la parte provisional de D-122. El dato guardado y su variable conservan su nombre (`Joists`). Mientras el catálogo no tenga el larguero con ángulo de
+troquel redondo, sobre los claros de una torre de troquel redondo no van entrepaños, y la página lo dice (D-131 a D-137, en las
+[decisiones](../automation/decisions/I-79.md) §16).
+
 ## Referencias
 
 - [ADR-0076](0076-la-torre-de-picking-por-frente.md) (la torre por frente), [ADR-0079](0079-la-torre-de-picking-se-edita-como-los-demas-racks.md) (altura y
   plantillas) y ADR-0053 y ADR-0054 (la cabecera estructural y su larguero).
-- [Contrato del Lote 11](../initiatives/I-79-L11-alturas-y-pisos-de-pasillo.md).
+- [Contrato del Lote 11](../initiatives/I-79-L11-alturas-y-pisos-de-pasillo.md) y [contrato del Lote 12](../initiatives/I-79-L12-entrepanos-del-piso.md).

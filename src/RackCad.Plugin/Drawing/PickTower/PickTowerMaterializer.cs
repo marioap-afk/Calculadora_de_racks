@@ -77,17 +77,14 @@ namespace RackCad.Plugin.Drawing.PickTower
         /// <summary>The layers of the floors of the aisles (Lote 11), with the colors the mezzanine gives to the same pieces.</summary>
         internal const string DeckLayer = "RACKCAD_TORRE_PISO";
 
-        internal const string JoistLayer = "RACKCAD_TORRE_CARGADORES";
-
-        // The lines of a view: the ones of a table on the layer of its texts, and the cover and the joists of a floor on theirs. The layer decides how
-        // they look.
+        // The lines of a view: the ones of a table on the layer of its texts, and the cover of a floor on its own (Lote 12: its entrepaños are blocks).
+        // The layer decides how they look.
         private static void AppendLines(Database database, Transaction transaction, ObjectId definitionId, PickTowerView view)
         {
             if (view.Lines.Count == 0) return;
             var layers = view.Lines.Select(line => line.Kind).Distinct().ToDictionary(kind => kind, kind => kind switch
             {
                 PickTowerLineKind.Deck => LayerHelper.EnsureLayer(database, transaction, DeckLayer, 4), // cyan
-                PickTowerLineKind.Joist => LayerHelper.EnsureLayer(database, transaction, JoistLayer, 9), // light gray
                 _ => LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2), // yellow
             });
             var definition = (BlockTableRecord)transaction.GetObject(definitionId, OpenMode.ForWrite);

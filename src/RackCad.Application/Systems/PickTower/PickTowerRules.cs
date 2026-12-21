@@ -201,7 +201,7 @@ namespace RackCad.Application.Systems.PickTower
             var levels = Enumerable.Range(1, Math.Max(0, rack.LevelCount - 1)).Where(level => Enumerable.Range(1, rack.Fronts.Count).Any(front => rack.HasFloorAt(front, level))).ToList();
             if (levels.Count == 0) return;
             if (!(floors.BeamPeralte > 0) || floors.BeamPeralte > MaxLength) issues.Add(Error("Piso de los pasillos: el peralte del larguero debe ser mayor que 0."));
-            if (floors.Joists < 0 || floors.Joists > MaxFloorPieces) issues.Add(Error("Piso de los pasillos: los cargadores por frente van de 0 a " + MaxFloorPieces + "."));
+            if (floors.Joists < 0 || floors.Joists > MaxFloorPieces) issues.Add(Error("Piso de los pasillos: los entrepaños por frente van de 0 a " + MaxFloorPieces + "."));
             if (floors.Rails < 0 || floors.Rails > MaxFloorPieces) issues.Add(Error("Piso de los pasillos: los travesaños del barandal van de 0 a " + MaxFloorPieces + "."));
             if (floors.Rails > 0 && (!(floors.RailHeight > 0) || floors.RailHeight > MaxLength)) issues.Add(Error("Piso de los pasillos: la altura del barandal debe ser mayor que 0."));
             var below = 0;

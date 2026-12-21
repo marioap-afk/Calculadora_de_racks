@@ -425,7 +425,8 @@ ser la 0079 y la 0081 en el Lote 10 (2026-12-19), sin cambiar lo que deciden.
 
 **ADR-0082 nació `aceptado` el 2026-12-19** con el Lote 11 de I-79, por la misma delegación y a pedido del Owner («en los frentes de pasillo deben de ir largueros
 para piso», «existe poste omega troquel redondo igual que los canales»). No reemplaza a ninguno. Registro en
-[`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §15.
+[`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §15. **Se enmendó el 2026-12-20** con el Lote 12: el piso de un pasillo se apoya en los
+entrepaños del mezzanine (ADR-0077) en lugar de cargadores dibujados con líneas. Registro en el mismo archivo, §16.
 
 **ADR-0083 fue `aceptado` por el Owner el 2026-12-20**, a su pedido («me agradaría reducir tiempos de prueba de suite o cuando se corre la suite de
 forma innecesaria»), al ordenar su integración. Precisa AGENTS.md y WORKFLOW §§4.5 y 5; no reemplaza a ninguno. Los números 0072 a 0082 están tomados en `main` o en ramas de I-78 e I-79.

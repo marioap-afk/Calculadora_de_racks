@@ -114,8 +114,8 @@ namespace RackCad.UI.VentanaRackCad
 
             FloorPeralte = FloorLength("Peralte del larguero del piso", PickTowerLinkedProperties.FloorPeralte, (floors, v) => floors with { BeamPeralte = v },
                 "El de los largueros que cargan el piso; los travesaños del barandal son de 3 in.");
-            FloorJoists = FloorCount("Cargadores por frente", PickTowerLinkedProperties.FloorJoists, (floors, n) => floors with { Joists = n },
-                "Van de larguero a larguero, repartidos en el frente. 0: ninguno.");
+            FloorJoists = FloorCount("Entrepaños por frente", PickTowerLinkedProperties.FloorJoists, (floors, n) => floors with { Joists = n },
+                "Van de larguero a larguero, colgados de sus apoyos y repartidos en el frente, como en el mezzanine. 0: ninguno."); // Lote 12
             FloorRails = FloorCount("Travesaños del barandal", PickTowerLinkedProperties.FloorRails, (floors, n) => floors with { Rails = n },
                 "En cada orilla del piso, hacia las caras y hacia el túnel. 0: sin barandal.");
             FloorRailHeight = FloorLength("Altura del barandal", PickTowerLinkedProperties.FloorRailHeight, (floors, v) => floors with { RailHeight = v },

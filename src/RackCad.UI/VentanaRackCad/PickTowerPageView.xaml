@@ -494,7 +494,7 @@
                         <StackPanel Margin="0,0,0,8">
                             <CheckBox x:Name="TowerHasFloors" Content="Lleva piso en los pasillos" IsChecked="{Binding HasFloors}" IsEnabled="{Binding CanWriteHasFloors}"
                                       HorizontalAlignment="Left" AutomationProperties.Name="Lleva piso en los pasillos"
-                                      ToolTip="En cada nivel de cada pasillo: un larguero en cada poste, cargadores, cubierta y barandal en las orillas." />
+                                      ToolTip="En cada nivel de cada pasillo: un larguero en cada poste, entrepaños, cubierta y barandal en las orillas." />
                             <ContentControl Content="{Binding HasFloorsLink}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False" Width="190" HorizontalAlignment="Left"
                                             Visibility="{Binding HasFloorsLink.InSight, Converter={StaticResource UtFlagToVisibility}, FallbackValue=Collapsed}" />
                             <TextBlock Style="{StaticResource UtText}" Text="Uno por nivel. Para quitarlo de un pasillo o de un nivel, elígelo en «Matriz» y desmarca «Piso en el pasillo»." />

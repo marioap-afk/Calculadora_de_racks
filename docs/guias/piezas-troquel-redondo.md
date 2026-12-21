@@ -6,6 +6,10 @@ torre de picking los ofrece y los elige sola ([ADR-0082](../adr/0082-el-troquel-
 
 Las filas no están puestas todavía a propósito: una pieza del catálogo sin su bloque se ofrece en las listas y después sale como «falta el bloque».
 
+**Las tablas ya están llenas en una carpeta aparte** (Lote 12): `D:\Bloques RackCad\Largueros de troquel redondo`, con su LEEME. Son copias de las tablas
+del programa con estas filas al final. Los números que se pueden calcular ya están; los que solo sabe tu bloque dicen RELLENAR. Cuando estén los bloques y las
+tablas, la sesión revisa los puntos en una copia de la biblioteca y sube las filas al programa.
+
 ## Qué elige el programa
 
 | Troquel del poste | Largueros que van en él | Cada cuánto |
@@ -20,7 +24,8 @@ Las filas no están puestas todavía a propósito: una pieza del catálogo sin s
   usar los nombres de abajo.
 
 En un piso de pasillo, «Automático» pone el escalón en las orillas y el **escalón con ángulo** en los postes de en medio. Mientras no exista el de ángulo de
-troquel redondo, pone el escalón, y la página lo dice.
+troquel redondo, pone el escalón, y la página lo dice. Desde el Lote 12 el piso se apoya en los entrepaños del mezzanine, que se cuelgan de los dos lados de un
+larguero con ángulo: sin él, sobre los claros entre cabeceras no van entrepaños, y la página dice entre qué postes.
 
 ## Paso 1. Los bloques
 
@@ -77,27 +82,32 @@ POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO,TROQUEL_LARGUERO,FRONTAL,-0.75,0.5,
 `<altura del primer troquel>` es lo que hay del pie del poste al centro de su primer troquel para larguero. En el de gota de agua es 0.6053. Desde ahí, el
 programa cuenta de 4 en 4 pulgadas, igual que en los canales.
 
-**Cada larguero** lleva dos puntos: dónde empieza el perfil respecto de la ménsula, visto de frente y en planta. El escalón de troquel redondo tiene, además,
-dos en la lateral, que usan el Dinámico y el Push Back:
+**Cada larguero** lleva dónde empieza el perfil respecto de la ménsula (`INICIO_PERFIL`) en sus tres vistas, y los dos puntos de la lateral que usan el
+Dinámico y el Push Back (`INICIO_IZQUIERDO` e `INICIO_DERECHO`). Los escalones llevan además dónde se apoya el entrepaño del piso (Lote 12): `APOYO_ESCALON`, donde
+termina el perfil hacia su escalón, arriba, y en los que tienen ángulo `APOYO_ANGULO`, lo mismo del lado del ángulo. Los dos van en la lateral y en planta.
 
-```text
-LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO,INICIO_PERFIL,FRONTAL,<x>,0,,<y>,0,
-LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO,INICIO_PERFIL,PLANTA,<x>,0,,<y>,0,
-LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO,INICIO_IZQUIERDO,LATERAL,<x>,0,,<y>,0,
-LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO,INICIO_DERECHO,LATERAL,<x>,0,,<y>,0,
-```
-
-Los escalones llevan la misma ménsula que el escalón de troquel redondo, así que sus valores sirven tal cual:
+Para el **escalón con ángulo**, que es el que necesita el piso de un pasillo, son estos. Lleva la ménsula y el perfil del escalón de troquel redondo, así que sus
+puntos son los de ese escalón, y el ángulo está donde está en el de 3 remaches, recorrido igual:
 
 | Punto | Vista | x | y |
 |---|---|---|---|
 | `INICIO_PERFIL` | FRONTAL | 0.997 | 6.8125 |
 | `INICIO_PERFIL` | PLANTA | 0.0375 | 0.98 |
+| `INICIO_PERFIL` | LATERAL | 0.803 | 6.8125 |
 | `INICIO_IZQUIERDO` | LATERAL | 0.1549 | 6.8125 |
 | `INICIO_DERECHO` | LATERAL | 1.447 | 6.8125 |
+| `APOYO_ESCALON` | LATERAL | 1.553 | 5.1875 |
+| `APOYO_ESCALON` | PLANTA | 1.5375 | 0.98 |
+| `APOYO_ANGULO` | LATERAL | 0.0529 | 5.1875 |
+| `APOYO_ANGULO` | PLANTA | 0.0375 | 0.98 |
 
-**El tubo no**: su perfil es más bajo y va centrado de otra manera. En los de 3 remaches, el escalón empieza a 4.9375 de alto y el tubo a 3.1897. Mide los dos
-puntos del tubo en su bloque. Si en un piso eliges un escalón y un tubo, la página avisa de que la cubierta no se apoya en los dos.
+Los de los otros tres están calculados en la carpeta de las tablas: son los del de 3 remaches, recorridos lo mismo que el escalón de troquel redondo está
+recorrido frente al de 3 remaches. Revísalos en tu bloque. Los `INICIO_IZQUIERDO` e `INICIO_DERECHO` del invertido, del invertido con ángulo y del tubo dicen
+RELLENAR: mídelos en su bloque.
+
+**El tubo** tiene el perfil más bajo y centrado de otra manera: en los de 3 remaches, el escalón empieza a 4.9375 de alto y el tubo a 3.1897. Revisa sus puntos
+en su bloque. No lleva apoyos, así que en un piso no carga entrepaños. Si en un piso eliges un escalón y un tubo, la página avisa de que la cubierta no se
+apoya en los dos.
 
 ## Paso 5. Comprobar
 
@@ -105,7 +115,7 @@ puntos del tubo en su bloque. Si en un piso eliges un escalón y un tubo, la pá
    que queda para todos es el de `assets/catalogs/`.
 2. En una torre de cabecera **formada**, «Rack» ofrece el poste nuevo en «Poste», y debajo dice «De troquel redondo.».
 3. Con ese poste, los pisos de los pasillos usan los largueros de troquel redondo. Un larguero de 3 remaches que estuviera elegido a mano vuelve a «Automático», y
-   la página lo dice.
+   la página lo dice. Con el escalón con ángulo, el aviso de que sobre los claros no van entrepaños desaparece.
 4. Inserta la torre. Si un bloque no está en la librería, RackCad lo nombra.
 5. Al subir las filas a `assets/catalogs/`, la CI las revisa con las demás pruebas. Las de la torre no cambian con estas piezas: usan el catálogo sin ellas y las
    agregan aparte.

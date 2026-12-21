@@ -235,7 +235,7 @@ namespace RackCad.Application.ProjectVariables
                 (rack, at, value) => PickTowerEditing.WithFloorElevation(rack, at.A + 1, value == Empty ? null : value), (rack, at) => at.A < rack.Levels.Count, automatic: Empty),
             Length(FloorPeralte, rack => rack.Floors.BeamPeralte, (rack, value) => PickTowerEditing.WithFloors(rack, floors => floors with { BeamPeralte = value }),
                 "Peralte del larguero del piso", "peralte del larguero del piso", false, 25),
-            FloorPieces(FloorJoists, rack => rack.Floors.Joists, (floors, count) => floors with { Joists = count }, "Cargadores por frente", "número de cargadores por frente", 26),
+            FloorPieces(FloorJoists, rack => rack.Floors.Joists, (floors, count) => floors with { Joists = count }, "Entrepaños por frente", "número de entrepaños por frente", 26),
             FloorPieces(FloorRails, rack => rack.Floors.Rails, (floors, count) => floors with { Rails = count }, "Travesaños del barandal", "número de travesaños del barandal", 27),
             Length(FloorRailHeight, rack => rack.Floors.RailHeight, (rack, value) => PickTowerEditing.WithFloors(rack, floors => floors with { RailHeight = value }),
                 "Altura del barandal", "altura del barandal", true, 28),
