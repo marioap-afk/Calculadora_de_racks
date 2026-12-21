@@ -36,9 +36,11 @@ namespace RackCad.Tests
         /// (`docs/guias/agregar-un-sistema.md` §0.bis).
         ///
         /// `PickTower` entra con I-79 (Lote 1) y tampoco es todavía un <c>RackSystemKind</c>: el corte de la torre es puro y no se guarda; su
-        /// fila está en el contrato de I-79 (`docs/initiatives/I-79-torres-de-picking.md` §10).</summary>
+        /// fila está en el contrato de I-79 (`docs/initiatives/I-79-torres-de-picking.md` §10).
+        ///
+        /// `Mezzanine` entra con I-78 (Lote 5, ADR-0077) y sí es un <c>RackSystemKind</c>.</summary>
         private static readonly string[] SystemBuckets =
-            { "Selective", "Dynamic", "PushBack", "FlowBed", "Larguero", "Cantilever", "PickTower", "Shared" };
+            { "Selective", "Dynamic", "PushBack", "FlowBed", "Larguero", "Cantilever", "PickTower", "Mezzanine", "Shared" };
 
         /// <summary>
         /// Los dos proyectos de prueba conservan UN namespace de ensamblado, como excepción explícita.

@@ -160,6 +160,7 @@ namespace RackCad.Application.VentanaRackCad
             (RackEmbedDocument.KindCabecera, "Cabecera"),
             (RackEmbedDocument.KindCama, "Cama"),
             (RackEmbedDocument.KindPickTower, "Torre de picking"),
+            (RackEmbedDocument.KindMezzanine, "Mezzanine"),
         };
 
         /// <summary>The word of the side column for a kind of the envelope; its raw name for any other.</summary>

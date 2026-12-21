@@ -1,0 +1,425 @@
+<UserControl x:Class="RackCad.UI.VentanaRackCad.MezzaninePageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:RackCad.UI.VentanaRackCad"
+             AutomationProperties.Name="Página Mezzanine"
+             FontFamily="Segoe UI"
+             FontSize="12"
+             PreviewKeyDown="OnPreviewKeyDown">
+    <!-- I-78 (Lote 5, ADR-0077): «Nuevo › Mezzanine» of the RackCad window. Its data context is MezzaninePageViewModel. What a tab has is a list of parts (a title,
+         a note, fields, a table) made of a few kinds of cell, and the templates below are how each one looks; the code-behind puts them, after the gesture that changed
+         them ended. The matrix, the elevation and the drawing are drawn. A box is read when it loses the focus or on Enter, never half typed. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RackCad.UI;component/VentanaRackCad/RackCadUtilityStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <local:MezzanineSwatchConverter x:Key="Swatch" />
+
+            <Style x:Key="MzButton" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                <Setter Property="Padding" Value="8,3" />
+                <Setter Property="Margin" Value="0,1,4,1" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsPressed}" Value="True">
+                        <Setter Property="Background" Value="#E3EEFA" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource ShellStatusInfoBrush}" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="AutomationProperties.ItemStatus" Value="elegido" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <Style x:Key="MzHint" TargetType="TextBlock">
+                <Setter Property="Margin" Value="8,0" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="FontStyle" Value="Italic" />
+                <Setter Property="Foreground" Value="{DynamicResource ShellTextSecondaryBrush}" />
+            </Style>
+
+            <!-- The cells. -->
+            <DataTemplate DataType="{x:Type local:MezzanineText}">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource ShellTextPrimaryBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSoft}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellTextSecondaryBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsStrong}" Value="True">
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsNumber}" Value="True">
+                                    <Setter Property="TextAlignment" Value="Right" />
+                                    <Setter Property="Margin" Value="0,0,8,0" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsError}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellStatusErrorBrush}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineBox}">
+                <StackPanel VerticalAlignment="Center">
+                    <Grid>
+                        <TextBox Text="{Binding Text, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="{Binding Name}"
+                                 AutomationProperties.HelpText="{Binding Problem}">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox" BasedOn="{StaticResource FieldBox}">
+                                    <Setter Property="Padding" Value="5,3" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsNumber}" Value="True">
+                                            <Setter Property="TextAlignment" Value="Right" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
+                        <TextBlock Text="{Binding Hint}" Style="{StaticResource MzHint}" HorizontalAlignment="Right" />
+                    </Grid>
+                    <TextBlock Text="{Binding Problem}" Style="{StaticResource UtError}" FontSize="11" />
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineList}">
+                <Grid VerticalAlignment="Center">
+                    <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberPath="Label" IsEnabled="{Binding IsEnabled}" Padding="6,3"
+                              AutomationProperties.Name="{Binding Name}" />
+                    <TextBlock Text="{Binding Hint}" Style="{StaticResource MzHint}" />
+                </Grid>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineCheck}">
+                <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" VerticalAlignment="Center" VerticalContentAlignment="Center" Margin="0,3"
+                          AutomationProperties.Name="{Binding Name}">
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                </CheckBox>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineButton}">
+                <Button Style="{StaticResource MzButton}" Click="OnCellButtonClick">
+                    <StackPanel Orientation="Horizontal" MinWidth="{Binding LeastWidth}">
+                        <Border Width="12" Height="12" CornerRadius="3" Margin="0,0,6,0" BorderThickness="1" BorderBrush="{DynamicResource ShellBorderBrush}" VerticalAlignment="Center"
+                                Background="{Binding Color, Converter={StaticResource Swatch}}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Color}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                        <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Side}" Foreground="{DynamicResource ShellTextSecondaryBrush}" FontWeight="Normal">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Margin" Value="8,0,0,0" />
+                                    <Style.Triggers>
+                                        <Trigger Property="Text" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Button>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineButtons}">
+                <ItemsControl ItemsSource="{Binding Buttons}" Focusable="False" VerticalAlignment="Center">
+                    <ItemsControl.Style>
+                        <Style TargetType="ItemsControl">
+                            <Setter Property="ItemsPanel">
+                                <Setter.Value>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsColumn}" Value="True">
+                                    <Setter Property="ItemsPanel">
+                                        <Setter.Value>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel />
+                                            </ItemsPanelTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.Style>
+                </ItemsControl>
+            </DataTemplate>
+
+            <!-- The parts of a tab. -->
+            <DataTemplate DataType="{x:Type local:MezzanineTitle}">
+                <TextBlock Text="{Binding Text}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource UtBlockTitle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsMain}" Value="False">
+                                    <Setter Property="FontSize" Value="12" />
+                                    <Setter Property="Margin" Value="0,8,0,2" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineNote}">
+                <TextBlock Text="{Binding Text.Text}" Style="{StaticResource UtOptional}" MaxWidth="820" HorizontalAlignment="Left" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineFields}">
+                <ItemsControl ItemsSource="{Binding Fields}" Focusable="False" Margin="0,2,0,4">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Width="{Binding Width}" Margin="0,2,12,2" VerticalAlignment="Bottom">
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding Label}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Margin" Value="0,0,0,2" />
+                                            <Style.Triggers>
+                                                <Trigger Property="Text" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ContentPresenter Content="{Binding}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DataTemplate>
+            <ItemsPanelTemplate x:Key="MzRow">
+                <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+            <DataTemplate x:Key="MzTableCell">
+                <Border Width="{Binding Width}" Padding="0,0,8,0">
+                    <ContentPresenter Content="{Binding}" VerticalAlignment="Center" />
+                </Border>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineTable}">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" PreviewMouseWheel="OnSidewaysWheel" Margin="0,2,0,6">
+                    <StackPanel HorizontalAlignment="Left">
+                        <ItemsControl ItemsSource="{Binding Heads}" Focusable="False" ItemsPanel="{StaticResource MzRow}" Margin="6,0,0,2"
+                                      Visibility="{Binding HasHeads, Converter={StaticResource UtFlagToVisibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Width="{Binding Width}" Padding="0,0,8,0" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Bottom" FontSize="11.5"
+                                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:MezzanineTableRow}">
+                                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ShellBorderBrush}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Padding" Value="6,3,0,3" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding StandsOut}" Value="True">
+                                                        <Setter Property="Background" Value="#EEF4FB" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <ItemsControl ItemsSource="{Binding Cells}" Focusable="False" ItemsPanel="{StaticResource MzRow}" ItemTemplate="{StaticResource MzTableCell}" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <!-- «Editar cabecera…»: the editor of cabeceras of the window, in place of the page. -->
+        <ContentControl x:Name="MezzanineCabecera" Focusable="False" />
+
+        <!-- Horizontal scrolling off, as in every page of the window; only the tables and the matrix scroll sideways on their own. -->
+        <ScrollViewer x:Name="MezzanineScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="14,10">
+                <WrapPanel Margin="0,0,0,2">
+                    <Button x:Name="MezzanineCrumb" Content="Nuevo" Style="{StaticResource UtLinkButton}" AutomationProperties.Name="Volver a Nuevo desde Mezzanine" Click="OnHomeClick" />
+                    <TextBlock Text=" › Mezzanine" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                </WrapPanel>
+
+                <WrapPanel Margin="0,0,0,2">
+                    <TextBlock Text="Mezzanine" Style="{StaticResource UtPageTitle}" VerticalAlignment="Center" Margin="0,0,12,4" />
+                    <Border Background="{DynamicResource ShellWindowBackgroundBrush}" BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="9,2"
+                            VerticalAlignment="Center" Margin="0,0,12,4">
+                        <TextBlock x:Name="MezzanineState" Text="{Binding StateText}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                    </Border>
+                </WrapPanel>
+                <TextBlock Style="{StaticResource UtText}" Text="{x:Static local:MezzaninePageViewModel.IntroText}" />
+
+                <WrapPanel Margin="0,2,0,4">
+                    <TextBlock Text="Nombre" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                    <TextBox x:Name="MezzanineNameBox" Width="190" Style="{StaticResource FieldBox}" Padding="5,3" Text="{Binding NameText, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"
+                             Margin="0,1,12,1" AutomationProperties.Name="Nombre del mezzanine" ToolTip="Déjalo vacío y RackCad le pone el siguiente «Mezzanine N» del dibujo." />
+                    <Button x:Name="MezzanineUpdateButton" Content="Actualizar" Style="{StaticResource PrimaryButtonStyle}" Padding="12,4" Margin="0,1,6,1" IsEnabled="{Binding CanUpdate}"
+                            ToolTip="{Binding UpdateTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Actualizar el mezzanine en el dibujo" Click="OnUpdateClick" />
+                    <Button x:Name="MezzanineViewsButton" Content="Insertar vista…" Padding="12,4" Margin="0,1,6,1" AutomationProperties.Name="Elegir las vistas que se insertan" Click="OnViewsClick">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsViewsOpen}" Value="True">
+                                        <Setter Property="Background" Value="#E3EEFA" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource ShellStatusInfoBrush}" />
+                                        <Setter Property="AutomationProperties.ItemStatus" Value="abierto" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button x:Name="MezzanineUndoButton" Content="Deshacer" Style="{StaticResource SecondaryButtonStyle}" Padding="12,4" Margin="0,1,6,1" IsEnabled="{Binding CanUndo}"
+                            ToolTip="Deshace el último cambio de la página. El dibujo no cambia." AutomationProperties.Name="Deshacer el último cambio de la página" Click="OnUndoClick" />
+                    <Button x:Name="MezzanineResetButton" Content="Volver al ejemplo" Style="{StaticResource SecondaryButtonStyle}" Padding="12,4" Margin="0,1,6,1" IsEnabled="{Binding CanLetGo}"
+                            ToolTip="Empieza un mezzanine nuevo con el ejemplo. «Deshacer» recupera lo que tenía la página. El dibujo no cambia."
+                            AutomationProperties.Name="Volver al mezzanine de ejemplo" Click="OnResetClick" />
+                    <Button x:Name="MezzanineStopButton" Content="Dejar de editarlo" Style="{StaticResource SecondaryButtonStyle}" Padding="12,4" Margin="0,1,6,1" IsEnabled="{Binding CanLetGo}"
+                            Visibility="{Binding IsEditing, Converter={StaticResource UtFlagToVisibility}}"
+                            ToolTip="La página se queda con lo que muestra, como un mezzanine nuevo sin insertar. El dibujo no cambia."
+                            AutomationProperties.Name="Dejar de editar el mezzanine del dibujo" Click="OnStopEditingClick" />
+                </WrapPanel>
+
+                <TextBlock x:Name="MezzanineStatus" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource UtOptional}">
+                            <Setter Property="Foreground" Value="{DynamicResource ShellStatusSuccessBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsWaiting}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellStatusInfoBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusFailed}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellStatusErrorBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <!-- «Insertar vista…» -->
+                <Border x:Name="MezzanineViewsPanel" Style="{StaticResource UtBanner}" Visibility="{Binding IsViewsOpen, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Vistas que se insertan">
+                    <DockPanel>
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                            <Button x:Name="MezzanineInsertButton" Content="Insertar en el dibujo" Style="{StaticResource PrimaryButtonStyle}" Padding="12,4" Margin="0,0,10,0" IsEnabled="{Binding CanInsert}"
+                                    AutomationProperties.Name="Insertar en el dibujo las vistas marcadas" Click="OnInsertClick" />
+                            <TextBlock Text="{Binding InsertReason}" Style="{StaticResource UtOptional}" VerticalAlignment="Center" />
+                        </WrapPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource UtText}"
+                                   Text="Marca las vistas. AutoCAD pide un punto y las acomoda: las plantas en un renglón, los cortes debajo en columna y, a su derecha, un renglón por línea. Si el mezzanine ya está en el dibujo, también actualiza las que tiene." />
+                        <ContentControl x:Name="MezzanineViewMarks" DockPanel.Dock="Top" Margin="0,0,0,8" Focusable="False" Content="{Binding ViewMarks}" AutomationProperties.Name="Marcar varias vistas" />
+                        <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <ItemsControl ItemsSource="{Binding ViewGroups}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:MezzanineViewGroup}">
+                                        <StackPanel Margin="0,0,20,8" MinWidth="150">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                                            <ItemsControl ItemsSource="{Binding Views}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type local:MezzanineViewChoice}">
+                                                        <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" Margin="0,2" AutomationProperties.Name="{Binding Name}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <!-- What is wrong, and what is worth a look. -->
+                <Border x:Name="MezzanineProblems" Style="{StaticResource UtWarning}" Visibility="{Binding HasProblems, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Errores y avisos del mezzanine">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ProblemsTitle}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        <ScrollViewer MaxHeight="110" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <ItemsControl ItemsSource="{Binding Problems}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StringFormat=• {0}}" Style="{StaticResource UtPlain}" Margin="0,2,0,0" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+
+                <!-- The drawing: the very view AutoCAD would draw. -->
+                <Border Style="{StaticResource UtBanner}" Padding="10,6">
+                    <StackPanel>
+                        <ContentControl x:Name="MezzaninePreviewBar" Focusable="False" />
+                        <StackPanel Visibility="{Binding IsDrawingShown, Converter={StaticResource UtFlagToVisibility}}">
+                            <Border x:Name="MezzanineDrawing" Background="{DynamicResource ShellPreviewBackgroundBrush}" CornerRadius="6" Padding="12" MinHeight="120">
+                                <Grid>
+                                    <Viewbox Stretch="Uniform" MaxHeight="380">
+                                        <Canvas x:Name="MezzanineCanvas" AutomationProperties.Name="Dibujo del mezzanine" />
+                                    </Viewbox>
+                                    <TextBlock Text="{Binding PreviewNote}" Style="{StaticResource UtOptional}" Foreground="#D5DFEA" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <WrapPanel x:Name="MezzanineLegend" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <ContentControl x:Name="MezzanineTabs" Focusable="False" Content="{Binding Tabs}" AutomationProperties.Name="Pestañas del mezzanine" />
+                <Border Style="{StaticResource UtBanner}" Padding="14,4,14,12" Margin="0,2,0,0">
+                    <Grid x:Name="MezzanineBody">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="LeftColumn" Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="RightColumn" Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel x:Name="MezzanineSide" Grid.Row="0">
+                            <ItemsControl x:Name="MezzanineSideBlocks" Focusable="False" />
+                            <Border x:Name="MezzanineElevationPanel" Background="{DynamicResource ShellPreviewBackgroundBrush}" CornerRadius="6" Height="260" MaxWidth="260" HorizontalAlignment="Stretch" Margin="0,10,0,0" AutomationProperties.Name="Alzado del tipo de frente">
+                                <local:MezzanineElevation x:Name="MezzanineElevation" />
+                            </Border>
+                        </StackPanel>
+                        <StackPanel x:Name="MezzanineMain" Grid.Row="1" Grid.Column="1">
+                            <StackPanel x:Name="MezzanineMatrixPanel">
+                                <TextBlock Text="{x:Static local:MezzaninePageViewModel.MatrixHelpText}" Style="{StaticResource UtText}" Margin="0,10,0,6" />
+                                <ScrollViewer x:Name="MezzanineMatrixScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" PreviewMouseWheel="OnSidewaysWheel"
+                                              SizeChanged="OnMatrixRoomChanged">
+                                    <local:MezzanineMatrix x:Name="MezzanineMatrix" HorizontalAlignment="Left" AutomationProperties.Name="Matriz del mezzanine" />
+                                </ScrollViewer>
+                            </StackPanel>
+                            <ItemsControl x:Name="MezzanineBlocks" Focusable="False" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

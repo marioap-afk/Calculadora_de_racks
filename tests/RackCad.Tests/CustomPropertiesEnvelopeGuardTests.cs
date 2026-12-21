@@ -198,6 +198,9 @@ namespace RackCad.Tests
         /// </summary>
         internal static readonly IReadOnlyList<ComposeCall> ExpectedComposeCensus = new[]
         {
+            new ComposeCall("src/RackCad.Application/Renaming/RackRenameSnapshot.cs", "Renamed", "source"),
+            // I-78 Lote 5 (ADR-0077): the envelope of each view of a mezzanine; a new one gives none, by omission of the parameter.
+            new ComposeCall("src/RackCad.Application/Systems/Mezzanine/MezzanineDesign.cs", "PayloadOf", "source"),
             // I-79 Lote 4 (ADR-0073): the envelope of each view of a picking tower; a new tower gives none, by omission of the parameter.
             new ComposeCall("src/RackCad.Application/Systems/PickTower/PickTowerDesign.cs", "PayloadOf", "source"),
             new ComposeCall("src/RackCad.Application/Systems/PushBack/Pilot/PushBackPilotUpdatePlan.cs", "ComposeMemberEnvelope", "source"),

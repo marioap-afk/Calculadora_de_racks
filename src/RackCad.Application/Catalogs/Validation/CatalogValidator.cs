@@ -156,6 +156,7 @@ namespace RackCad.Application.Catalogs.Validation
                 CheckListDuplicates("Celosías", Both(catalog.TrussProfiles, catalog.StructuralTrussProfiles), report);
                 CheckListDuplicates("Separadores", Both(catalog.SpacerProfiles, catalog.StructuralSpacerProfiles), report);
                 CheckListDuplicates("Largueros", catalog.BeamProfiles, report);
+                CheckListDuplicates("Entrepaños", catalog.FloorPanelProfiles, report);
             }
         }
 
@@ -602,6 +603,7 @@ namespace RackCad.Application.Catalogs.Validation
             AddIds(ids, catalog.SpacerProfiles);
             AddIds(ids, catalog.StructuralSpacerProfiles);
             AddIds(ids, catalog.BeamProfiles);
+            AddIds(ids, catalog.FloorPanelProfiles);
             AddIds(ids, catalog.BasePlates);
             AddIds(ids, catalog.Mensulas);
             AddIds(ids, catalog.FlowBedProfiles);

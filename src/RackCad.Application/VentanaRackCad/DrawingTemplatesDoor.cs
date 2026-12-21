@@ -74,6 +74,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>Its variables give now other values than the ones it has: a save puts them.</summary>
         public bool GivesOthers { get; init; }
+
+        /// <summary>The names of the mezzanines with a type of front that takes its levels from it (I-78 L05): they follow it when they are opened, and no write of the page redraws them.</summary>
+        public IReadOnlyList<string> Mezzanines { get; init; } = Array.Empty<string>();
     }
 
     /// <summary>I-76: why one rack could not take a write of the page (the page offers to leave it as it is).</summary>

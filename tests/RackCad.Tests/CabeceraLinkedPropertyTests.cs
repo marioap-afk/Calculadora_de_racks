@@ -182,7 +182,7 @@ namespace RackCad.Tests
         }
 
         // El vinculo de un campo con X, escrito como lo escribe el borrador.
-        private static string LinkTextOf(PropertyId property, RackFrameConfiguration cabecera = null)
+        internal static string LinkTextOf(PropertyId property, RackFrameConfiguration cabecera = null)
         {
             var draft = Draft(cabecera);
             var now = draft.ValueOf(property).GetValueOrDefault();

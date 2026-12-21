@@ -27,6 +27,12 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>I-79 Lote 5 (D-37): RACKEDITAR on a tower: the page «Torre de picking» with that tower, read inside the command.</summary>
         PickTowerRack,
+
+        /// <summary>I-78 L05: RACKMEZZANINE, the page «Mezzanine» (it reads nothing of the drawing).</summary>
+        Mezzanine,
+
+        /// <summary>I-78 L05: RACKEDITAR on a mezzanine: the page «Mezzanine» with it, read inside the command.</summary>
+        MezzanineRack,
     }
 
     /// <summary>
@@ -85,6 +91,7 @@ namespace RackCad.Application.VentanaRackCad
             "RACKVARIABLESLEER", "RACKSELECTIVOABRIR", "RACKDINAMICOABRIR", "RACKPUSHBACKABRIR", "RACKCANTILEVERABRIR", "RACKCAMAABRIR",
             "RACKCABECERAABRIR", // T7 cab
             "RACKTORREABRIR", // I-79 Lote 5: RACKEDITAR on a tower
+            "RACKMEZZANINEABRIR", // I-78 L05: RACKEDITAR on a mezzanine
         };
 
         /// <summary>The command of a text the door hands to AutoCAD («RACKSELECTIVOABRIR » → RACKSELECTIVOABRIR) when it is one of <see cref="InlineReads"/>; null otherwise.</summary>
@@ -124,6 +131,8 @@ namespace RackCad.Application.VentanaRackCad
                 : ask.Target == RackCadShortcutTarget.StructuralSection ? "«Nuevo» › «Perfil estructural» en la ventana RackCad" // T7 per
                 : ask.Target == RackCadShortcutTarget.PickTower ? "«Nuevo» › «Torre de picking» en la ventana RackCad" // I-79
                 : ask.Target == RackCadShortcutTarget.PickTowerRack ? "la torre en «Torre de picking» de la ventana RackCad" // I-79 Lote 5
+                : ask.Target == RackCadShortcutTarget.Mezzanine ? "«Nuevo» › «Mezzanine» en la ventana RackCad" // I-78 L05
+                : ask.Target == RackCadShortcutTarget.MezzanineRack ? "el mezzanine en «Mezzanine» de la ventana RackCad" // I-78 L05
                 : "«Propiedades» del rack en la ventana RackCad";
             if (ask == null || !ask.Taken) return "RackCad: " + NotOpenedText;
             var said = (ask.Said ?? string.Empty).Trim();

@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Shapes;
 using RackCad.Application.Geometry;
+using RackCad.Application.Persistence;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.UI.VentanaRackCad;
@@ -666,6 +667,17 @@ namespace RackCad.UI.Tests
             Assert.False(rig.Window.CanTakeToWarehouse);
             Assert.Equal("La torre de picking todavía no se acomoda en el almacén (RACKLAYOUT): no tiene una planta de rack, solo la de cada nivel.",
                 rig.Window.TakeToWarehouseReason);
+        }
+
+        [Fact]
+        public void LlevarAlAlmacenSaysThatAMezzanineIsAlreadyAnArrangement()
+        {
+            // I-78 Lote 5: its plantas are not the planta of one rack, and no other view of it would help.
+            var rig = new Rig(extra: new BrowserRackListEntry("MEZ-1", "Mezzanine 1", RackEmbedDocument.KindMezzanine, new[] { "planta-general", "linea-planta" }));
+            rig.Window.OpenRack("MEZ-1");
+            Assert.True(rig.Window.ShowTakeToWarehouse);
+            Assert.False(rig.Window.CanTakeToWarehouse);
+            Assert.Equal("Un mezzanine no se acomoda en el almacén (RACKLAYOUT): ya es el acomodo de sus racks.", rig.Window.TakeToWarehouseReason);
         }
 
         [Fact]

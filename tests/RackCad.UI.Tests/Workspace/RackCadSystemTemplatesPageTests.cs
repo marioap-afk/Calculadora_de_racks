@@ -3,8 +3,12 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using RackCad.Application.Persistence;
+using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
+using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.Selective;
 using RackCad.UI.VentanaRackCad;
 using Xunit;
@@ -90,6 +94,40 @@ namespace RackCad.UI.Tests
             Assert.Equal(3, design.Bays[1].Levels[2].PalletCount);
             Assert.Equal(FrenteId, SelectiveSystemTemplates.FrenteOf(design, design.Bays[1])?.Id);
             Assert.Equal(2, rig.Door.Design("SEL-3").Bays[1].Levels[0].PalletCount); // it uses none
+        }
+
+        // I-78 L05: a mezzanine that takes the levels of a front from the template is no rack the page redraws, but it is not «ningún rack la usa» either.
+        [Fact]
+        public void Systems_TheMezzaninesThatTakeTheirLevelsFromAFrenteAreNamed()
+        {
+            var rack = MezzanineExample.Create(UiSupport.LoadCatalogSafe());
+            var linked = rack with
+            {
+                Types = rack.Types.Select((type, at) => at > 0 ? type : type with
+                {
+                    Source = new MezzanineLevelSource(MezzanineSourceKind.Template, FrenteId, 0, "Plantilla «Tres niveles»"),
+                }).ToList(),
+            };
+            TemplatesPageViewModel Opened(Rig rig)
+            {
+                rig.Door.Racks.Add(new TemplateRackSource("MEZ-1", "Norte", MezzanineDesign.JsonOf(linked), RackEmbedDocument.KindMezzanine));
+                rig.Door.Register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithSystems(new[] { ThreeLevels() }));
+                var shown = rig.Show();
+                shown.OpenSystem(FrenteId);
+                return shown;
+            }
+
+            var page = Opened(new Rig(("SEL-1", "Selectivo A", WithFrente(Structure(), 0))));
+            Assert.Empty(page.Systems.UnusedText); // the Selectivo uses it
+            page.Systems.AskDelete();
+            Assert.Contains("1 rack", page.Systems.DeleteText);
+            Assert.Contains("El mezzanine «Norte» toma de ella los niveles de un frente: sin ella se quedan los que ya tiene.", page.Systems.DeleteText);
+
+            page = Opened(new Rig()); // only the mezzanine takes it
+            Assert.Equal("El mezzanine «Norte» toma de ella los niveles de un frente: los pone al día cuando lo abres en su página.", page.Systems.UnusedText);
+            page.Systems.AskDelete();
+            Assert.False(page.Systems.DeleteIsInUse);
+            Assert.StartsWith("El mezzanine «Norte»", page.Systems.DeleteText);
         }
 
         [Fact]

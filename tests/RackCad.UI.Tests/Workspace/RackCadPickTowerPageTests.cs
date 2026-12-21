@@ -732,11 +732,12 @@ namespace RackCad.UI.Tests
         [Fact]
         public void ACatalogThatFailsIsSaidAndTheTowerCanStillBeRead()
         {
-            var rig = new Rig(catalog: () => throw new InvalidOperationException("sin catálogo"));
+            // The page alone, in a window that could read it: since I-78 Lote 5 the window reads the catalog for its mezzanine page when it is built.
+            var page = new PickTowerPageViewModel(new Rig().Window, () => throw new InvalidOperationException("sin catálogo"));
 
-            Assert.Null(rig.Page.SectionView);
-            Assert.Equal("No se pudo dibujar la vista previa: sin catálogo", rig.Page.PreviewProblem);
-            Assert.Equal("Total de la torre: 1,918 posiciones.", rig.Page.TotalText);
+            Assert.Null(page.SectionView);
+            Assert.Equal("No se pudo dibujar la vista previa: sin catálogo", page.PreviewProblem);
+            Assert.Equal("Total de la torre: 1,918 posiciones.", page.TotalText);
         }
 
         // ------------------------------------------------------------------ «Insertar en el dibujo…»

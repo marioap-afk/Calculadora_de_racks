@@ -64,6 +64,8 @@ namespace RackCad.UI.VentanaRackCad
                 else if (ask.Target == RackCadShortcutTarget.StructuralSection) ShowStructuralSectionByShortcut(ask); // T7 per: RACKSECCION
                 else if (ask.Target == RackCadShortcutTarget.PickTower) ShowPickTowerByShortcut(ask); // I-79: RACKTORRE
                 else if (ask.Target == RackCadShortcutTarget.PickTowerRack) OpenPickTowerByShortcut(ask); // I-79 Lote 5: RACKEDITAR on a tower
+                else if (ask.Target == RackCadShortcutTarget.Mezzanine) ShowMezzanineByShortcut(ask); // I-78 L05: RACKMEZZANINE
+                else if (ask.Target == RackCadShortcutTarget.MezzanineRack) OpenMezzanineByShortcut(ask); // I-78 L05: RACKEDITAR on a mezzanine
                 else ShowVariablesByShortcut(ask);
             });
         }
@@ -77,6 +79,10 @@ namespace RackCad.UI.VentanaRackCad
                 if (ask.Target == RackCadShortcutTarget.PickTowerRack)
                 {
                     SayPickTowerByShortcut(ask); // I-79 Lote 5
+                }
+                else if (ask.Target == RackCadShortcutTarget.MezzanineRack)
+                {
+                    SayMezzanineByShortcut(ask); // I-78 L05
                 }
                 else if (ask.Target == RackCadShortcutTarget.ProjectProperties)
                 {
@@ -158,6 +164,11 @@ namespace RackCad.UI.VentanaRackCad
             else if (ShowCamaOffer) EditCamaHere();
             else if (ShowCabeceraOffer) EditCabeceraHere(); // T7 cab: its read runs inside the command too
             else if (ShowPickTowerOffer) EditPickTowerHere(); // I-79 Lote 9: its read runs inside the command too
+            else if (ShowMezzanineOffer) // I-78 L05: a mezzanine has no tab «Propiedades»; it says where it is edited
+            {
+                _propertiesAsked = null;
+                ask.Said = MezzanineDoorRules.NoPropertiesText;
+            }
             else
             {
                 _propertiesAsked = null;

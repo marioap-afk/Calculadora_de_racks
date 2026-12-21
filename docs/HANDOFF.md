@@ -1,6 +1,6 @@
 # Project Handoff
 
-> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-18**.
+> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-20**.
 > La arquitectura se consulta en [ARCHITECTURE.md](ARCHITECTURE.md), el proceso en
 > [WORKFLOW.md](WORKFLOW.md), el plan en [ROADMAP.md](ROADMAP.md), los procedimientos en
 > [guias/](guias/) y la historia anterior en
@@ -11,6 +11,81 @@
 RackCad es un plugin de AutoCAD 2025 (.NET 8, C#/WPF) para diseñar y dibujar racks industriales
 con BOM. El trunk único es `main`; Domain y Application son puros, UI usa WPF sin AutoCAD y Plugin
 es el único adaptador de la API de AutoCAD.
+
+**I-78, Lote 5 — mezzanine modulado — INTEGRADO** el **2026-12-20**, por orden del Owner («Listo, funciona bien la versión preliminar, aún le falta mucho pero está usable, integra en main»).
+Un mezzanine se arma con racks ([ADR-0077](adr/0077-el-mezzanine-es-racks.md)): cada línea es un Selectivo, con sus cabeceras y sus largueros.
+- página «Nuevo › Mezzanine» de la ventana RackCad: celdas, líneas de racks y de puros postes, tipos de frente con sus niveles, pisos, pasillos con piso y racks
+  de 1 a 10 fondos;
+- barandal por nivel con celosía, postes solos reforzados, y qué hay al final de cada pasillo y en cada frente (barandal, entrada, puerta, elevador, pared…);
+- el piso se apoya en los entrepaños del bloque del Owner, colgados de los apoyos de los largueros, y lleva su cubierta (MDF, Resindek, losacero…); los metros
+  cuadrados por piso;
+- vistas (plantas, cortes, laterales y frontales por cara), guardado en el dibujo, «Actualizar» y BOM.
+
+Sin las zonas HSS/IPR, que el Owner dejó fuera. Lo pendiente está en [ideas-futuras](ideas-futuras.md), en las secciones del Lote 5.
+[Contrato](initiatives/I-78-L05-mezzanine-modulado.md), [decisiones](automation/decisions/I-78.md) y [evidencia](automation/evidence/I-78-L05-evidence.md).
+
+**I-81 — `RACKRENOMBRAR`, renombrado secuencial de racks — INTEGRADA** el **2026-12-20**, por orden del Owner («Funciona bien […] intenta integrar en main»).
+Es el ID80 del Excel:
+- se eligen decenas o cientos de racks de los seis sistemas, por cualquiera de sus vistas, y una tabla enseña el nombre de hoy y el nuevo antes de escribir;
+- números o letras, con prefijo, sufijo, inicio, incremento y relleno; en el Selectivo, si se pide, un identificador por cada fondo;
+- el orden sale de la posición en el plano, en el SCP vigente, o del orden de los clics;
+- todo se escribe junto: una transacción, un solo `U`, todos o ninguno. El nombre cambia en todas las vistas, en la etiqueta, en las copias del diseño y en
+  los nombres de bloque;
+- se quedan bloqueados, con su motivo en la fila, un rack con vistas que no coinciden, con trabajo sin escribir en la ventana o de un tipo desconocido.
+
+Fuera siguen ID81, los nombres por fondo, las plantillas de nombres, `RACKDUPLICAR` y `RACKLAYOUT`. [Contrato](initiatives/I-81-rackrenombrar.md),
+[decisiones](automation/decisions/I-81.md) y [evidencia](automation/evidence/I-81-evidence.md).
+
+**I-80 — posición, tamaño y monitores de la ventana RackCad — INTEGRADA** el **2026-12-20**, por orden del Owner («Sí, intégralo»). Es el ID78 del Excel y
+corrige el hallazgo H175:
+- un botón en la cabecera de la ventana abre el menú «Posición y tamaño»: otro monitor, maximizar, media pantalla, centrar, restaurar, acoplar a AutoCAD,
+  desacoplar y restablecer;
+- funciona aunque los monitores tengan escalas distintas, como una laptop al 125 % junto a un monitor al 100 %;
+- `RACKCAD` ya no mueve una ventana repartida entre dos monitores, y trae de vuelta la que casi no se ve;
+- no cierra editores ni pierde borradores, y conserva la paleta de AutoCAD y lo que AutoCAD recuerda de ella.
+
+**Sin probar en AutoCAD, solo en simulación:** tres monitores, uno vertical, desconectar uno con AutoCAD abierto y pantallas al 150 o al 200 %. La ventana
+independiente (ID79) sigue diferida. [Contrato](initiatives/I-80-gestion-multimonitor-rackcad.md), [decisiones](automation/decisions/I-80.md) y
+[evidencia](automation/evidence/I-80-evidence.md).
+
+**Las pruebas del editor clásico ya no son obligatorias — INTEGRADO** el **2026-12-20**, por orden del Owner («Sí, quitalas, si se rompe el editor clásico
+se usa el nuevo»; «Integra en main»). Rama `fix/pruebas-del-clasico-no-obligatorias`, [ADR-0084](adr/0084-las-pruebas-del-editor-clasico-no-son-obligatorias.md);
+no cambia RackCad ni las pruebas:
+- las Legacy, 451 de la suite de ventanas y 35 de Core, salen de la CI y de lo que «Full» exige. Siguen en el código y se corren a mano;
+- un fallo suyo no detiene nada: si algo del clásico se rompe, se usa la ventana RackCad;
+- las pruebas que abren el clásico para comprobar cálculo, BOM, guardado o código compartido siguen siendo obligatorias.
+
+El ahorro es pequeño: de 3 a 5 minutos por corrida local de ventanas y menos de medio minuto en la CI.
+
+**Arreglo — pruebas más cortas y sin repeticiones — INTEGRADO** el **2026-12-20**, por orden del Owner («Sí, hay que integrar las 3, luego revisamos la
+suite de ventanas»). Son tres ramas en un solo merge, el de `fix/calculo-push-back`:
+- **`fix/calculo-push-back`:** recalcular un Push Back repetía trabajo. Buscaba en el catálogo la misma arista por cada altura posible del larguero
+  posterior; al abrir un rack generaba dos veces el BOM y los dibujos para tirarlos; y para leer sus variables lo dibujaba entero. El rack y sus dibujos
+  son los mismos. `PushBackRecomposeCostTests` lo cuida contando lecturas del catálogo y comparando los dos caminos;
+- **`fix/regla-cierre-documental`:** el commit de cierre que solo toca documentos se acredita con la CI de su SHA, sin repetir las suites en local
+  ([ADR-0083](adr/0083-el-cierre-documental-se-acredita-con-su-ci.md), aceptado). El Candidato no cambia;
+- **`docs/agents-suite-de-ventanas-en-dos-partes`:** `AGENTS.md` dice que la CI corre las dos suites enteras, con la de ventanas repartida en dos máquinas.
+
+El trabajo Core con cobertura pasa de entre 6.5 y 12.5 minutos a entre 5 y 8, según la máquina que toque.
+
+**Arreglo — la suite de ventanas de la CI tardaba demasiado — INTEGRADO** el **2026-12-19**, por orden del Owner («Integra las dos ramas
+de CI en main»). Rama `fix/ci-pruebas-de-ventanas`; no cambia RackCad ni las pruebas, solo la CI:
+- **causa:** casi todas esas pruebas pasan por un solo hilo, que está ocupado el 99 % de la corrida. No hay una prueba lenta que arreglar;
+- la suite corre repartida en dos máquinas a la vez. En una sola, las pruebas que usan el foco real se lo quitarían entre ellas;
+- el trabajo obligatorio conserva su nombre, y queda en verde solo si las dos partes pasan y entre las dos hicieron la suite entera.
+
+Esas pruebas pasan de una mediana de 7.3 minutos a unos 5.5, con más tiempo de máquina. [Evidencia](automation/evidence/fix-ci-pruebas-de-ventanas.md).
+
+**Arreglo — la CI con cobertura se cortaba por tiempo — INTEGRADO** el **2026-12-19**, por orden del Owner («Sí, integra en main»). Rama
+`fix/ci-tiempo-de-cobertura`; no cambia RackCad, solo la CI y el orden en que corren las pruebas:
+- **causa:** `PushBackLinkedPropertyTests` reunía tres recorridos del catálogo entero. xUnit corre en fila los casos de una clase, y esa sola clase marcaba
+  la duración del trabajo Core. Tres corridas se cortaron a los 20 minutos y pasaron al repetirlas;
+- cada recorrido va en su clase anidada, para que corran a la vez: los mismos casos y las mismas comprobaciones;
+- el trabajo Core tiene 40 minutos de límite, y su comentario dice de dónde sale;
+- el Plugin se compila sin esperar a las pruebas; los cuatro trabajos siguen siendo obligatorios;
+- la cobertura usa `SingleHit`: las líneas y ramas cubiertas son las mismas, y `hits` dice si una línea se ejecutó, no cuántas veces.
+
+Una corrida con cobertura pasó de unos 17 minutos a entre 8 y 12.
 
 **I-74, Lote 26 — un solo tipo de variable de número, con unidades — INTEGRADO** el **2026-12-19**, por orden del Owner («Sí, intégralos»). Lo pidió él: «Hay
 que unificar…» ([ADR-0080](adr/0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md)):
@@ -164,8 +239,8 @@ Workflow V2, EXTENSION, por mandato directo del Owner). Cumple el punto 3 de
 [ADR-0052](adr/0052-editor-clasico-legacy-ventana-rackcad-soportada.md):
 - **Las pruebas:** las que solo verifican la pantalla del editor clásico llevan `[Trait("Category", "Legacy")]` y salen de la suite habitual. Ninguna se
   borra ni se omite.
-- **Tres comandos:** Habitual, Legacy y Full, definidos una sola vez en `AGENTS.md` («Comandos canonicos»). Full, el del Candidato, el del cierre y el del CI,
-  sigue sin filtro.
+- **Tres comandos:** Habitual, Legacy y Full, definidos una sola vez en `AGENTS.md` («Comandos canonicos»). Desde el 2026-12-20
+  (ADR-0084) Full y la CI tampoco corren las Legacy, y Habitual y Full son el mismo comando.
 - **El aviso:** las órdenes que abren una superficie clásica (RACKMENU, RACKNUEVO, RACKBIBLIOTECA, RACKBIBLIOTECAABRIR, RACKSELECTIVO, RACKPUSHBACK,
   RACKCANTILEVER y RACKEDITAR) escriben una línea en la línea de comandos: el editor es Legacy y la edición soportada está en la ventana RACKCAD. El aviso no es
   modal y no redirige.
@@ -1709,6 +1784,19 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-78, Lote 5 (2026-12-20) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Listo, funciona bien la versión preliminar, aún le falta mucho pero está usable, integra en main». La hizo con el DLL que se le
+entregó, el del Candidato `c02652bc3` (SHA-256 `C5CCFEFE…80CAEFA7`), sin detalle de los 19 casos de la [guía](automation/decisions/I-78.md) §8.1. Lo aprobó
+como versión preliminar: lo que pida después va en otro lote ([decisiones](automation/decisions/I-78.md) §8.3).
+
+**I-81 (2026-12-20) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Funciona bien», sobre la [guía](automation/evidence/I-81-ov-guide.md) de diez casos y
+sin detalle caso por caso. La hizo con el DLL de `68c665dd3`. El Candidato integrado une ese código con el `main` del día, que trae I-80 y el cálculo de Push
+Back; el Owner dejó al autor decidir qué repetir, y la validación no se repitió ([decisiones](automation/decisions/I-81.md) §24).
+
+**I-80 (2026-12-20) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Todo bien», sobre los ocho casos de la
+[guía](automation/evidence/I-80-ov-guide.md) y sin detalle caso por caso. La hizo con el DLL de `07bbbbfe8`. El Candidato integrado une ese código con el `main`
+del día, y el Owner aceptó esa validación sin repetirla ([decisiones](automation/decisions/I-80.md) §12). Un Candidato anterior no pasó: en su laptop,
+«Maximizar» no llenaba la pantalla.
+
 **I-74, Lotes 25 y 26 (2026-12-19) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Listo, funciona todo bien». La hizo con un solo DLL que une los dos
 lotes, y no detalló los trece casos de la guía ni señaló ningún fallo ([evidencia del Lote 25](automation/evidence/I-74-L25-evidence.md) §4).
 
@@ -2352,16 +2440,30 @@ veredicto.
 
 ## 4. Siguiente acción
 
-### I-78: sigue el mezzanine modulado
+### Sin trabajo activo de I-81 (integrada el 2026-12-20)
 
-El larguero de un solo lado está en `main`. Lo siguiente, por orden del Owner, es el mezzanine **modulado**: filas hechas con cabeceras y largueros de
-rack, con HSS o IPR solo en ciertas zonas. Va en un lote propio desde `main`. Los Lotes 2, 3 y 4 de I-78 (ramas `feature/i78-l02-mezzanine`,
+Lo que dejó fuera está en [ideas-futuras](ideas-futuras.md), en su sección. **Para I-78 e I-79:** sus ramas chocan con `main` en las listas de órdenes, sobres y
+ayuda, y en una línea de `RackCadUtilities`; se juntan las dos listas. Cada una decide además dónde guarda su nombre el tipo nuevo (mezzanine, torre de
+picking): hasta entonces `RACKRENOMBRAR` lo enseña bloqueado.
+
+### Sin trabajo activo de I-80 (integrada el 2026-12-20)
+
+Lo que dejó fuera está en [ideas-futuras](ideas-futuras.md), «I-80 — después del cierre». La ventana independiente y los perfiles por monitor (ID79) siguen
+diferidos por el Owner.
+
+### I-78: el mezzanine modulado está en `main` (2026-12-20); la iniciativa sigue abierta
+
+El larguero de un solo lado (Lote 1) y el mezzanine modulado (Lote 5) están en `main`. El Owner aprobó el mezzanine como versión preliminar («aún le falta
+mucho»): lo que pida después va en un lote nuevo desde `main`. Lo que ya se sabe que falta está en [ideas-futuras](ideas-futuras.md), en las secciones del Lote 5;
+el lote previsto es el de variables de sus campos (ADR-0068). **Para I-79:** su rama agrega otro sistema en las mismas listas de órdenes, sobres y ayuda (la torre
+es la clase 7 y el mezzanine la 8): al traer `main` se juntan las dos listas, y `RACKRENOMBRAR` pide que la torre diga dónde guarda su nombre. Puede usar los mismos
+largueros de piso y entrepaños (rol `ENTREPANO`, `MezzaninePanels`). Los Lotes 2, 3 y 4 de I-78 (ramas `feature/i78-l02-mezzanine`,
 `feature/i78-l03-mezzanine-guardado` y `feature/i78-l04-mezzanine-sistema`) **no se integran**: el Owner los rechazó el 2026-12-18, porque no eran eso.
 
 ### Sin trabajo activo de I-74 (Lotes 02 a 26) ni de I-77
 
 Todo está en `main`. Lo que dejaron fuera los Lotes 24, 25 y 26 está en [ideas-futuras](ideas-futuras.md), en sus secciones «después del cierre». Las ramas de
-I-78 (mezzanine modulado), I-79 (torres de picking) e I-80 (monitores) salieron de un `main` anterior: antes de integrarse toman el `main` de ese momento. I-79
+I-78 (mezzanine modulado) e I-79 (torres de picking) salieron de un `main` anterior: antes de integrarse toman el `main` de ese momento. I-79
 usa los números ADR-0078 y ADR-0080 para otras decisiones: cambia los suyos, y sigue con sus variables sobre el tipo único.
 
 ### Sin trabajo activo de I-75 ni de I-76 (integradas el 2026-12-14)
@@ -2413,8 +2515,8 @@ Los tres editores con cotas (Selectivo, Dinámico y Push Back) ofrecen ya «Most
 
 ### Sin trabajo activo de I-70 (integrada el 2026-11-28)
 
-El seguimiento «Separar las pruebas del clásico legacy» de I-64 queda hecho. Para el día a día, la suite Habitual
-(`--filter "Category!=Legacy"`). Para el Candidato, el cierre y el CI, Full sin filtro. Una prueba nueva solo es Legacy si su único valor es la pantalla del
+El seguimiento «Separar las pruebas del clásico legacy» de I-64 queda hecho. Para el día a día, el Candidato y la CI,
+`--filter "Category!=Legacy"` (ADR-0084). Una prueba nueva solo es Legacy si su único valor es la pantalla del
 clásico (AGENTS.md, «Habitual, Legacy y Full»). Seguimientos, en [ideas-futuras](ideas-futuras.md) («I-70 — después del cierre (2026-11-28)»):
 - **Seis pruebas de la ventana RackCad fallaron una vez** por errores de binding ajenos en una UI Full local, y no se reprodujeron: hay que hacer robusta su
   captura.
@@ -4319,6 +4421,47 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**I-81 — 2026-12-20:** las suites, los builds, la CI, la cobertura y la conformidad del Candidato están en su
+[evidencia](automation/evidence/I-81-evidence.md) §12; la prueba técnica en AutoCAD, del Candidato anterior, en §9. El cierre, el merge y su CI, en el tag
+`integration/I-81`.
+
+**I-80 — 2026-12-20:** las suites, los builds, la CI, la conformidad y la comprobación en AutoCAD del Candidato están en su
+[evidencia](automation/evidence/I-80-evidence.md) §13. El cierre, el merge y su CI, en el tag `integration/I-80`.
+
+**Pruebas del clásico no obligatorias (`fix/pruebas-del-clasico-no-obligatorias`) — 2026-12-20:** sobre el Candidato `35166dc66`:
+- Core Full en local, sobre ese SHA exacto y con el árbol limpio: 23 343 = 22 940/0/403; build Debug de la solución, con UI y Plugin, con 0 errores;
+- CI de push 50644251758 en verde y cobertura 50644258143: corrieron 4 072 pruebas de ventanas y 23 343 de Core, ninguna Legacy, y las líneas y ramas
+  cubiertas suman lo mismo que en `main` `8d278dfce`;
+- **UI Full en local: no se repitió sobre ese SHA.** El Owner dio por buena la de ese mismo día sobre `8d278dfce`, entonces todavía con las Legacy:
+  4 523 = 4 475/0/48. La rama no toca `src/`, `tests/` ni `assets/`.
+
+`main` no avanzó desde la base de la rama. El commit de cierre, solo documental, se acredita con su propia CI (ADR-0083). No lleva fila en ROADMAP ni tag de
+integración. No hay validación en AutoCAD porque no cambia el producto.
+
+**Pruebas más cortas y sin repeticiones (`fix/calculo-push-back`) — 2026-12-20:** sobre el Candidato `93004391b`, que reúne las tres ramas:
+- Core Full en local, sobre ese SHA exacto y con el árbol limpio: 23 378 = 22 975/0/403;
+- build Debug de la solución, con UI y Plugin, con 0 errores;
+- CI de push 50632819231 en verde y cobertura 50632821235: 86 724 de 93 715 líneas y 42 110 de 52 445 ramas; trabajo Core con cobertura, de 4.9 a 8.1 minutos en cuatro muestras, tres de ellas sobre `c91f93377`;
+- **UI Full en local:** el Owner la dejó para después de integrar. Se corrió ese mismo día sobre el merge `8d278dfce`: 4 523 = 4 475/0/48;
+- **sin validación en AutoCAD:** el cambio no altera lo que se dibuja, y el Owner ordenó integrar sabiéndolo.
+
+`main` no avanzó desde la base de las ramas. El commit de cierre, solo documental, se acredita con su propia CI (ADR-0083). Como los arreglos puntuales
+anteriores, no lleva fila en ROADMAP ni tag de integración.
+
+**Arreglo de la suite de ventanas de la CI (`fix/ci-pruebas-de-ventanas`) — 2026-12-19:** el Candidato y sus corridas están en su
+[evidencia](automation/evidence/fix-ci-pruebas-de-ventanas.md). La suite de ventanas no se corrió en local porque quita el foco; cuenta la de la CI.
+
+**Arreglo de los tiempos de la CI (`fix/ci-tiempo-de-cobertura`) — 2026-12-19:** sobre el Candidato `d668e7c5`, la punta con el cambio completo:
+- las dos suites Full en local, sobre ese SHA exacto y con el árbol limpio (Core 23 342 = 22 939/0/403; UI 4 523 = 4 475/0/48);
+- build Debug de la solución, con UI y Plugin, con 0 errores;
+- CI de push 50577091012 en verde, 4 de 4, y cobertura 50577114431, 50577118475 y 50577122698: 86 718 de 93 708 líneas y 42 107 de 52 443 ramas, sin una
+  distinta de las de `main` `f765cdad3` (50553926871);
+- trabajo Core con cobertura: de 7.9 a 12.5 minutos en nueve muestras; antes, de 12.1 a 17.9 en las que terminaban.
+
+`main` no avanzó desde la base de la rama, así que no hubo rebase. No hay Owner Validation en AutoCAD porque no cambia el producto. El commit de cierre, solo
+documental, lleva su propio CI y sus dos suites Full en local. Como los arreglos puntuales anteriores, no lleva fila en ROADMAP ni tag de integración: la CI posterior al merge se lee en
+la corrida de `push` del merge en `main`.
 
 **Cierre de I-75 e I-76 — 2026-12-14:** sobre el Candidato `a0c0cae0`, el último commit de producto de la rama:
 - las dos suites Full en local, sobre ese SHA exacto y con el árbol limpio (Core 21 452 = 21 049/0/403; UI 3 684 = 3 636/0/48);

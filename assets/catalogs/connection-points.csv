@@ -20,3 +20,6 @@ TROQUEL_CELOSIA_2,Troquel de celosia,Segundo troquel de la placa de celosia,Plac
 FIN_ALMA,Fin del alma,Punto donde termina el espesor del alma del canal; ahi se suelda la placa de celosia,Poste
 FIN_PATIN,Fin del patin,Punto donde termina el patin del canal,Poste
 TROQUEL_ESTRUCTURAL,Troquel estructural del tope,Punto del tope que entra en el TROQUEL del poste estructural,Seguridad
+APOYO_ESCALON,Apoyo en el escalón,"Donde termina el perfil del larguero hacia su escalón, arriba; ahí cae el origen del entrepaño",Larguero
+APOYO_ANGULO,Apoyo en el ángulo,"Donde termina el perfil del larguero hacia su ángulo, arriba; ahí cae el origen del entrepaño del otro lado",Larguero
+ORIGEN_ENTREPANO,Origen del entrepaño,Intersección del gancho con el inicio de la C; se pone sobre el apoyo del larguero,Entrepano

@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using RackCad.Application.VentanaRackCad;
@@ -24,7 +25,7 @@ public class RackCadShortcutTests
         // the reads of «Editar aquí» of the editors with that tab); its writes are not.
         // I-79 Lote 5 (D-37, D-43): RACKEDITAR on a picking tower opens it in the window, and the read of the tower runs inside that command.
         Assert.Equal(new[] { "RACKVARIABLESLEER", "RACKSELECTIVOABRIR", "RACKDINAMICOABRIR", "RACKPUSHBACKABRIR", "RACKCANTILEVERABRIR", "RACKCAMAABRIR",
-                "RACKCABECERAABRIR", "RACKTORREABRIR" },
+                "RACKCABECERAABRIR", "RACKTORREABRIR", "RACKMEZZANINEABRIR" }, // I-78 Lote 5: RACKEDITAR on a mezzanine opens it in the window, and its read runs inside that command
             RackCadShortcutRules.InlineReads);
         Assert.Equal("RACKSELECTIVOABRIR", RackCadShortcutRules.InlineReadOf("RACKSELECTIVOABRIR "));
         Assert.Equal("RACKVARIABLESLEER", RackCadShortcutRules.InlineReadOf(" rackvariablesleer "));
@@ -162,29 +163,39 @@ public class RackCadShortcutTests
     private static readonly ScreenRect Primary = new(0, 0, 1920, 1040); // 1920 × 1080 with the taskbar
     private static readonly ScreenRect Second = new(1920, 0, 2560, 1400); // a second monitor to the right, of another scaling (in pixels)
 
+    // I-80 (H175) corrects the rule: the title bar of a palette is vertical, so a strip of 32 at its top is not what the user drags, and 120 of
+    // width is not a window the user can use. The cases of the rule are in RackCadPlacementTests; these are the ones T6 fixed.
+    private static ScreenRect? Kept(ScreenRect palette, IReadOnlyList<ScreenRect> areas, ScreenRect primary)
+    {
+        var all = areas.Contains(primary) ? areas : areas.Append(primary);
+        var monitors = all.Select((a, i) => new RackCadMonitor("M" + i, a, a, a == primary)).ToList();
+        var left = RackCadPalettePlacement.KeepOnScreen(palette, true, 1, monitors);
+        Assert.Equal(left, RackCadPalettePlacement.KeepOnScreen(palette, false, 1, monitors)); // the same on either side in all of these
+        return left;
+    }
+
     [Fact]
     public void APaletteWhoseTitleIsOnAScreenAndThatFitsStaysWhereItIs()
     {
         var areas = new[] { Primary, Second };
-        Assert.Null(RackCadPalettePlacement.KeepOnScreen(new ScreenRect(100, 100, 600, 600), areas, Primary));
-        Assert.Null(RackCadPalettePlacement.KeepOnScreen(new ScreenRect(2200, 50, 900, 1200), areas, Primary)); // on the second monitor
-        Assert.Null(RackCadPalettePlacement.KeepOnScreen(new ScreenRect(1700, 10, 600, 600), areas, Primary)); // across both: title on the second
-        Assert.Null(RackCadPalettePlacement.KeepOnScreen(new ScreenRect(-450, 10, 600, 600), areas, Primary)); // 150 of the title on the primary
-        Assert.Null(RackCadPalettePlacement.KeepOnScreen(new ScreenRect(100, 600, 600, 600), areas, Primary)); // its bottom below the screen: still reachable
+        Assert.Null(Kept(new ScreenRect(100, 100, 600, 600), areas, Primary));
+        Assert.Null(Kept(new ScreenRect(2200, 50, 900, 1200), areas, Primary)); // on the second monitor
+        Assert.Null(Kept(new ScreenRect(1700, 10, 600, 600), areas, Primary)); // across both
+        Assert.Null(Kept(new ScreenRect(100, 600, 600, 600), areas, Primary)); // its bottom below the screen: still reachable
+        Assert.Null(Kept(new ScreenRect(100, -20, 600, 600), new[] { Primary }, Primary)); // I-80: 20 above the screen, with its title bar at hand
     }
 
     [Fact]
     public void APaletteOffTheScreensGoesBackToThePrimaryOneCutToIt()
     {
         // SM-03: the second monitor is gone; the palette was on it.
-        Assert.Equal(new ScreenRect(80, 80, 600, 600),
-            RackCadPalettePlacement.KeepOnScreen(new ScreenRect(2200, 50, 600, 600), new[] { Primary }, Primary));
-        // Its title above the screen, or too little of it at the left edge.
-        Assert.Equal(new ScreenRect(80, 80, 600, 600), RackCadPalettePlacement.KeepOnScreen(new ScreenRect(100, -20, 600, 600), new[] { Primary }, Primary));
-        Assert.Equal(new ScreenRect(80, 80, 600, 600), RackCadPalettePlacement.KeepOnScreen(new ScreenRect(-500, 10, 600, 600), new[] { Primary }, Primary));
+        Assert.Equal(new ScreenRect(80, 80, 600, 600), Kept(new ScreenRect(2200, 50, 600, 600), new[] { Primary }, Primary));
+        // Too little of it at the left edge.
+        Assert.Equal(new ScreenRect(80, 80, 600, 600), Kept(new ScreenRect(-500, 10, 600, 600), new[] { Primary }, Primary));
+        Assert.Equal(new ScreenRect(80, 80, 600, 600), Kept(new ScreenRect(-450, 10, 600, 600), new[] { Primary, Second }, Primary)); // I-80: 150 of 600
         // Saved larger than the primary work area (it was on the big second monitor): cut to the area, and as near the corner as fits.
-        Assert.Equal(new ScreenRect(0, 0, 1920, 1040), RackCadPalettePlacement.KeepOnScreen(new ScreenRect(2000, 0, 2400, 1300), new[] { Primary }, Primary));
-        Assert.Equal(new ScreenRect(80, 0, 1800, 1040), RackCadPalettePlacement.KeepOnScreen(new ScreenRect(2000, 0, 1800, 1300), new[] { Primary }, Primary));
+        Assert.Equal(new ScreenRect(0, 0, 1920, 1040), Kept(new ScreenRect(2000, 0, 2400, 1300), new[] { Primary }, Primary));
+        Assert.Equal(new ScreenRect(80, 0, 1800, 1040), Kept(new ScreenRect(2000, 0, 1800, 1300), new[] { Primary }, Primary));
     }
 
     [Fact]
@@ -192,12 +203,12 @@ public class RackCadShortcutTests
     {
         var areas = new[] { Primary, Second };
         // On the primary, taller than its work area: cut and moved inside it, left where it was.
-        Assert.Equal(new ScreenRect(300, 0, 600, 1040), RackCadPalettePlacement.KeepOnScreen(new ScreenRect(300, 200, 600, 1300), areas, Primary));
+        Assert.Equal(new ScreenRect(300, 0, 600, 1040), Kept(new ScreenRect(300, 200, 600, 1300), areas, Primary));
         // On the second, wider than it: cut to it.
-        Assert.Equal(new ScreenRect(1920, 100, 2560, 800), RackCadPalettePlacement.KeepOnScreen(new ScreenRect(2000, 100, 3000, 800), areas, Primary));
+        Assert.Equal(new ScreenRect(1920, 100, 2560, 800), Kept(new ScreenRect(2000, 100, 3000, 800), areas, Primary));
         // A primary area that is not first in the list, and empty areas, count as they are.
-        Assert.Null(RackCadPalettePlacement.KeepOnScreen(new ScreenRect(100, 100, 600, 600), new[] { new ScreenRect(0, 0, 0, 0), Second }, Primary));
-        Assert.Null(RackCadPalettePlacement.KeepOnScreen(new ScreenRect(100, 100, 600, 600), Array.Empty<ScreenRect>(), default));
+        Assert.Null(Kept(new ScreenRect(100, 100, 600, 600), new[] { new ScreenRect(0, 0, 0, 0), Second }, Primary));
+        Assert.Null(Kept(new ScreenRect(100, 100, 600, 600), Array.Empty<ScreenRect>(), default));
     }
 
     private static void InOrder(string body, params string[] steps)

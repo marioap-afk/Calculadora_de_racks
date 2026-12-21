@@ -114,6 +114,8 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0080](0080-un-solo-tipo-de-numero-y-unidades-entre-corchetes.md) | Un solo tipo de variable de número, en pulgadas en una medida y sin unidad en una cantidad, y unidades entre corchetes, también [cm] y [m] | aceptado |
 | [0081](0081-seguridad-y-pestanas-de-la-torre-de-picking.md) | La torre de picking lleva elementos de seguridad, y su página tiene las pestañas de los demás editores | aceptado |
 | [0082](0082-el-troquel-del-poste-elige-el-larguero-de-los-pisos-de-pasillo.md) | Los pasillos de la torre llevan piso, el troquel del poste elige sus largueros y cada cabecera puede tener su altura | aceptado |
+| [0083](0083-el-cierre-documental-se-acredita-con-su-ci.md) | El cierre documental se acredita con la CI de su propio SHA | aceptado |
+| [0084](0084-las-pruebas-del-editor-clasico-no-son-obligatorias.md) | Las pruebas del editor clásico no son obligatorias | aceptado |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -393,6 +395,11 @@ al esquema 2.0 y la sección de `corte` es el número del frente); no reemplaza 
 [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §11. Los números 0072, 0074 y 0075 los usan ramas que todavía no están
 en main.
 
+**ADR-0077 nació `aceptado` el 2026-12-18** con el Lote 5 de I-78, por la misma delegación, sobre el boceto que el Owner aprobó («Está excelente ahora,
+solo la zona de HSS/IPR no la desarrolles»): un mezzanine modulado es un solo rack guardado, y cada una de sus líneas se arma como un Selectivo. No
+reemplaza a ninguno. Los números 0072 a 0076 son de ramas sin integrar de I-78 (rechazadas) y de I-79. Registro en
+[`docs/automation/decisions/I-78.md`](../automation/decisions/I-78.md) §8.
+
 **ADR-0078 nació `aceptado` el 2026-12-18** con el Lote 25 de I-74, por la misma delegación, a pedido del Owner («que en la plantilla de el peralte
 según el rack o según la plantilla, como en el alto, y si está según el rack, que el rack pueda usar variables»): la plantilla de cabecera elige el
 peralte de sus postes, y toda plantilla guardada queda en «El de cada rack». Modifica ADR-0061 (el peralte ya no es siempre de cada lugar) y la lista
@@ -419,3 +426,9 @@ ser la 0079 y la 0081 en el Lote 10 (2026-12-19), sin cambiar lo que deciden.
 **ADR-0082 nació `aceptado` el 2026-12-19** con el Lote 11 de I-79, por la misma delegación y a pedido del Owner («en los frentes de pasillo deben de ir largueros
 para piso», «existe poste omega troquel redondo igual que los canales»). No reemplaza a ninguno. Registro en
 [`docs/automation/decisions/I-79.md`](../automation/decisions/I-79.md) §15.
+
+**ADR-0083 fue `aceptado` por el Owner el 2026-12-20**, a su pedido («me agradaría reducir tiempos de prueba de suite o cuando se corre la suite de
+forma innecesaria»), al ordenar su integración. Precisa AGENTS.md y WORKFLOW §§4.5 y 5; no reemplaza a ninguno. Los números 0072 a 0082 están tomados en `main` o en ramas de I-78 e I-79.
+
+**ADR-0084 nació `aceptado` el 2026-12-20**, por decisión directa del Owner en el chat («Sí, quitalas, si se rompe el editor clásico se usa el nuevo»): las
+pruebas Legacy salen de la CI y de «Full». Modifica el punto 3 de ADR-0052; no reemplaza a ninguno.

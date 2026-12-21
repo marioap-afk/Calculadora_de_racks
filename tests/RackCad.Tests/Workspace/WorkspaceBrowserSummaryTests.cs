@@ -205,6 +205,17 @@ public class WorkspaceBrowserSummaryTests
         Assert.Same(summary, rig.Summaries.Read(S1, "R-7"));
     }
 
+    // I-78 L05: the words of the envelope of a mezzanine are not for a person; two frontals of its lines are one kind of view.
+    [Fact]
+    public void TheViewsOfAMezzanineAreNamedInItsWords()
+    {
+        var rig = new Rig();
+        foreach (var (view, section) in new[] { ("planta-mezzanine", 0), ("planta-mezzanine", 1), ("linea-frontal-arriba", 2), ("linea-frontal-abajo", 2), ("corte-mezzanine", 1) })
+            rig.Facts[S1].Add(new BrowserRackFact(true, "R-8", "mezzanine", view, "Norte", section));
+
+        Assert.Equal(new[] { "corte del mezzanine", "frontal de línea", "planta del mezzanine" }, rig.Summaries.Read(S1, "R-8").Views);
+    }
+
     // ------------------------------------------------------------------ INV-F3T2-05 and 06: memory by (session, rack), no inventory
 
     [Fact]
@@ -492,8 +503,8 @@ public class WorkspaceBrowserSummaryTests
         Assert.Equal(
             new[] { typeof(Func<SessionId, IReadOnlyList<BrowserRackFact>>), typeof(Func<SessionId, bool>) },
             constructor.GetParameters().Select(p => p.ParameterType).ToArray());
-        Assert.Equal(
-            new[] { "CachedRackCount", "EndSession", "HasListBeenRead", "IsCached", "IsListCached", "IsSessionEnded", "OnDrained", "Read", "ReadList" },
+        Assert.Equal( // I-81 (+1: Rename, the names that RACKRENOMBRAR already wrote; it reads nothing)
+            new[] { "CachedRackCount", "EndSession", "HasListBeenRead", "IsCached", "IsListCached", "IsSessionEnded", "OnDrained", "Read", "ReadList", "Rename" },
             typeof(BrowserRackSummaries).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
                 .Where(m => !m.IsSpecialName).Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
     }

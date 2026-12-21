@@ -946,7 +946,7 @@ public sealed class UpdateAllRunTests
         Assert.Contains("return RemembersPieces && key != null && ConfiguredPieces.TryGetValue(key, out pieceId) && !pieceId.IsNull && !pieceId.IsErased;",
             scope, StringComparison.Ordinal);
         Assert.Contains("if (RemembersPieces && key != null) ConfiguredPieces[key] = pieceId;", scope, StringComparison.Ordinal);
-        // I-79 (Lote 7): the views of one picking tower reuse them too, in their one transaction, and nothing else of the scope; what they
+        // I-79 (Lote 7) and I-78 (Lote 5): the views of one picking tower or of one mezzanine reuse them too, in their one transaction, and nothing else of the scope; what they
         // remember is forgotten when that transaction ends, and inside «Actualizar todo» they leave its scope as it was.
         Assert.Contains("internal static bool RemembersPieces => IsActive || _reusingPieces;", scope, StringComparison.Ordinal);
         InOrder(scope.Substring(scope.IndexOf("private sealed class PieceReuse", StringComparison.Ordinal)), "_outer = RemembersPieces;", "if (_outer) return;",

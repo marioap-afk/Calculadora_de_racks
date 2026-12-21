@@ -34,6 +34,12 @@ namespace RackCad.Domain.Systems.Shared
         /// its cross-section. Added at the END so the seven values above keep their numbers; the NAME is frozen (the
         /// design file writes it by name).
         /// </summary>
-        PickTower
+        PickTower,
+
+        /// <summary>
+        /// A modular mezzanine: lines of cabeceras and largueros of rack that carry the floors, stored as ONE rack of the drawing (I-78 Lote 5,
+        /// ADR-0077). Its number is written out: 7 is the picking tower of I-79, above.
+        /// </summary>
+        Mezzanine = 8
     }
 }

@@ -104,7 +104,10 @@ namespace RackCad.Application.Catalogs
             StructuralPost,
 
             /// <summary>Structural bolted celosía: LONGITUD (hole to hole) in LATERAL and in PLANTA, and nothing else.</summary>
-            StructuralTruss
+            StructuralTruss,
+
+            /// <summary>I-78: the entrepaño of a mezzanine floor: LONGITUD (from one rest point to the other) in LATERAL and in PLANTA.</summary>
+            FloorPanel
         }
 
         private static void AddRoleGrips(ISet<string> result, ParamRole role, string view)
@@ -183,6 +186,7 @@ namespace RackCad.Application.Catalogs
                     if (IsLateral(view) || IsFrontal(view)) result.Add(length);
                     break;
                 case ParamRole.StructuralTruss:
+                case ParamRole.FloorPanel:
                     if (IsLateral(view) || IsPlanta(view)) result.Add(length);
                     break;
             }
@@ -203,6 +207,7 @@ namespace RackCad.Application.Catalogs
             if (ContainsId(catalog.TrussProfiles, pieceId)) return ParamRole.Truss;
             if (ContainsId(catalog.StructuralSpacerProfiles, pieceId)) return ParamRole.StructuralSeparator;
             if (ContainsId(catalog.SpacerProfiles, pieceId)) return ParamRole.Separator;
+            if (ContainsId(catalog.FloorPanelProfiles, pieceId)) return ParamRole.FloorPanel;
 
             // The dynamic in/out beam is a larguero (BeamProfiles) with a distinct LATERAL contract, so it is
             // classified by its own catalog id BEFORE the generic beam rule.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -8,6 +9,7 @@ using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
+using RackCad.Application.Systems.PushBack.Draft;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.RackFrames;
@@ -49,10 +51,26 @@ namespace RackCad.Tests
 
         private static ProjectVariablesDocument Register(double n = 3.0, double x = 5.0) => DynamicLinkedPropertyTests.Register(n, x);
 
-        /// <summary>Un rack nuevo con los frentes y los niveles que se pidan y con una pieza de cada familia de seguridad; con lado B, los dos lados iguales.</summary>
+        /// <summary>El estado de cada rack de partida antes de recomponerlo, armado una vez: los recorridos del catálogo piden el mismo cientos de veces.</summary>
+        private static readonly ConcurrentDictionary<(bool TwoWay, int Fronts, int Levels, RackCatalog Catalog), Lazy<PushBackEditableState>> Starts = new();
+
+        /// <summary>
+        /// Un rack nuevo con los frentes y los niveles que se pidan y con una pieza de cada familia de seguridad; con lado B, los dos lados iguales.
+        /// Es una copia del que se armó la primera vez (<see cref="ACopyOfTheStartIsTheRackBuiltFromScratch"/>), y nada de lo que se le haga llega a otro.
+        /// </summary>
         internal static PushBackDraftEditor Draft(bool twoWay = false, int fronts = 2, int levels = 3, RackCatalog catalog = null)
         {
-            var draft = PushBackDraftEditor.CreateNew(catalog ?? Catalog);
+            var start = Starts.GetOrAdd((twoWay, fronts, levels, catalog ?? Catalog),
+                key => new Lazy<PushBackEditableState>(() => Start(key.TwoWay, key.Fronts, key.Levels, key.Catalog).Capture()));
+            var draft = new PushBackDraftEditor(catalog ?? Catalog);
+            draft.Restore(PushBackEditableStateComparer.Copy(start.Value));
+            Assert.True(draft.Recompose(), draft.LastError);
+            return draft;
+        }
+
+        private static PushBackDraftEditor Start(bool twoWay, int fronts, int levels, RackCatalog catalog)
+        {
+            var draft = PushBackDraftEditor.CreateNew(catalog);
             draft.SetSlotCount(fronts);
             draft.SetLevels(Enumerable.Range(0, fronts), levels);
             foreach (var type in new[] { SelectiveSafetyDefaults.LateralType, SelectiveSafetyDefaults.DesviadorType })
@@ -62,8 +80,30 @@ namespace RackCad.Tests
             }
 
             if (twoWay) draft.PutTwoWay(true);
-            Assert.True(draft.Recompose(), draft.LastError);
             return draft;
+        }
+
+        [Theory]
+        [InlineData(false, 2, 3)]
+        [InlineData(true, 2, 3)]
+        [InlineData(false, 1, 1)]
+        [InlineData(true, 1, 1)]
+        public void ACopyOfTheStartIsTheRackBuiltFromScratch(bool twoWay, int fronts, int levels)
+        {
+            var built = Start(twoWay, fronts, levels, WiderCatalog);
+            Assert.True(built.Recompose(), built.LastError);
+            var copy = Draft(twoWay, fronts, levels, WiderCatalog);
+            Assert.True(PushBackEditableStateComparer.Instance.Equals(built.State, copy.State));
+            Assert.Equal(built.DesignJson(), copy.DesignJson());
+            Assert.All(PushBackLinkedProperties.Catalogue.SelectMany(row => PlacesOf(row, twoWay).Select(at => at.HasValue ? at.Value.Of(row.PropertyId) : row.PropertyId)),
+                element => Assert.Equal(built.ValueOf(element), copy.ValueOf(element)));
+
+            // What is done to one copy does not reach the next one.
+            copy.State.PalletTolerance += 1.0;
+            foreach (var side in copy.Sides()) copy.Side(side).Structure.Fronts[0].PalletsDeep += 1;
+            Assert.True(copy.Recompose(), copy.LastError);
+            Assert.NotEqual(built.DesignJson(), copy.DesignJson());
+            Assert.Equal(built.DesignJson(), Draft(twoWay, fronts, levels, WiderCatalog).DesignJson());
         }
 
         private static LinkedPropertyEditState To(string variable)
@@ -240,33 +280,41 @@ namespace RackCad.Tests
             }
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void EveryFieldOfTheCatalogueTakesWhatItsVariableGives(bool twoWay)
+        /// <summary>
+        /// Los tres recorridos del catálogo entero son los casos más largos de la suite Core, y xUnit corre en fila los de una misma clase: juntos
+        /// en esta marcaban ellos solos lo que tarda la CI, con cobertura hasta su límite de tiempo. Cada uno va en su clase anidada, que es otra
+        /// colección, para que corran a la vez. Los casos y lo que comprueban son los mismos.
+        /// </summary>
+        public class EveryField
         {
-            var failures = new List<string>();
-            var tried = 0;
-            foreach (var row in PushBackLinkedProperties.Catalogue)
+            [Theory]
+            [InlineData(false)]
+            [InlineData(true)]
+            public void EveryFieldOfTheCatalogueTakesWhatItsVariableGives(bool twoWay)
             {
-                foreach (var at in PlacesOf(row, twoWay))
+                var failures = new List<string>();
+                var tried = 0;
+                foreach (var row in PushBackLinkedProperties.Catalogue)
                 {
-                    var element = at.HasValue ? at.Value.Of(row.PropertyId) : row.PropertyId;
-                    var draft = Draft(twoWay, catalog: WiderCatalog);
-                    if (draft.ValueOf(element) is null)
+                    foreach (var at in PlacesOf(row, twoWay))
                     {
-                        // Only what a rack of that kind does not have.
-                        if (!(twoWay ? row.PropertyId == PushBackSafetyProperties.DefenseRear : row.Of.TwoWay)) failures.Add(element + ": el rack no lo tiene");
-                        continue;
+                        var element = at.HasValue ? at.Value.Of(row.PropertyId) : row.PropertyId;
+                        var draft = Draft(twoWay, catalog: WiderCatalog);
+                        if (draft.ValueOf(element) is null)
+                        {
+                            // Only what a rack of that kind does not have.
+                            if (!(twoWay ? row.PropertyId == PushBackSafetyProperties.DefenseRear : row.Of.TwoWay)) failures.Add(element + ": el rack no lo tiene");
+                            continue;
+                        }
+
+                        tried++;
+                        if (Try(draft, element, row) is { } failure) failures.Add(element + ": " + failure);
                     }
-
-                    tried++;
-                    if (Try(draft, element, row) is { } failure) failures.Add(element + ": " + failure);
                 }
-            }
 
-            Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
-            Assert.True(tried >= (twoWay ? 80 : 50), tried.ToString());
+                Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+                Assert.True(tried >= (twoWay ? 80 : 50), tried.ToString());
+            }
         }
 
         private static SelectivePlace PlaceOf(PropertyId element) => PushBackLinkedProperties.TryGet(element, out var row) ? row.Place.Value : default;
@@ -320,45 +368,49 @@ namespace RackCad.Tests
                 : row.VariableType == VariableType.Boolean ? G9ContractTestSupport.Registry(LinkedYesNoTests.YesNoJson(X, "V", value == VariableTypes.Yes))
                 : G9ContractTestSupport.Registry(row.VariableType == VariableType.Number ? LinkedNumberTests.NumberJson(X, "V", value) : G9ContractTestSupport.Literal(X, "V", value));
 
-        /// <summary>
-        /// Cada campo con el valor que ya tenía (el de su frente, el de un rack nuevo), y una longitud con el número de al lado, que un cálculo da
-        /// en lugar del redondo (1219.2/25.4): escrito y vuelto a leer no cambia otra vez, también si su frente queda en blanco y vuelve
-        /// (revisión independiente, M1 a M3).
-        /// </summary>
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void AValueTheRackAlreadyHadIsReadBackAsTheOneOfItsVariable(bool twoWay)
+        /// <summary>En su clase anidada por lo mismo que <see cref="EveryField"/>.</summary>
+        public class EveryValueReadBack
         {
-            var failures = new List<string>();
-            var tried = 0;
-            foreach (var row in PushBackLinkedProperties.Catalogue)
+            /// <summary>
+            /// Cada campo con el valor que ya tenía (el de su frente, el de un rack nuevo), y una longitud con el número de al lado, que un cálculo da
+            /// en lugar del redondo (1219.2/25.4): escrito y vuelto a leer no cambia otra vez, también si su frente queda en blanco y vuelve
+            /// (revisión independiente, M1 a M3).
+            /// </summary>
+            [Theory]
+            [InlineData(false)]
+            [InlineData(true)]
+            public void AValueTheRackAlreadyHadIsReadBackAsTheOneOfItsVariable(bool twoWay)
             {
-                foreach (var at in PlacesOf(row, twoWay))
+                var failures = new List<string>();
+                var tried = 0;
+                var draft = Draft(twoWay, catalog: WiderCatalog); // only read: each value is tried on its own copy
+                foreach (var row in PushBackLinkedProperties.Catalogue)
                 {
-                    var element = at.HasValue ? at.Value.Of(row.PropertyId) : row.PropertyId;
-                    foreach (var blank in new[] { false, true })
+                    foreach (var at in PlacesOf(row, twoWay))
                     {
-                        var draft = Draft(twoWay, catalog: WiderCatalog);
-                        if (draft.ValueOf(element) is not double own) continue;
-                        if (blank && row.PropertyId == PushBackLinkedProperties.Blank) continue;
-                        var empty = row.EmptyIsAutomatic && own == row.AutomaticValue; // a variable does not give the empty field
-                        if (empty && row.PropertyId != PushBackLinkedProperties.CellFondo) continue;
-                        var same = empty ? draft.Side(PushBackSide.A).Structure.Fronts[1].PalletsDeep : own;
-                        foreach (var value in row.VariableType == VariableType.Length && same > 0.0 ? new[] { same, Math.BitIncrement(same) } : new[] { same })
+                        var element = at.HasValue ? at.Value.Of(row.PropertyId) : row.PropertyId;
+                        foreach (var blank in new[] { false, true })
                         {
-                            if (row.Domain == LinkedPropertyDomain.EvenIntegerAbove8 && value != same) continue;
-                            if (VariableTypes.IsChoice(row.VariableType) && !(value > 0.0)) continue;
-                            tried++;
-                            if (ReadBack(Draft(twoWay, catalog: WiderCatalog), element, row, value, blank) is { } failure)
-                                failures.Add(element + (blank ? ", en blanco" : string.Empty) + " = " + value.ToString("R") + ": " + failure);
+                            if (draft.ValueOf(element) is not double own) continue;
+                            if (blank && row.PropertyId == PushBackLinkedProperties.Blank) continue;
+                            var empty = row.EmptyIsAutomatic && own == row.AutomaticValue; // a variable does not give the empty field
+                            if (empty && row.PropertyId != PushBackLinkedProperties.CellFondo) continue;
+                            var same = empty ? draft.Side(PushBackSide.A).Structure.Fronts[1].PalletsDeep : own;
+                            foreach (var value in row.VariableType == VariableType.Length && same > 0.0 ? new[] { same, Math.BitIncrement(same) } : new[] { same })
+                            {
+                                if (row.Domain == LinkedPropertyDomain.EvenIntegerAbove8 && value != same) continue;
+                                if (VariableTypes.IsChoice(row.VariableType) && !(value > 0.0)) continue;
+                                tried++;
+                                if (ReadBack(Draft(twoWay, catalog: WiderCatalog), element, row, value, blank) is { } failure)
+                                    failures.Add(element + (blank ? ", en blanco" : string.Empty) + " = " + value.ToString("R") + ": " + failure);
+                            }
                         }
                     }
                 }
-            }
 
-            Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
-            Assert.True(tried >= (twoWay ? 150 : 90), tried.ToString());
+                Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+                Assert.True(tried >= (twoWay ? 150 : 90), tried.ToString());
+            }
         }
 
         private static string ReadBack(PushBackDraftEditor draft, PropertyId element, PushBackLinkedProperty row, double value, bool blank)
@@ -383,41 +435,45 @@ namespace RackCad.Tests
                 ? null : "tras editar otro campo: " + (after.Error ?? "cambia otra vez");
         }
 
-        /// <summary>
-        /// Cada campo del rack con cada Sí/No del rack al revés de como nace: lo que el diseño guarda de un campo no depende de otro que lo apaga
-        /// («Reforzar poste derivado» en No borraba la altura del refuerzo: segunda pasada de la revisión independiente).
-        /// </summary>
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void NoFieldOfTheRackLosesItsNumberWhenAnotherIsSwitched(bool twoWay)
+        /// <summary>En su clase anidada por lo mismo que <see cref="EveryField"/>.</summary>
+        public class EveryPairOfFields
         {
-            var failures = new List<string>();
-            var tried = 0;
-            var ofTheRack = PushBackLinkedProperties.Catalogue.Where(row => PlacesOf(row, twoWay).All(at => !at.HasValue)).ToList();
-            foreach (var flag in ofTheRack.Where(row => row.VariableType == VariableType.Boolean))
+            /// <summary>
+            /// Cada campo del rack con cada Sí/No del rack al revés de como nace: lo que el diseño guarda de un campo no depende de otro que lo apaga
+            /// («Reforzar poste derivado» en No borraba la altura del refuerzo: segunda pasada de la revisión independiente).
+            /// </summary>
+            [Theory]
+            [InlineData(false)]
+            [InlineData(true)]
+            public void NoFieldOfTheRackLosesItsNumberWhenAnotherIsSwitched(bool twoWay)
             {
-                foreach (var row in ofTheRack.Where(row => row != flag))
+                var failures = new List<string>();
+                var tried = 0;
+                var ofTheRack = PushBackLinkedProperties.Catalogue.Where(row => PlacesOf(row, twoWay).All(at => !at.HasValue)).ToList();
+                foreach (var flag in ofTheRack.Where(row => row.VariableType == VariableType.Boolean))
                 {
-                    PushBackDraftEditor Switched()
+                    foreach (var row in ofTheRack.Where(row => row != flag))
                     {
-                        var draft = Draft(twoWay, fronts: 1, levels: 1, catalog: WiderCatalog); // the smallest one: there are many pairs
-                        if (draft.ValueOf(flag.PropertyId) is not double now) return null;
-                        flag.Put(draft, now == VariableTypes.Yes ? VariableTypes.No : VariableTypes.Yes);
-                        return draft.Recompose() && draft.ValueOf(row.PropertyId).HasValue ? draft : null;
+                        PushBackDraftEditor Switched()
+                        {
+                            var draft = Draft(twoWay, fronts: 1, levels: 1, catalog: WiderCatalog); // the smallest one: there are many pairs
+                            if (draft.ValueOf(flag.PropertyId) is not double now) return null;
+                            flag.Put(draft, now == VariableTypes.Yes ? VariableTypes.No : VariableTypes.Yes);
+                            return draft.Recompose() && draft.ValueOf(row.PropertyId).HasValue ? draft : null;
+                        }
+
+                        if (Switched() is not { } first) continue;
+                        var own = first.ValueOf(row.PropertyId).Value;
+                        if (VariableTypes.IsChoice(row.VariableType) && !(own > 0.0)) continue;
+                        var value = row.EmptyIsAutomatic && own == row.AutomaticValue ? LinkedPropertyDomains.IsWholeNumber(row.Domain) ? 3.0 : 45.0 : own;
+                        tried++;
+                        if (ReadBack(first, row.PropertyId, row, value, blank: false) is { } failure) failures.Add(flag.PropertyId + " al revés, " + row.PropertyId + ": " + failure);
                     }
-
-                    if (Switched() is not { } first) continue;
-                    var own = first.ValueOf(row.PropertyId).Value;
-                    if (VariableTypes.IsChoice(row.VariableType) && !(own > 0.0)) continue;
-                    var value = row.EmptyIsAutomatic && own == row.AutomaticValue ? LinkedPropertyDomains.IsWholeNumber(row.Domain) ? 3.0 : 45.0 : own;
-                    tried++;
-                    if (ReadBack(first, row.PropertyId, row, value, blank: false) is { } failure) failures.Add(flag.PropertyId + " al revés, " + row.PropertyId + ": " + failure);
                 }
-            }
 
-            Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
-            Assert.True(tried >= 100, tried.ToString());
+                Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+                Assert.True(tried >= 100, tried.ToString());
+            }
         }
 
         /// <summary>La altura del refuerzo con su variable espera mientras el poste no se refuerza, a mano y por variable, y no llega al dibujo ni al BOM.</summary>

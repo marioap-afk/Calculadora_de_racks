@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Workspace;
@@ -76,6 +77,9 @@ namespace RackCad.Plugin.Workspace
                 LogFault("WorkspaceNavigationHost.OnDrained", ex);
             }
         }
+
+        /// <summary>Racks of that session have new names (I-81 §2.9): the summaries remembered say them. Nothing is read.</summary>
+        internal void Renamed(SessionId session, IReadOnlyDictionary<string, string> names) => _summaries.Rename(session, names);
 
         /// <summary>Opens the window in which a presentation of the panel may read a summary: the controller opens it around the notice of a drain.</summary>
         public void OpenDrainNotice() => _drainNoticeOpen = true;

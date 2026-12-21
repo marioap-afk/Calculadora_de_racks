@@ -515,7 +515,7 @@ namespace RackCad.Application.ProjectVariables
                 try
                 {
                     var draft = new PushBackDraftEditor(catalog);
-                    draft.LoadFrom(PushBack, null);
+                    draft.LoadToRead(PushBack); // whoever writes on it composes it whole afterwards (ComposeLinks)
                     return _draft = draft;
                 }
                 catch (Exception ex)

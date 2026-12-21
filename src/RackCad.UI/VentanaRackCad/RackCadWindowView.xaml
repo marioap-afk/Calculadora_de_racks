@@ -89,6 +89,15 @@
         <Border Grid.Row="0" Padding="12,8" BorderThickness="0,0,0,1"
                 Background="{DynamicResource ShellSurfaceBrush}" BorderBrush="{DynamicResource ShellBorderBrush}">
             <DockPanel LastChildFill="True">
+                <!-- I-80 (ID78): «Posición y tamaño». It is the first of the header, so a narrow window cuts the others before it: it is the way
+                     to make the window wide again. Hidden until the host gives the window its placement (UsePlacement). -->
+                <Button x:Name="PlacementButton" DockPanel.Dock="Right" Padding="8,5" Margin="8,0,0,0" Visibility="Collapsed"
+                        Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center"
+                        ToolTip="Posición y tamaño de la ventana" AutomationProperties.Name="Posición y tamaño de la ventana"
+                        Click="OnPlacementClick" KeyDown="OnPlacementKeyDown">
+                    <Path Data="M 0.75,3.75 H 10.25 V 11.25 H 0.75 Z M 3.75,3.75 V 0.75 H 13.25 V 8.25 H 10.25" Width="14" Height="12"
+                          Stroke="{DynamicResource ShellTextPrimaryBrush}" StrokeThickness="1.5" />
+                </Button>
                 <!-- T6 at: «Actualizar todo (N)», outside the racks: every draft with changes of this drawing, in one operation (one «U»). -->
                 <Button x:Name="UpdateAllButton" DockPanel.Dock="Right" Padding="10,3" Margin="8,0,0,0"
                         Style="{StaticResource PrimaryButtonStyle}" Content="{Binding UpdateAllLabel}" IsEnabled="{Binding CanUpdateAll}"
@@ -126,6 +135,11 @@
                 </WrapPanel>
             </DockPanel>
         </Border>
+
+        <!-- I-80: the menu of that button, over the page and under the header. Its context is its own and empty until UsePlacement: the one of
+             the window has none of what it shows. -->
+        <local:RackCadPlacementMenu x:Name="PlacementMenu" DataContext="{x:Null}" Grid.Row="1" Panel.ZIndex="1" Visibility="Collapsed" KeyDown="OnPlacementKeyDown"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" MinWidth="240" MaxWidth="300" Margin="8,4,8,8" />
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -576,6 +590,7 @@
                         </Border>
                         <local:RackCadCamaOfferPanel x:Name="CamaOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowCamaOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- T5 cm: «Editar aquí» of a cama -->
                         <local:RackCadPickTowerOfferPanel x:Name="PickTowerOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowPickTowerOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- I-79 Lote 5: «Editar aquí» of a picking tower -->
+                        <local:RackCadMezzanineOfferPanel x:Name="MezzanineOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowMezzanineOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- I-78 L05: «Editar aquí» of a mezzanine -->
                         <!-- T5 ct (1 of 3): a Cantilever line can be edited here, with its door and the same rules (dolor 19). -->
                         <Border x:Name="CantileverOfferPanel" DockPanel.Dock="Top" Style="{StaticResource Banner}" Margin="10,8,10,0"
                                 Visibility="{Binding ShowCantileverOffer, Converter={StaticResource FlagToVisibility}}">
@@ -757,6 +772,9 @@
                     <!-- I-79: «Nuevo › Torre de picking», the cross-section of a picking tower (PickTowerPageView, placed here by the code-behind). -->
                     <ContentControl x:Name="PickTowerPage" Focusable="False"
                                     Visibility="{Binding IsPickTowerPage, Converter={StaticResource FlagToVisibility}}" />
+                    <!-- I-78 L05: «Nuevo › Mezzanine», a modular mezzanine (MezzaninePageView, placed here by the code-behind). -->
+                    <ContentControl x:Name="MezzaninePage" Focusable="False"
+                                    Visibility="{Binding IsMezzaninePage, Converter={StaticResource FlagToVisibility}}" />
                 </Grid>
             </DockPanel>
         </Grid>

@@ -169,8 +169,17 @@ namespace RackCad.Tests
         /// </summary>
         internal static readonly string[] I79PickTowerCommands = { "RACKTORRE", "RACKTORREINSERTAR", "RACKTORREABRIR", "RACKTORREAPLICAR" };
 
+        /// <summary>
+        /// I-78 Lote 5 (ADR-0077): RACKMEZZANINE abre la página «Mezzanine» de la ventana; RACKMEZZANINEABRIR lee un mezzanine del dibujo para ella (y
+        /// corre dentro de RACKEDITAR), RACKMEZZANINEINSERTAR coloca las vistas marcadas y RACKMEZZANINEAPLICAR vuelve a dibujar las que tiene.
+        /// </summary>
+        internal static readonly string[] I78MezzanineCommands = { "RACKMEZZANINE", "RACKMEZZANINEABRIR", "RACKMEZZANINEINSERTAR", "RACKMEZZANINEAPLICAR" };
+
+        /// <summary>Lo que I-81 anade, EXACTAMENTE: el renombrado secuencial de racks, sin alias, en <c>src/RackCad.Plugin/RackRenombrarCommands.cs</c>.</summary>
+        internal static readonly string[] I81Commands = { "RACKRENOMBRAR" };
+
         /// <summary>El censo vigente: apertura, G7, G15, I-65, el panel de F1 y el descarte de F4-T3C2, cada nombre una vez.</summary>
-        internal static readonly string[] Baseline = OpeningCommands.Concat(G7Commands).Concat(G15Commands).Concat(I65Commands).Concat(F1PanelCommands).Concat(F4PanelDiscardCommands).Concat(A14WindowCommands).Concat(A14DynamicDoorCommands).Concat(A14SelectiveDoorCommands).Concat(A14UtilityCommands).Concat(A14CabeceraDoorCommands).Concat(A14VariablesDoorCommands).Concat(A14BomCommands).Concat(A14WarehouseCommands).Concat(A14CamaDoorCommands).Concat(A14CantileverDoorCommands).Concat(A14PushBackDoorCommands).Concat(A14UpdateAllCommands).Concat(A14StructuralSectionDoorCommands).Concat(I76TemplatesDoorCommands).Concat(I79PickTowerCommands).ToArray(); // T5 al: A14WarehouseCommands; T5 cm: A14CamaDoorCommands; T5 ct: A14CantileverDoorCommands; T5 pb: A14PushBackDoorCommands; T6 at: A14UpdateAllCommands; T7 per: A14StructuralSectionDoorCommands
+        internal static readonly string[] Baseline = OpeningCommands.Concat(G7Commands).Concat(G15Commands).Concat(I65Commands).Concat(F1PanelCommands).Concat(F4PanelDiscardCommands).Concat(A14WindowCommands).Concat(A14DynamicDoorCommands).Concat(A14SelectiveDoorCommands).Concat(A14UtilityCommands).Concat(A14CabeceraDoorCommands).Concat(A14VariablesDoorCommands).Concat(A14BomCommands).Concat(A14WarehouseCommands).Concat(A14CamaDoorCommands).Concat(A14CantileverDoorCommands).Concat(A14PushBackDoorCommands).Concat(A14UpdateAllCommands).Concat(A14StructuralSectionDoorCommands).Concat(I76TemplatesDoorCommands).Concat(I79PickTowerCommands).Concat(I81Commands).Concat(I78MezzanineCommands).ToArray(); // T5 al: A14WarehouseCommands; T5 cm: A14CamaDoorCommands; T5 ct: A14CantileverDoorCommands; T5 pb: A14PushBackDoorCommands; T6 at: A14UpdateAllCommands; T7 per: A14StructuralSectionDoorCommands
 
         // ================================================================ censo
 

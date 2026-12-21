@@ -86,12 +86,12 @@ namespace RackCad.Plugin.Systems.Shared
         }
 
         /// <summary>
-        /// I-79 (Lote 7): the drawer reuses its configured pieces, inside «Actualizar todo» or inside <see cref="ReusePieces"/>.
+        /// I-79 (Lote 7) and I-78 (Lote 5): the drawer reuses its configured pieces, inside «Actualizar todo» or inside <see cref="ReusePieces"/>.
         /// </summary>
         internal static bool RemembersPieces => IsActive || _reusingPieces;
 
         /// <summary>
-        /// I-79 (Lote 7): one insertion or update that draws many views in ONE transaction (a picking tower: a dozen views, hundreds of equal
+        /// I-79 (Lote 7) and I-78 (Lote 5): one insertion or update that draws many views in ONE transaction (a picking tower: a dozen views, hundreds of equal
         /// rollers and beams) reuses its configured pieces as «Actualizar todo» does, and nothing else of this scope: the library, the purge
         /// and the regen work as always. It ends when it is disposed, after that transaction.
         /// </summary>

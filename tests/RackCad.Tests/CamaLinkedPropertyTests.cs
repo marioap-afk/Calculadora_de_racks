@@ -110,7 +110,7 @@ namespace RackCad.Tests
         }
 
         // El vinculo de un campo con X, escrito como lo escribe el borrador.
-        private static string LinkTextOf(PropertyId property)
+        internal static string LinkTextOf(PropertyId property)
         {
             var draft = Draft();
             var now = draft.ValueOf(property).GetValueOrDefault();

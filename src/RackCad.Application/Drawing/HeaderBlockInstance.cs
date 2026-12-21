@@ -50,7 +50,11 @@ namespace RackCad.Application.Drawing
 
         /// <summary>A lattice plate («placa M») welded to a structural post, which carries the holes the bolted celosía
         /// mates on (ADR-0053). A physical piece of its own, counted in the BOM; it takes no dynamic parameter.</summary>
-        LatticePlate
+        LatticePlate,
+
+        /// <summary>I-78: an entrepaño of a mezzanine floor, hung from the two largueros at its ends, with LONGITUD from one rest point to the other in its
+        /// LATERAL and PLANTA blocks. The mezzanine counts it from its own model (<c>MezzaninePanels</c>), not from the drawing.</summary>
+        FloorPanel
     }
 
     /// <summary>

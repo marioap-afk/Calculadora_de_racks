@@ -141,6 +141,7 @@ namespace RackCad.Application.Catalogs
                 ?? catalog.TrussProfiles.FindProfile(id)
                 ?? catalog.SpacerProfiles.FindProfile(id)
                 ?? catalog.StructuralSpacerProfiles.FindProfile(id)
+                ?? catalog.FloorPanelProfiles.FindProfile(id)
                 ?? catalog.StructuralPostProfiles.FindProfile(id)
                 ?? catalog.StructuralTrussProfiles.FindProfile(id);
 
