@@ -8,6 +8,9 @@ namespace RackCad.Application.Bom
     /// with the same «Calculadas» when there are calculated items (I-77).</summary>
     public static class BomXlsxExporter
     {
+        /// <summary>Stable name of the native table of the sheet (I-83, H82). Distinct from the consolidated one, so both can be told apart.</summary>
+        public const string TableName = "RackCadBOMRack";
+
         public static byte[] ToXlsx(BillOfMaterials bom)
             => XlsxWriter.Build(new[] { new XlsxSheet("Lista de materiales", Rows(bom)) });
 
