@@ -317,6 +317,16 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
+        /// The answer of RACKCABECERANUEVO (I-85): the one of <see cref="AnswerForNewRack"/> when a view was placed; when none was, it names
+        /// the cabecera, whether or not its draft has a name (the command knows no name then).
+        /// </summary>
+        public static RackDesignWritten AnswerForNewCabecera(long requestId, string rackId, int placed, string name)
+            => placed > 0
+                ? AnswerForNewRack(requestId, rackId, placed, name)
+                : new RackDesignWritten(requestId, rackId, false,
+                    "AutoCAD no insertó la cabecera nueva: se canceló la colocación o no se pudo preparar. El borrador sigue en la ventana; revisa la línea de órdenes de AutoCAD.");
+
+        /// <summary>
         /// Why a Dinámico of the window is not written now, or null (I-74 Lote 15, ADR-0064): the variables of the drawing are read again when
         /// the command runs, and they must still give the numbers of the draft. The window is not modal, so they may have changed since the
         /// rack was opened. A rack with no field governed by a variable is never refused here.
