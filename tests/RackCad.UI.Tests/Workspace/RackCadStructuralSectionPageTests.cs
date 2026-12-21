@@ -28,7 +28,7 @@ namespace RackCad.UI.Tests
     /// to the page with what was drawn, the units advisory and the report of the flow. The card of «Nuevo», RACKSECCION and the help open
     /// it; the classic window stays in RACKMENU.
     /// </summary>
-    public class RackCadStructuralSectionPageTests
+    public partial class RackCadStructuralSectionPageTests
     {
         private static readonly SessionId Session = new(7);
 

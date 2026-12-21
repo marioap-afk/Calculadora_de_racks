@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
 using RackCad.UI.StructuralSections;
 
 namespace RackCad.UI.VentanaRackCad
@@ -42,6 +44,29 @@ namespace RackCad.UI.VentanaRackCad
         private void OnViewModelChanged(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(StructuralSectionPageViewModel.State)) _viewModel.Contained(ShowControls);
+            if (e.PropertyName == nameof(StructuralSectionPageViewModel.StatusText) && _viewModel.HasStatus)
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => _viewModel.Contained(BringStatusIntoView)));
+        }
+
+        // I-87 (I-64 O-1): in a short palette the answer of AutoCAD is below «Insertar en el dibujo…», out of view. Once its lines are laid
+        // out the page scrolls just enough to show it: nothing moves when it is already in view, and the focus stays where it was. A page
+        // the window is not showing (the user went to another one while AutoCAD drew) is left as it is.
+        private void BringStatusIntoView()
+        {
+            if (!_viewModel.HasStatus || !IsShown(this)) return;
+            SectionPageScroll.UpdateLayout();
+            SectionStatusPanel.BringIntoView();
+        }
+
+        // Visibility up the tree, not IsVisible: the latter also needs a window, which the page has in AutoCAD and not in its tests.
+        private static bool IsShown(DependencyObject element)
+        {
+            for (var at = element; at != null; at = VisualTreeHelper.GetParent(at))
+            {
+                if (at is UIElement shown && shown.Visibility != Visibility.Visible) return false;
+            }
+
+            return true;
         }
 
         // The controls of the classic inspector over the state of the page, filled at once (the page is being shown).
