@@ -841,7 +841,7 @@ namespace RackCad.UI.Tests
             var file = Assert.Single(rig.Files.Written);
             Assert.Equal(@"C:\Proyectos\Planta ejemplo - Selectivo A - BOM (borrador).xlsx", file.Key);
             Assert.Equal(BomXlsxExporter.ToXlsx(expected), file.Value);
-            Assert.Equal("Junto al dibujo. Una hoja «Lista de materiales», como hoy (D-2 de I-68), del borrador del editor (no está escrito en el dibujo).", rig.Bom.ExportedDetail);
+            Assert.Equal("Junto al dibujo. Una hoja «Lista de materiales» (tabla RackCadBOMRack, con filtros), del borrador del editor (no está escrito en el dibujo).", rig.Bom.ExportedDetail);
 
             // Seeing the BOM of the draft changes nothing of the draft.
             Assert.True(editor.IsDirty);
@@ -867,12 +867,12 @@ namespace RackCad.UI.Tests
             Assert.True(rig.Bom.IsTotalTab);
             Assert.True(rig.Bom.HasTotal);
 
-            var cama = rig.Bom.TotalItems.Single(t => t.Category == "Cama" && t.Length == "144");
-            Assert.True(cama.JoinsDescriptions);
-            Assert.Equal("Dinámico 1, Push Back 1", cama.Racks);
-            Assert.Equal("Sale de: Dinámico 1: 6 × 3 copias = 18 · Push Back 1: 9", cama.From);
-            Assert.Equal("27", cama.Quantity); // the sum does not change: 6 × 3 + 9
-            Assert.StartsWith("Esta partida junta descripciones distintas: «Cama · BFR 2\"» y «Cama · BFR 2.5\"».", cama.JoinNote);
+            // I-83 (H81): camas of distinct BFR are two items, each with its own description and its own sum.
+            var camas = rig.Bom.TotalItems.Where(t => t.Category == "Cama" && t.Length == "144").ToList();
+            Assert.Equal(new[] { ("Cama · BFR 2\"", "18", "Dinámico 1"), ("Cama · BFR 2.5\"", "9", "Push Back 1") }, camas.Select(c => (c.Description, c.Quantity, c.Racks)));
+            Assert.Equal("Sale de: Dinámico 1: 6 × 3 copias = 18", camas[0].From);
+            Assert.All(camas, c => Assert.False(c.JoinsDescriptions));
+            Assert.All(camas, c => Assert.Equal(string.Empty, c.JoinNote));
             var flat = rig.Bom.TotalItems.Single(t => t.Description == "Cama 1"); // a flat rack is one component of its system per copy
             Assert.Equal(("Cama", "4", "Cama 1"), (flat.Category, flat.Quantity, flat.Racks));
             Assert.False(flat.JoinsDescriptions);

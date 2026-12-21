@@ -394,22 +394,26 @@ namespace RackCad.Tests
         [Fact]
         public void TheProvenanceOfTheTotalSaysTheRacksAndTheDescriptionsItJoinsWithoutChangingTheSum()
         {
-            // Camas of distinct BFR and system: same category, length and recipe (none): the total joins them under the first (I-68).
+            // Camas of distinct BFR and system: since I-83 (H81) they are two items; two loose racks with the same pieces still join their names.
             var dynamic = new ConsolidatedRackBom { Name = "Dinámico 1", Kind = "Dinámico", Copies = 2, Bom = Tree(Comp("Cama", 144, 6, "Cama · BFR 2\"")) };
             var push = new ConsolidatedRackBom { Name = "Push Back 1", Kind = "Push Back", Copies = 1, Bom = Tree(Comp("Cama", 144, 9, "Cama · BFR 2.5\""), Comp("Larguero", 96, 4, "L 96", Line("Perfil", "L", 1, 96))) };
             var cama = new ConsolidatedRackBom { Name = "Cama 1", Kind = "Cama", Copies = 4, Bom = new BillOfMaterials(new List<BomLine> { Line("Rodillo", "R", 22, 40) }) };
-            var total = ConsolidatedBomBuilder.Build(new[] { dynamic, push, cama });
+            var other = new ConsolidatedRackBom { Name = "Cama 2", Kind = "Cama", Copies = 1, Bom = new BillOfMaterials(new List<BomLine> { Line("Rodillo", "R", 22, 40) }) };
+            var total = ConsolidatedBomBuilder.Build(new[] { dynamic, push, cama, other });
 
             var provenance = ConsolidatedBomBuilder.Provenance(total);
 
             Assert.Equal(total.GrandTotal.Components.Count, provenance.Count);
-            Assert.Equal(new[] { "Cama", "Larguero", "Cama" }, total.GrandTotal.Components.Select(c => c.Category));
-            Assert.Equal(6 * 2 + 9, total.GrandTotal.Components[0].Quantity); // the sum does not change
-            Assert.True(provenance[0].JoinsDescriptions);
-            Assert.Equal(new[] { "Cama · BFR 2\"", "Cama · BFR 2.5\"" }, provenance[0].Descriptions);
-            Assert.Equal(new[] { ("Dinámico 1", 6, 2), ("Push Back 1", 9, 1) }, provenance[0].Sources.Select(s => (s.RackName, s.QuantityPerCopy, s.Copies)));
-            Assert.False(provenance[1].JoinsDescriptions);
-            Assert.Equal(("Cama 1", 1, 4), (provenance[2].Sources[0].RackName, provenance[2].Sources[0].QuantityPerCopy, provenance[2].Sources[0].Copies));
+            Assert.Equal(new[] { "Cama", "Cama", "Larguero", "Cama" }, total.GrandTotal.Components.Select(c => c.Category));
+            Assert.Equal((6 * 2, 9), (total.GrandTotal.Components[0].Quantity, total.GrandTotal.Components[1].Quantity));
+            Assert.False(provenance[0].JoinsDescriptions);
+            Assert.Equal(new[] { ("Dinámico 1", 6, 2) }, provenance[0].Sources.Select(s => (s.RackName, s.QuantityPerCopy, s.Copies)));
+            Assert.Equal(new[] { ("Push Back 1", 9, 1) }, provenance[1].Sources.Select(s => (s.RackName, s.QuantityPerCopy, s.Copies)));
+            Assert.False(provenance[2].JoinsDescriptions);
+            Assert.True(provenance[3].JoinsDescriptions);
+            Assert.Equal(new[] { "Cama 1", "Cama 2" }, provenance[3].Descriptions);
+            Assert.Equal(new[] { ("Cama 1", 1, 4), ("Cama 2", 1, 1) }, provenance[3].Sources.Select(s => (s.RackName, s.QuantityPerCopy, s.Copies)));
+            Assert.Equal(5, total.GrandTotal.Components[3].Quantity); // the sum does not change
             Assert.Empty(ConsolidatedBomBuilder.Provenance(null));
         }
 
