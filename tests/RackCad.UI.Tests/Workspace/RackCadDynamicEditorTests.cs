@@ -1304,6 +1304,43 @@ namespace RackCad.UI.Tests
             });
         }
 
+        // I-86: the help of «Insertar en el dibujo…» of a new Dinámico speaks of no views of the drawing; once AutoCAD placed it, and
+        // in a rack of the drawing, the button is «Insertar vista…» with the help it always had.
+        [Fact]
+        public void TheHelpOfInsertOfANewDynamicSpeaksOfNoViewsOfTheDrawingAndAfterTheInsertIsTheOneOfEditing()
+        {
+            const string editing = "Escribe el borrador en las vistas del dibujo y después inserta las vistas que elijas, enlazadas al rack.";
+            StaTestRunner.Run(() =>
+            {
+                var rig = new Rig(new ModalPortDouble());
+                rig.Window.StartNewDynamic();
+                var editor = rig.Window.NewDynamicEditor!;
+                var view = new DynamicEditorView(editor);
+                Lay(view);
+
+                Assert.Equal("Insertar en el dibujo…", view.InsertViewButton.Content);
+                Assert.Equal(DynamicEditorViewModel.NewRackInsertToolTip, view.InsertViewButton.ToolTip);
+                Assert.DoesNotContain("vistas del dibujo", (string)view.InsertViewButton.ToolTip);
+
+                var raised = new List<string?>();
+                editor.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+                editor.InsertWith(RackCad.Application.Systems.Shared.RackViewAddress.Whole(RackCad.Application.Systems.Shared.DimensionViewKind.Planta));
+                var write = Assert.Single(rig.Door.Writes);
+                rig.Door.Written(new RackDesignWritten(write.RequestId, write.RackId, true, "AutoCAD insertó el rack nuevo «Dinámico 1» con 1 vista.", "Dinámico 1"));
+                Lay(view);
+
+                Assert.False(editor.IsNewRack);
+                Assert.Contains(nameof(DynamicEditorViewModel.InsertViewToolTip), raised);
+                Assert.Equal("Insertar vista…", view.InsertViewButton.Content);
+                Assert.Equal(editing, view.InsertViewButton.ToolTip);
+
+                var ofTheDrawing = new DynamicEditorView(Editor());
+                Lay(ofTheDrawing);
+                Assert.Equal("Insertar vista…", ofTheDrawing.InsertViewButton.Content);
+                Assert.Equal(editing, ofTheDrawing.InsertViewButton.ToolTip);
+            });
+        }
+
         [Fact]
         public void ANarrowEditorPutsTheInspectorBelowTheMatrixAndAWideOneBesideIt()
         {
