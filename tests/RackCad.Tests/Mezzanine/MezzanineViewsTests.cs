@@ -451,12 +451,12 @@ namespace RackCad.Tests
             Assert.Equal(2 * levels + views, Sum(SelectiveBomBuilder.Beam));
             Assert.Equal(2 * levels, bom.Components.Where(one => one.Category.Contains("arrilla") || one.Description.Contains("arrilla")).Sum(one => one.Quantity));
 
-            // The floor: four cargadores per front with floor, in the aisles and inside the racks.
+            // The floor: four entrepaños per front with floor, in the aisles and inside the racks.
             var cells = Enumerable.Range(0, 3).Sum(floor => Enumerable.Range(0, 12).Sum(cell =>
                 Enumerable.Range(1, 5).Count(aisle => MezzanineRules.HasFloor(rack, aisle, cell, floor)) + Enumerable.Range(0, 6).Count(line => MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor))));
-            Assert.Equal(4 * cells, bom.Components.Where(one => one.ProfileId == MezzanineBom.JoistId).Sum(one => one.Quantity));
+            Assert.Equal(4 * cells, bom.Components.Where(one => one.ProfileId == MezzaninePanels.PanelId).Sum(one => one.Quantity));
             Assert.Equal(3, bom.Components.Count(one => one.Description.StartsWith("Cubierta del Piso", StringComparison.Ordinal)));
-            Assert.Equal(new[] { "Escalera de 40\" de ancho, sube 117.04\"", "Puerta de tarima de 60\" de ancho, Piso 2" }, bom.Components.Where(one => one.Category == MezzanineBom.Access).Select(one => one.Description).ToArray());
+            Assert.Equal(new[] { "Escalera de 40\" de ancho, sube 117.12\"", "Puerta de tarima de 60\" de ancho, Piso 2" }, bom.Components.Where(one => one.Category == MezzanineBom.Access).Select(one => one.Description).ToArray());
         }
 
         [Fact]

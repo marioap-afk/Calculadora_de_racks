@@ -43,6 +43,7 @@ namespace RackCad.Application.Systems.Mezzanine
         private readonly IReadOnlyList<double> depths;
         private readonly string gratingId;
         private readonly double beamStartX;
+        private IReadOnlyList<MezzaninePanelField> panels;
 
         public MezzanineAssembly(MezzanineRack rack, RackCatalog catalog)
         {
@@ -163,6 +164,12 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>The height of what a larguero at <paramref name="y"/> carries.</summary>
         public double SurfaceOver(double y) => y + Grid.BeamRise;
+
+        /// <summary>Where the cover of a floor starts: on its entrepaños, over its largueros.</summary>
+        public double DeckOf(int floor) => FloorY(floor) + Grid.DeckRise;
+
+        /// <summary>The entrepaños of every floor (<see cref="MezzaninePanels"/>), found once.</summary>
+        public IReadOnlyList<MezzaninePanelField> Panels => panels ??= MezzaninePanels.Of(this);
 
         /// <summary>
         /// The cabecera a line has at a post, with what ties its posts over the last floor. A line of posts gives a whole cabecera too, whose front post is the one it has.

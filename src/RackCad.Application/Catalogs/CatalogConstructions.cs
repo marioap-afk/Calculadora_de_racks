@@ -15,7 +15,10 @@ namespace RackCad.Application.Catalogs
         Spacers,
         StructuralPosts,
         StructuralTruss,
-        StructuralSpacers
+        StructuralSpacers,
+
+        /// <summary>I-78: the entrepaños of a mezzanine floor (formed only).</summary>
+        FloorPanels
     }
 
     /// <summary>A catalog row the provider did NOT load because of its "construccion", for the validator to report.</summary>
@@ -110,6 +113,7 @@ namespace RackCad.Application.Catalogs
                     case SeccionRole.Post: return SeccionDestination.Posts;
                     case SeccionRole.Truss: return SeccionDestination.Truss;
                     case SeccionRole.Beam: return SeccionDestination.Beams;
+                    case SeccionRole.FloorPanel: return SeccionDestination.FloorPanels;
                     default: return SeccionDestination.Spacers;
                 }
             }

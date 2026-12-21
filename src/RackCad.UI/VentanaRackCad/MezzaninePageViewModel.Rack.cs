@@ -192,7 +192,7 @@ namespace RackCad.UI.VentanaRackCad
             _rack = rack;
             _assembly = null;
             _errors = MezzanineRules.ErrorsOf(rack, Catalog);
-            _notices = MezzanineRules.NoticesOf(rack);
+            _notices = _errors.Count == 0 ? MezzanineRules.NoticesOf(rack, Catalog) : MezzanineRules.NoticesOf(rack);
             _viewFloor = Math.Min(_viewFloor, rack.FloorCount);
             _viewCell = Math.Min(_viewCell, rack.CellCount - 1);
             if (MezzanineViews.LineOf(rack, _viewLine) < 0) _viewLine = rack.Lines[0].Id;

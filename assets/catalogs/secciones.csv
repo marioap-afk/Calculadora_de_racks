@@ -17,3 +17,4 @@ POSTE,POSTE_CPS_3_X_5.21_TROQUEL_REDONDO,"Poste de canal CPS  de 3"" x 5.21 kg/m
 CELOSIA,CELOSIA_ANGULO_1.5_X_1.5_3_16,"Celosia de angulo de 1 1/2"" x 1 1/2"" x 3/16""","Celosia de angulo de 1 1/2"" x 1 1/2"" x 3/16""",Angulo,,,1.5,1.5,0.1875,in,,,,,,,,,,,,,,ESTRUCTURAL,0.75
 POSTE,POSTE_CPS_4_X_6.7_TROQUEL_REDONDO,"Poste de canal CPS  de 4"" x 6.7 kg/m","Poste de canal CPS  de 4"" x 6.7 kg/m",Canal,,,4,,,in,,6.7,,,,,,,,,,,,ESTRUCTURAL,
 CELOSIA,CELOSIA_ANGULO_2_X_2_1_8,"Celosia de angulo de 2"" x 2"" x 1/8""","Celosia de angulo de 2"" x 2"" x 1/8""",Angulo,,,2,2,0.125,in,,,,,,,,,,,,,,ESTRUCTURAL,0.75
+ENTREPANO,ENTREPANO_DE_LAMINA_CALIBRE_14,Entrepaño de lámina calibre 14,,Entrepaño,,,3,,0.0747,in,14,,,,,,,,,,,,,,

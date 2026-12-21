@@ -30,6 +30,7 @@ namespace RackCad.Application.Systems.Mezzanine
             {
                 SeparatorBase = separator?.LocalY ?? SelectiveRackDefaults.TroquelPaso,
                 TubeRise = catalog?.ConnectionLayout.FindConnectionLayout(MezzanineCatalog.TubeBeamId, SelectiveRackDefaults.BeamProfileStartPoint, SelectiveRackDefaults.View)?.LocalY ?? 0.0,
+                PanelThickness = MezzaninePanels.ThicknessOf(catalog),
             };
         }
 
@@ -38,6 +39,12 @@ namespace RackCad.Application.Systems.Mezzanine
 
         /// <summary>How far over its hole the upper edge of the tube is; of every other larguero, <see cref="BeamRise"/>.</summary>
         public double TubeRise { get; init; }
+
+        /// <summary>How thick the sheet of the entrepaños is: the cover of a floor rests on them, that much over the top of the largueros.</summary>
+        public double PanelThickness { get; init; }
+
+        /// <summary>How far over the hole of the larguero of a floor its cover starts: on the entrepaños that rest on the larguero.</summary>
+        public double DeckRise => BeamRise + PanelThickness;
 
         /// <summary>The troquel closest to a height.</summary>
         public double Nearest(double height) => Base + Math.Max(0.0, Math.Round((height - Base) / Pitch, MidpointRounding.AwayFromZero)) * Pitch;
@@ -143,16 +150,17 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>
         /// The larguero the rule gives a face of a front at a floor (contract §3.1): with an angle between two floors, inverted for the floor of the aisle
         /// alone, a step for the floor inside alone and none where there is no floor. A line of posts has one: with an angle between two floors, a
-        /// step with one.
+        /// step with one, turned (inverted) when that floor is the one before the line, so its step looks at it and holds its entrepaños.
         /// </summary>
         public static MezzanineBeam AutomaticBeam(MezzanineRack rack, int line, int cell, int floor, MezzanineFace face)
         {
             if (!Has(rack, line, cell)) return MezzanineBeam.None;
             if (rack.Lines[line].Kind == MezzanineLineKind.Posts)
             {
+                // Its larguero hangs at the side of the line before, with its step toward the next one: with floor before it alone, the step is turned.
                 var before = HasFloor(rack, line, cell, floor);
                 var after = HasFloor(rack, line + 1, cell, floor);
-                return before && after ? MezzanineBeam.WithAngle : before || after ? MezzanineBeam.Step : MezzanineBeam.None;
+                return before && after ? MezzanineBeam.WithAngle : after ? MezzanineBeam.Step : before ? MezzanineBeam.Inverted : MezzanineBeam.None;
             }
 
             var outside = HasFloor(rack, face == MezzanineFace.Up ? line : line + 1, cell, floor);
@@ -179,8 +187,8 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>The height of the larguero of a floor: the troquel closest to the one typed.</summary>
         public static double FloorY(MezzanineRack rack, MezzanineGrid grid, int floor) => grid.Nearest(rack.Floors[floor].Height);
 
-        /// <summary>The height of what is walked on at a floor: its cover, over what its larguero carries.</summary>
-        public static double WalkedY(MezzanineRack rack, MezzanineGrid grid, int floor) => FloorY(rack, grid, floor) + grid.BeamRise + DeckThickness;
+        /// <summary>The height of what is walked on at a floor: its cover, over the entrepaños its larguero carries.</summary>
+        public static double WalkedY(MezzanineRack rack, MezzanineGrid grid, int floor) => FloorY(rack, grid, floor) + grid.DeckRise + DeckThickness;
 
         /// <summary>The levels and the floors of a type, from the ground up, each at its troquel.</summary>
         public static IReadOnlyList<MezzanineStackRow> StackOf(MezzanineRack rack, MezzanineGrid grid, MezzanineFrontType type)
@@ -371,6 +379,14 @@ namespace RackCad.Application.Systems.Mezzanine
             return errors;
         }
 
+        /// <summary>What can be drawn but should be looked at, with what the entrepaños of its floors ask (<see cref="MezzaninePanels.NoticesOf"/>).</summary>
+        public static IReadOnlyList<string> NoticesOf(MezzanineRack rack, RackCatalog catalog)
+        {
+            var notices = NoticesOf(rack).ToList();
+            if (catalog != null && rack != null && StructureProblem(rack) == null) notices.AddRange(MezzaninePanels.NoticesOf(new MezzanineAssembly(rack, catalog)));
+            return notices;
+        }
+
         /// <summary>What can be drawn but should be looked at.</summary>
         public static IReadOnlyList<string> NoticesOf(MezzanineRack rack)
         {
@@ -535,7 +551,7 @@ namespace RackCad.Application.Systems.Mezzanine
             if (!Positive(rack.Railing.BeamPeralte) || rack.Railing.Beam == MezzanineBeam.None || rack.Railing.Levels == null || rack.Railing.Levels.Count != floors + 1 || rack.Railing.Levels.Any(level => level == null
                 || level.Separators < 0 || level.Separators > MezzanineRails.MaxRails || level.Beams < 1 || level.Beams > MezzanineRails.MaxRails || !Positive(level.Top) || !Positive(level.Clear)) || rack.Railing.Levels[0].Separators > 0)
                 return "Al barandal le falta una medida.";
-            if (!Joists(rack.InsideJoists)) return "Faltan los cargadores del piso.";
+            if (!Joists(rack.InsideJoists)) return "Faltan los entrepaños del piso.";
             if (rack.Grating == null || !NotNegative(rack.Grating.Front) || rack.Grating.PerLevel < 0 || rack.SeparatorsPerFrame < 0) return "Falta la parrilla o el número de separadores.";
             return null;
         }

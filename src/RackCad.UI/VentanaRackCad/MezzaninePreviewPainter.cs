@@ -46,7 +46,7 @@ namespace RackCad.UI.VentanaRackCad
         internal static IReadOnlyList<(Brush Brush, string Text)> Legend => new[]
         {
             (Beams[MezzanineBeam.Step], "Escalón"), (Beams[MezzanineBeam.Inverted], "Escalón invertido"), (Beams[MezzanineBeam.WithAngle], "Escalón con ángulo"), (Beams[MezzanineBeam.Tube], "Tubo"),
-            (Cover, "Piso"), (Joist, "Cargadores"), (AisleBeam, "Viga IPR"), (Yellow, "Barandal o acceso"), (Shelf, "Entrepaño"), (Net, "Red"),
+            (Cover, "Piso"), (Joist, "Entrepaños del piso"), (AisleBeam, "Viga IPR"), (Yellow, "Barandal o acceso"), (Shelf, "Entrepaño"), (Net, "Red"),
         };
 
         internal static MezzaninePainted Paint(Canvas canvas, MezzanineView view, RackCatalog catalog)
@@ -111,12 +111,22 @@ namespace RackCad.UI.VentanaRackCad
             static bool IsDiagonal(HeaderBlockInstance piece) => piece.Role == HeaderBlockRole.Diagonal && Of(piece, SelectiveRackDefaults.LengthParam) > 0;
             var pieces = view.Plan.Flatten().Instances;
             static bool IsPlanBeam(HeaderBlockInstance piece) => piece.Role == HeaderBlockRole.Beam && string.Equals(piece.View, "PLANTA", StringComparison.OrdinalIgnoreCase);
-            var rest = pieces.Where(piece => !IsDiagonal(piece) && !IsPlanBeam(piece)).ToList();
+            static bool IsPanel(HeaderBlockInstance piece) => piece.Role == HeaderBlockRole.FloorPanel;
+            var rest = pieces.Where(piece => !IsDiagonal(piece) && !IsPlanBeam(piece) && !IsPanel(piece)).ToList();
             var model = PushBackPreviewModel.Build(new HeaderRunPlan(Array.Empty<HeaderGroup>(), rest), catalog, null, 4);
             foreach (var diagonal in pieces.Where(IsDiagonal))
             {
                 var (from, length, angle) = (diagonal.ConnectionAnchor, Of(diagonal, SelectiveRackDefaults.LengthParam), diagonal.RotationRadians);
                 Line(In(Brace, 0.8), from.X, from.Y, from.X + length * Math.Cos(angle) * (diagonal.MirroredX ? -1 : 1), from.Y + length * Math.Sin(angle));
+            }
+
+            // An entrepaño: a line in a plan, its C under the top of the larguero in a cut, and its end in a front.
+            foreach (var panel in pieces.Where(IsPanel))
+            {
+                var (from, length) = (panel.Insertion, Of(panel, SelectiveRackDefaults.LengthParam));
+                if (string.Equals(panel.View, "PLANTA", StringComparison.OrdinalIgnoreCase)) Line(In(Joist, 1.0), from.X, from.Y, from.X + length * Math.Cos(panel.RotationRadians), from.Y + length * Math.Sin(panel.RotationRadians));
+                else if (length > 0) Box(In(Joist, 0.8), from.X, from.Y - 1.5, from.X + length, from.Y, false);
+                else Box(In(Joist, 0.8), from.X - 1.5, from.Y - 1.5, from.X + 1.5, from.Y, false);
             }
 
             static Brush BeamBrush(string id) => Beams.TryGetValue(MezzanineCatalog.BeamOf(id), out var brush) ? brush : Soft;

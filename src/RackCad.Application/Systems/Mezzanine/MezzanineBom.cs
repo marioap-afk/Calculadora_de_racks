@@ -36,7 +36,6 @@ namespace RackCad.Application.Systems.Mezzanine
         public const string Floor = "Piso";
         public const string Access = "Acceso";
 
-        public const string JoistId = "CARGADOR_LAMINA_CAL_14";
         public const string AisleBeamId = "VIGA_IPR_6X4";
 
         private const double SquareInchInMeters = 0.00064516;
@@ -188,24 +187,15 @@ namespace RackCad.Application.Systems.Mezzanine
         private static IEnumerable<BomComponent> FloorPieces(MezzanineAssembly assembly)
         {
             var rack = assembly.Rack;
+            var panel = assembly.Catalog.DescribeId(MezzaninePanels.PanelId);
             for (var floor = 0; floor < rack.FloorCount; floor++)
             {
-                for (var line = 0; line < rack.Lines.Count; line++)
-                    for (var cell = 0; cell < rack.CellCount; cell++)
-                    {
-                        if (!MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor)) continue;
-                        if (MezzanineRules.JoistsIn(rack.InsideJoists, PitchOf(assembly, cell)) is > 0 and var inside) yield return Joist(rack.Lines[line].Depth, inside);
-                    }
+                // The entrepaños as they are drawn (MezzaninePanels), by their LONGITUD: from one rest point to the other.
+                foreach (var same in assembly.Panels.Where(field => field.Floor == floor).GroupBy(field => Math.Round(field.Length, 2)))
+                    yield return Piece(Floor, MezzaninePanels.PanelId, panel, same.Key, same.Sum(field => field.Along.Count));
 
                 for (var aisle = 1; aisle < rack.Lines.Count; aisle++)
                 {
-                    var one = rack.Aisles[aisle];
-                    for (var cell = 0; cell < rack.CellCount; cell++)
-                    {
-                        if (!MezzanineRules.HasFloor(rack, aisle, cell, floor)) continue; // the one over the separators rests on the racks at its sides
-                        if (one.Support == MezzanineAisleSupport.Joists && MezzanineRules.JoistsIn(one.Joists, PitchOf(assembly, cell)) is > 0 and var joists) yield return Joist(one.Width, joists);
-                    }
-
                     var (at, y) = (aisle, assembly.FloorY(floor));
                     foreach (var beams in MezzanineRules.AisleBeamPosts(rack, aisle, floor).GroupBy(post => Math.Round(assembly.LineYs[at] - assembly.FaceAt(at, post, y), 2)))
                         yield return Piece(Floor, AisleBeamId, "Viga IPR 6×4 de poste a poste", beams.Key, beams.Count());
@@ -230,9 +220,6 @@ namespace RackCad.Application.Systems.Mezzanine
             if (net > 0) yield return Piece(Access, "RED_NYLON", "Red de nylon en el perímetro (m²)", 0.0, net);
         }
 
-        private static double PitchOf(MezzanineAssembly assembly, int cell) => assembly.PostXs[cell + 1] - assembly.PostXs[cell];
-
-        private static BomComponent Joist(double length, int quantity) => Piece(Floor, JoistId, "Cargador de lámina cal. 14", length, quantity);
 
         private static BomComponent Piece(string category, string id, string description, double length, int quantity)
         {

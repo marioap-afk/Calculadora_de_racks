@@ -643,37 +643,37 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void TheCargadoresGoByFrontOrByDistance()
+        public void TheEntrepañosGoByFrontOrByDistance()
         {
             var page = new Rig().Page;
             page.Tab = MezzanineTab.Floors;
             string Left(string name) => ((MezzanineText)page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).Single(row => row.Cells[0] is MezzanineText text && text.Text == name).Cells[^1]).Text;
             Assert.Equal(("4 por frente, a 24 in", "4 por frente, a 24 in", "4 por frente, a 24 in"), (Left("Pasillo entre A y B"), Left("Todos los pasillos"), Left("Dentro de los racks")));
-            Assert.Equal((true, false), (Box(page, "Cargadores por frente, Pasillo entre A y B").IsEnabled, Box(page, "Distancia entre cargadores, Pasillo entre A y B").IsEnabled));
+            Assert.Equal((true, false), (Box(page, "Entrepaños por frente, Pasillo entre A y B").IsEnabled, Box(page, "Distancia entre entrepaños, Pasillo entre A y B").IsEnabled));
 
-            Choose(List(page, "Cargadores, Pasillo entre A y B"), "Por distancia");
-            Assert.Equal((false, true, "18"), (Box(page, "Cargadores por frente, Pasillo entre A y B").IsEnabled, Box(page, "Distancia entre cargadores, Pasillo entre A y B").IsEnabled, Box(page, "Distancia entre cargadores, Pasillo entre A y B").Text));
+            Choose(List(page, "Entrepaños, Pasillo entre A y B"), "Por distancia");
+            Assert.Equal((false, true, "18"), (Box(page, "Entrepaños por frente, Pasillo entre A y B").IsEnabled, Box(page, "Distancia entre entrepaños, Pasillo entre A y B").IsEnabled, Box(page, "Distancia entre entrepaños, Pasillo entre A y B").Text));
             Assert.Equal(("6 por frente, a 16 in", "4 por frente, a 24 in", "4 a 6 por frente, a 16 a 24 in"), (Left("Pasillo entre A y B"), Left("Pasillo entre B y C"), Left("Todos los pasillos")));
-            Assert.Equal((null, "varía"), (List(page, "Cargadores, todos los pasillos").Selected, List(page, "Cargadores, todos los pasillos").Hint));
-            Box(page, "Distancia entre cargadores, Pasillo entre A y B").Text = "3";
-            Assert.Equal("Escribe una medida en pulgadas desde 4.", Box(page, "Distancia entre cargadores, Pasillo entre A y B").Problem);
-            Box(page, "Distancia entre cargadores, Pasillo entre A y B").Text = "";
+            Assert.Equal((null, "varía"), (List(page, "Entrepaños, todos los pasillos").Selected, List(page, "Entrepaños, todos los pasillos").Hint));
+            Box(page, "Distancia entre entrepaños, Pasillo entre A y B").Text = "3";
+            Assert.Equal("Escribe una medida en pulgadas desde 4.", Box(page, "Distancia entre entrepaños, Pasillo entre A y B").Problem);
+            Box(page, "Distancia entre entrepaños, Pasillo entre A y B").Text = "";
 
             // All the aisles at once, and the racks apart.
-            Choose(List(page, "Cargadores, todos los pasillos"), "Por distancia");
-            Box(page, "Distancia entre cargadores, todos los pasillos").Text = "12";
+            Choose(List(page, "Entrepaños, todos los pasillos"), "Por distancia");
+            Box(page, "Distancia entre entrepaños, todos los pasillos").Text = "12";
             Assert.Equal(("8 por frente, a 12 in", "4 por frente, a 24 in"), (Left("Pasillo entre D y E"), Left("Dentro de los racks")));
-            Choose(List(page, "Cargadores, dentro de los racks"), "Por distancia");
+            Choose(List(page, "Entrepaños, dentro de los racks"), "Por distancia");
             Assert.Equal(("6 por frente, a 16 in", new MezzanineJoists(true, 4, 18)), (Left("Dentro de los racks"), page.Rack.InsideJoists));
             page.Undo();
             Assert.Equal("4 por frente, a 24 in", Left("Dentro de los racks"));
 
-            // An IPR beam carries no cargadores.
+            // An IPR beam carries no entrepaños.
             Choose(List(page, "Apoyo del piso, Pasillo entre A y B"), "Viga IPR en cada poste");
-            Assert.Equal((string.Empty, false), (Left("Pasillo entre A y B"), List(page, "Cargadores, Pasillo entre A y B").IsEnabled));
-            Assert.True(List(page, "Cargadores, todos los pasillos").IsEnabled);
+            Assert.Equal((string.Empty, false), (Left("Pasillo entre A y B"), List(page, "Entrepaños, Pasillo entre A y B").IsEnabled));
+            Assert.True(List(page, "Entrepaños, todos los pasillos").IsEnabled);
             page.Change(rack => rack with { Aisles = rack.Aisles.Select(aisle => aisle with { Support = MezzanineAisleSupport.Beam }).ToArray() });
-            Assert.Equal((string.Empty, false, true), (Left("Todos los pasillos"), List(page, "Cargadores, todos los pasillos").IsEnabled, List(page, "Cargadores, dentro de los racks").IsEnabled));
+            Assert.Equal((string.Empty, false, true), (Left("Todos los pasillos"), List(page, "Entrepaños, todos los pasillos").IsEnabled, List(page, "Entrepaños, dentro de los racks").IsEnabled));
         }
 
         [Fact]

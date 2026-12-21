@@ -255,8 +255,7 @@ namespace RackCad.Tests
             var strip = 12 * 96 * (32.68 + 12) / 1550.0031;
             Assert.InRange(Deck(two, 3) - Deck(one, 3), strip - 1, strip + 1);
             Assert.InRange(Deck(two, 1) - Deck(one, 1), strip / 6 - 1, strip / 6 + 1);
-            double[] Joists(MezzanineRack rack) => MezzanineBom.Build(rack, MezzanineTestKit.Catalog).Components.Where(it => it.ProfileId == MezzanineBom.JoistId).Select(it => it.Length).Distinct().OrderBy(length => length).ToArray();
-            Assert.Equal(Joists(one), Joists(two));
+            Assert.DoesNotContain(new MezzanineAssembly(two, MezzanineTestKit.Catalog).Panels, field => field.InAisle && field.Index == 2);
 
             // Drawn in the plan and in the cut, between the two faces that look at each other.
             var assembly = new MezzanineAssembly(two, MezzanineTestKit.Catalog);
@@ -268,7 +267,7 @@ namespace RackCad.Tests
             int Plans(int floor) => Shapes(MezzanineViewKind.Plan, floor, MezzanineShapeKind.Floor).Count(IsStrip);
             Assert.Equal((assembly.PostXs[0], assembly.PostXs[12]), Shapes(MezzanineViewKind.Plan, 3, MezzanineShapeKind.Floor).Where(IsStrip).Select(shape => (shape.X1, shape.X2)).Single());
             int Cut(int cell, MezzanineShapeKind kind) => Shapes(MezzanineViewKind.Section, cell, kind).Count(shape => Math.Abs(shape.X1 - top) < 1e-6 && Math.Abs(shape.X2 - bottom) < 1e-6);
-            Assert.Equal((1, 3, 0), (Cut(1, MezzanineShapeKind.Floor), Cut(5, MezzanineShapeKind.Floor), Cut(5, MezzanineShapeKind.Joist)));
+            Assert.Equal((1, 3), (Cut(1, MezzanineShapeKind.Floor), Cut(5, MezzanineShapeKind.Floor)));
         }
 
         // One rack more is what it adds, with its separators; nobody falls between two fondos.

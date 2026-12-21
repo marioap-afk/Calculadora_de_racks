@@ -52,7 +52,7 @@ namespace RackCad.Application.Systems.Mezzanine
         /// <summary>The floor of the structure next to the mezzanine, where an edge gives to one.</summary>
         NextFloor = 1,
 
-        /// <summary>A cargador of sheet steel.</summary>
+        /// <summary>A cargador of sheet steel: none is drawn since the entrepaños hold the floors, which are blocks of the library. Kept so its layer keeps its number.</summary>
         Joist = 2,
 
         /// <summary>An IPR beam from post to post.</summary>
@@ -103,7 +103,6 @@ namespace RackCad.Application.Systems.Mezzanine
 
         private const string PlanView = "PLANTA";
         private const string GroupPrefix = "MEZ";
-        private const double JoistHeight = 1.5;
         private const double AisleBeamHeight = 6;
         private const double AisleBeamWidth = 4;
         private const double NextFloorWidth = 24;
@@ -461,7 +460,6 @@ namespace RackCad.Application.Systems.Mezzanine
                 foreach (var (first, last) in MezzanineRules.RunsOf(cells.Where(cell => MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor))))
                 {
                     sheet.Area(MezzanineShapeKind.Floor, assembly.PostXs[first], bottom, assembly.PostXs[last + 1], top);
-                    for (var cell = first; cell <= last; cell++) Joists(sheet, assembly, cell, rack.InsideJoists, top, bottom);
                 }
 
                 foreach (var (first, last) in MezzanineRules.RunsOf(cells.Where(cell => MezzanineRules.HasFloorAcross(rack, line, cell, floor))))
@@ -476,8 +474,6 @@ namespace RackCad.Application.Systems.Mezzanine
                 foreach (var (first, last) in MezzanineRules.RunsOf(cells.Where(cell => MezzanineRules.HasFloor(rack, aisle, cell, floor))))
                 {
                     sheet.Area(edge ? MezzanineShapeKind.NextFloor : MezzanineShapeKind.Floor, assembly.PostXs[first], bottom, assembly.PostXs[last + 1], top);
-                    if (edge || rack.Aisles[aisle].Support != MezzanineAisleSupport.Joists) continue;
-                    for (var cell = first; cell <= last; cell++) Joists(sheet, assembly, cell, rack.Aisles[aisle].Joists, top, bottom);
                 }
 
                 foreach (var (first, last) in MezzanineRules.RunsOf(cells.Where(cell => MezzanineRules.HasFloorOver(rack, aisle, cell, floor))))
@@ -488,17 +484,26 @@ namespace RackCad.Application.Systems.Mezzanine
                     sheet.Area(MezzanineShapeKind.AisleBeam, assembly.PostXs[post] - AisleBeamWidth / 2, bottom, assembly.PostXs[post] + AisleBeamWidth / 2, -assembly.FaceAt(aisle, post, assembly.FloorY(floor)));
                 }
             }
+
+            // The entrepaños, under the cover, from one larguero to the other across the line or the aisle.
+            foreach (var field in assembly.Panels.Where(field => field.Floor == floor))
+                AddPanels(sheet, assembly, PlanView, field.PlanLength, -Math.PI / 2, field.Along.Select(x => (x, -field.PlanStart)));
         }
 
-        private static void Joists(Sheet sheet, MezzanineAssembly assembly, int cell, MezzanineJoists joists, double top, double bottom)
+        // Entrepaños that are equal, each with its origin on a place: one block placed in all of them.
+        private static void AddPanels(Sheet sheet, MezzanineAssembly assembly, string view, double length, double rotation, IEnumerable<(double X, double Y)> places)
         {
-            var pitch = assembly.PostXs[cell + 1] - assembly.PostXs[cell];
-            var count = MezzanineRules.JoistsIn(joists, pitch);
-            for (var joist = 0; joist < count; joist++)
+            var block = assembly.Catalog.Blocks.FindBlock(MezzaninePanels.PanelId, view)?.BlockName;
+            if (string.IsNullOrWhiteSpace(block)) return;
+            var origin = CatalogLookup.Local(assembly.Catalog, MezzaninePanels.PanelId, MezzaninePanels.OriginPoint, view);
+            var (cos, sin) = (Math.Cos(rotation), Math.Sin(rotation));
+            var at = new Point2D(-(origin.X * cos - origin.Y * sin), -(origin.X * sin + origin.Y * cos));
+            var piece = new HeaderBlockInstance
             {
-                var x = assembly.PostXs[cell] + pitch * (joist + 0.5) / count;
-                sheet.Line(MezzanineShapeKind.Joist, x, top, x, bottom);
-            }
+                Role = HeaderBlockRole.FloorPanel, PieceId = MezzaninePanels.PanelId, BlockName = block, View = view, Insertion = at, ConnectionAnchor = new Point2D(0, 0), RotationRadians = rotation,
+            };
+            if (length > 0) piece.DynamicParameters[SelectiveRackDefaults.LengthParam] = Math.Round(length, 4);
+            sheet.Group(new[] { piece }, places.ToList());
         }
 
         // The rails over a floor or over the ground: the separators across the ends of the aisles and a line at the face of each front that has largueros along it.
@@ -710,6 +715,8 @@ namespace RackCad.Application.Systems.Mezzanine
             var line = LineOf(rack, key.Number);
             var cell = FullestCell(rack, line);
             AddCut(sheet, assembly, line, cell, 0);
+            foreach (var field in assembly.Panels.Where(field => !field.InAisle && field.Index == line && field.Cell == cell))
+                AddPanels(sheet, assembly, view, field.Length, 0, new[] { (field.Start - assembly.LineYs[line], field.Top) });
             var depth = assembly.DepthOf(line);
             sheet.Measure(view, 0, 0, depth, 0, -24);
             var top = AddFloorHeights(sheet, assembly, view, 0);
@@ -751,15 +758,19 @@ namespace RackCad.Application.Systems.Mezzanine
         private static void AddCutFloor(Sheet sheet, MezzanineAssembly assembly, int cell, int floor)
         {
             var rack = assembly.Rack;
-            var top = assembly.SurfaceOver(assembly.FloorY(floor));
+            var top = assembly.DeckOf(floor);
+            var beams = assembly.SurfaceOver(assembly.FloorY(floor));
             void Deck(MezzanineShapeKind kind, double x1, double x2) => sheet.Area(kind, x1, top, x2, top + MezzanineAssembly.DeckThickness);
             for (var line = 0; line < rack.Lines.Count; line++)
             {
                 if (MezzanineRules.HasFloorAcross(rack, line, cell, floor)) Deck(MezzanineShapeKind.Floor, assembly.LineYs[line], BackOf(assembly, line));
                 if (!MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor)) continue;
                 Deck(MezzanineShapeKind.Floor, assembly.LineYs[line], BackOf(assembly, line));
-                if (HasJoists(rack.InsideJoists)) sheet.Area(MezzanineShapeKind.Joist, assembly.LineYs[line] + MezzanineRules.PostDepth, top - JoistHeight, BackOf(assembly, line) - MezzanineRules.PostDepth, top);
             }
+
+            // The entrepaños of the cell are one behind the other: one of each line and each aisle is seen.
+            foreach (var field in assembly.Panels.Where(field => field.Floor == floor && field.Cell == cell))
+                AddPanels(sheet, assembly, SelectiveLateralBuilder.LateralView, field.Length, 0, new[] { (field.Start, field.Top) });
 
             for (var aisle = 0; aisle <= rack.Lines.Count; aisle++)
             {
@@ -771,13 +782,10 @@ namespace RackCad.Application.Systems.Mezzanine
                 {
                     var (x1, x2) = (BackOf(assembly, aisle - 1), assembly.LineYs[aisle]);
                     Deck(MezzanineShapeKind.Floor, x1, x2);
-                    if (rack.Aisles[aisle].Support == MezzanineAisleSupport.Beam) sheet.Area(MezzanineShapeKind.AisleBeam, assembly.FaceAt(aisle, cell, assembly.FloorY(floor)), top - AisleBeamHeight, x2, top);
-                    else if (HasJoists(rack.Aisles[aisle].Joists)) sheet.Area(MezzanineShapeKind.Joist, x1, top - JoistHeight, x2, top);
+                    if (rack.Aisles[aisle].Support == MezzanineAisleSupport.Beam) sheet.Area(MezzanineShapeKind.AisleBeam, assembly.FaceAt(aisle, cell, assembly.FloorY(floor)), beams - AisleBeamHeight, x2, beams);
                 }
             }
         }
-
-        private static bool HasJoists(MezzanineJoists joists) => joists.ByDistance || joists.PerCell > 0;
 
         // A cut has the separators between two lines it goes through: the ones to a line that starts at the side of the cell are in the cut of the next one.
         private static bool IsBetweenCuts(MezzanineRack rack, int aisle, int cell) => MezzanineRules.Has(rack, aisle - 1, cell) && MezzanineRules.Has(rack, aisle, cell);
@@ -835,6 +843,10 @@ namespace RackCad.Application.Systems.Mezzanine
             var (from, to) = SpanOf(rack, line);
             var (left, right) = (assembly.PostXs[from] - rack.PostPeralte / 2, assembly.PostXs[to + 1] + rack.PostPeralte / 2);
             sheet.Railing = Enumerable.Range(from, to - from + 2).Any(post => MezzanineRules.HasRailing(rack, line, post, back ? MezzanineFace.Down : MezzanineFace.Up));
+            // The entrepaños that rest on the larguero of the face that is seen, from either of its sides: seen from their end.
+            var face = new MezzaninePanelSupport(line, back ? MezzanineFace.Down : MezzanineFace.Up);
+            foreach (var floor in assembly.Panels.Where(field => field.RestsOn(face)).GroupBy(field => field.Floor))
+                AddPanels(sheet, assembly, view, 0, 0, floor.SelectMany(field => field.Along.Select(x => (x, MezzaninePanels.FrontTop(assembly, face, field.Cell, field.Floor)))));
             for (var cell = from; cell <= to; cell++)
             {
                 sheet.Text(SelectiveAnnotations.Num(cell + 1), view, (assembly.PostXs[cell] + assembly.PostXs[cell + 1]) / 2, -12, TextHeight);

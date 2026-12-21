@@ -79,7 +79,7 @@ namespace RackCad.Tests
             {
                 Assert.Equal(new MezzanineRailLevel(3, MezzanineRailBeams.Railing, 3, 48, 48), MezzanineRails.LevelAt(rack, floor));
                 var walked = MezzanineRules.WalkedY(rack, grid, floor);
-                Assert.Equal(MezzanineRules.FloorY(rack, grid, floor) + 4.9375 + 1.5, walked, 6); // over the larguero, its cover
+                Assert.Equal(MezzanineRules.FloorY(rack, grid, floor) + 4.9375 + 0.0747 + 1.5, walked, 6); // over the larguero, its entrepaños and its cover
                 foreach (var (ys, first, under, over) in new[] { (MezzanineRails.SeparatorYs(rack, grid, floor), grid.SeparatorBase, below, above), (MezzanineRails.BeamYs(rack, grid, floor), grid.Base, 1.0625, 4.9375) })
                 {
                     Assert.Equal(3, ys.Count);
@@ -91,8 +91,8 @@ namespace RackCad.Tests
             }
 
             var edges = MezzanineRails.EdgesOf(rack, grid, 0);
-            Assert.Equal(separator == MezzanineSeparator.Formed ? new[] { 4.2, 26.2, 48.2 } : new[] { 6.1, 28.1, 48.1 }, edges.Separators.Select(edge => Math.Round(edge, 1)).ToArray());
-            Assert.Equal(new[] { 6.5, 28.5, 48.5 }, edges.Beams.Select(edge => Math.Round(edge, 1)).ToArray());
+            Assert.Equal(separator == MezzanineSeparator.Formed ? new[] { 4.1, 26.1, 48.1 } : new[] { 6.0, 28.0, 48.0 }, edges.Separators.Select(edge => Math.Round(edge, 1)).ToArray());
+            Assert.Equal(new[] { 6.4, 28.4, 48.4 }, edges.Beams.Select(edge => Math.Round(edge, 1)).ToArray());
         }
 
         [Fact]
@@ -101,14 +101,14 @@ namespace RackCad.Tests
             var grid = MezzanineTestKit.Grid(Example());
             double[] Edges(int rails, double top) => MezzanineRails.EdgesOf(Leveled(Example(), one => one with { Separators = rails, Top = top }), grid, 1).Separators.Select(edge => Math.Round(edge, 1)).ToArray();
             Assert.Empty(Edges(0, 48));
-            Assert.Equal(new[] { 48.2 }, Edges(1, 48)); // one alone is the one that holds
-            Assert.Equal(new[] { 4.2, 48.2 }, Edges(2, 48));
-            Assert.Equal(new[] { 4.2, 18.2, 32.2, 46.2, 60.2 }, Edges(5, 60));
-            Assert.Equal(new[] { 4.2, 48.2, 90.2 }, Edges(3, 90));
+            Assert.Equal(new[] { 48.1 }, Edges(1, 48)); // one alone is the one that holds
+            Assert.Equal(new[] { 4.1, 48.1 }, Edges(2, 48));
+            Assert.Equal(new[] { 4.1, 18.1, 32.1, 46.1, 60.1 }, Edges(5, 60));
+            Assert.Equal(new[] { 4.1, 48.1, 90.1 }, Edges(3, 90));
 
             // The tube is lower over its hole than the others: it goes one troquel higher to be at the same height.
             var tube = MezzanineRails.EdgesOf(Railed(Example(), one => one with { Beam = MezzanineBeam.Tube }), grid, 2).Beams.Select(edge => Math.Round(edge, 1)).ToArray();
-            Assert.Equal(new[] { 4.8, 26.8, 48.8 }, tube);
+            Assert.Equal(new[] { 4.7, 26.7, 48.7 }, tube);
         }
 
         // Each floor has its own: so many separators, so many largueros or none, and its height.
@@ -119,7 +119,7 @@ namespace RackCad.Tests
             rack = MezzanineEditing.WithRailLevel(rack, 0, one => one with { Separators = 0, BeamsBy = MezzanineRailBeams.None });
             var grid = MezzanineTestKit.Grid(rack);
             string Edges(int floor) => string.Join(" ", MezzanineRails.EdgesOf(rack, grid, floor).Separators.Select(edge => Math.Round(edge, 1))) + "/" + string.Join(" ", MezzanineRails.EdgesOf(rack, grid, floor).Beams.Select(edge => Math.Round(edge, 1)));
-            Assert.Equal(new[] { "/", "4.2 18.2 32.2 46.2 60.2/6.5 60.5", "4.2 26.2 48.2/6.5 28.5 48.5" }, Enumerable.Range(0, 3).Select(Edges).ToArray());
+            Assert.Equal(new[] { "/", "4.1 18.1 32.1 46.1 60.1/6.4 60.4", "4.1 26.1 48.1/6.4 28.4 48.4" }, Enumerable.Range(0, 3).Select(Edges).ToArray());
             Assert.Empty(Errors(rack));
 
             // A floor with none has no ends closed nor faces with largueros, and the others go on.

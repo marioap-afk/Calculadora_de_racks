@@ -18,7 +18,7 @@ namespace RackCad.UI.VentanaRackCad
             { (MezzanineAisleUse.Aisle, "Pasillo"), (MezzanineAisleUse.Separator, "Separador (racks espalda con espalda)") };
 
         private static readonly (MezzanineAisleSupport Value, string Label)[] AisleSupports =
-            { (MezzanineAisleSupport.Joists, "Cargadores de lámina"), (MezzanineAisleSupport.Beam, "Viga IPR en cada poste") };
+            { (MezzanineAisleSupport.Joists, "Entrepaños"), (MezzanineAisleSupport.Beam, "Viga IPR en cada poste") };
 
         private string _typeId;
         private int? _endsFloor; // the floor whose ends of aisles «Extremos y accesos» shows; null for all of them
@@ -359,16 +359,16 @@ namespace RackCad.UI.VentanaRackCad
                 return new MezzanineTableRow(cells.ToArray());
             }
 
-            // How the cargadores of some places go and how many that is: so many per front, or as many as a distance asks for.
+            // How the entrepaños of some places go and how many that is: so many per front, or as many as a distance asks for.
             IEnumerable<MezzanineCell> Joists(string name, Func<IReadOnlyList<MezzanineJoists>> get, Action<Func<MezzanineJoists, MezzanineJoists>> change, Func<bool> enabled)
             {
                 double? Same(Func<MezzanineJoists, double> of) => get().Select(of).Distinct().Take(2).ToList() is { Count: 1 } one ? one[0] : null;
                 bool Goes(bool byDistance) => enabled() && get().Any(one => one.ByDistance == byDistance);
                 return new MezzanineCell[]
                 {
-                    MezzanineList.Of("Cargadores, " + name, new[] { (false, "Por frente"), (true, "Por distancia") }, () => get().Select(one => one.ByDistance), byDistance => change(one => one with { ByDistance = byDistance }), enabled),
-                    MezzanineBox.Number("Cargadores por frente, " + name, () => Same(one => one.PerCell), count => change(one => one with { PerCell = (int)count }), 1, 20, isWhole: true, enabled: () => Goes(false)),
-                    MezzanineBox.Number("Distancia entre cargadores, " + name, () => Same(one => one.Distance), distance => change(one => one with { Distance = distance }), least: MezzanineRules.MinJoistDistance, enabled: () => Goes(true)),
+                    MezzanineList.Of("Entrepaños, " + name, new[] { (false, "Por frente"), (true, "Por distancia") }, () => get().Select(one => one.ByDistance), byDistance => change(one => one with { ByDistance = byDistance }), enabled),
+                    MezzanineBox.Number("Entrepaños por frente, " + name, () => Same(one => one.PerCell), count => change(one => one with { PerCell = (int)count }), 1, 20, isWhole: true, enabled: () => Goes(false)),
+                    MezzanineBox.Number("Distancia entre entrepaños, " + name, () => Same(one => one.Distance), distance => change(one => one with { Distance = distance }), least: MezzanineRules.MinJoistDistance, enabled: () => Goes(true)),
                     new MezzanineText(() => enabled() ? JoistsText(get()) : string.Empty, isSoft: true),
                 };
             }
@@ -397,7 +397,7 @@ namespace RackCad.UI.VentanaRackCad
             if (_rack.Lines.Count > 1)
                 joistRows.Insert(0, new MezzanineTableRow(Joists("todos los pasillos", () => (OnJoists().Count > 0 ? OnJoists() : Between()).Select(at => _rack.Aisles[at].Joists).ToList(), change => Change(rack => MezzanineEditing.WithJoists(rack, change)), () => OnJoists().Count > 0)
                     .Prepend(new MezzanineText("Todos los pasillos", isStrong: true)).ToArray()) { StandsOut = true });
-            var joistColumns = new[] { ("Cargadores", 108.0), ("Cuántos por frente", 78), ("A no más de (in)", 78), ("Quedan", 168) };
+            var joistColumns = new[] { ("Entrepaños", 108.0), ("Cuántos por frente", 78), ("A no más de (in)", 78), ("Quedan", 168) };
 
             return new MezzanineBlock[]
             {
@@ -424,15 +424,16 @@ namespace RackCad.UI.VentanaRackCad
                     .Concat(new[] { ("Apoyo del piso", 156.0) }).Concat(joistColumns).ToList(), Enumerable.Range(0, _rack.Aisles.Count).Select(Aisle)),
                 new MezzanineFields(MezzanineBox.Number("Separadores por cabecera", () => _rack.SeparatorsPerFrame, count => Change(rack => rack with { SeparatorsPerFrame = (int)count }), 0, 20, isWhole: true,
                     enabled: () => Enumerable.Range(0, _rack.Aisles.Count).Any(at => !MezzanineRules.IsEdge(_rack, at) && _rack.Aisles[at].Use == MezzanineAisleUse.Separator)).With("Separadores por cabecera", 150)),
-                new MezzanineTitle("Cargadores del piso"),
+                new MezzanineTitle("Entrepaños del piso"),
                 new MezzanineNote("Por frente: los que escribas en cada uno. Por distancia: los que hagan falta para que de uno al siguiente no haya más de esa medida, repartidos parejos. Cada pasillo puede llevar los suyos en la tabla de arriba."),
+                new MezzanineNote("Cada entrepaño cuelga de los dos largueros que se miran: su gancho va arriba del larguero y su largo va de un apoyo al otro. Donde un larguero lleva entrepaños de los dos lados, los de un lado se recorren a la izquierda y los del otro a la derecha, para que sus ganchos no se encimen. La cubierta va sobre los entrepaños."),
                 new MezzanineTable(new[] { ("", 160.0) }.Concat(joistColumns).ToList(), joistRows),
                 new MezzanineTitle("Cómo se elige el larguero de cada cara"),
                 new MezzanineTable(new[] { ("Piso en el pasillo", 130.0), ("Piso dentro del rack", 140), ("Larguero", 180) }, new[]
                 {
                     (true, true, MezzanineBeam.WithAngle), (true, false, MezzanineBeam.Inverted), (false, true, MezzanineBeam.Step), (false, false, MezzanineBeam.None),
                 }.Select(rule => new MezzanineTableRow(new MezzanineText(rule.Item1 ? "Sí" : "No"), new MezzanineText(rule.Item2 ? "Sí" : "No"), new MezzanineText(MezzanineCatalog.LabelOf(rule.Item3), isStrong: true)))),
-                new MezzanineNote("El rack lleva piso dentro cuando arriba de ese piso no tiene niveles de carga. En una línea de postes: piso en los dos lados, con ángulo; en un solo lado, escalón; en ninguno, sin larguero."),
+                new MezzanineNote("El rack lleva piso dentro cuando arriba de ese piso no tiene niveles de carga. En una línea de postes: piso en los dos lados, con ángulo; en un solo lado, escalón hacia ese piso (invertido si queda arriba de la línea en la planta); en ninguno, sin larguero."),
             };
         }
 

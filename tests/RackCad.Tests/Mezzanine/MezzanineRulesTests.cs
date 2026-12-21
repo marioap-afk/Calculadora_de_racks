@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Drawing;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Mezzanine;
@@ -65,20 +66,25 @@ namespace RackCad.Tests
             var rack = MezzanineEditing.WithCellLength(Example(), new[] { 3 }, 60);
             rack = MezzanineEditing.WithAisle(rack, 1, aisle => aisle with { Joists = new MezzanineJoists(true, 4, 18) });
             var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
-            int Count(MezzanineRack one, double length) => MezzanineBom.Build(one, MezzanineTestKit.Catalog).Components.Where(it => it.ProfileId == MezzanineBom.JoistId && Math.Abs(it.Length - length) < 1e-6).Sum(it => it.Quantity);
+            int Count(MezzanineRack one, bool inAisle) => new MezzanineAssembly(one, MezzanineTestKit.Catalog).Panels.Where(field => field.InAisle == inAisle).Sum(field => field.Along.Count);
             var wide = Math.Ceiling((assembly.PostXs[4] - assembly.PostXs[3]) / 18 - 1e-9);
             var others = Enumerable.Range(0, 3).Sum(floor => Enumerable.Range(2, 4).Sum(aisle => Enumerable.Range(0, 12).Count(cell => MezzanineRules.HasFloor(rack, aisle, cell, floor))));
-            Assert.Equal(3 * (11 * Math.Ceiling((assembly.PostXs[1] - assembly.PostXs[0]) / 18) + wide) + 4 * others, Count(rack, 38.4));
+            Assert.Equal(3 * (11 * Math.Ceiling((assembly.PostXs[1] - assembly.PostXs[0]) / 18) + wide) + 4 * others, Count(rack, true));
             Assert.Equal((4.0, 6.0), (wide, Math.Ceiling((assembly.PostXs[1] - assembly.PostXs[0]) / 18)));
 
             var inside = Enumerable.Range(0, 3).Sum(floor => Enumerable.Range(0, 6).Sum(line => Enumerable.Range(0, 12).Count(cell => cell != 3 && MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, cell), floor))));
             var narrow = Enumerable.Range(0, 3).Sum(floor => Enumerable.Range(0, 6).Count(line => MezzanineRules.HasInside(MezzanineRules.TypeAt(rack, line, 3), floor)));
-            Assert.Equal(4 * (inside + narrow), Count(rack, 32.68));
-            Assert.Equal(6 * inside + 4 * narrow, Count(rack with { InsideJoists = new MezzanineJoists(true, 4, 18) }, 32.68));
+            Assert.Equal(4 * (inside + narrow), Count(rack, false));
+            Assert.Equal(6 * inside + 4 * narrow, Count(rack with { InsideJoists = new MezzanineJoists(true, 4, 18) }, false));
 
-            // The plan has as many as the BOM, evenly spread.
+            // The BOM counts them all and the plans draw as many.
             foreach (var one in new[] { rack, rack with { InsideJoists = new MezzanineJoists(true, 1, 12) } })
-                Assert.Equal(Count(one, 38.4) + Count(one, 32.68), Enumerable.Range(1, 3).Sum(floor => MezzanineViews.Build(new MezzanineAssembly(one, MezzanineTestKit.Catalog), new MezzanineViewKey(MezzanineViewKind.Plan, floor)).Shapes.Count(shape => shape.Kind == MezzanineShapeKind.Joist)));
+            {
+                var counted = MezzanineBom.Build(one, MezzanineTestKit.Catalog).Components.Where(it => it.ProfileId == MezzaninePanels.PanelId).Sum(it => it.Quantity);
+                Assert.Equal(Count(one, true) + Count(one, false), counted);
+                Assert.Equal(counted, Enumerable.Range(1, 3).Sum(floor => MezzanineViews.Build(new MezzanineAssembly(one, MezzanineTestKit.Catalog), new MezzanineViewKey(MezzanineViewKind.Plan, floor))
+                    .Plan.Flatten().Instances.Count(piece => piece.Role == HeaderBlockRole.FloorPanel)));
+            }
 
             foreach (var joists in new[] { new MezzanineJoists(true, 4, 3), new MezzanineJoists(false, 4, 0), new MezzanineJoists(false, -1, 18), null })
             {

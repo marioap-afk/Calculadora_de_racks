@@ -58,7 +58,7 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
 - Cálculo de cargas o de capacidad (ADR-0017) y precios.
 - Cabeceras estructurales (poste CPS): el catálogo no tiene largueros de piso, invertido ni con ángulo, para su troquel redondo.
 - Variables en los campos del mezzanine (ADR-0068): van en un lote siguiente.
-- Bloques de las piezas que la biblioteca no tiene (cargador de lámina, cubierta, escalera, puerta de tarima, red): se dibujan con líneas, con su
+- Bloques de las piezas que la biblioteca no tiene (cubierta, escalera, puerta de tarima, red): se dibujan con líneas, con su
   nombre en el BOM, hasta que el Owner agregue sus bloques.
 - El editor clásico (ADR-0052) y «Llevar al almacén» (RACKLAYOUT).
 
@@ -68,7 +68,7 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
    con un pasillo entre cada dos. Una línea es un **rack** (cabeceras) o una **línea de puros postes** (un poste por marco, con largueros entre ellos).
    Cada celda de una línea dice su tipo de frente, o queda vacía: una línea puede empezar en la celda 3 o tener un hueco.
    **Un rack puede tener de 1 a 10 fondos:** cada uno es una línea, con sus niveles y su cabecera, unida a la anterior con separadores. El rack se sube y se repite con todos.
-   El piso sigue de un fondo al otro donde los dos lo llevan adentro, sin cargadores, y entra en la cubierta.
+   El piso sigue de un fondo al otro donde los dos lo llevan adentro, sin entrepaños, y entra en la cubierta.
 2. **Tipos de frente.** Un tipo da los niveles de carga de cada tramo (debajo del Piso 1, entre pisos y arriba del último): separación, larguero, peralte
    y superficie. Un tipo sin niveles es un paso o una columna. Los niveles se escriben, o se toman de una plantilla de frente del dibujo o de un frente
    de un Selectivo dibujado. Tomados, son de solo lectura hasta elegir «Definidos aquí», y siguen a su origen: se ponen al día al abrir el mezzanine o con
@@ -80,7 +80,7 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
    altura se calcula del último piso, o se escribe. Una cabecera escrita o editada que no alcanza para sus largueros se marca en rojo con lo que falta. La
    receta de una cabecera se edita en el editor de cabeceras de siempre.
    Los postes sueltos nacen reforzados en todo su alto; con su refuerzo, una línea de postes ocupa 6" y el pasillo se mide desde ahí.
-6. **Pasillos.** Ancho; piso apoyado en cargadores de lámina o en una viga IPR en cada poste; o separadores en vez de pasillo. Los cargadores van por frente (tantos en
+6. **Pasillos.** Ancho; piso apoyado en entrepaños (§3.3) o en una viga IPR en cada poste; o separadores en vez de pasillo. Los entrepaños van por frente (tantos en
    cada uno) o por distancia (los que hagan falta para no pasar de ella, repartidos parejos). El piso de adentro de los racks lleva los suyos.
 7. **Extremos y accesos.** El barandal (§3.2), escaleras, puertas de tarima y red de nylon. El poste de la orilla sube en las caras largas y en los extremos, línea por
    línea. Solo hay barandal donde se camina: no en una celda sin el último piso, ni hacia un rack pegado con separadores cuyo piso continúa.
@@ -98,7 +98,8 @@ el Owner aprobó el 2026-12-18 («Está excelente ahora, solo la zona de HSS/IPR
 | no | sí | Escalón normal |
 | no | no | Ninguno |
 
-En una línea de puros postes hay un larguero por piso: con ángulo si lleva piso de los dos lados, escalón normal si lo lleva de uno, ninguno si de ninguno.
+En una línea de puros postes hay un larguero por piso: con ángulo si lleva piso de los dos lados; si lo lleva de uno, el escalón hacia ese piso (normal si queda
+abajo de la línea en la planta, invertido si queda arriba); ninguno si de ninguno.
 Debajo del Piso 1 lleva además los que la arriostran (§3.2).
 
 ### 3.2 El barandal
@@ -127,6 +128,12 @@ Dos tipos: **separadores y largueros**, que es el de fábrica, y **solo los post
   entre dos racks unidos con separadores.
 - **En rojo:** si no caben uno sobre otro, si llegan al larguero del piso siguiente o si los postes del último piso no suben lo suficiente para llevarlo.
 
+### 3.3 Los entrepaños
+
+Cada entrepaño cuelga de los dos largueros que se miran: su origen en la X del apoyo del larguero hacia ese lado (`APOYO_ESCALON` o `APOYO_ANGULO`) y en la Y
+de su `INICIO_PERFIL`, y su `LONGITUD` de un apoyo al otro. La cubierta va sobre su lámina. A los dos lados de un larguero con ángulo se turnan para que sus ganchos
+no se encimen. No van con viga IPR, entre dos fondos ni sobre un larguero sin apoyo hacia ese lado. El detalle, en las [decisiones](../automation/decisions/I-78.md) §8, decisión 26.
+
 ## 4. Puntos que toca
 
 Dominio: `Systems/Mezzanine`, `RackSystemKind`. Application: `Systems/Mezzanine` (reglas, acomodo, armado de cada línea como Selectivo ya resuelto, vistas, BOM),
@@ -145,7 +152,7 @@ conteo contra un proyecto real del mismo tipo. Suites completas Core y UI, y CI 
 
 ## 7. Validación del Owner
 
-La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, tiene 18 casos. No la ejecuta ni la aprueba la sesión.
+La [guía corta](../automation/decisions/I-78.md), en §8.1 de las decisiones, tiene 19 casos. No la ejecuta ni la aprueba la sesión.
 
 ## 8. Resultado
 
