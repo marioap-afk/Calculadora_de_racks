@@ -265,7 +265,7 @@ namespace RackCad.UI.VentanaRackCad
         public void PreviewImport(string text, string fileName)
         {
             if (!CanImport) return;
-            var library = ProjectVariablesLibrary.Read(text);
+            var library = ProjectVariablesLibrary.Read(text, _context);
             if (!library.IsReadable)
             {
                 CloseLibrary();

@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.UI.VentanaRackCad;
@@ -112,7 +113,7 @@ namespace RackCad.UI.Tests
             page.SaveExport();
 
             var text = Assert.Single(files.Written).Value;
-            var library = ProjectVariablesLibrary.Read(text);
+            var library = ProjectVariablesLibrary.Read(text, SelectiveLinkedContext.WithoutProducts);
             Assert.True(library.IsReadable, library.Error);
             Assert.Equal("Holgura estándar", Assert.Single(library.Variables).Name);
             Assert.False(page.IsExporting);
@@ -151,7 +152,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("Se exporta lo que tiene el dibujo, sin el borrador sin escribir. Lo que usa una fórmula elegida va también.", page.ExportNote);
             page.SaveExport();
 
-            var variable = Assert.Single(ProjectVariablesLibrary.Read(files.Written.Values.Single()).Variables);
+            var variable = Assert.Single(ProjectVariablesLibrary.Read(files.Written.Values.Single(), SelectiveLinkedContext.WithoutProducts).Variables);
             Assert.Equal(10.0, variable.Definition.LiteralValue); // the drawing's, not the draft's 12
             Assert.EndsWith("El borrador sin escribir no va en el archivo.", page.Message, StringComparison.Ordinal);
             Assert.True(page.IsDirty); // the draft stays

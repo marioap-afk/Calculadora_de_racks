@@ -153,9 +153,11 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>
         /// Reads a library, or says why it is not one: not JSON, not a library, a version this build does not know, a register the store does
         /// not accept, two variables with one identity or one name, a formula that uses a variable the file does not have, or formulas that
-        /// use each other in a circle. Never throws for what the file holds.
+        /// use each other in a circle, or a value the page would refuse. Never throws for what the file holds.
         /// </summary>
-        public static ProjectVariablesLibraryRead Read(string json)
+        /// <param name="json">The text of the file.</param>
+        /// <param name="context">The products the page judges its draft with (I-74 Lote 03): the values of the file are judged with them.</param>
+        public static ProjectVariablesLibraryRead Read(string json, SelectiveLinkedContext context)
         {
             if (string.IsNullOrWhiteSpace(json)) return ProjectVariablesLibraryRead.Refused("El archivo está vacío.");
 
@@ -199,7 +201,7 @@ namespace RackCad.Application.ProjectVariables
                     return ProjectVariablesLibraryRead.Refused("Las variables de la biblioteca no se pueden leer: " + ex.Message);
                 }
 
-                var problem = Problem(variables) ?? DryRun(variables);
+                var problem = Problem(variables) ?? DryRun(variables, context);
                 return problem == null ? ProjectVariablesLibraryRead.Readable(variables) : ProjectVariablesLibraryRead.Refused(problem);
             }
         }
@@ -240,13 +242,13 @@ namespace RackCad.Application.ProjectVariables
         // text it accepts — judged by the batch of the page over an empty drawing, with the variables of the file as new rows. A file edited by
         // hand that breaks one is refused here, whole, instead of reaching the draft as rows that «Actualizar» refuses. The option of a list is
         // not judged: it depends on the catalogue and the drawing it lands in, and the preview says when it is not there.
-        private static string DryRun(IReadOnlyList<ProjectVariable> variables)
+        private static string DryRun(IReadOnlyList<ProjectVariable> variables, SelectiveLinkedContext context)
         {
             var keyed = variables.Select(v => (v.Id.Value, v.Name)).ToList();
             var rows = variables.Select(v => new ProjectVariableDraftRow(v.Id.Value, true, v.Name,
                 ProjectVariableFormulaText.FromDefinition(v.Definition, keyed, v.Type), Type: v.Type)).ToList();
             var plan = ProjectVariablesBatch.Plan(ProjectVariablesReadResult.Absent(), Array.Empty<ProjectVariableScanEntry>(),
-                new ProjectVariablesBatchRequest(rows, Array.Empty<string>()));
+                new ProjectVariablesBatchRequest(rows, Array.Empty<string>()), context);
             var byKey = variables.ToDictionary(v => v.Id.Value, StringComparer.OrdinalIgnoreCase);
             foreach (var error in plan.Errors)
             {

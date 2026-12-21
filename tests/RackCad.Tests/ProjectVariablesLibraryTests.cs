@@ -91,7 +91,7 @@ namespace RackCad.Tests
             var client = Client();
             var file = Export(client);
 
-            var library = ProjectVariablesLibrary.Read(file);
+            var library = ProjectVariablesLibrary.Read(file, SelectiveLinkedContext.WithoutProducts);
             Assert.True(library.IsReadable, library.Error);
             Assert.Equal(7, library.Variables.Count);
 
@@ -111,7 +111,7 @@ namespace RackCad.Tests
             Assert.Equal("Standard", ProjectVariableFormulaText.FromDefinition(Named(reopened, "Cotas").Definition, keyed, VariableType.ChoiceDimensions));
 
             // Exported again, it says the same: names, types and formulas (only the identities differ).
-            var again = ProjectVariablesLibrary.Read(Export(reopened));
+            var again = ProjectVariablesLibrary.Read(Export(reopened), SelectiveLinkedContext.WithoutProducts);
             Assert.Equal(library.Variables.Select(v => (v.Name, v.Type)), again.Variables.Select(v => (v.Name, v.Type)));
         }
 
@@ -140,7 +140,7 @@ namespace RackCad.Tests
         [Fact]
         public void APartialChoiceImportsTheDependenciesAndSaysWhyTheyComeAlong()
         {
-            var library = ProjectVariablesLibrary.Read(Export(Client()));
+            var library = ProjectVariablesLibrary.Read(Export(Client()), SelectiveLinkedContext.WithoutProducts);
             var chosen = new[] { library.Variables.Single(v => v.Name == "Altura nivel").Id.Value };
 
             var plan = ProjectVariablesLibraryImport.Plan(library, chosen, Array.Empty<LibraryTargetRow>());
@@ -159,7 +159,7 @@ namespace RackCad.Tests
         [Fact]
         public void IntoAnExistingDrawingTheSameIsLinkedAConflictIsRenamedAndNothingOfTheDrawingChanges()
         {
-            var library = ProjectVariablesLibrary.Read(Export(Client()));
+            var library = ProjectVariablesLibrary.Read(Export(Client()), SelectiveLinkedContext.WithoutProducts);
             // The drawing already has «Holgura» = 4 (the same), «Altura tarima» = 50 (another value) and a «Cliente» that is a number.
             var drawing = Drawing(null, new Row("x", "Holgura", "4"), new Row("y", "altura TARIMA", "50"), new Row("z", "Cliente", "3"), new Row("w", "Otra", "=Holgura * 2"));
             var before = Values(drawing);
@@ -189,7 +189,7 @@ namespace RackCad.Tests
         [Fact]
         public void UsingTheOneOfTheDrawingLinksTheFormulasToItAndAnIncompatibleOneIsNeverOffered()
         {
-            var library = ProjectVariablesLibrary.Read(Export(Client()));
+            var library = ProjectVariablesLibrary.Read(Export(Client()), SelectiveLinkedContext.WithoutProducts);
             var drawing = Drawing(null, new Row("y", "Altura tarima", "50"));
             var tarima = library.Variables.Single(v => v.Name == "Altura tarima").Id.Value;
 
@@ -211,7 +211,7 @@ namespace RackCad.Tests
         [Fact]
         public void LeavingOutAVariableThatAnImportedOneUsesStopsTheImport()
         {
-            var library = ProjectVariablesLibrary.Read(Export(Client()));
+            var library = ProjectVariablesLibrary.Read(Export(Client()), SelectiveLinkedContext.WithoutProducts);
             var drawing = Drawing(null, new Row("y", "Altura tarima", "50"));
             var tarima = library.Variables.Single(v => v.Name == "Altura tarima").Id.Value;
 
@@ -227,7 +227,7 @@ namespace RackCad.Tests
         public void ImportingTwiceAddsNothingTheSecondTime()
         {
             var client = Client();
-            var library = ProjectVariablesLibrary.Read(Export(client));
+            var library = ProjectVariablesLibrary.Read(Export(client), SelectiveLinkedContext.WithoutProducts);
             var once = Imported(ProjectVariablesReadResult.Absent(), ProjectVariablesLibraryImport.Plan(library, null, Array.Empty<LibraryTargetRow>()));
 
             var twice = ProjectVariablesLibraryImport.Plan(library, null, Targets(once));
@@ -245,7 +245,7 @@ namespace RackCad.Tests
             var file = Export(client);
             var changed = Written(client, Targets(client).Select(t => new ProjectVariableDraftRow(t.Key, false, t.Name, t.Name == "Holgura" ? "9" : null, Type: t.Type)).ToList());
 
-            var plan = ProjectVariablesLibraryImport.Plan(ProjectVariablesLibrary.Read(file), null, Targets(changed));
+            var plan = ProjectVariablesLibraryImport.Plan(ProjectVariablesLibrary.Read(file, SelectiveLinkedContext.WithoutProducts), null, Targets(changed));
 
             Assert.Equal("Holgura 2", plan.Entries.Single(e => e.Name == "Holgura").FinalName);
             Assert.Equal(LibraryImportStatus.Conflict, plan.Entries.Single(e => e.Name == "Altura nivel").Status); // it now uses another key
@@ -257,7 +257,7 @@ namespace RackCad.Tests
         [Fact]
         public void AnOptionThatTheDrawingDoesNotHaveIsSaid()
         {
-            var library = ProjectVariablesLibrary.Read(Export(Client()));
+            var library = ProjectVariablesLibrary.Read(Export(Client()), SelectiveLinkedContext.WithoutProducts);
             var plan = ProjectVariablesLibraryImport.Plan(library, null, Array.Empty<LibraryTargetRow>(), knownOption: (_, _) => false);
             Assert.Equal("La opción «Standard» no está en las listas de este dibujo: elige otra antes de «Actualizar».",
                 plan.Entries.Single(e => e.Name == "Cotas").Warning);
@@ -282,7 +282,7 @@ namespace RackCad.Tests
         [InlineData("{\"format\":\"rackcad-variables\",\"formatVersion\":\"1.0\",\"variables\":{\"schemaVersion\":\"1.0\",\"variables\":[]}}", "La biblioteca no tiene variables.")]
         public void AFileThatIsNotALibraryIsRefusedWithItsReason(string json, string error)
         {
-            var read = ProjectVariablesLibrary.Read(json);
+            var read = ProjectVariablesLibrary.Read(json, SelectiveLinkedContext.WithoutProducts);
             Assert.False(read.IsReadable);
             Assert.Equal(error, read.Error);
             Assert.Empty(read.Variables);
@@ -294,15 +294,15 @@ namespace RackCad.Tests
             var newer = Root();
             newer["variables"]!["SchemaVersion"] = "2.0";
             Assert.StartsWith("Las variables de la biblioteca no se pueden leer: Las variables de proyecto fueron creadas con una versión más nueva",
-                ProjectVariablesLibrary.Read(newer.ToJsonString()).Error);
+                ProjectVariablesLibrary.Read(newer.ToJsonString(), SelectiveLinkedContext.WithoutProducts).Error);
 
             var type = Root();
             Entries(type)[0]!["Type"] = "Futuro";
-            Assert.Contains("declara un tipo desconocido ('Futuro')", ProjectVariablesLibrary.Read(type.ToJsonString()).Error);
+            Assert.Contains("declara un tipo desconocido ('Futuro')", ProjectVariablesLibrary.Read(type.ToJsonString(), SelectiveLinkedContext.WithoutProducts).Error);
 
             var kind = Root();
             Entries(kind)[0]!["Definition"]!["Kind"] = "tabla";
-            Assert.False(ProjectVariablesLibrary.Read(kind.ToJsonString()).IsReadable);
+            Assert.False(ProjectVariablesLibrary.Read(kind.ToJsonString(), SelectiveLinkedContext.WithoutProducts).IsReadable);
         }
 
         [Fact]
@@ -311,20 +311,20 @@ namespace RackCad.Tests
             // «Altura nivel» uses «Holgura»: a file without it has an orphan reference.
             var orphan = Root();
             Entries(orphan).RemoveAt(0);
-            Assert.Equal("La fórmula de «Altura nivel» usa una variable que no está en la biblioteca.", ProjectVariablesLibrary.Read(orphan.ToJsonString()).Error);
+            Assert.Equal("La fórmula de «Altura nivel» usa una variable que no está en la biblioteca.", ProjectVariablesLibrary.Read(orphan.ToJsonString(), SelectiveLinkedContext.WithoutProducts).Error);
 
             var name = Root();
             Entries(name)[1]!["Name"] = "HOLGURA";
-            Assert.Equal("La biblioteca tiene dos variables llamadas «HOLGURA».", ProjectVariablesLibrary.Read(name.ToJsonString()).Error);
+            Assert.Equal("La biblioteca tiene dos variables llamadas «HOLGURA».", ProjectVariablesLibrary.Read(name.ToJsonString(), SelectiveLinkedContext.WithoutProducts).Error);
 
             var identity = Root();
             Entries(identity)[1]!["VariableId"] = (string)Entries(identity)[0]!["VariableId"]!;
-            Assert.Equal("La biblioteca repite la identidad de «Altura tarima».", ProjectVariablesLibrary.Read(identity.ToJsonString()).Error);
+            Assert.Equal("La biblioteca repite la identidad de «Altura tarima».", ProjectVariablesLibrary.Read(identity.ToJsonString(), SelectiveLinkedContext.WithoutProducts).Error);
 
             // «Holgura» made to use «Altura nivel», which uses «Holgura».
             var circle = Root();
             Entries(circle)[0]!["Definition"] = JsonNode.Parse(Entries(circle)[2]!["Definition"]!.ToJsonString());
-            var error = ProjectVariablesLibrary.Read(circle.ToJsonString()).Error;
+            var error = ProjectVariablesLibrary.Read(circle.ToJsonString(), SelectiveLinkedContext.WithoutProducts).Error;
             Assert.StartsWith("Las fórmulas de «Holgura»", error);
             Assert.EndsWith("se usan entre sí en círculo.", error);
         }
@@ -336,7 +336,7 @@ namespace RackCad.Tests
         {
             var root = Root();
             Entries(root)[entry]!["Definition"]![field] = JsonNode.Parse(value);
-            var read = ProjectVariablesLibrary.Read(root.ToJsonString());
+            var read = ProjectVariablesLibrary.Read(root.ToJsonString(), SelectiveLinkedContext.WithoutProducts);
             Assert.False(read.IsReadable);
             Assert.StartsWith(start, read.Error);
         }
@@ -347,7 +347,7 @@ namespace RackCad.Tests
             // «Alto» is a yes/no: its formula is made the number of «Altura nivel».
             var root = Root();
             Entries(root)[4]!["Definition"] = JsonNode.Parse(Entries(root)[2]!["Definition"]!.ToJsonString());
-            var read = ProjectVariablesLibrary.Read(root.ToJsonString());
+            var read = ProjectVariablesLibrary.Read(root.ToJsonString(), SelectiveLinkedContext.WithoutProducts);
             Assert.False(read.IsReadable);
             Assert.StartsWith("«Alto»: ", read.Error);
         }
@@ -366,13 +366,13 @@ namespace RackCad.Tests
                 entries.Add(copy);
             }
 
-            Assert.Equal("La biblioteca tiene 2001 variables; RackCad importa hasta 2000 de una vez.", ProjectVariablesLibrary.Read(root.ToJsonString()).Error);
+            Assert.Equal("La biblioteca tiene 2001 variables; RackCad importa hasta 2000 de una vez.", ProjectVariablesLibrary.Read(root.ToJsonString(), SelectiveLinkedContext.WithoutProducts).Error);
         }
 
         [Fact]
         public void TheSameNumberWithAnotherUnitIsTheSame()
         {
-            var library = ProjectVariablesLibrary.Read(Export(Client(), "Altura tarima")); // 1.2[m]
+            var library = ProjectVariablesLibrary.Read(Export(Client(), "Altura tarima"), SelectiveLinkedContext.WithoutProducts); // 1.2[m]
             var drawing = Drawing(null, new Row("y", "Altura tarima", "120[cm]"));
             Assert.Equal(LibraryImportStatus.Same, Assert.Single(ProjectVariablesLibraryImport.Plan(library, null, Targets(drawing)).Entries).Status);
 
@@ -383,7 +383,7 @@ namespace RackCad.Tests
         [Fact]
         public void ARefusedLibraryPlansNothing()
         {
-            var plan = ProjectVariablesLibraryImport.Plan(ProjectVariablesLibrary.Read("{}"), null, Array.Empty<LibraryTargetRow>());
+            var plan = ProjectVariablesLibraryImport.Plan(ProjectVariablesLibrary.Read("{}", SelectiveLinkedContext.WithoutProducts), null, Array.Empty<LibraryTargetRow>());
             Assert.False(plan.CanApply);
             Assert.Empty(plan.Entries);
             Assert.Empty(plan.Rows(() => "k"));
