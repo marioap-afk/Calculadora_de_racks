@@ -184,7 +184,7 @@ namespace RackCad.Tests
             var a = plans.BedOf(keys[0]).Pallets.Select(pallet => Math.Round(pallet.Insertion.X, 3)).OrderBy(x => x).ToArray();
             Assert.Equal((9, 9), (a.Length, plans.BedOf(keys[1]).Pallets.Count));
 
-            // «Cama corrida»: one bed, from face to face; its high end is where it is loaded.
+            // «Dinámico de lado a lado»: one bed, from face to face; its high end is where it is loaded.
             var crossing = Assert.Single(plans.BedsAt(1, 3));
             Assert.Equal((PickTowerBedKind.Dynamic, 16, 18), (crossing.Kind, crossing.Modules, plans.BedOf(crossing).Pallets.Count));
             Assert.InRange(Span(plans, crossing).To - Span(plans, crossing).From, total - 8, total + 8);
@@ -292,12 +292,12 @@ namespace RackCad.Tests
             var groups = PickTowerPositions.Of(Example());
             Assert.Equal(new[]
             {
-                "0 A Picking a piso 5×22", "0 B Picking a piso 5×16", "1 A Push Back 9×32", "1 B Push Back 9×32", "2 A Push Back 9×32", "2 B Push Back 9×32", "3 A hacia B Cama corrida 18×32",
+                "0 A Picking a piso 5×22", "0 B Picking a piso 5×16", "1 A Push Back 9×32", "1 B Push Back 9×32", "2 A Push Back 9×32", "2 B Push Back 9×32", "3 A hacia B Dinámico de lado a lado 18×32",
             }, groups.Select(group => group.Level + " " + group.Side + " " + group.What + " " + group.Pallets + "×" + group.Fronts).ToArray());
             Assert.Equal(1918, PickTowerPositions.TotalOf(Example()));
 
             var rows = PickTowerPositions.Rows(Example());
-            Assert.Equal(new[] { "Nivel 3", "269\"", "A hacia B", "Cama corrida", "32", "18", "576" }, rows[6]);
+            Assert.Equal(new[] { "Nivel 3", "269\"", "A hacia B", "Dinámico de lado a lado", "32", "18", "576" }, rows[6]);
             Assert.Equal(new[] { "190", "1,152", "576", "1,918" }, rows.Skip(7).Select(row => row[6]).ToArray());
             Assert.All(rows, row => Assert.Equal(PickTowerPositions.Heads.Count, row.Count));
 

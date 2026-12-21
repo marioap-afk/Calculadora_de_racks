@@ -218,7 +218,7 @@ namespace RackCad.Application.ProjectVariables
                 (rack, at, value) => PickTowerEditing.WithPallets(rack, new[] { KeyOf(at) }, (int)Math.Round(value)),
                 (rack, at) => PickTowerEditing.LoadOf(rack, KeyOf(at)) is not (PickTowerLoad.Nothing or PickTowerLoad.Through), most: PickTowerRules.MaxPallets),
             new PickTowerLinkedProperty(ThroughPallets, VariableType.Number, LinkedPropertyDomain.WholeAtLeast1, SelectivePlaceKind.TowerBed, Measure,
-                Noun("Tarimas de la cama corrida", "número de tarimas de la cama corrida", false, 21), (rack, at) => PickTowerEditing.PalletsOf(rack, KeyOf(at)),
+                Noun("Tarimas del dinámico de lado a lado", "número de tarimas del dinámico de lado a lado", false, 21), (rack, at) => PickTowerEditing.PalletsOf(rack, KeyOf(at)),
                 (rack, at, value) => PickTowerEditing.WithPallets(rack, new[] { KeyOf(at) }, (int)Math.Round(value)),
                 (rack, at) => PickTowerEditing.LoadOf(rack, KeyOf(at)) == PickTowerLoad.Through, most: PickTowerRules.MaxPallets),
             new PickTowerLinkedProperty(OwnHeight, VariableType.Length, LinkedPropertyDomain.Positive, SelectivePlaceKind.TowerHeader, Measure,

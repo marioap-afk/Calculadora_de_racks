@@ -16,7 +16,7 @@ namespace RackCad.Application.Systems.PickTower
         PushBack,
         Dynamic,
 
-        /// <summary>«Cama corrida»: a Dinámico bed from face to face; it takes the two sides.</summary>
+        /// <summary>«Dinámico de lado a lado» (it was «Cama corrida» until Lote 13): a Dinámico bed from face to face; it takes the two sides.</summary>
         Through,
 
         Floor,

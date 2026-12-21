@@ -1,16 +1,15 @@
 # Agregar el poste y los largueros de troquel redondo
 
-Hoy el catálogo tiene un solo poste omega, el de troquel gota de agua, y un solo larguero escalón de troquel redondo. Esta guía dice qué filas agregar
-cuando estén los bloques del **poste omega de troquel redondo** y de los **largueros con ménsula de troquel redondo**. No hay que cambiar el programa: la
-torre de picking los ofrece y los elige sola ([ADR-0082](../adr/0082-el-troquel-del-poste-elige-el-larguero-de-los-pisos-de-pasillo.md)).
+Hoy el catálogo tiene un solo poste omega, el de troquel gota de agua, y cuatro largueros escalón con ménsula de troquel redondo: el de siempre, y desde el Lote 13 el
+**escalón con ángulo**, el **escalón invertido calibre 14** y el **escalón invertido con ángulo**, que agregó el Owner con sus bloques. Esta guía dice qué filas
+agregar cuando estén los bloques del **poste omega de troquel redondo** y del **tubo 1.9" de troquel redondo**. No hay que cambiar el programa: la torre de
+picking los ofrece y los elige sola ([ADR-0082](../adr/0082-el-troquel-del-poste-elige-el-larguero-de-los-pisos-de-pasillo.md)).
 
-Las filas no están puestas todavía a propósito: una pieza del catálogo sin su bloque se ofrece en las listas y después sale como «falta el bloque».
+Las filas de esas dos piezas no están puestas todavía a propósito: una pieza del catálogo sin su bloque se ofrece en las listas y después sale como «falta el
+bloque».
 
-**Las tablas de los tres largueros están en una carpeta aparte** (Lote 12): `D:\Bloques RackCad\Largueros de troquel redondo`, con su LEEME. Son copias
-de las tablas del programa con las filas del escalón con ángulo, el escalón invertido y el escalón invertido con ángulo al final, con los nombres que el Owner
-dio a sus bloques. Cada punto de `connection-layout.csv` dice RELLENAR, porque solo su bloque lo sabe; el LEEME trae, para comparar, el número que se puede
-calcular. El poste omega y el tubo de troquel redondo vendrán después, cuando tengan bloque. Cuando las tablas estén llenas, la sesión revisa los puntos en una
-copia de la biblioteca y sube las filas al programa.
+**Las tablas de los tres largueros** se prepararon en una carpeta aparte (Lote 12), `D:\Bloques RackCad\Largueros de troquel redondo`. El Owner las llenó con lo
+que miden sus bloques, la sesión las comparó con una copia de su biblioteca y en el Lote 13 subieron al programa sin cambiar nada.
 
 ## Qué elige el programa
 
@@ -25,35 +24,31 @@ copia de la biblioteca y sube las filas al programa.
 - **La forma** del larguero se lee en su `id`: `ESCALON`, `ESCALON_INVERTIDO`, `ESCALON_CON_ANGULO`, `ESCALON_INVERTIDO_CON_ANGULO` o `TUBO`. Por eso conviene
   usar los nombres de abajo.
 
-En un piso de pasillo, «Automático» pone el escalón en las orillas y el **escalón con ángulo** en los postes de en medio. Mientras no exista el de ángulo de
-troquel redondo, pone el escalón, y la página lo dice. Desde el Lote 12 el piso se apoya en los entrepaños del mezzanine, que se cuelgan de los dos lados de un
-larguero con ángulo: sin él, sobre los claros entre cabeceras no van entrepaños, y la página dice entre qué postes.
+En un piso de pasillo, «Automático» pone el escalón en las orillas y el **escalón con ángulo** en los postes de en medio; nunca un invertido. Desde el Lote 12 el
+piso se apoya en los entrepaños del mezzanine, que se cuelgan de los dos lados de un larguero con ángulo. Si un catálogo no tiene el de ángulo de un troquel,
+pone el escalón en su lugar, sobre los claros entre cabeceras no van entrepaños, y la página dice entre qué postes.
 
 ## Paso 1. Los bloques
 
 Van en `blocks-library.dwg`, con estos nombres exactos, en las tres vistas. Lo más seguro es partir de una copia del bloque de hoy y cambiar el troquel o la
 ménsula, para conservar el punto de inserción y los parámetros dinámicos (`LONGITUD`, `PERALTE`).
 
-| Pieza | Nombre de sus bloques | De cuál partir |
-|---|---|---|
-| Poste omega | `POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_GOTA_DE_AGUA_…` |
-| Escalón con ángulo | `LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_ESCALON_CON_ANGULO_3_REMACHES_…` |
-| Escalón invertido | `LARGUERO_ESCALON_INVERTIDO_CAL14_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_ESCALON_INVERTIDO_CAL14_3_REMACHES_…` |
-| Escalón invertido con ángulo | `LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_3_REMACHES_…` |
-| Tubo 1.9" | `LARGUERO_TUBO_1_9_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_TUBO_1_9_3_REMACHES_…` |
+| Pieza | Nombre de sus bloques | De cuál partir | En el catálogo |
+|---|---|---|---|
+| Poste omega | `POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_GOTA_DE_AGUA_…` | No |
+| Escalón con ángulo | `LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_ESCALON_CON_ANGULO_3_REMACHES_…` | Sí, desde el Lote 13 |
+| Escalón invertido | `LARGUERO_ESCALON_INVERTIDO_CAL14_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_ESCALON_INVERTIDO_CAL14_3_REMACHES_…` | Sí, desde el Lote 13 |
+| Escalón invertido con ángulo | `LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_3_REMACHES_…` | Sí, desde el Lote 13 |
+| Tubo 1.9" | `LARGUERO_TUBO_1_9_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_TUBO_1_9_3_REMACHES_…` | No |
 
-Se pueden agregar de uno en uno. Los que necesita un piso de pasillo son el poste y el escalón con ángulo; el escalón ya existe. Los nombres de los tres
-largueros son los que el Owner dio a sus bloques; los del poste y el tubo, una propuesta.
+Se pueden agregar de uno en uno. Los nombres de los tres largueros son los que el Owner dio a sus bloques; los del poste y el tubo, una propuesta.
 
 ## Paso 2. `secciones.csv`
 
-Una fila por pieza, al final del archivo:
+Una fila por pieza, al final del archivo. Las de los tres largueros del Owner ya están; faltan estas:
 
 ```text
 POSTE,POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO,Poste omega atornillable con troquel redondo,,OMEGA,,,3,,0.0747,in,14,,,,,,,,,,,,REDONDO,,
-LARGUERO,LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO,Larguero escalón con ángulo troquel redondo,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,
-LARGUERO,LARGUERO_ESCALON_INVERTIDO_CAL14_TROQUEL_REDONDO,Larguero escalón invertido calibre 14 troquel redondo,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,
-LARGUERO,LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_TROQUEL_REDONDO,Larguero escalón invertido con ángulo troquel redondo,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,
 LARGUERO,LARGUERO_TUBO_1_9_TROQUEL_REDONDO,"Larguero tubo 1.9"" troquel redondo",,Larguero,1.9,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,
 ```
 
@@ -69,7 +64,7 @@ POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO,LATERAL,POSTE_OMEGA_ATORNILLABLE_CO
 POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO,PLANTA,POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO_PLANTA,,1,0
 ```
 
-Y lo mismo para cada larguero, cambiando el nombre.
+Y lo mismo para el tubo, cambiando el nombre.
 
 ## Paso 4. `connection-layout.csv`
 
@@ -89,24 +84,8 @@ programa cuenta de 4 en 4 pulgadas, igual que en los canales.
 Dinámico y el Push Back (`INICIO_IZQUIERDO` e `INICIO_DERECHO`). Los escalones llevan además dónde se apoya el entrepaño del piso (Lote 12): `APOYO_ESCALON`, donde
 termina el perfil hacia su escalón, arriba, y en los que tienen ángulo `APOYO_ANGULO`, lo mismo del lado del ángulo. Los dos van en la lateral y en planta.
 
-Para el **escalón con ángulo**, que es el que necesita el piso de un pasillo, el cálculo da estos. Lleva la ménsula y el perfil del escalón de troquel redondo,
-así que sus puntos serían los de ese escalón, y el ángulo, donde está en el de 3 remaches, recorrido igual. Son para comparar: en la tabla va lo que mide su
-bloque.
-
-| Punto | Vista | x | y |
-|---|---|---|---|
-| `INICIO_PERFIL` | FRONTAL | 0.997 | 6.8125 |
-| `INICIO_PERFIL` | PLANTA | 0.0375 | 0.98 |
-| `INICIO_PERFIL` | LATERAL | 0.803 | 6.8125 |
-| `INICIO_IZQUIERDO` | LATERAL | 0.1549 | 6.8125 |
-| `INICIO_DERECHO` | LATERAL | 1.447 | 6.8125 |
-| `APOYO_ESCALON` | LATERAL | 1.553 | 5.1875 |
-| `APOYO_ESCALON` | PLANTA | 1.5375 | 0.98 |
-| `APOYO_ANGULO` | LATERAL | 0.0529 | 5.1875 |
-| `APOYO_ANGULO` | PLANTA | 0.0375 | 0.98 |
-
-Los de los dos invertidos están en el LEEME de la carpeta de las tablas, calculados igual: son los del de 3 remaches, recorridos lo mismo que el escalón de
-troquel redondo está recorrido frente al de 3 remaches. Sus `INICIO_IZQUIERDO` e `INICIO_DERECHO` no se pueden calcular: solo su bloque los sabe.
+Los puntos de los tres largueros del Owner están en `connection-layout.csv` con lo que miden sus bloques. Sirven de ejemplo: cada uno es el del larguero de
+3 remaches, recorrido lo mismo que el escalón de troquel redondo está recorrido frente al de 3 remaches.
 
 **El tubo** tiene el perfil más bajo y centrado de otra manera: en los de 3 remaches, el escalón empieza a 4.9375 de alto y el tubo a 3.1897. Revisa sus puntos
 en su bloque. No lleva apoyos, así que en un piso no carga entrepaños. Si en un piso eliges un escalón y un tubo, la página avisa de que la cubierta no se
@@ -118,10 +97,10 @@ apoya en los dos.
    que queda para todos es el de `assets/catalogs/`.
 2. En una torre de cabecera **formada**, «Rack» ofrece el poste nuevo en «Poste», y debajo dice «De troquel redondo.».
 3. Con ese poste, los pisos de los pasillos usan los largueros de troquel redondo. Un larguero de 3 remaches que estuviera elegido a mano vuelve a «Automático», y
-   la página lo dice. Con el escalón con ángulo, el aviso de que sobre los claros no van entrepaños desaparece.
+   la página lo dice. Los entrepaños van en todos los claros.
 4. Inserta la torre. Si un bloque no está en la librería, RackCad lo nombra.
-5. Al subir las filas a `assets/catalogs/`, la CI las revisa con las demás pruebas. Las de la torre no cambian con estas piezas: usan el catálogo sin ellas y las
-   agregan aparte.
+5. Al subir las filas a `assets/catalogs/`, la CI las revisa con las demás pruebas. Las de la torre no cambian con el poste ni con el tubo: usan el catálogo sin
+   ellos y los agregan aparte. Con los tres largueros sí cambiaron, en el Lote 13, porque ahora los entrepaños van en todos los claros.
 
 ## Cuidado: lo que todavía no revisa el troquel
 

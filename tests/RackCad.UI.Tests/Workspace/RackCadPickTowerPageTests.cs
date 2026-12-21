@@ -273,12 +273,11 @@ namespace RackCad.UI.Tests
             Assert.Same(page.Rack, page.Rack);
             Assert.True(page.IsValid);
             Assert.False(page.HasErrors);
-            // Lote 12: the round troquel of its posts has no larguero with an angle yet, and over the separators its floors have no entrepaños.
-            Assert.StartsWith("Piso de los pasillos: entre los postes ", Assert.Single(page.Warnings), StringComparison.Ordinal);
-            Assert.Contains("porque el catálogo todavía no tiene el larguero escalón con ángulo de troquel redondo", page.Warnings[0], StringComparison.Ordinal);
+            // Lote 13: the round troquel of its posts has its larguero with an angle, and its floors have entrepaños in every field: nothing to say.
+            Assert.Empty(page.Warnings);
             Assert.Equal(7, page.CountLines.Count);
             Assert.Equal("Piso, lado A: Picking a piso, 22 frentes × 5 = 110.", page.CountLines[0]);
-            Assert.Equal("Nivel 3, de A hacia B: Cama corrida, 32 frentes × 18 = 576.", page.CountLines[6]);
+            Assert.Equal("Nivel 3, de A hacia B: Dinámico de lado a lado, 32 frentes × 18 = 576.", page.CountLines[6]);
             Assert.Equal("Total de la torre: 1,918 posiciones.", page.TotalText);
             Assert.Equal("Fondo total: 692\" (17.58 m).", page.TotalDepthText);
             Assert.Equal("Se dibuja un corte por cada grupo de frentes iguales, 5 en total: frentes 1, 2, 7, 9 y 10.", page.CutsText);
@@ -399,7 +398,7 @@ namespace RackCad.UI.Tests
             page.CellLoad = page.Loads.Single(o => o.Value == PickTowerLoad.Dynamic);
             Assert.Equal((PickTowerBedKind.Dynamic, PickTowerBedKind.Dynamic), (page.Rack!.FrontAt(3).At(1).A.Kind, page.Rack.FrontAt(4).At(1).B.Kind));
 
-            // «Cama corrida» takes the two sides of the cell, and its way can be turned.
+            // «Dinámico de lado a lado» takes the two sides of the cell, and its way can be turned.
             page.ChooseCell(3, 2, extend: false);
             Assert.False(page.CanChooseDirection);
             page.CellLoad = page.Loads.Single(o => o.Value == PickTowerLoad.Through);
@@ -412,7 +411,7 @@ namespace RackCad.UI.Tests
             page.ChooseFront(5, extend: false);
             Assert.False(page.HasChosenNote);
             page.CellLoad = page.Loads.Single(o => o.Value == PickTowerLoad.Through);
-            Assert.Equal("La cama corrida va en los niveles de arriba: el piso quedó como estaba.", page.ChosenNote);
+            Assert.Equal("El dinámico de lado a lado va en los niveles de arriba: el piso quedó como estaba.", page.ChosenNote);
             page.ChooseCell(5, 0, extend: false);
             Assert.False(page.Loads.Single(o => o.Value == PickTowerLoad.Through).IsEnabled);
             Assert.True(page.Loads.Single(o => o.Value == PickTowerLoad.Floor).IsEnabled);

@@ -419,7 +419,7 @@ namespace RackCad.Application.Systems.PickTower
             return rows;
         }
 
-        public const string Through = "Cama corrida";
+        public const string Through = "Dinámico de lado a lado"; // it was «Cama corrida» until Lote 13 (D-143)
 
         /// <summary>The name of what a side of a cell carries, as the window and the drawing say it.</summary>
         public static string NameOf(PickTowerBedKind kind) => kind switch

@@ -352,12 +352,12 @@ namespace RackCad.Tests
                 Errors(One(Example() with { HeadersA = 1 }, Array.Empty<double>(), new PickTowerCell(PickTowerTestKit.Dynamic(1), PickTowerBed.Empty, null))));
 
             Assert.Equal(new[] { "Frente 1, nivel 3, 19 tarimas de 38\" miden 722\" y la torre tiene 692\" de fondo." }, Errors(With(Example(), 1, 3, PickTowerCell.Crossing(19, false))));
-            Assert.Equal(new[] { "Frente 1, piso, la cama corrida va en los niveles de arriba, no en el piso." }, Errors(With(Example(), 1, 0, PickTowerCell.Crossing(5, false))));
+            Assert.Equal(new[] { "Frente 1, piso, el dinámico de lado a lado va en los niveles de arriba, no en el piso." }, Errors(With(Example(), 1, 0, PickTowerCell.Crossing(5, false))));
             Assert.Equal(new[] { "Frente 1, nivel 1, lado A: «Picking a piso» solo va en el piso." },
                 Errors(With(Example(), 1, 1, new PickTowerCell(PickTowerTestKit.Floor(2), PickTowerBed.Empty, null))));
             Assert.Equal(new[] { "Frente 1, nivel 1, lado A: pon de 1 a 60 tarimas de fondo." },
                 Errors(With(Example(), 1, 1, new PickTowerCell(PickTowerTestKit.PushBack(0), PickTowerBed.Empty, null))));
-            Assert.Equal(new[] { "Frente 1, nivel 1, la cama corrida pasaría por el túnel: sube el nivel a 86.6\" o más." },
+            Assert.Equal(new[] { "Frente 1, nivel 1, el dinámico de lado a lado pasaría por el túnel: sube el nivel a 86.6\" o más." },
                 Errors(With(PickTowerEditing.WithLoad(Example() with { Levels = new[] { 80.0, 180, 260 } }, Enumerable.Range(1, 34).SelectMany(f => new[] { Key(f, 1), Key(f, 1, PickTowerSide.B) }),
                     PickTowerLoad.Nothing), 1, 1, PickTowerCell.Crossing(5, false))));
         }
@@ -416,7 +416,7 @@ namespace RackCad.Tests
             Assert.Equal((PickTowerTestKit.Floor(5), PickTowerTestKit.PushBack(9), PickTowerTestKit.Dynamic(9)), (dynamic.At(0).B, dynamic.At(1).B, dynamic.At(3).B));
             Assert.Null(dynamic.At(3).Through);
 
-            // «Cama corrida» takes the two sides of the levels over the floor; the floor stays as it was.
+            // «Dinámico de lado a lado» takes the two sides of the levels over the floor; the floor stays as it was.
             var through = PickTowerEditing.WithLoad(Example(), cells, PickTowerLoad.Through);
             Assert.Equal(new[] { Example().FrontAt(3).At(0) }.Concat(Enumerable.Repeat(PickTowerCell.Crossing(18, false), 3)), through.FrontAt(3).Cells);
             Assert.Equal(Example().FrontAt(4), through.FrontAt(4));

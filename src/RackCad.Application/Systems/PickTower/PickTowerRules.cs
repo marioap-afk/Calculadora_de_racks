@@ -391,10 +391,10 @@ namespace RackCad.Application.Systems.PickTower
 
         private static string ThroughFault(PickTowerRack rack, PickTowerLayout layout, int front, int level, PickTowerThroughBed bed)
         {
-            if (level == 0) return "la cama corrida va en los niveles de arriba, no en el piso.";
+            if (level == 0) return "el dinámico de lado a lado va en los niveles de arriba, no en el piso.";
             if (bed.Pallets < 1 || bed.Pallets > MaxPallets) return "pon de 1 a " + MaxPallets + " tarimas de fondo.";
             var reach = layout.ReachOf(front, level, bed);
-            if (reach.Modules == 0) return "la cama corrida pasaría por el túnel: sube el nivel a " + PickTowerNumbers.Inches(rack.TunnelClear) + " o más.";
+            if (reach.Modules == 0) return "el dinámico de lado a lado pasaría por el túnel: sube el nivel a " + PickTowerNumbers.Inches(rack.TunnelClear) + " o más.";
             return reach.Fits ? null : Needs(bed.Pallets, rack, reach.Needed) + " y la torre tiene " + PickTowerNumbers.Inches(reach.Room) + " de fondo.";
         }
 

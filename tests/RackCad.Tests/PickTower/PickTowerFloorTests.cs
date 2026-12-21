@@ -38,7 +38,8 @@ namespace RackCad.Tests
 
         private static PickTowerPlans Plans(PickTowerRack rack, RackCatalog catalog = null) => new PickTowerPlans(rack, catalog ?? PickTowerTestKit.Catalog);
 
-        // The round troquel has no larguero with an angle yet, and its towers say where the entrepaños cannot go (below): what the other tests look at is the rest.
+        // Without the larguero with an angle of round troquel, a tower of round troquel says where the entrepaños cannot go (below); the catalog has it since
+        // Lote 13, and what the other tests look at is the rest.
         private static bool IsUnheld(PickTowerIssue issue) => issue.Text.Contains("no van entrepaños, porque", StringComparison.Ordinal);
 
         // What the notice says of the escalón of round troquel, which goes where the larguero with an angle is missing.
@@ -77,7 +78,7 @@ namespace RackCad.Tests
         // ------------------------------------------------------------------ what there is and where
 
         [Theory]
-        [InlineData(FrameConstruction.StructuralBolted, RackTroquel.Redondo, Round, Round, 0.875, 4.0, 6.8125)]
+        [InlineData(FrameConstruction.StructuralBolted, RackTroquel.Redondo, Round, RoundAngle, 0.875, 4.0, 6.8125)]
         [InlineData(FrameConstruction.Formed, RackTroquel.GotaDeAgua, Escalon, Angle, 0.6053, 2.0, 4.9375)]
         public void EveryPostOfTheAisleHasALargueroAtTheNearestHole(FrameConstruction construction, RackTroquel troquel, string edge, string inner, double hole, double pitch, double rise)
         {
@@ -313,7 +314,8 @@ namespace RackCad.Tests
         {
             var plans = Plans(With(Example(), floors => floors with { BeamPeralte = 8 }));
             Assert.All(plans.Floors.Beams.Where(beam => !beam.IsRail), beam => Assert.Equal(6.0, beam.Peralte));
-            Assert.Equal("Piso de los pasillos: el larguero «" + plans.Floors.Edge.Label + "» no se hace con peralte 8\": va con 6\".", Assert.Single(Others(plans)).Text);
+            Assert.Equal(new[] { plans.Floors.Edge, plans.Floors.Inner }.Select(beam => "Piso de los pasillos: el larguero «" + beam.Label + "» no se hace con peralte 8\": va con 6\"."),
+                Others(plans).Select(issue => issue.Text));
         }
 
         // ------------------------------------------------------------------ the views and the BOM
@@ -398,11 +400,12 @@ namespace RackCad.Tests
 
             var posts = plans.Layout.PostsOf(6).ToList();
             var beams = added.Where(one => one.Category == LargueroBomBuilder.Larguero).ToList();
-            Assert.Equal(new[] { 2 * 3 * posts.Count, 2 * 3 * 2 * 3 }.OrderBy(count => count), beams.Select(one => one.Quantity).OrderBy(count => count)); // the largueros, and the rails of 3 in
+            // The escalones of the two ends, the ones with an angle in between, and the rails of 3 in.
+            Assert.Equal(new[] { 2 * 3 * 2, 2 * 3 * (posts.Count - 2), 2 * 3 * 2 * 3 }.OrderBy(count => count), beams.Select(one => one.Quantity).OrderBy(count => count));
 
-            // Two aisles, three levels and three in each header: over a separator a larguero of round troquel has nowhere to hold them (below).
+            // Two aisles, three levels and three in each field between two posts.
             var panels = added.Where(one => one.ProfileId == MezzaninePanels.PanelId).ToList();
-            Assert.Equal(2 * 3 * 3 * posts.Count(post => post.IsRight), panels.Sum(one => one.Quantity));
+            Assert.Equal(2 * 3 * 3 * (posts.Count - 1), panels.Sum(one => one.Quantity));
             Assert.Equal(plans.Floors.Panels.Sum(one => one.Along.Count), panels.Sum(one => one.Quantity));
             Assert.Equal(plans.Floors.Panels.Select(one => Math.Round(one.Length, 2)).Distinct().OrderBy(length => length), panels.Select(one => one.Length).OrderBy(length => length));
             Assert.All(panels, one => Assert.Equal((PickTowerFloorPlan.Floor, PickTowerTestKit.Catalog.DescribeId(MezzaninePanels.PanelId)), (one.Category, one.Description)));
@@ -419,7 +422,7 @@ namespace RackCad.Tests
             Assert.Equal(added.Count, rows.Count(row => row[0] == LargueroBomBuilder.Larguero || row[0] == PickTowerFloorPlan.Floor)
                                       - PickTowerBom.StructureRows(Plans(With(Example(), floors => floors with { IsOn = false }))).Count(row => row[0] == LargueroBomBuilder.Larguero));
             var bare = PickTowerBom.Build(With(Example(), floors => floors with { Joists = 0, Deck = PickTowerDeck.None, Rails = 0 }), PickTowerTestKit.Catalog);
-            Assert.Equal(before.Components.Count + 1, bare.Components.Count);
+            Assert.Equal(before.Components.Count + 2, bare.Components.Count); // the escalones of the ends and the ones with an angle
         }
 
         // ------------------------------------------------------------------ the entrepaños (Lote 12)
@@ -458,27 +461,23 @@ namespace RackCad.Tests
             }
         }
 
-        // The catalog of the repository with the larguero with an angle of round troquel, as the tables of the Owner have it: the rows of the escalón of
-        // round troquel and its point APOYO_ANGULO.
-        private static RackCatalog WithTheRoundAngle() => PickTowerTestKit.Load(folder =>
+        // The catalog of the repository without the larguero with an angle of round troquel: as it was until the Owner added it (Lote 13), and as the catalog
+        // of a computer that does not have it is.
+        private static RackCatalog WithoutTheRoundAngle() => PickTowerTestKit.Load(folder =>
         {
-            void Add(string name, IEnumerable<string> rows) => File.AppendAllText(Path.Combine(folder, name), "\r\n" + string.Join("\r\n", rows) + "\r\n", Encoding.Latin1);
-            IEnumerable<string> Like(string name, string id) => File.ReadAllLines(Path.Combine(folder, name), Encoding.Latin1)
-                .Where(row => row.StartsWith(id + ",", StringComparison.Ordinal)).Select(row => row.Replace(id, RoundAngle, StringComparison.Ordinal));
-            Add("secciones.csv", File.ReadAllLines(Path.Combine(folder, "secciones.csv"), Encoding.Latin1).Where(row => row.StartsWith("LARGUERO," + Angle + ",", StringComparison.Ordinal))
-                .Select(row => row.Replace(Angle, RoundAngle, StringComparison.Ordinal).Replace("MENSULA_3_REMACHES_CAL_10", "MENSULA_TROQUEL_REDONDO_CAL_10", StringComparison.Ordinal)));
-            Add("blocks.csv", Like("blocks.csv", Round));
-            Add("connection-layout.csv", Like("connection-layout.csv", Round).Concat(new[]
+            foreach (var name in new[] { "secciones.csv", "blocks.csv", "connection-layout.csv" })
             {
-                RoundAngle + ",APOYO_ANGULO,LATERAL,0.0529,0,,5.1875,0,", RoundAngle + ",APOYO_ANGULO,PLANTA,0.0375,0,,0.98,0,",
-            }));
+                var path = Path.Combine(folder, name);
+                File.WriteAllLines(path, File.ReadAllLines(path, Encoding.Latin1)
+                    .Where(row => !row.StartsWith(RoundAngle + ",", StringComparison.Ordinal) && !row.Contains("," + RoundAngle + ",", StringComparison.Ordinal)), Encoding.Latin1);
+            }
         });
 
         [Fact]
         public void OnRoundTroquelTheyGoOnlyWithinAHeaderUntilTheCatalogHasItsLargueroWithAnAngle()
         {
             // The escalón of round troquel has a rest point toward one side only: they go between the two posts of a header, and over a separator they have none.
-            var plans = Plans(Example());
+            var plans = Plans(Example(), WithoutTheRoundAngle());
             var posts = plans.Layout.PostsOf(6).ToList();
             var separators = Enumerable.Range(0, posts.Count - 1).Where(i => posts[i].IsRight || !posts[i + 1].IsRight).ToList();
             Assert.True(separators.Count > 1);
@@ -489,13 +488,13 @@ namespace RackCad.Tests
             Assert.All(plans.Floors.Panels, one => Assert.Contains(posts, post => post.Position == one.From && !post.IsRight));
             View(plans, PickTowerViewKind.Section, 7); // a warning: the tower is still drawn
 
-            // With it they go in every field, its angle over the separators, and nothing is said.
-            var added = Plans(Example(), WithTheRoundAngle());
+            // With it, as the Owner added it, they go in every field, its angle over the separators, and nothing is said.
+            var added = Plans(Example());
             Assert.Empty(added.Issues);
             Assert.Equal((Round, RoundAngle), (added.Floors.Edge.Id, added.Floors.Inner.Id));
             Assert.Equal(2 * 3 * (posts.Count - 1), added.Floors.Panels.Count);
             var over = added.Floors.Panels.First(one => posts.Any(post => post.Position == one.From && post.IsRight));
-            Assert.Equal((Math.Round(over.From - 0.0529, 4), Math.Round(over.From - 0.0375, 4)), (Math.Round(over.Start, 4), Math.Round(over.PlanStart, 4)));
+            Assert.Equal((Math.Round(over.From - 0.053, 4), Math.Round(over.From - 0.0375, 4)), (Math.Round(over.Start, 4), Math.Round(over.PlanStart, 4)));
             Assert.Equal(over.Elevation + 6.8125, over.Top, 6);
         }
 
@@ -523,7 +522,7 @@ namespace RackCad.Tests
         public void WhereTheyCannotGoIsSaidOnceOrForEachLevelWhenTheLevelsAreNotAlike()
         {
             // A header of the first line of the first aisle cut lower: at its third level that aisle has other fields, and each level says its own.
-            var plans = Plans(PickTowerEditing.WithHeaderHeight(Example(), new[] { new PickTowerHeaderKey(6, PickTowerHeaderZone.A, 2) }, 200));
+            var plans = Plans(PickTowerEditing.WithHeaderHeight(Example(), new[] { new PickTowerHeaderKey(6, PickTowerHeaderZone.A, 2) }, 200), WithoutTheRoundAngle());
             var posts = plans.Layout.PostsOf(6).ToList();
             IEnumerable<int> Unheld(int front, int level) => plans.Floors.Stretches.Where(one => one.Front == front && one.Level == level).SelectMany(one => Enumerable.Range(0, posts.Count - 1)
                 .Where(i => posts[i].Position >= one.From - 1e-6 && posts[i + 1].Position <= one.To + 1e-6 && (posts[i].IsRight || !posts[i + 1].IsRight)));

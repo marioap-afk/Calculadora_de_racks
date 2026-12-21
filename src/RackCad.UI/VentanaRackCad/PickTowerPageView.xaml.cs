@@ -350,7 +350,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             foreach (var (look, text) in new[]
             {
-                (PickTowerCellLook.PushBack, "PB, Push Back"), (PickTowerCellLook.Dynamic, "D, Dinámico"), (PickTowerCellLook.Through, "→, cama corrida de lado a lado"),
+                (PickTowerCellLook.PushBack, "PB, Push Back"), (PickTowerCellLook.Dynamic, "D, Dinámico"), (PickTowerCellLook.Through, "→, Dinámico de lado a lado"),
                 (PickTowerCellLook.Floor, "P, picking a piso"), (PickTowerCellLook.Tunnel, "Túnel transversal"),
             })
             {

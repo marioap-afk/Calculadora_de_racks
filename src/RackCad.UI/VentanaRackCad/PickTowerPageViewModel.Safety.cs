@@ -136,7 +136,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public string ChosenGuideNote =>
             Guide == null ? "La torre no lleva guía de entrada: para añadirla, elige su variante en «Extremos y seguridad»."
-            : GuideCells(_chosen).Count == 0 ? "La llevan las camas dinámicas y las corridas, en el lado por donde se cargan."
+            : GuideCells(_chosen).Count == 0 ? "La llevan los dinámicos, también los de lado a lado, en el lado por donde se cargan."
             : _sideMode != PickTowerSideMode.Both && GuideCells(_chosen).Any(cell => PickTowerSafetyRules.TakesGuides(Draft, cell.Front, cell.Level, PickTowerSide.A)
                                                                                     && PickTowerSafetyRules.TakesGuides(Draft, cell.Front, cell.Level, PickTowerSide.B))
                 ? "Es del frente y el nivel: vale para los dos lados." : string.Empty;
@@ -148,7 +148,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (Guide == null) return "Esta torre no lleva guía de entrada. Para añadirla, elige su variante en «Variante y medidas».";
                 var beds = PickTowerSafetyTable.GuideBeds(Draft);
-                if (beds.Count == 0) return "Ninguna cama la lleva: la llevan las dinámicas y las corridas.";
+                if (beds.Count == 0) return "Ninguna cama la lleva: la llevan los dinámicos, también los de lado a lado.";
                 var with = beds.Count(HasGuideAt);
                 return with == beds.Count ? "Guía de entrada en todas las camas que la llevan (" + PickTowerNumbers.Count(with) + ")."
                     : with == 0 ? "Guía de entrada en ninguna cama."

@@ -114,7 +114,7 @@ namespace RackCad.Application.BomItems
                     new(Largueros, "Largueros", "largueros IN/OUT, de troquel redondo e intermedios, como en el BOM, con los del piso de los pasillos; los del túnel no se cuentan"),
                     new(LarguerosIntermedios, "LarguerosIntermedios", "solo los largueros intermedios, como en el BOM"),
                     new(Separadores, "Separadores", "separadores, como en el BOM"),
-                    new(Camas, "Camas", "camas, como en el BOM; una corrida es una"),
+                    new(Camas, "Camas", "camas, como en el BOM; un dinámico de lado a lado es una"),
                     new(PosicionesTarima, "PosicionesTarima", "tarimas que caben en la torre, con las del piso"),
                 },
             };

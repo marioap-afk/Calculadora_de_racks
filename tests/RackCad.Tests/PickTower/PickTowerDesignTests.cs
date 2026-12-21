@@ -25,9 +25,10 @@ namespace RackCad.Tests
     /// <summary>What the tests of a tower share: the catalog of the repository and a tower with every field away from its default.</summary>
     internal static class PickTowerTestKit
     {
-        // The pieces of round troquel the Owner adds with docs/guias/piezas-troquel-redondo.md (Lote 11).
+        // The pieces of round troquel the Owner adds with docs/guias/piezas-troquel-redondo.md (Lote 11) and that have not come yet: the omega
+        // post and the tube. His three largueros came in Lote 13 (D-142), and the tests see them as the catalog has them.
         private static readonly Regex Coming = new Regex(
-            "(^|,)(POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO|LARGUERO_(ESCALON_CON_ANGULO|ESCALON_INVERTIDO|ESCALON_INVERTIDO_CAL14|ESCALON_INVERTIDO_CON_ANGULO|TUBO_1_9)_TROQUEL_REDONDO),", RegexOptions.Compiled);
+            "(^|,)(POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO|LARGUERO_TUBO_1_9_TROQUEL_REDONDO),", RegexOptions.Compiled);
 
         private static readonly Lazy<RackCatalog> Loaded = new Lazy<RackCatalog>(() => Load(_ => { }));
 

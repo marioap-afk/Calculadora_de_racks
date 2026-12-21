@@ -14,9 +14,9 @@ using Xunit;
 namespace RackCad.Tests
 {
     /// <summary>
-    /// I-79 (Lote 11, ADR-0082): the troquel of the post decides its largueros, and the catalog says both. The omega post of round troquel and the largueros
-    /// of its ménsula are not in the catalog yet: here their rows are added to a copy of its files, as <c>docs/guias/piezas-troquel-redondo.md</c> tells, and
-    /// the tower takes them with no change of the program.
+    /// I-79 (Lote 11, ADR-0082): the troquel of the post decides its largueros, and the catalog says both. The largueros of the ménsula of round troquel came
+    /// from the Owner in Lote 13; the omega post of round troquel is not in the catalog yet: here its rows are added to a copy of its files, as
+    /// <c>docs/guias/piezas-troquel-redondo.md</c> tells, and the tower takes it with no change of the program.
     /// </summary>
     public class RackTroquelesTests
     {
@@ -27,9 +27,8 @@ namespace RackCad.Tests
 
         private static RackCatalog Catalog => PickTowerTestKit.Catalog;
 
-        // The catalog of the repository with the rows the Owner will add: the post, with the points of the one of today but its first round hole, and the
-        // larguero with an angle, with the ones of the escalón of round troquel and the rest point of its angle (Lote 12), as the tables of the Owner have them.
-        private static RackCatalog WithTheNewPieces(string perforacion, string postId = RoundOmega) => PickTowerTestKit.Load(folder =>
+        // The catalog of the repository with the rows the Owner will add for the post: the points of the one of today but its first round hole.
+        private static RackCatalog WithTheRoundPost(string perforacion, string postId = RoundOmega) => PickTowerTestKit.Load(folder =>
         {
             string Path_(string name) => Path.Combine(folder, name);
             string[] Found() => CatalogValidator.ValidateDirectory(folder).Issues.Select(issue => issue.ToString()).ToArray();
@@ -38,13 +37,9 @@ namespace RackCad.Tests
             string[] Like(string name, string id, string other, Func<string, string> change = null) => File.ReadAllLines(Path_(name), Encoding.Latin1)
                 .Where(row => row.StartsWith(id + ",", StringComparison.Ordinal)).Select(row => (change ?? (one => one))(row.Replace(id, other, StringComparison.Ordinal))).ToArray();
 
-            Add("secciones.csv",
-                "POSTE," + postId + ",Poste omega atornillable con troquel redondo,,OMEGA,,,3,,0.0747,in,14,,,,,,,,,,,," + perforacion + ",,",
-                "LARGUERO," + RoundAngle + ",Larguero escalón con ángulo troquel redondo,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,");
-            foreach (var (id, other) in new[] { (Omega, postId), (RoundEscalon, RoundAngle) }) Add("blocks.csv", Like("blocks.csv", id, other));
+            Add("secciones.csv", "POSTE," + postId + ",Poste omega atornillable con troquel redondo,,OMEGA,,,3,,0.0747,in,14,,,,,,,,,,,," + perforacion + ",,");
+            Add("blocks.csv", Like("blocks.csv", Omega, postId));
             Add("connection-layout.csv", Like("connection-layout.csv", Omega, postId, row => row.Contains("TROQUEL_LARGUERO,FRONTAL", StringComparison.Ordinal) ? row.Replace("0.6053", "0.875", StringComparison.Ordinal) : row));
-            Add("connection-layout.csv", Like("connection-layout.csv", RoundEscalon, RoundAngle));
-            Add("connection-layout.csv", RoundAngle + ",APOYO_ANGULO,LATERAL,0.0529,0,,5.1875,0,", RoundAngle + ",APOYO_ANGULO,PLANTA,0.0375,0,,0.98,0,");
 
             // The validator of the catalog finds nothing in the new rows that it did not find before.
             Assert.Empty(Found().Except(before));
@@ -64,7 +59,10 @@ namespace RackCad.Tests
                     "LARGUERO_ESCALON_CAL14_3_REMACHES", "LARGUERO_ESCALON_CON_ANGULO_3_REMACHES", "LARGUERO_ESCALON_INVERTIDO_CAL14_3_REMACHES",
                     "LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_3_REMACHES", "LARGUERO_TUBO_1_9_3_REMACHES",
                 }, RackTroqueles.BeamsFor(Catalog, RackTroquel.GotaDeAgua).Select(beam => beam.Id).OrderBy(id => id, StringComparer.Ordinal));
-            Assert.Equal(new[] { RoundEscalon }, RackTroqueles.BeamsFor(Catalog, RackTroquel.Redondo).Select(beam => beam.Id)); // not the C6 of the bed of a Dinámico
+            Assert.Equal(new[] // the escalón, and the three the Owner added in Lote 13; not the C6 of the bed of a Dinámico
+                {
+                    RoundAngle, "LARGUERO_ESCALON_INVERTIDO_CAL14_TROQUEL_REDONDO", "LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_TROQUEL_REDONDO", RoundEscalon,
+                }, RackTroqueles.BeamsFor(Catalog, RackTroquel.Redondo).Select(beam => beam.Id).OrderBy(id => id, StringComparer.Ordinal));
             Assert.Equal(RackTroquel.Redondo, RackTroqueles.OfBeam(Catalog, "LARGUERO_IN_OUT_C6"));
             Assert.Equal(RackTroquel.Unknown, RackTroqueles.OfBeam(Catalog, "LARGUERO_ESCALON_INFINITO"));
             Assert.Empty(RackTroqueles.BeamsFor(Catalog, RackTroquel.Unknown));
@@ -92,12 +90,12 @@ namespace RackCad.Tests
         [InlineData("", RoundOmega, RackTroquel.Redondo)] // empty, by its id
         [InlineData("", "POSTE_OMEGA_NUEVO", RackTroquel.GotaDeAgua)]
         public void TheColumnOfThePostRulesOverItsId(string perforacion, string id, RackTroquel expected) =>
-            Assert.Equal(expected, RackTroqueles.OfPost(WithTheNewPieces(perforacion, id), id));
+            Assert.Equal(expected, RackTroqueles.OfPost(WithTheRoundPost(perforacion, id), id));
 
         [Fact]
         public void AnOmegaPostOfRoundTroquelTakesItsLarguerosByItself()
         {
-            var catalog = WithTheNewPieces("REDONDO");
+            var catalog = WithTheRoundPost("REDONDO");
             var formed = PickTowerEditing.WithConstruction(PickTowerExample.Create(), FrameConstruction.Formed);
 
             // It is offered, and the tower with it hangs its floors every 4 in from its first hole, with the largueros of its ménsula.
@@ -119,7 +117,7 @@ namespace RackCad.Tests
             var aisles = PickTowerEditing.WithUse(rack, Enumerable.Range(1, rack.Fronts.Count), PickTowerFrontUse.Aisle) with { CrossTunnels = Array.Empty<PickTowerCrossTunnel>() };
             Assert.Empty(new PickTowerPlans(aisles, catalog).Issues);
 
-            // A structural tower takes the new larguero too, and a formed one that did not choose the new post stays with the one it had.
+            // A structural tower has the larguero with an angle too, and a formed one that did not choose the new post stays with the one it had.
             Assert.Equal(RoundAngle, new PickTowerPlans(PickTowerExample.Create(), catalog).Floors.Inner.Id);
             var before = new PickTowerPlans(formed, catalog).Floors;
             Assert.Equal((Omega, RackTroquel.GotaDeAgua, "LARGUERO_ESCALON_CON_ANGULO_3_REMACHES"), (before.PostId, before.Troquel, before.Inner.Id));
@@ -135,8 +133,7 @@ namespace RackCad.Tests
         {
             var id = Catalog.StructuralPostProfiles.Single(post => post.Width == 3).Id;
             var plans = new PickTowerPlans(PickTowerEditing.WithPost(PickTowerExample.Create(), id), Catalog);
-            Assert.Equal(new[] { "no van entrepaños, porque" }, plans.Issues.Select(issue => issue.Text.Contains("no van entrepaños, porque", StringComparison.Ordinal)
-                ? "no van entrepaños, porque" : issue.Text)); // the round troquel has no larguero with an angle yet (Lote 12)
+            Assert.Empty(plans.Issues); // since Lote 13 the round troquel has its larguero with an angle
             Assert.Equal(id, plans.Floors.PostId);
             var posts = PickTowerBom.Build(plans).Components.SelectMany(one => one.Pieces).Where(line => line.Category == BomBuilder.Post).ToList();
             Assert.NotEmpty(posts);

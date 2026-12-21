@@ -108,7 +108,7 @@ namespace RackCad.Tests
             Assert.Equal(("picktower.level.elevation@2", "Elevación del nivel 2"), Named(Elevation(2)));
             Assert.Equal(("picktower.front.width@3", "Largo de larguero de F3"), Named(Width(3)));
             Assert.Equal(("picktower.cell.pallets@1.1.2", "Tarimas de fondo de F1 · piso del lado B"), Named(Pallets(1, 0, PickTowerSide.B)));
-            Assert.Equal(("picktower.through.pallets@1.4", "Tarimas de la cama corrida de F1 · N3"), Named(Through(1, 3)));
+            Assert.Equal(("picktower.through.pallets@1.4", "Tarimas del dinámico de lado a lado de F1 · N3"), Named(Through(1, 3)));
             Assert.Equal(("picktower.header.height@8.2.2", "Altura de la cabecera de P8 · cabecera 2 desde el lado B"), Named(Own(7, PickTowerHeaderZone.B, 2)));
             Assert.Equal(("picktower.level.floor@1", "Elevación del piso del pasillo del nivel 1"), Named(SelectivePlace.TowerLevel(1).Of(PickTowerLinkedProperties.FloorElevation)));
             static (string, string) Named(PropertyId property)

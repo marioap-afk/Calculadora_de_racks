@@ -157,9 +157,9 @@ namespace RackCad.Tests
             var catalog = LargueroSectionCatalog.Build(Rack, Aisc);
 
             Assert.Equal(catalog.CountOf(LargueroSectionSource.RackCad), catalog.Filter(LargueroSectionSource.RackCad, null, null).Count);
-            Assert.Equal(6, catalog.Filter(LargueroSectionSource.RackCad, "Escalón", "").Count);
+            Assert.Equal(9, catalog.Filter(LargueroSectionSource.RackCad, "Escalón", "").Count); // I-79 (Lote 13): +3 of troquel redondo
             Assert.Equal(new[] { "LARGUERO_ESCALON_INFINITO" }, catalog.Filter(null, null, "ajuste INFINITO").Select(o => o.Id).ToArray());
-            Assert.Equal(6, catalog.Filter(LargueroSectionSource.RackCad, null, "escalon").Count); // no accent typed
+            Assert.Equal(9, catalog.Filter(LargueroSectionSource.RackCad, null, "escalon").Count); // no accent typed
             Assert.Contains(catalog.Filter(LargueroSectionSource.Aisc, "Tubo rectangular (PTR)", "hss 4x4"), o => o.Name.StartsWith("HSS4X4", StringComparison.Ordinal));
             Assert.Equal(new[] { "C10X15.3" }, catalog.Filter(LargueroSectionSource.Aisc, null, "c10x15.3").Select(o => o.Name).ToArray());
             // The name in the catalog and the id find the row too.

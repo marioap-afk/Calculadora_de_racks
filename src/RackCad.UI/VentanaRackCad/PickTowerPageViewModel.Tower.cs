@@ -465,7 +465,7 @@ namespace RackCad.UI.VentanaRackCad
                 case PickTowerLoad.Floor: return ("P " + pallets, PickTowerCellLook.Floor, "picking a piso, " + pallets + " de fondo");
                 case PickTowerLoad.Through:
                     var loadedAtB = front.At(key.Level).Through.LoadedAtB;
-                    return ((loadedAtB ? "← " : "→ ") + pallets, PickTowerCellLook.Through, "cama corrida de " + (loadedAtB ? "B hacia A, " : "A hacia B, ") + pallets + " de fondo");
+                    return ((loadedAtB ? "← " : "→ ") + pallets, PickTowerCellLook.Through, "Dinámico de lado a lado, de " + (loadedAtB ? "B hacia A, " : "A hacia B, ") + pallets + " de fondo");
                 default: return ("–", PickTowerCellLook.Empty, "vacío");
             }
         }
@@ -508,7 +508,7 @@ namespace RackCad.UI.VentanaRackCad
             new PickTowerOption<PickTowerLoad>(PickTowerLoad.Nothing, "Vacío"),
             new PickTowerOption<PickTowerLoad>(PickTowerLoad.PushBack, "Push Back"),
             new PickTowerOption<PickTowerLoad>(PickTowerLoad.Dynamic, "Dinámico"),
-            new PickTowerOption<PickTowerLoad>(PickTowerLoad.Through, "Cama corrida"),
+            new PickTowerOption<PickTowerLoad>(PickTowerLoad.Through, "Dinámico de lado a lado"),
             new PickTowerOption<PickTowerLoad>(PickTowerLoad.Floor, "Picking a piso"),
         };
 
@@ -526,7 +526,7 @@ namespace RackCad.UI.VentanaRackCad
                 var left = _chosen.Count(key => !PickTowerEditing.Goes(value.Value, key.Level));
                 _loadNote = left == 0 ? string.Empty
                     : value.Value == PickTowerLoad.Floor ? "«Picking a piso» solo va en el piso: los niveles de arriba quedaron como estaban."
-                    : "La cama corrida va en los niveles de arriba: el piso quedó como estaba.";
+                    : "El dinámico de lado a lado va en los niveles de arriba: el piso quedó como estaba.";
                 Pallets.Show(null, force: true); // what was written there was about the load of before
                 Write(() => Keeping(() => _editor.ChangeLoad(_chosen, value.Value)));
             }

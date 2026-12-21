@@ -76,7 +76,9 @@ namespace RackCad.Tests
             // taking the beam profiles from 3 to 4. Append-only; no existing row changed.
             // I-69: the Owner added four largueros (escalón invertido cal 14, escalón con ángulo, escalón invertido
             // con ángulo, tubo 1.9), taking the beam profiles from 4 to 8. Append-only; no existing row changed.
-            Assert.Equal(8, catalog.BeamProfiles.Count);
+            // I-79 (Lote 13): the Owner's three largueros of troquel redondo (escalón con ángulo, escalón invertido cal 14 and
+            // escalón invertido con ángulo), taking them from 8 to 11. Append-only; no existing row changed.
+            Assert.Equal(11, catalog.BeamProfiles.Count);
             Assert.Single(catalog.SpacerProfiles);
 
             // I-78: the entrepaño of the mezzanine floor goes to its own list, and to none of the others.
@@ -95,7 +97,8 @@ namespace RackCad.Tests
             // move: those two rows are routed to the structural lists (StructuralCatalogTests).
             // I-72 A-2: +2 ESTRUCTURAL rows for the CPS 4" post and the 2" angle.
             // I-78: +1 row from the Owner, the entrepaño of the mezzanine floor (rol ENTREPANO), routed to its own list.
-            Assert.Equal(17, rows.Count);
+            // I-79 (Lote 13): +3 larguero rows from the Owner, of troquel redondo.
+            Assert.Equal(20, rows.Count);
             Assert.All(rows, row => Assert.True(SeccionRoles.IsRecognized(row.Rol), "rol no reconocido: " + row.Rol));
         }
 
