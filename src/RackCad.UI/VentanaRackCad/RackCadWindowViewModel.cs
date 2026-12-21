@@ -28,6 +28,8 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Órdenes y atajos», behind «Ayuda» of the header (T4 ut, UT-09): a page of the window, not a section of the column.</summary>
         Ayuda,
 
+        Rendimiento, // I-82: «Rendimiento» of the drawing, behind its button of the header, like «Ayuda»; not a section of the column
+
         Larguero, // T5 lg: «Nuevo › Larguero», the draft in construction (LG-01 to LG-03); under «Nuevo», not a section of the column
 
         Almacen, // T5 al: «Almacén» (prototype «almacen», question 1)
@@ -212,6 +214,7 @@ namespace RackCad.UI.VentanaRackCad
             };
             WireBom(); // T4 bom
             WireWarehouse(); // T5 al: the page «Almacén» (RackCadWindowViewModel.Warehouse.cs)
+            WirePerformance(); // I-82: RACKRENDIMIENTO and RACKALIGERAR answer in the page «Rendimiento» (RackCadWindowViewModel.Performance.cs)
             WireShortcuts(); // T6 rl: RACKVARIABLES and RACKPROPIEDADES open their page (RackCadWindowViewModel.Shortcuts.cs)
             WireRename(); // I-81: RACKRENOMBRAR (RackCadWindowViewModel.Rename.cs)
             WireStructuralSection(); // T7 per: «Nuevo › Perfil estructural» (RackCadWindowViewModel.StructuralSection.cs)
