@@ -8,8 +8,10 @@ using RackCad.Application.Geometry;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.PickTower;
+using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.Application.Systems.PickTower
 {
@@ -237,26 +239,44 @@ namespace RackCad.Application.Systems.PickTower
             loose.Add(Text("B", view, total + 24, top + 14, TitleHeight));
             Levels(plans, loose, view, key.Number);
 
-            foreach (var module in layout.Modules) loose.Add(Measure(view, module.Start, 0, module.End, 0, -24));
-            loose.Add(Measure(view, 0, 0, total, 0, -60));
+            // Lote 15: «Estándar» are the ones a cut always had; «Mínimo» only the whole depth and height, «Detallado» also the elevation of each level.
+            var detail = DetailOf(rack, DimensionViewKind.Lateral);
+            if (detail >= DimensionDetail.Standard) foreach (var module in layout.Modules) loose.Add(Measure(view, module.Start, 0, module.End, 0, -24));
+            if (detail >= DimensionDetail.Minimal) loose.Add(Measure(view, 0, 0, total, 0, -60));
             var over = layout.Modules.Where(module => module.Zone == PickTowerZone.Tunnel).ToList();
-            if (over.Count > 0)
+            if (over.Count > 0 && detail >= DimensionDetail.Standard)
             {
                 loose.Add(Measure(view, over[0].Start, 0, over[over.Count - 1].End, 0, -42));
                 var middle = (over[0].Start + over[over.Count - 1].End) / 2;
                 loose.Add(Measure(view, middle, 0, middle, layout.Central.Clear, 0));
             }
 
-            var left = Heights(view, layout.Modules.Where(module => module.IsHeader).Select(module => line.Spans[module.Index].Top), loose);
-            return View(key, drawn.Headers, loose, -left, -BottomMargin, total + RightMargin, top + TopMargin) with { Lines = plans.Floors.LateralLines(key.Number).ToList() };
+            var left = Heights(view, detail, layout.Modules.Where(module => module.IsHeader).Select(module => line.Spans[module.Index].Top), loose);
+            var right = Elevations(plans, view, detail, total, loose);
+            return View(key, drawn.Headers, loose, -left, -BottomMargin, total + right, top + TopMargin) with { Lines = plans.Floors.LateralLines(key.Number).ToList() };
         }
 
-        // One dimension for each height its headers go up to, the lowest one nearest; it says how far to the left they take.
-        private static double Heights(string view, IEnumerable<double> tops, ICollection<HeaderBlockInstance> loose)
+        /// <summary>Lote 15: the dimensions a kind of view draws, by the level of the tower and its boxes, with the rule of the other systems.</summary>
+        internal static DimensionDetail DetailOf(PickTowerRack rack, DimensionViewKind kind) => DimensionViewPolicy.EffectiveDetail(rack.Dimensions, rack.DimensionViews, kind);
+
+        // One dimension for each height its headers go up to, the lowest one nearest; it says how far to the left they take. «Mínimo» has only the
+        // highest one, and «Ninguna» none.
+        private static double Heights(string view, DimensionDetail detail, IEnumerable<double> tops, ICollection<HeaderBlockInstance> loose)
         {
-            var heights = tops.Distinct().OrderBy(top => top).ToList();
+            var heights = detail == DimensionDetail.None ? new List<double>() : tops.Distinct().OrderBy(top => top).ToList();
+            if (detail == DimensionDetail.Minimal && heights.Count > 1) heights = new List<double> { heights[^1] };
             for (var i = 0; i < heights.Count; i++) loose.Add(Measure(view, 0, 0, 0, heights[i], -120 - i * HeightStep));
             return LeftMargin + Math.Max(0, heights.Count - 1) * HeightStep;
+        }
+
+        // Lote 15, «Detallado»: the elevation of each level over the floor, at the right of the view, the lowest one nearest; it says how far to the right
+        // the view takes.
+        private static double Elevations(PickTowerPlans plans, string view, DimensionDetail detail, double x, ICollection<HeaderBlockInstance> loose)
+        {
+            if (detail != DimensionDetail.Detailed) return RightMargin;
+            var levels = Enumerable.Range(1, Math.Max(0, plans.Rack.LevelCount - 1)).Select(plans.Layout.ElevationOf).ToList();
+            for (var i = 0; i < levels.Count; i++) loose.Add(Measure(view, x, 0, x, levels[i], 30 + i * HeightStep));
+            return RightMargin + levels.Count * HeightStep;
         }
 
         // The name of each level at its elevation; in the cut of an aisle with a floor there, the height that is walked on.
@@ -287,9 +307,14 @@ namespace RackCad.Application.Systems.PickTower
             Levels(plans, loose, view);
             for (var front = 1; front <= rack.Fronts.Count; front++)
                 loose.Add(Text(front.ToString(CultureInfo.InvariantCulture), view, (plans.Lines[front - 1] + plans.Lines[front]) / 2, -18, TextHeight));
-            loose.Add(Measure(view, 0, 0, length, 0, -48));
-            var left = Heights(view, tops, loose);
-            return View(key, drawn.Headers, loose, -left, -BottomMargin, length + RightMargin, top + TopMargin) with { Lines = plans.Floors.FrontalLines(side).ToList() };
+            // Lote 15: «Detallado» also has the width of each front and the elevation of each level.
+            var detail = DetailOf(rack, DimensionViewKind.Frontal);
+            if (detail >= DimensionDetail.Minimal) loose.Add(Measure(view, 0, 0, length, 0, -48));
+            if (detail == DimensionDetail.Detailed)
+                for (var front = 1; front <= rack.Fronts.Count; front++) loose.Add(Measure(view, plans.Lines[front - 1], 0, plans.Lines[front], 0, -32));
+            var left = Heights(view, detail, tops, loose);
+            var right = Elevations(plans, view, detail, length, loose);
+            return View(key, drawn.Headers, loose, -left, -BottomMargin, length + right, top + TopMargin) with { Lines = plans.Floors.FrontalLines(side).ToList() };
         }
 
         // ------------------------------------------------------------------ the plan of a level
@@ -308,8 +333,20 @@ namespace RackCad.Application.Systems.PickTower
             loose.Add(Text("B", view, total + 24, length + 14, TitleHeight));
             for (var front = 1; front <= rack.Fronts.Count; front++)
                 loose.Add(Text(front.ToString(CultureInfo.InvariantCulture), view, -24, (plans.Lines[front - 1] + plans.Lines[front]) / 2, TextHeight));
-            loose.Add(Measure(view, 0, 0, total, 0, -48));
-            loose.Add(Measure(view, 0, 0, 0, length, -60));
+            // Lote 15: «Mínimo» and «Estándar» are the two whole measures it always had; «Detallado» also has each module and each front.
+            var detail = DetailOf(rack, DimensionViewKind.Planta);
+            if (detail >= DimensionDetail.Minimal)
+            {
+                loose.Add(Measure(view, 0, 0, total, 0, -48));
+                loose.Add(Measure(view, 0, 0, 0, length, -60));
+            }
+
+            if (detail == DimensionDetail.Detailed)
+            {
+                foreach (var module in plans.Layout.Modules) loose.Add(Measure(view, module.Start, 0, module.End, 0, -30));
+                for (var front = 1; front <= rack.Fronts.Count; front++) loose.Add(Measure(view, 0, plans.Lines[front - 1], 0, plans.Lines[front], -42));
+            }
+
             return View(key, drawn.Headers, loose, -LeftMargin, -BottomMargin, total + RightMargin, length + TopMargin) with { Lines = plans.Floors.PlanLines(level).ToList() };
         }
 

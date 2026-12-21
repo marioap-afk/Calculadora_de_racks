@@ -101,6 +101,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(HasTunnelLink));
             OnPropertyChanged(nameof(HasFloorsLink));
             OnPropertyChanged(nameof(GuideLink));
+            ForgetDimensionLinks(); // Lote 15
         }
 
         private void LinkFields()
@@ -124,6 +125,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanWriteDrawPallets));
             OnPropertyChanged(nameof(CanWriteReinforced));
             OnPropertyChanged(nameof(CanWriteHasTunnel));
+            LinkDimensions(); // Lote 15
             ShowHeaderChoices();
         }
 

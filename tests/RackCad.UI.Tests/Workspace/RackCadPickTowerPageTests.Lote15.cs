@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Workspace;
 using RackCad.Domain.Systems.PickTower;
+using RackCad.Domain.Systems.Shared;
 using RackCad.UI.VentanaRackCad;
 using Xunit;
 
@@ -66,6 +67,44 @@ namespace RackCad.UI.Tests
                 Assert.Equal((true, true), (box.IsChecked, box.IsEnabled));
                 box.IsChecked = false;
                 Assert.False(shown.Page.Rack!.DerivedPostReinforced);
+            });
+        }
+
+        // «Observa como se dibujan las cotas en los otros sistemas, debe de haber opción de poner o no y cuantas».
+        [Fact]
+        public void TheDimensionsHaveTheListAndTheBoxesOfTheOtherSystems()
+        {
+            var page = new Rig().Page;
+            var list = Assert.Single(page.DimensionChoices);
+            Assert.Equal(("Cotas", "Standard"), (list.Label, list.SelectedValue));
+            Assert.Equal(new[] { "Ninguna", "Mínimo", "Estándar", "Detallado" }, list.Options.Select(option => option.Label));
+            Assert.Equal((true, true, true), (page.DimensionsFrontal, page.DimensionsLateral, page.DimensionsPlanta));
+            Assert.Equal((true, true, true), (page.CanWriteDimensionsFrontal, page.CanWriteDimensionsLateral, page.CanWriteDimensionsPlanta));
+
+            list.SelectedValue = "Detailed";
+            Assert.Equal((DimensionDetail.Detailed, true), (page.Rack!.Dimensions, page.IsDirty));
+            Assert.Equal("Detailed", Assert.Single(page.DimensionChoices).SelectedValue);
+            page.DimensionsLateral = false;
+            Assert.Equal((DimensionViewVisibility?)(DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta), page.Rack!.DimensionViews);
+            Assert.Equal((true, false, true), (page.DimensionsFrontal, page.DimensionsLateral, page.DimensionsPlanta));
+            page.DimensionsLateral = true;
+            Assert.True(page.DimensionsLateral);
+
+            // The list and the boxes are the ones of «Rack», bound to the page.
+            StaTestRunner.Run(() =>
+            {
+                var shown = new Rig();
+                var view = new RackCadWindowView(shown.Window);
+                shown.Window.OpenPickTowerPage();
+                var tower = (PickTowerPageView)view.PickTowerPage.Content;
+                See(shown, tower, view, PickTowerPageViewModel.RackTabIndex);
+                var boxes = Descendants<CheckBox>(tower).Where(check => check.Name.StartsWith("TowerDimensions", System.StringComparison.Ordinal)).ToList();
+                Assert.Equal(new[] { "TowerDimensionsFrontal", "TowerDimensionsLateral", "TowerDimensionsPlanta" }, boxes.Select(box => box.Name));
+                Assert.All(boxes, box => Assert.Equal((true, true), (box.IsChecked, box.IsEnabled)));
+                boxes[2].IsChecked = false;
+                Assert.False(shown.Page.DimensionsPlanta);
+                var choices = Descendants<ItemsControl>(tower).Single(items => items.Name == "TowerDimensionChoices");
+                Assert.Same(shown.Page.DimensionChoices, choices.ItemsSource);
             });
         }
 

@@ -5,10 +5,12 @@ using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.PickTower;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
+using RackCad.Domain.Systems.Shared;
 using Xunit;
 using static RackCad.Tests.PostPeralteCommitFixture;
 
@@ -95,7 +97,8 @@ namespace RackCad.Tests
                 "picktower.hasTunnel", "picktower.tunnelWidth", "picktower.tunnelClear", "picktower.tunnelBeam", "picktower.crossTunnelBeam", "picktower.upperHeaderDepth",
                 "picktower.level.elevation", "picktower.front.width", "picktower.cell.pallets", "picktower.through.pallets",
                 "picktower.header.height", "picktower.floors.has", "picktower.level.floor", "picktower.floors.peralte", "picktower.floors.joists", "picktower.floors.rails",
-                "picktower.floors.railHeight", "picktower.post", "picktower.reinforced", "picktower.safety.botaVariante", "picktower.safety.botaLado", "picktower.safetyPost.botaLado", "picktower.safety.lateralVariante",
+                "picktower.floors.railHeight", "picktower.post", "picktower.reinforced", "picktower.dimensions", "picktower.dimensionsFrontal",
+                "picktower.dimensionsLateral", "picktower.dimensionsPlanta", "picktower.safety.botaVariante", "picktower.safety.botaLado", "picktower.safetyPost.botaLado", "picktower.safety.lateralVariante",
                 "picktower.safetyPost.lateralLado", "picktower.safety.desviadorVariante", "picktower.safety.desviadorLado", "picktower.safety.desviadorLongitud",
                 "picktower.safety.desviadorPrimerNivel", "picktower.safetyPostLevel.desviador", "picktower.safetyPost.defensaA", "picktower.safetyPost.defensaB",
                 "picktower.cell.guia",
@@ -159,6 +162,10 @@ namespace RackCad.Tests
                 (PickTowerLinkedProperties.FloorRails, Numbers(2), rack => rack.Floors.Rails, 2),
                 (PickTowerLinkedProperties.FloorRailHeight, Lengths(42), rack => rack.Floors.RailHeight, 42.0),
                 (PickTowerLinkedProperties.Reinforced, YesNo(false), rack => rack.DerivedPostReinforced, false), // Lote 15, after the post (in its own test)
+                (PickTowerLinkedProperties.Dimensions, Choice(VariableType.ChoiceDimensions, "Detailed"), rack => rack.Dimensions, DimensionDetail.Detailed),
+                (PickTowerLinkedProperties.DimensionsFrontal, YesNo(false), rack => DimensionViewPolicy.Shows(rack.DimensionViews, DimensionViewKind.Frontal), false),
+                (PickTowerLinkedProperties.DimensionsLateral, YesNo(false), rack => DimensionViewPolicy.Shows(rack.DimensionViews, DimensionViewKind.Lateral), false),
+                (PickTowerLinkedProperties.DimensionsPlanta, YesNo(false), rack => DimensionViewPolicy.Shows(rack.DimensionViews, DimensionViewKind.Planta), false),
             };
             Assert.Equal(PickTowerLinkedProperties.All.Where(measure => PickTowerSafetyProperties.FamilyOf(measure) == null && measure != PickTowerLinkedProperties.Post), // those, in PickTowerSafetyLinkTests; the post, in its own
                 cases.Select(item => SelectivePlace.BaseOf(item.Property)));

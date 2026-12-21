@@ -548,6 +548,31 @@
                             <TextBlock x:Name="TowerTotalText" Text="{Binding TotalText}" Style="{StaticResource UtPlain}" FontWeight="SemiBold" Margin="0,2,0,0" />
                         </StackPanel>
 
+                        <!-- Lote 15: the dimensions of the views, as in the other systems: how many, and in which kinds of view. -->
+                        <TextBlock Text="Cotas" Style="{StaticResource GroupTitle}" />
+                        <WrapPanel x:Name="TowerDimensions">
+                            <ItemsControl x:Name="TowerDimensionChoices" ItemsSource="{Binding DimensionChoices}" ItemTemplate="{StaticResource TowerListField}"
+                                          ItemsPanel="{StaticResource WrapItems}" Focusable="False" />
+                            <StackPanel Width="190" Margin="0,0,12,10">
+                                <CheckBox x:Name="TowerDimensionsFrontal" Content="Cotas en la frontal" IsChecked="{Binding DimensionsFrontal}" Margin="0,18,0,0" IsEnabled="{Binding CanWriteDimensionsFrontal}"
+                                          ToolTip="Las vistas frontales de los lados A y B." AutomationProperties.Name="Mostrar cotas en la frontal" />
+                                <ContentControl Content="{Binding DimensionsFrontalLink}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                                Visibility="{Binding DimensionsFrontalLink.InSight, Converter={StaticResource UtFlagToVisibility}, FallbackValue=Collapsed}" />
+                            </StackPanel>
+                            <StackPanel Width="190" Margin="0,0,12,10">
+                                <CheckBox x:Name="TowerDimensionsLateral" Content="Cotas en los cortes" IsChecked="{Binding DimensionsLateral}" Margin="0,18,0,0" IsEnabled="{Binding CanWriteDimensionsLateral}"
+                                          ToolTip="Los cortes de los frentes." AutomationProperties.Name="Mostrar cotas en los cortes" />
+                                <ContentControl Content="{Binding DimensionsLateralLink}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                                Visibility="{Binding DimensionsLateralLink.InSight, Converter={StaticResource UtFlagToVisibility}, FallbackValue=Collapsed}" />
+                            </StackPanel>
+                            <StackPanel Width="190" Margin="0,0,12,10">
+                                <CheckBox x:Name="TowerDimensionsPlanta" Content="Cotas en las plantas" IsChecked="{Binding DimensionsPlanta}" Margin="0,18,0,0" IsEnabled="{Binding CanWriteDimensionsPlanta}"
+                                          ToolTip="Las plantas de los niveles." AutomationProperties.Name="Mostrar cotas en las plantas" />
+                                <ContentControl Content="{Binding DimensionsPlantaLink}" ContentTemplate="{StaticResource VariableUnder}" Focusable="False"
+                                                Visibility="{Binding DimensionsPlantaLink.InSight, Converter={StaticResource UtFlagToVisibility}, FallbackValue=Collapsed}" />
+                            </StackPanel>
+                        </WrapPanel>
+
                         <!-- Any view of the tower: the very ones «Insertar en el dibujo…» hands to AutoCAD. -->
                         <TextBlock Text="Vistas" Style="{StaticResource GroupTitle}" />
                         <StackPanel x:Name="TowerOtherPanel" Visibility="{Binding IsValid, Converter={StaticResource UtFlagToVisibility}}">

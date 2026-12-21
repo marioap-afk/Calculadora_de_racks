@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
+using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.Domain.Systems.PickTower
 {
@@ -271,6 +272,18 @@ namespace RackCad.Domain.Systems.PickTower
         /// Dinámico and the Push Back. Always, unless somebody asks otherwise; a tower saved before has them alone, as it was drawn.
         /// </summary>
         public bool DerivedPostReinforced { get; init; } = true;
+
+        /// <summary>
+        /// Lote 15: how many dimensions the views draw, the levels of the other systems. <see cref="DimensionDetail.Standard"/> are the ones a tower
+        /// always drew, so a tower saved before draws them as it did; <see cref="DimensionDetail.None"/> draws none.
+        /// </summary>
+        public DimensionDetail Dimensions { get; init; } = DimensionDetail.Standard;
+
+        /// <summary>
+        /// Lote 15: the kinds of view that draw them, as «Mostrar cotas en» of the other systems: the front views of the sides (Frontal), the cuts
+        /// (Lateral) and the plans of the levels (Planta). Null is all of them, as a tower always drew them.
+        /// </summary>
+        public DimensionViewVisibility? DimensionViews { get; init; }
 
         /// <summary>The elevation of the lower end of the beds of each level over the floor, from the bottom up. The floor is not in the list.</summary>
         public IReadOnlyList<double> Levels { get; init; } = Array.Empty<double>();

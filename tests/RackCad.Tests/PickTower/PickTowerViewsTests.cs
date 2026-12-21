@@ -5,9 +5,11 @@ using RackCad.Application.Bom;
 using RackCad.Application.Drawing;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.PickTower;
+using RackCad.Application.Persistence;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
+using RackCad.Domain.Systems.Shared;
 using Xunit;
 
 namespace RackCad.Tests
@@ -403,6 +405,52 @@ namespace RackCad.Tests
             var single = Plans(Example() with { Construction = construction, DerivedPostReinforced = false });
             var posts = Enumerable.Range(0, single.Lines.Count).Sum(line => single.Cut(line).LooseInstances.Count(piece => piece.Role == HeaderBlockRole.Post));
             Assert.Equal((35, 35, 0), (posts, Count(PickTowerBom.Build(single), SystemBomBuilder.DerivedPost), Count(PickTowerBom.Build(single), SystemBomBuilder.ReinforcedPost)));
+        }
+
+        // Lote 15: «observa como se dibujan las cotas en los otros sistemas, debe de haber opción de poner o no y cuantas».
+        [Fact]
+        public void HowManyDimensionsAndInWhichViewsAsTheOtherSystemsAndStandardAreTheOnesOfAlways()
+        {
+            var rack = Example();
+            var layout = PickTowerLayout.Of(rack);
+            var (cut, face, plan) = (Cut(1), new PickTowerViewKey(PickTowerViewKind.Face, 0), new PickTowerViewKey(PickTowerViewKind.LevelPlan, 2));
+            List<HeaderBlockInstance> Dimensions(PickTowerRack of, PickTowerViewKey key) => Pieces(Plans(of), key).Where(piece => piece.Role == HeaderBlockRole.Dimension).ToList();
+            int Count(PickTowerRack of, PickTowerViewKey key) => Dimensions(of, key).Count;
+
+            // A new tower and one saved before draw the ones a tower always drew: each module, the whole depth, the tunnel and its free height and each
+            // height of the headers in the cut; the whole length and each height in a front view; the two whole measures in a plan.
+            Assert.Equal((DimensionDetail.Standard, (DimensionViewVisibility?)null), (rack.Dimensions, rack.DimensionViews));
+            var line = layout.LineOf(layout.CutLineOf(1));
+            var heights = layout.Modules.Where(module => module.IsHeader).Select(module => line.Spans[module.Index].Top).Distinct().Count();
+            var faceHeights = layout.Lines.Select(one => one.Spans[0].Top).Distinct().Count();
+            var (levels, fronts, modules) = (rack.LevelCount - 1, rack.Fronts.Count, layout.Modules.Count);
+            Assert.Equal((modules + 1 + 2 + heights, 1 + faceHeights, 2), (Count(rack, cut), Count(rack, face), Count(rack, plan)));
+            Assert.DoesNotContain("\"Dimensions\"", PickTowerDesign.JsonOf(rack), StringComparison.Ordinal);
+            var old = PickTowerDesign.Read(PickTowerDesign.JsonOf(rack)).PickTower;
+            Assert.Equal((DimensionDetail.Standard, (DimensionViewVisibility?)null), (old.Dimensions, old.DimensionViews));
+
+            // «Mínimo», the whole measures; «Ninguna», none; «Detallado», also each front, each module of the plan and the elevation of each level.
+            var minimal = rack with { Dimensions = DimensionDetail.Minimal };
+            Assert.Equal((2, 2, 2), (Count(minimal, cut), Count(minimal, face), Count(minimal, plan)));
+            var none = rack with { Dimensions = DimensionDetail.None };
+            Assert.Equal((0, 0, 0), (Count(none, cut), Count(none, face), Count(none, plan)));
+            var detailed = rack with { Dimensions = DimensionDetail.Detailed };
+            Assert.Equal((Count(rack, cut) + levels, Count(rack, face) + fronts + levels, 2 + modules + fronts), (Count(detailed, cut), Count(detailed, face), Count(detailed, plan)));
+            var elevations = Dimensions(detailed, cut).Where(piece => piece.DimensionOffset > 0).OrderBy(piece => piece.ConnectionAnchor.Y).ToList();
+            Assert.Equal(Enumerable.Range(1, levels).Select(layout.ElevationOf), elevations.Select(piece => piece.ConnectionAnchor.Y));
+            Assert.All(elevations, piece => Assert.Equal((layout.TotalDepth, 0.0), (piece.Insertion.X, piece.Insertion.Y)));
+            Assert.True(PickTowerViews.Build(Plans(detailed), cut).MaxX > PickTowerViews.Build(Plans(rack), cut).MaxX); // the view takes them in
+
+            // «Mostrar cotas en»: only the kinds of view with their box.
+            var cutsOnly = rack with { DimensionViews = DimensionViewVisibility.Lateral };
+            Assert.Equal((Count(rack, cut), 0, 0), (Count(cutsOnly, cut), Count(cutsOnly, face), Count(cutsOnly, plan)));
+            var noCuts = rack with { DimensionViews = DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta };
+            Assert.Equal((0, Count(rack, face), 2), (Count(noCuts, cut), Count(noCuts, face), Count(noCuts, plan)));
+            var kept = PickTowerDesign.Read(PickTowerDesign.JsonOf(noCuts with { Dimensions = DimensionDetail.Minimal })).PickTower;
+            Assert.Equal((DimensionDetail.Minimal, (DimensionViewVisibility?)(DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta)), (kept.Dimensions, kept.DimensionViews));
+
+            // The texts stay: the names of the levels and the numbers of the fronts are not dimensions.
+            Assert.Equal(Pieces(Plans(rack), face).Count(piece => piece.Role != HeaderBlockRole.Dimension), Pieces(Plans(none), face).Count(piece => piece.Role != HeaderBlockRole.Dimension));
         }
 
         public static TheoryData<string> Shapes => new TheoryData<string>

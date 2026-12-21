@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Systems.PickTower;
+using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.PickTower;
 
@@ -162,6 +163,12 @@ namespace RackCad.Application.ProjectVariables
         /// <summary>«Reforzar el poste derivado» (Lote 15), as in the Dinámico.</summary>
         public static readonly PropertyId Reinforced = PropertyId.Parse("picktower.reinforced");
 
+        // The dimensions of the views (Lote 15), as in the other systems: how many, and in which kinds of view.
+        public static readonly PropertyId Dimensions = PropertyId.Parse("picktower.dimensions");
+        public static readonly PropertyId DimensionsFrontal = PropertyId.Parse("picktower.dimensionsFrontal");
+        public static readonly PropertyId DimensionsLateral = PropertyId.Parse("picktower.dimensionsLateral");
+        public static readonly PropertyId DimensionsPlanta = PropertyId.Parse("picktower.dimensionsPlanta");
+
         // The floors of the aisles (Lote 11).
         public static readonly PropertyId HasFloors = PropertyId.Parse("picktower.floors.has");
         public static readonly PropertyId FloorPeralte = PropertyId.Parse("picktower.floors.peralte");
@@ -247,8 +254,14 @@ namespace RackCad.Application.ProjectVariables
             new PickTowerLinkedProperty(Post, VariableType.ChoicePost, LinkedPropertyDomain.Choice, null, Measure, Noun("Poste", "poste", false, 29),
                 (rack, _) => ChoiceCodes.OfOrNull(rack.PostId) ?? 0.0, (rack, _, value) => PickTowerEditing.WithPost(rack, ChoiceCodes.TextOf(value) ?? rack.PostId), misfit: PostMisfit),
             YesNo(Reinforced, rack => rack.DerivedPostReinforced, (rack, value) => rack with { DerivedPostReinforced = value }, "Reforzar el poste derivado",
-                "reforzar el poste derivado", 30), // Lote 15; the safety goes last, one place further
-        }.Concat(PickTowerSafetyProperties.Rows(FirstOrder + 31)).ToList();
+                "reforzar el poste derivado", 30), // Lote 15; the safety goes last, a few places further
+            new PickTowerLinkedProperty(Dimensions, VariableType.ChoiceDimensions, LinkedPropertyDomain.Choice, null, Measure, Noun("Detalle de cotas", "detalle de cotas", false, 31),
+                (rack, _) => ChoiceCodes.Of(SelectiveChoiceOffers.DimensionsText((int)rack.Dimensions)),
+                (rack, _, value) => rack with { Dimensions = SelectiveChoiceOffers.DimensionsOf(ChoiceCodes.TextOf(value)) ?? rack.Dimensions }),
+            DimensionsIn(DimensionsFrontal, DimensionViewKind.Frontal, "Cotas en la frontal", "mostrar cotas en la frontal", 32),
+            DimensionsIn(DimensionsLateral, DimensionViewKind.Lateral, "Cotas en los cortes", "mostrar cotas en los cortes", 33),
+            DimensionsIn(DimensionsPlanta, DimensionViewKind.Planta, "Cotas en las plantas", "mostrar cotas en las plantas", 34),
+        }.Concat(PickTowerSafetyProperties.Rows(FirstOrder + 35)).ToList();
 
         private static readonly IReadOnlyDictionary<PropertyId, PickTowerLinkedProperty> ById = Rows.ToDictionary(row => row.PropertyId);
 
@@ -328,6 +341,11 @@ namespace RackCad.Application.ProjectVariables
             PropertyId property, Func<PickTowerRack, int> read, Func<PickTowerFloors, int, PickTowerFloors> put, string title, string noun, int order)
             => new PickTowerLinkedProperty(property, VariableType.Number, LinkedPropertyDomain.WholeAtLeast0, null, Measure, Noun(title, noun, false, order),
                 (rack, _) => read(rack), (rack, _, value) => PickTowerEditing.WithFloors(rack, floors => put(floors, (int)Math.Round(value))), most: PickTowerRules.MaxFloorPieces);
+
+        // A box of «Mostrar cotas en», with the rule of the other systems (DimensionViewPolicy).
+        private static PickTowerLinkedProperty DimensionsIn(PropertyId property, DimensionViewKind kind, string title, string action, int order)
+            => YesNo(property, rack => DimensionViewPolicy.Shows(rack.DimensionViews, kind),
+                (rack, value) => rack with { DimensionViews = DimensionViewPolicy.With(rack.DimensionViews, kind, value) }, title, action, order);
 
         private static PickTowerLinkedProperty YesNo(
             PropertyId property, Func<PickTowerRack, bool> read, Func<PickTowerRack, bool, PickTowerRack> put, string title, string action, int order, int putOrder = Measure)

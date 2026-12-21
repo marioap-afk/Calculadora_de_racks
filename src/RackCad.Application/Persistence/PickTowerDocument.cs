@@ -100,6 +100,17 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? DerivedPostReinforced { get; set; }
 
+        /// <summary>
+        /// Lote 15: how many dimensions, <see cref="Domain.Systems.Shared.DimensionDetail"/> as a number. Written only when it is not «Estándar», the
+        /// ones a tower always drew: a tower saved before writes the same.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Dimensions { get; set; }
+
+        /// <summary>Lote 15: the kinds of view with dimensions, <see cref="Domain.Systems.Shared.DimensionViewVisibility"/> as a number; null is all.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? DimensionViews { get; set; }
+
         public List<double> Levels { get; set; }
 
         public List<PickTowerFrontDocument> Fronts { get; set; }
@@ -170,6 +181,8 @@ namespace RackCad.Application.Persistence
                 FrontWidth = rack.FrontWidth,
                 IsFrontWidthCalculated = rack.IsFrontWidthCalculated ? true : null,
                 DerivedPostReinforced = rack.DerivedPostReinforced ? true : null,
+                Dimensions = rack.Dimensions == Domain.Systems.Shared.DimensionDetail.Standard ? null : (int)rack.Dimensions,
+                DimensionViews = (int?)rack.DimensionViews,
                 Levels = (rack.Levels ?? Array.Empty<double>()).ToList(),
                 Fronts = (rack.Fronts ?? Array.Empty<PickTowerFront>()).Select(front => PickTowerFrontDocument.FromDomain(front, rack.LevelCount)).ToList(),
                 CrossTunnels = (rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>())
@@ -217,6 +230,8 @@ namespace RackCad.Application.Persistence
                 FrontWidth = FrontWidth ?? throw Missing(nameof(FrontWidth)),
                 IsFrontWidthCalculated = IsFrontWidthCalculated ?? false,
                 DerivedPostReinforced = DerivedPostReinforced ?? false,
+                Dimensions = Dimensions is { } detail ? Known((Domain.Systems.Shared.DimensionDetail?)detail, nameof(Dimensions)) : Domain.Systems.Shared.DimensionDetail.Standard,
+                DimensionViews = (Domain.Systems.Shared.DimensionViewVisibility?)DimensionViews, // as the other systems: the number as it is
                 Levels = levels,
                 Fronts = Each(Fronts ?? throw Missing(nameof(Fronts)), nameof(Fronts), (front, where) => front.ToDomain(where, levels.Length + 1)),
                 CrossTunnels = Each(CrossTunnels ?? throw Missing(nameof(CrossTunnels)), nameof(CrossTunnels), (tunnel, where) => new PickTowerCrossTunnel(

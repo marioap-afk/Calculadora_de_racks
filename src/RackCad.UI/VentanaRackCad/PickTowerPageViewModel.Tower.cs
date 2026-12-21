@@ -1082,6 +1082,7 @@ namespace RackCad.UI.VentanaRackCad
                 nameof(TotalText), nameof(CutsText), nameof(Calculated), nameof(HasFloors),
             })
                 OnPropertyChanged(name);
+            RaiseDimensionBoxes(); // Lote 15
             ShowPreviews();
             StaleSafety();
             MatrixChanged?.Invoke();

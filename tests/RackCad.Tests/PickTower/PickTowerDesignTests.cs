@@ -132,7 +132,7 @@ namespace RackCad.Tests
             var rack = Full() with
             {
                 CabeceraTemplate = Template(FrameConstruction.Formed, eachPostHeight: true), Safety = PickTowerSafetyRules.Defaults(Catalog), IsFrontWidthCalculated = true,
-                DerivedPostReinforced = false,
+                DerivedPostReinforced = false, Dimensions = DimensionDetail.Detailed, DimensionViews = DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta,
             };
             var draft = new PickTowerDraftEditor(rack);
             Assert.True(VariableId.TryParse(G8ContractTestSupport.IdA, out var variable));
@@ -303,7 +303,7 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "SchemaVersion", "Name", "Construction", "PostId", "Height", "IsHeightCalculated", "HeadersA", "HeadersB", "HeaderDepth", "SeparatorDepth", "HasTunnel",
                 "TunnelWidth", "TunnelClear", "TunnelBeam", "CrossTunnelBeam", "UpperHeaderDepth", "ModuleDepths", "HeaderHeights", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth",
                 "DerivedPostReinforced", "Levels", "Fronts", "CrossTunnels", "Floors", "DrawPallets" }, Keys(tower));
-            Assert.Equal(new[] { "IsFrontWidthCalculated", "CabeceraTemplate", "PropertyValues", "SafetySelections" },
+            Assert.Equal(new[] { "IsFrontWidthCalculated", "Dimensions", "DimensionViews", "CabeceraTemplate", "PropertyValues", "SafetySelections" },
                 Keys(Wrapper(PickTowerDesign.JsonOf(PickTowerTestKit.Everything()))["PickTower"]!).Except(Keys(tower)));
             Assert.Equal("2.0", (string)tower["SchemaVersion"]!);
             Assert.Equal("Formed", (string)tower["Construction"]!);
