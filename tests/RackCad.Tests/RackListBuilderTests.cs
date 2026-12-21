@@ -145,5 +145,22 @@ namespace RackCad.Tests
             Assert.Equal(string.Empty, RackListBuilder.KindLabel(null));
             Assert.Equal("Sistema dinámico", RackListBuilder.KindLabel(RackEmbedDocument.KindDynamic));
         }
+
+        // I-85: RACKLISTA says «Push Back» for the kind a Push Back is saved with, not its raw «pushback»; the row keeps the raw kind.
+        [Fact]
+        public void KindLabel_PushBack_IsPushBack_AndTheRowKeepsTheRawKind()
+        {
+            Assert.Equal("pushback", RackEmbedDocument.KindPushBack);
+            Assert.Equal("Push Back", RackListBuilder.KindLabel(RackEmbedDocument.KindPushBack));
+            Assert.Equal("Push Back", RackListBuilder.KindLabel(" PushBack "));
+
+            var entry = Assert.Single(RackListBuilder.Build(new[] { Embed("id-1", RackEmbedDocument.KindPushBack, name: "PB 1") }));
+            Assert.Equal(("pushback", "Push Back"), (entry.Kind, entry.KindLabel));
+
+            // Unknown kinds and the other systems are as they were.
+            Assert.Equal("push-back", RackListBuilder.KindLabel("push-back"));
+            Assert.Equal("Cantilever", RackListBuilder.KindLabel(RackEmbedDocument.KindCantilever));
+            Assert.Equal("Mezzanine", RackListBuilder.KindLabel(RackEmbedDocument.KindMezzanine));
+        }
     }
 }
