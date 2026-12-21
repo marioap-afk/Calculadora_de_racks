@@ -119,22 +119,43 @@ namespace RackCad.Tests
             var joined = Assert.Single(Build(same).Bom.Components, component => component.Calculated > 0);
             Assert.Equal((BomParts.Structure, separator.Quantity + 34 * 3), (joined.Part, joined.Quantity));
 
-            // A piece the tower draws in two parts, the larguero IN/OUT of its Push Back and of its Dinámico: the item cannot say which, so it is
-            // its own line of «Otras partidas», the two of the parts stay as they were, and a second item of it joins the first one.
-            var twice = plain.Bom.Components.Where(component => component.Category == SystemBomBuilder.InOutBeam)
-                .GroupBy(ConsolidatedBomBuilder.KeyOf).First(group => group.Select(component => component.Part).Distinct().Count() > 1).ToList();
-            BomItemDocument Of(BomComponent drawn, string formula)
+        }
+
+        [Fact]
+        public void AnItemOfAPieceTheTowerHasInTwoPartsIsOfTheOtherOnes()
+        {
+            // A piece that is the same line in two parts. The tower of today has none an item can count (the largueros of the beds and of the
+            // floors are made of pieces), so the BOM is made by hand: the item cannot say which part it is of, so it is its own line of «Otras
+            // partidas», the two of the parts stay as they were, and a second item of that piece joins the first one (D-153).
+            var rack = Example();
+            var context = Context(rack);
+            var separator = Assert.IsType<BomComponent>(PickTowerBom.Build(rack, PickTowerTestKit.Catalog).Components.First(component => component.Category == SystemBomBuilder.Separator));
+            BomComponent In(string part, int quantity) => new()
             {
-                var item = Item(formula);
-                (item.PieceId, item.Length) = (drawn.ProfileId, drawn.Length);
+                Category = separator.Category, ProfileId = separator.ProfileId, Description = separator.Description, Length = separator.Length, Quantity = quantity,
+                Pieces = separator.Pieces.Select(piece => new BomLine { Category = piece.Category, ProfileId = piece.ProfileId, Description = piece.Description, Length = piece.Length, Quantity = piece.Quantity }).ToList(),
+                Part = part,
+            };
+            var drawn = new BillOfMaterials(new List<BomComponent> { In(BomParts.Structure, 10), In(BomParts.Walkway, 4) });
+            BomItemDocument Of(string formula)
+            {
+                var item = Item(formula, rack);
+                (item.PieceId, item.Length) = (separator.ProfileId, separator.Length);
                 return item;
             }
 
-            var both = Build(Of(twice[0], "=Rack.Frentes"), Of(twice[0], "=Rack.Frentes * N")).Bom;
-            var own = Assert.Single(both.Components, component => component.Calculated > 0);
-            Assert.Equal((BomParts.Others, 34 + 34 * 3, 34 + 34 * 3), (both.PartOf(own), own.Quantity, own.Calculated));
-            Assert.Equal(twice.Select(component => (component.Part, component.Quantity)),
-                both.Components.Where(component => component.Calculated == 0 && ConsolidatedBomBuilder.KeyOf(component) == ConsolidatedBomBuilder.KeyOf(twice[0])).Select(component => (component.Part, component.Quantity)));
+            var pieces = BomPieces.Of(PickTowerTestKit.Catalog);
+            var one = RackBomItems.Add(drawn, new[] { Of("=Rack.Frentes") }, context, pieces, out var problem);
+            Assert.Null(problem);
+            Assert.Equal(new[] { (BomParts.Structure, 10, 0), (BomParts.Walkway, 4, 0), (BomParts.Others, 34, 34) },
+                one.Components.Select(component => (one.PartOf(component), component.Quantity, component.Calculated)));
+            var two = RackBomItems.Add(drawn, new[] { Of("=Rack.Frentes"), Of("=Rack.Frentes * N") }, context, pieces, out problem);
+            Assert.Equal(new[] { (BomParts.Structure, 10, 0), (BomParts.Walkway, 4, 0), (BomParts.Others, 34 + 34 * 3, 34 + 34 * 3) },
+                two.Components.Select(component => (two.PartOf(component), component.Quantity, component.Calculated)));
+
+            // In one part only, the item joins it and keeps its part.
+            var single = RackBomItems.Add(new BillOfMaterials(new List<BomComponent> { In(BomParts.Structure, 10) }), new[] { Of("=Rack.Frentes") }, context, pieces, out problem);
+            Assert.Equal((BomParts.Structure, 10 + 34, 34), (Assert.Single(single.Components).Part, single.Components[0].Quantity, single.Components[0].Calculated));
         }
 
         // ------------------------------------------------------------------ what a write puts in the views
