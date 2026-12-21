@@ -172,13 +172,13 @@ namespace RackCad.UI.Tests
             Assert.Equal(new[] { "", "rackcad", "aisc" }, workbench.CatalogOptions.Select(o => o.Key).ToArray());
             var all = workbench.Sections.All.Count;
             Assert.Equal("Todos los catálogos (" + all + ")", workbench.CatalogOptions[0].Label);
-            Assert.Equal("Largueros de RackCad (8)", workbench.CatalogOptions[1].Label);
+            Assert.Equal("Largueros de RackCad (11)", workbench.CatalogOptions[1].Label); // I-79 Lote 13: +3 of troquel redondo
 
             // The largueros of RackCad, by type, each called by its type.
             Assert.Equal(new[] { "", "Escalón", "Tubo redondo", "Canal" }, workbench.TypeOptions.Select(o => o.Key).ToArray());
-            Assert.Equal("Escalón (6)", workbench.TypeOptions[1].Label);
+            Assert.Equal("Escalón (9)", workbench.TypeOptions[1].Label);
             Assert.Equal(new[] { "Escalón", "Tubo redondo", "Canal" }, workbench.Rows.Where(r => r.IsHeader).Select(r => r.Label).ToArray());
-            Assert.Equal("Mostrando 8 de " + all + " secciones", workbench.ShownText);
+            Assert.Equal("Mostrando 11 de " + all + " secciones", workbench.ShownText);
             Assert.Equal("Largueros de RackCad · peraltes 3 a 6 in · calibre 14 · con Ménsula 3 remaches de cinta calibre 10",
                 Row(workbench, "Escalón calibre 14").Detail);
 
@@ -358,10 +358,10 @@ namespace RackCad.UI.Tests
             var workbench = new Rig().Open();
 
             var sections = workbench.Rows.Where(r => r.IsSection).ToList();
-            Assert.Equal(8, sections.Count);
+            Assert.Equal(11, sections.Count); // I-79 Lote 13: +3 of troquel redondo
             Assert.Equal(workbench.Rows.Count, workbench.Rows.Select(r => r.AccessibleName).Distinct().Count());
-            Assert.Equal("Sección 1 de 8: Escalón calibre 14, Escalón, Largueros de RackCad", sections[0].AccessibleName);
-            Assert.Equal("Tipo Escalón: 6 secciones", workbench.Rows[0].AccessibleName);
+            Assert.Equal("Sección 1 de 11: Escalón calibre 14, Escalón, Largueros de RackCad", sections[0].AccessibleName);
+            Assert.Equal("Tipo Escalón: 9 secciones", workbench.Rows[0].AccessibleName);
             Assert.Equal("Tipo Tubo redondo: 1 sección", workbench.Rows.Single(r => r.IsHeader && r.Label == "Tubo redondo").AccessibleName);
         }
 
@@ -377,7 +377,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("El catálogo de perfiles AISC no se pudo leer (el manifiesto no coincide): solo se ofrecen los largueros de RackCad.",
                 workbench.CatalogNotice);
             Assert.Equal("Perfiles AISC (0)", workbench.CatalogOptions[2].Label);
-            Assert.Equal(8, workbench.Sections.All.Count);
+            Assert.Equal(11, workbench.Sections.All.Count);
             Assert.True(workbench.IsComplete);
             Assert.Equal(string.Empty, rig.Window.ActionMessage); // the page says it, the window keeps working
         }
@@ -489,7 +489,7 @@ namespace RackCad.UI.Tests
             rig.Open();
             Assert.Equal((3, 3), (loaders.RackReads, loaders.AiscReads));
             Assert.NotSame(sections, workbench.Sections);
-            Assert.Equal("Largueros de RackCad (9)", workbench.CatalogOptions[1].Label);
+            Assert.Equal("Largueros de RackCad (12)", workbench.CatalogOptions[1].Label); // the eleven of the catalog and the new one
             Assert.Equal("AISC-C-C10X15_3", workbench.Section!.Id);
             Assert.Same(workbench.Section, workbench.SelectedRow!.Option);
             Assert.Equal(("aisc", "Canal CPS", "120", "MENSULA_TROQUEL_REDONDO_CAL_10"),

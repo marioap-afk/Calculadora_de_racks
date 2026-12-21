@@ -84,8 +84,8 @@ programa cuenta de 4 en 4 pulgadas, igual que en los canales.
 Dinámico y el Push Back (`INICIO_IZQUIERDO` e `INICIO_DERECHO`). Los escalones llevan además dónde se apoya el entrepaño del piso (Lote 12): `APOYO_ESCALON`, donde
 termina el perfil hacia su escalón, arriba, y en los que tienen ángulo `APOYO_ANGULO`, lo mismo del lado del ángulo. Los dos van en la lateral y en planta.
 
-Los puntos de los tres largueros del Owner están en `connection-layout.csv` con lo que miden sus bloques. Sirven de ejemplo: cada uno es el del larguero de
-3 remaches, recorrido lo mismo que el escalón de troquel redondo está recorrido frente al de 3 remaches.
+Los puntos de los tres largueros del Owner están en `connection-layout.csv` con lo que miden sus bloques, y sirven de ejemplo. Como traen `INICIO_IZQUIERDO`
+e `INICIO_DERECHO`, el Dinámico y el Push Back también los ofrecen como larguero intermedio, igual que el escalón de troquel redondo.
 
 **El tubo** tiene el perfil más bajo y centrado de otra manera: en los de 3 remaches, el escalón empieza a 4.9375 de alto y el tubo a 3.1897. Revisa sus puntos
 en su bloque. No lleva apoyos, así que en un piso no carga entrepaños. Si en un piso eliges un escalón y un tubo, la página avisa de que la cubierta no se
@@ -100,7 +100,7 @@ apoya en los dos.
    la página lo dice. Los entrepaños van en todos los claros.
 4. Inserta la torre. Si un bloque no está en la librería, RackCad lo nombra.
 5. Al subir las filas a `assets/catalogs/`, la CI las revisa con las demás pruebas. Las de la torre no cambian con el poste ni con el tubo: usan el catálogo sin
-   ellos y los agregan aparte. Con los tres largueros sí cambiaron, en el Lote 13, porque ahora los entrepaños van en todos los claros.
+   ellos, y el poste lo agregan aparte. Con los tres largueros sí cambiaron, en el Lote 13, porque ahora los entrepaños van en todos los claros.
 
 ## Cuidado: lo que todavía no revisa el troquel
 

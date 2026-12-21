@@ -77,6 +77,9 @@ namespace RackCad.Tests
             Assert.Equal(Components(bom, SystemBomBuilder.IntermediateBeam), measures["LarguerosIntermedios"]);
             Assert.True(measures["Largueros"] > measures["LarguerosIntermedios"] && measures["LarguerosIntermedios"] > 0);
             Assert.Equal(PickTowerPositions.Of(rack).Sum(group => group.Total), measures["PosicionesTarima"]);
+            // Lote 13: the bed from face to face is a Dinámico, as the Owner says, and it is one bed.
+            Assert.Equal("camas, como en el BOM; un dinámico de lado a lado es una",
+                RackItemMetrics.ListOf(RackEmbedDocument.KindPickTower).Single(metric => metric.Metric == RackItemMetrics.Camas).Meaning);
 
             // A front without beds is a front, and an empty one.
             var emptied = rack with { Fronts = rack.Fronts.Select((front, i) => i == 0 ? front with { Use = PickTowerFrontUse.Blank } : front).ToList() };

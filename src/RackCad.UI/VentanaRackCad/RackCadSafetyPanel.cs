@@ -773,7 +773,7 @@ namespace RackCad.UI.VentanaRackCad
                     sub = IsTower ? "Por frente y nivel, en el lado por donde se carga la cama." : "Por frente y nivel, solo en la entrada.";
                     notes.Add("Cada celda con G coloca una pareja espejeada, 8 in arriba del larguero IN/OUT de entrada.");
                     notes.Add("La longitud sale del tramo de cabecera.");
-                    notes.Add(IsTower ? "La llevan las camas dinámicas y las corridas; Push Back y picking a piso, no." : "Un frente en blanco conserva sus celdas, dormidas.");
+                    notes.Add(IsTower ? "La llevan los dinámicos, también los de lado a lado; Push Back y picking a piso, no." : "Un frente en blanco conserva sus celdas, dormidas.");
                     pieces = selection == null ? string.Empty : "En el dibujo: " + Plural(count, "guía", "guías") + ", una pareja en cada una de " + Plural(on, "celda", "celdas") + ".";
                 }
             }

@@ -666,7 +666,7 @@
                                     <StackPanel Width="180" Margin="0,0,10,8">
                                         <TextBlock Text="Sentido de lado a lado" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                                         <ComboBox x:Name="TowerDirectionBox" Style="{StaticResource TowerWideCombo}" ItemsSource="{Binding Directions}" SelectedItem="{Binding Direction}"
-                                                  IsEnabled="{Binding CanChooseDirection}" AutomationProperties.Name="Sentido del dinámico de lado a lado" />
+                                                  IsEnabled="{Binding CanChooseDirection}" AutomationProperties.Name="Sentido de lado a lado" />
                                     </StackPanel>
                                 </WrapPanel>
                                 <CheckBox x:Name="TowerGuideBox" Content="{Binding ChosenGuideLabel}" Margin="0,0,0,2" IsThreeState="False"

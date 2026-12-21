@@ -999,6 +999,9 @@ namespace RackCad.UI.Tests
                 PreviewDraws(page.OtherPainted, rig.Page.OtherView);
                 Assert.Equal(7, page.TowerCountList.Items.Count);
                 Assert.Equal(6, page.Tabs.Items.Count);
+                // Lote 13: the bed from face to face is a Dinámico, as the Owner says; it was «cama corrida».
+                Assert.Equal("Sentido de lado a lado", AutomationProperties.GetName(page.TowerDirectionBox));
+                Assert.Contains("→, Dinámico de lado a lado", page.TowerLegend.Children.OfType<StackPanel>().SelectMany(one => one.Children.OfType<TextBlock>()).Select(label => label.Text));
 
                 // A cell chosen with its button, and what it carries with its list; the other buttons are the same ones.
                 var other = page.CellButton(5, 2);

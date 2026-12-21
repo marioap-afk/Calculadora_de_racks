@@ -300,6 +300,7 @@ namespace RackCad.UI.Tests
             Assert.False(page.MatrixCell(1, 1).HasGuide); // a Push Back has no entrance of its own
             page.ChooseCell(1, 1, extend: false);
             Assert.Equal((false, false), (page.CanEditChosenGuide, page.ChosenGuide));
+            Assert.Equal("La llevan los dinámicos, también los de lado a lado, en el lado por donde se cargan.", page.ChosenGuideNote); // Lote 13
 
             page.ChooseLevel(3, extend: false);
             Assert.Equal((true, true, "Guía de entrada"), (page.CanEditChosenGuide, page.ChosenGuide, page.ChosenGuideLabel));
@@ -320,6 +321,11 @@ namespace RackCad.UI.Tests
             Assert.DoesNotContain(SafetyOf(page).Table, row => row.Guides.Any(digit => digit is >= '1' and <= '9'));
             page.GuideEverywhere();
             Assert.True(page.MatrixCell(1, 3).HasGuide);
+
+            // With no bed that takes it, the summary says which ones do (Lote 13: the bed from face to face is a Dinámico).
+            page.ChooseLevel(3, extend: false);
+            page.CellLoad = page.Loads.Single(o => o.Value == PickTowerLoad.Nothing);
+            Assert.Equal("Ninguna cama la lleva: la llevan los dinámicos, también los de lado a lado.", page.GuideSummary);
         }
 
         [Fact]

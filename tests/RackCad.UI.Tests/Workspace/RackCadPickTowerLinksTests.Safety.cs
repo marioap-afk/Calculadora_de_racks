@@ -310,6 +310,15 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ the guide, in «Matriz»
 
         [Fact]
+        public void TheGuideSaysWhichBedsTakeIt()
+        {
+            // Lote 13: the bed from face to face is a Dinámico, as the Owner says; it was «cama corrida».
+            var page = SafetyPage(SelectiveSafetyDefaults.GuiaType);
+            Assert.Contains("La llevan los dinámicos, también los de lado a lado; Push Back y picking a piso, no.", page.SafetyPanel.Inspector.Notes);
+            Assert.DoesNotContain(page.SafetyPanel.Inspector.Notes, note => note.Contains("corrida", StringComparison.Ordinal));
+        }
+
+        [Fact]
         public void TheGuideOfTheCellsChosenTakesAVariable()
         {
             var page = new Rig().New(SafetyRegister());
