@@ -979,6 +979,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(IsNewRack));
             OnPropertyChanged(nameof(OffersReopen));
             OnPropertyChanged(nameof(InsertViewLabel));
+            OnPropertyChanged(nameof(InsertViewToolTip));
             RaiseState();
         }
 

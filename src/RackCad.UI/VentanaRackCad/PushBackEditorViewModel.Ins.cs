@@ -41,6 +41,15 @@ namespace RackCad.UI.VentanaRackCad
 
         public string InsertViewLabel => _isNewRack ? "Insertar en el dibujo…" : "Insertar vista…";
 
+        /// <summary>The help of the button (I-86, as the one of the cabecera): a new rack has no views in the drawing to write yet.</summary>
+        public string InsertViewToolTip => _isNewRack ? NewRackInsertToolTip : InsertViewsToolTip;
+
+        internal const string NewRackInsertToolTip =
+            "Coloca el rack nuevo en el dibujo con las vistas que elijas, en su orden; si no le pones nombre, toma el automático.";
+
+        internal const string InsertViewsToolTip =
+            "Escribe el borrador en las vistas del dibujo y después inserta las vistas que elijas, enlazadas al rack.";
+
         public bool CanInsertView => string.IsNullOrEmpty(InsertViewBlockedText);
 
         /// <summary>Why the views cannot be inserted now; empty when they can (the panel says it next to «Insertar N vistas»).</summary>
