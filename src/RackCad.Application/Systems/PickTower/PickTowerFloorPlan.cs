@@ -40,10 +40,11 @@ namespace RackCad.Application.Systems.PickTower
     /// the mezzanine hangs them (<see cref="MezzaninePanels"/>): their origin on the rest point of the first one that looks at the second, at the
     /// height of the top of the two (<see cref="Top"/>), and their LONGITUD from one rest point to the other. <see cref="Start"/> and
     /// <see cref="Length"/> are those of the cut, <see cref="PlanStart"/> and <see cref="PlanLength"/> those of the plan, and <see cref="Along"/> the
-    /// middle of each one along its front.
+    /// middle of each one along its front. Seen from a face they are on the larguero of that face, as in the mezzanine (<c>MezzaninePanels.FrontTop</c>):
+    /// <see cref="TopAtFrom"/> and <see cref="TopAtTo"/> are the tops of the larguero of each end, seen from the front.
     /// </summary>
     public sealed record PickTowerFloorPanels(int Front, int Level, double From, double To, double Elevation, double Start, double Length, double PlanStart,
-        double PlanLength, double Top, IReadOnlyList<double> Along);
+        double PlanLength, double Top, IReadOnlyList<double> Along, double TopAtFrom, double TopAtTo);
 
     /// <summary>The words of the floors of the aisles.</summary>
     public static class PickTowerFloorText
@@ -258,10 +259,18 @@ namespace RackCad.Application.Systems.PickTower
                 Say(group.Key.Level, group.Select(one => one.Front), "el barandal del pasillo llega al piso del " + PickTowerRules.LevelName(group.Key.Next).ToLowerInvariant()
                     + ": se dibujan solo los travesaños que caben. Baja su altura, o separa los dos pisos.");
             // One for each larguero, and not one for each level: on a post of round troquel, until the catalog has its larguero with an angle, every
-            // tower has them.
+            // tower has them. When its fields are not the same at every level, each level says its own.
             foreach (var group in _unheld.GroupBy(one => one.Beam))
-                this.Say("Piso de los pasillos: el larguero «" + group.Key + "» no tiene dónde apoyar los entrepaños de un lado, y entre los postes " + PairsText(group.Select(one => one.Post))
-                    + " (desde el lado A) no se ponen.", isError: false);
+            {
+                var places = group.GroupBy(one => (one.Level, one.Front)).Select(place => (place.Key.Level, place.Key.Front, Pairs: PairsText(place.Select(one => one.Post)))).ToList();
+                var why = group.Key.Id == Inner.Id && InnerIsInstead
+                    ? "porque el catálogo todavía no tiene el " + RackTroqueles.NameOf(RackLargueroShape.EscalonConAngulo) + " de " + RackTroqueles.NameOf(Troquel) + ", y el «" + group.Key.Label
+                      + "», que va en su lugar, no tiene dónde apoyarlos de ese lado"
+                    : "porque el larguero «" + group.Key.Label + "» no tiene dónde apoyarlos de ese lado";
+                string Text(string pairs) => "entre los postes " + pairs + " (contados desde el lado A) no van entrepaños, " + why + ". Ahí la cubierta no tiene en qué apoyarse, y el BOM no los cuenta.";
+                if (places.Select(place => place.Pairs).Distinct().Count() == 1) this.Say("Piso de los pasillos: " + Text(places[0].Pairs), isError: false);
+                else foreach (var level in places.GroupBy(place => (place.Level, place.Pairs)).OrderBy(one => one.Key.Level)) Say(level.Key.Level, level.Select(place => place.Front), Text(level.Key.Pairs));
+            }
             foreach (var group in _met.GroupBy(one => one.Level))
                 Say(group.Key, group.Select(one => one.Front), "los entrepaños de los dos lados de un larguero con ángulo se enciman. Pon menos por frente.");
             foreach (var group in _crowded.GroupBy(one => one.Level))
@@ -342,12 +351,15 @@ namespace RackCad.Application.Systems.PickTower
 
         private static readonly string[] Rests = { MezzaninePanels.StepRest, MezzaninePanels.AngleRest };
 
-        private readonly List<(int Level, int Front, int Post, string Beam)> _unheld = new List<(int, int, int, string)>();
+        private readonly List<(int Level, int Front, int Post, BeamProfileCatalogEntry Beam)> _unheld = new List<(int, int, int, BeamProfileCatalogEntry)>();
 
-        // «2 y 3», «2 y 3, 4 y 5 y 6 y 7»: the posts of each field, counted from 1.
+        /// <summary>Whether the larguero in between is the escalón because the catalog has no larguero with an angle for the troquel of the post.</summary>
+        private bool InnerIsInstead => string.IsNullOrWhiteSpace(_floors.InnerBeamId) && RackTroqueles.BeamFor(_catalog, Troquel, RackLargueroShape.EscalonConAngulo) == null;
+
+        // «2-3», «2-3, 4-5 y 6-7»: the posts of each field, counted from 1.
         private static string PairsText(IEnumerable<int> fields)
         {
-            var pairs = fields.Distinct().OrderBy(one => one).Select(one => (one + 1).ToString(CultureInfo.InvariantCulture) + " y " + (one + 2).ToString(CultureInfo.InvariantCulture)).ToList();
+            var pairs = fields.Distinct().OrderBy(one => one).Select(one => (one + 1).ToString(CultureInfo.InvariantCulture) + "-" + (one + 2).ToString(CultureInfo.InvariantCulture)).ToList();
             return pairs.Count == 1 ? pairs[0] : string.Join(", ", pairs.Take(pairs.Count - 1)) + " y " + pairs[^1];
         }
         private readonly List<(int Level, int Front)> _met = new List<(int, int)>();
@@ -372,8 +384,8 @@ namespace RackCad.Application.Systems.PickTower
                 var (start, end) = (Rest(left, LateralView, +1), Rest(right, LateralView, -1));
                 if (start == null || end == null || end.Value.X <= start.Value.X)
                 {
-                    if (start == null) _unheld.Add((floor.Level, floor.Front, i, left.Item1.Label));
-                    if (end == null) _unheld.Add((floor.Level, floor.Front, i, right.Item1.Label));
+                    if (start == null) _unheld.Add((floor.Level, floor.Front, i, left.Item1));
+                    if (end == null) _unheld.Add((floor.Level, floor.Front, i, right.Item1));
                     before = null;
                     continue;
                 }
@@ -385,7 +397,7 @@ namespace RackCad.Application.Systems.PickTower
                 var along = Enumerable.Range(0, count).Select(one => middle - room / 2 + room * (one + place) / count).ToList();
                 var panels = new PickTowerFloorPanels(floor.Front, floor.Level, posts[i].Position, posts[i + 1].Position, floor.Elevation, start.Value.X, end.Value.X - start.Value.X,
                     hasPlan ? planStart.Value.X : start.Value.X, hasPlan ? planEnd.Value.X - planStart.Value.X : end.Value.X - start.Value.X,
-                    floor.Elevation + Math.Max(start.Value.Y, end.Value.Y), along);
+                    floor.Elevation + Math.Max(start.Value.Y, end.Value.Y), along, floor.Elevation + RiseOf(left.Item1), floor.Elevation + RiseOf(right.Item1));
                 _panels.Add(panels);
                 if (along.Count > 1 && along[1] - along[0] < width - Tolerance) _crowded.Add((floor.Level, floor.Front));
                 if (before != null && IsShared(left) && Clearance(before.Along, along) < width - Tolerance) _met.Add((floor.Level, floor.Front));
@@ -439,7 +451,7 @@ namespace RackCad.Application.Systems.PickTower
             _beams.Where(beam => Math.Abs(beam.Position - FaceAt(side)) < Tolerance)
                 .Select(beam => Block(beam, FrontalView, new Point2D(_plans.Lines[beam.Front - 1] + _hole.X, beam.Elevation), false, hasLength: true))
                 .Concat(_panels.Where(one => Math.Abs((side == PickTowerSide.A ? one.From : one.To) - FaceAt(side)) < Tolerance)
-                    .SelectMany(one => PanelBlocks(FrontalView, 0, one.Along.Select(x => new Point2D(x, one.Top)))));
+                    .SelectMany(one => PanelBlocks(FrontalView, 0, one.Along.Select(x => new Point2D(x, side == PickTowerSide.A ? one.TopAtFrom : one.TopAtTo)))));
 
         /// <summary>The largueros of a level from above, and its entrepaños; a rail is over the larguero of its post.</summary>
         public IEnumerable<HeaderBlockInstance> Plan(int level) =>

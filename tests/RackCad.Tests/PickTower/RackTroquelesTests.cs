@@ -76,7 +76,7 @@ namespace RackCad.Tests
 
         [Theory]
         [InlineData("LARGUERO_ESCALON_CAL14_3_REMACHES", RackLargueroShape.Escalon)]
-        [InlineData("LARGUERO_ESCALON_INVERTIDO_TROQUEL_REDONDO", RackLargueroShape.EscalonInvertido)]
+        [InlineData("LARGUERO_ESCALON_INVERTIDO_CAL14_TROQUEL_REDONDO", RackLargueroShape.EscalonInvertido)]
         [InlineData(RoundAngle, RackLargueroShape.EscalonConAngulo)]
         [InlineData("LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_TROQUEL_REDONDO", RackLargueroShape.EscalonInvertidoConAngulo)]
         [InlineData("LARGUERO_TUBO_1_9_TROQUEL_REDONDO", RackLargueroShape.Tubo)]
@@ -135,8 +135,8 @@ namespace RackCad.Tests
         {
             var id = Catalog.StructuralPostProfiles.Single(post => post.Width == 3).Id;
             var plans = new PickTowerPlans(PickTowerEditing.WithPost(PickTowerExample.Create(), id), Catalog);
-            Assert.Equal(new[] { "no tiene dónde apoyar los entrepaños" }, plans.Issues.Select(issue => issue.Text.Contains("no tiene dónde apoyar los entrepaños", StringComparison.Ordinal)
-                ? "no tiene dónde apoyar los entrepaños" : issue.Text)); // the round troquel has no larguero with an angle yet (Lote 12)
+            Assert.Equal(new[] { "no van entrepaños, porque" }, plans.Issues.Select(issue => issue.Text.Contains("no van entrepaños, porque", StringComparison.Ordinal)
+                ? "no van entrepaños, porque" : issue.Text)); // the round troquel has no larguero with an angle yet (Lote 12)
             Assert.Equal(id, plans.Floors.PostId);
             var posts = PickTowerBom.Build(plans).Components.SelectMany(one => one.Pieces).Where(line => line.Category == BomBuilder.Post).ToList();
             Assert.NotEmpty(posts);

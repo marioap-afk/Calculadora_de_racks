@@ -51,7 +51,7 @@ los largueros de troquel redondo ([decisiones](../automation/decisions/I-79.md) 
 | Qué pidió el Owner | Cómo queda |
 |---|---|
 | Traer la lógica del mezzanine cuando esté en main | La rama trae main (`659ca8e61`) con una mezcla. El piso de cada pasillo se apoya en los **entrepaños** del mezzanine, colgados de los apoyos de los largueros, en lugar de cargadores dibujados con líneas. La cubierta va sobre ellos. «Rack», «Pisos en los pasillos», dice «Entrepaños por frente» |
-| La carpeta con las tablas de los CSV | `D:\Bloques RackCad\Largueros de troquel redondo`, fuera del repositorio: su LEEME y copias de `secciones.csv`, `blocks.csv` y `connection-layout.csv` con las filas del poste omega y de los cuatro largueros de troquel redondo. Los números que se pueden calcular ya están; los demás dicen RELLENAR |
+| La carpeta con las tablas de los CSV | `D:\Bloques RackCad\Largueros de troquel redondo`, fuera del repositorio: su LEEME y copias de `secciones.csv`, `blocks.csv` y `connection-layout.csv` con las filas de los tres largueros de troquel redondo, con los nombres que el Owner dio a sus bloques (D-140). Cada punto que mide su bloque dice RELLENAR; lo calculado va en el LEEME, para comparar |
 
 Las vistas, el BOM, la tabla de estructura y «Actualizar» ya conocen los entrepaños. Una torre guardada antes abre con el mismo número, que ahora es de entrepaños.
 

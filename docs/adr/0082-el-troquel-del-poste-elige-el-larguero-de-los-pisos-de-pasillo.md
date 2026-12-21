@@ -60,12 +60,16 @@ cabecera**, y un omega de troquel redondo es una cabecera formada.
 
 ## Enmienda del Lote 12 (2026-12-20): los entrepaños del mezzanine
 
-El punto 6 y el segundo costo aceptado cambian; lo demás sigue igual. Con el Lote 5 de I-78 en main, el piso de un pasillo **se apoya en los entrepaños del
+El punto 6 y el segundo costo aceptado cambian, y el 4 y el 5 se precisan; lo demás sigue igual. Con el Lote 5 de I-78 en main, el piso de un pasillo **se apoya en los entrepaños del
 mezzanine** ([ADR-0077](0077-el-mezzanine-es-racks.md)): la misma pieza del catálogo, colgada de los puntos `APOYO_ESCALON` y `APOYO_ANGULO` de los largueros con
 las reglas de `MezzaninePanels`. Ya no hay cargadores dibujados con líneas. La cubierta sigue sin bloque y va sobre los entrepaños, 0.0747 in más arriba. Se
 quita así la parte provisional de D-122. El dato guardado y su variable conservan su nombre (`Joists`). Mientras el catálogo no tenga el larguero con ángulo de
 troquel redondo, sobre los claros de una torre de troquel redondo no van entrepaños, y la página lo dice (D-131 a D-137, en las
 [decisiones](../automation/decisions/I-79.md) §16).
+
+Del punto 4: los nombres, las medidas y las reglas del barandal siguen siendo los del mezzanine, y desde esta enmienda la torre **sí usa su código** para los
+entrepaños (`MezzaninePanels`: la pieza, su ancho, su espesor y sus puntos). Del punto 5: cuando «Automático» pone el escalón porque falta el de ángulo, lo dicen
+la nota de «Larguero de en medio» y, si por eso un claro se queda sin entrepaños, el aviso del piso, que nombra la pieza que falta (D-141).
 
 ## Referencias
 

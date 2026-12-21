@@ -6,9 +6,11 @@ torre de picking los ofrece y los elige sola ([ADR-0082](../adr/0082-el-troquel-
 
 Las filas no están puestas todavía a propósito: una pieza del catálogo sin su bloque se ofrece en las listas y después sale como «falta el bloque».
 
-**Las tablas ya están llenas en una carpeta aparte** (Lote 12): `D:\Bloques RackCad\Largueros de troquel redondo`, con su LEEME. Son copias de las tablas
-del programa con estas filas al final. Los números que se pueden calcular ya están; los que solo sabe tu bloque dicen RELLENAR. Cuando estén los bloques y las
-tablas, la sesión revisa los puntos en una copia de la biblioteca y sube las filas al programa.
+**Las tablas de los tres largueros están en una carpeta aparte** (Lote 12): `D:\Bloques RackCad\Largueros de troquel redondo`, con su LEEME. Son copias
+de las tablas del programa con las filas del escalón con ángulo, el escalón invertido y el escalón invertido con ángulo al final, con los nombres que el Owner
+dio a sus bloques. Cada punto de `connection-layout.csv` dice RELLENAR, porque solo su bloque lo sabe; el LEEME trae, para comparar, el número que se puede
+calcular. El poste omega y el tubo de troquel redondo vendrán después, cuando tengan bloque. Cuando las tablas estén llenas, la sesión revisa los puntos en una
+copia de la biblioteca y sube las filas al programa.
 
 ## Qué elige el programa
 
@@ -36,11 +38,12 @@ ménsula, para conservar el punto de inserción y los parámetros dinámicos (`L
 |---|---|---|
 | Poste omega | `POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_GOTA_DE_AGUA_…` |
 | Escalón con ángulo | `LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_ESCALON_CON_ANGULO_3_REMACHES_…` |
-| Escalón invertido | `LARGUERO_ESCALON_INVERTIDO_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_ESCALON_INVERTIDO_CAL14_3_REMACHES_…` |
+| Escalón invertido | `LARGUERO_ESCALON_INVERTIDO_CAL14_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_ESCALON_INVERTIDO_CAL14_3_REMACHES_…` |
 | Escalón invertido con ángulo | `LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_3_REMACHES_…` |
 | Tubo 1.9" | `LARGUERO_TUBO_1_9_TROQUEL_REDONDO_FRONTAL`, `_LATERAL`, `_PLANTA` | `LARGUERO_TUBO_1_9_3_REMACHES_…` |
 
-Se pueden agregar de uno en uno. Los que necesita un piso de pasillo son el poste y el escalón con ángulo; el escalón ya existe.
+Se pueden agregar de uno en uno. Los que necesita un piso de pasillo son el poste y el escalón con ángulo; el escalón ya existe. Los nombres de los tres
+largueros son los que el Owner dio a sus bloques; los del poste y el tubo, una propuesta.
 
 ## Paso 2. `secciones.csv`
 
@@ -49,7 +52,7 @@ Una fila por pieza, al final del archivo:
 ```text
 POSTE,POSTE_OMEGA_ATORNILLABLE_CON_TROQUEL_REDONDO,Poste omega atornillable con troquel redondo,,OMEGA,,,3,,0.0747,in,14,,,,,,,,,,,,REDONDO,,
 LARGUERO,LARGUERO_ESCALON_CON_ANGULO_TROQUEL_REDONDO,Larguero escalón con ángulo troquel redondo,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,
-LARGUERO,LARGUERO_ESCALON_INVERTIDO_TROQUEL_REDONDO,Larguero escalón invertido troquel redondo,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,
+LARGUERO,LARGUERO_ESCALON_INVERTIDO_CAL14_TROQUEL_REDONDO,Larguero escalón invertido calibre 14 troquel redondo,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,
 LARGUERO,LARGUERO_ESCALON_INVERTIDO_CON_ANGULO_TROQUEL_REDONDO,Larguero escalón invertido con ángulo troquel redondo,,Larguero,3;3.5;4;4.5;5;5.5;6,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,
 LARGUERO,LARGUERO_TUBO_1_9_TROQUEL_REDONDO,"Larguero tubo 1.9"" troquel redondo",,Larguero,1.9,MENSULA_TROQUEL_REDONDO_CAL_10,,,,,,,,,,,,,,,,,,,
 ```
@@ -86,8 +89,9 @@ programa cuenta de 4 en 4 pulgadas, igual que en los canales.
 Dinámico y el Push Back (`INICIO_IZQUIERDO` e `INICIO_DERECHO`). Los escalones llevan además dónde se apoya el entrepaño del piso (Lote 12): `APOYO_ESCALON`, donde
 termina el perfil hacia su escalón, arriba, y en los que tienen ángulo `APOYO_ANGULO`, lo mismo del lado del ángulo. Los dos van en la lateral y en planta.
 
-Para el **escalón con ángulo**, que es el que necesita el piso de un pasillo, son estos. Lleva la ménsula y el perfil del escalón de troquel redondo, así que sus
-puntos son los de ese escalón, y el ángulo está donde está en el de 3 remaches, recorrido igual:
+Para el **escalón con ángulo**, que es el que necesita el piso de un pasillo, el cálculo da estos. Lleva la ménsula y el perfil del escalón de troquel redondo,
+así que sus puntos serían los de ese escalón, y el ángulo, donde está en el de 3 remaches, recorrido igual. Son para comparar: en la tabla va lo que mide su
+bloque.
 
 | Punto | Vista | x | y |
 |---|---|---|---|
@@ -101,9 +105,8 @@ puntos son los de ese escalón, y el ángulo está donde está en el de 3 remach
 | `APOYO_ANGULO` | LATERAL | 0.0529 | 5.1875 |
 | `APOYO_ANGULO` | PLANTA | 0.0375 | 0.98 |
 
-Los de los otros tres están calculados en la carpeta de las tablas: son los del de 3 remaches, recorridos lo mismo que el escalón de troquel redondo está
-recorrido frente al de 3 remaches. Revísalos en tu bloque. Los `INICIO_IZQUIERDO` e `INICIO_DERECHO` del invertido, del invertido con ángulo y del tubo dicen
-RELLENAR: mídelos en su bloque.
+Los de los dos invertidos están en el LEEME de la carpeta de las tablas, calculados igual: son los del de 3 remaches, recorridos lo mismo que el escalón de
+troquel redondo está recorrido frente al de 3 remaches. Sus `INICIO_IZQUIERDO` e `INICIO_DERECHO` no se pueden calcular: solo su bloque los sabe.
 
 **El tubo** tiene el perfil más bajo y centrado de otra manera: en los de 3 remaches, el escalón empieza a 4.9375 de alto y el tubo a 3.1897. Revisa sus puntos
 en su bloque. No lleva apoyos, así que en un piso no carga entrepaños. Si en un piso eliges un escalón y un tubo, la página avisa de que la cubierta no se
