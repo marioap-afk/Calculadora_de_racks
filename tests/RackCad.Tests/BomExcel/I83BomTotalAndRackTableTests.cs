@@ -81,6 +81,21 @@ namespace RackCad.Tests
         }
 
         [Fact]
+        public void H81_CaseAndInnerSpacingDoNotMakeAnotherItem()
+        {
+            // A drawn piece keeps the catalog label as it is; the same piece as an item has it collapsed (BomPieces.OneLine): one item.
+            var total = Drawing(
+                Tree("S1", "Selectivo", 2, Comp("Separador", "SEP", "Separador  de\nfondo", 12, 3, Line("Separador", "SEP", "Separador  de\nfondo", 12, 1))),
+                Tree("S2", "Selectivo", 1, Comp("Separador", "sep", "SEPARADOR de fondo", 12, 4, Line("Separador", "sep", "separador de fondo", 12, 1))));
+
+            var only = Assert.Single(total.GrandTotal.Components);
+            Assert.Equal(3 * 2 + 4, only.Quantity);
+            var provenance = Assert.Single(ConsolidatedBomBuilder.Provenance(total));
+            Assert.Equal(2, provenance.Sources.Count);
+            Assert.False(provenance.JoinsDescriptions); // the page must not say «son racks sueltos» of it
+        }
+
+        [Fact]
         public void H81_CopiesAreAppliedOnceAndCalculatedPiecesAddLikeTheQuantity()
         {
             var drawn = Comp("Larguero", "L", "Larguero 96", 96, 2, Line("Perfil", "PL", "Perfil", 96, 1));

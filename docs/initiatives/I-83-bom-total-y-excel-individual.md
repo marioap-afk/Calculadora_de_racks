@@ -67,7 +67,8 @@ Owner en el encargo nocturno del 2026-12-20 (caso (d) de [WORKFLOW](../WORKFLOW.
 Invariantes:
 
 1. Dos componentes que difieren en perfil o descripción, o en la descripción de alguna pieza, no se juntan en el total. No cuentan como
-   diferencia las mayúsculas ni los espacios al principio o al final (una pieza personalizada es la misma con cualquier mayúscula, I-77 Lote 3).
+   diferencia las mayúsculas, los espacios al principio o al final ni varios espacios o saltos de línea seguidos (una pieza personalizada es la
+   misma con cualquier mayúscula, I-77 Lote 3, y la etiqueta del catálogo de una pieza dibujada no se compacta, la de una partida sí).
 2. Dos componentes iguales en todo eso se juntan, aunque sus piezas vengan en otro orden o una pieza venga partida en dos renglones iguales.
 3. La cantidad del total es la suma de cantidad × copias de cada rack; «Calculadas» suma igual. Las cantidades de las piezas no cambian.
 4. «Por rack» y «Resumen» del Excel consolidado no cambian (contrato de I-68), ni el CSV consolidado salvo por las partidas que ya no se juntan.
@@ -78,6 +79,15 @@ Invariantes:
 
 No-objetivos: el Cotizador, la consolidación física (H80), los costos, los editores, la tabla dinámica en el Excel de un rack y el editor clásico.
 
+Límites conocidos (decisiones del Owner, se conserva el comportamiento vigente):
+
+- **Push Back no dice el BFR de sus camas.** Su BOM da a cada cama categoría, perfil y descripción «Cama» y las agrupa solo por longitud, así que dos
+  Push Back de distinto BFR y el mismo largo siguen saliendo como una partida. El total no puede separar un dato que el BOM no tiene; arreglarlo es
+  cambiar el BOM de Push Back, fuera de este alcance. El Dinámico sí lo dice («Cama · BFR 2"»).
+- **El perfil de una cabecera es el de su poste izquierdo.** Una cabecera con postes de distinto perfil a cada lado, girada en un rack y sin girar en
+  otro, tiene las mismas piezas y otro perfil: ahora son dos partidas.
+- Por usar el mismo exportador, la ventana clásica del BOM de un rack también exporta la tabla, y `RACKBOMTOTAL` usa la clave nueva.
+
 ## 5. Coordinación
 
 I-79 (Lote 12) cambia otro método de `tests/RackCad.Tests/Workspace/RackBomReadingTests.cs`. Las otras dos iniciativas de la misma noche (I-82 y la
@@ -85,7 +95,8 @@ de variables) no tocan el BOM; las tres añaden una fila en `docs/ROADMAP.md`.
 
 ## 6. Validación del Owner
 
-Con el DLL del Candidato, en un dibujo de prueba con dos Dinámicos o Push Back de distinto BFR y el mismo largo de cama, y varias copias:
+Con el DLL del Candidato, en un dibujo de prueba con dos Dinámicos de distinto BFR y el mismo largo de cama, y varias copias (dos Push Back no
+sirven: ver los límites del §4):
 
 | OV | Qué se hace | Qué se espera |
 |---|---|---|

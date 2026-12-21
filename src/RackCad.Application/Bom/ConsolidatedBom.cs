@@ -146,7 +146,7 @@ namespace RackCad.Application.Bom
                     var provenance = result[at];
                     ((List<ConsolidatedComponentSource>)provenance.Sources).Add(new ConsolidatedComponentSource(rack.Name, component.Quantity, copies));
                     var description = Clean(component.Description);
-                    if (!provenance.Descriptions.Contains(description, StringComparer.OrdinalIgnoreCase)) ((List<string>)provenance.Descriptions).Add(description);
+                    if (!provenance.Descriptions.Any(seen => Same(seen) == Same(description))) ((List<string>)provenance.Descriptions).Add(description);
                 }
             }
 
@@ -155,8 +155,9 @@ namespace RackCad.Application.Bom
 
         /// <summary>
         /// The key of the merge of the grand total (I-83, H81): the commercial identity of the item. Category, profile, description, length and
-        /// recipe, where each piece counts with its description too. Text is compared without case and without the spaces at its ends (a
-        /// custom piece is the same with any case, I-77 Lote 3); the recipe is
+        /// recipe, where each piece counts with its description too. Text is compared without case, without the spaces at its ends and with
+        /// every run of spaces or line breaks as one space (a custom piece is the same with any case and any spacing, I-77 Lote 3, and the
+        /// catalog label of a drawn piece is not collapsed while the one of an item is); the recipe is
         /// order-free and a piece split in two equal lines is the same piece. The description of a loose rack is its name and is left out
         /// (<paramref name="loose"/>): two loose racks with the same pieces are the same item, as before I-83. «Calculadas» is not identity.
         /// </summary>
@@ -169,7 +170,7 @@ namespace RackCad.Application.Bom
 
         private static string Clean(string text) => (text ?? string.Empty).Trim();
 
-        private static string Same(string text) => Clean(text).ToUpperInvariant();
+        private static string Same(string text) => string.Join(" ", Clean(text).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
 
         private static string Recipe(IReadOnlyList<BomLine> pieces)
             => string.Join(KeySeparator + KeySeparator, (pieces ?? new List<BomLine>())
