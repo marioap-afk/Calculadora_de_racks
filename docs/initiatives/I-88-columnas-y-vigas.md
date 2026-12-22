@@ -6,10 +6,10 @@ type: feature
 status: claimed
 workflow: V2
 conceptual_initiative: I-88
-delivery_unit: I-88 (boceto al Owner y primer lote: la página «Viga»)
+delivery_unit: I-88-L02 (la página «Columna»; el primer lote, la página «Viga», espera su validación en feature/i88-columnas-y-vigas)
 archetype: NEW ARCHITECTURE
 materiality: [M-02, M-06]
-branch: feature/i88-columnas-y-vigas
+branch: feature/i88-l02-columna
 base_branch: main
 priority:
 size:
@@ -20,11 +20,11 @@ coordination_strategy: rama propia desde main aa6b06bf0; no cambia el código de
 context_packs: []
 consumes: [I-36 (catálogo de secciones estructurales AISC y su geometría), I-64 (ventana RackCad y su página «Perfil estructural»)]
 extends: []
-introduces: [Viga suelta como rack del dibujo, plantilla de viga del dibujo]
+introduces: [Viga suelta como rack del dibujo, plantilla de viga del dibujo, columna suelta como rack del dibujo, plantilla de columna del dibujo]
 discovery_ref: docs/initiatives/I-88-columnas-y-vigas.md §3
 freeze_ref:
 freeze_delta_ref:
-amendment_refs: [docs/initiatives/I-88-columnas-y-vigas.md §4.1]
+amendment_refs: [docs/initiatives/I-88-columnas-y-vigas.md §4.1, docs/initiatives/I-88-columnas-y-vigas.md §4.2]
 ov_assignment_ref: docs/initiatives/I-88-columnas-y-vigas.md §9
 decision_refs: [docs/automation/decisions/I-88.md]
 evidence_ref: docs/automation/evidence/I-88-evidence.md
@@ -99,13 +99,33 @@ iniciativa, no como su alcance.
 
 **No cambia** el catálogo AISC, la página «Perfil estructural», la torre ni el mezzanine.
 
+### 4.2 Enmienda (2026-12-21): el segundo lote, la columna
+
+El Owner mandó programar la página «Columna» sobre su boceto: «Prográmala» (decisión D-45). Se hace en la rama `feature/i88-l02-columna`, encima de la rama de la viga, que sigue
+en espera de su validación.
+
+**Este lote hace la columna:**
+
+1. La página «Nuevo › Columna»: un perfil del catálogo AISC (W, S, HSS, C o L), su posición y su alto, de abajo de la placa base a la punta.
+2. La placa base con sus anclas (barreno y rondana según la tabla 14-2 de AISC), el grout y su barreno; varios grupos de cartabones, cada uno con su lugar y sus medidas; y la tapa de la
+   punta con sus barrenos.
+3. Las vigas que recibe, de una plantilla de viga del dibujo o de un perfil del catálogo: a qué lado y a qué altura, con ángulo de asiento, placa de cortante, ménsula, o solo los barrenos
+   para la placa o los ángulos de esa viga.
+4. Atiesadores a una altura o frente a los patines de una viga, y grupos de troqueles en patines y alma. Todo con su vista previa acotada, sus avisos y su vista en 3D.
+5. Las vistas frontal, lateral derecha y planta; insertar, reabrir, actualizar en su lugar con un solo «U», copiar, guardar en la biblioteca y la plantilla de columna del dibujo. Sale en la
+   lista de racks y en el BOM, sin peso, sin anclas y sin tornillos.
+
+**Queda para lotes posteriores:** el marco rígido, que está en boceto (decisiones D-55 a D-61); lo que puede esperar de la columna (D-42); y conectar la torre y el mezzanine.
+
+**No cambia** la página «Viga», salvo que avisa a la página «Columna» cuando escribe una plantilla; ni el catálogo AISC, la torre o el mezzanine.
+
 ## 5. Fundaciones y evolución
 
 ```text
 Consumes: catálogo de secciones estructurales (I-36, ADR-0020 a ADR-0023); ventana RackCad (I-64)
 Extends:
-Extends (aditivo): registro de plantillas del dibujo (ADR-0061), con las plantillas de viga
-Introduces: la viga suelta como rack del dibujo (ADR-0085)
+Extends (aditivo): registro de plantillas del dibujo (ADR-0061), con las plantillas de viga y de columna
+Introduces: la viga suelta como rack del dibujo (ADR-0085) y la columna suelta (ADR-0086)
 ```
 
 ## 6. Discovery, decisiones y Freeze
