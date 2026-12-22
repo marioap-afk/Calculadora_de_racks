@@ -27,7 +27,7 @@ freeze_delta_ref:
 amendment_refs: [docs/initiatives/I-88-columnas-y-vigas.md §4.1, docs/initiatives/I-88-columnas-y-vigas.md §4.2]
 ov_assignment_ref: docs/initiatives/I-88-columnas-y-vigas.md §9
 decision_refs: [docs/automation/decisions/I-88.md]
-evidence_ref: docs/automation/evidence/I-88-evidence.md
+evidence_ref: docs/automation/evidence/I-88-L02-evidence.md
 automation_state_path:
 requires_ci: true
 requires_plugin_build: true
@@ -155,5 +155,5 @@ Introduces: la viga suelta como rack del dibujo (ADR-0085) y la columna suelta (
 
 ## 10. Evidencia y entrega
 
-- Evidencia por unidad: `docs/automation/evidence/I-88-evidence.md`
+- Evidencia por unidad: `docs/automation/evidence/I-88-evidence.md` (la viga) y `docs/automation/evidence/I-88-L02-evidence.md` (la columna)
 - Tag esperado: `integration/I-88`
