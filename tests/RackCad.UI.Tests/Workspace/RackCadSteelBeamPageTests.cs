@@ -887,6 +887,16 @@ namespace RackCad.UI.Tests
             rig.Page.StopEditing();
             Assert.False(rig.Page.IsStale);
 
+            // So is one that comes back with «Deshacer», when the drawing changed while another one was in its place.
+            var back = new Rig();
+            back.OpenFirst();
+            back.Page.Reset();
+            back.Page.DrawingChanged(Session);
+            back.Page.TemplatesRead(Array.Empty<SteelBeamTemplateEntry>(), Session);
+            Assert.False(back.Page.IsStale);
+            back.Page.Undo();
+            Assert.Equal((true, true), (back.Page.IsEditing, back.Page.IsStale));
+
             // What is changed while it is read again is not lost: the beam read does not take its place, which is said.
             told.Page.Reread();
             Box(told.Page, "Largo de la viga").Text = "150";
