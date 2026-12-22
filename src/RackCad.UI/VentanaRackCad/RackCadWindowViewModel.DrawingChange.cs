@@ -92,6 +92,7 @@ namespace RackCad.UI.VentanaRackCad
                 marked += Mark(pair.Value.Editor.DrawingChange, pair.Key, EditCabeceraHere);
             TemplatesDrawingChanged(session); // I-76: the page says it, with «Volver a leer del dibujo»
             SteelBeam?.DrawingChanged(session); // I-88: and so does the page «Viga»
+            SteelColumn?.DrawingChanged(session); // I-88: and the page «Columna»
             if (marked > 0) RackList.RefreshStates();
         }
 

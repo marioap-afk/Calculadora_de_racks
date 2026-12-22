@@ -249,7 +249,7 @@ namespace RackCad.UI.VentanaRackCad
         bool IRackBomPageHost.HasUnwrittenDraft(SessionId session, string rackId)
         {
             if (string.IsNullOrWhiteSpace(rackId)) return false;
-            if (HasUnwrittenPushBack(session, rackId) || HasUnwrittenMezzanine(session, rackId) || HasUnwrittenSteelBeam(session, rackId)) return true; // T5 pb; I-78 L05; I-88
+            if (HasUnwrittenPushBack(session, rackId) || HasUnwrittenMezzanine(session, rackId) || HasUnwrittenSteelBeam(session, rackId) || HasUnwrittenSteelColumn(session, rackId)) return true; // T5 pb; I-78 L05; I-88
             if (_selectiveDrafts.TryGetValue((session, rackId), out var selective)) return !selective.Editor.IsNewRack && selective.Editor.IsDirty;
             if (HasUnwrittenCama(session, rackId) is bool cama) return cama; // T5 cm
             return (_dynamicDrafts.TryGetValue((session, rackId), out var dynamic) && !dynamic.Editor.IsNewRack && dynamic.Editor.IsDirty)
@@ -269,6 +269,7 @@ namespace RackCad.UI.VentanaRackCad
                 .Concat(UnwrittenPushBackDrafts(session)) // T5 pb
                 .Concat(UnwrittenMezzanines(session)) // I-78 L05
                 .Concat(UnwrittenSteelBeams(session)) // I-88
+                .Concat(UnwrittenSteelColumns(session)) // I-88
                 .OrderBy(d => d.Item2, RackListViewModel.NaturalNameComparer.Instance)
                 .ToList();
             return drafts;

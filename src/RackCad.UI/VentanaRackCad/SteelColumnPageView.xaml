@@ -1,0 +1,430 @@
+<UserControl x:Class="RackCad.UI.VentanaRackCad.SteelColumnPageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:RackCad.UI.VentanaRackCad"
+             AutomationProperties.Name="Página Columna"
+             FontFamily="Segoe UI"
+             FontSize="12"
+             PreviewKeyDown="OnPreviewKeyDown">
+    <!-- I-88 (ADR-0086): «Nuevo › Columna» of the RackCad window. Its data context is SteelColumnPageViewModel. What a tab has is a list of parts made of the cells of the page
+         «Mezzanine», and the templates below are how each one looks; the code-behind puts them, with the list of templates and the pictures, after the gesture that changed them
+         ended. A box is read when it loses the focus or on Enter, never half typed. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RackCad.UI;component/VentanaRackCad/RackCadUtilityStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="SbHead" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                <Setter Property="Padding" Value="12,4" />
+                <Setter Property="Margin" Value="0,1,6,1" />
+                <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            </Style>
+
+            <Style x:Key="SbButton" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                <Setter Property="Padding" Value="8,3" />
+                <Setter Property="Margin" Value="0,1,4,1" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsPressed}" Value="True">
+                        <Setter Property="Background" Value="#E3EEFA" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource ShellStatusInfoBrush}" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="AutomationProperties.ItemStatus" Value="elegido" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <Style x:Key="SbHint" TargetType="TextBlock">
+                <Setter Property="Margin" Value="8,0" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="FontStyle" Value="Italic" />
+                <Setter Property="Foreground" Value="{DynamicResource ShellTextSecondaryBrush}" />
+            </Style>
+
+            <!-- The cells. -->
+            <DataTemplate DataType="{x:Type local:MezzanineText}">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource ShellTextPrimaryBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSoft}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellTextSecondaryBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsStrong}" Value="True">
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsNumber}" Value="True">
+                                    <Setter Property="TextAlignment" Value="Right" />
+                                    <Setter Property="Margin" Value="0,0,8,0" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsError}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellStatusErrorBrush}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SteelBeamMeasure}">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBox Text="{Binding Text, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding IsEnabled}" Style="{StaticResource FieldBox}" Padding="5,3" TextAlignment="Right"
+                             AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Problem}" />
+                    <TextBlock Text="{Binding Problem}" Style="{StaticResource UtError}" FontSize="11" />
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineList}">
+                <Grid VerticalAlignment="Center">
+                    <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberPath="Label" IsEnabled="{Binding IsEnabled}" Padding="6,3"
+                              AutomationProperties.Name="{Binding Name}">
+                        <!-- The sections of the catalog are hundreds. -->
+                        <ComboBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ComboBox.ItemsPanel>
+                    </ComboBox>
+                    <TextBlock Text="{Binding Hint}" Style="{StaticResource SbHint}" />
+                </Grid>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineCheck}">
+                <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" VerticalAlignment="Center" VerticalContentAlignment="Center" Margin="0,3"
+                          AutomationProperties.Name="{Binding Name}">
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                </CheckBox>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineButton}">
+                <Button Style="{StaticResource SbButton}" Click="OnCellButtonClick">
+                    <StackPanel Orientation="Horizontal" MinWidth="{Binding LeastWidth}">
+                        <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Button>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineButtons}">
+                <ItemsControl ItemsSource="{Binding Buttons}" Focusable="False" VerticalAlignment="Center">
+                    <ItemsControl.Style>
+                        <Style TargetType="ItemsControl">
+                            <Setter Property="ItemsPanel">
+                                <Setter.Value>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsColumn}" Value="True">
+                                    <Setter Property="ItemsPanel">
+                                        <Setter.Value>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel />
+                                            </ItemsPanelTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.Style>
+                </ItemsControl>
+            </DataTemplate>
+
+            <!-- The parts of a tab. -->
+            <DataTemplate DataType="{x:Type local:MezzanineTitle}">
+                <TextBlock Text="{Binding Text}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource UtBlockTitle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsMain}" Value="False">
+                                    <Setter Property="FontSize" Value="12" />
+                                    <Setter Property="Margin" Value="0,8,0,2" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineNote}">
+                <TextBlock Text="{Binding Text.Text}" Style="{StaticResource UtOptional}" MaxWidth="820" HorizontalAlignment="Left" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineFields}">
+                <ItemsControl ItemsSource="{Binding Fields}" Focusable="False" Margin="0,2,0,4">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Width="{Binding Width}" Margin="0,2,12,2" VerticalAlignment="Bottom">
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding Label}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Margin" Value="0,0,0,2" />
+                                            <Style.Triggers>
+                                                <Trigger Property="Text" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ContentPresenter Content="{Binding}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DataTemplate>
+            <ItemsPanelTemplate x:Key="SbRow">
+                <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+            <DataTemplate x:Key="SbTableCell">
+                <Border Width="{Binding Width}" Padding="0,0,8,0">
+                    <ContentPresenter Content="{Binding}" VerticalAlignment="Center" />
+                </Border>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MezzanineTable}">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" PreviewMouseWheel="OnSidewaysWheel" Margin="0,2,0,6">
+                    <StackPanel HorizontalAlignment="Left">
+                        <ItemsControl ItemsSource="{Binding Heads}" Focusable="False" ItemsPanel="{StaticResource SbRow}" Margin="6,0,0,2"
+                                      Visibility="{Binding HasHeads, Converter={StaticResource UtFlagToVisibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Width="{Binding Width}" Padding="0,0,8,0" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Bottom" FontSize="11.5"
+                                               Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:MezzanineTableRow}">
+                                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ShellBorderBrush}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Padding" Value="6,3,0,3" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding StandsOut}" Value="True">
+                                                        <Setter Property="Background" Value="#EEF4FB" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <ItemsControl ItemsSource="{Binding Cells}" Focusable="False" ItemsPanel="{StaticResource SbRow}" ItemTemplate="{StaticResource SbTableCell}" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <!-- Horizontal scrolling off, as in every page of the window; only the tables scroll sideways on their own. -->
+    <ScrollViewer x:Name="SteelColumnScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel Margin="14,10">
+            <WrapPanel Margin="0,0,0,2">
+                <Button x:Name="SteelColumnCrumb" Content="Nuevo" Style="{StaticResource UtLinkButton}" AutomationProperties.Name="Volver a Nuevo desde Columna" Click="OnHomeClick" />
+                <TextBlock Text=" › Columna" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+            </WrapPanel>
+
+            <WrapPanel Margin="0,0,0,2">
+                <TextBlock Text="Columna" Style="{StaticResource UtPageTitle}" VerticalAlignment="Center" Margin="0,0,12,4" />
+                <Border Background="{DynamicResource ShellWindowBackgroundBrush}" BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="9,2"
+                        VerticalAlignment="Center" Margin="0,0,12,4">
+                    <TextBlock x:Name="SteelColumnState" Text="{Binding StateText}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                </Border>
+            </WrapPanel>
+            <TextBlock Style="{StaticResource UtText}" Text="{x:Static local:SteelColumnPageViewModel.IntroText}" />
+            <TextBlock x:Name="SteelColumnCatalogNotice" Text="{Binding CatalogNotice}" Style="{StaticResource UtError}" />
+
+            <StackPanel IsEnabled="{Binding HasColumn}">
+                <WrapPanel Margin="0,2,0,4">
+                    <TextBlock Text="Nombre" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                    <TextBox x:Name="SteelColumnNameBox" Width="190" Style="{StaticResource FieldBox}" Padding="5,3" Text="{Binding NameText, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"
+                             Margin="0,1,12,1" AutomationProperties.Name="Nombre de la columna" ToolTip="Déjalo vacío y RackCad le pone el siguiente «Columna N» del dibujo." />
+                    <Button x:Name="SteelColumnUpdateButton" Content="Actualizar" Style="{StaticResource PrimaryButtonStyle}" Padding="12,4" Margin="0,1,6,1" IsEnabled="{Binding CanUpdate}"
+                            ToolTip="{Binding UpdateTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Actualizar la columna en el dibujo" Click="OnUpdateClick" />
+                    <Button x:Name="SteelColumnViewsButton" Content="Insertar vista…" Padding="12,4" Margin="0,1,6,1" AutomationProperties.Name="Elegir las vistas de la columna que se insertan" Click="OnViewsClick">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsViewsOpen}" Value="True">
+                                        <Setter Property="Background" Value="#E3EEFA" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource ShellStatusInfoBrush}" />
+                                        <Setter Property="AutomationProperties.ItemStatus" Value="abierto" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button x:Name="SteelColumnUndoButton" Content="Deshacer" Style="{StaticResource SbHead}" IsEnabled="{Binding CanUndo}"
+                            ToolTip="Deshace el último cambio de la página. El dibujo no cambia." AutomationProperties.Name="Deshacer el último cambio de la columna" Click="OnUndoClick" />
+                    <Button x:Name="SteelColumnResetButton" Content="Columna nueva" Style="{StaticResource SbHead}" IsEnabled="{Binding CanLetGo}"
+                            ToolTip="Empieza una columna nueva. «Deshacer» recupera lo que tenía la página. El dibujo no cambia." AutomationProperties.Name="Empezar una columna nueva" Click="OnResetClick" />
+                    <Button x:Name="SteelColumnStopButton" Content="Copiar como nueva" Style="{StaticResource SbHead}" IsEnabled="{Binding CanLetGo}"
+                            Visibility="{Binding IsEditing, Converter={StaticResource UtFlagToVisibility}}"
+                            ToolTip="La página se queda con lo que muestra, como una columna nueva sin insertar. La del dibujo no cambia."
+                            AutomationProperties.Name="Copiar la columna del dibujo como una nueva" Click="OnStopEditingClick" />
+                    <Button x:Name="SteelColumnLibraryButton" Content="Guardar en biblioteca…" Style="{StaticResource SbHead}" IsEnabled="{Binding CanSaveToLibrary}"
+                            ToolTip="Guarda la columna en la biblioteca de diseños, para usarla en otros dibujos." AutomationProperties.Name="Guardar la columna en la biblioteca" Click="OnSaveToLibraryClick" />
+                </WrapPanel>
+
+                <TextBlock x:Name="SteelColumnStatus" Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource UtOptional}">
+                            <Setter Property="Foreground" Value="{DynamicResource ShellStatusSuccessBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsWaiting}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellStatusInfoBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusFailed}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellStatusErrorBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <!-- The template of the column. -->
+                <Border x:Name="SteelColumnTemplatePanel" Style="{StaticResource UtBanner}" Padding="10,5" AutomationProperties.Name="Plantilla de la columna">
+                    <StackPanel>
+                        <WrapPanel>
+                            <TextBlock Text="Plantilla" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                            <ContentControl x:Name="SteelColumnTemplateHost" Width="170" Margin="0,1,10,1" Focusable="False" />
+                            <TextBlock x:Name="SteelColumnTemplateState" Text="{Binding TemplateStateText}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520" Margin="0,1,10,1">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource ShellTextSecondaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOffTemplate}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource ShellStatusWarningBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding IsOffTemplate, Converter={StaticResource UtFlagToVisibility}}">
+                                <Button x:Name="SteelColumnTemplateUpdateButton" Content="{Binding UpdateTemplateText}" Style="{StaticResource SbHead}" Padding="8,3" IsEnabled="{Binding CanWriteTemplate}"
+                                        ToolTip="La plantilla toma lo que tiene esta columna y se vuelven a dibujar las que la siguen, con un solo «U»." Click="OnTemplateUpdateClick" />
+                                <Button x:Name="SteelColumnTemplateBackButton" Content="Volver a la plantilla" Style="{StaticResource SbHead}" Padding="8,3" Click="OnTemplateBackClick" />
+                            </StackPanel>
+                            <Button x:Name="SteelColumnTemplateSaveButton" Content="Guardar como plantilla…" Style="{StaticResource SbHead}" Padding="8,3" IsEnabled="{Binding CanSaveTemplate}" ToolTip="{Binding TemplateTip}"
+                                    Click="OnTemplateSaveClick" />
+                            <Button x:Name="SteelColumnTemplateRenameButton" Content="Renombrar…" Style="{StaticResource SbHead}" Padding="8,3" IsEnabled="{Binding CanChangeTemplate}"
+                                    AutomationProperties.Name="Renombrar la plantilla de columna" Click="OnTemplateRenameClick" />
+                            <Button x:Name="SteelColumnTemplateDeleteButton" Content="Eliminar…" Style="{StaticResource UtDangerButton}" Padding="8,3" Margin="0,1,6,1" IsEnabled="{Binding CanChangeTemplate}"
+                                    AutomationProperties.Name="Eliminar la plantilla de columna" Click="OnTemplateDeleteClick" />
+                        </WrapPanel>
+                        <WrapPanel x:Name="SteelColumnStalePanel" Margin="0,3,0,1" Visibility="{Binding IsStale, Converter={StaticResource UtFlagToVisibility}}">
+                            <TextBlock Text="{Binding StaleText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                            <Button x:Name="SteelColumnRereadButton" Content="Volver a leer del dibujo" Style="{StaticResource SbHead}" Padding="8,3" AutomationProperties.Name="Volver a leer la columna y sus plantillas del dibujo"
+                                    Visibility="{Binding CanReread, Converter={StaticResource UtFlagToVisibility}}"
+                                    Click="OnRereadClick" />
+                        </WrapPanel>
+                        <StackPanel x:Name="SteelColumnQuestionPanel" Margin="0,6,0,3" Visibility="{Binding IsAsking, Converter={StaticResource UtFlagToVisibility}}">
+                            <TextBlock Text="{Binding QuestionText}" Style="{StaticResource UtPlain}" Margin="0,0,0,3" />
+                            <WrapPanel>
+                                <TextBox x:Name="SteelColumnTemplateName" Width="190" Style="{StaticResource FieldBox}" Padding="5,3" Margin="0,1,6,1" Text="{Binding QuestionName, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Nombre de la plantilla de columna" Visibility="{Binding IsAskingName, Converter={StaticResource UtFlagToVisibility}}" />
+                                <Button x:Name="SteelColumnTemplateConfirm" Content="{Binding ConfirmText}" Style="{StaticResource PrimaryButtonStyle}" Padding="10,3" Margin="0,1,6,1" IsEnabled="{Binding CanConfirmTemplate}"
+                                        Click="OnTemplateConfirmClick" />
+                                <Button x:Name="SteelColumnTemplateCancel" Content="Cancelar" Style="{StaticResource SbHead}" Padding="10,3" AutomationProperties.Name="Cancelar la pregunta de la plantilla de columna" Click="OnTemplateCancelClick" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding QuestionProblem}" Style="{StaticResource UtError}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- «Insertar vista…» -->
+                <Border x:Name="SteelColumnViewsPanel" Style="{StaticResource UtBanner}" Visibility="{Binding IsViewsOpen, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Vistas de la columna que se insertan">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding ViewChoices}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:SteelColumnViewChoice}">
+                                    <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" Margin="0,2,18,2" AutomationProperties.Name="{Binding Name}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding InsertText}" Style="{StaticResource UtOptional}" Margin="0,4,0,0" />
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button x:Name="SteelColumnInsertButton" Content="Insertar en el dibujo" Style="{StaticResource PrimaryButtonStyle}" Padding="12,4" Margin="0,0,10,0" IsEnabled="{Binding CanInsert}"
+                                    AutomationProperties.Name="Insertar en el dibujo las vistas marcadas de la columna" Click="OnInsertClick" />
+                            <TextBlock Text="{Binding InsertReason}" Style="{StaticResource UtOptional}" VerticalAlignment="Center" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="SteelColumnErrors" Style="{StaticResource UtWarning}" BorderBrush="{DynamicResource ShellStatusErrorBrush}" Visibility="{Binding HasErrors, Converter={StaticResource UtFlagToVisibility}}"
+                        AutomationProperties.Name="Errores de la columna">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ErrorsTitle}" FontWeight="SemiBold" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                        <ScrollViewer MaxHeight="110" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <ItemsControl ItemsSource="{Binding Errors}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StringFormat=• {0}}" Style="{StaticResource UtPlain}" Margin="0,2,0,0" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+
+                <ContentControl x:Name="SteelColumnTabs" Focusable="False" Content="{Binding Tabs}" AutomationProperties.Name="Pestañas de la columna" />
+                <Border Style="{StaticResource UtBanner}" Padding="14,8,14,12" Margin="0,2,0,0">
+                    <Grid x:Name="SteelColumnBody">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="FieldsColumn" Width="352" />
+                            <ColumnDefinition x:Name="PicturesColumn" Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel x:Name="SteelColumnFields">
+                            <StackPanel x:Name="SteelColumnSectionPanel" Visibility="{Binding IsColumnTab, Converter={StaticResource UtFlagToVisibility}}">
+                                <TextBlock Text="Perfil del catálogo AISC" Style="{StaticResource UtBlockTitle}" FontSize="12" Margin="0,4,0,4" />
+                                <DockPanel Margin="0,0,12,4">
+                                    <ComboBox x:Name="SteelColumnFamily" DockPanel.Dock="Left" Width="112" Margin="0,0,8,0" Padding="6,3" ItemsSource="{Binding SectionFamilies}" SelectedItem="{Binding SectionFamily}" DisplayMemberPath="Label"
+                                              AutomationProperties.Name="Familia del perfil de la columna" />
+                                    <TextBox x:Name="SteelColumnSearch" Style="{StaticResource FieldBox}" Padding="5,3" Text="{Binding SectionFilter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Buscar el perfil de la columna"
+                                             ToolTip="Escribe parte del nombre: «12x65»." />
+                                </DockPanel>
+                                <ListBox x:Name="SteelColumnSections" Height="176" Margin="0,0,12,2" ItemsSource="{Binding Sections}" SelectedItem="{Binding Section}" DisplayMemberPath="Designation"
+                                         VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Perfiles para la columna" />
+                                <TextBlock Text="{Binding SectionsText}" Style="{StaticResource UtOptional}" />
+                                <TextBlock x:Name="SteelColumnSectionText" Text="{Binding SectionText}" Style="{StaticResource UtPlain}" Margin="0,2,12,0" />
+                            </StackPanel>
+                            <ItemsControl x:Name="SteelColumnBlocks" Focusable="False" />
+                        </StackPanel>
+                        <StackPanel x:Name="SteelColumnSide" Grid.Column="1">
+                            <Border x:Name="SteelColumnNotices" Style="{StaticResource UtWarning}" Margin="0,4,0,6" Visibility="{Binding HasNotices, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Avisos de la pestaña de la columna">
+                                <ItemsControl ItemsSource="{Binding Notices}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding StringFormat=• {0}}" Style="{StaticResource UtPlain}" Margin="0,1,0,1" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                            <TextBlock x:Name="SteelColumnNoNotices" Text="{Binding NoNoticesText}" Style="{StaticResource UtOptional}" Margin="0,4,0,6" />
+                            <StackPanel x:Name="SteelColumnMain" />
+                            <UniformGrid x:Name="SteelColumnHalves" Columns="2" />
+                        </StackPanel>
+                        <StackPanel x:Name="SteelColumnWide" Grid.Row="2" Grid.ColumnSpan="2" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

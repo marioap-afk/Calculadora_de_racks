@@ -42,6 +42,7 @@ namespace RackCad.UI.VentanaRackCad
             ("cama", "Cama"),
             ("mezzanine", "Mezzanine"),
             ("viga", "Viga"), // I-88
+            ("columna", "Columna"), // I-88
         };
 
         private const string AllKinds = "";

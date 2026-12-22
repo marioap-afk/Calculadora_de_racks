@@ -285,6 +285,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!IsSteelBeamPage) Say(answer.Message ?? string.Empty, failed: answer.Failed);
                 // What «Plantillas de dibujo» shows is not that now: it is read again when it is shown.
                 if (answer.Written && _templatesPages.TryGetValue(request.Session, out var templates)) templates.DrawingChanged();
+                if (answer.Written) BeamTemplatesWritten(request.Session, answer.Templates); // the page «Columna» offers them too
                 RackList.RefreshStates();
             });
         }
