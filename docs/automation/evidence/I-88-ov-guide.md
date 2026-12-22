@@ -8,7 +8,7 @@
 ## 1. Preparación
 
 1. Cierra AutoCAD del todo y ábrelo con un dibujo nuevo en pulgadas (`INSUNITS` = 1).
-2. `NETLOAD` y elige el DLL del Candidato. Su ruta está en la [evidencia](I-88-evidence.md) §2. Si pregunta, «Load Once».
+2. `NETLOAD` y elige `D:\i88-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`. Si pregunta, «Load Once».
 3. `RACKCAD`, y en «Nuevo» pulsa «Viga». También la abre la orden `RACKVIGA`.
 
 ## 2. Casos

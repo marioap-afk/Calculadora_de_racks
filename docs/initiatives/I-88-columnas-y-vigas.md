@@ -27,7 +27,7 @@ freeze_delta_ref:
 amendment_refs: [docs/initiatives/I-88-columnas-y-vigas.md §4.1]
 ov_assignment_ref: docs/initiatives/I-88-columnas-y-vigas.md §9
 decision_refs: [docs/automation/decisions/I-88.md]
-evidence_ref:
+evidence_ref: docs/automation/evidence/I-88-evidence.md
 automation_state_path:
 requires_ci: true
 requires_plugin_build: true
