@@ -145,6 +145,8 @@ namespace RackCad.Application.Renaming
                 return Refused("Esta orden todavía no renombra un mezzanine: cámbiale el nombre en su página «Mezzanine» y pulsa «Actualizar».");
             if (string.Equals(kinds[0], RackEmbedDocument.KindSteelBeam, StringComparison.OrdinalIgnoreCase)) // I-88: the same
                 return Refused("Esta orden todavía no renombra una viga: cámbiale el nombre en su página «Viga» y pulsa «Actualizar».");
+            if (string.Equals(kinds[0], RackEmbedDocument.KindSteelColumn, StringComparison.OrdinalIgnoreCase))
+                return Refused("Esta orden todavía no renombra una columna: cámbiale el nombre en su página «Columna» y pulsa «Actualizar».");
 
             var views = new List<RackRenameView>();
             foreach (var definition in definitions)

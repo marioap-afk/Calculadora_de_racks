@@ -17,7 +17,7 @@ namespace RackCad.Application.Systems.Shared
     public sealed partial class SystemRegistry
     {
         /// <summary>
-        /// The registry for the nine system kinds that exist today, in <see cref="RackSystemKind"/> declaration order,
+        /// The registry for the ten system kinds that exist today, in <see cref="RackSystemKind"/> declaration order,
         /// with the labels verbatim and the persistence operations the store delegates to.
         /// </summary>
         public static SystemRegistry Default { get; } = new SystemRegistry(new[]
@@ -40,6 +40,8 @@ namespace RackCad.Application.Systems.Shared
                 WriteMezzanine, BuildMezzanine, IsUsableMezzanine),
             new SystemDescriptor(RackSystemKind.SteelBeam, "Viga", "la viga",
                 WriteSteelBeam, BuildSteelBeam, IsUsableSteelBeam),
+            new SystemDescriptor(RackSystemKind.SteelColumn, "Columna", "la columna",
+                WriteSteelColumn, BuildSteelColumn, IsUsableSteelColumn),
         });
 
         // --- Selective (standalone cabecera) ---
@@ -307,6 +309,33 @@ namespace RackCad.Application.Systems.Shared
 
         private static bool IsUsableSteelBeam(RackProject project)
             => RackDesignValidation.IsUsableSteelBeam(project.SteelBeam);
+
+        // --- Loose steel column (I-88, ADR-0086) ---
+
+        /// <summary>Writes the column, and THROWS when there is none, as the mezzanine does and for the same reason.</summary>
+        private static bool WriteSteelColumn(RackProject project, RackProjectDocument document)
+        {
+            if (project.SteelColumn == null)
+            {
+                throw new InvalidOperationException(
+                    "El proyecto declara tipo 'la columna' pero no trae sus datos; " +
+                    "guardarlo lo convertiría en una cabecera vacía.");
+            }
+
+            document.SteelColumn = SteelColumnDocument.FromDomain(project.SteelColumn, project.SourceDocument?.SteelColumn);
+            return true;
+        }
+
+        /// <summary>The column project from its document; its pieces, its views and its BOM are computed by whoever draws it.</summary>
+        private static RackProject BuildSteelColumn(RackProjectDocument document, BracingPanelMemberBuilder builder)
+        {
+            RequirePayload(document.SteelColumn, "la columna");
+            SchemaGuard.CheckReadable(document.SteelColumn.SchemaVersion, SteelColumnDocument.CurrentSchemaVersion, "La columna");
+            return RackProject.ForSteelColumn(document.SteelColumn.ToDomain());
+        }
+
+        private static bool IsUsableSteelColumn(RackProject project)
+            => RackDesignValidation.IsUsableSteelColumn(project.SteelColumn);
 
         private static void RequirePayload<T>(T payload, string typeName)
             where T : class

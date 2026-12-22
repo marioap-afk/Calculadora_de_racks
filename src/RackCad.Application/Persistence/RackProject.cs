@@ -10,6 +10,7 @@ using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Shared;
 using RackCad.Domain.Systems.SteelBeams;
+using RackCad.Domain.Systems.SteelColumns;
 
 namespace RackCad.Application.Persistence
 {
@@ -60,6 +61,9 @@ namespace RackCad.Application.Persistence
 
         /// <summary>A loose steel beam (I-88, ADR-0085); set when <see cref="Kind"/> is SteelBeam.</summary>
         public SteelBeam SteelBeam { get; private set; }
+
+        /// <summary>A loose steel column (I-88, ADR-0086); set when <see cref="Kind"/> is SteelColumn.</summary>
+        public SteelColumn SteelColumn { get; private set; }
 
         /// <summary>
         /// The persistence document this project was loaded from, kept so a re-save can carry forward JSON fields this
@@ -211,6 +215,12 @@ namespace RackCad.Application.Persistence
         public static RackProject ForSteelBeam(SteelBeam beam)
         {
             return new RackProject { Kind = RackSystemKind.SteelBeam, SteelBeam = beam };
+        }
+
+        /// <summary>A column project (I-88, ADR-0086): the column, the persisted intention; its pieces, views and BOM are computed from it.</summary>
+        public static RackProject ForSteelColumn(SteelColumn column)
+        {
+            return new RackProject { Kind = RackSystemKind.SteelColumn, SteelColumn = column };
         }
     }
 }

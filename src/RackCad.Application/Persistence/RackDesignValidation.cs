@@ -2,6 +2,7 @@ using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.SteelBeams;
+using RackCad.Application.Systems.SteelColumns;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
@@ -10,6 +11,7 @@ using RackCad.Domain.Systems.Larguero;
 using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.SteelBeams;
+using RackCad.Domain.Systems.SteelColumns;
 
 namespace RackCad.Application.Persistence
 {
@@ -101,5 +103,9 @@ namespace RackCad.Application.Persistence
         /// <summary>Whether a beam is worth opening (I-88, ADR-0085): none of its parts is missing. One that a rule refuses to draw still opens, so its page says what to correct.</summary>
         public static bool IsUsableSteelBeam(SteelBeam beam)
             => SteelBeamRules.IsWhole(beam);
+
+        /// <summary>Whether a column is worth opening (I-88, ADR-0086), as a beam.</summary>
+        public static bool IsUsableSteelColumn(SteelColumn column)
+            => SteelColumnRules.IsWhole(column);
     }
 }

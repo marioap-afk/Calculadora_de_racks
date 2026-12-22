@@ -157,6 +157,8 @@ namespace RackCad.Application.Systems.PushBack
                          "$.Mezzanine",
                          // I-88 (ADR-0085): the wrapper slot of a beam; the same.
                          "$.SteelBeam",
+                         // And the one of a column (ADR-0086).
+                         "$.SteelColumn",
                      })
             {
                 rows.Add(new PushBackOwnershipRow(

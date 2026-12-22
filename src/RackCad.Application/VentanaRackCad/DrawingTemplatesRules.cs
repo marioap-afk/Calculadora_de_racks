@@ -12,6 +12,7 @@ using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.SteelBeams;
+using RackCad.Application.Systems.SteelColumns;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Selective;
@@ -68,10 +69,12 @@ namespace RackCad.Application.VentanaRackCad
             var unread = new List<string>();
             var mezzanines = new List<(string Template, string Name)>(); // I-78 L05
             var beams = new List<SteelBeamOfDrawing>(); // I-88
+            var columns = new List<SteelColumnOfDrawing>();
             foreach (var rack in racks ?? Enumerable.Empty<TemplateRackSource>())
             {
                 if (rack?.Kind == RackEmbedDocument.KindMezzanine) mezzanines.AddRange(MezzanineSources.TemplatesOf(rack.DesignJson).Select(template => (template, NameOf(rack))));
                 if (rack?.Kind == RackEmbedDocument.KindSteelBeam) beams.Add(SteelBeamTemplates.BeamOf(rack.RackId, NameOf(rack), rack.DesignJson));
+                if (rack?.Kind == RackEmbedDocument.KindSteelColumn) columns.Add(SteelColumnTemplates.ColumnOf(rack.RackId, NameOf(rack), rack.DesignJson));
                 var cabeceras = MayUseTemplates(rack);
                 var systems = MayUseSystems(rack);
                 if (!cabeceras && !systems) continue;
@@ -121,7 +124,7 @@ namespace RackCad.Application.VentanaRackCad
                 .ToList();
             var notice = unread.Count == 0 ? null
                 : "No se pudo leer " + UpdateAllText.List(unread.Select(UpdateAllText.Quoted)) + ": si usan una plantilla, aquí no aparecen y no se actualizan.";
-            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, systemEntries, unread)) { Systems = systemEntries, Variables = variables, Beams = SteelBeamTemplates.Of(register, beams) };
+            return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, systemEntries, unread)) { Systems = systemEntries, Variables = variables, Beams = SteelBeamTemplates.Of(register, beams), Columns = SteelColumnTemplates.Of(register, columns) };
         }
 
         /// <summary>The templates of the drawing without where they are used (the list the editor of a rack offers); none when the register cannot be read.</summary>

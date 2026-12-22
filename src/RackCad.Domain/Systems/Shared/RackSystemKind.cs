@@ -37,8 +37,14 @@ namespace RackCad.Domain.Systems.Shared
 
         /// <summary>
         /// A loose steel beam: a section of the AISC catalog with the plates of its ends, its stiffeners and its gussets, stored as ONE rack of the drawing (I-88,
-        /// ADR-0085). A column will have a kind of its own.
+        /// ADR-0085). A column has a kind of its own.
         /// </summary>
-        SteelBeam = 9
+        SteelBeam = 9,
+
+        /// <summary>
+        /// A loose steel column: a section of the AISC catalog with its base plate, its cap and what it has for the beams that arrive, stored as ONE rack of the drawing (I-88,
+        /// ADR-0086).
+        /// </summary>
+        SteelColumn = 10
     }
 }

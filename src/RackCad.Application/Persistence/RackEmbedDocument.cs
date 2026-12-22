@@ -32,9 +32,12 @@ namespace RackCad.Application.Persistence
         /// <summary>A loose steel BEAM (I-88, ADR-0085). FROZEN from the first persistence, as <see cref="KindCantilever"/>.</summary>
         public const string KindSteelBeam = "viga";
 
+        /// <summary>A loose steel COLUMN (I-88, ADR-0086). FROZEN from the first persistence, as <see cref="KindCantilever"/>.</summary>
+        public const string KindSteelColumn = "columna";
+
         /// <summary>The kinds this version knows, compared without case; a rack of another one is of a later version, and only that one writes it.</summary>
         internal static bool IsKnownKind(string kind)
-            => new[] { KindSelective, KindDynamic, KindCabecera, KindCama, KindPushBack, KindCantilever, KindMezzanine, KindSteelBeam }
+            => new[] { KindSelective, KindDynamic, KindCabecera, KindCama, KindPushBack, KindCantilever, KindMezzanine, KindSteelBeam, KindSteelColumn }
                 .Any(known => string.Equals(known, kind, StringComparison.OrdinalIgnoreCase));
 
         public const string ViewFrontal = "frontal";
