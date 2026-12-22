@@ -514,6 +514,26 @@ namespace RackCad.UI.Tests
             page.Reset();
             page.Undo();
             Assert.False(Check(page, "Los dos extremos iguales").IsChecked);
+
+            // The plate it had was for its section: another one takes the one offered for it.
+            Choose(List(page, "Lo que lleva el extremo"), "Nada: va a un ángulo de asiento");
+            page.ChangeContent(content => SteelBeamEditing.WithSection(content, "AISC-W-W12X26", Sections));
+            Choose(List(page, "Lo que lleva el extremo"), "Placa de extremo");
+            Assert.Equal(SteelBeamEditing.PlateFor(SteelBeamEndKind.EndPlate, SteelBeamSection.Of(page.Beam.Content, Sections)), page.Beam.Content.Right.Plate);
+        }
+
+        // Ends that are not the same cannot stay together: the next change of one would write it over the other.
+        [Fact]
+        public void EndsThatComeDifferentAreNotTogether()
+        {
+            var content = Start.Content with { Right = SteelBeamEnd.Nothing };
+            var page = new Rig(templates: Entry("T1", "V-1", content)).Open();
+            page.Tab = SteelBeamTab.Ends;
+            Assert.True(Check(page, "Los dos extremos iguales").IsChecked);
+            Choose(page.TemplateList, "V-1");
+            Assert.False(Check(page, "Los dos extremos iguales").IsChecked);
+            Box(page, "Ancho de la placa").Text = "9";
+            Assert.Equal(SteelBeamEndKind.None, page.Beam.Content.Right.Kind);
         }
 
         [Fact]
@@ -801,6 +821,13 @@ namespace RackCad.UI.Tests
             rig.Page.DrawingChanged(Session);
             Assert.True(rig.Page.IsStale);
             Assert.Single(rig.Door.Reads); // nothing leaves the window by itself
+
+            // The window tells the page what AutoCAD says of its drawing.
+            var told = new Rig();
+            told.OpenFirst();
+            told.Host.Snapshot = WorkspacePanelFixtures.Ready(session: 7) with { DrawingChangeCount = 1, CommandStartCount = 1 };
+            told.Window.Refresh();
+            Assert.True(told.Page.IsStale);
             rig.Page.Reread();
             Assert.Equal("VIG-1", rig.Door.Reads[1].RackId); // the beam has nothing to write: it is read too
             rig.Door.Read(new SteelBeamRead(rig.Door.Reads[1].RequestId, "VIG-1", true, "V-1", Start with { Name = "V-1", Length = 99 }, null, Array.Empty<SteelBeamTemplateEntry>()));
@@ -825,6 +852,12 @@ namespace RackCad.UI.Tests
             Assert.True(rig.Page.IsStale);
             rig.Page.StopEditing();
             Assert.False(rig.Page.IsStale);
+
+            // What is changed while it is read again is not lost: the beam read does not take its place, which is said.
+            told.Page.Reread();
+            Box(told.Page, "Largo de la viga").Text = "150";
+            told.Door.Read(new SteelBeamRead(told.Door.Reads.Last().RequestId, "VIG-1", true, "V-1", Start with { Name = "V-1", Length = 99 }, null, Array.Empty<SteelBeamTemplateEntry>()));
+            Assert.Equal((150.0, SteelBeamDoorTexts.ChangedWhileReading, true), (told.Page.Beam.Length, told.Page.StatusText, told.Page.IsStale));
 
             // A template that went tells the same.
             var other = new Rig(templates: Entry("T1", "V-1", Start.Content));
