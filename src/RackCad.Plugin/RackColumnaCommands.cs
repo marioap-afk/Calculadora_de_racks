@@ -12,6 +12,7 @@ using RackCad.Application.StructuralSections;
 using RackCad.Application.Systems.SteelColumns;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Shared;
+using RackCad.Domain.Systems.SteelBeams;
 using RackCad.Plugin.Drawing.SteelColumns;
 using RackCad.Plugin.Systems.Shared;
 using RackCad.Plugin.VentanaRackCad;
@@ -147,20 +148,22 @@ namespace RackCad.Plugin
 
             var rackId = request.Column == null ? null : request.IsNew ? Guid.NewGuid().ToString() : request.RackId.Trim();
             var note = SteelColumnWriter.Write(document, rackId, plan, blocks, point, load.Catalog);
-            return SteelColumnDoorTexts.Done(request, rackId, plan, TemplatesNow(document), units, note);
+            var (templates, beams) = TemplatesNow(document);
+            return SteelColumnDoorTexts.Done(request, rackId, plan, templates, units, note) with { Beams = beams };
         }
 
         // The drawing is already written: a read that fails here does not make the answer say that it was not.
-        private static IReadOnlyList<SteelColumnTemplateEntry> TemplatesNow(Document document)
+        private static (IReadOnlyList<SteelColumnTemplateEntry> Columns, IReadOnlyList<SteelBeamTemplate> Beams) TemplatesNow(Document document)
         {
             try
             {
-                return SteelColumnDoorRules.TemplatesOf(DrawingOf(document, out _));
+                var drawing = DrawingOf(document, out _);
+                return (SteelColumnDoorRules.TemplatesOf(drawing), SteelColumnDoorRules.BeamsOf(drawing));
             }
             catch (System.Exception ex)
             {
                 RackLog.Exception("RackColumnaCommands.TemplatesNow", ex);
-                return null;
+                return (null, null);
             }
         }
 

@@ -114,7 +114,8 @@ namespace RackCad.UI.Tests
 
             public void Start(long requestId) => RequestStarted?.Invoke(requestId);
 
-            public void Read(SteelColumnRead read) => SteelColumnRead?.Invoke(read);
+            // As the command does, the templates of columns come with the ones of beams.
+            public void Read(SteelColumnRead read) => SteelColumnRead?.Invoke(read.Templates == null || read.Beams != null ? read : read with { Beams = Array.Empty<SteelBeamTemplate>() });
 
             public void Written(SteelColumnWritten answer) => SteelColumnWritten?.Invoke(answer);
 
@@ -643,7 +644,7 @@ namespace RackCad.UI.Tests
 
             // One that is not in the drawing any more stays with the column, and it is said.
             page.BeamsRead(Array.Empty<SteelBeamTemplate>(), Session);
-            Assert.Equal("Trabe 1 · W21X44 (ya no está en el dibujo)", List(page, "Viga o plantilla que llega").Selected.Label);
+            Assert.Equal("Trabe 1 · W21X44 (no está en el dibujo)", List(page, "Viga o plantilla que llega").Selected.Label);
             Assert.False(page.HasErrors);
         }
 
@@ -674,7 +675,7 @@ namespace RackCad.UI.Tests
             page.Tab = SteelColumnPageTab.Stiffeners;
             Press(page, "Agregar: atiesadores de la columna");
             Assert.Equal((int?)0, page.Column.Content.Stiffeners[0].Arrival);
-            Assert.Equal("Frente a los patines de la viga 1 (V-1)", List(page, "Dónde van los atiesadores de la columna").Selected.Label);
+            Assert.Equal("Frente a la viga 1 (V-1)", List(page, "Dónde van los atiesadores de la columna").Selected.Label);
             Assert.DoesNotContain(Cells(page), cell => cell.Name == "Altura de los atiesadores de la columna");
             var first = page.Parts.Stiffeners.Max(one => one.Y);
             Choose(List(page, "Dónde van los atiesadores de la columna"), "A una altura");
@@ -682,8 +683,8 @@ namespace RackCad.UI.Tests
             Choose(List(page, "Lados del alma de los atiesadores de la columna"), "Uno, al frente");
             Assert.Equal((SteelColumnStiffenerSides.Open, 1), (page.Column.Content.Stiffeners[0].Sides, page.Parts.Stiffeners.Count));
 
-            // Without the beam they followed, they go with it.
-            Choose(List(page, "Dónde van los atiesadores de la columna"), "Frente a los patines de la viga 1 (V-1)");
+            // Without the beam they followed, they go with it; and the size being written of them, too.
+            Choose(List(page, "Dónde van los atiesadores de la columna"), "Frente a la viga 1 (V-1)");
             page.Tab = SteelColumnPageTab.Arrivals;
             Press(page, "Quitar: viga que llega");
             Assert.Empty(page.Column.Content.Stiffeners);
@@ -718,6 +719,96 @@ namespace RackCad.UI.Tests
             Assert.Equal((4, 30.0, 216.0, SteelColumnFrom.Top), (One().Count, One().Every, One().At, One().From));
             Box(page, "Altura de los troqueles de la columna").Text = "40";
             Assert.Equal(new[] { 110.0, 140, 170, 200 }, page.Parts.GroupHoles.Select(hole => hole.Hole.Y).OrderBy(y => y).ToArray()); // measured from the top, they go on down
+        }
+
+        // A template of beams with the same name may be another one: the list has the one there is.
+        [Fact]
+        public void ATemplateMadeAgainWithTheSameNameIsAnotherOne()
+        {
+            var page = new Rig(beams: new[] { Beam }).Open();
+            page.Tab = SteelColumnPageTab.Arrivals;
+            Press(page, "Agregar: viga que llega");
+            page.BeamsRead(new[] { Beam with { Id = "B2" } }, Session);
+            Choose(List(page, "Viga o plantilla que llega"), "V-1 · W21X44");
+            Assert.Equal("B2", page.Column.Content.Arrivals[0].BeamTemplateId);
+        }
+
+        // What is remembered is of the piece as it was: another beam, another way of standing, a template or «Deshacer» have nothing of it.
+        [Fact]
+        public void WhatIsRememberedIsOnlyOfWhatItWas()
+        {
+            // Turned with no base plate: the one it has again is the one offered for how it stands.
+            var page = new Rig().Open();
+            page.ChangeContent(content => SteelColumnEditing.WithSection(content, "AISC-W-W12X26", Sections));
+            page.Tab = SteelColumnPageTab.Base;
+            Choose(List(page, "Lo que lleva abajo la columna"), "Nada: va soldada a otra pieza");
+            page.ChangeContent(content => SteelColumnEditing.WithPosition(content, 90, false, Sections));
+            Choose(List(page, "Lo que lleva abajo la columna"), "Placa base");
+            Assert.Equal(SteelColumnEditing.BaseFor(page.Parts.Section), page.Column.Content.Base);
+
+            // The plate of a column that «Deshacer» took away does not come to the one it brings back.
+            page.Reset();
+            page.ChangeContent(content => content with { Base = null });
+            page.Reset();
+            page.Tab = SteelColumnPageTab.Base;
+            Box(page, "Ancho de la placa base").Text = "40";
+            Choose(List(page, "Lo que lleva abajo la columna"), "Nada: va soldada a otra pieza");
+            for (var time = 0; time < 3; time++) page.Undo();
+            Assert.Null(page.Column.Content.Base);
+            Choose(List(page, "Lo que lleva abajo la columna"), "Placa base");
+            Assert.Equal(22, page.Column.Content.Base.Width);
+
+            // Nor the plate for a beam to the one of a template of the same section.
+            var tall = Start.Content with { Arrivals = new[] { SteelColumnEditing.WithBeam(SteelColumnEditing.NewArrival(240, Sections), SteelColumnEditing.BeamOf("AISC-W-W24X76"), null, Sections) } };
+            page = new Rig(templates: Entry("T1", "C-1", tall)).Open();
+            page.Tab = SteelColumnPageTab.Arrivals;
+            Press(page, "Agregar: viga que llega");
+            Choose(List(page, "Lo que lleva la columna para la viga"), "Placa de cortante");
+            Choose(List(page, "Lo que lleva la columna para la viga"), "Ángulo de asiento");
+            Choose(page.TemplateList, "C-1");
+            Choose(List(page, "Lo que lleva la columna para la viga"), "Placa de cortante");
+            Assert.Equal((18.0, 6), (page.Column.Content.Arrivals[0].Tab.Height, page.Column.Content.Arrivals[0].Tab.Rows)); // as deep as a W24
+        }
+
+        // Every read and every write that brings the templates of columns brings the ones of beams; without them the page says it and offers to read again.
+        [Fact]
+        public void TheTemplatesOfBeamsAreNeverTakenAsReadWithoutThem()
+        {
+            var rig = new Rig(beams: new[] { Beam });
+            rig.Door.DuringTheRead = null;
+            var page = rig.Open();
+            rig.Window.StopWaiting();
+            page.Tab = SteelColumnPageTab.Arrivals;
+            Press(page, "Agregar: viga que llega");
+            Assert.Contains("Todavía no se leen las plantillas de viga del dibujo.", page.Blocks.OfType<MezzanineNote>().Select(note => note.Text.Text));
+            page.Insert();
+            rig.Door.Written(new SteelColumnWritten(rig.Door.Writes[0].RequestId, true, false, "Hecho.", "COL-9", rig.Door.Writes[0].Column, Array.Empty<SteelColumnTemplateEntry>()));
+            Assert.True(page.CanReread);
+            page.UpdateDrawing();
+            rig.Door.Written(new SteelColumnWritten(rig.Door.Writes[1].RequestId, true, false, "Hecho.", "COL-9", rig.Door.Writes[1].Column, Array.Empty<SteelColumnTemplateEntry>()) { Beams = new[] { Beam } });
+            Assert.False(page.CanReread);
+            Assert.Equal(new[] { "Un perfil del catálogo", "V-1 · W21X44" }, List(page, "Viga o plantilla que llega").Options.Select(option => option.Label).ToArray());
+        }
+
+        // A group out of the section is only a notice: its picture is drawn all the same.
+        [Theory]
+        [InlineData(240, 300)]
+        [InlineData(12, 24)]
+        [InlineData(240, 0)]
+        [InlineData(6, 2400)]
+        public void HolesOutOfTheSectionAreDrawn(double height, double at)
+        {
+            StaTestRunner.Run(() =>
+            {
+                var page = new Rig().Open();
+                page.Tab = SteelColumnPageTab.Holes;
+                Press(page, "Agregar: troqueles de la columna");
+                page.Change(column => column with { Height = height });
+                Box(page, "Altura de los troqueles de la columna").Text = at.ToString(CultureInfo.InvariantCulture);
+                Assert.False(page.HasErrors);
+                Assert.True(page.HasNotices);
+                Assert.Equal(2, page.BuildPictures().Count);
+            });
         }
 
         // What an error is keeps it from being drawn; a notice does not.

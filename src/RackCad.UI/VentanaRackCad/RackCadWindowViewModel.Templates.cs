@@ -55,7 +55,7 @@ namespace RackCad.UI.VentanaRackCad
             page.OpenRackRequested += OpenRack;
             page.OpenBeamRequested += (id, templates) => OpenSteelBeamTemplate(session, id, templates); // I-88
             page.BeamText = content => SteelBeam.TextOf(content);
-            page.OpenColumnRequested += (id, templates) => OpenSteelColumnTemplate(session, id, templates); // I-88
+            page.OpenColumnRequested += (id, snapshot) => OpenSteelColumnTemplate(session, id, snapshot); // I-88
             page.ColumnText = content => SteelColumn.TextOf(content);
             page.SetOtherRequestWaiting(_inFlight != null);
             _templatesPages[session] = page;

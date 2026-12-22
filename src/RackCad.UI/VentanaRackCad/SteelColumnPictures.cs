@@ -432,7 +432,9 @@ namespace RackCad.UI.VentanaRackCad
             var holes = parts.GroupHoles.Where(hole => hole.Group == at).Take(group.Rows * group.Across).Select(hole => hole.Hole).ToArray();
             var (room, sheet) = (holes[0].Room, new SteelBeamSheet("El grupo de troqueles, de cerca", MainWidth, H));
             var detail = SteelColumnDetails.Holes(parts, at);
-            var frame = Fit(detail.Bounds, MainWidth, H, 100, 54, 110, 52);
+            // The holes are in the picture also when they are out of the section.
+            var frame = SteelBeamFrame.Fit(Math.Min(detail.Bounds.MinX, holes.Min(hole => hole.Across - hole.Width / 2)), Math.Max(detail.Bounds.MaxX, holes.Max(hole => hole.Across + hole.Width / 2)),
+                Math.Min(detail.Bounds.MinY, holes.Min(hole => hole.Y - hole.Height / 2)), Math.Max(detail.Bounds.MaxY, holes.Max(hole => hole.Y + hole.Height / 2)), MainWidth, H, 100, 54, 110, 52);
             Draw(sheet, frame, detail);
             foreach (var hole in holes) sheet.Figure(SteelBeamLooks.Marked, Round(frame.X(hole.Across), frame.Y(hole.Y), Math.Max(2.6, hole.Width / 2 * frame.Scale), Math.Max(2.6, hole.Height / 2 * frame.Scale)), true);
 

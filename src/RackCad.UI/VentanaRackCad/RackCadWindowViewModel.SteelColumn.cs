@@ -7,6 +7,7 @@ using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.Systems.SteelColumns;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
+using RackCad.Domain.Systems.SteelBeams;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -164,11 +165,11 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>A column template of «Plantillas de dibujo»: the page «Columna», with a new column that follows it, or with the one it has when it already does.</summary>
-        private void OpenSteelColumnTemplate(SessionId session, string id, IReadOnlyList<SteelColumnTemplateEntry> templates)
+        private void OpenSteelColumnTemplate(SessionId session, string id, DrawingTemplatesSnapshot snapshot)
         {
             Contained(() =>
             {
-                var refusal = SteelColumn.StartFromTemplate(id, templates, session);
+                var refusal = SteelColumn.StartFromTemplate(id, snapshot.Columns, session, BeamsOf(snapshot));
                 ShowPage(RackCadWindowPage.Columna); // where the changes are, when it was not opened
                 if (refusal != null) Say("No se abrió la plantilla. " + refusal, failed: true);
             });
@@ -177,8 +178,10 @@ namespace RackCad.UI.VentanaRackCad
         // What the read of «Plantillas de dibujo» found is what the page «Columna» offers too.
         private void SteelColumnTemplatesRead(SessionId session, DrawingTemplatesSnapshot snapshot)
         {
-            if (Panel.PresentedSession == session) SteelColumn?.TemplatesRead(snapshot.Columns, session, snapshot.Beams.Select(entry => entry.Template).ToArray());
+            if (Panel.PresentedSession == session) SteelColumn?.TemplatesRead(snapshot.Columns, session, BeamsOf(snapshot));
         }
+
+        private static IReadOnlyList<SteelBeamTemplate> BeamsOf(DrawingTemplatesSnapshot snapshot) => snapshot.Beams.Select(entry => entry.Template).ToArray();
 
         // The page «Viga» wrote a template: the page «Columna» offers it, and says which of its beams are not as it any more.
         private void BeamTemplatesWritten(SessionId session, IReadOnlyList<SteelBeamTemplateEntry> templates)

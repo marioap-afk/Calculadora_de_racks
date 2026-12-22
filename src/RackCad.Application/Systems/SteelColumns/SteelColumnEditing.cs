@@ -120,17 +120,19 @@ namespace RackCad.Application.Systems.SteelColumns
         }
 
         /// <summary>The same beam turned around: it arrives with its other end.</summary>
-        public static SteelColumnArrival WithEnd(SteelColumnArrival arrival, bool atRightEnd, StructuralSectionCatalog catalog) => Kept(arrival with { AtRightEnd = atRightEnd }, catalog);
+        public static SteelColumnArrival WithEnd(SteelColumnArrival arrival, bool atRightEnd, StructuralSectionCatalog catalog) => Kept(arrival, arrival with { AtRightEnd = atRightEnd }, catalog);
 
         /// <summary>The beam as its template has it now; the column kept a copy of when it was chosen.</summary>
         public static SteelColumnArrival WithNewest(SteelColumnArrival arrival, SteelBeamTemplate template, StructuralSectionCatalog catalog) =>
-            Kept(arrival with { Beam = template.Content, BeamTemplateId = template.Id, BeamTemplateName = template.Name }, catalog);
+            Kept(arrival, arrival with { Beam = template.Content, BeamTemplateId = template.Id, BeamTemplateName = template.Name }, catalog);
 
-        // Only the holes are of an end of the beam; a seat, a plate or a bracket stay as they are.
-        private static SteelColumnArrival Kept(SteelColumnArrival arrival, StructuralSectionCatalog catalog)
+        // Only the holes are of an end of the beam: they go with it, and come when an end that had nothing has a plate or angles. A seat, a plate or a bracket chosen for an end that has
+        // something of its own stay as they are.
+        private static SteelColumnArrival Kept(SteelColumnArrival before, SteelColumnArrival arrival, StructuralSectionCatalog catalog)
         {
-            var kind = KindFor(arrival.Beam, arrival.AtRightEnd, catalog);
-            return arrival.Kind is SteelColumnArrivalKind.BeamPlate or SteelColumnArrivalKind.BeamAngles && kind != arrival.Kind ? WithKind(arrival, kind, catalog) : arrival;
+            var (had, has) = (KindFor(before.Beam, before.AtRightEnd, catalog), KindFor(arrival.Beam, arrival.AtRightEnd, catalog));
+            var isOfEnd = arrival.Kind is SteelColumnArrivalKind.BeamPlate or SteelColumnArrivalKind.BeamAngles;
+            return has != arrival.Kind && (isOfEnd || (had == SteelColumnArrivalKind.Seat && has != SteelColumnArrivalKind.Seat)) ? WithKind(arrival, has, catalog) : arrival;
         }
 
         /// <summary>The ways of receiving that beam: the three of the column, and the holes of what its end has.</summary>
@@ -181,15 +183,18 @@ namespace RackCad.Application.Systems.SteelColumns
             return new SteelColumnStiffener { Arrival = free, At = Math.Round(column.Height / 2), Thickness = 0.5, Clip = 0.75 };
         }
 
-        /// <summary>The holes the page adds: two side by side, 24" up, in the web or in the first side of a section without one.</summary>
+        /// <summary>The holes the page adds: two side by side where there is room for them, or one, 24" up, in the web or in the first side of a section without one.</summary>
         public static SteelColumnHoleGroup NewHoleGroup(SteelColumnSection section)
         {
             var place = section == null || section.TakesStiffeners ? SteelColumnPlace.Open : section.HolePlaces()[0].Place;
-            return new SteelColumnHoleGroup { Place = place, Diameter = Hole, Across = 2, Rows = 1, Gage = GageFor(section, place), Pitch = 3, At = 24, Every = 24 };
+            return new SteelColumnHoleGroup { Place = place, Diameter = Hole, Across = GageRoomOf(section, place) >= 1 ? 2 : 1, Rows = 1, Gage = GageFor(section, place), Pitch = 3, At = 24, Every = 24 };
         }
 
-        /// <summary>What leaves 1 1/4" to each edge there, to the half inch, and never over 5 1/2".</summary>
-        public static double GageFor(SteelColumnSection section, SteelColumnPlace place) => section?.RoomsOf(place).FirstOrDefault() is { } room ? Math.Max(1, Math.Min(5.5, Math.Floor((room.Width - 2.5) * 2) / 2)) : 3.5;
+        /// <summary>What leaves 1 1/4" to each edge there, and in an angle the room for the nut by its other leg, to the half inch, and never over 5 1/2".</summary>
+        public static double GageFor(SteelColumnSection section, SteelColumnPlace place) => Math.Max(1, Math.Min(5.5, Math.Floor(GageRoomOf(section, place) * 2 + 1e-9) / 2));
+
+        private static double GageRoomOf(SteelColumnSection section, SteelColumnPlace place) => section?.RoomsOf(place).FirstOrDefault() is not { } room ? 3.5
+            : room.Width - 2 * Math.Max(1.25, section.IsAngle ? section.WebThickness + Hole / 2 + SteelBeamRules.NutRoom : 0);
 
         // ------------------------------------------------------------------ another section
 

@@ -172,7 +172,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>I-88: a column template opens in the page «Columna», where it is changed.</summary>
-        public event Action<string, IReadOnlyList<SteelColumnTemplateEntry>> OpenColumnRequested;
+        public event Action<string, DrawingTemplatesSnapshot> OpenColumnRequested;
 
         /// <summary>I-88: what a column template has, in one line; the window gives it, which has the catalog of sections.</summary>
         internal Func<SteelColumnContent, string> ColumnText { get; set; } = _ => string.Empty;
@@ -187,7 +187,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public void OpenColumn(string id)
         {
-            if (id != null && _snapshot != null) OpenColumnRequested?.Invoke(id, _snapshot.Columns);
+            if (id != null && _snapshot != null) OpenColumnRequested?.Invoke(id, _snapshot); // the beams of the drawing go with it, for the ones the column receives
         }
 
         // ------------------------------------------------------------------ the state of the page

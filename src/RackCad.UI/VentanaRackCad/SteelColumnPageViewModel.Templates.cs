@@ -89,6 +89,7 @@ namespace RackCad.UI.VentanaRackCad
         private void ChooseTemplate(string id)
         {
             CloseQuestion();
+            _remembered.Clear(); // it was of the column as it was
             Change(column => Templates.FirstOrDefault(entry => SteelColumnTemplates.SameId(entry.Template.Id, id)) is { } entry ? SteelColumnTemplates.Follow(column, entry.Template)
                 : id.Length == 0 ? SteelColumnTemplates.LetGo(column) : column);
         }
@@ -96,18 +97,20 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Volver a la plantilla»: the column as its template is.</summary>
         public void BackToTemplate()
         {
-            if (FollowedTemplate is { } entry) Change(column => SteelColumnTemplates.Follow(column, entry.Template));
+            if (FollowedTemplate is not { } entry) return;
+            _remembered.Clear();
+            Change(column => SteelColumnTemplates.Follow(column, entry.Template));
         }
 
         /// <summary>
         /// From «Plantillas de dibujo», which has just read them: a new column with that template, or the one of the page when it already follows it. The reason when the page has
         /// something else to write, or null.
         /// </summary>
-        internal string StartFromTemplate(string id, IReadOnlyList<SteelColumnTemplateEntry> templates, SessionId session)
+        internal string StartFromTemplate(string id, IReadOnlyList<SteelColumnTemplateEntry> templates, SessionId session, IReadOnlyList<SteelBeamTemplate> beams)
         {
             if (_catalog == null) ReadCatalog();
             if (!HasColumn) return CatalogNotice;
-            if (!_request.HasValue) TakeTemplates(templates, session);
+            if (!_request.HasValue) TakeTemplates(templates, session, beams);
             if (SteelColumnTemplates.SameId(_column.TemplateId, id) && FollowedTemplate != null) return null;
             if (OpenRefusal() is string refusal) return refusal;
             if (Templates.FirstOrDefault(entry => SteelColumnTemplates.SameId(entry.Template.Id, id)) is not { } entry) return SteelColumnDoorTexts.TemplateGone;
@@ -275,7 +278,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             (_templates, _templatesSession) = (templates, session);
             if (beams != null || templates == null) TakeBeams(beams);
-            _areTemplatesStale = false;
+            _areTemplatesStale = templates != null && _beams == null; // without the ones of beams the read is not whole: the page offers it again
             if (_templates == null || (_asked != null && !_templates.Any(entry => SteelColumnTemplates.SameId(entry.Template.Id, _asked.Id)))) CloseQuestion();
             RefreshTemplates();
         }

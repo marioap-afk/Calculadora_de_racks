@@ -47,7 +47,11 @@ namespace RackCad.Application.VentanaRackCad
     /// What AutoCAD answered to the write of that number. <see cref="Written"/>: the drawing has what was sent, and <see cref="Column"/> is the column of the page as it is there, with
     /// its name; null when the write carried none. <see cref="Templates"/> are the ones of the drawing now; null when they were not read.
     /// </summary>
-    public sealed record SteelColumnWritten(long RequestId, bool Written, bool Failed, string Message, string RackId = null, SteelColumn Column = null, IReadOnlyList<SteelColumnTemplateEntry> Templates = null);
+    public sealed record SteelColumnWritten(long RequestId, bool Written, bool Failed, string Message, string RackId = null, SteelColumn Column = null, IReadOnlyList<SteelColumnTemplateEntry> Templates = null)
+    {
+        /// <summary>The templates of beams of the drawing, read with <see cref="Templates"/>.</summary>
+        public IReadOnlyList<SteelBeamTemplate> Beams { get; init; }
+    }
 
     /// <summary>What RACKCOLUMNAABRIR read: the column of the request, when it names one (whether it opens in the page and, if not, why), and the templates of the drawing.</summary>
     public sealed record SteelColumnRead(long RequestId, string RackId, bool Opens, string Name, SteelColumn Column, string Reason, IReadOnlyList<SteelColumnTemplateEntry> Templates)

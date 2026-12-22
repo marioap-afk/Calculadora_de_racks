@@ -141,32 +141,17 @@ namespace RackCad.Application.Systems.SteelColumns
             }
         }
 
-        // What tells two columns of the same section apart in the total of the drawing: where everything that is made is. Which beam asked for a hole says nothing, only the hole.
+        // What tells two columns of the same section apart in the total of the drawing: where everything that is made is. Which beam asked for a hole says nothing, nor from which side of
+        // its plate, nor in which order the pieces were described: only the pieces and the holes.
         private static string MarkOf(SteelColumnParts parts)
         {
-            var text = new StringBuilder();
-            void Number(double value) => text.Append((Math.Round(value, 3) is var round && round != 0 ? round : 0).ToString(CultureInfo.InvariantCulture)).Append(' '); // never «-0»
-            void Point(SteelPoint point)
-            {
-                Number(point.X);
-                Number(point.Y);
-                Number(point.Z);
-            }
-
-            foreach (var piece in parts.Pieces.Where(piece => piece.Kind is not (SteelColumnPieceKind.Beam or SteelColumnPieceKind.Grout or SteelColumnPieceKind.Washer or SteelColumnPieceKind.Nut or SteelColumnPieceKind.Rod)))
-            {
-                text.Append((int)piece.Kind).Append(':');
-                foreach (var point in piece.Base) Point(point);
-                Point(piece.Along);
-                foreach (var drill in piece.Drills.OrderBy(drill => drill.Middle.Y).ThenBy(drill => drill.Middle.X).ThenBy(drill => drill.Middle.Z))
-                {
-                    Point(drill.Middle);
-                    Number(drill.Width);
-                    Number(drill.Height);
-                }
-            }
-
-            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString()))).Substring(0, 6);
+            static string Number(double value) => (Math.Round(value, 3) is var round && round != 0 ? round : 0).ToString(CultureInfo.InvariantCulture) + " "; // never «-0»
+            static string Point(SteelPoint point) => Number(point.X) + Number(point.Y) + Number(point.Z);
+            static string Drill(SteelColumnDrill drill) => Point(drill.Middle - drill.Out * (drill.Depth / 2)) + Number(drill.Width) + Number(drill.Height);
+            static string Piece(SteelColumnPiece piece) => (int)piece.Kind + ":" + string.Concat(piece.Base.Select(Point)) + Point(piece.Along) + "|" + string.Join(";", piece.Drills.Select(Drill).Distinct().OrderBy(text => text, StringComparer.Ordinal));
+            var text = string.Join("\n", parts.Pieces.Where(piece => piece.Kind is not (SteelColumnPieceKind.Beam or SteelColumnPieceKind.Grout or SteelColumnPieceKind.Washer or SteelColumnPieceKind.Nut or SteelColumnPieceKind.Rod))
+                .Select(Piece).OrderBy(piece => piece, StringComparer.Ordinal));
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).Substring(0, 6);
         }
     }
 }

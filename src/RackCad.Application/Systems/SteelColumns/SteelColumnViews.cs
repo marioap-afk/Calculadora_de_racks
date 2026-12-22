@@ -142,7 +142,7 @@ namespace RackCad.Application.Systems.SteelColumns
         private static bool IsOfBase(SteelColumnPiece piece) => piece.Kind is SteelColumnPieceKind.BasePlate or SteelColumnPieceKind.Grout or SteelColumnPieceKind.Washer or SteelColumnPieceKind.Rod or SteelColumnPieceKind.Gusset;
 
         private static IEnumerable<SteelColumnShape> Upright(SteelColumnParts parts, bool isFromFront) =>
-            Shapes(parts, isFromFront ? SteelEye.Front : SteelEye.FromRight, parts.Pieces.Where(IsDrawn).ToArray(), (parts.ProfileStart, parts.ProfileEnd), parts.Column.Content.Base == null, parts.Column.Content.Cap == null);
+            Shapes(parts, isFromFront ? SteelEye.Front : SteelEye.FromRight, parts.Pieces.Where(IsDrawn).ToArray(), (parts.ProfileStart, parts.ProfileEnd));
 
         private static IEnumerable<SteelColumnShape> Plan(SteelColumnParts parts)
         {
@@ -158,10 +158,10 @@ namespace RackCad.Application.Systems.SteelColumns
         }
 
         /// <summary>
-        /// What is seen of those pieces and of a stretch of the section, with the lines of its ends when nothing closes them. The views of the drawing are all of the column; the
-        /// page also asks for a part of it, from a side.
+        /// What is seen of those pieces and of a stretch of the section, with the lines of its own ends where no plate of those pieces closes them. The views of the drawing are all of the
+        /// column; the page also asks for a part of it, from a side.
         /// </summary>
-        internal static IReadOnlyList<SteelColumnShape> Shapes(SteelColumnParts parts, SteelEye eye, IReadOnlyList<SteelColumnPiece> pieces, (double From, double To) stretch, bool hasBottomLine, bool hasTopLine)
+        internal static IReadOnlyList<SteelColumnShape> Shapes(SteelColumnParts parts, SteelEye eye, IReadOnlyList<SteelColumnPiece> pieces, (double From, double To) stretch)
         {
             var profile = pieces.Where(piece => piece.Kind == SteelColumnPieceKind.Profile).ToArray();
             var others = pieces.Where(piece => piece.Kind != SteelColumnPieceKind.Profile).ToArray();
@@ -183,8 +183,14 @@ namespace RackCad.Application.Systems.SteelColumns
 
             var (min, max) = boxes.Length == 0 ? (0.0, 0.0) : isAcrossX ? (boxes.Min(box => box.MinX), boxes.Max(box => box.MaxX)) : (boxes.Min(box => box.MinZ), boxes.Max(box => box.MaxZ));
             var front = boxes.Select(NearOf).DefaultIfEmpty(0).Max();
-            foreach (var y in new[] { (Is: hasBottomLine, Y: stretch.From), (Is: hasTopLine, Y: stretch.To) }.Where(end => end.Is && boxes.Length > 0).Select(end => end.Y))
-                shapes.AddRange(Cut(SteelColumnShapeKind.Profile, new[] { new Point2D(min * side, y), new Point2D(max * side, y) }, false, _ => front, -1, covers));
+            foreach (var (isEnd, y, plate) in new[] { (stretch.From <= parts.ProfileStart + 1e-9, stretch.From, SteelColumnPieceKind.BasePlate), (stretch.To >= parts.ProfileEnd - 1e-9, stretch.To, SteelColumnPieceKind.Cap) })
+            {
+                if (!isEnd || boxes.Length == 0) continue;
+                var closed = others.Where(piece => piece.Kind == plate).SelectMany(piece => piece.Base).Select(point => isAcrossX ? point.X : point.Z).ToArray();
+                var open = closed.Length == 0 ? new[] { (min, max) } : new[] { (min, Math.Min(max, closed.Min())), (Math.Max(min, closed.Max()), max) };
+                foreach (var (one, other) in open.Where(part => part.Item2 - part.Item1 > Hair))
+                    shapes.AddRange(Cut(SteelColumnShapeKind.Profile, new[] { new Point2D(one * side, y), new Point2D(other * side, y) }, false, _ => front, -1, covers));
+            }
 
             shapes.AddRange(Solids(eye, others, profile.SelectMany(piece => CoversOf(eye, piece)).ToArray()));
             shapes.AddRange(DrillsOf(eye, profile, covers.Concat(profile.SelectMany(piece => CoversOf(eye, piece))).ToArray()));
@@ -312,7 +318,7 @@ namespace RackCad.Application.Systems.SteelColumns
                     var (one, other) = (eye.OnPaper(middle), eye.OnPaper(middle + piece.Along));
                     var isEnd = Math.Abs(one.X - other.X) + Math.Abs(one.Y - other.Y) < Hair;
                     var near = Math.Max(eye.Near(middle), eye.Near(middle + piece.Along)) + (isEnd ? 0 : piece.Radius);
-                    if (isEnd) shapes.Add(new SteelColumnShape(kind, new[] { one }, true, IsCovered(one, near, piece.Body, covers), piece.Radius));
+                    if (isEnd) shapes.Add(new SteelColumnShape(kind, new[] { one }, true, IsCovered(one, near, covers), piece.Radius));
                     else shapes.AddRange(Cut(kind, new[] { new Point2D(one.X - piece.Radius, one.Y), new Point2D(one.X + piece.Radius, one.Y), new Point2D(one.X + piece.Radius, other.Y), new Point2D(one.X - piece.Radius, other.Y) }, true, _ => near, piece.Body, covers));
                     continue;
                 }
@@ -335,8 +341,7 @@ namespace RackCad.Application.Systems.SteelColumns
                     {
                         var middle = facing > 0 ? drill.Middle : drill.Middle - drill.Out * drill.Depth;
                         var at = eye.OnPaper(middle);
-                        // The other pieces of the section hide its holes too: a wall of a tube, the one behind.
-                        var isHidden = IsCovered(at, eye.Near(middle), piece.Kind == SteelColumnPieceKind.Profile ? -2 : piece.Body, covers);
+                        var isHidden = IsCovered(at, eye.Near(middle), covers);
                         yield return drill.Height > drill.Width + Hair ? Slot(at, drill.Width, drill.Height, isHidden) : new SteelColumnShape(SteelColumnShapeKind.Hole, new[] { at }, true, isHidden, drill.Width / 2);
                         continue;
                     }
@@ -356,12 +361,12 @@ namespace RackCad.Application.Systems.SteelColumns
             return new SteelColumnShape(SteelColumnShapeKind.Hole, over.Concat(over.Select(point => new Point2D(2 * at.X - point.X, 2 * at.Y - point.Y))).ToArray(), true, isHidden);
         }
 
-        private static bool IsCovered(Point2D point, double near, int body, IReadOnlyList<Cover> covers) => IsHidden(point, 0.6, 0.8, near, body, covers);
+        private static bool IsCovered(Point2D point, double near, IReadOnlyList<Cover> covers) => IsHidden(point, 0.6, 0.8, near, covers);
 
         // Behind something at both sides of it. On the edge of what is in front it is seen, unless something else goes on from there: a flange, where the web ends.
-        private static bool IsHidden(Point2D point, double nx, double ny, double near, int body, IReadOnlyList<Cover> covers)
+        private static bool IsHidden(Point2D point, double nx, double ny, double near, IReadOnlyList<Cover> covers)
         {
-            bool Is(double by) => new Point2D(point.X + nx * by, point.Y + ny * by) is var there && covers.Any(cover => cover.Body != body && cover.Has(there) && cover.Near(there) > near + 5e-4);
+            bool Is(double by) => new Point2D(point.X + nx * by, point.Y + ny * by) is var there && covers.Any(cover => cover.Has(there) && cover.Near(there) > near + 5e-4); // also behind the other half of its own piece
             return Is(1e-4) && Is(-1e-4);
         }
 
@@ -416,7 +421,7 @@ namespace RackCad.Application.Systems.SteelColumns
                     if ((places[part + 1] - places[part]) * length < Hair) continue;
                     var middle = On((places[part] + places[part + 1]) / 2);
                     var depth = near(middle);
-                    var seen = IsHidden(middle, dy / length, -dx / length, depth, body, about) ? Seen.Hidden : isClosed && IsJoined(middle, depth) ? Seen.Joined : Seen.Yes;
+                    var seen = IsHidden(middle, dy / length, -dx / length, depth, about) ? Seen.Hidden : isClosed && IsJoined(middle, depth) ? Seen.Joined : Seen.Yes;
                     var (from, to) = (On(places[part]), On(places[part + 1]));
                     if (pieces.Count == 0 || pieces[^1].Seen != seen || Math.Abs(pieces[^1].Points[^1].X - from.X) + Math.Abs(pieces[^1].Points[^1].Y - from.Y) > 1e-4)
                     {

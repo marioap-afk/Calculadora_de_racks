@@ -305,7 +305,7 @@ namespace RackCad.UI.VentanaRackCad
             _request = null;
             if (answer.Written)
             {
-                if (answer.Templates != null) TakeTemplates(answer.Templates, session);
+                if (answer.Templates != null) TakeTemplates(answer.Templates, session, answer.Beams);
                 if (answer.Column != null)
                 {
                     _opened = new OpenedSteelColumn(answer.RackId, session, answer.Column.Name);

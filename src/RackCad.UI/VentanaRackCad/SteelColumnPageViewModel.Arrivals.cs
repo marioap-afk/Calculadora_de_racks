@@ -80,7 +80,11 @@ namespace RackCad.UI.VentanaRackCad
                 () => ChangeContent(content => content with { Arrivals = content.Arrivals.Append(SteelColumnEditing.NewArrival(_column.Height, _catalog)).ToArray() }), at =>
                 {
                     Forget("viga");
+                    var stiffeners = Content.Stiffeners.Count;
                     ChangeContent(content => SteelColumnEditing.WithoutArrival(content, at));
+                    if (Content.Stiffeners.Count == stiffeners) return;
+                    Forget("atiesador"); // the ones that followed it went with it
+                    Refresh();
                 });
             if (count == 0) yield break;
 
@@ -117,7 +121,7 @@ namespace RackCad.UI.VentanaRackCad
         private IEnumerable<MezzanineCell> BeamCells(SteelColumnArrival own, Func<SteelColumnArrival> get, Action<Func<SteelColumnArrival, SteelColumnArrival>> change, Action<Func<SteelColumnArrival, SteelColumnArrival>> changeBeam)
         {
             var beams = (_beams ?? Array.Empty<SteelBeamTemplate>()).Select(template => (template.Id, template.Name + " · " + SectionNameOf(template.Content))).Prepend((string.Empty, "Un perfil del catálogo")).ToList();
-            if (own.BeamTemplateId != null && TemplateOf(own) == null) beams.Add((own.BeamTemplateId, own.BeamTemplateName + " · " + SectionNameOf(own.Beam) + (_beams == null ? string.Empty : " (ya no está en el dibujo)")));
+            if (own.BeamTemplateId != null && TemplateOf(own) == null) beams.Add((own.BeamTemplateId, own.BeamTemplateName + " · " + SectionNameOf(own.Beam) + (_beams == null ? string.Empty : " (no está en el dibujo)")));
             yield return MezzanineList.Of("Viga o plantilla que llega", beams, () => new[] { TemplateOf(get())?.Id ?? get().BeamTemplateId ?? string.Empty }, id => changeBeam(one =>
                 _beams?.FirstOrDefault(template => template.Id == id) is { } template ? SteelColumnEditing.WithBeam(one, template.Content, template, _catalog)
                     : id.Length == 0 ? SteelColumnEditing.WithBeam(one, SteelColumnEditing.BeamOf(one.Beam.SectionId), null, _catalog) : one)).With("Viga", own.BeamTemplateId == null ? Half : Whole);

@@ -95,7 +95,10 @@ namespace RackCad.Application.Systems.SteelColumns
             var one = parts.Column.Content.HoleGroups[group];
             var holes = parts.GroupHoles.Where(hole => hole.Group == group).Take(one.Rows * one.Across).Select(hole => hole.Hole).ToArray();
             var room = holes[0].Room;
-            var (from, to) = (Math.Max(parts.ProfileStart, holes.Min(hole => hole.Y - hole.Height / 2) - 6), Math.Min(parts.ProfileEnd, holes.Max(hole => hole.Y + hole.Height / 2) + 6));
+            // Out of the section, or by one of its ends, what there is of it near them is shown.
+            const double Around = 6;
+            var (from, to) = (Math.Max(parts.ProfileStart, holes.Min(hole => hole.Y - hole.Height / 2) - Around), Math.Min(parts.ProfileEnd, holes.Max(hole => hole.Y + hole.Height / 2) + Around));
+            if (to - from < Around) (from, to) = from > parts.ProfileEnd - Around ? (Math.Max(parts.ProfileStart, parts.ProfileEnd - Around), parts.ProfileEnd) : (parts.ProfileStart, Math.Min(parts.ProfileEnd, parts.ProfileStart + Around));
             return Near(parts, SteelEye.At(room.Face), SteelColumnIsometric.Cut(parts, piece => piece.Kind == SteelColumnPieceKind.Stiffener, from, to), from, to);
         }
 
@@ -117,7 +120,9 @@ namespace RackCad.Application.Systems.SteelColumns
                 .Concat(parts.CapHoles.Select(hole => new SteelColumnShape(SteelColumnShapeKind.Hole, new[] { new Point2D(hole.X, -hole.Z) }, true, false, cap.Holes.Diameter / 2))).ToArray();
             if (parts.CapBeam is not { } beam) return new SteelColumnDetail(shapes);
             var reach = cap.BeamRunsDeep ? Math.Abs(cap.MoveZ) + cap.Depth / 2 + 2 : Math.Abs(cap.MoveX) + cap.Width / 2 + 2;
-            return new SteelColumnDetail(shapes, new[] { beam.Width, beam.WebThickness }.Select(wide => cap.BeamRunsDeep ? Box(SteelColumnShapeKind.Profile, -wide / 2, wide / 2, -reach, reach, true) : Box(SteelColumnShapeKind.Profile, -reach, reach, -wide / 2, wide / 2, true)).ToArray());
+            // Its front looks to the front of the column, or to its right when it runs deep.
+            var strips = beam.WebBoxes.Select(web => (web.MinZ, web.MaxZ)).Prepend((-beam.Width / 2, beam.Width / 2));
+            return new SteelColumnDetail(shapes, strips.Select(strip => cap.BeamRunsDeep ? Box(SteelColumnShapeKind.Profile, strip.Item1, strip.Item2, -reach, reach, true) : Box(SteelColumnShapeKind.Profile, -reach, reach, strip.Item1, strip.Item2, true)).ToArray());
         }
 
         /// <summary>A beam that comes from there is seen from its side from the front of the column; else, from its right.</summary>
@@ -128,7 +133,7 @@ namespace RackCad.Application.Systems.SteelColumns
 
         private static SteelColumnDetail Near(SteelColumnParts parts, SteelEye eye, IReadOnlyList<SteelColumnPiece> pieces, double from, double to, bool isOpened = false)
         {
-            var shapes = SteelColumnViews.Shapes(parts, eye, pieces.Where(piece => piece.Kind != SteelColumnPieceKind.Beam).ToArray(), (from, to), parts.Column.Content.Base == null && from <= parts.ProfileStart, parts.Column.Content.Cap == null && to >= parts.ProfileEnd);
+            var shapes = SteelColumnViews.Shapes(parts, eye, pieces.Where(piece => piece.Kind != SteelColumnPieceKind.Beam).ToArray(), (from, to));
             return In(parts, eye, shapes, pieces, from, to, isOpened);
         }
 

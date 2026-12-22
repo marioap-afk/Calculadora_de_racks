@@ -49,7 +49,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             static string Cell(MezzanineCell cell) => cell.GetType().Name + ":" + cell.Name + ":" + cell.Label + ":" + cell.Width.ToString(CultureInfo.InvariantCulture) + (cell switch
             {
-                MezzanineList list => "[" + string.Join(";", list.Options.Select(option => option.Label)) + "]",
+                MezzanineList list => "[" + string.Join(";", list.Options.Select(option => option.Label + "=" + option.Value)) + "]", // two of the same name may be two templates
                 MezzanineButtons buttons => "[" + string.Join(";", buttons.Buttons.Select(button => button.Name)) + "]",
                 _ => string.Empty,
             });
@@ -377,7 +377,7 @@ namespace RackCad.UI.VentanaRackCad
             const int AtHeight = -1;
             var where = new List<MezzanineCell>
             {
-                MezzanineList.Of("Dónde van los atiesadores de la columna", Enumerable.Range(0, Content.Arrivals.Count).Select(at => (at, "Frente a los patines de la viga " + (at + 1) + " (" + BeamNameOf(Content.Arrivals[at]) + ")")).Prepend((AtHeight, "A una altura")),
+                MezzanineList.Of("Dónde van los atiesadores de la columna", Enumerable.Range(0, Content.Arrivals.Count).Select(at => (at, "Frente a la viga " + (at + 1) + " (" + BeamNameOf(Content.Arrivals[at]) + ")")).Prepend((AtHeight, "A una altura")),
                     () => new[] { One().Arrival ?? AtHeight },
                     // Left where the first of the two was, from there it goes wherever it is said.
                     at => ChangeOne(one => at != AtHeight ? one with { Arrival = at } : one with { Arrival = null, From = SteelColumnFrom.Bottom, At = Math.Round(_parts?.HeightsOf(one).DefaultIfEmpty(one.At).First() ?? one.At, 3) })).With("Van", Whole),
@@ -391,7 +391,7 @@ namespace RackCad.UI.VentanaRackCad
             yield return Title("Dónde");
             yield return new MezzanineFields(where.ToArray());
             if (One().Arrival != null)
-                yield return new MezzanineNote(() => _parts?.HeightsOf(One()) is { Count: > 1 } heights ? "Dos alturas, una por patín: " + string.Join(" y ", heights.Select(Near)) + ". Siguen a la viga si cambia." : string.Empty);
+                yield return new MezzanineNote(() => _parts?.HeightsOf(One()) is { Count: > 1 } heights ? "Dos alturas, donde la viga jala y donde empuja: " + string.Join(" y ", heights.Select(Near)) + ". Siguen a la viga si cambia." : string.Empty);
 
             var plate = Thickness("atiesador" + _stiffener, "Espesor del atiesador de la columna", () => One().Thickness, value => ChangeOne(one => one with { Thickness = value })).ToList();
             plate.Add(Measure("Chaflán, junto al alma", "Chaflán del atiesador de la columna", () => One().Clip, value => ChangeOne(one => one with { Clip = value }), 0, 12, Whole));

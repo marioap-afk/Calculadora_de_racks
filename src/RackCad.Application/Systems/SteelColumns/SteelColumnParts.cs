@@ -499,11 +499,15 @@ namespace RackCad.Application.Systems.SteelColumns
 
         internal static double TopAngleLengthOf(SteelColumnPlacedArrival placed) => Math.Min(TopAngleLeg, placed.Beam.Section.FlangeWidth);
 
+        /// <summary>How far from the column a beam starts: with its plate or its angles against it, half an inch short of it, or past its flanges with a long tab, two inches before its bolts.</summary>
+        internal static double ShortOf(SteelColumnArrival arrival) =>
+            arrival.Kind is SteelColumnArrivalKind.BeamPlate or SteelColumnArrivalKind.BeamAngles ? 0 : arrival.Tab is { } tab && tab.FromColumn > 3.5 ? tab.FromColumn - 2 : BeamRoom;
+
         // The first stretch of the beam, with what it has at that end, only to be seen.
         private IEnumerable<SteelColumnPiece> BeamOf(SteelColumnPlacedArrival placed)
         {
             var (beam, isRight, room, arrival) = (placed.Beam, placed.Arrival.AtRightEnd, placed.Room, placed.Arrival);
-            var short_ = arrival.Kind is SteelColumnArrivalKind.BeamPlate or SteelColumnArrivalKind.BeamAngles ? 0 : arrival.Tab is { } tab && tab.FromColumn > 3.5 ? tab.FromColumn - 2 : BeamRoom;
+            var short_ = ShortOf(arrival);
             var start = room.Offset + short_;
             double Out(double x) => start + beam.FromFace(isRight, x);
             var body = ++_bodies;

@@ -129,6 +129,27 @@ namespace RackCad.Tests
             Assert.Empty(Of(View(column, SteelColumnViewKind.Planta), SteelColumnShapeKind.Stiffener)); // the plan is of the base
         }
 
+        // Behind a narrow column its seat is seen from its flat back: the leg the beam rests on is behind the other one.
+        [Fact]
+        public void TheOtherHalfOfAPieceHidesToo()
+        {
+            var column = SteelColumnTestKit.Bare("AISC-HSS-RECT-HSS6X6X_375").With(content => content with { Arrivals = new[] { SteelColumnTestKit.Arrival(SteelColumnFace.Left, 120, SteelColumnEditing.BeamOf("AISC-W-W12X26")) } });
+            var lines = Of(View(column, SteelColumnViewKind.LateralRight), SteelColumnShapeKind.Plate, false).Where(shape => shape.Points.All(point => point.Y > 50 && point.Y < 110)).ToArray();
+            Assert.NotEmpty(lines);
+            var level = lines.SelectMany(shape => Enumerable.Range(0, shape.Points.Count - (shape.IsClosed ? 0 : 1)).Select(at => (One: shape.Points[at], Other: shape.Points[(at + 1) % shape.Points.Count]))).Where(side => Math.Abs(side.One.Y - side.Other.Y) < 1e-6);
+            Assert.All(level, side => Assert.True(Math.Abs(side.One.Y - 101.8) < 1e-6 || Math.Abs(side.One.Y - 107.8) < 1e-6, "a line at " + side.One.Y)); // only its outline
+        }
+
+        // A plate that does not cover the whole section leaves the end of the rest seen.
+        [Fact]
+        public void TheEndOfTheSectionIsDrawnWhereNoPlateClosesIt()
+        {
+            var column = Bare.With(content => content with { Cap = new SteelColumnCap { Width = 8, Depth = 14, Thickness = 0.75, MoveX = 1 } });
+            var ends = Of(View(column, SteelColumnViewKind.Frontal), SteelColumnShapeKind.Profile, false).Where(line => line.Points[0].Y == line.Points[^1].Y).Select(line => (line.Points[0].Y, Round(line.Points.Min(point => point.X)), Round(line.Points.Max(point => point.X)))).OrderBy(line => line.Item2).ToArray();
+            Assert.Equal(new[] { (239.25, -6.05, -3.0), (239.25, 5.0, 6.05) }, ends);
+            Assert.DoesNotContain(Of(View(column, SteelColumnViewKind.LateralRight), SteelColumnShapeKind.Profile), line => line.Points.All(point => point.Y == 239.25));
+        }
+
         // An L is one piece: where its two halves join there is no line.
         [Fact]
         public void ASeatIsOneOutlineFromTheSide()
@@ -161,7 +182,7 @@ namespace RackCad.Tests
                     var parts = column.Parts();
                     var faces = parts.Pieces.Where(piece => piece.Kind != SteelColumnPieceKind.Beam).SelectMany(piece => SteelColumnViews.FacesOf(isFront ? SteelEye.Front : SteelEye.FromRight, piece)
                         .Select(face => (Piece: piece, Face: face, Outline: face.Corners.Select(corner => new Point2D(Across(corner), corner.Y)).ToArray()))).ToArray();
-                    bool IsBehind(int body, double depth, double x, double y) => faces.Any(face => face.Piece.Body != body && Has(face.Outline, x, y) && At(face.Face, x, y, Across, Near) > depth + 1e-3);
+                    bool IsBehind(SteelColumnPiece own, double depth, double x, double y) => faces.Any(face => !ReferenceEquals(face.Piece, own) && Has(face.Outline, x, y) && At(face.Face, x, y, Across, Near) > depth + 1e-3);
                     var view = SteelColumnViews.Build(parts, isFront ? SteelColumnViewKind.Frontal : SteelColumnViewKind.LateralRight);
                     foreach (var shape in view.Shapes.Where(shape => !shape.IsCircle && shape.Kind is SteelColumnShapeKind.Plate or SteelColumnShapeKind.Gusset or SteelColumnShapeKind.Stiffener))
                         for (var at = 0; at < shape.Points.Count - (shape.IsClosed ? 0 : 1); at++)
@@ -174,9 +195,9 @@ namespace RackCad.Tests
                             {
                                 // The edges of the pieces of that kind that are there, each with how near it is; one is hidden with something in front of both of its sides.
                                 var (x, y) = (one.X + (other.X - one.X) * part, one.Y + (other.Y - one.Y) * part);
-                                var edges = faces.Where(face => KindOf(face.Piece.Kind) == shape.Kind).SelectMany(face => EdgesAt(face.Face, x, y, Across, Near).Select(depth => (face.Piece.Body, Depth: depth))).ToArray();
+                                var edges = faces.Where(face => KindOf(face.Piece.Kind) == shape.Kind).SelectMany(face => EdgesAt(face.Face, x, y, Across, Near).Select(depth => (face.Piece, Depth: depth))).ToArray();
                                 Assert.NotEmpty(edges);
-                                var isSeen = edges.Any(edge => !(IsBehind(edge.Body, edge.Depth, x + nx, y + ny) && IsBehind(edge.Body, edge.Depth, x - nx, y - ny)));
+                                var isSeen = edges.Any(edge => !(IsBehind(edge.Piece, edge.Depth, x + nx, y + ny) && IsBehind(edge.Piece, edge.Depth, x - nx, y - ny)));
                                 // One behind another of the same place may go further than it: there the one in front is drawn too.
                                 var isDrawnSeen = !shape.IsHidden || view.Shapes.Any(own => own.Kind == shape.Kind && !own.IsHidden && !own.IsCircle && Goes(own, x, y));
                                 Assert.True(isSeen == isDrawnSeen, column.Content.SectionId + " " + column.Content.Rotation + " " + view.Kind + " " + shape.Kind + " at " + x + ", " + y + (isSeen ? ": hidden, and nothing is in front" : ": seen, with something in front"));
@@ -420,6 +441,28 @@ namespace RackCad.Tests
                          content => content with { Arrivals = content.Arrivals.Select((one, at) => at == 0 ? one with { At = 227 } : one).ToArray() },
                          content => content with { Stiffeners = new[] { content.Stiffeners[0] with { Sides = SteelColumnStiffenerSides.Open } } },
                      }) Assert.NotEqual(own, Id(Sketch.With(other)));
+        }
+
+        // Neither the order they were described in, nor from which side of the web a hole was said, make another piece.
+        [Fact]
+        public void TheSameColumnDescribedInAnotherWayIsTheSameItem()
+        {
+            string Id(SteelColumn column) => SteelColumnBom.Build(column, SteelColumnTestKit.Catalog).Components[0].ProfileId;
+            var beam = SteelColumnEditing.BeamOf("AISC-W-W12X26");
+            var full = Sketch.With(content => content with
+            {
+                Gussets = new[] { content.Gussets[0], new SteelColumnGusset { Place = SteelColumnPlace.OpenAndBehind, Thickness = 0.375, Along = 6, Tall = 8 } },
+                Arrivals = new[] { SteelColumnTestKit.Arrival(SteelColumnFace.Right, 120, beam), SteelColumnTestKit.Arrival(SteelColumnFace.Left, 150, beam) },
+                Stiffeners = new[] { new SteelColumnStiffener { At = 90, Thickness = 0.5 }, new SteelColumnStiffener { At = 180, Thickness = 0.375 } },
+                HoleGroups = new[] { content.HoleGroups[0], new SteelColumnHoleGroup { Place = SteelColumnPlace.First, Diameter = 0.8125, At = 20 } },
+            });
+            Assert.Equal(Id(full), Id(full.With(content => content with { Gussets = content.Gussets.Reverse().ToArray(), Arrivals = content.Arrivals.Reverse().ToArray(), Stiffeners = content.Stiffeners.Reverse().ToArray(), HoleGroups = content.HoleGroups.Reverse().ToArray() })));
+
+            var plated = new SteelBeamContent { SectionId = "AISC-W-W12X26", Left = new SteelBeamEnd(SteelBeamEndKind.EndPlate, new SteelBeamPlate { Width = 6, Height = 9, Thickness = 0.5, Holes = new SteelBeamHoles(0.8125, 3, 2, 3, 3) }) };
+            SteelColumn With(params SteelColumnFace[] faces) => Bare.With(content => content with { Arrivals = faces.Select(face => SteelColumnTestKit.Arrival(face, 120, plated)).ToArray() });
+            Assert.Equal(Id(With(SteelColumnFace.Front)), Id(With(SteelColumnFace.Back)));
+            Assert.Equal(Id(With(SteelColumnFace.Front)), Id(With(SteelColumnFace.Front, SteelColumnFace.Back)));
+            Assert.NotEqual(Id(With(SteelColumnFace.Right)), Id(With(SteelColumnFace.Left))); // on a flange, each side is its own
         }
 
         [Fact]
