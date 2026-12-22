@@ -20,7 +20,7 @@
 2. «Insertar vista…», deja las tres marcadas, «Insertar en el dibujo» y pica un punto.
 
 **Debe verse:** la frontal con el centro de la columna, abajo de su placa base, en ese punto; la lateral a su derecha y la planta debajo. La página dice «Del dibujo» y la columna
-se llama «Columna 1». Sale en la lista de racks de la ventana.
+se llama «Columna 1». Sale en la lista de racks de la ventana al pulsar «Volver a leer la lista», como cualquier rack nuevo.
 
 ### CL-02. La placa base y sus anclas
 
