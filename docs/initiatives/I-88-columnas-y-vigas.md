@@ -115,7 +115,7 @@ en espera de su validación.
 5. Las vistas frontal, lateral derecha y planta; insertar, reabrir, actualizar en su lugar con un solo «U», copiar, guardar en la biblioteca y la plantilla de columna del dibujo. Sale en la
    lista de racks y en el BOM, sin peso, sin anclas y sin tornillos.
 
-**Queda para lotes posteriores:** el marco rígido, que está en boceto (decisiones D-55 a D-61); lo que puede esperar de la columna (D-42); y conectar la torre y el mezzanine.
+**Queda para lotes posteriores:** el marco rígido, que está en boceto (decisiones D-55 a D-65); lo que puede esperar de la columna (D-42); y conectar la torre y el mezzanine.
 
 **No cambia** la página «Viga», salvo que avisa a la página «Columna» cuando escribe una plantilla; ni el catálogo AISC, la torre o el mezzanine.
 
