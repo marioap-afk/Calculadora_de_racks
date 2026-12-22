@@ -325,9 +325,18 @@
                                     AutomationProperties.Name="Insertar en el dibujo las vistas marcadas" Click="OnInsertClick" />
                             <TextBlock Text="{Binding InsertReason}" Style="{StaticResource UtOptional}" VerticalAlignment="Center" />
                         </WrapPanel>
+                        <!-- I-90 (V02): what «Insertar en el dibujo» will do, before it is pressed. -->
+                        <TextBlock x:Name="MezzanineViewsSummaryText" DockPanel.Dock="Bottom" Text="{Binding ViewsSummary}" Style="{StaticResource UtOptional}" Margin="0,6,0,0"
+                                   FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource UtText}"
                                    Text="Marca las vistas. AutoCAD pide un punto y las acomoda: las plantas en un renglón, los cortes debajo en columna y, a su derecha, un renglón por línea. Si el mezzanine ya está en el dibujo, también actualiza las que tiene." />
                         <ContentControl x:Name="MezzanineViewMarks" DockPanel.Dock="Top" Margin="0,0,0,8" Focusable="False" Content="{Binding ViewMarks}" AutomationProperties.Name="Marcar varias vistas" />
+                        <!-- I-90 (V10): «Solo las que faltan» and what the page knows of the drawing. -->
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <CheckBox x:Name="MezzanineOnlyMissingBox" Content="{Binding OnlyMissingLabel}" IsChecked="{Binding OnlyMissing, Mode=TwoWay}" IsEnabled="{Binding CanOnlyMissing}"
+                                      AutomationProperties.Name="{Binding OnlyMissingLabel}" AutomationProperties.HelpText="{Binding DrawnText}" />
+                            <TextBlock x:Name="MezzanineDrawnText" Text="{Binding DrawnText}" Style="{StaticResource UtOptional}" Margin="0,2,0,0" FontStyle="Italic" />
+                        </StackPanel>
                         <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                             <ItemsControl ItemsSource="{Binding ViewGroups}" Focusable="False">
                                 <ItemsControl.ItemsPanel>
@@ -342,7 +351,11 @@
                                             <ItemsControl ItemsSource="{Binding Views}" Focusable="False">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="{x:Type local:MezzanineViewChoice}">
-                                                        <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" Margin="0,2" AutomationProperties.Name="{Binding Name}" />
+                                                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                                                            <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanMark}" AutomationProperties.Name="{Binding Name}"
+                                                                      AutomationProperties.ItemStatus="{Binding Status}" />
+                                                            <TextBlock Text="{Binding Status}" Style="{StaticResource UtOptional}" Margin="6,0,0,0" FontSize="11" FontStyle="Italic" VerticalAlignment="Center" />
+                                                        </StackPanel>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
