@@ -288,6 +288,31 @@ inmediatamente después (sección 2, que es la autoridad de esta regla).
 iniciativa a la que alimenta, o en ideas-futuras.md) y la rama se borra. Su código no se mergea;
 si el resultado se adopta, se re-implementa limpio en una rama `architecture/`/`feature/`.
 
+### Paridad de capacidades: sistema nuevo o función transversal
+
+Aplica cuando una iniciativa añade un sistema (una **columna** de la matriz) o una capacidad que más de un
+sistema debería tener (una **fila**). Los criterios viven en [NEW-SYSTEM-CHECKLIST.md](NEW-SYSTEM-CHECKLIST.md),
+el estado por sistema en [FEATURE-PARITY.md](FEATURE-PARITY.md) y el lugar de cada capacidad en
+[CAPABILITIES.md](CAPABILITIES.md). Esto no crea gates ni niveles de prueba: se hace dentro de los que ya
+fija la unidad.
+
+1. **Discovery.** Inventariar qué componentes se reutilizan (CAPABILITIES §2 y §5.2) y qué capacidades
+   toca, por clave. Sistema nuevo: recorrer **la columna completa** (todas las filas y X01–X14). Función
+   transversal: recorrer **su fila en todos los sistemas** de `docs/paridad/sistemas.psv`, también los de
+   ramas sin integrar que el contrato nombre.
+2. **Configurable, por defecto, por vista.** Para cada capacidad, separar lo que el usuario configura, el
+   valor con que se crea y lo que depende de la vista. Si falta una decisión de UX, se conserva la conducta
+   actual y se registra el supuesto.
+3. **Ausencias y diferidos.** Toda F, N o casilla «Diferido» lleva motivo y seguimiento (ID en
+   `ideas-futuras.md`, fila de ROADMAP o §2 «Fuera» del contrato). Diferir no obliga a implementarlo.
+4. **Pruebas y revisión.** Cada capacidad adoptada lleva sus pruebas en el nivel que ya exige AGENTS.md; lo
+   gráfico va a la Owner Validation (Q03). La revisión independiente comprueba la paridad contra el
+   sistema de referencia (Q01) y el punto 3.
+5. **Cierre.** En el commit de cierre de la propia rama: actualizar `docs/paridad/*.psv` (y `sistemas.psv`,
+   `grupos.psv` o el checklist si nace una columna, un grupo o un criterio), regenerar con
+   `pwsh -NoProfile -File docs/paridad/verificar-paridad.ps1 -Escribir`, revisar el diff y dejarlo verde
+   sin `-Escribir`. Las tablas entre marcas `paridad:` no se editan a mano.
+
 ## 5. Checklist de cierre de iniciativa
 
 - [ ] **Las DOS suites** verdes **en local** —Core y UI, no un solo `dotnet test`— y **CI verde sobre
@@ -303,6 +328,8 @@ si el resultado se adopta, se re-implementa limpio en una rama `architecture/`/`
 - [ ] Decisiones tomadas durante la iniciativa registradas como ADR (criterios en
       [adr/README.md](adr/README.md)).
 - [ ] Hallazgos fuera de alcance anotados en ideas-futuras.md (no arreglados "de paso").
+- [ ] Sistema nuevo o función transversal ⇒ matriz de paridad actualizada y `verificar-paridad.ps1` verde
+      (sección 4, «Paridad de capacidades»).
 - [ ] En la sesión de integración: HANDOFF §8-12 + estado en ROADMAP como último commit de la rama;
       tras el merge, **CI del `MERGE_SHA` verde con su cobertura** y comprobación de la cobertura del
       Candidato (§4.5 pasos 6 y 7); **solo entonces** rama + worktree borrados.
@@ -343,6 +370,7 @@ cualquier iniciativa que los toque.
 | `src/RackCad.UI/RackFrames/RackFrameConfiguratorViewModel.cs` (2.305 líneas) | God-ViewModel del configurador de cabecera |
 | `src/RackCad.Plugin/*Commands*.cs` | 14 archivos de comandos con helpers estáticos cruzados; dos de ellos son parciales de otro (`RackLayoutCommands.Fill.cs`, `RackInventarioCommands.BomTotal.cs`). Tocar uno rara vez basta |
 | `src/RackCad.Domain/Systems/Selective/SelectivePalletDesign.cs` (776 líneas) | DeepCopy + DTO de seguridad: cada familia nueva lo toca |
+| `docs/paridad/*.psv` y `docs/FEATURE-PARITY.md` | Matriz de paridad de todos los sistemas. Se toca solo en el cierre (sección 4, «Paridad de capacidades»). Un conflicto se resuelve en los `.psv` y la matriz se regenera; nunca a mano en sus tablas |
 
 Las rutas de esta tabla se verificaron contra el árbol real en el gate G0A de I-45: tres de ellas
 apuntaban a archivos que ya no existían. `RackFrameCommands.cs` desapareció como archivo único cuando

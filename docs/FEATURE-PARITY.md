@@ -16,6 +16,7 @@ Los totales orientan la revisión. No equivalen a porcentajes de calidad ni a un
 
 ## Resumen
 
+<!-- paridad:inicio resumen -->
 | Clave | Sistema | Falta | Parcial | Por verificar | Soporte | No aplica |
 |---|---|---:|---:|---:|---:|---:|
 | SEL | Selectivo | 4 | 21 | 1 | 40 | 2 |
@@ -29,6 +30,7 @@ Los totales orientan la revisión. No equivalen a porcentajes de calidad ni a un
 | PIC | Torre de picking | 8 | 31 | 4 | 24 | 1 |
 | COL | Columna | 0 | 0 | 0 | 0 | 68 |
 | VIG | Viga | 18 | 27 | 4 | 11 | 8 |
+<!-- paridad:fin resumen -->
 
 ## Lectura para decidir el siguiente lote
 
@@ -63,10 +65,20 @@ El control M01 cubre reutilizar componentes, definiciones y catálogos existente
 
 El análisis exhaustivo corresponde a da6f3ca6a. Se revisó adicionalmente la diferencia hasta 2e3346805, incluidos 5c2c49bd0 y 2e3346805. Cambiaron la orientación de perfiles, validaciones de piezas, separación de partidas del BOM y comportamiento de plantillas, deshacer y cambio de dibujo. Usar la revisión nueva para comprobar M08, U07, U09 y P07. Las pruebas añadidas incluyen ATemplateOfAnotherDrawingDoesNotReachTheBeamsOfThisOne y AChangeOfTheDrawingIsSaidAndReadAgain. No se ejecutaron. La matriz conserva el corte original para comparación.
 
+### Vigencia de los cortes revisados (21 de diciembre de 2026)
+
+La auditoría conserva sus SHA. Comprobación posterior, sin repetir el análisis:
+
+- **main** sigue en `aa6b06bf0`. Solo las ocho primeras columnas describen producción.
+- **I-79 L15** (torre de picking) sigue en `a3ef02fbe`, el corte revisado. No está en main.
+- **I-88** (columnas y vigas) avanzó a `c868e6a9c`, que contiene `da6f3ca6a` y `2e3346805`. Después solo cambian pruebas y el nombre accesible de la caja de la plantilla de viga. La columna VIG no cambia. No está en main.
+- **I-90** (`codex/i90-vistas`) trabaja en paralelo en la selección e inserción de vistas (V01–V16). Hasta que se integre, las filas V describen los cortes de arriba y su cierre las actualiza con el procedimiento del final de este documento.
+
 ## Qué revisar por sistema
 
 Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen separados de las carencias comprobadas.
 
+<!-- paridad:inicio por-sistema -->
 ### Selectivo
 
 - **Falta**. V10, M02, M03, T09.
@@ -129,11 +141,13 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 - **Falta**. C01, C02, C03, C04, C05, C06, C07, C08, C10, U08, P02, P04, M02, M03, M05, T04, T06, T09.
 - **Parcial**. V02, V11, V12, V13, V14, V15, U02, U04, U05, U06, U07, U09, U10, P01, P03, P07, P09, P10, M04, M06, M07, M08, M09, T02, T03, T08, T10.
 - **Por verificar**. V10, U03, M10, T07.
+<!-- paridad:fin por-sistema -->
 
 ## Criterios y evidencia
 
 [A. Vistas y cotas](paridad/A.md) · [B. Edición y plantillas](paridad/B.md) · [C. Materiales y comandos](paridad/C.md) · [Índice de propiedades](paridad/CAMPOS.md)
 
+<!-- paridad:inicio criterios -->
 ### Cotas
 
 | Clave | Criterio | SEL | DIN | PB1 | PB2 | CAN | CAM | CAB | MEZ | PIC | COL | VIG |
@@ -317,10 +331,14 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 | T08 | Todos tienen DTO versionado con SchemaGuard y JsonExtensionData en la raíz. Los datos desconocidos anidados se pierden en una lectura y escritura tipadas (no es recursivo). RACKRENOMBRAR conserva el texto. MEZ es de primera persistencia congelada. PIC rehúsa el esquema 1 de prueba con un mensaje (a3ef02fbe). El dibujo antiguo real solo se valida en AutoCAD. | src/RackCad.Application/Persistence/SchemaGuard.cs; src/RackCad.Application/Persistence/RackEmbedDocument.cs:83; src/RackCad.Application/Persistence/MezzanineDocument.cs:107; src/RackCad.Application/Renaming/RackDesignName.cs:16-17; a3ef02fbe:src/RackCad.Application/Persistence/PickTowerDocument.cs:23-33; da6f3ca6a:src/RackCad.Application/Persistence/SteelBeamDocument.cs:41 |
 | T09 | RACKRAMPAQUETE exporta una sola estación de un Cantilever. La tabla de secciones y materiales tiene dos filas verificadas (W12X26 y HSS4X4X1/4). Rehúsa cualquier otro tipo con su mensaje. Las cargas siguen diferidas (ADR-0017). CAM no aplica: la cama no es estructura principal. En los demás, F significa no soportado, no que sea obligatorio. | src/RackCad.Plugin/RackRamElementsCommands.cs:76-78; assets/structural-analysis/ram-elements/section-material-map.json; docs/guias/interoperabilidad-ram-elements.md; docs/adr/0050-interoperabilidad-analisis-estructural.md |
 | T10 | La ayuda de la ventana lista 22 órdenes. No incluye RACKRENDIMIENTO, RACKALIGERAR ni RACKRAMPAQUETE, y la nota de puertas no las excluye. Atajos por sistema: RS, RSD, RPB, RCT, RCB, QCM. RACKMEZZANINE no tiene alias. PIC y VIG añaden RACKTORRE y RACKVIGA a la referencia en sus ramas. Los mensajes de la línea de órdenes del Plugin van sin acentos por convención. | src/RackCad.UI/RackCommandReference.cs; src/RackCad.UI/VentanaRackCad/RackCadHelpPage.xaml:89; src/RackCad.Plugin/RackAligerarCommands.cs:23 y 41; src/RackCad.Plugin/RackRamElementsCommands.cs:41; tests/RackCad.UI.Tests/Workspace/RackCadUtilitiesTests.cs:829-832; a3ef02fbe:src/RackCad.UI/RackCommandReference.cs; da6f3ca6a:src/RackCad.UI/RackCommandReference.cs |
+<!-- paridad:fin criterios -->
 
 ## Actualización para el siguiente lote
 
 1. Registrar el SHA y comparar el editor con su referencia funcional. Revisar tanto el caso nuevo como la edición de un dibujo anterior.
 2. Al añadir un sistema, completar una columna. Al añadir una función, recorrer las columnas de la fila y justificar los casos que no apliquen.
-3. Actualizar el archivo de datos A, B o C en paridad y reflejar los mismos cambios en la matriz. Registrar la evidencia con un símbolo localizable y el SHA.
+3. Actualizar el archivo de datos A, B o C en paridad y regenerar la matriz con `pwsh -NoProfile -File docs/paridad/verificar-paridad.ps1 -Escribir`. Registrar la evidencia con un símbolo localizable y el SHA.
 4. Mantener un hallazgo por comportamiento pendiente. Anotar el resultado de la prueba en AutoCAD, su versión y la decisión del responsable antes de darlo por cerrado.
+5. Un sistema nuevo se añade en `paridad/sistemas.psv` y como columna en A, B y C. Un criterio nuevo se añade al [checklist](NEW-SYSTEM-CHECKLIST.md) y como fila en su archivo; un grupo nuevo, en `paridad/grupos.psv`. El verificador rechaza la columna o el criterio que quede sin clasificar.
+
+Fuente de verdad: los `.psv` de `paridad/` y los textos del checklist. El resumen, las listas por sistema y las tablas de criterios están entre marcas `paridad:` y se generan; lo demás de este documento se edita a mano. Sin `-Escribir`, el verificador solo comprueba; `paridad/probar-verificar-paridad.ps1` prueba sus casos positivos y negativos. Ninguno de los dos forma parte del CI.

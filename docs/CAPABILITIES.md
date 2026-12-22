@@ -369,6 +369,11 @@ comprobar**. **[E]** = el defecto o riesgo se observa en el SHA citado. **[P]** 
 
 Todo es propuesta **[P]**. No se implementó ninguna automatización.
 
+> **Adoptado después de la auditoría (I-89).** Los puntos 8.1.5 y 8.2.1 son ahora regla de proceso en
+> [WORKFLOW §4, «Paridad de capacidades»](WORKFLOW.md#paridad-de-capacidades-sistema-nuevo-o-función-transversal). La matriz
+> de [FEATURE-PARITY.md](FEATURE-PARITY.md) se verifica y regenera desde `paridad/*.psv` con `paridad/verificar-paridad.ps1`, que
+> solo comprueba documentación. El resto de esta sección, incluidos X06 y X12, sigue siendo propuesta sin implementar.
+
 ### 8.1 Para un sistema nuevo
 
 1. **Censo previo de despacho.** Antes del primer commit, el contrato de la iniciativa adjunta la salida de

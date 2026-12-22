@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-89
 title: Capacidades de desarrollo — matriz de paridad con fuente de verdad y regla de proceso
 type: docs
-status: claimed
+status: candidate
 workflow: V2
 conceptual_initiative: I-89
 delivery_unit: I-89 (una sola unidad; solo documentación y su verificador local)
