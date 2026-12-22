@@ -129,6 +129,23 @@ namespace RackCad.UI.Tests
             }
         }
 
+        // I-90 (V10): «Solo las que faltan» of the Selectivo and the Dinámico, from the envelopes of the drawing to the write of the door.
+        [Fact]
+        public void I90_OnlyTheMissingViewsOfASelectivoAndADinamicoGoFromTheDrawingToTheDoor()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenSelective();
+            var missing = I90DrawingViewsLink.Run(rig.Summary, rig.Host, rig.Window, RackSystemKind.SelectiveRack, "SEL-1", "selective",
+                () => { editor.InsertView(); return editor.InsertPanel!; });
+            Assert.Equal(missing, Assert.Single(rig.Door.SelectiveWrites).InsertViews!.ToArray());
+
+            var din = new Rig();
+            var dynamic = din.OpenDynamic();
+            missing = I90DrawingViewsLink.Run(din.Summary, din.Host, din.Window, RackSystemKind.PalletFlow, "DIN-1", "dynamic",
+                () => { dynamic.InsertView(); return dynamic.InsertPanel!; });
+            Assert.Equal(missing, Assert.Single(din.Door.Writes).InsertViews!.ToArray());
+        }
+
         private sealed class Rig
         {
             public Rig()

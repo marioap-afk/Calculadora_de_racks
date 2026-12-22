@@ -114,7 +114,8 @@ namespace RackCad.Plugin
         /// It answers how many views it redrew and erased (none): zero and zero when it stopped before any geometry.
         /// </summary>
         internal static (int Redrawn, int Erased) ApplyCabeceraInsert(Document document, ObjectId blockId, RackEmbedDocument embed, RackProject project,
-            RackFrameConfiguration config, string id, string name, IReadOnlyList<RackViewAddress> insertViews)
+            RackFrameConfiguration config, string id, string name, IReadOnlyList<RackViewAddress> insertViews,
+            RackCad.Plugin.Views.RackViewRowPlacer row = null) // I-90 (V11): the automatic placement of the window; null = the jig of every view
         {
             var editor = document.Editor;
             var baseName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
@@ -149,7 +150,7 @@ namespace RackCad.Plugin
 
             // B-1: the new views take the cabecera that is written, its identity and its name, as the views redrawn below.
             var batchProducts = RackViewBatchProducts.Header(
-                document, config, id, name, embed, project, authorized.AuthoredInput);
+                document, config, id, name, embed, project, authorized.AuthoredInput, row);
             var batchRequest = RackViewBatchProductSession<RackFrameConfiguration, RackFrameConfiguration,
                 RackCad.Application.Drawing.HeaderRunPlan>.Request(
                     RackCad.Application.Views.Preparation.RackProductSourceKind.ExistingRack,

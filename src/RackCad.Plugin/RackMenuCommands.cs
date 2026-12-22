@@ -150,7 +150,8 @@ namespace RackCad.Plugin
         /// editor free. The menu, RACKNUEVO and RACKBIBLIOTECA share it: a new rack is drawn the same way whatever door opened its editor.
         /// A null request (a cancelled editor) draws nothing and writes nothing.
         /// </summary>
-        internal static void DispatchInsertion(Autodesk.AutoCAD.ApplicationServices.Document document, RackInsertionRequest request)
+        internal static void DispatchInsertion(Autodesk.AutoCAD.ApplicationServices.Document document, RackInsertionRequest request,
+            RackCad.Plugin.Views.RackViewRowPlacer row = null) // I-90 (V11): the automatic placement of the window; null = the jig of every view
         {
             if (request == null) return;
 
@@ -178,7 +179,7 @@ namespace RackCad.Plugin
                         }
 
                         var headerProducts = RackViewBatchProducts.Header(document, header.Configuration,
-                            header.RackId, header.Configuration?.Name, null, header.SourceProject, null);
+                            header.RackId, header.Configuration?.Name, null, header.SourceProject, null, row);
                         RackViewBatchExecution.Run(document, headerProducts,
                             RackViewBatchProductSession<RackCad.Domain.RackFrames.RackFrameConfiguration,
                                 RackCad.Domain.RackFrames.RackFrameConfiguration,
@@ -191,7 +192,7 @@ namespace RackCad.Plugin
                             document, global::RackCad.Domain.Systems.Shared.RackSystemKind.PalletFlow, dynamic.RackName);
                         if (dynamic.System != null) dynamic.System.Name = dynamicName;
                         var dynamicProducts = RackViewBatchProducts.Dynamic(document, dynamic.System, dynamic.Design,
-                            dynamic.RackId, dynamicName, null, dynamic.SourceProject, null);
+                            dynamic.RackId, dynamicName, null, dynamic.SourceProject, null, row);
                         var dynamicBatch = RackViewBatchExecution.Run(document, dynamicProducts,
                             RackViewBatchProductSession<RackCad.Domain.Systems.Dynamic.DynamicRackDesign,
                                 RackCad.Domain.Systems.Dynamic.DynamicRackSystem,
@@ -214,7 +215,7 @@ namespace RackCad.Plugin
                             document, global::RackCad.Domain.Systems.Shared.RackSystemKind.SelectiveRack, selective.RackName);
                         if (selective.System != null) selective.System.Name = selectiveName;
                         var selectiveProducts = RackViewBatchProducts.SelectiveNew(document, selective.System,
-                            selective.Design, selective.RackId, selectiveName, selective.SealedDesignJson, selective.Products);
+                            selective.Design, selective.RackId, selectiveName, selective.SealedDesignJson, selective.Products, row);
                         RackViewBatchExecution.Run(document, selectiveProducts,
                             RackViewBatchProductSession<RackCad.Application.Persistence.SelectivePalletDesignDocument,
                                 RackCad.Domain.Systems.Selective.SelectiveRackSystem,
@@ -235,7 +236,7 @@ namespace RackCad.Plugin
                         if (cantilever.Design != null) cantilever.Design.Name = cantileverName;
                         var cantileverProducts = RackViewBatchProducts.Cantilever(document, cantilever.Line,
                             cantilever.Design, geometry, cantilever.RackId, cantileverName,
-                            null, cantilever.SourceProject, null);
+                            null, cantilever.SourceProject, null, row);
                         RackViewBatchExecution.Run(document, cantileverProducts,
                             RackViewBatchProductSession<RackCad.Domain.Systems.Cantilever.CantileverLineDesign,
                                 RackCad.Application.Systems.Cantilever.CantileverLineAssembly,
@@ -248,7 +249,7 @@ namespace RackCad.Plugin
                             document, global::RackCad.Domain.Systems.Shared.RackSystemKind.PushBack, pushBack.RackName);
                         if (pushBack.System != null) pushBack.System.Name = pushBackName;
                         var pushBackProducts = RackViewBatchProducts.PushBack(document, pushBack.System, pushBack.Design,
-                            pushBack.RackId, pushBackName, null, pushBack.SourceProject, null);
+                            pushBack.RackId, pushBackName, null, pushBack.SourceProject, null, row);
                         var pushBackBatch = RackViewBatchExecution.Run(document, pushBackProducts,
                             RackViewBatchProductSession<RackCad.Domain.Systems.PushBack.PushBackDesign,
                                 RackCad.Domain.Systems.PushBack.PushBackSystem,

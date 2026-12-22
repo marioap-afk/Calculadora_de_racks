@@ -271,7 +271,7 @@ namespace RackCad.UI.VentanaRackCad
     /// </list>
     /// The lists keep their items and are refreshed in place, so the box or the button with the focus survives a gesture.
     /// </summary>
-    public sealed class RackViewInsertPanelViewModel : ObservableObject
+    public sealed partial class RackViewInsertPanelViewModel : ObservableObject // I-90 (V11): partial, the placement in .Placement.cs
     {
         private readonly RackViewInsertChoice _choice;
         private readonly Action<IReadOnlyList<RackViewAddress>> _insert;
@@ -308,8 +308,9 @@ namespace RackCad.UI.VentanaRackCad
               + RackCadDraftNaming.NewText(_context.SystemName ?? string.Empty) + " en el dibujo"
             : "Insertar vistas de " + (string.IsNullOrWhiteSpace(_context.RackName) ? "este rack" : _context.RackName.Trim());
 
-        public string Lead =>
-            "Marca las vistas y ordénalas en «Orden de colocación»: AutoCAD pide el punto de cada una en ese orden. Mientras eliges, AutoCAD y el editor siguen libres.";
+        public string Lead => EffectivePlacement == RackCad.Application.Views.Placement.RackViewPlacementMode.Automatic // I-90 (V11)
+            ? "Marca las vistas y ordénalas en «Orden de colocación»: AutoCAD pide el punto de la primera y pone las demás a su derecha en ese orden. Mientras eliges, AutoCAD y el editor siguen libres."
+            : "Marca las vistas y ordénalas en «Orden de colocación»: AutoCAD pide el punto de cada una en ese orden. Mientras eliges, AutoCAD y el editor siguen libres.";
 
         public ObservableCollection<RackViewInsertGroupItem> Groups { get; } = new ObservableCollection<RackViewInsertGroupItem>();
 
@@ -378,6 +379,7 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 var several = _choice.InsertCount >= 2;
+                if (EffectivePlacement == RackCad.Application.Views.Placement.RackViewPlacementMode.Automatic) return AutomaticCancelNote; // I-90 (V11)
                 if (_context.IsNewRack)
                     return several
                         ? "Si cancelas la colocación en AutoCAD en la primera vista, el rack nuevo no se inserta y sigue aquí; si cancelas después, el rack nuevo queda en el dibujo con las vistas que ya colocaste y las demás no se insertan."
@@ -446,7 +448,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (lateral > 0) parts.Add(Plural(lateral, "lateral", "laterales"));
                 if (planta > 0) parts.Add(Plural(planta, "planta", "plantas"));
                 var text = (_context.IsNewRack ? "Se insertará el rack nuevo con " : "Se insertarán ") + Plural(views.Count, "vista", "vistas")
-                           + ": " + JoinY(parts) + ", una por punto, en el orden de colocación.";
+                           + ": " + JoinY(parts) + ", " + PlacementSummaryPart + "."; // I-90 (V11)
                 var again = _choice.MarkedInDrawing;
                 if (again.Count > 0)
                 {
@@ -496,7 +498,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool Insert()
         {
             if (!CanInsert || _insert == null) return false;
-            _insert(_choice.ToInsert);
+            _insert(new RackViewInsertOrder(_choice.ToInsert, EffectivePlacement)); // I-90 (V11): the views and how AutoCAD places them
             return true;
         }
 
@@ -608,6 +610,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(OnlyMissingHelp));
             OnPropertyChanged(nameof(Summary));
             OnPropertyChanged(nameof(HasSummary));
+            RaisePlacement(); // I-90 (V11)
         }
 
         // What the window knows of the drawing: only for a rack of the drawing, and only the views it gave by address (never a guess).

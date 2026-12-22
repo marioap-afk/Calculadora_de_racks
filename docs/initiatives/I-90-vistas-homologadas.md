@@ -6,7 +6,7 @@ type: feature
 status: active
 workflow: V2
 conceptual_initiative: I-90
-delivery_unit: I-90 (una unidad funcional; Picking y Viga como parches externos diferidos)
+delivery_unit: I-90 (una unidad funcional; Picking y Viga diferidos)
 archetype: EXTENSION
 materiality: []
 branch: codex/i90-vistas
@@ -15,8 +15,8 @@ priority:
 size:
 depends_on: []
 conflicts_with: [I-79, I-88]
-hot_files: [docs/ROADMAP.md]
-coordination_strategy: rama propia desde aa6b06bf0; no toca ningún archivo que I-79 (a3ef02fbe) o I-88 (c868e6a9c) cambian respecto de aa6b06bf0, salvo la fila propia de docs/ROADMAP.md, insertada junto a I-64 y lejos de las filas de I-79 e I-88; las adaptaciones de Picking y Viga se preparan fuera del repositorio
+hot_files: [docs/ROADMAP.md, BrowserRackSummaries.cs, RackCadRackDoor.cs, RackCadRackDoorPort.cs, RackCadWindowViewModel.cs]
+coordination_strategy: rama aislada desde aa6b06bf0 con cambios en líneas separadas. Verificar merge-tree contra I-79 e I-88 antes de publicar. Picking y Viga quedan fuera del binario.
 context_packs: [delivery-validation]
 consumes: []
 extends: [I-64, I-55]
@@ -59,10 +59,10 @@ toca desde aquí.
   por grupo, todas y ninguna, solo las que faltan cuando la identidad de la vista del dibujo se demuestra, orden, resumen del conjunto antes
   de confirmar, y cancelar sin resultados inesperados.
 - El Mezzanine con los mismos controles, conservando la planta por nivel y los cortes.
-- Picking (I-79) y Viga (I-88): adaptaciones preparadas como parches externos, fuera del repositorio, para después de su integración.
+- Picking (I-79) y Viga (I-88): prototipo externo de Picking y diseño pendiente de Viga.
 
-**Fuera.** Cotas (C01 a C12), lógica de negocio, BOM, el editor clásico, la Cama (una sola vista por diseño, `RackViewExposure`), y todo
-archivo que I-79 o I-88 cambian.
+**Fuera.** Cotas (C01 a C12), lógica de negocio, BOM, el editor clásico, la Cama (una sola vista por diseño, `RackViewExposure`), y cambios en
+las ramas de I-79 e I-88.
 
 ## 3. Problema
 
@@ -84,7 +84,7 @@ propios distintos.
    - «Todas» y «Ninguna» para todo el panel.
    - «Todas» y «Ninguna» por grupo (frontales, laterales, planta) cuando el grupo tiene dos o más vistas sin cortes. Los cortes
      conservan sus botones.
-   - Un resumen antes de confirmar: cuántas vistas, cuáles, una por punto y en el orden de colocación.
+   - Un resumen antes de confirmar: cuántas vistas, cuáles, modo y orden de colocación.
    - La casilla «Solo las que faltan en el dibujo» y la marca «ya en el dibujo» por vista. Solo se encienden cuando la ventana recibe las
      direcciones de las vistas del dibujo, decodificadas sin coerción (`RackExistingViews.Of`). Sin ellas, la casilla queda apagada y dice
      por qué.
@@ -102,25 +102,16 @@ propios distintos.
 - Las cotas, el BOM y la lógica de negocio.
 - La colocación manual por punto de cada vista del panel, que sigue siendo la conducta por defecto.
 - «Insertar» sigue escribiendo el borrador en las vistas existentes (decisión 10 del Dinámico).
-- Los archivos de I-79 e I-88.
+- Las ramas y carpetas de I-79 e I-88.
 
-**Diferido, con su motivo.**
+**Ampliación del panel común después de la primera revisión.**
 
-- **V10 conectado en el panel común.**
-  - La lógica está hecha y probada (`RackViewInsertChoice.Know`, `RackViewInsertPanelContext.ExistingViews`).
-  - Las direcciones solo llegan desde `BrowserRackSummaries` (`ProjectAll`/`ViewOf`, que hoy las decodifica y las tira), desde
-    `RackListViewModel` y desde los registros de `RackCadRackDoor.cs`. Esos archivos los cambia I-79 o I-88.
-  - Siguiente paso, tras integrar I-79 e I-88:
-    1. Conservar en `BrowserRackListEntry` las direcciones no coercidas.
-    2. Pasarlas en `InsertPanelContext()` de cada editor (`RackCadWindowViewModel.Ins.cs` para Selectivo y Dinámico; el parcial de Push
-       Back, Cantilever y Cabecera para los demás).
-- **Colocación automática con punto común en el panel.**
-  - Llevar la elección de la ventana al comando pasa por `RackCadRackDoorPort.cs` (`PendingWrite`), que es un archivo protegido.
-  - Ofrecerlo como palabra clave del jig es una decisión de UX del Owner.
-  - Diseño propuesto: la primera vista con el jig y las demás con `BlockPlacement.AppendReference(P + desplazamiento)`, usando sus
-    extensiones y una separación. No se puede comprobar sin AutoCAD.
-  - Mezzanine, Picking y Viga ya colocan con un solo punto.
-- **Picking y Viga.** Ver §5.
+- V10. BrowserRackSummaries conserva las direcciones de las vistas vivas. La lista las entrega al editor del mismo dibujo.
+  Si las direcciones son ambiguas o la lista perdió vigencia, el filtro se desactiva hasta una lectura válida.
+- V11. Al elegir varias vistas se puede colocar la primera con un punto y ordenar las demás en fila hacia la derecha.
+  La opción manual sigue seleccionada inicialmente. Si una vista no se puede medir, se vuelve a pedir el punto.
+  El comportamiento del complemento con geometría real queda pendiente de la prueba guiada.
+- Picking y Viga quedan diferidos según §5.
 
 ## 5. Cobertura V01-V16 y diferencias por sistema
 
@@ -138,8 +129,8 @@ externo, sin integrar.
 | V07 tablas y estructura opcionales | N | N | S (sin cambios: grupos propios) | N | N |
 | V08 CanInsert y selección vacía | S: probado, también con «Ninguna» | S | S: rechazo «Elige al menos una vista» con las vistas sueltas (prototipo) | S | N |
 | V09 vista vinculada | S | S | S | S | N |
-| V10 solo faltantes | P: lógica probada, sin conectar (§4) | S: nuevo, por clave exacta | S (ya existía; el prototipo lo conserva) | F: la lectura no informa qué vistas hay; ver más abajo | N |
-| V11 orden y colocación | P: orden y un punto por vista; el punto común queda diferido (§4) | P: un punto | P: un punto | P: un punto o dos | N |
+| V10 solo faltantes | S: direcciones de la última lectura válida (§4) | S: nuevo, por clave exacta | S (ya existía; el prototipo lo conserva) | F: la lectura no informa qué vistas hay; ver más abajo | N |
+| V11 orden y colocación | S: manual o en fila. A: comprobar separación en dibujo | P: un punto | P: un punto | P: un punto o dos | N |
 | V12 cancelar | S en texto y respuesta (A-1); A en AutoCAD | S: punto antes de escribir | S | A | N |
 | V13 U y REDO | A | A | A | A | A |
 | V14 identidad y BOM tras reabrir | A (GUID sin cambios) | A | A | A | A |
@@ -148,9 +139,9 @@ externo, sin integrar.
 
 **Diferencias que se conservan.**
 
-- El panel común coloca una vista por punto. Mezzanine, Picking y Viga reparten todas desde un solo punto, en una transacción.
+- El panel común permite una vista por punto o una fila. Mezzanine, Picking y Viga reparten todas desde un solo punto, en una transacción.
 - En Mezzanine, «Solo las que faltan» se decide en la puerta, con las vistas del dibujo leídas en la misma operación. En el panel común se
-  decidiría en la ventana con las direcciones del explorador.
+  decide en la ventana con las direcciones del explorador.
 - Picking cuenta un corte como dibujado si lo está cualquier frente de su grupo. Mezzanine compara claves exactas (familia y número).
 
 **Parches externos, fuera del repositorio y sin integrar.**
@@ -173,7 +164,7 @@ externo, sin integrar.
 
 ## 6. Evidencia
 
-**Candidato: `976d0433d`.** El árbol estaba limpio. Este apartado se escribe en un commit solo de documentos, posterior al Candidato.
+**Primera entrega, antes de ampliar V10 y V11. Candidato: `976d0433d`.** El árbol estaba limpio. Este apartado se escribe en un commit solo de documentos, posterior al Candidato.
 
 - **Core Full local** (`Category!=Legacy`): 23 744 correctas, 403 omitidas, 0 fallos.
 - **UI Full local** (`Category!=Legacy`): 4 193 correctas, 34 omitidas, 0 fallos.
@@ -235,3 +226,4 @@ Pasos en AutoCAD con el DLL Debug de esta rama. Nada de esto se ha hecho; lo hac
    - Marcar «Solo las que faltan», elegir esa planta y la del nivel 2, e insertar.
    - Esperado: solo se añade la del nivel 2. Con solo vistas ya dibujadas, la ventana dice que no falta ninguna y el dibujo no cambia.
 4. **U.** Tras cada inserción, U y REDO. Registrar si deshacen la inserción completa (V13).
+- **Panel común ampliado.** En un rack existente con la lista recién leída, comprobar las vistas existentes. Activar el filtro y elegir Todas. Revisar que solo se ofrecen las ausentes. Con dos o más, comparar manual y automático. En automático comprobar fila y separación con otras vistas. Tras cambiar el dibujo, releer antes de filtrar. Repetir en un rack nuevo, cancelar el primer punto y comprobar que no se insertó.

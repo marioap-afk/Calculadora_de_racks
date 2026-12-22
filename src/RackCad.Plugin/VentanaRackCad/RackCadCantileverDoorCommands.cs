@@ -152,7 +152,8 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var (blockId, embed) = blocks[0];
                 var (redrawn, erased) = RackCantileverCommands.ApplyCantileverEdit(document, blockId, embed, plan.Project,
-                    CantileverDraftOutcome.Inserting(write.RackId, write.Name, write.Design, write.Line, views));
+                    CantileverDraftOutcome.Inserting(write.RackId, write.Name, write.Design, write.Line, views),
+                    RackCad.Plugin.Views.RackViewRowPlacer.For(write.Placement)); // I-90 (V11): the placement the panel chose
                 var inserted = System.Math.Max(0, RackCommandSupport.FindRackBlocks(document, pending.RackId).Count - (blocks.Count - erased));
                 door?.AnswerWrite(RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted), views?.Count ?? 0, inserted)); // I-90 (A-1)
             }
@@ -214,7 +215,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 RackMenuCommands.DispatchInsertion(document, CantileverDraftOutcome.NewRackRequest(write.RackId, write.Name, write.Design, write.Line, views,
-                    write.SourceDesignJson, write.BomItems?.Items)); // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
+                    write.SourceDesignJson, write.BomItems?.Items), // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
+                    RackCad.Plugin.Views.RackViewRowPlacer.For(write.Placement)); // I-90 (V11): the placement the panel chose
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,
                     RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null),

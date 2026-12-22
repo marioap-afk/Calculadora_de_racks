@@ -27,7 +27,7 @@ namespace RackCad.Plugin.Views
     {
         internal static RackViewBatchProductSession<SelectivePalletDesignDocument, SelectiveRackSystem, HeaderRunPlan> SelectiveNew(
             Document document, SelectiveRackSystem system, SelectivePalletDesign design, string rackId, string rackName,
-            string sealedDesignJson = null, RackCatalog products = null)
+            string sealedDesignJson = null, RackCatalog products = null, RackViewRowPlacer row = null) // I-90 (V11): row = the automatic placement
         {
             var catalog = products ?? LateralHeaderDrawService.LoadCatalog();
             var facts = new SelectiveViewAvailabilityFacts(SelectiveDepthLayout.Count(system),
@@ -46,12 +46,13 @@ namespace RackCad.Plugin.Views
             return new RackViewBatchProductSession<SelectivePalletDesignDocument, SelectiveRackSystem, HeaderRunPlan>(
                 RackSystemKind.SelectiveRack, facts, preparer, null, null, null, authored, rackId, rackName,
                 sealedDesignJson ?? new SelectivePalletDesignStore().Serialize(authored),
-                product => RackViewPlacement.PlaceSelective(document, product, regen: false));
+                product => RackViewPlacement.PlaceSelective(document, product, regen: false, row: row));
         }
 
         internal static RackViewBatchProductSession<DynamicRackDesign, DynamicRackSystem, HeaderRunPlan> Dynamic(
             Document document, DynamicRackSystem system, DynamicRackDesign design, string rackId, string rackName,
-            RackEmbedDocument source, RackProject innerSource, RackAuthoredInput comparison)
+            RackEmbedDocument source, RackProject innerSource, RackAuthoredInput comparison,
+            RackViewRowPlacer row = null) // I-90 (V11): row = the automatic placement
         {
             var catalog = LateralHeaderDrawService.LoadCatalog();
             var cuts = new DynamicSystemLateralBuilder().Cortes(system, catalog);
@@ -72,12 +73,13 @@ namespace RackCad.Plugin.Views
             return new RackViewBatchProductSession<DynamicRackDesign, DynamicRackSystem, HeaderRunPlan>(
                 RackSystemKind.PalletFlow, facts, preparer, RackAuthoredComparatorPorts.Dynamic(), comparison,
                 RackInsertedViewSource.Edited(source, rackId, rackName, serialized), design, rackId, rackName, serialized,
-                product => RackViewPlacement.PlaceDynamic(document, product, regen: false));
+                product => RackViewPlacement.PlaceDynamic(document, product, regen: false, row: row));
         }
 
         internal static RackViewBatchProductSession<PushBackDesign, PushBackSystem, HeaderRunPlan> PushBack(
             Document document, PushBackSystem system, PushBackDesign design, string rackId, string rackName,
-            RackEmbedDocument source, RackProject innerSource, RackAuthoredInput comparison)
+            RackEmbedDocument source, RackProject innerSource, RackAuthoredInput comparison,
+            RackViewRowPlacer row = null) // I-90 (V11): row = the automatic placement
         {
             var catalog = LateralHeaderDrawService.LoadCatalog();
             var facts = new PushBackViewAvailabilityFacts(
@@ -98,12 +100,13 @@ namespace RackCad.Plugin.Views
             return new RackViewBatchProductSession<PushBackDesign, PushBackSystem, HeaderRunPlan>(
                 RackSystemKind.PushBack, facts, preparer, RackAuthoredComparatorPorts.PushBack(), comparison,
                 RackInsertedViewSource.Edited(source, rackId, rackName, serialized), design, rackId, rackName, serialized,
-                product => RackViewPlacement.PlacePushBack(document, product, regen: false));
+                product => RackViewPlacement.PlacePushBack(document, product, regen: false, row: row));
         }
 
         internal static RackViewBatchProductSession<RackFrameConfiguration, RackFrameConfiguration, HeaderRunPlan> Header(
             Document document, RackFrameConfiguration configuration, string rackId, string rackName,
-            RackEmbedDocument source, RackProject innerSource, RackAuthoredInput comparison)
+            RackEmbedDocument source, RackProject innerSource, RackAuthoredInput comparison,
+            RackViewRowPlacer row = null) // I-90 (V11): row = the automatic placement
         {
             var catalog = LateralHeaderDrawService.LoadCatalog();
             var facts = new CabeceraViewAvailabilityFacts();
@@ -126,13 +129,14 @@ namespace RackCad.Plugin.Views
             return new RackViewBatchProductSession<RackFrameConfiguration, RackFrameConfiguration, HeaderRunPlan>(
                 RackSystemKind.Selective, facts, preparer, RackAuthoredComparatorPorts.Cabecera(), comparison,
                 RackInsertedViewSource.Edited(source, rackId, rackName, serialized), configuration, rackId, rackName, serialized,
-                product => RackViewPlacement.PlaceHeader(document, product, regen: false));
+                product => RackViewPlacement.PlaceHeader(document, product, regen: false, row: row));
         }
 
         internal static RackViewBatchProductSession<CantileverLineDesign, CantileverLineAssembly, CantileverViewPlan> Cantilever(
             Document document, CantileverLineAssembly line, CantileverLineDesign design,
             StructuralSectionGeometryFactory geometry, string rackId, string rackName,
-            RackEmbedDocument source, RackProject innerSource, RackAuthoredInput comparison)
+            RackEmbedDocument source, RackProject innerSource, RackAuthoredInput comparison,
+            RackViewRowPlacer row = null) // I-90 (V11): row = the automatic placement
         {
             var facts = new CantileverViewAvailabilityFacts(line.Stations.Count);
             var port = RackViewPreparationPorts.Cantilever<CantileverLineAssembly, CantileverViewPlan>(
@@ -154,7 +158,7 @@ namespace RackCad.Plugin.Views
             return new RackViewBatchProductSession<CantileverLineDesign, CantileverLineAssembly, CantileverViewPlan>(
                 RackSystemKind.Cantilever, facts, preparer, RackAuthoredComparatorPorts.Cantilever(), comparison,
                 RackInsertedViewSource.Edited(source, rackId, rackName, serialized), design, rackId, rackName, serialized,
-                product => RackViewPlacement.PlaceCantilever(document, product, regen: false));
+                product => RackViewPlacement.PlaceCantilever(document, product, regen: false, row: row));
         }
 
         internal static HeaderRunPlan DynamicPlan(DynamicRackSystem system, RackViewAddress address, RackCatalog catalog)

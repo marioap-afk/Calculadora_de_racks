@@ -10,7 +10,16 @@ namespace RackCad.Application.Workspace
     /// object, no handle and no reference to the drawing. <see cref="Name"/> and <see cref="Kind"/> may be null when no fact of the rack
     /// carries them; the window decides how to show that.
     /// </summary>
-    public sealed record BrowserRackListEntry(string RackId, string? Name, string? Kind, IReadOnlyList<string> Views);
+    public sealed record BrowserRackListEntry(string RackId, string? Name, string? Kind, IReadOnlyList<string> Views)
+    {
+        /// <summary>
+        /// I-90 (V10): the views of the rack the drawing has, by address, decoded from the View and Section each envelope persisted
+        /// (<see cref="RackCad.Application.VentanaRackCad.RackExistingViews"/>); null when any envelope of the rack cannot be identified
+        /// without doubt (a legacy or coerced syntax, a Kind that is blank or not the one of the rack, an envelope of the rack that cannot be
+        /// interpreted). <see cref="Views"/> says which kinds exist; only this says which view each one is.
+        /// </summary>
+        public IReadOnlyList<RackCad.Application.Systems.Shared.RackViewAddress>? ViewAddresses { get; init; }
+    }
 
     /// <summary>
     /// The answer of the port to a request of the list of racks of the drawing: the status, with the same meaning as the one of the lazy

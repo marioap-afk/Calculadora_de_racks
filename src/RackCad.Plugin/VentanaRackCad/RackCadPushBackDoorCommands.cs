@@ -128,7 +128,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 // T6 ui (O-3): the dispatch of «Nuevo» names the view of the Push Back in the prompt of the jig (RackJigPrompt.ForSystem).
                 RackMenuCommands.DispatchInsertion(document,
                     RackCad.UI.VentanaRackCad.PushBackDoorInsertion.NewRackRequest(write.RackId, write.Name, write.Design, write.System, write.InsertViews,
-                        write.SourceDesignJson, write.BomItems?.Items)); // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
+                        write.SourceDesignJson, write.BomItems?.Items), // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
+                    RackCad.Plugin.Views.RackViewRowPlacer.For(write.Placement)); // I-90 (V11): the placement the panel chose
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,
                     RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null),
@@ -204,7 +205,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 var system = PushBackDoorRules.Named(write.System, write.Name, embed.Name);
-                var (redrawn, erased) = RackPushBackWindowDrawing.Apply(document, blockId, embed, plan.Project, write.Design, system, pending.RackId, write.InsertViews);
+                var (redrawn, erased) = RackPushBackWindowDrawing.Apply(document, blockId, embed, plan.Project, write.Design, system, pending.RackId, write.InsertViews,
+                    RackCad.Plugin.Views.RackViewRowPlacer.For(write.Placement)); // I-90 (V11): the placement the panel chose
                 RackPushBackWindowDrawing.AdoptTemplates(document, redrawn, write.Design, plan.Project); // I-76
                 if (!write.Inserts)
                 {

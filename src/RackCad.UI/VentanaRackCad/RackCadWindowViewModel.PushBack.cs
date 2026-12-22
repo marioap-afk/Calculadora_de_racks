@@ -186,6 +186,7 @@ namespace RackCad.UI.VentanaRackCad
         private void WirePushBack(PushBackEditorViewModel editor)
         {
             editor.ExistingViewKinds = () => RackList.ViewKindsOf(editor.RackId);
+            editor.ExistingViewAddresses = () => RackList.ViewAddressesOf(_pushBackDrafts.Values.FirstOrDefault(e => ReferenceEquals(e.Editor, editor))?.Session, editor.RackId); // I-90 (V10)
             editor.OtherRequestText = OtherRequestText;
             editor.OtherDrawingText = () => OtherDrawingText(_pushBackDrafts.Values.FirstOrDefault(e => ReferenceEquals(e.Editor, editor))?.Session);
             editor.InsertViewsAction = InsertPushBackViews;
@@ -262,7 +263,7 @@ namespace RackCad.UI.VentanaRackCad
                 result = _pushBackDoor.RequestPushBackUpdate(new PushBackDoorWrite(id, entry.Session, editor.RackId, snapshot.Name, snapshot.Design, snapshot.System,
                              insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack,
                              Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null, // T6 pr: and a new rack's (VA-S9)
-                             SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null) { BomItems = editor.ItemsWrite() }) // T6 lib (UT-S10); I-77-L02
+                             SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null) { BomItems = editor.ItemsWrite(), Placement = RackViewInsertOrder.PlacementOf(insertViews) }) // T6 lib (UT-S10); I-77-L02; I-90 (V11)
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)

@@ -250,6 +250,19 @@
                 </StackPanel>
             </Grid>
 
+            <!-- I-90 (V11): «Colocación», manual (the default) or automatic, chosen before «Insertar N vistas». No access keys: the shortcuts
+                 of the window do not change. -->
+            <StackPanel x:Name="InsertPanelPlacement" Margin="0,8,0,0">
+                <TextBlock Text="{Binding PlacementTitle}" Style="{StaticResource ColumnTitle}" Margin="0,0,0,2" />
+                <RadioButton x:Name="InsertPanelManualPlacement" GroupName="InsertPanelPlacementMode" Content="{Binding ManualPlacementLabel}"
+                             IsChecked="{Binding IsManualPlacement, Mode=TwoWay}" IsEnabled="{Binding CanChoosePlacement}" Margin="0,0,0,2"
+                             AutomationProperties.Name="{Binding ManualPlacementLabel}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                <RadioButton x:Name="InsertPanelAutomaticPlacement" GroupName="InsertPanelPlacementMode" Content="{Binding AutomaticPlacementLabel}"
+                             IsChecked="{Binding IsAutomaticPlacement, Mode=TwoWay}" IsEnabled="{Binding CanChoosePlacement}" Margin="0,0,0,2"
+                             AutomationProperties.Name="{Binding AutomaticPlacementLabel}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                <TextBlock x:Name="InsertPanelPlacementHelp" Text="{Binding PlacementHelp}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource ShellTextSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
             <!-- I-90 (V02): what «Insertar N vistas» will do, before it is pressed. -->
             <TextBlock x:Name="InsertPanelSummaryText" Text="{Binding Summary}" Style="{StaticResource OptionalText}" Margin="0,8,0,0"
                        FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource ShellTextPrimaryBrush}" />

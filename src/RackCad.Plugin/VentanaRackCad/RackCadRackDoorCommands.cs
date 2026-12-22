@@ -219,7 +219,8 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 var (redrawn, erased) = RackDinamicoCommands.ApplyDynamicEdit(
                     document, blockId, embed, project,
-                    RackCad.UI.Systems.Dynamic.DynamicDraftOutcome.Inserting(pending.RackId, pending.Name, pending.Design, pending.System, pending.Views));
+                    RackCad.UI.Systems.Dynamic.DynamicDraftOutcome.Inserting(pending.RackId, pending.Name, pending.Design, pending.System, pending.Views),
+                    RackCad.Plugin.Views.RackViewRowPlacer.For(pending.Placement)); // I-90 (V11): the placement the panel chose
                 var inserted = System.Math.Max(0, RackCommandSupport.FindRackBlocks(document, pending.RackId).Count - (blocks.Count - erased));
                 door?.AnswerWrite(RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted), pending.Views?.Count ?? 0, inserted)); // I-90 (A-1)
             }
@@ -273,7 +274,8 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 RackMenuCommands.DispatchInsertion(document,
                     RackCad.UI.Systems.Dynamic.DynamicDraftOutcome.NewRackRequest(pending.RackId, pending.Name, pending.Design, pending.System, pending.Views,
-                        pending.SourceDesignJson, pending.BomItems?.Items)); // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
+                        pending.SourceDesignJson, pending.BomItems?.Items), // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
+                    RackCad.Plugin.Views.RackViewRowPlacer.For(pending.Placement)); // I-90 (V11): the placement the panel chose
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, pending.Properties,
                     RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null),
@@ -526,7 +528,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     document, blockId, embed, plan.Saved, registry,
                     new RackCad.UI.Systems.Selective.SelectiveDraftOutcome(write.RackId, write.Name, write.Design, write.System,
                         write.LinkedPropertyFinalStates),
-                    views, report, catalog);
+                    views, report, catalog, RackCad.Plugin.Views.RackViewRowPlacer.For(write.Placement)); // I-90 (V11): the placement the panel chose
 
                 // I-74 (Proposal V5 §6.3): «written» follows the redraw of the views that existed as the half measured it (committed in its
                 // one transaction before placing, or the mutation deferred to the first placement applied), not the views counted after.
@@ -612,7 +614,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 }
 
                 RackMenuCommands.DispatchInsertion(document,
-                    RackCad.UI.Systems.Selective.SelectiveDraftOutcome.NewRackRequest(write.RackId, name, write.Design, write.System, plan.Views, plan.SealedJson, products));
+                    RackCad.UI.Systems.Selective.SelectiveDraftOutcome.NewRackRequest(write.RackId, name, write.Design, write.System, plan.Views, plan.SealedJson, products),
+                    RackCad.Plugin.Views.RackViewRowPlacer.For(write.Placement)); // I-90 (V11): the placement the panel chose
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
 
                 // I-74 (Proposal V5 §6.3): the register is read after the dispatch. Once the answer (with its tab «Propiedades», the last

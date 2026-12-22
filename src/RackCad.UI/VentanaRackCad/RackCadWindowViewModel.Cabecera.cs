@@ -189,6 +189,7 @@ namespace RackCad.UI.VentanaRackCad
             editor.PropertyChanged += OnCabeceraEditorChanged;
             editor.CloseRequested += CloseCabeceraEditor;
             editor.ExistingViewKinds = () => RackList.ViewKindsOf(editor.RackId); // T7 cab: DG-04
+            editor.ExistingViewAddresses = () => RackList.ViewAddressesOf(_cabeceraDrafts.Values.FirstOrDefault(e => ReferenceEquals(e.Editor, editor))?.Session, editor.RackId); // I-90 (V10)
             editor.OtherRequestText = OtherRequestText;
             editor.OtherDrawingText = () => OtherDrawingText(_cabeceraDrafts.Values.FirstOrDefault(e => ReferenceEquals(e.Editor, editor))?.Session);
             editor.InsertViewsAction = InsertCabeceraViews;
@@ -356,7 +357,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 result = _cabeceraDoor.RequestCabeceraUpdate(new CabeceraDoorWrite(id, entry.Session, editor.RackId, name, copy,
                              insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack, // T7 cab
-                             Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null)) // T7 cab: VA-07, VA-S9 (not «Insertar vista…», VA-S10)
+                             Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null) { Placement = RackViewInsertOrder.PlacementOf(insertViews) }) // T7 cab: VA-07, VA-S9 (not «Insertar vista…», VA-S10); I-90 (V11)
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
