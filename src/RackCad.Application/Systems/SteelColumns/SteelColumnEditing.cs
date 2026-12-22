@@ -126,13 +126,12 @@ namespace RackCad.Application.Systems.SteelColumns
         public static SteelColumnArrival WithNewest(SteelColumnArrival arrival, SteelBeamTemplate template, StructuralSectionCatalog catalog) =>
             Kept(arrival, arrival with { Beam = template.Content, BeamTemplateId = template.Id, BeamTemplateName = template.Name }, catalog);
 
-        // Only the holes are of an end of the beam: they go with it, and come when an end that had nothing has a plate or angles. A seat, a plate or a bracket chosen for an end that has
-        // something of its own stay as they are.
+        // What was offered for an end is what is offered for the other one; another way of receiving it, or a piece with a measure of its own, was chosen: it stays.
         private static SteelColumnArrival Kept(SteelColumnArrival before, SteelColumnArrival arrival, StructuralSectionCatalog catalog)
         {
-            var (had, has) = (KindFor(before.Beam, before.AtRightEnd, catalog), KindFor(arrival.Beam, arrival.AtRightEnd, catalog));
-            var isOfEnd = arrival.Kind is SteelColumnArrivalKind.BeamPlate or SteelColumnArrivalKind.BeamAngles;
-            return has != arrival.Kind && (isOfEnd || (had == SteelColumnArrivalKind.Seat && has != SteelColumnArrivalKind.Seat)) ? WithKind(arrival, has, catalog) : arrival;
+            var isOfEnd = before.Kind is SteelColumnArrivalKind.BeamPlate or SteelColumnArrivalKind.BeamAngles;
+            var isOffered = before.Kind == KindFor(before.Beam, before.AtRightEnd, catalog) && before.Equals(WithKind(before, before.Kind, catalog));
+            return isOfEnd || isOffered ? WithKind(arrival, KindFor(arrival.Beam, arrival.AtRightEnd, catalog), catalog) : arrival;
         }
 
         /// <summary>The ways of receiving that beam: the three of the column, and the holes of what its end has.</summary>

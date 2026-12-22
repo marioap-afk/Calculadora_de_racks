@@ -639,6 +639,23 @@ namespace RackCad.Tests
             }
         }
 
+        // Behind the back of a channel its nuts are between its flanges, and a stiffener inside of it is behind the whole of each flange.
+        [Fact]
+        public void AChannelHasItsNutsInsideOfIt()
+        {
+            var back = Of(With(SteelColumnTestKit.C10, SteelColumnTestKit.Arrival(SteelColumnFace.Back, 120, Plated("AISC-W-W12X26", 10, 8.4)))); // 9.13" between its flanges, and 10" of back
+            Assert.Contains("6 barrenos se salen de donde van: ahí hay 9.128\" de ancho.", back);
+            foreach (var place in SectionOf(SteelColumnTestKit.C10).HolePlaces().Where(place => SectionOf(SteelColumnTestKit.C10).RoomsOf(place.Place)[0].Part == SteelBeamSectionPart.Flange))
+            {
+                var column = SteelColumnTestKit.Bare(SteelColumnTestKit.C10).With(content => content with
+                {
+                    HoleGroups = new[] { new SteelColumnHoleGroup { Place = place.Place, Diameter = 0.4375, Across = 2, Gage = 1, At = 60 } },
+                    Stiffeners = new[] { new SteelColumnStiffener { At = 60, Thickness = 0.5 } },
+                });
+                Assert.Contains("Troqueles 1: " + 2 * SectionOf(SteelColumnTestKit.C10).RoomsOf(place.Place).Count() + " troqueles quedan junto a un atiesador: no entra la tuerca.", column.Notices());
+            }
+        }
+
         [Fact]
         public void WhatTheBeamBringsFitsWhereverItIsMoved()
         {
@@ -671,6 +688,8 @@ namespace RackCad.Tests
             Assert.DoesNotContain(back, notice => notice.Contains("patines") || notice.Contains(Said));
             Assert.Contains(Of(With("AISC-C-C6X8_2", SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, SteelColumnEditing.BeamOf("AISC-W-W12X26")))), notice => notice.StartsWith("el asiento mide 8\" y entre los patines hay"));
             Assert.DoesNotContain(Of(With("AISC-C-C10X15_3", SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, SteelColumnEditing.BeamOf("AISC-W-W8X10"), SteelColumnArrivalKind.ShearTab))), notice => notice.StartsWith("los tornillos quedan entre")); // its flanges end at 2.36"
+            Assert.Contains(Of(With("AISC-C-C10X15_3", SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, SteelColumnEditing.BeamOf("AISC-W-W8X10"), SteelColumnArrivalKind.ShearTab))), notice => notice.StartsWith("los tornillos quedan junto a la orilla de los patines")); // 0.64" from them
+            Assert.DoesNotContain(Of(With("AISC-C-C8X11_5", SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, SteelColumnEditing.BeamOf("AISC-W-W8X10"), SteelColumnArrivalKind.ShearTab))), notice => notice.StartsWith("los tornillos quedan")); // 0.96"
             Assert.Contains(Of(With("AISC-C-C15X50", SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, SteelColumnEditing.BeamOf("AISC-W-W8X10"), SteelColumnArrivalKind.ShearTab))), notice => notice.StartsWith("los tornillos quedan entre los patines de la columna"));
         }
 
@@ -823,6 +842,17 @@ namespace RackCad.Tests
             Assert.Equal(haunched, SteelColumnEditing.WithEnd(SteelColumnEditing.WithEnd(haunched, true, Catalog), false, Catalog)); // and back, its holes come again
             var bracket = SteelColumnEditing.WithKind(haunched, SteelColumnArrivalKind.Bracket, Catalog) is var one ? one with { Bracket = one.Bracket with { Reach = 14 } } : null;
             Assert.Equal(bracket with { AtRightEnd = true }, SteelColumnEditing.WithEnd(bracket, true, Catalog));
+            // A piece chosen for the end that has nothing is still there after turning it twice: its other end does not change it for the holes of its plate.
+            foreach (var chosen in new[]
+            {
+                bracket with { AtRightEnd = true },
+                SteelColumnEditing.WithKind(haunched with { AtRightEnd = true }, SteelColumnArrivalKind.ShearTab, Catalog),
+                SteelColumnEditing.WithEnd(haunched, true, Catalog) is var seated ? seated with { Seat = seated.Seat with { Length = 11 } } : null,
+            })
+            {
+                Assert.Equal(chosen with { AtRightEnd = false }, SteelColumnEditing.WithEnd(chosen, false, Catalog));
+                Assert.Equal(chosen, SteelColumnEditing.WithEnd(SteelColumnEditing.WithEnd(chosen, false, Catalog), true, Catalog));
+            }
 
             var bare = new SteelBeamTemplate("B1", "V-1", SteelColumnEditing.BeamOf(SteelBeamTestKit.W21));
             Assert.Equal(SteelColumnArrivalKind.Seat, SteelColumnEditing.WithNewest(haunched, bare, Catalog).Kind);

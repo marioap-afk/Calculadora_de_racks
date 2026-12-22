@@ -788,6 +788,33 @@ namespace RackCad.UI.Tests
             rig.Door.Written(new SteelColumnWritten(rig.Door.Writes[1].RequestId, true, false, "Hecho.", "COL-9", rig.Door.Writes[1].Column, Array.Empty<SteelColumnTemplateEntry>()) { Beams = new[] { Beam } });
             Assert.False(page.CanReread);
             Assert.Equal(new[] { "Un perfil del catálogo", "V-1 · W21X44" }, List(page, "Viga o plantilla que llega").Options.Select(option => option.Label).ToArray());
+            page.UpdateDrawing(); // the ones of before are not the ones of now
+            rig.Door.Written(new SteelColumnWritten(rig.Door.Writes[2].RequestId, true, false, "Hecho.", "COL-9", rig.Door.Writes[2].Column, Array.Empty<SteelColumnTemplateEntry>()));
+            Assert.True(page.CanReread);
+        }
+
+        // «Personalizado…» is of the size being written: not of the column that comes in its place.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void ASizeBeingWrittenIsNotOfTheColumnThatComes(int way)
+        {
+            var template = Start.Content with { Base = Start.Content.Base with { Thickness = 1 } };
+            var page = new Rig(templates: Entry("T1", "C-1", template)).Open();
+            if (way == 0) page.Reset();
+            if (way == 2)
+            {
+                Choose(page.TemplateList, "C-1");
+                page.ChangeContent(content => content with { Base = content.Base with { Width = 20 } });
+            }
+
+            page.Tab = SteelColumnPageTab.Base;
+            Choose(List(page, "Espesor de la placa base"), "Personalizado…");
+            if (way == 0) page.Undo();
+            else if (way == 1) Choose(page.TemplateList, "C-1");
+            else page.BackToTemplate();
+            Assert.Equal(way == 0 ? "1 1/4\"" : "1\"", List(page, "Espesor de la placa base").Selected.Label);
         }
 
         // A group out of the section is only a notice: its picture is drawn all the same.
@@ -886,6 +913,37 @@ namespace RackCad.UI.Tests
                                         }
                                     }
                             }
+            });
+        }
+
+        // Holes that do not fit in their plate are only a notice, or an error of the page: they are drawn where they go, and that is still on the sheet.
+        [Fact]
+        public void HolesOutOfTheirPlateStayOnTheSheet()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var section = SteelColumnSection.Of(Start.Content, Sections);
+                var seated = SteelColumnEditing.NewArrival(240, Sections);
+                var column = Start with
+                {
+                    Content = Start.Content with
+                    {
+                        Base = Start.Content.Base with { AnchorsAcross = 4, EdgeX = -30 },
+                        Cap = SteelColumnEditing.CapFor(section) is var cap ? cap with { Holes = cap.Holes with { Across = 4, SpacingX = 35 } } : null,
+                        Arrivals = new[] { seated with { Seat = seated.Seat with { FromColumn = 25 } } },
+                    },
+                };
+                var parts = SteelColumnParts.Of(column, Sections);
+                foreach (var tab in new[] { SteelColumnPageTab.Base, SteelColumnPageTab.Top, SteelColumnPageTab.Arrivals })
+                    foreach (var picture in SteelColumnPictures.Of(parts, tab, 0))
+                    {
+                        var canvas = picture.Sheet.Done();
+                        foreach (var path in canvas.Children.OfType<System.Windows.Shapes.Path>())
+                        {
+                            var bounds = path.Data.Bounds;
+                            Assert.True(bounds.Left > -1 && bounds.Top > -1 && bounds.Right < canvas.Width + 1 && bounds.Bottom < canvas.Height + 1, tab + ", " + picture.Sheet.Name + ": " + bounds);
+                        }
+                    }
             });
         }
 

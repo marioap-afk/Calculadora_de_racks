@@ -90,6 +90,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             CloseQuestion();
             _remembered.Clear(); // it was of the column as it was
+            _customSizes.Clear();
             Change(column => Templates.FirstOrDefault(entry => SteelColumnTemplates.SameId(entry.Template.Id, id)) is { } entry ? SteelColumnTemplates.Follow(column, entry.Template)
                 : id.Length == 0 ? SteelColumnTemplates.LetGo(column) : column);
         }
@@ -99,6 +100,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (FollowedTemplate is not { } entry) return;
             _remembered.Clear();
+            _customSizes.Clear();
             Change(column => SteelColumnTemplates.Follow(column, entry.Template));
         }
 
@@ -278,7 +280,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             (_templates, _templatesSession) = (templates, session);
             if (beams != null || templates == null) TakeBeams(beams);
-            _areTemplatesStale = templates != null && _beams == null; // without the ones of beams the read is not whole: the page offers it again
+            _areTemplatesStale = templates != null && beams == null; // without the ones of beams the read is not whole: the page offers it again
             if (_templates == null || (_asked != null && !_templates.Any(entry => SteelColumnTemplates.SameId(entry.Template.Id, _asked.Id)))) CloseQuestion();
             RefreshTemplates();
         }

@@ -190,6 +190,7 @@ namespace RackCad.UI.VentanaRackCad
             var last = _past[_past.Count - 1];
             _past.RemoveAt(_past.Count - 1);
             _remembered.Clear(); // it was of what is undone
+            _customSizes.Clear();
             if (last.WasReplaced)
             {
                 (_opened, _clean, _isColumnStale) = (last.Opened, last.Clean, last.IsStale);

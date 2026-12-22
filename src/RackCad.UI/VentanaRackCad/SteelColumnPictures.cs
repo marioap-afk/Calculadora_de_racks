@@ -142,7 +142,7 @@ namespace RackCad.UI.VentanaRackCad
         private static SteelBeamSheet Solid(string title, IReadOnlyList<SteelColumnSolidFace> faces, double width, double height)
         {
             var sheet = new SteelBeamSheet(title, width, height);
-            var points = faces.SelectMany(face => face.Points).ToArray();
+            var points = faces.SelectMany(face => face.Holes.SelectMany(hole => hole).Concat(face.Points)).ToArray(); // a hole that does not fit in its plate is seen where it goes
             if (points.Length > 0)
             {
                 var frame = Fit(Bounds2D.FromPoints(points), width, height, 12, 28, 12, 10);

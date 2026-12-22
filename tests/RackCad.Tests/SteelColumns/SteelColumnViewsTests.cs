@@ -343,6 +343,11 @@ namespace RackCad.Tests
             Assert.Equal((60 - 0.40625 - 6, 63 + 0.40625 + 6), (holes.From, holes.To)); // the first time of the group, with 6" over and under it
             Assert.Equal(4, holes.Shapes.Count(shape => shape.IsCircle && !shape.IsHidden));
 
+            // Out of the section, the end of it that is nearest to them.
+            var over = SteelColumnDetails.Holes(Sketch.With(content => content with { HoleGroups = new[] { content.HoleGroups[0] with { At = 900 } } }).Parts(), 0);
+            Assert.Equal((parts.ProfileEnd - 6, parts.ProfileEnd), (over.From, over.To));
+            var under = SteelColumnDetails.Holes(Sketch.With(content => content with { HoleGroups = new[] { content.HoleGroups[0] with { At = -900 } } }).Parts(), 0);
+            Assert.Equal((parts.ProfileStart, parts.ProfileStart + 6), (under.From, under.To));
             var cap = SteelColumnDetails.Cap(parts);
             Assert.Equal((4, 2), (cap.Shapes.Count(shape => shape.IsCircle), cap.Others.Count)); // and the beam over it, with its web
             Assert.Equal((-9.0, 9.0), (Round(cap.Bounds.MinX), Round(cap.Bounds.MaxX)));

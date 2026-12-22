@@ -297,6 +297,24 @@ namespace RackCad.Tests
             Assert.True(Plan(Ask(Column, "R1"), Drawing(DrawingTemplatesRegister.Parse("no"), View(Column, "R1"))).CanWrite); // and does not keep a column from being written
         }
 
+        // What a later version wrote in a column stays when this one writes it, the one of the page and the ones of its template.
+        [Fact]
+        public void WhatThisVersionDoesNotKnowIsWrittenBack()
+        {
+            RackEmbedDocument Later(string id)
+            {
+                var view = View(SteelColumnTemplates.Follow(Column, C1), id);
+                var root = JsonNode.Parse(view.Design)!;
+                root["SteelColumn"]!["Pintura"] = "gris";
+                view.Design = root.ToJsonString();
+                return view;
+            }
+
+            var drawing = Drawing(Register(C1), Later("R1"), Later("R2"));
+            Assert.Contains("Pintura", Plan(Ask(Column with { Height = 300 }, "R1"), drawing).DesignJson);
+            Assert.All(Plan(Template(SteelColumnTemplateAction.Rename, C1 with { Name = "Otra" }), drawing).Racks, rack => Assert.Contains("Pintura", rack.DesignJson));
+        }
+
         // A column whose height is short for what its template has now is drawn with it, and it is named.
         [Fact]
         public void AColumnThatIsShortForItsTemplateIsNamed()
