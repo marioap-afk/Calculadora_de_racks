@@ -209,7 +209,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 var id = string.IsNullOrWhiteSpace(embed.Id) ? pending.RackId : embed.Id;
                 var (redrawn, erased) = RackCabeceraCommands.ApplyCabeceraInsert(document, blockId, embed, plan.Project, cabecera, id, name, pending.Write.InsertViews);
                 var inserted = System.Math.Max(0, RackCommandSupport.FindRackBlocks(document, pending.RackId).Count - (blocks.Count - erased));
-                door?.AnswerWrite(RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted));
+                door?.AnswerWrite(RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted), pending.Write.InsertViews?.Count ?? 0, inserted)); // I-90 (A-1)
             }
             catch (System.Exception ex)
             {
@@ -262,7 +262,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     RackCad.UI.VentanaRackCad.CabeceraDoorInsertion.NewRackRequest(write.RackId, write.Cabecera, write.InsertViews));
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,
-                    RackDoorRules.AnswerForNewCabecera(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null))); // VA-S9, I-85
+                    RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForNewCabecera(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null),
+                        write.InsertViews?.Count ?? 0, placed.Count))); // VA-S9, I-85; I-90 (A-1)
             }
             catch (System.Exception ex)
             {

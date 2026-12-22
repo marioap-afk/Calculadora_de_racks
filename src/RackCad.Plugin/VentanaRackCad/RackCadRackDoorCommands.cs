@@ -221,7 +221,7 @@ namespace RackCad.Plugin.VentanaRackCad
                     document, blockId, embed, project,
                     RackCad.UI.Systems.Dynamic.DynamicDraftOutcome.Inserting(pending.RackId, pending.Name, pending.Design, pending.System, pending.Views));
                 var inserted = System.Math.Max(0, RackCommandSupport.FindRackBlocks(document, pending.RackId).Count - (blocks.Count - erased));
-                door?.AnswerWrite(RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted));
+                door?.AnswerWrite(RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted), pending.Views?.Count ?? 0, inserted)); // I-90 (A-1)
             }
             catch (System.Exception ex)
             {
@@ -276,7 +276,8 @@ namespace RackCad.Plugin.VentanaRackCad
                         pending.SourceDesignJson, pending.BomItems?.Items)); // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, pending.Properties,
-                    RackDoorRules.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null))); // T6 pr: and its properties (VA-S9)
+                    RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null),
+                        pending.Views?.Count ?? 0, placed.Count))); // T6 pr: and its properties (VA-S9); I-90 (A-1)
             }
             catch (System.Exception ex)
             {
@@ -532,7 +533,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 // Without it the draft is not written, with the text of AnswerForInsert; the placement itself is partial (M-28).
                 if (placed < 0 || !report.RedrawConfirmed)
                 {
-                    door?.AnswerWrite(SelectiveDoorInsertion.AnswerForInsert(pending.RequestId, pending.RackId, 0, 0, System.Math.Max(0, placed)));
+                    door?.AnswerWrite(RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(SelectiveDoorInsertion.AnswerForInsert(pending.RequestId, pending.RackId, 0, 0, System.Math.Max(0, placed)), views.Count, placed)); // I-90 (A-1)
                     return;
                 }
 
@@ -540,7 +541,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 // missing were erased, and the placed ones are new. The confirmed read is bound to what the half persisted.
                 var after = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 var kept = System.Math.Max(0, after.Count - placed);
-                var answer = SelectiveDoorInsertion.AnswerForInsert(pending.RequestId, pending.RackId, kept, System.Math.Max(0, blocks.Count - kept), placed);
+                var answer = RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(SelectiveDoorInsertion.AnswerForInsert(pending.RequestId, pending.RackId, kept, System.Math.Max(0, blocks.Count - kept), placed),
+                    views.Count, placed); // I-90 (A-1)
                 if (answer.Written)
                 {
                     answer = answer with
@@ -617,7 +619,8 @@ namespace RackCad.Plugin.VentanaRackCad
                 // write) says the rack was placed, the first insertion is confirmed on the views of the fresh identity read again then.
                 var registry = RackSelectivoCommands.ReadProjectVariables(document, out _);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,
-                    SelectiveDoorInsertion.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null)) switch // T6 pr: and its properties (VA-S9)
+                    RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(SelectiveDoorInsertion.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null),
+                        plan.Views?.Count ?? 0, placed.Count)) switch // T6 pr: and its properties (VA-S9); I-90 (A-1)
                 {
                     { Written: true } inserted => inserted with
                     {

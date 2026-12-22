@@ -154,7 +154,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 var (redrawn, erased) = RackCantileverCommands.ApplyCantileverEdit(document, blockId, embed, plan.Project,
                     CantileverDraftOutcome.Inserting(write.RackId, write.Name, write.Design, write.Line, views));
                 var inserted = System.Math.Max(0, RackCommandSupport.FindRackBlocks(document, pending.RackId).Count - (blocks.Count - erased));
-                door?.AnswerWrite(RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted));
+                door?.AnswerWrite(RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted), views?.Count ?? 0, inserted)); // I-90 (A-1)
             }
             catch (System.Exception ex)
             {
@@ -217,7 +217,8 @@ namespace RackCad.Plugin.VentanaRackCad
                     write.SourceDesignJson, write.BomItems?.Items)); // T6 lib (UT-S10): a design of the library carries its project, as the classic editor
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,
-                    RackDoorRules.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null))); // T6 pr: and its properties (VA-S9)
+                    RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForNewRack(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null),
+                        views?.Count ?? 0, placed.Count))); // T6 pr: and its properties (VA-S9); I-90 (A-1)
             }
             catch (System.Exception ex)
             {
