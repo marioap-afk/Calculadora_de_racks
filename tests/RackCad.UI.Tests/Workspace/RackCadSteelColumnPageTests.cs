@@ -543,6 +543,7 @@ namespace RackCad.UI.Tests
             Assert.Equal(3, page.Column.Content.Gussets[2].Along);
 
             Press(page, "Cartabones de la base 1");
+            Choose(List(page, "Espesor del cartabón de la base"), "Personalizado…");
             Press(page, "Quitar: cartabones de la base");
             Assert.Equal(2, page.Column.Content.Gussets.Count);
             Assert.Equal("3/8\"", List(page, "Espesor del cartabón de la base").Selected.Label); // the one that took its place
@@ -620,6 +621,31 @@ namespace RackCad.UI.Tests
             Assert.Equal(14, One().Bracket.Reach);
         }
 
+        // What was written for a beam is not for another one: neither for the one that comes in its place, nor for the one that takes its number.
+        [Fact]
+        public void WhatIsRememberedOfABeamGoesWithIt()
+        {
+            var page = new Rig().Open();
+            page.Tab = SteelColumnPageTab.Arrivals;
+            Press(page, "Agregar: viga que llega");
+            Choose(List(page, "Lo que lleva la columna para la viga"), "Placa de cortante");
+            Box(page, "Filas de la placa de cortante").Text = "4";
+            Choose(List(page, "Lo que lleva la columna para la viga"), "Ángulo de asiento");
+            page.ChangeContent(content => content); // nothing changes: it is still remembered
+            Choose(List(page, "Perfil de la viga que llega"), "W24X76");
+            Choose(List(page, "Lo que lleva la columna para la viga"), "Placa de cortante");
+            Assert.Equal(6, page.Column.Content.Arrivals[0].Tab.Rows); // the ones for a W24
+
+            Choose(List(page, "Lo que lleva la columna para la viga"), "Ángulo de asiento");
+            Check(page, "Cartabón debajo del asiento").IsChecked = true;
+            Choose(List(page, "Espesor del cartabón del asiento"), "Personalizado…");
+            Press(page, "Agregar: viga que llega");
+            Check(page, "Cartabón debajo del asiento").IsChecked = true;
+            Press(page, "Viga que llega 1");
+            Press(page, "Quitar: viga que llega");
+            Assert.Equal("3/8\"", List(page, "Espesor del cartabón del asiento").Selected.Label);
+        }
+
         // The column keeps the beam as it was chosen: when its template changes in the drawing the page says it, and takes it when it is told.
         [Fact]
         public void ATemplateOfABeamThatChangedIsSaidAndTakenWhenItIsTold()
@@ -692,6 +718,14 @@ namespace RackCad.UI.Tests
             Assert.Single(page.Column.Content.Stiffeners);
 
             page.Tab = SteelColumnPageTab.Stiffeners;
+            Press(page, "Agregar: atiesadores de la columna"); // at a height: they stay when the beam goes
+            Press(page, "Atiesadores de la columna 1");
+            Choose(List(page, "Espesor del atiesador de la columna"), "Personalizado…");
+            page.Tab = SteelColumnPageTab.Arrivals;
+            Press(page, "Quitar: viga que llega");
+            page.Tab = SteelColumnPageTab.Stiffeners;
+            Assert.Null(Assert.Single(page.Column.Content.Stiffeners).Arrival);
+            Assert.Equal("1/2\"", List(page, "Espesor del atiesador de la columna").Selected.Label);
             Press(page, "Quitar: atiesadores de la columna");
             page.ChangeContent(content => SteelColumnEditing.WithSection(content, "AISC-HSS-RECT-HSS8X8X_375", Sections));
             Assert.StartsWith("Un HSS no lleva atiesadores", Assert.Single(page.Blocks.OfType<MezzanineNote>()).Text.Text);
@@ -913,6 +947,22 @@ namespace RackCad.UI.Tests
                                         }
                                     }
                             }
+            });
+        }
+
+        // The measures of a gusset go at its side: at the left of the column when there is only one there.
+        [Theory]
+        [InlineData(SteelColumnPlace.First, true)]
+        [InlineData(SteelColumnPlace.Second, false)]
+        public void TheMeasuresOfAGussetAreAtItsSide(SteelColumnPlace place, bool isRight)
+        {
+            StaTestRunner.Run(() =>
+            {
+                var section = SteelColumnSection.Of(Start.Content, Sections);
+                var parts = SteelColumnParts.Of(Start with { Content = Start.Content with { Gussets = new[] { SteelColumnEditing.GussetFor(section, Start.Content.Base, place) } } }, Sections);
+                var canvas = SteelColumnPictures.Of(parts, SteelColumnPageTab.Gussets, 0).Single(picture => picture.Sheet.Name == "El cartabón, de lado").Sheet.Done();
+                var text = canvas.Children.OfType<System.Windows.Controls.TextBlock>().Single(one => one.Text.StartsWith("a lo largo"));
+                Assert.Equal(isRight, System.Windows.Controls.Canvas.GetLeft(text) + text.DesiredSize.Width / 2 > canvas.Width / 2);
             });
         }
 

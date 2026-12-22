@@ -199,6 +199,7 @@ namespace RackCad.UI.Tests
             rig.Window.SteelColumn.Tab = SteelColumnPageTab.Arrivals;
             rig.Window.SteelColumn.ChangeContent(one => one with { Arrivals = new[] { SteelColumnEditing.NewArrival(240, rig.Window.SteelColumn.Catalog) } });
             Assert.Contains(rig.Window.SteelColumn.Blocks.SelectMany(block => block.Cells).OfType<MezzanineList>().Single(list => list.Name == "Viga o plantilla que llega").Options, option => option.Label == "V-1 · W21X44");
+            Assert.False(rig.Window.SteelColumn.IsStale);
             page.OpenColumn("T1"); // with a column that is not in the drawing it does not take its place, and says it
             Assert.Equal("T2", rig.Window.SteelColumn.Column.TemplateId);
             Assert.StartsWith("No se abrió la plantilla. ", rig.Window.ActionMessage);

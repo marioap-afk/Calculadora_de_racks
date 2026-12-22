@@ -702,7 +702,8 @@ namespace RackCad.Tests
             Assert.Equal((2, 6.0), (tab.Tab.Rows, tab.Tab.Height));
             var column = With(SteelColumnTestKit.W12, tab);
             Assert.Equal(6.1, Round(column.Parts().Arrivals[0].WebSide));
-            Assert.Empty(Of(column));
+            Assert.Equal(new[] { "la placa queda fuera de la columna, que ahí mide 12\" de ancho: no hay a qué soldarla." }, Of(column)); // the beam is wider than its flange
+            Assert.Empty(Of(With("AISC-W-W14X90", tab))); // one of 14.5" takes it
             Assert.Contains("la placa es más alta que la viga, que va acostada.", Of(With(SteelColumnTestKit.W12, tab with { Tab = tab.Tab with { Height = 7 } })));
             Assert.Contains("la viga va acostada: los barrenos del asiento no caen en su acero.", Of(With(SteelColumnTestKit.W12, SteelColumnTestKit.Arrival(SteelColumnFace.Right, 120, lying))));
             Assert.Contains(Of(With(SteelColumnTestKit.W12, tab with { Face = SteelColumnFace.Front })), notice => notice == "la viga mide 12.2\" de ancho y entre los patines hay 10.89\": no cabe.");
@@ -842,6 +843,7 @@ namespace RackCad.Tests
             Assert.Equal(haunched, SteelColumnEditing.WithEnd(SteelColumnEditing.WithEnd(haunched, true, Catalog), false, Catalog)); // and back, its holes come again
             var bracket = SteelColumnEditing.WithKind(haunched, SteelColumnArrivalKind.Bracket, Catalog) is var one ? one with { Bracket = one.Bracket with { Reach = 14 } } : null;
             Assert.Equal(bracket with { AtRightEnd = true }, SteelColumnEditing.WithEnd(bracket, true, Catalog));
+            Assert.Equal(SteelColumnArrivalKind.Seat, SteelColumnEditing.WithEnd(haunched with { AtRightEnd = true }, true, Catalog).Kind); // holes of a plate that is not at that end are of nothing
             // A piece chosen for the end that has nothing is still there after turning it twice: its other end does not change it for the holes of its plate.
             foreach (var chosen in new[]
             {

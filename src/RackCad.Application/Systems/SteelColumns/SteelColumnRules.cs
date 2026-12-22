@@ -445,6 +445,8 @@ namespace RackCad.Application.Systems.SteelColumns
                 case SteelColumnArrivalKind.ShearTab:
                     var tab = arrival.Tab;
                     var last = tab.FirstRow + (tab.Rows - 1) * tab.Pitch;
+                    // It is welded along its edge: against a wide beam that lies down, or a tube, it may be past the column.
+                    if (!isBetween && placed.WebSide + tab.Thickness - room.Middle > room.Width / 2 + 1e-6) notices.Add("la placa queda fuera de la columna, que ahí mide " + Wide(room.Width) + " de ancho: no hay a qué soldarla.");
                     if (placed.IsBeamLying)
                     {
                         if (placed.TabTop > placed.Top + 1e-6 || placed.TabTop - tab.Height < placed.Bottom - 1e-6) notices.Add("la placa es más alta que la viga, que va acostada.");
