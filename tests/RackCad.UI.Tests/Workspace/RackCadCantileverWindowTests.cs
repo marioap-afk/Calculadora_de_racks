@@ -137,6 +137,17 @@ namespace RackCad.UI.Tests
             return draft.Design;
         }
 
+        // I-90 (V10): «Solo las que faltan» of a Cantilever (frontal, stations, planta), from the envelopes of the drawing to the write of the door.
+        [Fact]
+        public void I90_OnlyTheMissingViewsOfACantileverGoFromTheDrawingToTheDoor()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor();
+            var missing = I90DrawingViewsLink.Run(rig.Summary, rig.Host, rig.Window, RackSystemKind.Cantilever, "CAN-1", RackEmbedDocument.KindCantilever,
+                () => { editor.InsertView(); return editor.InsertPanel!; });
+            Assert.Equal(missing, Assert.Single(rig.Door.CantileverWrites).InsertViews!.ToArray());
+        }
+
         private sealed class Rig
         {
             public Rig(IRackCadRackDoorPort? door = null)

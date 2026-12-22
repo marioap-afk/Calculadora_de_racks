@@ -413,14 +413,26 @@ namespace RackCad.UI.VentanaRackCad
         private readonly Action<MezzanineViewChoice> _changed;
         private bool _isChecked;
 
-        internal MezzanineViewChoice(MezzanineViewKey key, string text, string name, bool isChecked, Action<MezzanineViewChoice> changed)
+        internal MezzanineViewChoice(MezzanineViewKey key, string text, string name, bool isChecked, Action<MezzanineViewChoice> changed,
+            bool isDrawn = false, bool canMark = true)
         {
             Key = key;
             Text = text;
             Name = name;
             _isChecked = isChecked;
             _changed = changed;
+            IsDrawn = isDrawn;
+            CanMark = canMark;
         }
+
+        /// <summary>I-90 (V10): the mezzanine of the drawing already has this view (by the words of its envelope).</summary>
+        public bool IsDrawn { get; }
+
+        /// <summary>I-90: false for a view the drawing has while «Solo las que faltan» is on.</summary>
+        public bool CanMark { get; }
+
+        /// <summary>«ya en el dibujo» for a view the drawing has; its item status for UI Automation.</summary>
+        public string Status => IsDrawn ? "ya en el dibujo" : string.Empty;
 
         public MezzanineViewKey Key { get; }
 
@@ -433,6 +445,12 @@ namespace RackCad.UI.VentanaRackCad
             get => _isChecked;
             set
             {
+                if (value && !CanMark)
+                {
+                    OnPropertyChanged(nameof(IsChecked)); // I-90: the box that is off goes back as it was
+                    return;
+                }
+
                 if (SetProperty(ref _isChecked, value)) _changed(this);
             }
         }

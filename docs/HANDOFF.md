@@ -8,7 +8,9 @@
 
 ## 1. Resumen y estado actual
 
-**2026-12-22 · I-89 integrada.** La [matriz](FEATURE-PARITY.md) y el [checklist](NEW-SYSTEM-CHECKLIST.md) cubren 68 criterios funcionales en 11 sistemas. Para un sistema nuevo o una función transversal, aplicar [WORKFLOW §4](WORKFLOW.md) y ejecutar el verificador de paridad. [Evidencia](automation/evidence/I-89-evidence.md). I-90 sigue separada y actualizará las filas de vistas al cerrar.
+**2026-12-22 · I-90 integrada.** El panel ofrece selección por grupo, solo faltantes y colocación manual o en fila. Al cancelar, conserva lo ya colocado. Mezzanine filtra las vistas por clave al escribir. [Validación y pendientes de Picking y Viga](automation/evidence/I-90-evidence.md).
+
+**2026-12-22 · I-89 integrada.** La [matriz](FEATURE-PARITY.md) y el [checklist](NEW-SYSTEM-CHECKLIST.md) cubren 68 criterios funcionales en 11 sistemas. Para un sistema nuevo o una función transversal, aplicar [WORKFLOW §4](WORKFLOW.md) y ejecutar el verificador de paridad. [Evidencia](automation/evidence/I-89-evidence.md).
 
 **2026-12-21 · I-82 a I-87.** [Entrega conjunta validada](automation/evidence/I-82-I-87-conjunta.md) de Rendimiento, BOM, biblioteca de variables y ajustes de interfaz. Queda pendiente la rueda sobre la vista previa de Perfil estructural en AutoCAD.
 

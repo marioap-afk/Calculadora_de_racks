@@ -125,6 +125,17 @@ namespace RackCad.UI.Tests
             tab.CommitProperties();
         }
 
+        // I-90 (V10): «Solo las que faltan» of a Cabecera of the drawing, from the envelopes of the drawing to the write of the door.
+        [Fact]
+        public void I90_OnlyTheMissingViewsOfACabeceraGoFromTheDrawingToTheDoor()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenExisting();
+            var missing = I90DrawingViewsLink.Run(rig.Summary, rig.Host, rig.Window, RackCad.Domain.Systems.Shared.RackSystemKind.Selective, "CAB-1", RackEmbedDocument.KindCabecera,
+                () => { editor.InsertView(); return editor.InsertPanel!; });
+            Assert.Equal(missing, Assert.Single(rig.Door.CabeceraWrites).InsertViews!.ToArray());
+        }
+
         private sealed class Rig
         {
             public Rig(bool withDoor = true)

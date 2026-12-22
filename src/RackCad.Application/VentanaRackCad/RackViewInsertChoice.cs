@@ -115,10 +115,13 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>A check box of «Vistas de este rack»: marks the view at the end of the order, or unmarks it.</summary>
         public bool Toggle(RackViewAddress address) => IsMarked(address) ? Unmark(address) : Mark(address);
 
-        /// <summary>Marks an offered view at the end of the order; a view already marked, or not offered, does nothing.</summary>
+        /// <summary>
+        /// Marks an offered view at the end of the order; a view already marked, or not offered, does nothing. With «Solo las que faltan»
+        /// (<see cref="OnlyMissing"/>) a view the drawing already has is not marked either (I-90, V10).
+        /// </summary>
         public bool Mark(RackViewAddress address)
         {
-            if (IsMarked(address) || !IsOffered(address)) return false;
+            if (IsMarked(address) || !IsOffered(address) || IsHeldBack(address)) return false;
             _order.Add(address);
             _labels[address] = LabelOf(address);
             return true;
@@ -169,6 +172,110 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>Some lateral cut (offered or gone) is in the order.</summary>
         public bool AnyCutMarked => _order.Any(IsIndexedCut);
+
+        // ------------------------------------------------------------------ I-90: groups, all and none, only the missing ones
+
+        /// <summary>
+        /// «Todas» of a group (I-90, V03): marks, at the end and in the natural order of the group, every view of the group not marked yet;
+        /// with «Solo las que faltan», only the ones the drawing does not have. The order of what was already marked does not change.
+        /// </summary>
+        public bool MarkGroup(RackViewInsertGroup group)
+        {
+            var changed = false;
+            foreach (var option in OptionsOf(group)) changed |= Mark(option.Address);
+            return changed;
+        }
+
+        /// <summary>«Ninguna» of a group: takes every view of the group out of the order (also the gone ones); the others keep their order.</summary>
+        public bool UnmarkGroup(RackViewInsertGroup group)
+        {
+            var removed = _order.Where(a => GroupOf(a) == group).ToList();
+            foreach (var address in removed) Unmark(address);
+            return removed.Count > 0;
+        }
+
+        /// <summary>Some view of the group can still be marked.</summary>
+        public bool CanMarkGroup(RackViewInsertGroup group) => OptionsOf(group).Any(o => !IsMarked(o.Address) && !IsHeldBack(o.Address));
+
+        /// <summary>Some view of the group (offered or gone) is in the order.</summary>
+        public bool AnyMarkedIn(RackViewInsertGroup group) => _order.Any(a => GroupOf(a) == group);
+
+        /// <summary>«Todas»: every group, in the order of the groups (Frontal · Lateral · Planta).</summary>
+        public bool MarkAll()
+        {
+            var changed = false;
+            foreach (var group in Groups) changed |= MarkGroup(group);
+            return changed;
+        }
+
+        /// <summary>«Ninguna»: the order is left empty.</summary>
+        public bool UnmarkAll()
+        {
+            if (_order.Count == 0) return false;
+            _order.Clear();
+            _labels.Clear();
+            return true;
+        }
+
+        /// <summary>Some offered view can still be marked.</summary>
+        public bool CanMarkAll => _options.Any(o => !IsMarked(o.Address) && !IsHeldBack(o.Address));
+
+        private HashSet<RackViewAddress> _inDrawing;
+        private bool _onlyMissing;
+
+        /// <summary>
+        /// Whether the window knows which views of this rack the drawing has, by their address (I-90, V10). It knows it only when every
+        /// view of the rack read from the drawing gave its address without doubt; never by a guess (a kind of view is not an address).
+        /// </summary>
+        public bool KnowsDrawing => _inDrawing != null;
+
+        /// <summary>The views of the rack the drawing has, by address (empty when it is not known).</summary>
+        public IReadOnlyCollection<RackViewAddress> InDrawing => (IReadOnlyCollection<RackViewAddress>)_inDrawing ?? Array.Empty<RackViewAddress>();
+
+        /// <summary>The view is in the drawing, as far as the window knows (false when it does not know).</summary>
+        public bool IsInDrawing(RackViewAddress address) => _inDrawing != null && _inDrawing.Contains(address);
+
+        /// <summary>
+        /// What the window knows of the drawing: the addresses of the views of this rack, or null when it does not know them. When it stops
+        /// knowing them «Solo las que faltan» turns off (it cannot be honoured).
+        /// </summary>
+        public void Know(IEnumerable<RackViewAddress> inDrawing)
+        {
+            _inDrawing = inDrawing == null ? null : new HashSet<RackViewAddress>(inDrawing);
+            if (_inDrawing == null) _onlyMissing = false;
+            else if (_onlyMissing) DropInDrawing();
+        }
+
+        /// <summary>«Solo las que faltan» (I-90, V10): on only while the window knows the views of the drawing.</summary>
+        public bool OnlyMissing => _onlyMissing;
+
+        /// <summary>
+        /// Turns «Solo las que faltan» on or off. On, the views the drawing has leave the order and cannot be marked; off, they can be marked
+        /// again (and are placed again, linked to the same rack). It cannot be turned on while the drawing is not known.
+        /// </summary>
+        public bool SetOnlyMissing(bool on)
+        {
+            if (on && _inDrawing == null) return false;
+            if (on == _onlyMissing) return false;
+            _onlyMissing = on;
+            if (on) DropInDrawing();
+            return true;
+        }
+
+        /// <summary>The marked views to insert that the drawing already has (they are placed again); empty with «Solo las que faltan».</summary>
+        public IReadOnlyList<RackViewAddress> MarkedInDrawing => ToInsert.Where(IsInDrawing).ToList();
+
+        /// <summary>The offered views the drawing does not have (empty when the drawing is not known).</summary>
+        public IReadOnlyList<RackViewAddress> Missing => _inDrawing == null
+            ? (IReadOnlyList<RackViewAddress>)Array.Empty<RackViewAddress>()
+            : _options.Select(o => o.Address).Where(a => !_inDrawing.Contains(a)).ToList();
+
+        private bool IsHeldBack(RackViewAddress address) => _onlyMissing && IsInDrawing(address);
+
+        private void DropInDrawing()
+        {
+            foreach (var address in _order.Where(IsInDrawing).ToList()) Unmark(address);
+        }
 
         /// <summary>
         /// The starting point of a rack that is not in the drawing yet (DG-02, as the approved draft of Selectivo: «Frontal · fondo 1»,

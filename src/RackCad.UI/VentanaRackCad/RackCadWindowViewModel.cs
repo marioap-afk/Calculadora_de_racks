@@ -613,7 +613,7 @@ namespace RackCad.UI.VentanaRackCad
                              snapshot.System, snapshot.LinkedPropertyFinalStates,
                              insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack,
                              Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null, // T4 va (VA-07); T6 pr: and a new rack's (VA-S9)
-                             Opening: snapshot.Opening, Carrier: snapshot.Carrier, Products: snapshot.Products) { BomItems = editor.ItemsWrite() }) // I-74 (Proposal V5 §6.1): the observation of the confirmation in force; I-77: and the items of its BOM
+                             Opening: snapshot.Opening, Carrier: snapshot.Carrier, Products: snapshot.Products) { BomItems = editor.ItemsWrite(), Placement = RackViewInsertOrder.PlacementOf(insertViews) }) // I-90 (V11): the placement of the panel; I-74 (Proposal V5 §6.1): the observation of the confirmation in force; I-77: and the items of its BOM
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)
@@ -935,7 +935,7 @@ namespace RackCad.UI.VentanaRackCad
                 result = _door.RequestDynamicUpdate(new RackDoorWrite(id, entry.Session, editor.RackId, snapshot.Name, snapshot.Design, snapshot.System,
                         insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack,
                         Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null, // T4 va (VA-07); T6 pr: and a new rack's (VA-S9)
-                        SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null) { BomItems = editor.ItemsWrite() }) // T6 lib (UT-S10); I-77-L02
+                        SourceDesignJson: editor.IsNewRack ? LibrarySourceDesignOf(editor) : null) { BomItems = editor.ItemsWrite(), Placement = RackViewInsertOrder.PlacementOf(insertViews) }) // T6 lib (UT-S10); I-77-L02; I-90 (V11)
                     ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)

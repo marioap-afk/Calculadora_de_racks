@@ -207,9 +207,10 @@ namespace RackCad.Plugin.VentanaRackCad
                 var name = string.IsNullOrWhiteSpace(cabecera.Name) ? embed.Name : cabecera.Name;
                 // The identity by the rule of RACKEDITAR «Insertar»: the GUID of the envelope; the one of the request only as a fallback.
                 var id = string.IsNullOrWhiteSpace(embed.Id) ? pending.RackId : embed.Id;
-                var (redrawn, erased) = RackCabeceraCommands.ApplyCabeceraInsert(document, blockId, embed, plan.Project, cabecera, id, name, pending.Write.InsertViews);
+                var (redrawn, erased) = RackCabeceraCommands.ApplyCabeceraInsert(document, blockId, embed, plan.Project, cabecera, id, name, pending.Write.InsertViews,
+                    RackCad.Plugin.Views.RackViewRowPlacer.For(pending.Write.Placement)); // I-90 (V11): the placement the panel chose
                 var inserted = System.Math.Max(0, RackCommandSupport.FindRackBlocks(document, pending.RackId).Count - (blocks.Count - erased));
-                door?.AnswerWrite(RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted));
+                door?.AnswerWrite(RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted), pending.Write.InsertViews?.Count ?? 0, inserted)); // I-90 (A-1)
             }
             catch (System.Exception ex)
             {
@@ -259,10 +260,12 @@ namespace RackCad.Plugin.VentanaRackCad
                 // The dispatch of «Nuevo» names the cabecera (I-60) and places every view with the batch of the classic configurator; the jig
                 // asks «Punto de insercion de la cabecera» (RackJigPrompt.ForSystem of a cabecera keeps it).
                 RackMenuCommands.DispatchInsertion(document,
-                    RackCad.UI.VentanaRackCad.CabeceraDoorInsertion.NewRackRequest(write.RackId, write.Cabecera, write.InsertViews));
+                    RackCad.UI.VentanaRackCad.CabeceraDoorInsertion.NewRackRequest(write.RackId, write.Cabecera, write.InsertViews),
+                    RackCad.Plugin.Views.RackViewRowPlacer.For(write.Placement)); // I-90 (V11): the placement the panel chose
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,
-                    RackDoorRules.AnswerForNewCabecera(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null))); // VA-S9, I-85
+                    RackCad.Application.VentanaRackCad.RackViewInsertPartial.Tell(RackDoorRules.AnswerForNewCabecera(pending.RequestId, pending.RackId, placed.Count, placed.Count > 0 ? placed[0].Embed?.Name : null),
+                        write.InsertViews?.Count ?? 0, placed.Count))); // VA-S9, I-85; I-90 (A-1)
             }
             catch (System.Exception ex)
             {

@@ -104,6 +104,20 @@ namespace RackCad.UI.Tests
             }
         }
 
+        // I-90 (V10): «Solo las que faltan» of a Push Back of one and of two ways, from the envelopes of the drawing to the write of the door.
+        [Fact]
+        public void I90_OnlyTheMissingViewsOfAPushBackGoFromTheDrawingToTheDoor()
+        {
+            foreach (var (rack, fixture, name) in new[] { ("PB-1", "pb-01-base", "PB 1"), ("PB-2", "pb-20-ab", "PB 2") })
+            {
+                var rig = new Rig();
+                var editor = rig.OpenEditor(rack, fixture, name);
+                var missing = I90DrawingViewsLink.Run(rig.Summary, rig.Host, rig.Window, RackSystemKind.PushBack, rack, RackEmbedDocument.KindPushBack,
+                    () => { editor.InsertView(); return editor.InsertPanel!; });
+                Assert.Equal(missing, Assert.Single(rig.Door.Writes).InsertViews!.ToArray());
+            }
+        }
+
         private sealed class Rig
         {
             public Rig(IRackCadRackDoorPort? door = null)

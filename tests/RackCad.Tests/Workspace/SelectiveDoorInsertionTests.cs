@@ -528,7 +528,7 @@ namespace RackCad.Tests
                 "RackDoorRules.ConfirmSelectiveWrite(pending.RequestId, pending.RackId, report.PersistedJson, report.RedrawConfirmed, Views(after), registry,",
                 "SelectiveLinkedContext.Of(catalog))",
                 "door?.AnswerWrite(answer);");
-            Assert.Matches(@"RackSelectivoCommands\.InsertSelectiveViews\([^;]*,\s*views,\s*report,\s*catalog\);", command);
+            Assert.Matches(@"RackSelectivoCommands\.InsertSelectiveViews\([^;]*,\s*views,\s*report,\s*catalog,\s*RackCad\.Plugin\.Views\.RackViewRowPlacer\.For\(write\.Placement\)\);", command);
             Assert.Matches(@"answer\s*=\s*answer\s+with\s*\{\s*Confirmed\s*=\s*RackDoorRules\.ConfirmSelectiveWrite\(", command);
             Assert.DoesNotContain("blocks.Count - erased", command, StringComparison.Ordinal);
             Assert.DoesNotMatch(@"\bSerialize\w*\(|\bReconcile\w*\(", command);

@@ -44,6 +44,15 @@
                             AutomationProperties.Name="{Binding MarkNoneName}" Click="OnUnmarkAllCutsClick" />
                 </StackPanel>
             </DataTemplate>
+            <!-- I-90 (V03): «Todas» / «Ninguna» of a group of two or more views without lateral cuts. Its DataContext is the group. -->
+            <DataTemplate x:Key="GroupButtons" DataType="{x:Type local:RackViewInsertGroupItem}">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Todas" Style="{StaticResource SmallButton}" IsEnabled="{Binding CanMarkGroup}"
+                            AutomationProperties.Name="{Binding MarkGroupName}" Click="OnMarkGroupClick" />
+                    <Button Content="Ninguna" Style="{StaticResource SmallButton}" IsEnabled="{Binding CanUnmarkGroup}"
+                            AutomationProperties.Name="{Binding UnmarkGroupName}" Click="OnUnmarkGroupClick" />
+                </StackPanel>
+            </DataTemplate>
             <!-- «Subir» / «Bajar» of a row of the order: an arrow, its tooltip and its name; off at the ends. -->
             <Style x:Key="ArrowButton" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
                 <Setter Property="Padding" Value="6,2" />
@@ -74,6 +83,20 @@
                 <!-- The views of the rack, in their groups. -->
                 <StackPanel x:Name="ViewsColumn" Grid.Column="0" Grid.Row="0" Margin="0,0,16,0">
                     <TextBlock Text="Vistas de este rack" Style="{StaticResource ColumnTitle}" />
+                    <!-- I-90: «Todas» / «Ninguna» of the panel and «Solo las que faltan» (V03, V10). -->
+                    <WrapPanel x:Name="InsertPanelAllButtons" Margin="0,0,0,6">
+                        <Button x:Name="InsertPanelMarkAllButton" Content="Todas" Style="{StaticResource SmallButton}" IsEnabled="{Binding CanMarkAllViews}"
+                                AutomationProperties.Name="Marcar todas las vistas del rack" Click="OnMarkAllViewsClick" Margin="0,0,4,4" />
+                        <Button x:Name="InsertPanelUnmarkAllButton" Content="Ninguna" Style="{StaticResource SmallButton}" IsEnabled="{Binding CanUnmarkAllViews}"
+                                AutomationProperties.Name="Quitar todas las vistas del orden" Click="OnUnmarkAllViewsClick" Margin="0,0,8,4" />
+                        <CheckBox x:Name="InsertPanelOnlyMissingBox" Content="{Binding OnlyMissingLabel}" VerticalAlignment="Center" Margin="0,0,0,4"
+                                  IsChecked="{Binding OnlyMissing, Mode=TwoWay}" IsEnabled="{Binding CanOnlyMissing}"
+                                  Visibility="{Binding ShowsOnlyMissing, Converter={StaticResource FlagToVisibility}}"
+                                  AutomationProperties.Name="{Binding OnlyMissingLabel}" AutomationProperties.HelpText="{Binding OnlyMissingHelp}"
+                                  ToolTipService.ShowOnDisabled="True" ToolTip="{Binding OnlyMissingHelp}" />
+                    </WrapPanel>
+                    <TextBlock x:Name="InsertPanelOnlyMissingHelpText" Text="{Binding OnlyMissingHelp}" Style="{StaticResource OptionalText}" Margin="0,0,0,6"
+                               FontSize="11" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
                     <ItemsControl x:Name="InsertGroupList" ItemsSource="{Binding Groups}" AutomationProperties.Name="Vistas de este rack">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type local:RackViewInsertGroupItem}">
@@ -95,6 +118,11 @@
                                                         <DataTrigger Binding="{Binding HasCuts}" Value="True">
                                                             <Setter Property="Content" Value="{Binding}" />
                                                             <Setter Property="ContentTemplate" Value="{StaticResource CutsButtons}" />
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding HasGroupButtons}" Value="True">
+                                                            <Setter Property="Content" Value="{Binding}" />
+                                                            <Setter Property="ContentTemplate" Value="{StaticResource GroupButtons}" />
                                                             <Setter Property="Visibility" Value="Visible" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
@@ -126,8 +154,12 @@
                                                     </Border.Style>
                                                     <StackPanel Orientation="Horizontal">
                                                         <CheckBox Content="{Binding Chip}" VerticalAlignment="Center" IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                                  IsEnabled="{Binding CanMark}"
                                                                   AutomationProperties.Name="{Binding Label}"
                                                                   AutomationProperties.ItemStatus="{Binding NumberText}" />
+                                                        <TextBlock Text="{Binding InDrawingTag}" Margin="6,0,0,0" FontSize="11" FontStyle="Italic" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                                                   Visibility="{Binding IsInDrawing, Converter={StaticResource FlagToVisibility}}" />
                                                         <Border Margin="6,0,0,0" MinWidth="18" Height="18" CornerRadius="9" Padding="4,0"
                                                                 Background="{DynamicResource ShellStatusInfoBrush}" VerticalAlignment="Center"
                                                                 Visibility="{Binding HasNumber, Converter={StaticResource FlagToVisibility}}">
@@ -218,6 +250,22 @@
                 </StackPanel>
             </Grid>
 
+            <!-- I-90 (V11): «Colocación», manual (the default) or automatic, chosen before «Insertar N vistas». No access keys: the shortcuts
+                 of the window do not change. -->
+            <StackPanel x:Name="InsertPanelPlacement" Margin="0,8,0,0">
+                <TextBlock Text="{Binding PlacementTitle}" Style="{StaticResource ColumnTitle}" Margin="0,0,0,2" />
+                <RadioButton x:Name="InsertPanelManualPlacement" GroupName="InsertPanelPlacementMode" Content="{Binding ManualPlacementLabel}"
+                             IsChecked="{Binding IsManualPlacement, Mode=TwoWay}" IsEnabled="{Binding CanChoosePlacement}" Margin="0,0,0,2"
+                             AutomationProperties.Name="{Binding ManualPlacementLabel}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                <RadioButton x:Name="InsertPanelAutomaticPlacement" GroupName="InsertPanelPlacementMode" Content="{Binding AutomaticPlacementLabel}"
+                             IsChecked="{Binding IsAutomaticPlacement, Mode=TwoWay}" IsEnabled="{Binding CanChoosePlacement}" Margin="0,0,0,2"
+                             AutomationProperties.Name="{Binding AutomaticPlacementLabel}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                <TextBlock x:Name="InsertPanelPlacementHelp" Text="{Binding PlacementHelp}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource ShellTextSecondaryBrush}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <!-- I-90 (V02): what «Insertar N vistas» will do, before it is pressed. -->
+            <TextBlock x:Name="InsertPanelSummaryText" Text="{Binding Summary}" Style="{StaticResource OptionalText}" Margin="0,8,0,0"
+                       FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
             <WrapPanel Margin="0,8,0,0">
                 <Button x:Name="InsertPanelGoButton" Content="{Binding InsertLabel}" Margin="0,0,8,4" Padding="14,5"
                         Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanInsert}"

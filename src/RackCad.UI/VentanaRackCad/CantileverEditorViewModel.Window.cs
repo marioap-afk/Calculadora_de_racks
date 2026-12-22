@@ -22,6 +22,7 @@ namespace RackCad.UI.VentanaRackCad
         private RackViewInsertPanelViewModel _insertPanel;
         private RackViewInsertPanelViewModel _suspendedInsertPanel;
         private Func<IReadOnlyList<string>> _existingViewKinds;
+        private Func<IReadOnlyList<RackViewAddress>> _existingViewAddresses; // I-90 (V10)
         private Func<string> _otherRequestText;
         private Func<string> _otherDrawingText;
         private bool _moreOpen;
@@ -46,6 +47,16 @@ namespace RackCad.UI.VentanaRackCad
         {
             get => _existingViewKinds;
             set { _existingViewKinds = value; RefreshInsertPanel(); }
+        }
+
+        /// <summary>
+        /// I-90 (V10): the views of this rack the drawing has, by address, when the list of the window can vouch for them (null otherwise);
+        /// «Solo las que faltan» of the panel is offered only with them. The window sets it.
+        /// </summary>
+        public Func<IReadOnlyList<RackViewAddress>> ExistingViewAddresses
+        {
+            get => _existingViewAddresses;
+            set { _existingViewAddresses = value; RefreshInsertPanel(); }
         }
 
         public Func<string> OtherRequestText
@@ -212,7 +223,8 @@ namespace RackCad.UI.VentanaRackCad
             new RackViewInsertGroupTexts(
                 "Toda la línea, mirando en +Y.",
                 "Una estación, mirando en −X: columna, base y brazos. El arriostramiento vive entre estaciones, así que no aparece aquí.",
-                "Toda la línea desde arriba (brazos y tensores según «Línea» › «Dibujo»)."));
+                "Toda la línea desde arriba (brazos y tensores según «Línea» › «Dibujo»)."),
+            _existingViewAddresses?.Invoke());
 
         private void RaiseInsertPanel()
         {

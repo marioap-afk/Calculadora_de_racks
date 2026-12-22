@@ -21,6 +21,9 @@ namespace RackCad.Application.VentanaRackCad
     {
         /// <summary>The write also inserts views (T7 cab).</summary>
         public bool Inserts => InsertViews != null && InsertViews.Count > 0;
+
+        /// <summary>I-90 (V11): how AutoCAD places the views to insert; <see cref="RackCad.Application.Views.Placement.RackViewPlacementMode.Manual"/> (a point each) by default.</summary>
+        public RackCad.Application.Views.Placement.RackViewPlacementMode Placement { get; init; }
     }
 
     /// <summary>
