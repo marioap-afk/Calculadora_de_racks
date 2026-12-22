@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-90
 title: Homologación de la selección e inserción de vistas en la ventana RackCad
 type: feature
-status: active
+status: integrated
 workflow: V2
 conceptual_initiative: I-90
 delivery_unit: I-90 (una unidad funcional; Picking y Viga diferidos)
@@ -27,7 +27,7 @@ freeze_delta_ref:
 amendment_refs: []
 ov_assignment_ref: docs/initiatives/I-90-vistas-homologadas.md §7
 decision_refs: []
-evidence_ref: docs/initiatives/I-90-vistas-homologadas.md §6
+evidence_ref: docs/automation/evidence/I-90-evidence.md
 automation_state_path:
 requires_ci: true
 requires_plugin_build: true
@@ -110,7 +110,7 @@ propios distintos.
   Si las direcciones son ambiguas o la lista perdió vigencia, el filtro se desactiva hasta una lectura válida.
 - V11. Al elegir varias vistas se puede colocar la primera con un punto y ordenar las demás en fila hacia la derecha.
   La opción manual sigue seleccionada inicialmente. Si una vista no se puede medir, se vuelve a pedir el punto.
-  El comportamiento del complemento con geometría real queda pendiente de la prueba guiada.
+  El Owner aprobó el candidato final en AutoCAD.
 - Picking y Viga quedan diferidos según §5.
 
 ## 5. Cobertura V01-V16 y diferencias por sistema
@@ -164,6 +164,8 @@ externo, sin integrar.
 
 ## 6. Evidencia
 
+La [entrega final](../automation/evidence/I-90-evidence.md) incorpora V10 y V11. Las cifras y los diferidos que siguen describen la primera ronda.
+
 **Primera entrega, antes de ampliar V10 y V11. Candidato: `976d0433d`.** El árbol estaba limpio. Este apartado se escribe en un commit solo de documentos, posterior al Candidato.
 
 - **Core Full local** (`Category!=Legacy`): 23 744 correctas, 403 omitidas, 0 fallos.
@@ -209,7 +211,7 @@ externo, sin integrar.
 
 ## 7. Validación del Owner
 
-Pasos en AutoCAD con el DLL Debug de esta rama. Nada de esto se ha hecho; lo hace el Owner.
+Pasos en AutoCAD con el DLL Debug de esta rama. El Owner aprobó el conjunto sobre `ab9faf3aa`. Véase la [evidencia final](../automation/evidence/I-90-evidence.md).
 
 1. **A-1.**
    - En un Selectivo del dibujo, abrir «Insertar vista…» y marcar tres vistas nuevas.
