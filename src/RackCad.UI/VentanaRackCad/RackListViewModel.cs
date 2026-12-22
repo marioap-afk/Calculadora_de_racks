@@ -43,6 +43,7 @@ namespace RackCad.UI.VentanaRackCad
             ("mezzanine", "Mezzanine"),
             ("viga", "Viga"), // I-88
             ("columna", "Columna"), // I-88
+            ("marco", "Marco rígido"), // I-88
         };
 
         private const string AllKinds = "";

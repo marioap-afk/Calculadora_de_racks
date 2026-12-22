@@ -361,6 +361,7 @@ namespace RackCad.UI.Tests
                     RackCadClassicAction.Mezzanine, // I-78
                     RackCadClassicAction.SteelBeam, // I-88
                     RackCadClassicAction.SteelColumn, // I-88
+                    RackCadClassicAction.SteelFrame, // I-88
                 },
                 rig.Window.NewSystems.Select(c => c.Action).ToArray());
         }

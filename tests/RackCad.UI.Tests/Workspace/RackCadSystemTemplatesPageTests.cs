@@ -9,11 +9,13 @@ using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.Systems.SteelColumns;
+using RackCad.Application.Systems.SteelFrames;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.SteelBeams;
 using RackCad.Domain.Systems.SteelColumns;
+using RackCad.Domain.Systems.SteelFrames;
 using RackCad.UI.VentanaRackCad;
 using Xunit;
 using static RackCad.UI.Tests.SelectiveTemplatesEditorTests;
@@ -164,6 +166,45 @@ namespace RackCad.UI.Tests
             rig.Window.SteelBeam.Change(one => one with { Length = 77 });
             page.OpenBeam("T1");
             Assert.Equal(("T2", 77.0), (rig.Window.SteelBeam.Beam.TemplateId, rig.Window.SteelBeam.Beam.Length));
+            Assert.StartsWith("No se abrió la plantilla. ", rig.Window.ActionMessage);
+        }
+
+        // I-88: and the frame templates, which are changed in the page «Marco rígido»; the ones of its column and of its beam go with them.
+        [Fact]
+        public void TheFrameTemplatesAreListedAndOpenInThePageOfTheFrame()
+        {
+            var sections = RackCad.Application.StructuralSections.StructuralSectionCatalogSource.Load();
+            var frame = SteelFrameEditing.Start(sections) with { Name = "Marco 1", TemplateId = "T1", TemplateName = "M-1" };
+            var rig = new Rig();
+            var page = rig.Show();
+            Assert.Empty(page.FrameRows);
+            Assert.Contains("«Nuevo» › «Marco rígido»", page.FrameEmptyText);
+
+            rig.Door.Racks.Add(new TemplateRackSource("MAR-1", "Marco 1", SteelFrameDesign.JsonOf(frame), RackEmbedDocument.KindSteelFrame));
+            var other = frame.Content with { Beam = new SteelBeamContent { SectionId = "AISC-W-W18X50" } };
+            var register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithFrames(new[] { new SteelFrameTemplate("T1", "M-1", frame.Content), new SteelFrameTemplate("T2", "Bajo", other) }));
+            register = DrawingTemplatesRegister.Parse(register.WithColumns(new[] { new SteelColumnTemplate("K1", "C-1", new SteelColumnContent { SectionId = "AISC-W-W12X65" }) }));
+            rig.Door.Register = DrawingTemplatesRegister.Parse(register.WithBeams(new[] { new SteelBeamTemplate("B1", "V-1", new SteelBeamContent { SectionId = "AISC-W-W21X44" }) }));
+            rig.Window.ShowPage(RackCadWindowPage.Nuevo);
+            page = rig.Show();
+            Assert.Equal(new[] { ("M-1", "La usa 1 marco"), ("Bajo", "No la usa ningún marco") }, page.FrameRows.Select(row => (row.Name, row.Uses)).ToArray());
+            Assert.Contains("W18X50", page.FrameRows[1].What);
+            Assert.Equal(("C-1", "V-1"), (Assert.Single(page.ColumnRows).Name, Assert.Single(page.BeamRows).Name)); // each list its own
+            page.Search = "bajo";
+            Assert.Equal("Bajo", Assert.Single(page.FrameRows).Name);
+            page.Search = "nada";
+            Assert.Equal("Ninguna coincide con la búsqueda.", page.FrameEmptyText);
+
+            page.OpenFrame("T2");
+            Assert.True(rig.Window.IsSteelFramePage);
+            Assert.Equal(("T2", "AISC-W-W18X50", false), (rig.Window.SteelFrame.Frame.TemplateId, rig.Window.SteelFrame.Frame.Content.Beam.SectionId, rig.Window.SteelFrame.IsEditing));
+            MezzanineList List(string name) => rig.Window.SteelFrame.Blocks.SelectMany(block => block.Cells).OfType<MezzanineList>().Single(list => list.Name == name);
+            Assert.Contains(List("Columna del marco").Options, option => option.Label == "C-1 · W12X65");
+            rig.Window.SteelFrame.Tab = SteelFramePageTab.Beam;
+            Assert.Contains(List("Viga del marco").Options, option => option.Label == "V-1 · W21X44");
+            Assert.False(rig.Window.SteelFrame.IsStale);
+            page.OpenFrame("T1"); // with a frame that is not in the drawing it does not take its place, and says it
+            Assert.Equal("T2", rig.Window.SteelFrame.Frame.TemplateId);
             Assert.StartsWith("No se abrió la plantilla. ", rig.Window.ActionMessage);
         }
 

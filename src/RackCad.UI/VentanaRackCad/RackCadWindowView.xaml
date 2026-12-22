@@ -612,6 +612,7 @@
                         <local:RackCadMezzanineOfferPanel x:Name="MezzanineOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowMezzanineOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- I-78 L05: «Editar aquí» of a mezzanine -->
                         <local:RackCadSteelBeamOfferPanel x:Name="SteelBeamOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowSteelBeamOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- I-88: «Editar aquí» of a beam -->
                         <local:RackCadSteelColumnOfferPanel x:Name="SteelColumnOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowSteelColumnOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- I-88: «Editar aquí» of a column -->
+                        <local:RackCadSteelFrameOfferPanel x:Name="SteelFrameOfferPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Visibility="{Binding ShowSteelFrameOffer, Converter={StaticResource FlagToVisibility}}" /> <!-- I-88: «Editar aquí» of a frame -->
                         <!-- T5 ct (1 of 3): a Cantilever line can be edited here, with its door and the same rules (dolor 19). -->
                         <Border x:Name="CantileverOfferPanel" DockPanel.Dock="Top" Style="{StaticResource Banner}" Margin="10,8,10,0"
                                 Visibility="{Binding ShowCantileverOffer, Converter={StaticResource FlagToVisibility}}">
@@ -803,6 +804,9 @@
                     <!-- I-88: «Nuevo › Columna», a loose steel column (SteelColumnPageView, placed here by the code-behind). -->
                     <ContentControl x:Name="SteelColumnPage" Focusable="False"
                                     Visibility="{Binding IsSteelColumnPage, Converter={StaticResource FlagToVisibility}}" />
+                    <!-- I-88: «Nuevo › Marco rígido», two columns and a beam (SteelFramePageView, placed here by the code-behind). -->
+                    <ContentControl x:Name="SteelFramePage" Focusable="False"
+                                    Visibility="{Binding IsSteelFramePage, Converter={StaticResource FlagToVisibility}}" />
                 </Grid>
             </DockPanel>
         </Grid>

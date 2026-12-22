@@ -79,6 +79,7 @@ namespace RackCad.UI.VentanaRackCad
             (RackSystemKind.Larguero, "Larguero"),
             (RackSystemKind.SteelBeam, "Viga"), // I-88
             (RackSystemKind.SteelColumn, "Columna"), // I-88
+            (RackSystemKind.SteelFrame, "Marco rígido"), // I-88
         };
 
         private static readonly RackProjectStore Store = new RackProjectStore();

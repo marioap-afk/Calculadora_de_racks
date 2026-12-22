@@ -17,8 +17,8 @@ namespace RackCad.UI.VentanaRackCad
     /// </summary>
     internal static class SteelColumnPictures
     {
-        private const double MainWidth = 470;
-        private const double HalfWidth = 260;
+        internal const double MainWidth = 470;
+        internal const double HalfWidth = 260;
 
         private static readonly SteelBeamLook Anchor = new SteelBeamLook(Of(0xE8DE9A), Of(0x7A7242));
         private static readonly SteelBeamLook AnchorHidden = new SteelBeamLook(Of(0xE8DE9A), null, 0.8, SteelBeamLooks.SteelHidden.Dash);
@@ -32,7 +32,7 @@ namespace RackCad.UI.VentanaRackCad
             static SteelBeamPicture Main(SteelBeamSheet sheet) => new SteelBeamPicture(SteelBeamPictureRoom.Main, sheet);
             static SteelBeamPicture Half(SteelBeamSheet sheet) => new SteelBeamPicture(SteelBeamPictureRoom.Half, sheet);
             var content = parts.Column.Content;
-            SteelBeamSheet BaseSolid(double width, double height) => Solid("La base en 3D", SteelColumnIsometric.Base(parts), width, height);
+            SteelBeamSheet BaseSolid(double width, double height) => SteelColumnPictures.BaseSolid(parts, width, height);
             switch (tab)
             {
                 case SteelColumnPageTab.Column:
@@ -106,8 +106,8 @@ namespace RackCad.UI.VentanaRackCad
             _ => SteelBeamLooks.Plate,
         };
 
-        // The faces of what is seen, filled, and over them its lines; then the beams, dashed, and where it is cut the mark of what goes on.
-        private static void Draw(SteelBeamSheet sheet, SteelBeamFrame frame, SteelColumnDetail detail)
+        /// <summary>The faces of what is seen, filled, and over them its lines; then the beams, dashed, and where it is cut the mark of what goes on.</summary>
+        internal static void Draw(SteelBeamSheet sheet, SteelBeamFrame frame, SteelColumnDetail detail)
         {
             foreach (var face in detail.Faces)
             {
@@ -126,6 +126,11 @@ namespace RackCad.UI.VentanaRackCad
                 var middle = (x0 + x1) / 2;
                 sheet.Figure(SteelBeamLooks.Dimension, new[] { new Point(x0, y), new Point(middle - 7, y), new Point(middle - 3, y - 5), new Point(middle + 3, y + 5), new Point(middle + 7, y), new Point(x1, y) }, false);
             }
+
+            if (detail.BeamGoesOn is not { } cut) return;
+            var (x, y0, y1) = (frame.X(cut.X), frame.Y(cut.To) - 7, frame.Y(cut.From) + 7);
+            var half = (y0 + y1) / 2;
+            sheet.Figure(SteelBeamLooks.Dimension, new[] { new Point(x, y0), new Point(x, half - 7), new Point(x - 5, half - 3), new Point(x + 5, half + 3), new Point(x, half + 7), new Point(x, y1) }, false);
         }
 
         private static readonly Dictionary<SteelBeamLook, SteelBeamLook> Opaques = new Dictionary<SteelBeamLook, SteelBeamLook>();
@@ -136,10 +141,10 @@ namespace RackCad.UI.VentanaRackCad
             lock (Opaques) return Opaques.TryGetValue(look, out var opaque) ? opaque : Opaques[look] = SteelBeamLooks.Shaded(look, 1e-9);
         }
 
-        private static SteelBeamFrame Fit(Bounds2D bounds, double width, double height, double left, double top, double right, double bottom) =>
+        internal static SteelBeamFrame Fit(Bounds2D bounds, double width, double height, double left, double top, double right, double bottom) =>
             SteelBeamFrame.Fit(bounds.MinX, bounds.MaxX, bounds.MinY, bounds.MaxY, width, height, left, top, right, bottom);
 
-        private static SteelBeamSheet Solid(string title, IReadOnlyList<SteelColumnSolidFace> faces, double width, double height)
+        internal static SteelBeamSheet Solid(string title, IReadOnlyList<SteelColumnSolidFace> faces, double width, double height)
         {
             var sheet = new SteelBeamSheet(title, width, height);
             var points = faces.SelectMany(face => face.Holes.SelectMany(hole => hole).Concat(face.Points)).ToArray(); // a hole that does not fit in its plate is seen where it goes
@@ -225,7 +230,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ «Placa base»
 
-        private static SteelBeamSheet BasePlan(SteelColumnParts parts)
+        internal static SteelBeamSheet BasePlan(SteelColumnParts parts)
         {
             const double H = 450;
             var plate = parts.Column.Content.Base;
@@ -252,7 +257,7 @@ namespace RackCad.UI.VentanaRackCad
             return sheet;
         }
 
-        private static SteelBeamSheet BaseSide(SteelColumnParts parts)
+        internal static SteelBeamSheet BaseSide(SteelColumnParts parts)
         {
             const double H = 240;
             var plate = parts.Column.Content.Base;
@@ -274,6 +279,8 @@ namespace RackCad.UI.VentanaRackCad
             sheet.Title("La base, de frente");
             return sheet;
         }
+
+        internal static SteelBeamSheet BaseSolid(SteelColumnParts parts, double width, double height) => Solid("La base en 3D", SteelColumnIsometric.Base(parts), width, height);
 
         // ------------------------------------------------------------------ «Cartabones»
 

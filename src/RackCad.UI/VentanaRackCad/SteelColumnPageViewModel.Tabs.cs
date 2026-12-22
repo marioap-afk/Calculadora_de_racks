@@ -16,9 +16,9 @@ namespace RackCad.UI.VentanaRackCad
     /// </summary>
     public sealed partial class SteelColumnPageViewModel
     {
-        private const double Half = 160;
-        private const double Whole = 332;
-        private const double Other = -1; // «Personalizado…»: no size is negative
+        internal const double Half = 160;
+        internal const double Whole = 332;
+        internal const double Other = -1; // «Personalizado…»: no size is negative
 
         private readonly HashSet<string> _customSizes = new HashSet<string>(StringComparer.Ordinal); // the lists where another size is being written
         private readonly Dictionary<string, object> _remembered = new Dictionary<string, object>(StringComparer.Ordinal); // what the column had before it was taken away, by its place
@@ -44,8 +44,11 @@ namespace RackCad.UI.VentanaRackCad
             return blocks;
         }
 
-        // What tells two sets of parts apart: their cells and what their lists offer, not the values in them. The BOM is only read, so its words count too.
-        private static string ShapeOf(IEnumerable<MezzanineBlock> blocks)
+        /// <summary>
+        /// What tells two sets of parts apart: their cells and what their lists offer, not the values in them. A table that is only read, as the BOM, is another one with other words; one
+        /// whose cells read the page again is not.
+        /// </summary>
+        internal static string ShapeOf(IEnumerable<MezzanineBlock> blocks, bool readsAgain = false)
         {
             static string Cell(MezzanineCell cell) => cell.GetType().Name + ":" + cell.Name + ":" + cell.Label + ":" + cell.Width.ToString(CultureInfo.InvariantCulture) + (cell switch
             {
@@ -56,6 +59,7 @@ namespace RackCad.UI.VentanaRackCad
             return string.Join("|", blocks.Select(block => block switch
             {
                 MezzanineTitle title => "#" + title.Text,
+                MezzanineTable table when readsAgain => "=" + table.Heads.Count + "×" + table.Rows.Count,
                 MezzanineTable table => "=" + string.Join("/", table.Rows.SelectMany(row => row.Cells).Select(cell => cell is MezzanineText text ? text.Text : Cell(cell))),
                 _ => block.GetType().Name + string.Join(",", block.Cells.Select(Cell)),
             }));
@@ -63,16 +67,16 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the pieces the tabs share
 
-        private static MezzanineBlock Title(string text) => new MezzanineTitle(text, isMain: false);
+        internal static MezzanineBlock Title(string text) => new MezzanineTitle(text, isMain: false);
 
-        private static MezzanineCell Measure(string label, string name, Func<double> get, Action<double> set, double least = 0, double most = SteelColumnRules.MostMeasure, double width = Half) =>
+        internal static MezzanineCell Measure(string label, string name, Func<double> get, Action<double> set, double least = 0, double most = SteelColumnRules.MostMeasure, double width = Half) =>
             new SteelBeamMeasure(name, get, set, least, most).With(label + " (in)", width);
 
-        private static MezzanineCell Count(string label, string name, Func<int> get, Action<int> set, int most = SteelColumnRules.MostCount, double width = Half) =>
+        internal static MezzanineCell Count(string label, string name, Func<int> get, Action<int> set, int most = SteelColumnRules.MostCount, double width = Half) =>
             new SteelBeamMeasure(name, () => get(), value => set((int)value), 1, most, isWhole: true).With(label, width);
 
         // How many side by side and, with more than one, how far apart.
-        private static IEnumerable<MezzanineCell> Rows(string label, string name, Func<int> get, Action<int> set, Func<double> spacing, Action<double> setSpacing, int most = SteelColumnRules.MostCount)
+        internal static IEnumerable<MezzanineCell> Rows(string label, string name, Func<int> get, Action<int> set, Func<double> spacing, Action<double> setSpacing, int most = SteelColumnRules.MostCount)
         {
             yield return Count(label, name, get, set, most, get() > 1 ? Half : Whole);
             if (get() > 1) yield return Measure("Cada", name + ", cada cuánto", spacing, setSpacing, 0.0625);

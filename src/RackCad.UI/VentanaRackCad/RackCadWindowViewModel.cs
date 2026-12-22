@@ -43,6 +43,8 @@ namespace RackCad.UI.VentanaRackCad
         Viga, // I-88: «Nuevo › Viga», a loose steel beam; under «Nuevo», not a section of the column
 
         Columna, // I-88: «Nuevo › Columna», a loose steel column; also under «Nuevo»
+
+        Marco, // I-88: «Nuevo › Marco rígido», two columns and a beam; also under «Nuevo»
     }
 
     /// <summary>One section of the side column as the window shows it: a plain value.</summary>
@@ -129,7 +131,7 @@ namespace RackCad.UI.VentanaRackCad
         private sealed record DoorRequest(long Id, bool IsWrite, SessionId Session, string RackId, string SentJson, string SentName, bool Started = false,
             bool IsSelective = false, bool IsCabecera = false, bool IsVariables = false, bool IsBom = false,
             bool IsWarehouse = false, bool IsCama = false, bool IsCantilever = false, bool IsPushBack = false, bool IsReread = false,
-            bool IsSection = false, bool IsTemplates = false, bool IsMezzanine = false, bool IsSteelBeam = false, bool IsSteelColumn = false); // I-88: IsSteelBeam, the page «Viga», and IsSteelColumn, the page «Columna». I-78 L05: IsMezzanine, the page «Mezzanine». I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
+            bool IsSection = false, bool IsTemplates = false, bool IsMezzanine = false, bool IsSteelBeam = false, bool IsSteelColumn = false, bool IsSteelFrame = false); // I-88: IsSteelBeam, the page «Viga», IsSteelColumn, the page «Columna», and IsSteelFrame, the page «Marco rígido». I-78 L05: IsMezzanine, the page «Mezzanine». I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
 
         private sealed class DraftKeyComparer : IEqualityComparer<(SessionId Session, string RackId)>
         {
@@ -217,6 +219,7 @@ namespace RackCad.UI.VentanaRackCad
                 new RackCadNewSystemCard(RackCadClassicAction.Mezzanine, "Mezzanine", "Racks y postes con pasillos y pisos: matriz, niveles, cabeceras y BOM, en esta ventana."), // I-78 L05: opens the page
                 new RackCadNewSystemCard(RackCadClassicAction.SteelBeam, "Viga", "Vigas sueltas con un perfil AISC: placas, ángulos, atiesadores, cartabones y troqueles, en esta ventana."), // I-88: opens the page
                 new RackCadNewSystemCard(RackCadClassicAction.SteelColumn, "Columna", "Columnas sueltas con un perfil AISC: placa base, cartabones, tapa y lo que recibe a cada viga, en esta ventana."), // I-88: opens the page
+                new RackCadNewSystemCard(RackCadClassicAction.SteelFrame, "Marco rígido", "Dos columnas y una viga, con sus uniones y sus bases, en esta ventana."), // I-88: opens the page
             };
             WireBom(); // T4 bom
             WireWarehouse(); // T5 al: the page «Almacén» (RackCadWindowViewModel.Warehouse.cs)
@@ -227,6 +230,7 @@ namespace RackCad.UI.VentanaRackCad
             WireMezzanine(); // I-78 L05: «Nuevo › Mezzanine» (RackCadWindowViewModel.Mezzanine.cs)
             WireSteelBeam(); // I-88: «Nuevo › Viga» (RackCadWindowViewModel.SteelBeam.cs)
             WireSteelColumn(); // I-88: «Nuevo › Columna» (RackCadWindowViewModel.SteelColumn.cs)
+            WireSteelFrame(); // I-88: «Nuevo › Marco rígido» (RackCadWindowViewModel.SteelFrame.cs)
             RebuildSections();
             Present();
         }
@@ -398,6 +402,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_inFlight.IsMezzanine) return MezzanineWaitingText; // I-78 L05: the page «Mezzanine»
                 if (_inFlight.IsSteelBeam) return SteelBeam.WaitingText; // I-88: the page «Viga»
                 if (_inFlight.IsSteelColumn) return SteelColumn.WaitingText; // I-88: the page «Columna»
+                if (_inFlight.IsSteelFrame) return SteelFrame.WaitingText; // I-88: the page «Marco rígido»
                 if (IsUpdateAllRequest(_inFlight)) return UpdateAllWaitingText; // T6 at
                 if (_inFlight.Started) return _inFlight.IsVariables ? VariablesWriteTakenText : _inFlight.IsTemplates ? TemplatesWriteTakenText : _inFlight.IsBom ? BomTakenText : _inFlight.IsWarehouse ? WarehouseTakenText : WriteTakenText; // T4 va, bom; T5 al
                 var what = _inFlight.IsVariables ? (_inFlight.IsWrite ? "Esperando a que AutoCAD escriba las variables." : "Esperando a que AutoCAD lea las variables.")
@@ -733,6 +738,12 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            if (request.Started && request.IsSteelFrame) // I-88: the same, of the page «Marco rígido»
+            {
+                Say(SteelFrame.WaitingText, failed: true);
+                return;
+            }
+
             if (request.Started)
             {
                 Say(request.IsBom ? BomTakenText : request.IsWarehouse ? WarehouseTakenText : WriteTakenText, failed: true); // T4 bom; T5 al
@@ -762,6 +773,7 @@ namespace RackCad.UI.VentanaRackCad
             else if (request.IsMezzanine) MezzanineStopped(drawingClosed: false); // I-78 L05: the page «Mezzanine» says it
             else if (request.IsSteelBeam) SteelBeamStopped(drawingClosed: false); // I-88: the page «Viga» says it
             else if (request.IsSteelColumn) SteelColumnStopped(drawingClosed: false); // I-88: the page «Columna» says it
+            else if (request.IsSteelFrame) SteelFrameStopped(drawingClosed: false); // I-88: the page «Marco rígido» says it
             else if (request.IsWrite && !request.IsSelective && _dynamicDrafts.TryGetValue((request.Session, request.RackId), out var entry))
             {
                 entry.Editor.EndWriting();
@@ -1041,6 +1053,7 @@ namespace RackCad.UI.VentanaRackCad
                 .Concat(UnwrittenMezzanineNames(session)) // I-78 L05
                 .Concat(UnwrittenSteelBeamNames(session)) // I-88
                 .Concat(UnwrittenSteelColumnNames(session)) // I-88
+                .Concat(UnwrittenSteelFrameNames(session)) // I-88
                 .Concat(_selectiveDrafts
                     .Where(p => p.Key.Session == session && (p.Value.Editor.IsDirty || p.Value.Editor.IsWriting))
                     .Select(p => SelectiveNameOf(p.Value)))
@@ -1088,6 +1101,7 @@ namespace RackCad.UI.VentanaRackCad
                 else if (orphan.IsMezzanine) MezzanineStopped(drawingClosed: true); // I-78 L05
                 else if (orphan.IsSteelBeam) SteelBeamStopped(drawingClosed: true); // I-88
                 else if (orphan.IsSteelColumn) SteelColumnStopped(drawingClosed: true); // I-88
+                else if (orphan.IsSteelFrame) SteelFrameStopped(drawingClosed: true); // I-88
                 else if (!orphan.IsWrite) Say("Se cerró el dibujo del rack que se estaba leyendo: no se abrió nada.", failed: true);
             }
 
@@ -1097,6 +1111,7 @@ namespace RackCad.UI.VentanaRackCad
             PruneMezzanineOpened(session => IsAlive(port, session)); // I-78 L05: the mezzanine opened in the page
             PruneSteelBeamOpened(session => IsAlive(port, session)); // I-88: the beam opened in the page
             PruneSteelColumnOpened(session => IsAlive(port, session)); // I-88: and the column
+            PruneSteelFrameOpened(session => IsAlive(port, session)); // I-88: and the frame
             PruneCantileverDrafts(port); // T5 ct
             PrunePushBackDrafts(port); // T5 pb
             PruneVariables(port); // T4 va
@@ -1201,7 +1216,7 @@ namespace RackCad.UI.VentanaRackCad
             else if (CantileverDraftState(session, rackId, out writing, out dirty)) { } // T5 ct: a Cantilever line
             else if (!CabeceraDraftState(session, rackId, out writing, out dirty) && !CamaDraftState(session, rackId, out writing, out dirty) && !PushBackDraftState(session, rackId, out writing, out dirty)
                      && !MezzanineDraftState(session, rackId, out writing, out dirty) && !SteelBeamDraftState(session, rackId, out writing, out dirty)
-                     && !SteelColumnDraftState(session, rackId, out writing, out dirty)) // T4 cb; T5 cm, pb; I-78 L05; I-88
+                     && !SteelColumnDraftState(session, rackId, out writing, out dirty) && !SteelFrameDraftState(session, rackId, out writing, out dirty)) // T4 cb; T5 cm, pb; I-78 L05; I-88
             {
                 return null;
             }
@@ -1266,6 +1281,7 @@ namespace RackCad.UI.VentanaRackCad
             RaiseMezzanineOffer(); // I-78 L05
             RaiseSteelBeamOffer(); // I-88
             RaiseSteelColumnOffer(); // I-88
+            RaiseSteelFrameOffer(); // I-88
             OnPropertyChanged(nameof(HasRackEditor));
             OnPropertyChanged(nameof(ShowPanel));
             OnPropertyChanged(nameof(PanelToggleText));
@@ -1361,6 +1377,7 @@ namespace RackCad.UI.VentanaRackCad
             MezzaninePageShown(page); // I-78 L05: «Nuevo › Mezzanine»
             SteelBeamPageShown(page); // I-88: «Nuevo › Viga»
             SteelColumnPageShown(page); // I-88: «Nuevo › Columna»
+            SteelFramePageShown(page); // I-88: «Nuevo › Marco rígido»
             if (page == RackCadWindowPage.Bom) Contained(BomPageShown); // T4 bom: the first time for a drawing, it reads it
             WarehousePageShown(page); // T5 al: «Almacén», the first time for a drawing, reads the planta of its seed
         }
@@ -1458,6 +1475,7 @@ namespace RackCad.UI.VentanaRackCad
             Contained(PresentTemplates); // I-76
             Contained(PresentSteelBeam); // I-88
             Contained(PresentSteelColumn); // I-88
+            Contained(PresentSteelFrame); // I-88
             Contained(FollowSelectionOfTheActiveRack);
             Contained(PresentBom); // T4 bom
             Contained(PresentWarehouse); // T5 al
@@ -1546,6 +1564,7 @@ namespace RackCad.UI.VentanaRackCad
                 case RackCadClassicAction.Mezzanine: return "Se pidió a AutoCAD abrir la página «Mezzanine»."; // I-78 L05
                 case RackCadClassicAction.SteelBeam: return "Se pidió a AutoCAD abrir la página «Viga»."; // I-88
                 case RackCadClassicAction.SteelColumn: return "Se pidió a AutoCAD abrir la página «Columna»."; // I-88
+                case RackCadClassicAction.SteelFrame: return "Se pidió a AutoCAD abrir la página «Marco rígido»."; // I-88
                 default: return "Se pidió a AutoCAD abrir el editor. Al insertar el rack, pulsa «Volver a leer la lista» para verlo en ella.";
             }
         }

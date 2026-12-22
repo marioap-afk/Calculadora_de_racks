@@ -52,6 +52,7 @@ namespace RackCad.UI.VentanaRackCad
             if (HasUnwrittenMezzanine(session, rackId)) return Mezzanine.DraftBom(); // I-78 L05: it has no items
             if (HasUnwrittenSteelBeam(session, rackId)) return SteelBeam.DraftBom(); // I-88: neither has it
             if (HasUnwrittenSteelColumn(session, rackId)) return SteelColumn.DraftBom(); // I-88
+            if (HasUnwrittenSteelFrame(session, rackId)) return SteelFrame.DraftBom(); // I-88
             if (_dynamicDrafts.TryGetValue((session, rackId), out var dynamic) && !dynamic.Editor.IsNewRack && dynamic.Editor.IsDirty) return dynamic.Editor.DraftBom();
             return _cantileverDrafts.TryGetValue((session, rackId), out var cantilever) && !cantilever.Editor.IsNewRack && cantilever.Editor.IsDirty
                 ? cantilever.Editor.DraftBom() : null;

@@ -43,6 +43,44 @@ namespace RackCad.Application.Systems.SteelFrames
             Content = frame.Content with { Left = isBoth || !isRight ? change(frame.Content.Left) : frame.Content.Left, Right = isBoth || isRight ? change(frame.Content.Right) : frame.Content.Right },
         };
 
+        /// <summary>
+        /// Another column in a side: a template of the drawing, or only a section of the catalog. With another section, a base only for this frame that was never changed from the one of
+        /// its column goes with it; one that was written stays.
+        /// </summary>
+        public static SteelFrameSide WithColumn(SteelFrameSide side, SteelColumnContent column, SteelColumnTemplate template, StructuralSectionCatalog catalog) => side with
+        {
+            Column = column, ColumnTemplateId = template?.Id, ColumnTemplateName = template?.Name, Base = side.Base == null || side.Column.SectionId != column.SectionId && Equals(side.Base, BaseFor(side, catalog)) ? null : side.Base,
+        };
+
+        /// <summary>Another beam: a template of the drawing, or only a section of the catalog.</summary>
+        public static SteelFrameContent WithBeam(SteelFrameContent content, SteelBeamContent beam, SteelBeamTemplate template) => content with { Beam = beam, BeamTemplateId = template?.Id, BeamTemplateName = template?.Name };
+
+        /// <summary>Another angle for the seat, or the same one standing the other way: its holes stay on the leg under the beam, 1 1/2" from its edge at least.</summary>
+        public static SteelFrameSeat WithAngle(SteelFrameSeat seat, string sectionId, bool longLegUp, StructuralSectionCatalog catalog)
+        {
+            var changed = seat with { SectionId = sectionId, LongLegUp = longLegUp };
+            return SteelFrameParts.LegsOf(sectionId, catalog) is not { } legs ? changed : changed with { FromColumn = Math.Max(0.5, Math.Min(seat.FromColumn, (longLegUp ? legs.Short : legs.Long) - 1.5)) };
+        }
+
+        /// <summary>The legs of that angle are not the same: which one goes where is a question.</summary>
+        public static bool HasTwoLegs(string sectionId, StructuralSectionCatalog catalog) => SteelFrameParts.LegsOf(sectionId, catalog) is { } legs && Math.Abs(legs.Long - legs.Short) > 1e-6;
+
+        /// <summary>The anchors of that base are between the flanges of the column, by its web.</summary>
+        public static bool AreAnchorsInside(SteelColumnBasePlate plate, SteelColumnSection column) => plate.Width / 2 - plate.EdgeX < column.Width / 2;
+
+        /// <summary>The anchors at the other place: by the web, where no gusset of the flanges fits, or out of the flanges.</summary>
+        public static SteelFrameBase WithAnchors(SteelFrameBase own, SteelColumnSection column, bool isInside)
+        {
+            const double StartEdge = 2.5;
+            if (!isInside) return own with { Plate = own.Plate with { EdgeX = StartEdge, EdgeZ = StartEdge } };
+            static double Eighth(double value) => Math.Round(value * 8) / 8;
+            var washer = (SteelColumnAnchorSize.Of(own.Plate.AnchorDiameter)?.Washer ?? 2 * own.Plate.AnchorDiameter) / 2;
+            return new SteelFrameBase(own.Plate with
+            {
+                EdgeX = Eighth(own.Plate.Width / 2 - Math.Max(washer + 0.25, (column.Width / 2 - column.FlangeThickness) / 2)), EdgeZ = Eighth(own.Plate.Depth / 2 - column.WebThickness / 2 - washer - 1),
+            });
+        }
+
         /// <summary>The base only for this frame starts as the one its column has, or as the one offered for its section; of its gussets, with the ones of the flanges.</summary>
         public static SteelFrameBase BaseFor(SteelFrameSide side, StructuralSectionCatalog catalog)
         {

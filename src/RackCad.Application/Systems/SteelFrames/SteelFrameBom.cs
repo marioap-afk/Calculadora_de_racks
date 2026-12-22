@@ -30,6 +30,14 @@ namespace RackCad.Application.Systems.SteelFrames
             return new BillOfMaterials(columns.Append(BeamOf(parts)).ToArray());
         }
 
+        /// <summary>«Columnas W12X65, viga W18X35, placa de extremo con cartabón»: a frame in one line, without its measures.</summary>
+        public static string DescriptionOf(SteelFrameParts parts)
+        {
+            static string Lower(string text) => char.ToLowerInvariant(text[0]) + text.Substring(1);
+            string Two(Func<SteelFramePlacedSide, string> of) => of(parts.Left) == of(parts.Right) ? of(parts.Left) : of(parts.Left) + " y " + of(parts.Right);
+            return "Columnas " + Two(side => side.Section.Designation) + ", viga " + parts.Beam.Section.Designation + ", " + Two(side => Lower(SteelFrameJoints.LabelOf(side.Joint.Kind)));
+        }
+
         private static string Inches(double value) => SteelColumnBom.Inches(value);
 
         private static BomComponent ColumnOf(SteelFrameParts parts, SteelFramePlacedSide side)

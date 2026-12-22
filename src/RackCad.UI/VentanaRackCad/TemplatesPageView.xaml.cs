@@ -151,6 +151,9 @@ namespace RackCad.UI.VentanaRackCad
         private void OnOpenColumnClick(object sender, RoutedEventArgs e) // I-88
             => Contained(() => _viewModel.OpenColumn(((sender as FrameworkElement)?.DataContext as TemplateRowItem)?.Id));
 
+        private void OnOpenFrameClick(object sender, RoutedEventArgs e) // I-88
+            => Contained(() => _viewModel.OpenFrame(((sender as FrameworkElement)?.DataContext as TemplateRowItem)?.Id));
+
         private void OnAddLevelClick(object sender, RoutedEventArgs e) => Contained(_viewModel.Systems.AddLevel);
 
         private void OnRemoveLevelClick(object sender, RoutedEventArgs e)

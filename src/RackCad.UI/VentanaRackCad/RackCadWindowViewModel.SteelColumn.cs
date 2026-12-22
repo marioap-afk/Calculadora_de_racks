@@ -183,10 +183,13 @@ namespace RackCad.UI.VentanaRackCad
 
         private static IReadOnlyList<SteelBeamTemplate> BeamsOf(DrawingTemplatesSnapshot snapshot) => snapshot.Beams.Select(entry => entry.Template).ToArray();
 
-        // The page «Viga» wrote a template: the page «Columna» offers it, and says which of its beams are not as it any more.
+        // The page «Viga» wrote a template: the page «Columna» offers it, and says which of its beams are not as it any more; and the page «Marco rígido», for its beam.
         private void BeamTemplatesWritten(SessionId session, IReadOnlyList<SteelBeamTemplateEntry> templates)
         {
-            if (templates != null) SteelColumn?.BeamsRead(templates.Select(entry => entry.Template).ToArray(), session);
+            if (templates == null) return;
+            var beams = templates.Select(entry => entry.Template).ToArray();
+            SteelColumn?.BeamsRead(beams, session);
+            SteelFrame?.PiecesRead(null, beams, session);
         }
 
         // ------------------------------------------------------------------ the door
@@ -292,6 +295,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (answer == null || !(TakeSteelColumnRequest(answer.RequestId, isWrite: true) is DoorRequest request)) return;
                 SteelColumn.WriteAnswered(answer, request.Session);
                 RaiseWaiting();
+                if (answer.Written && answer.Templates != null) SteelFrame?.PiecesRead(answer.Templates.Select(entry => entry.Template).ToArray(), null, request.Session); // the page «Marco rígido» offers them too
                 // The page says it; from another page the message of the window says it too.
                 if (!IsSteelColumnPage) Say(answer.Message ?? string.Empty, failed: answer.Failed);
                 // What «Plantillas de dibujo» shows is not that now: it is read again when it is shown.

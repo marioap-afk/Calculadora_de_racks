@@ -34,6 +34,7 @@ namespace RackCad.UI.VentanaRackCad
                 _unread = null;
                 Problem = string.Empty;
                 if (value.Length > 0 && value != SteelBeamNumbers.Plain(_get())) Read(value);
+                else if (value.Length == 0) WhenEmptied?.Invoke();
                 Refresh();
                 WasRead?.Invoke();
             }
@@ -42,6 +43,9 @@ namespace RackCad.UI.VentanaRackCad
         public string Problem { get; private set; } = string.Empty;
 
         internal string Unread => _unread;
+
+        /// <summary>What an emptied box does before it brings back what there is: a measure the page proposes is proposed again.</summary>
+        internal Action WhenEmptied { get; init; }
 
         /// <summary>Told when the box was read, or could not be.</summary>
         internal Action WasRead { get; set; }

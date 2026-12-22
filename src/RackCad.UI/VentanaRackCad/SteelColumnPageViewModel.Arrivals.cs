@@ -30,7 +30,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // The options of the catalog, and the one the column has when it is not among them.
-        private static IEnumerable<(string, string)> Offered(IReadOnlyList<(string Id, string Name)> choices, string id) => id == null || choices.Any(choice => choice.Id == id) ? choices : choices.Append((id, id));
+        internal static IEnumerable<(string, string)> Offered(IReadOnlyList<(string Id, string Name)> choices, string id) => id == null || choices.Any(choice => choice.Id == id) ? choices : choices.Append((id, id));
 
         private void TakeBeams(IReadOnlyList<SteelBeamTemplate> beams)
         {
