@@ -317,6 +317,7 @@ namespace RackCad.Tests
             string Error(Func<SteelBeamContent, SteelBeamContent> change, double length = 292) => Assert.Single(SteelBeamRules.ErrorsOf(Beam.With(change) with { Length = length }, SteelBeamTestKit.Catalog));
             Assert.Equal("Troqueles 1: hay troqueles en el mismo lugar: escribe cada cuánto van.", Error(content => content with { HoleGroups = new[] { Web with { Columns = 3, ColumnSpacing = 0 } } }));
             Assert.Equal("Extremo izquierdo: hay barrenos en el mismo lugar: escribe cada cuánto van.", Error(content => content with { Left = content.Left with { Plate = content.Left.Plate with { Holes = content.Left.Plate.Holes with { Pitch = 0 } } } }));
+            Assert.Equal("Extremo derecho: hay barrenos en el mismo lugar: escribe cada cuánto van.", Error(content => content with { Right = new SteelBeamEnd(SteelBeamEndKind.WebAngles, null, SteelBeamEditing.AnglesFor(Beam.Parts().Section) with { Pitch = 0 }) }));
             Assert.Equal("Las placas de los extremos no dejan largo para el perfil.",
                 Error(content => content with { Left = content.Left with { Plate = content.Left.Plate with { Thickness = 5.8 } }, Right = SteelBeamEnd.Nothing }, 6.5));
             var cope = new SteelBeamCope(150, 10.2);

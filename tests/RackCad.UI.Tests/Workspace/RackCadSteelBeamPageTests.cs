@@ -862,7 +862,7 @@ namespace RackCad.UI.Tests
             ReadAgain(written);
             ReadAgain(written with { Length = 99 }); // the drawing has another one
             page.Undo();
-            Assert.Equal((77.0, false), (page.Beam.Length, page.IsEditing));
+            Assert.Equal((77.0, false, string.Empty), (page.Beam.Length, page.IsEditing, page.NameText)); // the name was for the other one
         }
 
         [Fact]
@@ -1084,6 +1084,28 @@ namespace RackCad.UI.Tests
                 rig.Window.Library.Save();
                 Assert.Single(rig.Window.Library.Rows);
                 Assert.Contains("ya tiene otra viga", rig.Window.ActionMessage);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        // The beam that waits to be saved was read again from the drawing: it is the same one, as it is there now.
+        [Fact]
+        public void ABeamReadAgainIsStillTheOneThatIsSaved()
+        {
+            var folder = Directory.CreateTempSubdirectory("rackcad-viga-").FullName;
+            try
+            {
+                var rig = new Rig(library: folder);
+                rig.OpenFirst();
+                rig.Page.SaveToLibrary();
+                rig.Page.DrawingChanged(Session);
+                rig.Page.Reread();
+                rig.Door.Read(new SteelBeamRead(rig.Door.Reads.Last().RequestId, "VIG-1", true, "V-1", Start with { Name = "V-1", Length = 99 }, null, Array.Empty<SteelBeamTemplateEntry>()));
+                rig.Window.Library.Save();
+                Assert.Equal(99, new RackProjectStore().Load(Path.Combine(folder, rig.Window.Library.Rows.Single().FileName)).SteelBeam.Length);
             }
             finally
             {
