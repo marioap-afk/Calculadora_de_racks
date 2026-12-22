@@ -322,7 +322,7 @@
                             <TextBlock Text="{Binding QuestionText}" Style="{StaticResource UtPlain}" Margin="0,0,0,3" />
                             <WrapPanel>
                                 <TextBox x:Name="SteelBeamTemplateName" Width="190" Style="{StaticResource FieldBox}" Padding="5,3" Margin="0,1,6,1" Text="{Binding QuestionName, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="Nombre de la plantilla" Visibility="{Binding IsAskingName, Converter={StaticResource UtFlagToVisibility}}" />
+                                         AutomationProperties.Name="Nombre de la plantilla de viga" Visibility="{Binding IsAskingName, Converter={StaticResource UtFlagToVisibility}}" />
                                 <Button x:Name="SteelBeamTemplateConfirm" Content="{Binding ConfirmText}" Style="{StaticResource PrimaryButtonStyle}" Padding="10,3" Margin="0,1,6,1" IsEnabled="{Binding CanConfirmTemplate}"
                                         Click="OnTemplateConfirmClick" />
                                 <Button x:Name="SteelBeamTemplateCancel" Content="Cancelar" Style="{StaticResource SbHead}" Padding="10,3" AutomationProperties.Name="Cancelar la pregunta de la plantilla" Click="OnTemplateCancelClick" />

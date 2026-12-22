@@ -30,7 +30,7 @@ namespace RackCad.UI.Tests
     {
         private static readonly SessionId Session = new(7);
 
-        private sealed class BeamDoor : IRackCadSteelBeamDoorPort, IRackCadShortcutPort
+        private sealed class BeamDoor : IRackCadSteelBeamDoorPort, IRackCadTemplatesDoorPort, IRackCadShortcutPort
         {
             public List<RackDoorRequest> Reads { get; } = new();
 
@@ -73,6 +73,19 @@ namespace RackCad.UI.Tests
                 Writes.Add(request);
                 return Answer;
             }
+
+            // «Plantillas de dibujo», of a drawing with nothing.
+            public event Action<TemplatesDoorRead>? TemplatesRead;
+
+            public event Action<TemplatesDoorWritten>? TemplatesWritten { add { } remove { } }
+
+            public RackCadClassicResult RequestTemplates(TemplatesDoorRequest request)
+            {
+                TemplatesRead?.Invoke(new TemplatesDoorRead(request.RequestId, DrawingTemplatesRules.Read(DrawingTemplatesRegister.Empty, Array.Empty<TemplateRackSource>(), ProjectVariablesReadResult.Absent(), UiSupport.LoadCatalogSafe())));
+                return RackCadClassicResult.Started();
+            }
+
+            public RackCadClassicResult RequestTemplatesWrite(TemplatesDoorWrite write) => RackCadClassicResult.Started();
 
             public void Abandon(long requestId) => Abandoned.Add(requestId);
 
@@ -807,6 +820,27 @@ namespace RackCad.UI.Tests
             var after = rig.Door.Reads.Count;
             rig.Window.Refresh();
             Assert.Equal(after, rig.Door.Reads.Count);
+
+            // Nor when it could not read them: that drawing is asked once.
+            var other = new Rig();
+            other.Door.DuringTheRead = request => other.Door.Read(RackCad.Application.VentanaRackCad.SteelBeamRead.Refused(request.RequestId, null, null, "No se pudo leer el dibujo."));
+            other.Open();
+            after = other.Door.Reads.Count;
+            other.Window.Refresh();
+            Assert.Equal(after, other.Door.Reads.Count);
+        }
+
+        // «Plantillas de dibujo» has the beams of the drawing too: what the page writes is a change for it.
+        [Fact]
+        public void WhatThePageWritesIsSaidInThePageOfTheTemplates()
+        {
+            var rig = new Rig();
+            rig.Window.ShowPage(RackCadWindowPage.Plantillas);
+            var templates = rig.Window.TemplatesPage;
+            Assert.Equal((true, false), (templates!.IsLoaded, templates.ShowReadButton));
+            rig.Open().Insert();
+            rig.Door.Written(new SteelBeamWritten(rig.Door.Writes[0].RequestId, true, false, "Se insertó.", "VIG-9", rig.Door.Writes[0].Beam, Array.Empty<SteelBeamTemplateEntry>()));
+            Assert.True(templates.ShowReadButton);
         }
 
         // Another command, or a «U», changed the drawing: the page says it and reads it again when it is asked, or when it is shown.
