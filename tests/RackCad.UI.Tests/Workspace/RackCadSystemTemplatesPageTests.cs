@@ -182,16 +182,16 @@ namespace RackCad.UI.Tests
 
             rig.Door.Racks.Add(new TemplateRackSource("MAR-1", "Marco 1", SteelFrameDesign.JsonOf(frame), RackEmbedDocument.KindSteelFrame));
             var other = frame.Content with { Beam = new SteelBeamContent { SectionId = "AISC-W-W18X50" } };
-            var register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithFrames(new[] { new SteelFrameTemplate("T1", "M-1", frame.Content), new SteelFrameTemplate("T2", "Bajo", other) }));
+            var register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithFrames(new[] { new SteelFrameTemplate("T1", "M-1", frame.Content), new SteelFrameTemplate("T2", "Tope", other) }));
             register = DrawingTemplatesRegister.Parse(register.WithColumns(new[] { new SteelColumnTemplate("K1", "C-1", new SteelColumnContent { SectionId = "AISC-W-W12X65" }) }));
             rig.Door.Register = DrawingTemplatesRegister.Parse(register.WithBeams(new[] { new SteelBeamTemplate("B1", "V-1", new SteelBeamContent { SectionId = "AISC-W-W21X44" }) }));
             rig.Window.ShowPage(RackCadWindowPage.Nuevo);
             page = rig.Show();
-            Assert.Equal(new[] { ("M-1", "La usa 1 marco"), ("Bajo", "No la usa ningún marco") }, page.FrameRows.Select(row => (row.Name, row.Uses)).ToArray());
+            Assert.Equal(new[] { ("M-1", "La usa 1 marco"), ("Tope", "No la usa ningún marco") }, page.FrameRows.Select(row => (row.Name, row.Uses)).ToArray());
             Assert.Contains("W18X50", page.FrameRows[1].What);
             Assert.Equal(("C-1", "V-1"), (Assert.Single(page.ColumnRows).Name, Assert.Single(page.BeamRows).Name)); // each list its own
-            page.Search = "bajo";
-            Assert.Equal("Bajo", Assert.Single(page.FrameRows).Name);
+            page.Search = "tope";
+            Assert.Equal("Tope", Assert.Single(page.FrameRows).Name);
             page.Search = "nada";
             Assert.Equal("Ninguna coincide con la búsqueda.", page.FrameEmptyText);
 

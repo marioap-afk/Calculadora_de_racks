@@ -148,7 +148,7 @@
                 </TextBlock>
             </DataTemplate>
             <DataTemplate DataType="{x:Type local:MezzanineNote}">
-                <TextBlock Text="{Binding Text.Text}" Style="{StaticResource UtOptional}" MaxWidth="820" HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding Text.Text}" Style="{StaticResource UtOptional}" MaxWidth="820" Margin="0,2,12,2" HorizontalAlignment="Left" />
             </DataTemplate>
             <DataTemplate DataType="{x:Type local:MezzanineFields}">
                 <ItemsControl ItemsSource="{Binding Fields}" Focusable="False" Margin="0,2,0,4">
