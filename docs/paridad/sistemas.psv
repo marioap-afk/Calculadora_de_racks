@@ -1,0 +1,12 @@
+Clave|Sistema|Corte auditado
+SEL|Selectivo|main aa6b06bf0
+DIN|Dinámico|main aa6b06bf0
+PB1|Push Back de un sentido|main aa6b06bf0
+PB2|Push Back de dos sentidos|main aa6b06bf0
+CAN|Cantilever|main aa6b06bf0
+CAM|Cama de rodamiento|main aa6b06bf0
+CAB|Cabecera|main aa6b06bf0
+MEZ|Mezzanine modulado|main aa6b06bf0
+PIC|Torre de picking|I-79 L15 a3ef02fbe, sin integrar
+COL|Columna|I-88 da6f3ca6a, alcance futuro sin editor
+VIG|Viga|I-88 da6f3ca6a, sin integrar

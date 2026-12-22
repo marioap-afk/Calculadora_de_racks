@@ -81,6 +81,17 @@ declarada por el (guia de validacion manual §8).
   (`dotnet build src/RackCad.UI/RackCad.UI.csproj -o <temp>`) y correr las pruebas. El procedimiento
   manual completo vive en [docs/guias/validacion-manual-autocad.md](docs/guias/validacion-manual-autocad.md).
 
+**Paridad de capacidades (solo documentacion, local, no es una suite).** Quien toque un sistema nuevo o una funcion que varios
+sistemas deberian tener sigue [WORKFLOW §4, «Paridad de capacidades»](docs/WORKFLOW.md#paridad-de-capacidades-sistema-nuevo-o-función-transversal)
+y deja verde, sin dependencias externas:
+
+```powershell
+pwsh -NoProfile -File docs/paridad/verificar-paridad.ps1             # comprueba datos y matriz; -Escribir regenera FEATURE-PARITY.md
+pwsh -NoProfile -File docs/paridad/probar-verificar-paridad.ps1      # prueba positiva y negativa del propio verificador
+```
+
+No forma parte de Full ni del CI, y no sustituye a ninguna prueba de producto.
+
 ## Convenciones arquitectonicas (obligatorias)
 
 1. **Direccion de dependencias**: Domain <- Application <- UI <- Plugin. Nada de AutoCAD fuera del Plugin;
@@ -386,3 +397,4 @@ esta seccion define que evidencia de prueba cuenta.
 | Modelo de datos / FKs de catalogos | `docs/guias/modelo-de-datos.md` |
 | Despliegue / Autoloader | `docs/guias/despliegue.md` |
 | Decisiones historicas | `docs/adr/` para decisiones vigentes; `docs/archivo/` solo para historia |
+| Paridad de capacidades por sistema | `docs/paridad/*.psv` + `docs/NEW-SYSTEM-CHECKLIST.md`; `docs/FEATURE-PARITY.md` se regenera desde ellos ([WORKFLOW §4](docs/WORKFLOW.md#paridad-de-capacidades-sistema-nuevo-o-función-transversal)) |

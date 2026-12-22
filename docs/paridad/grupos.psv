@@ -1,0 +1,9 @@
+Prefijo|Tipo|Datos|Titulo
+C|funcional|A|Cotas
+V|funcional|A|Inserción de vistas
+U|funcional|B|Interfaz
+P|funcional|B|Variables y plantillas
+M|funcional|C|Materiales y BOM
+T|funcional|C|Comandos e integración
+Q|cierre||Cierre de la revisión
+X|control||Controles de arquitectura
