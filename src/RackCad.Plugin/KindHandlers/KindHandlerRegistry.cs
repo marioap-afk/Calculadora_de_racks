@@ -46,10 +46,10 @@ namespace RackCad.Plugin.KindHandlers
             => _dispatch.TryResolveAll(kinds, out handlers, out firstUnresolved);
 
         /// <summary>
-        /// The single, explicit composition root: the eight embedded kinds in canonical order — selective, dynamic and,
+        /// The single, explicit composition root: the nine embedded kinds in canonical order — selective, dynamic and,
         /// immediately after it, Push Back (which composes the dynamic structure), then Cantilever (I-37D), then
         /// cabecera and cama (the original four kept the order the former RACKEDITAR / RACKBOMTOTAL switches used), and
-        /// last the mezzanine (I-78 L05, ADR-0077) and the loose beam (I-88, ADR-0085).
+        /// last the mezzanine (I-78 L05, ADR-0077), the loose beam (I-88, ADR-0085) and the loose column (ADR-0086).
         /// <c>Larguero</c> has no embed discriminator and no draw block, so it is deliberately ABSENT — an unknown
         /// kind resolves to no handler.
         /// </summary>
@@ -63,6 +63,7 @@ namespace RackCad.Plugin.KindHandlers
             new CamaKindHandler(),
             new MezzanineKindHandler(),
             new SteelBeamKindHandler(),
+            new SteelColumnKindHandler(),
         });
     }
 }

@@ -108,6 +108,12 @@ namespace RackCad.Plugin.Views
                             continue;
                         }
 
+                        if (string.Equals(ownViews, RackEmbedDocument.KindSteelColumn, StringComparison.OrdinalIgnoreCase))
+                        {
+                            setAside.Add("RackCad: una columna no se proyecta. Para dibujar otra de sus vistas usa RACKEDITAR y «Insertar vista…» en su pagina.");
+                            continue;
+                        }
+
                         if (string.Equals(ownViews, RackEmbedDocument.KindMezzanine, StringComparison.OrdinalIgnoreCase))
                         {
                             setAside.Add("RackCad: un mezzanine no se proyecta. Para dibujar otra de sus vistas usa RACKEDITAR y «Insertar vista…» en su pagina.");
