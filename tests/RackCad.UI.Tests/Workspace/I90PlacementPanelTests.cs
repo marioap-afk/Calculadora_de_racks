@@ -184,7 +184,7 @@ namespace RackCad.UI.Tests
             new object[] { RackSystemKind.SelectiveRack },
             new object[] { RackSystemKind.PalletFlow },
             new object[] { RackSystemKind.PushBack },
-            new object[] { RackSystemKind.Cantilever },
+            // Cantilever: RackCadCantileverWindowTests.I90.cs (a new line needs its essentials first, CT-05)
             new object[] { RackSystemKind.Selective }, // a cabecera of its own
         };
 

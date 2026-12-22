@@ -255,7 +255,7 @@ public class CabeceraDoorTests
             "CabeceraDoorRules.PlanApply(",
             "var name = string.IsNullOrWhiteSpace(cabecera.Name) ? embed.Name : cabecera.Name;",
             "var id = string.IsNullOrWhiteSpace(embed.Id) ? pending.RackId : embed.Id;",
-            "RackCabeceraCommands.ApplyCabeceraInsert(document, blockId, embed, plan.Project, cabecera, id, name, pending.Write.InsertViews);",
+            "RackCabeceraCommands.ApplyCabeceraInsert(document, blockId, embed, plan.Project, cabecera, id, name, pending.Write.InsertViews, RackCad.Plugin.Views.RackViewRowPlacer.For(pending.Write.Placement));",
             "RackCommandSupport.FindRackBlocks(document, pending.RackId).Count - (blocks.Count - erased)",
             "RackDoorRules.AnswerForInsert(pending.RequestId, pending.RackId, redrawn, erased, inserted)");
         Assert.DoesNotMatch(new Regex(@"new\s+RackDesignWritten\s*\([^;]*,\s*true\s*,"), insert);
@@ -308,7 +308,7 @@ public class CabeceraDoorTests
         // The door of the window calls the same half, with the identity of the envelope (the request only as a fallback, as RACKEDITAR).
         var door = Flat(Method(WorkspaceHostSource.Code(Commands), "public void InsertCabeceraViews()"));
         InOrder(door, "var id = string.IsNullOrWhiteSpace(embed.Id) ? pending.RackId : embed.Id;",
-            "RackCabeceraCommands.ApplyCabeceraInsert(document, blockId, embed, plan.Project, cabecera, id, name, pending.Write.InsertViews);");
+            "RackCabeceraCommands.ApplyCabeceraInsert(document, blockId, embed, plan.Project, cabecera, id, name, pending.Write.InsertViews, RackCad.Plugin.Views.RackViewRowPlacer.For(pending.Write.Placement));");
 
         // Nobody else calls it, and there is one drawing half of «Insertar» of a cabecera.
         var callers = WorkspaceHostSource.Files("src")
@@ -370,7 +370,7 @@ public class CabeceraDoorTests
             "RackCommandSupport.PreflightInnerSources(",
             "StructuralCabeceraDraw.TryResolve(config, editor, out var structural)", // I-72: before the queue and before any redraw
             "RackUnitsGuard.WarnIfNotInches(document);",
-            "RackViewBatchProducts.Header( document, config, id, name, embed, project, authorized.AuthoredInput);",
+            "RackViewBatchProducts.Header( document, config, id, name, embed, project, authorized.AuthoredInput, row);",
             "RackCad.Application.Views.Preparation.RackProductSourceKind.ExistingRack, RackSystemKind.Selective, id, insertViews);",
             ".PrepareAll(batchRequest, out var batchDiagnostic)",
             "new LateralHeaderDrawService().RedrawInPlace(",

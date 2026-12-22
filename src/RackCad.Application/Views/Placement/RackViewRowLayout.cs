@@ -85,6 +85,9 @@ namespace RackCad.Application.Views.Placement
         /// <summary>Why the row stopped after a view it could not measure.</summary>
         public const string AfterUnmeasuredReason = "no se pudo medir una vista anterior de la fila";
 
+        /// <summary>Why the row stopped when the views of the drawing could not be read (null obstacles).</summary>
+        public const string DrawingUnreadReason = "no se pudieron leer las vistas del dibujo";
+
         private readonly List<RackViewBox> _obstacles = new List<RackViewBox>();
         private RackViewBox _last;
         private string _stopped;
@@ -107,7 +110,7 @@ namespace RackCad.Application.Views.Placement
         /// <summary>
         /// The first view was placed at (x, y, z) by the user. <paramref name="local"/> is its box measured in its block (relative to the
         /// insertion point), null when it could not be measured; <paramref name="obstacles"/> are the boxes of the views of the drawing, in
-        /// the world (an invalid one is left out: it bounds nothing).
+        /// the world (an invalid one is left out: it bounds nothing); null when they could not be read, and then the row stops.
         /// </summary>
         public void Start(double x, double y, double z, RackViewBox? local, IEnumerable<RackViewBox> obstacles)
         {
@@ -115,7 +118,13 @@ namespace RackCad.Application.Views.Placement
             HasStart = true;
             GroundY = y;
             Z = z;
-            _obstacles.AddRange((obstacles ?? Enumerable.Empty<RackViewBox>()).Where(o => o.IsValid));
+            if (obstacles == null)
+            {
+                _stopped = DrawingUnreadReason; // without the views of the drawing the row could cover one: it is never guessed
+                return;
+            }
+
+            _obstacles.AddRange(obstacles.Where(o => o.IsValid));
             if (local is RackViewBox box && box.IsValid)
             {
                 _last = box.Offset(x, y);

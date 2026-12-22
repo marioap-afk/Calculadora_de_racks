@@ -285,7 +285,7 @@ namespace RackCad.Tests
                 typedCase,
                 "Systems.Shared.RackNewRackName.Resolve(",
                 "pushBack.System.Name = pushBackName;",
-                "= RackViewBatchProducts.PushBack(document, pushBack.System, pushBack.Design, pushBack.RackId, pushBackName, null, pushBack.SourceProject, null);",
+                "= RackViewBatchProducts.PushBack(document, pushBack.System, pushBack.Design, pushBack.RackId, pushBackName, null, pushBack.SourceProject, null, row);",
                 "RackViewBatchExecution.Run(document, pushBackProducts,");
             Has(typedCase, "RackProductSourceKind.NewRack, pushBack.Kind, pushBack.RackId, pushBack.Views", "la cola de vistas de la peticion");
         }
@@ -295,7 +295,7 @@ namespace RackCad.Tests
         {
             Has(
                 Source("Views", "RackViewBatchProducts.cs"),
-                "product => RackViewPlacement.PlacePushBack(document, product, regen: false)",
+                "product => RackViewPlacement.PlacePushBack(document, product, regen: false, row: row)",
                 "PlacePushBack(..., regen: false) de la cola");
         }
 
@@ -306,7 +306,7 @@ namespace RackCad.Tests
 
             Has(
                 placement,
-                "PlacePushBack(Document document, RackPreparedProductView<HeaderRunPlan> product, bool regen) => PlaceHeader(document, product, RackEmbedDocument.KindPushBack, regen: regen);",
+                "PlacePushBack(Document document, RackPreparedProductView<HeaderRunPlan> product, bool regen, RackViewRowPlacer row = null) => PlaceHeader(document, product, RackEmbedDocument.KindPushBack, regen: regen, row: row);",
                 "PlacePushBack(..., regen) hacia PlaceHeader");
         }
 

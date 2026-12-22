@@ -147,6 +147,18 @@ public class I90PlacementTests
     }
 
     [Fact]
+    public void ADrawingWhoseViewsCouldNotBeReadStopsTheRowBeforeTheSecond()
+    {
+        var row = new RackViewRowLayout();
+        row.Start(0, 0, 0, Frontal, null!); // the Plugin answers null when it could not read the drawing
+        Assert.True(row.HasStart);
+        var step = row.Next(Plan);
+        Assert.False(step.CanPlace);
+        Assert.Equal(RackViewRowLayout.DrawingUnreadReason, step.Reason);
+        Assert.Empty(row.Obstacles); // nothing guessed
+    }
+
+    [Fact]
     public void AnInvalidBoxOfTheDrawingIsNotAnObstacle()
     {
         var row = Started(0, 0, 0, Frontal, new RackViewBox(double.NaN, 0, 1, 1));
@@ -159,7 +171,7 @@ public class I90PlacementTests
         var row = new RackViewRowLayout();
         Assert.Throws<InvalidOperationException>(() => row.Next(Plan));
         Assert.Throws<InvalidOperationException>(() => row.Placed(0, 0, Plan));
-        row.Start(0, 0, 0, Frontal, null!);
+        row.Start(0, 0, 0, Frontal, Array.Empty<RackViewBox>());
         Assert.Throws<InvalidOperationException>(() => row.Start(0, 0, 0, Frontal, Array.Empty<RackViewBox>()));
     }
 

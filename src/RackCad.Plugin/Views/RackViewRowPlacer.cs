@@ -147,7 +147,7 @@ namespace RackCad.Plugin.Views
         /// The boxes of the references of model space of every RackCad view of the drawing (blocks that carry a RackCad envelope), in the
         /// world, each one measured from its block and taken through the transform of its reference (its corners, so a rotated or scaled one
         /// is held whole). The one just placed is the start of the row and is left out. One that cannot be measured is left out: its block
-        /// bounds nothing AutoCAD can tell.
+        /// bounds nothing AutoCAD can tell. Null when the drawing could not be read: the row then stops instead of covering a view.
         /// </summary>
         private static IReadOnlyList<RackViewBox> Obstacles(Document document, ObjectId placedId)
         {
@@ -179,6 +179,7 @@ namespace RackCad.Plugin.Views
             catch (System.Exception ex)
             {
                 RackLog.Exception("RackViewRowPlacer.Obstacles", ex);
+                return null;
             }
 
             return boxes;

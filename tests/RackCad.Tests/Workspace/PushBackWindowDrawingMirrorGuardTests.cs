@@ -87,6 +87,7 @@ namespace RackCad.Tests
                 .Replace("window.InsertionRequest.Views", "insertViews")
                 .Replace("RackPushBackCommands.BuildPushBackPayload(", "BuildPushBackPayload(")
                 .Replace("actualizadodesdelaventanaRackCad;", "actualizado;")
+                .Replace("authorized.AuthoredInput,row);", "authorized.AuthoredInput);") // I-90 (V11): the window passes the placement it chose
                 .Replace("if(!RackUpdateAllScope.IsActive)document.Editor.Regen();", "document.Editor.Regen();");
             return Regex.Replace(text, @"return[^;]*;", "return;");
         }
