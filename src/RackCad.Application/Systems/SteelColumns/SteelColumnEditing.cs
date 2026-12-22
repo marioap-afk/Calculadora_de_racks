@@ -228,9 +228,18 @@ namespace RackCad.Application.Systems.SteelColumns
             return SteelColumnSection.Of(changed, catalog) is { } after ? Fitted(changed, content, SteelColumnSection.Of(content, catalog), after) : changed;
         }
 
+        // Whether its anchors are drawn, its grout and the hole offered for it say nothing of the plate: it is still the one offered, and it keeps them (D-68).
+        private static SteelColumnBasePlate Fitted(SteelColumnBasePlate had, SteelColumnSection before, SteelColumnSection after)
+        {
+            if (had == null || (had.GroutHole != null && !had.GroutHole.Equals(GroutHoleFor(before)))) return had;
+            var (offered, own) = (BaseFor(before), BaseFor(after));
+            return had.Equals(offered with { AnchorsDrawn = had.AnchorsDrawn, Grout = had.Grout, GroutHole = had.GroutHole })
+                ? own with { AnchorsDrawn = had.AnchorsDrawn, Grout = had.Grout, GroutHole = had.GroutHole == null ? null : GroutHoleFor(after) } : had;
+        }
+
         private static SteelColumnContent Fitted(SteelColumnContent changed, SteelColumnContent content, SteelColumnSection before, SteelColumnSection after)
         {
-            var plate = before != null && content.Base != null && content.Base.Equals(BaseFor(before)) ? BaseFor(after) : content.Base;
+            var plate = before == null ? content.Base : Fitted(content.Base, before, after);
             var (gussets, holes) = (after.GussetPlaces().Select(place => place.Place).ToHashSet(), after.HolePlaces().Select(place => place.Place).ToArray());
             return changed with
             {

@@ -106,6 +106,21 @@ namespace RackCad.Tests
             Assert.Equal(Item(Bare), Item(column));
         }
 
+        // A thin gusset over the middle of a hole does not hide it: it is seen, whole. One that covers most of it does.
+        [Fact]
+        public void AHoleIsHiddenWhenMostOfItIsCovered()
+        {
+            SteelColumnShape[] Holes(double thickness) => Of(View(Bare.With(content => content with
+            {
+                Base = content.Base with { AnchorsDrawn = false, AnchorsAcross = 3, AnchorsDeep = 3 }, Gussets = new[] { new SteelColumnGusset { Place = SteelColumnPlace.FirstAndSecond, Thickness = thickness, Along = 4.5, Tall = 9 } },
+            }), SteelColumnViewKind.Planta), SteelColumnShapeKind.Hole);
+            var middle = new[] { (-8.5, 0.0), (8.5, 0.0) };
+            Assert.Equal(8, Holes(0.5).Length);
+            Assert.All(Holes(0.5), shape => Assert.Equal((true, false), (shape.IsCircle, shape.IsHidden)));
+            Assert.Equal(middle, Holes(1.5).Where(shape => shape.IsHidden).Select(shape => (Round(shape.Points[0].X), Round(shape.Points[0].Y))).OrderBy(at => at));
+            Assert.All(Holes(1.5), shape => Assert.True(shape.IsCircle));
+        }
+
         // D-67: without grout, the plate is what is lowest.
         [Fact]
         public void WithoutGroutNothingIsUnderThePlate()

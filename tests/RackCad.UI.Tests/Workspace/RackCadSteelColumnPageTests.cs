@@ -1028,6 +1028,35 @@ namespace RackCad.UI.Tests
             Check(page, "Grout debajo de la placa").IsChecked = true;
             Assert.Equal((SteelColumnEditing.StartGrout, hole), (page.Column.Content.Base.Grout, page.Column.Content.Base.GroutHole));
 
+            // Taken away, it stays remembered through another change, «Deshacer», another section and another way of standing; its hole goes in front of the section there is.
+            SteelColumnBasePlate Plate() => page.Column.Content.Base!;
+            Box(page, "Grueso del grout").Text = "3";
+            Box(page, "Diámetro del barreno para el grout").Text = "2 1/2";
+            Check(page, "Grout debajo de la placa").IsChecked = false;
+            Box(page, "Ancho de la placa base").Text = "24";
+            page.Undo();
+            Assert.Equal((22.0, 0.0), (Plate().Width, Plate().Grout));
+            Check(page, "Grout debajo de la placa").IsChecked = true;
+            Assert.Equal((3.0, new SteelColumnGroutHole(2.5, 0, 8)), (Plate().Grout, Plate().GroutHole));
+            Check(page, "Grout debajo de la placa").IsChecked = false;
+            page.ChangeContent(content => SteelColumnEditing.WithSection(content, "AISC-W-W24X68", Sections));
+            page.ChangeContent(content => SteelColumnEditing.WithPosition(content, 90, false, Sections));
+            Check(page, "Grout debajo de la placa").IsChecked = true;
+            var offered = SteelColumnEditing.GroutHoleFor(page.Parts.Section);
+            Assert.NotEqual(8, offered.Z);
+            Assert.Equal((3.0, offered with { Diameter = 2.5 }), (Plate().Grout, Plate().GroutHole));
+
+            // Another column has nothing of it.
+            Check(page, "Grout debajo de la placa").IsChecked = false;
+            page.Reset();
+            page.Tab = SteelColumnPageTab.Column;
+            Assert.Contains(page.Blocks.OfType<MezzanineNote>().Select(one => one.Text.Text), note => note.Contains("el grout va aparte", StringComparison.Ordinal));
+            page.ChangeContent(content => content with { Base = content.Base with { Grout = 0 } });
+            Assert.DoesNotContain(page.Blocks.OfType<MezzanineNote>().Select(one => one.Text.Text), note => note.Contains("grout", StringComparison.Ordinal));
+            page.Tab = SteelColumnPageTab.Base;
+            Check(page, "Grout debajo de la placa").IsChecked = true;
+            Assert.Equal((SteelColumnEditing.StartGrout, (SteelColumnGroutHole?)null), (Plate().Grout, Plate().GroutHole));
+
             StaTestRunner.Run(() =>
             {
                 string Title() => SteelColumnPictures.Of(page.Parts, SteelColumnPageTab.Base, 0).SelectMany(picture => picture.Sheet.Texts).Single(text => text.StartsWith("Placa base, desde arriba", StringComparison.Ordinal));
@@ -1505,8 +1534,13 @@ namespace RackCad.UI.Tests
 
             // Let go, it stays as it is.
             rig.Door.Written(new SteelColumnWritten(request.RequestId, true, false, "Hecho.", Templates: new[] { Entry("T1", "C-1", request.Template.Content, "COL-1", "COL-2") }));
+            page.Tab = SteelColumnPageTab.Base;
+            Box(page, "Grueso del grout").Text = "3";
+            Check(page, "Grout debajo de la placa").IsChecked = false;
             Choose(page.TemplateList, "Ninguna");
             Assert.Equal((null, 9.0), (page.Column.TemplateId, page.Column.Content.Base.Width));
+            Check(page, "Grout debajo de la placa").IsChecked = true;
+            Assert.Equal(3, page.Column.Content.Base.Grout); // the column is the same, and so is what it had
         }
 
         // The column opened goes with the template it changes, and it is counted apart from the others.

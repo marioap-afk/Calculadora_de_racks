@@ -189,7 +189,7 @@ namespace RackCad.UI.VentanaRackCad
             if (!CanUndo) return;
             var last = _past[_past.Count - 1];
             _past.RemoveAt(_past.Count - 1);
-            _remembered.Clear(); // it was of what is undone
+            Forget(butGroutFor: last.WasReplaced ? null : SectionNow); // it was of what is undone
             _customSizes.Clear();
             if (last.WasReplaced)
             {
@@ -273,7 +273,7 @@ namespace RackCad.UI.VentanaRackCad
         private void Show(SteelColumn column)
         {
             var isOther = _column?.Content.SectionId != column.Content.SectionId;
-            if (_column != null && (_column.Content.SectionId, _column.Content.Rotation, _column.Content.Mirrored) != (column.Content.SectionId, column.Content.Rotation, column.Content.Mirrored)) _remembered.Clear(); // it was for the other section, or for how it stood
+            if (_column != null && (_column.Content.SectionId, _column.Content.Rotation, _column.Content.Mirrored) != (column.Content.SectionId, column.Content.Rotation, column.Content.Mirrored)) Forget(butGroutFor: SteelColumnSection.Of(column.Content, _catalog)); // it was for the other section, or for how it stood
             _column = column;
             _parts = SteelColumnParts.Of(column, _catalog);
             _errors = SteelColumnRules.ErrorsOf(column, _catalog);

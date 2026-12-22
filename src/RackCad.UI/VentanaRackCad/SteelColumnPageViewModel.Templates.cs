@@ -89,8 +89,12 @@ namespace RackCad.UI.VentanaRackCad
         private void ChooseTemplate(string id)
         {
             CloseQuestion();
-            _remembered.Clear(); // it was of the column as it was
-            _customSizes.Clear();
+            if (id.Length > 0)
+            {
+                _remembered.Clear(); // it was of the column as it was
+                _customSizes.Clear();
+            }
+
             Change(column => Templates.FirstOrDefault(entry => SteelColumnTemplates.SameId(entry.Template.Id, id)) is { } entry ? SteelColumnTemplates.Follow(column, entry.Template)
                 : id.Length == 0 ? SteelColumnTemplates.LetGo(column) : column);
         }

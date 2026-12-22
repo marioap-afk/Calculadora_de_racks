@@ -167,6 +167,17 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var key in _remembered.Keys.Where(key => key.StartsWith(start, StringComparison.Ordinal)).ToList()) _remembered.Remove(key);
         }
 
+        // The grout is of no section: what it was stays, with its hole where it is offered for the section there is now.
+        private void Forget(SteelColumnSection butGroutFor)
+        {
+            var grout = butGroutFor != null && _remembered.TryGetValue(GroutKey, out var had) ? (Tuple<double, SteelColumnGroutHole>)had : null;
+            var isSame = SectionNow is { } now && butGroutFor != null && SteelColumnEditing.GroutHoleFor(now).Equals(SteelColumnEditing.GroutHoleFor(butGroutFor));
+            _remembered.Clear();
+            if (grout != null) _remembered[GroutKey] = isSame || grout.Item2 == null ? grout : Tuple.Create(grout.Item1, SteelColumnEditing.GroutHoleFor(butGroutFor) with { Diameter = grout.Item2.Diameter });
+        }
+
+        private const string GroutKey = "grout";
+
         private static string Said(int count, string one, string many) => count == 0 ? string.Empty : count.ToString(CultureInfo.InvariantCulture) + " " + (count == 1 ? one : many) + ".";
 
         private static string Near(double value) => SteelBeamNumbers.Inches(Math.Round(value, 3));
@@ -182,7 +193,7 @@ namespace RackCad.UI.VentanaRackCad
                 new MezzanineText(() => "= " + Math.Round(_column.Height / 12, 2).ToString("0.##", CultureInfo.InvariantCulture) + " ft", isSoft: true).With(string.Empty, Half),
                 MezzanineList.Of("Posición del perfil de la columna", positions.Select(position => ((position.Rotation, position.Mirrored), position.Label)), () => new[] { (Content.Rotation, Content.Mirrored) },
                     position => ChangeContent(content => SteelColumnEditing.WithPosition(content, position.Item1, position.Item2, _catalog))).With("Posición del perfil, visto desde arriba", Whole));
-            yield return new MezzanineNote(() => "El alto va de abajo de la placa base a la punta; el grout va aparte." + (_parts == null ? string.Empty : " El perfil se corta a " + Near(_parts.CutLength) + "."));
+            yield return new MezzanineNote(() => "El alto va de abajo de la placa base a la punta" + (Content.Base is { Grout: > 0 } ? "; el grout va aparte." : ".") + (_parts == null ? string.Empty : " El perfil se corta a " + Near(_parts.CutLength) + "."));
             yield return Title("Lo que lleva");
             yield return new MezzanineNote(() => "Abajo: " + (Content.Base is not { } plate ? "nada, va soldada a otra pieza" : "placa base de " + SteelColumnBom.TextOf(plate.Thickness, plate.Width, plate.Depth) + ", para "
                 + (_parts?.Anchors.Count ?? 0) + ((_parts?.Anchors.Count ?? 0) == 1 ? " ancla de " : " anclas de ") + SteelBeamNumbers.Inches(plate.AnchorDiameter)) + ".");
@@ -239,7 +250,7 @@ namespace RackCad.UI.VentanaRackCad
             var under = new List<MezzanineCell>
             {
                 new MezzanineCheck("Grout debajo de la placa", "Grout debajo de la placa", () => new[] { Plate().Grout > 0 },
-                    has => Toggle("grout", has, () => Plate().Grout > 0 ? Tuple.Create(Plate().Grout, Plate().GroutHole) : null,
+                    has => Toggle(GroutKey, has, () => Plate().Grout > 0 ? Tuple.Create(Plate().Grout, Plate().GroutHole) : null,
                         grout => ChangeBase(one => one with { Grout = grout?.Item1 ?? 0, GroutHole = grout == null ? null : grout.Item2 ?? one.GroutHole }),
                         () => Tuple.Create(SteelColumnEditing.StartGrout, (SteelColumnGroutHole)null))).With(string.Empty, Whole),
             };

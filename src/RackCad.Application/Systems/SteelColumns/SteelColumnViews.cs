@@ -330,7 +330,10 @@ namespace RackCad.Application.Systems.SteelColumns
             return Once(shapes);
         }
 
-        // Its holes: circles on a face, seen from whichever side; and through an edge, the two sides of each, hidden.
+        // Points all over a hole of radius 1: its center, and around it at the same distance from each other.
+        private static readonly Point2D[] InHole = Enumerable.Range(-4, 9).SelectMany(x => Enumerable.Range(-4, 9).Select(y => new Point2D(x / 4.0, y / 4.0))).Where(point => point.X * point.X + point.Y * point.Y < 0.95).ToArray();
+
+        // Its holes: circles on a face, seen from whichever side, and hidden, whole, when something covers more than half of it; and through an edge, the two sides of each, hidden.
         private static IEnumerable<SteelColumnShape> DrillsOf(SteelEye eye, IEnumerable<SteelColumnPiece> pieces, IReadOnlyList<Cover> covers)
         {
             foreach (var piece in pieces)
@@ -341,7 +344,10 @@ namespace RackCad.Application.Systems.SteelColumns
                     {
                         var middle = facing > 0 ? drill.Middle : drill.Middle - drill.Out * drill.Depth;
                         var at = eye.OnPaper(middle);
-                        var isHidden = IsCovered(at, eye.Near(middle), covers);
+                        var near = eye.Near(middle);
+                        var (halfWidth, halfHeight) = (drill.Width / 2, drill.Height / 2);
+                        var over = covers.Where(cover => cover.MaxX > at.X - halfWidth && cover.MinX < at.X + halfWidth && cover.MaxY > at.Y - halfHeight && cover.MinY < at.Y + halfHeight).ToArray(); // the few that may
+                        var isHidden = over.Length > 0 && InHole.Count(part => IsCovered(new Point2D(at.X + part.X * halfWidth, at.Y + part.Y * halfHeight), near, over)) * 2 > InHole.Length;
                         yield return drill.Height > drill.Width + Hair ? Slot(at, drill.Width, drill.Height, isHidden) : new SteelColumnShape(SteelColumnShapeKind.Hole, new[] { at }, true, isHidden, drill.Width / 2);
                         continue;
                     }

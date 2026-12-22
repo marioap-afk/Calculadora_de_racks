@@ -797,6 +797,21 @@ namespace RackCad.Tests
             var own = column.With(content => SteelColumnEditing.WithSection(content with { Base = content.Base with { Thickness = 2 } }, "AISC-W-W8X31", Catalog));
             Assert.Equal((22.0, 2.0), (own.Content.Base.Width, own.Content.Base.Thickness));
 
+            // Without its anchors drawn, without grout or with the hole offered for it, the plate is still the one offered, and it keeps them (D-68). Standing in another way, too.
+            SteelColumnBasePlate Turned(Func<SteelColumnBasePlate, SteelColumnBasePlate> change, string section, int rotation = 0) => SteelColumnEditing.WithPosition(SteelColumnEditing.WithSection(column.Content with { Base = change(column.Content.Base) }, section, Catalog), rotation, false, Catalog).Base;
+            foreach (var (id, rotation) in new[] { ("AISC-W-W8X31", 0), ("AISC-W-W24X68", 0), ("AISC-W-W24X68", 90) })
+            {
+                var plain = Turned(plate => plate, id, rotation);
+                var hole = SteelColumnEditing.GroutHoleFor(SteelColumnSection.Of(new SteelColumnContent { SectionId = id, Rotation = rotation }, Catalog));
+                Assert.Equal(plain with { AnchorsDrawn = false }, Turned(plate => plate with { AnchorsDrawn = false }, id, rotation));
+                Assert.Equal(plain with { AnchorsDrawn = false, Grout = 0 }, Turned(plate => plate with { AnchorsDrawn = false, Grout = 0 }, id, rotation));
+                Assert.Equal(plain with { Grout = 3, GroutHole = hole }, Turned(plate => plate with { Grout = 3, GroutHole = SteelColumnEditing.GroutHoleFor(column.Parts().Section) }, id, rotation));
+            }
+
+            Assert.NotEqual(Turned(plate => plate, "AISC-W-W24X68").Width, Turned(plate => plate, "AISC-W-W24X68", 90).Width);
+            Assert.Equal(22, Turned(plate => plate with { GroutHole = new SteelColumnGroutHole(3, 0, 9) }, "AISC-W-W8X31").Width); // a hole of its own was put there for that plate
+            Assert.Equal(22, Turned(plate => plate with { AnchorsDrawn = false, EdgeX = 3 }, "AISC-W-W8X31").Width);
+
             // What was in a part the other one does not have goes to its first one, and a way of standing it does not have, to its first one too.
             var tips = column.With(content => content with { Rotation = 90, Gussets = new[] { new SteelColumnGusset { Place = SteelColumnPlace.FlangeTips, Thickness = 0.5, Along = 4, Tall = 8 } }, HoleGroups = new[] { SteelColumnEditing.NewHoleGroup(column.Parts().Section) } });
             var tube = tips.With(content => SteelColumnEditing.WithSection(content, SteelColumnTestKit.Hss, Catalog));
