@@ -159,6 +159,8 @@ namespace RackCad.Application.Systems.PushBack
                          "$.SteelBeam",
                          // And the one of a column (ADR-0086).
                          "$.SteelColumn",
+                         // And the one of a frame (ADR-0087).
+                         "$.SteelFrame",
                      })
             {
                 rows.Add(new PushBackOwnershipRow(

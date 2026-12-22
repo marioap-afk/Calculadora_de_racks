@@ -178,6 +178,9 @@ namespace RackCad.Tests
         /// <summary>I-88 (ADR-0086): las mismas cuatro para la página «Columna».</summary>
         internal static readonly string[] I88SteelColumnCommands = { "RACKCOLUMNA", "RACKCOLUMNAABRIR", "RACKCOLUMNAINSERTAR", "RACKCOLUMNAAPLICAR" };
 
+        /// <summary>I-88 (ADR-0087): y para la página «Marco rígido».</summary>
+        internal static readonly string[] I88SteelFrameCommands = { "RACKMARCO", "RACKMARCOABRIR", "RACKMARCOINSERTAR", "RACKMARCOAPLICAR" };
+
         /// <summary>Lo que I-82 anade, EXACTAMENTE: analizar y aligerar el dibujo, sin alias, en <c>src/RackCad.Plugin/RackAligerarCommands.cs</c>.</summary>
         internal static readonly string[] I82PerformanceCommands = { "RACKRENDIMIENTO", "RACKALIGERAR" };
 
@@ -185,7 +188,7 @@ namespace RackCad.Tests
         internal static readonly string[] I81Commands = { "RACKRENOMBRAR" };
 
         /// <summary>El censo vigente: apertura, G7, G15, I-65, el panel de F1 y el descarte de F4-T3C2, cada nombre una vez.</summary>
-        internal static readonly string[] Baseline = OpeningCommands.Concat(G7Commands).Concat(G15Commands).Concat(I65Commands).Concat(F1PanelCommands).Concat(F4PanelDiscardCommands).Concat(A14WindowCommands).Concat(A14DynamicDoorCommands).Concat(A14SelectiveDoorCommands).Concat(A14UtilityCommands).Concat(A14CabeceraDoorCommands).Concat(A14VariablesDoorCommands).Concat(A14BomCommands).Concat(A14WarehouseCommands).Concat(A14CamaDoorCommands).Concat(A14CantileverDoorCommands).Concat(A14PushBackDoorCommands).Concat(A14UpdateAllCommands).Concat(A14StructuralSectionDoorCommands).Concat(I76TemplatesDoorCommands).Concat(I81Commands).Concat(I78MezzanineCommands).Concat(I82PerformanceCommands).Concat(I88SteelBeamCommands).Concat(I88SteelColumnCommands).ToArray(); // T5 al: A14WarehouseCommands; T5 cm: A14CamaDoorCommands; T5 ct: A14CantileverDoorCommands; T5 pb: A14PushBackDoorCommands; T6 at: A14UpdateAllCommands; T7 per: A14StructuralSectionDoorCommands
+        internal static readonly string[] Baseline = OpeningCommands.Concat(G7Commands).Concat(G15Commands).Concat(I65Commands).Concat(F1PanelCommands).Concat(F4PanelDiscardCommands).Concat(A14WindowCommands).Concat(A14DynamicDoorCommands).Concat(A14SelectiveDoorCommands).Concat(A14UtilityCommands).Concat(A14CabeceraDoorCommands).Concat(A14VariablesDoorCommands).Concat(A14BomCommands).Concat(A14WarehouseCommands).Concat(A14CamaDoorCommands).Concat(A14CantileverDoorCommands).Concat(A14PushBackDoorCommands).Concat(A14UpdateAllCommands).Concat(A14StructuralSectionDoorCommands).Concat(I76TemplatesDoorCommands).Concat(I81Commands).Concat(I78MezzanineCommands).Concat(I82PerformanceCommands).Concat(I88SteelBeamCommands).Concat(I88SteelColumnCommands).Concat(I88SteelFrameCommands).ToArray(); // T5 al: A14WarehouseCommands; T5 cm: A14CamaDoorCommands; T5 ct: A14CantileverDoorCommands; T5 pb: A14PushBackDoorCommands; T6 at: A14UpdateAllCommands; T7 per: A14StructuralSectionDoorCommands
 
         // ================================================================ censo
 

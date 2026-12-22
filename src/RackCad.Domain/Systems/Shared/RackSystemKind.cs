@@ -45,6 +45,11 @@ namespace RackCad.Domain.Systems.Shared
         /// A loose steel column: a section of the AISC catalog with its base plate, its cap and what it has for the beams that arrive, stored as ONE rack of the drawing (I-88,
         /// ADR-0086).
         /// </summary>
-        SteelColumn = 10
+        SteelColumn = 10,
+
+        /// <summary>
+        /// A rigid frame: two columns and a beam of the AISC catalog with their joints and their bases, stored as ONE rack of the drawing (I-88, ADR-0087).
+        /// </summary>
+        SteelFrame = 11
     }
 }

@@ -29,6 +29,7 @@ namespace RackCad.Application.VentanaRackCad
         Mezzanine, // I-78 L05: «Nuevo › Mezzanine» opens its page; RACKMEZZANINE
         SteelBeam, // I-88: «Nuevo › Viga» opens its page; RACKVIGA
         SteelColumn, // I-88: «Nuevo › Columna» opens its page; RACKCOLUMNA
+        SteelFrame, // I-88: «Nuevo › Marco rígido» opens its page; RACKMARCO
     }
 
     /// <summary>How a request to run a classic flow ended. A refusal is a value, never a thrown exception.</summary>
@@ -139,6 +140,7 @@ namespace RackCad.Application.VentanaRackCad
                 case RackCadClassicAction.Mezzanine: return MezzanineDoorRules.OpenCommand + " "; // I-78 L05
                 case RackCadClassicAction.SteelBeam: return SteelBeamDoorRules.OpenCommand + " "; // I-88
                 case RackCadClassicAction.SteelColumn: return SteelColumnDoorRules.OpenCommand + " ";
+                case RackCadClassicAction.SteelFrame: return SteelFrameDoorRules.OpenCommand + " ";
                 default: throw new ArgumentOutOfRangeException(nameof(action), action, "The action has no classic command.");
             }
         }

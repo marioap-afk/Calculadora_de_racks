@@ -143,6 +143,16 @@ namespace RackCad.Application.Systems.SteelFrames
 
         // ------------------------------------------------------------------ the notices
 
+        /// <summary>
+        /// The notices a frame has because of its span: the ones it would not have both with half of it and with twice as much. They are what the page could not say of a frame between
+        /// two points.
+        /// </summary>
+        public static IReadOnlyList<string> SpanNoticesOf(SteelFrame frame, StructuralSectionCatalog catalog)
+        {
+            IReadOnlyList<string> With(double by) => NoticesOf(frame with { Span = frame.Span * by }, catalog);
+            return NoticesOf(frame, catalog).Except(With(0.5).Intersect(With(2))).ToArray();
+        }
+
         /// <summary>What is worth a look in a frame that can be drawn, each with where it is of.</summary>
         public static IReadOnlyList<string> NoticesOf(SteelFrame frame, StructuralSectionCatalog catalog) => NoticesOf(SteelFrameParts.Of(frame, catalog));
 

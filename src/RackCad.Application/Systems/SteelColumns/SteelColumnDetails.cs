@@ -45,6 +45,9 @@ namespace RackCad.Application.Systems.SteelColumns
 
         /// <summary>A flange, or a leg, that would hide what the picture is about is not in it.</summary>
         public bool IsOpened { get; internal init; }
+
+        /// <summary>Where the beam of a frame goes on out of the picture, and from where to where it is there; null when it does not.</summary>
+        public (double X, double From, double To)? BeamGoesOn { get; internal init; }
     }
 
     /// <summary>

@@ -183,6 +183,7 @@ namespace RackCad.Plugin.VentanaRackCad
             AbandonMezzanine(requestId); // I-78 L05: the page «Mezzanine» (RackCadRackDoorPort.Mezzanine.cs)
             AbandonSteelBeam(requestId); // I-88: the page «Viga» (RackCadRackDoorPort.SteelBeam.cs)
             AbandonSteelColumn(requestId); // and the page «Columna»
+            AbandonSteelFrame(requestId); // and the page «Marco rígido»
         }
 
         /// <summary>The read of a Selectivo that waits, taken once by its command; null when there is none.</summary>

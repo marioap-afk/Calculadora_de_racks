@@ -233,6 +233,14 @@ public class WorkspaceBrowserSummaryTests
         Assert.Equal(new[] { "frontal", "planta", "lateral derecha" }, rig.Summaries.Read(S1, "C-8").Views);
     }
 
+    [Fact]
+    public void TheViewsOfAFrameAreNamedInItsWords()
+    {
+        var rig = new Rig();
+        foreach (var view in new[] { "marco-frontal", "marco-lateral-derecha", "marco-planta" }) rig.Facts[S1].Add(new BrowserRackFact(true, "M-8", "marco", view, "Marco 1", 0));
+        Assert.Equal(new[] { "frontal", "planta", "lateral derecha" }, rig.Summaries.Read(S1, "M-8").Views);
+    }
+
     // ------------------------------------------------------------------ INV-F3T2-05 and 06: memory by (session, rack), no inventory
 
     [Fact]

@@ -126,7 +126,8 @@ namespace RackCad.Application.Persistence
                 ?? project.SelectiveRack?.Name
                 ?? project.Larguero?.Name
                 ?? project.SteelBeam?.Name // I-88
-                ?? project.SteelColumn?.Name;
+                ?? project.SteelColumn?.Name
+                ?? project.SteelFrame?.Name;
             var name = !string.IsNullOrWhiteSpace(payloadName) ? payloadName.Trim() : fallback;
 
             return new RackDesignLibraryEntry(path, name, project.Kind, descriptor.LibraryLabel, File.GetLastWriteTimeUtc(path));

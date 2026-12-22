@@ -3,6 +3,7 @@ using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.PushBack;
 using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.Systems.SteelColumns;
+using RackCad.Application.Systems.SteelFrames;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Cantilever;
 using RackCad.Domain.Systems.Dynamic;
@@ -12,6 +13,7 @@ using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.SteelBeams;
 using RackCad.Domain.Systems.SteelColumns;
+using RackCad.Domain.Systems.SteelFrames;
 
 namespace RackCad.Application.Persistence
 {
@@ -107,5 +109,9 @@ namespace RackCad.Application.Persistence
         /// <summary>Whether a column is worth opening (I-88, ADR-0086), as a beam.</summary>
         public static bool IsUsableSteelColumn(SteelColumn column)
             => SteelColumnRules.IsWhole(column);
+
+        /// <summary>Whether a frame is worth opening (I-88, ADR-0087), as a beam.</summary>
+        public static bool IsUsableSteelFrame(SteelFrame frame)
+            => SteelFrameRules.IsWhole(frame);
     }
 }

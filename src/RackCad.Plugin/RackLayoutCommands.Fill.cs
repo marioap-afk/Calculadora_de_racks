@@ -57,7 +57,7 @@ namespace RackCad.Plugin
                 }
 
                 if (SaysItIsAMezzanine(editor, embed)) return; // I-78 L05
-                if (SaysItIsASteelBeam(editor, embed) || SaysItIsASteelColumn(editor, embed)) return; // I-88
+                if (SaysItIsASteelBeam(editor, embed) || SaysItIsASteelColumn(editor, embed) || SaysItIsASteelFrame(editor, embed)) return; // I-88
 
                 var plantaBlocks = RackCommandSupport.FindRackBlocks(document, embed.Id).Where(IsPlantaViewBlock).ToList();
                 if (plantaBlocks.Count == 0)

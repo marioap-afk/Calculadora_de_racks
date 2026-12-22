@@ -203,6 +203,15 @@ namespace RackCad.Tests
             Refuses(drawing, "todavía no renombra una columna: cámbiale el nombre en su página «Columna»");
         }
 
+        [Fact]
+        public void AFrameIsRefusedWithTheWayToRenameIt()
+        {
+            var drawing = new I81Drawing();
+            drawing.Add(I81RenameKit.SteelFrame, "bad", "M", "marco-frontal", 0);
+            drawing.Add(I81RenameKit.SteelFrame, "bad", "M", "marco-planta", 0);
+            Refuses(drawing, "todavía no renombra un marco rígido: cámbiale el nombre en su página «Marco rígido»");
+        }
+
         [Theory]
         [InlineData(I81RenameKit.PushBack, "de lado", 0, "qué vista dibuja")]
         [InlineData(I81RenameKit.Selective, "lateral", -1, "qué vista dibuja")]

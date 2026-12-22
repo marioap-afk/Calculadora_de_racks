@@ -68,7 +68,7 @@ namespace RackCad.Plugin
                 }
 
                 if (SaysItIsAMezzanine(editor, embed)) return; // I-78 L05
-                if (SaysItIsASteelBeam(editor, embed) || SaysItIsASteelColumn(editor, embed)) return; // I-88
+                if (SaysItIsASteelBeam(editor, embed) || SaysItIsASteelColumn(editor, embed) || SaysItIsASteelFrame(editor, embed)) return; // I-88
 
                 // The warehouse layout is a top-down arrangement, so it works on the rack's PLANTA view (found by GUID —
                 // the user may have clicked any view of the rack).
@@ -140,6 +140,14 @@ namespace RackCad.Plugin
         {
             if (!RackCad.Application.VentanaRackCad.SteelColumnDoorRules.IsColumn(embed)) return false;
             editor.WriteMessage("\nRackCad: " + RackCad.Application.VentanaRackCad.SteelColumnDoorTexts.NoWarehouse);
+            return true;
+        }
+
+        // Nor a rigid frame.
+        private static bool SaysItIsASteelFrame(Editor editor, RackEmbedDocument embed)
+        {
+            if (!RackCad.Application.VentanaRackCad.SteelFrameDoorRules.IsFrame(embed)) return false;
+            editor.WriteMessage("\nRackCad: " + RackCad.Application.VentanaRackCad.SteelFrameDoorTexts.NoWarehouse);
             return true;
         }
 

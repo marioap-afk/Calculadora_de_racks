@@ -273,6 +273,12 @@ namespace RackCad.Plugin
                 return null;
             }
 
+            if (SteelFrameDoorRules.IsFrame(blocks[0].Embed))
+            {
+                problem = WarehouseLayoutRules.Sentence(SteelFrameDoorTexts.NoWarehouse); // I-88
+                return null;
+            }
+
             var who = string.IsNullOrWhiteSpace(name) ? "Este rack" : name;
             var plantas = blocks.Where(IsPlantaViewBlock).ToList();
             if (plantas.Count == 0)

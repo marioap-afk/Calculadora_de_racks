@@ -380,15 +380,16 @@ namespace RackCad.Tests
         [Fact]
         public void TheWordsAndTheOrderOfTheSystemsAreThoseOfTheSideColumn()
         {
-            // I-78 Lote 5: the mezzanine; I-88: the beam and the column, last.
-            Assert.Equal(new[] { "Selectivo", "Push Back", "Dinámico", "Cantilever", "Cabecera", "Cama", "Mezzanine", "Viga", "Columna" }, RackBomReadingRules.KindOrder.Select(k => k.Label));
+            // I-78 Lote 5: the mezzanine; I-88: the beam, the column and the frame, last.
+            Assert.Equal(new[] { "Selectivo", "Push Back", "Dinámico", "Cantilever", "Cabecera", "Cama", "Mezzanine", "Viga", "Columna", "Marco rígido" }, RackBomReadingRules.KindOrder.Select(k => k.Label));
             Assert.Equal("Dinámico", RackBomReadingRules.KindLabelOf(" DYNAMIC "));
             Assert.Equal("Sin tipo", RackBomReadingRules.KindLabelOf(null));
             Assert.Equal(1, RackBomReadingRules.KindRank("pushback"));
             Assert.Equal(6, RackBomReadingRules.KindRank("mezzanine"));
             Assert.Equal(7, RackBomReadingRules.KindRank("viga"));
             Assert.Equal(8, RackBomReadingRules.KindRank("columna"));
-            Assert.Equal(9, RackBomReadingRules.KindRank("otro"));
+            Assert.Equal(9, RackBomReadingRules.KindRank("marco"));
+            Assert.Equal(10, RackBomReadingRules.KindRank("otro"));
         }
 
         // ------------------------------------------------------------------ BM-08: where each partida of the total comes from

@@ -7,6 +7,7 @@ using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.Systems.SteelColumns;
+using RackCad.Application.Systems.SteelFrames;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
@@ -116,6 +117,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>I-88: the same of the columns, which are changed in the page «Columna».</summary>
         public IReadOnlyList<SteelColumnTemplateEntry> Columns { get; init; } = Array.Empty<SteelColumnTemplateEntry>();
+
+        /// <summary>I-88: and of the rigid frames, which are changed in the page «Marco rígido».</summary>
+        public IReadOnlyList<SteelFrameTemplateEntry> Frames { get; init; } = Array.Empty<SteelFrameTemplateEntry>();
 
         /// <summary>The variables of the drawing as they were read with the templates (I-74 Lote 21): what their fields can be linked to.</summary>
         public ProjectVariablesReadResult Variables { get; init; }

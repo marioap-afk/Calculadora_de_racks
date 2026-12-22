@@ -44,10 +44,12 @@ namespace RackCad.Application.Systems.SteelFrames
             _ => piece.Of == side.Arrival,
         };
 
+        internal static IReadOnlyList<SteelColumnPiece> OfPlan(SteelFrameParts parts) => parts.Sides.SelectMany(side => side.Pieces.Where(piece => IsInPlan(side, piece))).Concat(parts.BeamPieces).ToArray();
+
         private static IReadOnlyList<SteelColumnShape> Plan(SteelFrameParts parts)
         {
             Point2D On(SteelFramePlacedSide side, double x, double z) => new Point2D(side.Axis + x, -z);
-            var pieces = parts.Sides.SelectMany(side => side.Pieces.Where(piece => IsInPlan(side, piece))).Concat(parts.BeamPieces).ToArray();
+            var pieces = OfPlan(parts);
             var cut = parts.Sides.Where(IsCut).SelectMany(side => side.Section.Boxes.Where(box => box.Part != SteelBeamSectionPart.Bore).Select(box => (IReadOnlyList<Point2D>)new[]
             {
                 On(side, box.MinX, box.MinZ), On(side, box.MaxX, box.MinZ), On(side, box.MaxX, box.MaxZ), On(side, box.MinX, box.MaxZ),
