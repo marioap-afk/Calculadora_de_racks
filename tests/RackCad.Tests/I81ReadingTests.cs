@@ -194,6 +194,15 @@ namespace RackCad.Tests
             Refuses(drawing, "todavía no renombra una viga: cámbiale el nombre en su página «Viga»");
         }
 
+        [Fact]
+        public void AColumnIsRefusedWithTheWayToRenameIt()
+        {
+            var drawing = new I81Drawing();
+            drawing.Add(I81RenameKit.SteelColumn, "bad", "C", "columna-frontal", 0);
+            drawing.Add(I81RenameKit.SteelColumn, "bad", "C", "columna-planta", 0);
+            Refuses(drawing, "todavía no renombra una columna: cámbiale el nombre en su página «Columna»");
+        }
+
         [Theory]
         [InlineData(I81RenameKit.PushBack, "de lado", 0, "qué vista dibuja")]
         [InlineData(I81RenameKit.Selective, "lateral", -1, "qué vista dibuja")]

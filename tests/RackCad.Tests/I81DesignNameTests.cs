@@ -32,6 +32,7 @@ namespace RackCad.Tests
         [InlineData(I81RenameKit.Cantilever)]
         [InlineData(I81RenameKit.Mezzanine)]
         [InlineData(I81RenameKit.SteelBeam)]
+        [InlineData(I81RenameKit.SteelColumn)]
         public void OnlyTheTextOfTheNameChanges(string kind)
         {
             var design = Designed(kind);
@@ -59,6 +60,7 @@ namespace RackCad.Tests
         [InlineData(I81RenameKit.Cantilever)]
         [InlineData(I81RenameKit.Mezzanine)]
         [InlineData(I81RenameKit.SteelBeam)]
+        [InlineData(I81RenameKit.SteelColumn)]
         public void WhatThisVersionDoesNotKnowStaysInEveryPlaceOfTheDesign(string kind)
         {
             // A newer version wrote data next to the name, deep in the design and with its own spaces.
@@ -73,6 +75,7 @@ namespace RackCad.Tests
         [InlineData(I81RenameKit.Cantilever)]
         [InlineData(I81RenameKit.Mezzanine)]
         [InlineData(I81RenameKit.SteelBeam)]
+        [InlineData(I81RenameKit.SteelColumn)]
         public void AnAbsentOrNullNameIsWrittenWhereItBelongs(string kind)
         {
             var space = Designed(kind).Contains("\"Name\": ") ? " " : string.Empty;
@@ -101,6 +104,7 @@ namespace RackCad.Tests
         [InlineData(I81RenameKit.Cantilever)]
         [InlineData(I81RenameKit.Mezzanine)]
         [InlineData(I81RenameKit.SteelBeam)]
+        [InlineData(I81RenameKit.SteelColumn)]
         public void ANameSaidTwiceIsNotTouched(string kind)
         {
             var name = "\"Name\":" + (Designed(kind).Contains("\"Name\": ") ? " " : string.Empty) + "\"" + Old + "\"";
@@ -164,7 +168,7 @@ namespace RackCad.Tests
             // A new kind fails here until somebody decides it: without that a rack of it would be renamed outside and not inside.
             var kinds = typeof(RackEmbedDocument).GetFields(BindingFlags.Public | BindingFlags.Static)
                 .Where(field => field.IsLiteral && field.Name.StartsWith("Kind", StringComparison.Ordinal)).Select(field => (string)field.GetRawConstantValue()).ToList();
-            Assert.Equal(I81RenameKit.Kinds.Append(I81RenameKit.Mezzanine).Append(I81RenameKit.SteelBeam).OrderBy(kind => kind), kinds.OrderBy(kind => kind));
+            Assert.Equal(I81RenameKit.Kinds.Append(I81RenameKit.Mezzanine).Append(I81RenameKit.SteelBeam).Append(I81RenameKit.SteelColumn).OrderBy(kind => kind), kinds.OrderBy(kind => kind));
             Assert.All(kinds, kind => Assert.True(RackDesignName.Knows(kind), kind));
             Assert.False(RackDesignName.Knows("torre"));
             Assert.Contains("torre", Assert.Throws<InvalidOperationException>(() => RackDesignName.Write("torre", "{}", New)).Message);

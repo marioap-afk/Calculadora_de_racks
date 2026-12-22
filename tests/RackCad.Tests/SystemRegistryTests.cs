@@ -25,14 +25,15 @@ namespace RackCad.Tests
             RackSystemKind.Cantilever,
             RackSystemKind.Mezzanine, // I-78 Lote 5
             RackSystemKind.SteelBeam, // I-88
+            RackSystemKind.SteelColumn, // I-88
         };
 
         [Fact]
-        public void Default_ContainsExactlyTheNineKinds_NoneMissingNoDuplicates()
+        public void Default_ContainsExactlyTheTenKinds_NoneMissingNoDuplicates()
         {
             var kinds = SystemRegistry.Default.Descriptors.Select(d => d.Kind).ToArray();
 
-            Assert.Equal(9, kinds.Length);
+            Assert.Equal(10, kinds.Length);
             Assert.Equal(kinds.Length, kinds.Distinct().Count()); // no duplicates
             Assert.Equal(
                 Enum.GetValues(typeof(RackSystemKind)).Cast<RackSystemKind>().ToHashSet(),
@@ -58,6 +59,7 @@ namespace RackCad.Tests
         [InlineData(RackSystemKind.PushBack, "Push Back")]
         [InlineData(RackSystemKind.Mezzanine, "Mezzanine")]
         [InlineData(RackSystemKind.SteelBeam, "Viga")]
+        [InlineData(RackSystemKind.SteelColumn, "Columna")]
         public void Default_EachKind_ReturnsExactVisibleLabel(RackSystemKind kind, string expectedLabel)
         {
             Assert.Equal(expectedLabel, SystemRegistry.Default.Get(kind).LibraryLabel);

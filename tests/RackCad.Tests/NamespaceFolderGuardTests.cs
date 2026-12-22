@@ -37,9 +37,10 @@ namespace RackCad.Tests
         ///
         /// `Mezzanine` entra con I-78 (Lote 5, ADR-0077) y sí es un <c>RackSystemKind</c>.
         ///
-        /// `SteelBeams` entra con I-88 (ADR-0085): la viga suelta, <c>RackSystemKind.SteelBeam</c>.</summary>
+        /// `SteelBeams` entra con I-88 (ADR-0085): la viga suelta, <c>RackSystemKind.SteelBeam</c>; y `SteelColumns` (ADR-0086), la
+        /// columna suelta, <c>RackSystemKind.SteelColumn</c>.</summary>
         private static readonly string[] SystemBuckets =
-            { "Selective", "Dynamic", "PushBack", "FlowBed", "Larguero", "Cantilever", "Mezzanine", "SteelBeams", "Shared" };
+            { "Selective", "Dynamic", "PushBack", "FlowBed", "Larguero", "Cantilever", "Mezzanine", "SteelBeams", "SteelColumns", "Shared" };
 
         /// <summary>
         /// Los dos proyectos de prueba conservan UN namespace de ensamblado, como excepción explícita.

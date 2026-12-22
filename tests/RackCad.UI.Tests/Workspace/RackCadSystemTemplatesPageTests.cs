@@ -8,10 +8,12 @@ using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.SteelBeams;
+using RackCad.Application.Systems.SteelColumns;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.Selective;
 using RackCad.Domain.Systems.SteelBeams;
+using RackCad.Domain.Systems.SteelColumns;
 using RackCad.UI.VentanaRackCad;
 using Xunit;
 using static RackCad.UI.Tests.SelectiveTemplatesEditorTests;
@@ -162,6 +164,43 @@ namespace RackCad.UI.Tests
             rig.Window.SteelBeam.Change(one => one with { Length = 77 });
             page.OpenBeam("T1");
             Assert.Equal(("T2", 77.0), (rig.Window.SteelBeam.Beam.TemplateId, rig.Window.SteelBeam.Beam.Length));
+            Assert.StartsWith("No se abrió la plantilla. ", rig.Window.ActionMessage);
+        }
+
+        // I-88: and the column templates, which are changed in the page «Columna».
+        [Fact]
+        public void TheColumnTemplatesAreListedAndOpenInThePageOfTheColumn()
+        {
+            var content = new SteelColumnContent { SectionId = "AISC-W-W12X65" };
+            var rig = new Rig();
+            var page = rig.Show();
+            Assert.Empty(page.ColumnRows);
+            Assert.Contains("«Nuevo» › «Columna»", page.ColumnEmptyText);
+
+            var column = new SteelColumn { Name = "Columna 1", Height = 240, Content = content, TemplateId = "T1", TemplateName = "C-1" };
+            rig.Door.Racks.Add(new TemplateRackSource("COL-1", "Columna 1", SteelColumnDesign.JsonOf(column), RackEmbedDocument.KindSteelColumn));
+            var register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.WithColumns(new[] { new SteelColumnTemplate("T1", "C-1", content), new SteelColumnTemplate("T2", "Poste", content with { Rotation = 90 }) }));
+            rig.Door.Register = DrawingTemplatesRegister.Parse(register.WithBeams(new[] { new SteelBeamTemplate("B1", "V-1", new SteelBeamContent { SectionId = "AISC-W-W21X44" }) }));
+            rig.Window.ShowPage(RackCadWindowPage.Nuevo);
+            page = rig.Show();
+            Assert.Equal(new[] { ("C-1", "La usa 1 columna"), ("Poste", "No la usa ninguna columna") }, page.ColumnRows.Select(row => (row.Name, row.Uses)).ToArray());
+            Assert.Equal("W12X65", page.ColumnRows[0].What);
+            Assert.Equal("V-1", Assert.Single(page.BeamRows).Name); // each list its own
+            page.Search = "poste";
+            Assert.Equal("Poste", Assert.Single(page.ColumnRows).Name);
+            page.Search = "nada";
+            Assert.Equal("Ninguna coincide con la búsqueda.", page.ColumnEmptyText);
+
+            page.OpenColumn("T2");
+            Assert.True(rig.Window.IsSteelColumnPage);
+            Assert.Equal(("T2", 90, false), (rig.Window.SteelColumn.Column.TemplateId, rig.Window.SteelColumn.Column.Content.Rotation, rig.Window.SteelColumn.IsEditing));
+
+            // The beams of the drawing come with it, for the ones that arrive.
+            rig.Window.SteelColumn.Tab = SteelColumnPageTab.Arrivals;
+            rig.Window.SteelColumn.ChangeContent(one => one with { Arrivals = new[] { SteelColumnEditing.NewArrival(240, rig.Window.SteelColumn.Catalog) } });
+            Assert.Contains(rig.Window.SteelColumn.Blocks.SelectMany(block => block.Cells).OfType<MezzanineList>().Single(list => list.Name == "Viga o plantilla que llega").Options, option => option.Label == "V-1 · W21X44");
+            page.OpenColumn("T1"); // with a column that is not in the drawing it does not take its place, and says it
+            Assert.Equal("T2", rig.Window.SteelColumn.Column.TemplateId);
             Assert.StartsWith("No se abrió la plantilla. ", rig.Window.ActionMessage);
         }
 

@@ -679,6 +679,16 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void LlevarAlAlmacenSaysThatAColumnIsCopied()
+        {
+            var rig = new Rig(extra: new BrowserRackListEntry("COL-1", "Columna 1", RackEmbedDocument.KindSteelColumn, new[] { "columna-planta" })); // I-88
+            rig.Window.OpenRack("COL-1");
+            Assert.True(rig.Window.ShowTakeToWarehouse);
+            Assert.False(rig.Window.CanTakeToWarehouse);
+            Assert.Equal("Una columna no se acomoda en el almacén (RACKLAYOUT): cópiala con COPIA o con RACKDUPLICAR.", rig.Window.TakeToWarehouseReason);
+        }
+
+        [Fact]
         public void LlevarAlAlmacenOpensTheSectionWithTheRackAsTheSeedAndReadsIt()
         {
             var rig = new Rig();

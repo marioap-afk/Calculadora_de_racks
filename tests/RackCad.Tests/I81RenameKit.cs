@@ -33,6 +33,9 @@ namespace RackCad.Tests
         /// <summary>I-88: the same.</summary>
         public const string SteelBeam = RackEmbedDocument.KindSteelBeam;
 
+        /// <summary>I-88: and the column.</summary>
+        public const string SteelColumn = RackEmbedDocument.KindSteelColumn;
+
         /// <summary>The systems the command renames.</summary>
         public static readonly string[] Kinds = { Selective, Dynamic, PushBack, Cabecera, Cama, Cantilever };
 
@@ -50,6 +53,7 @@ namespace RackCad.Tests
                 Cantilever => "Cantilever",
                 Mezzanine => "Mezzanine",
                 SteelBeam => "Viga",
+                SteelColumn => "Columna",
                 _ => null,
             };
 
@@ -85,6 +89,8 @@ namespace RackCad.Tests
                     return new RackProjectStore().Serialize(RackProject.ForMezzanine(MezzanineTestKit.Example() with { Name = name }));
                 case SteelBeam:
                     return new RackProjectStore().Serialize(RackProject.ForSteelBeam(SteelBeamTestKit.Beam() with { Name = name }));
+                case SteelColumn:
+                    return new RackProjectStore().Serialize(RackProject.ForSteelColumn(SteelColumnTestKit.Bare() with { Name = name }));
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, "No hay un diseño de prueba de ese tipo.");
             }

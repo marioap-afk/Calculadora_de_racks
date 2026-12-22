@@ -304,6 +304,7 @@ namespace RackCad.Tests
                 "Project $.SelectiveRack fila=$.SelectiveRack dueno=Envelope",
                 // I-72 (ADR-0053): the new wrapper slot is classified like the other inactive payloads.
                 "Project $.SteelBeam fila=$.SteelBeam dueno=Envelope", // I-88 (ADR-0085): the slot of the beam, inactive here
+                "Project $.SteelColumn fila=$.SteelColumn dueno=Envelope", // I-88 (ADR-0086): and the one of the column
                 "Project $.StructuralHeader fila=$.StructuralHeader dueno=Envelope",
                 "Payload $.Composite fila=$.Composite dueno=Editor",
                 "Payload $.DefensePieceId fila=$.DefensePieceId dueno=Editor",
