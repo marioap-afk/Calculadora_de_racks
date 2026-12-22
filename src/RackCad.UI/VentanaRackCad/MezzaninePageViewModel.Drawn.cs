@@ -30,7 +30,11 @@ namespace RackCad.UI.VentanaRackCad
             set
             {
                 var on = value && KnowsDrawn;
-                if (on == _onlyMissing) return;
+                if (on == _onlyMissing)
+                {
+                    OnPropertyChanged(nameof(OnlyMissing)); // a box ticked while it cannot be goes back (review)
+                    return;
+                }
                 _onlyMissing = on;
                 _viewsShape = null;
                 ViewsChanged();
@@ -48,7 +52,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!IsEditing) return string.Empty;
                 if (_drawn == null) return "La página no sabe qué vistas de este mezzanine hay en el dibujo: una vista que ya existe se coloca otra vez.";
                 var shown = ViewGroups.SelectMany(group => group.Views).Count(view => view.IsDrawn);
-                return "En el dibujo ya hay " + Counted(_drawn.Count, "vista", "vistas") + " de este mezzanine"
+                return "Según la última lectura del dibujo hay " + Counted(_drawn.Count, "vista", "vistas") + " de este mezzanine"
                        + (shown > 0 ? "; aquí llevan «ya en el dibujo»" : string.Empty)
                        + (_onlyMissing ? ". Con «Solo las que faltan» no se marcan ni se colocan otra vez." : ". Si marcas una, se coloca otra vez, salvo con «Solo las que faltan».");
             }
@@ -61,7 +65,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 var chosen = ChosenViews;
                 if (chosen.Count == 0)
-                    return OnlyMissing && ViewGroups.SelectMany(group => group.Views).All(view => view.IsDrawn)
+                    return OnlyMissing && NothingMissing
                         ? "Todas las vistas del mezzanine ya están en el dibujo: no falta ninguna."
                         : string.Empty;
 
@@ -82,6 +86,12 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         public bool HasViewsSummary => !string.IsNullOrEmpty(ViewsSummary);
+
+        // Every view the list offers is drawn, and so is the cut of every cell: the list shows only the cut of the cell seen and the ones marked (review).
+        private bool NothingMissing =>
+            ViewGroups.SelectMany(group => group.Views).All(view => view.IsDrawn)
+            && Enumerable.Range(1, _rack?.CellCount ?? 0).Select(cell => new MezzanineViewKey(MezzanineViewKind.Section, cell))
+                .Where(key => MezzanineViews.Has(_rack, key)).All(IsDrawn);
 
         private bool IsDrawn(MezzanineViewKey key) => IsEditing && _drawn != null && _drawn.Contains(key);
 

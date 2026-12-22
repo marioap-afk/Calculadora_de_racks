@@ -91,6 +91,7 @@
                                 AutomationProperties.Name="Quitar todas las vistas del orden" Click="OnUnmarkAllViewsClick" Margin="0,0,8,4" />
                         <CheckBox x:Name="InsertPanelOnlyMissingBox" Content="{Binding OnlyMissingLabel}" VerticalAlignment="Center" Margin="0,0,0,4"
                                   IsChecked="{Binding OnlyMissing, Mode=TwoWay}" IsEnabled="{Binding CanOnlyMissing}"
+                                  Visibility="{Binding ShowsOnlyMissing, Converter={StaticResource FlagToVisibility}}"
                                   AutomationProperties.Name="{Binding OnlyMissingLabel}" AutomationProperties.HelpText="{Binding OnlyMissingHelp}"
                                   ToolTipService.ShowOnDisabled="True" ToolTip="{Binding OnlyMissingHelp}" />
                     </WrapPanel>

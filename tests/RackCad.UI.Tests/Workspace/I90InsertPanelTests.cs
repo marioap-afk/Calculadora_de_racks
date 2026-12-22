@@ -127,6 +127,7 @@ namespace RackCad.UI.Tests
             // Today the list gives kinds of view, not addresses: the panel says so and keeps the behaviour of before.
             var panel = Panel();
             Assert.False(panel.CanOnlyMissing);
+            Assert.True(panel.ShowsOnlyMissing); // shown, off, with its reason
             Assert.False(panel.OnlyMissing);
             panel.OnlyMissing = true;
             Assert.False(panel.OnlyMissing);
@@ -137,6 +138,7 @@ namespace RackCad.UI.Tests
             // A new rack has nothing in the drawing.
             var fresh = Panel(newRack: true, existing: new[] { Planta });
             Assert.False(fresh.CanOnlyMissing);
+            Assert.False(fresh.ShowsOnlyMissing); // review: not shown in a new rack
             Assert.Equal(string.Empty, fresh.OnlyMissingHelp);
             Assert.False(fresh.Choice.KnowsDrawing);
         }

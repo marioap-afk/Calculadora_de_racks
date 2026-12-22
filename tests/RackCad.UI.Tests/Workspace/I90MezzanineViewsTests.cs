@@ -149,7 +149,7 @@ namespace RackCad.UI.Tests
             Assert.True(Choice(page, Plan(0)).IsDrawn);
             Assert.Equal("ya en el dibujo", Choice(page, Plan(0)).Status);
             Assert.False(Choice(page, Plan(2)).IsDrawn);
-            Assert.Equal("En el dibujo ya hay 2 vistas de este mezzanine; aquí llevan «ya en el dibujo». Si marcas una, se coloca otra vez, salvo con «Solo las que faltan».",
+            Assert.Equal("Según la última lectura del dibujo hay 2 vistas de este mezzanine; aquí llevan «ya en el dibujo». Si marcas una, se coloca otra vez, salvo con «Solo las que faltan».",
                 page.DrawnText);
 
             // Marked anyway: the summary says it is placed again.
@@ -185,6 +185,34 @@ namespace RackCad.UI.Tests
             page.StopEditing();
             Assert.False(page.KnowsDrawn);
             Assert.False(page.OnlyMissing);
+        }
+
+        // Review: the list shows only the cut of the cell seen; «no falta ninguna» is said only when the cut of every cell is drawn too.
+        [Fact]
+        public void NothingIsMissingOnlyWhenTheCutOfEveryCellIsDrawn()
+        {
+            var catalog = LoadedCatalog.Value;
+            var rack = MezzanineExample.Create(catalog) with { Name = "Norte" };
+            var cuts = Enumerable.Range(1, rack.CellCount).Select(cell => new MezzanineViewKey(MezzanineViewKind.Section, cell)).Where(key => MezzanineViews.Has(rack, key)).ToList();
+            Assert.True(cuts.Count > 1, "the example needs two cuts");
+
+            var listed = new Rig();
+            listed.OpenNorte();
+            var shown = listed.Page.ViewGroups.SelectMany(group => group.Views).Select(view => view.Key).ToList();
+            Assert.Contains(cuts[0], shown);
+            Assert.DoesNotContain(cuts[^1], shown);
+
+            // Every view of the list is drawn, but not the cut of the last cell.
+            var rig = new Rig();
+            rig.OpenNorte(shown.ToArray());
+            rig.Page.OnlyMissing = true;
+            Assert.Empty(rig.Page.ChosenViews);
+            Assert.Equal(string.Empty, rig.Page.ViewsSummary);
+
+            var all = new Rig();
+            all.OpenNorte(shown.Concat(cuts).Distinct().ToArray());
+            all.Page.OnlyMissing = true;
+            Assert.Equal("Todas las vistas del mezzanine ya están en el dibujo: no falta ninguna.", all.Page.ViewsSummary);
         }
     }
 }

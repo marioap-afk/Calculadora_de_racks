@@ -332,7 +332,7 @@
                                    Text="Marca las vistas. AutoCAD pide un punto y las acomoda: las plantas en un renglón, los cortes debajo en columna y, a su derecha, un renglón por línea. Si el mezzanine ya está en el dibujo, también actualiza las que tiene." />
                         <ContentControl x:Name="MezzanineViewMarks" DockPanel.Dock="Top" Margin="0,0,0,8" Focusable="False" Content="{Binding ViewMarks}" AutomationProperties.Name="Marcar varias vistas" />
                         <!-- I-90 (V10): «Solo las que faltan» and what the page knows of the drawing. -->
-                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="{Binding IsEditing, Converter={StaticResource UtFlagToVisibility}}">
                             <CheckBox x:Name="MezzanineOnlyMissingBox" Content="{Binding OnlyMissingLabel}" IsChecked="{Binding OnlyMissing, Mode=TwoWay}" IsEnabled="{Binding CanOnlyMissing}"
                                       AutomationProperties.Name="{Binding OnlyMissingLabel}" AutomationProperties.HelpText="{Binding DrawnText}" />
                             <TextBlock x:Name="MezzanineDrawnText" Text="{Binding DrawnText}" Style="{StaticResource UtOptional}" Margin="0,2,0,0" FontStyle="Italic" />

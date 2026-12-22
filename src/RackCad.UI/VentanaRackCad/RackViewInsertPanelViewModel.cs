@@ -399,6 +399,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Solo las que faltan» can be used: a rack of the drawing whose views the window knows by address.</summary>
         public bool CanOnlyMissing => !_context.IsNewRack && _choice.KnowsDrawing;
 
+        /// <summary>A new rack has nothing in the drawing: the box is not shown (review, narrow panel).</summary>
+        public bool ShowsOnlyMissing => !_context.IsNewRack;
+
         /// <summary>«Solo las que faltan» (V10). Off by default: the panel keeps the behaviour of before (a view that exists can be placed again).</summary>
         public bool OnlyMissing
         {
@@ -600,6 +603,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanMarkAllViews));
             OnPropertyChanged(nameof(CanUnmarkAllViews));
             OnPropertyChanged(nameof(CanOnlyMissing));
+            OnPropertyChanged(nameof(ShowsOnlyMissing));
             OnPropertyChanged(nameof(OnlyMissing));
             OnPropertyChanged(nameof(OnlyMissingHelp));
             OnPropertyChanged(nameof(Summary));

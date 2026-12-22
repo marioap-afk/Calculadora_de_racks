@@ -72,11 +72,104 @@ propios distintos.
 
 ## 4. Freeze
 
-Se completa al cerrar cada hito, con lo implementado y lo que no cambia.
+**Implementado en la rama (código real probado).**
+
+1. **A-1, cancelación de un lote.** No hay deshacer del lote: cada vista se coloca en su transacción y Esc después de la primera deja las
+   anteriores (`PLACEMENT_CANCELLED_PARTIAL_BATCH`). Se corrige el texto, no el comportamiento:
+   - `CancelNote` del panel, con dos o más vistas, dice que las ya colocadas se quedan en el dibujo, enlazadas al rack, y que las demás no
+     se insertan. Con una vista conserva el texto anterior, que era cierto.
+   - La respuesta de AutoCAD a la ventana añade «Se colocaron N de las M vistas pedidas…» cuando se colocó una parte
+     (`RackViewInsertPartial.Tell`). Está en las once respuestas de inserción de Selectivo, Dinámico, Push Back, Cantilever y Cabecera.
+2. **Panel común «Insertar vista…».**
+   - «Todas» y «Ninguna» para todo el panel.
+   - «Todas» y «Ninguna» por grupo (frontales, laterales, planta) cuando el grupo tiene dos o más vistas sin cortes. Los cortes
+     conservan sus botones.
+   - Un resumen antes de confirmar: cuántas vistas, cuáles, una por punto y en el orden de colocación.
+   - La casilla «Solo las que faltan en el dibujo» y la marca «ya en el dibujo» por vista. Solo se encienden cuando la ventana recibe las
+     direcciones de las vistas del dibujo, decodificadas sin coerción (`RackExistingViews.Of`). Sin ellas, la casilla queda apagada y dice
+     por qué.
+3. **Mezzanine.**
+   - La lectura informa qué vistas del mezzanine abierto hay en el dibujo: la clave exacta de sus palabras, sin heurística.
+   - La página las marca «ya en el dibujo» y ofrece «Solo las que faltan en el dibujo». La puerta salta esas vistas en la misma operación.
+     Si no falta ninguna, rechaza la escritura sin tocar el dibujo.
+   - Se añade «Todas las plantas», además de los marcadores que ya había, y un resumen con un solo punto.
+   - La planta por nivel y los cortes no cambian.
+
+**No cambia.**
+
+- El editor clásico.
+- La Cama: una sola vista por diseño.
+- Las cotas, el BOM y la lógica de negocio.
+- La colocación manual por punto de cada vista del panel, que sigue siendo la conducta por defecto.
+- «Insertar» sigue escribiendo el borrador en las vistas existentes (decisión 10 del Dinámico).
+- Los archivos de I-79 e I-88.
+
+**Diferido, con su motivo.**
+
+- **V10 conectado en el panel común.**
+  - La lógica está hecha y probada (`RackViewInsertChoice.Know`, `RackViewInsertPanelContext.ExistingViews`).
+  - Las direcciones solo llegan desde `BrowserRackSummaries` (`ProjectAll`/`ViewOf`, que hoy las decodifica y las tira), desde
+    `RackListViewModel` y desde los registros de `RackCadRackDoor.cs`. Esos archivos los cambia I-79 o I-88.
+  - Siguiente paso, tras integrar I-79 e I-88:
+    1. Conservar en `BrowserRackListEntry` las direcciones no coercidas.
+    2. Pasarlas en `InsertPanelContext()` de cada editor (`RackCadWindowViewModel.Ins.cs` para Selectivo y Dinámico; el parcial de Push
+       Back, Cantilever y Cabecera para los demás).
+- **Colocación automática con punto común en el panel.**
+  - Llevar la elección de la ventana al comando pasa por `RackCadRackDoorPort.cs` (`PendingWrite`), que es un archivo protegido.
+  - Ofrecerlo como palabra clave del jig es una decisión de UX del Owner.
+  - Diseño propuesto: la primera vista con el jig y las demás con `BlockPlacement.AppendReference(P + desplazamiento)`, usando sus
+    extensiones y una separación. No se puede comprobar sin AutoCAD.
+  - Mezzanine, Picking y Viga ya colocan con un solo punto.
+- **Picking y Viga.** Ver §5.
 
 ## 5. Cobertura V01-V16 y diferencias por sistema
 
-Se completa al cerrar la implementación.
+S = cubierto, P = parcial, F = falta, N = no aplica, A = solo en AutoCAD (no comprobado aquí). PIC y VIG reflejan su rama más el prototipo
+externo, sin integrar.
+
+| Clave | Panel común (SEL, DIN, PB1, PB2, CAN, CAB) | MEZ | PIC (prototipo sobre a3ef02fbe) | VIG (ad9242f05) | CAM |
+|---|---|---|---|---|---|
+| V01 preselección | S (sin cambios) | S (sin cambios) | S | S | N |
+| V02 individual y total | S: chips numerados y resumen nuevo | S: resumen nuevo con el total | S: casilla por vista y resumen (prototipo) | P: casillas, sin total | N |
+| V03 por grupo, todas y ninguna | S: «Todas» y «Ninguna» globales y por grupo (nuevo) | S: «Todas las plantas» nuevo, más los marcadores que ya había | S: grupos y «todas» (prototipo) | P: cuatro casillas, sin «todas» | N |
+| V04 planta de un nivel | N (una planta) | S | S: solo la planta del nivel elegido (prototipo) | N | N |
+| V05 un lado o frontal | S | S | S: solo el lado B (prototipo) | S | N |
+| V06 un corte de frentes iguales | P (sin cambios) | S | S: un corte por grupo, con el texto «igual a los frentes…» (prototipo) | N | N |
+| V07 tablas y estructura opcionales | N | N | S (sin cambios: grupos propios) | N | N |
+| V08 CanInsert y selección vacía | S: probado, también con «Ninguna» | S | S: rechazo «Elige al menos una vista» con las vistas sueltas (prototipo) | S | N |
+| V09 vista vinculada | S | S | S | S | N |
+| V10 solo faltantes | P: lógica probada, sin conectar (§4) | S: nuevo, por clave exacta | S (ya existía; el prototipo lo conserva) | F: la lectura no informa qué vistas hay; ver más abajo | N |
+| V11 orden y colocación | P: orden y un punto por vista; el punto común queda diferido (§4) | P: un punto | P: un punto | P: un punto o dos | N |
+| V12 cancelar | S en texto y respuesta (A-1); A en AutoCAD | S: punto antes de escribir | S | A | N |
+| V13 U y REDO | A | A | A | A | A |
+| V14 identidad y BOM tras reabrir | A (GUID sin cambios) | A | A | A | A |
+| V15 actualizar en sitio | sin cambios | sin cambios: «Actualizar» redibuja todo | sin cambios | sin cambios | sin cambios |
+| V16 nuevo frente a existente | S: texto según rack nuevo o del dibujo | S: resumen distinto al editar | S | S | P |
+
+**Diferencias que se conservan.**
+
+- El panel común coloca una vista por punto. Mezzanine, Picking y Viga reparten todas desde un solo punto, en una transacción.
+- En Mezzanine, «Solo las que faltan» se decide en la puerta, con las vistas del dibujo leídas en la misma operación. En el panel común se
+  decidiría en la ventana con las direcciones del explorador.
+- Picking cuenta un corte como dibujado si lo está cualquier frente de su grupo. Mezzanine compara claves exactas (familia y número).
+
+**Parches externos, fuera del repositorio y sin integrar.**
+
+- **Picking** (prototipo probado en una copia de `a3ef02fbe`):
+  - `PickTowerInsertRequest.Keys`: con `null`, la conducta de antes.
+  - `PickTowerDoorRules.ChosenKeysOf` y `CanonicalOf`: el corte de un frente es el del primer frente de su grupo.
+  - La página `PickTowerPageViewModel.Views.cs` con una casilla por vista dentro de los grupos elegidos y un resumen, y el anfitrión de
+    la ventana.
+  - El Plugin no cambia: ya dibuja `PickTowerDoorRules.KeysOf(request, shown)`.
+  - Se aplica después de integrar I-79; no se publica aquí.
+- **Viga** (sin parche):
+  - Ya ofrece las cuatro vistas sueltas, CanInsert y un solo punto.
+  - Falta V10: `SteelBeamRead` no dice qué vistas de la viga hay en el dibujo, aunque la puerta las conoce en
+    `SteelBeamDoorRules.ViewsOf(rackId, drawing)`.
+  - Siguiente paso, tras integrar I-88:
+    1. Añadir `Drawn` (lista de `SteelBeamViewKind`) a `SteelBeamRead` y `SteelBeamWritten`.
+    2. Marcar «ya en el dibujo» en `SteelBeamViewChoice`.
+    3. Filtrar `Insert` en el plan con `OnlyMissing`, como en Mezzanine.
 
 ## 6. Evidencia
 
@@ -84,4 +177,20 @@ Se completa sobre el Candidato.
 
 ## 7. Validación del Owner
 
-Se completa sobre el Candidato.
+Pasos en AutoCAD con el DLL Debug de esta rama. Nada de esto se ha hecho; lo hace el Owner.
+
+1. **A-1.**
+   - En un Selectivo del dibujo, abrir «Insertar vista…» y marcar tres vistas nuevas.
+   - Comprobar que la nota dice que las ya colocadas se quedan.
+   - Insertar, colocar la primera y pulsar Esc en la segunda.
+   - Esperado: la primera queda en el dibujo, enlazada al rack, y la ventana dice «Se colocaron 1 de las 3 vistas pedidas…».
+2. **Panel.**
+   - Probar «Todas», «Ninguna» y los botones del grupo.
+   - Esperado: el resumen cambia con la selección y con «Ninguna» el botón Insertar se apaga.
+   - En un panel estrecho, los textos se ajustan sin cortarse.
+3. **Mezzanine.**
+   - Abrir un mezzanine del dibujo con alguna planta ya dibujada.
+   - Comprobar que esa planta lleva «ya en el dibujo».
+   - Marcar «Solo las que faltan», elegir esa planta y la del nivel 2, e insertar.
+   - Esperado: solo se añade la del nivel 2. Con solo vistas ya dibujadas, la ventana dice que no falta ninguna y el dibujo no cambia.
+4. **U.** Tras cada inserción, U y REDO. Registrar si deshacen la inserción completa (V13).
