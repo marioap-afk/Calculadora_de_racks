@@ -266,7 +266,7 @@ public class PushBackCabeceraInsertedViewDesignTests
         // RACKPUSHBACKINSERTAR («Insertar vista…» of the window) runs that half with the draft the window sent and the project of the picked view.
         var door = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/VentanaRackCad/RackCadPushBackDoorCommands.cs"),
             @"private\s+static\s+void\s+Write\s*\(");
-        Assert.Contains("RackPushBackWindowDrawing.Apply(document, blockId, embed, plan.Project, write.Design, system, pending.RackId, write.InsertViews)", door, StringComparison.Ordinal);
+        Assert.Contains("RackPushBackWindowDrawing.Apply(document, blockId, embed, plan.Project, write.Design, system, pending.RackId, write.InsertViews, RackCad.Plugin.Views.RackViewRowPlacer.For(write.Placement))", Regex.Replace(door, @"\s+", " "), StringComparison.Ordinal);
     }
 
     // ================================================================== Cabecera

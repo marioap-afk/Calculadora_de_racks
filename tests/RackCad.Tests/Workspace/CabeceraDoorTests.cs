@@ -245,7 +245,7 @@ public class CabeceraDoorTests
         var code = WorkspaceHostSource.Code(Commands);
         Assert.Contains("[CommandMethod(\"RACKCABECERAINSERTAR\")]", code, StringComparison.Ordinal);
         var insert = Method(code, "public void InsertCabeceraViews()");
-        InOrder(insert,
+        InOrder(Regex.Replace(insert, @"\s+", " "),
             "RackCadRackDoorPort.TakePendingCabeceraInsert()",
             "door?.Started(pending.RequestId)",
             "pending.Document != RackCadRackDoorPort.KeyOf(document)",
