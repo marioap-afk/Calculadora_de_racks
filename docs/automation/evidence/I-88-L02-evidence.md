@@ -13,9 +13,34 @@ investigación». La que abre la programación: «Prográmala». Y la que llegó
 
 El marco rígido es solo un boceto (D-55 a D-61). No hay código suyo en esta rama.
 
+Con el primer Candidato ya entregado, el Owner corrigió la placa base: «En la columna, el grout debe de ser opcional, así como dibujar las anclas, el barreno debe de quedar redondo
+porque el barreno es redondo si no se ve la ancla» (D-66 a D-68).
+
 ## 2. El Candidato
 
-- `FINAL_CANDIDATE_SHA`: `eaa76c600d0a521bf3ceabe4a0f41de837cf8146`. El código empieza en `147256bdc`; los arreglos de las revisiones y de las alteraciones son `a5c43a053`, `6ccc6f2df`, `1534d6acb` y el propio Candidato.
+### 2.1 El vigente: grout y anclas opcionales
+
+- `FINAL_CANDIDATE_SHA`: `25b007fdc25608fc5a2fc6ebc6b85bda124b6856`. Reemplaza a `eaa76c600`. Los cambios son `0b0baf832`, `01d485abb` y el propio Candidato; antes se unió `main` `212a1f861`
+  (I-89, solo documentos), sin conflictos.
+- **CI de push:** ejecución `51145253222` sobre ese SHA, todos los trabajos en verde. Antes hubo un rojo, en `0b0baf832` (`51141109923`): dos advertencias del compilador en una prueba nueva, corregidas en `01d485abb`.
+- **Core Full en local**, `Category!=Legacy`, con árbol limpio, sobre ese SHA: 23 958 correctas, 403 omitidas, 0 fallos, de 24 361. Se corrió en tres partes a la
+  vez, repartidas por la primera letra de la clase; ninguna prueba se repite entre partes y la suma es el total. 14 min.
+- **UI Full en local**, `Category!=Legacy`, con árbol limpio, sobre ese SHA: 4298 correctas, 34 omitidas, 0 fallos, de 4332; 20 min, a la vez que Core.
+- **Build Debug** del Plugin sobre ese SHA, en su propio worktree: 0 advertencias y 0 errores. DLL `D:\i88-l02-ov2\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`,
+  SHA-256 `9d147fe584ec15776ddadbd31a79c7b06448f421de8f3d234fde1be088fae58f`, ProductVersion `1.0.0+25b007fdc25608fc5a2fc6ebc6b85bda124b6856`. Trae también la página «Viga».
+- **Build Release de la solución**, sin incremental: 0 advertencias `CS`.
+- **En `accoreconsole` aislado, con ese DLL:** 299 comprobaciones, 0 fallos y AUDIT con 0 errores: las 229 del primer Candidato y 70 más, de una columna sin grout y sin anclas. Su planta tiene cuatro
+  círculos enteros de 1 7/8" en línea continua, ninguna vista tiene anclas ni grout, y al ponerlos y quitarlos con «Actualizar» las tres vistas quedan como las calcula el programa. Las órdenes de
+  verdad: 3 comprobaciones, 0 fallos.
+- **A la vista:** la pestaña «Placa base» en imagen, con todo, sin anclas, sin anclas ni grout, y con un cartabón encima de un barreno.
+- **Con pantalla en AutoCAD no se repitió nada con este DLL:** había un AutoCAD abierto en uso. La prueba de §3.2 es del primer Candidato.
+- **Revisión independiente** sobre `0b0baf832`: tres hallazgos y una nota de texto, corregidos en el Candidato con su prueba. El más serio: sin grout o sin anclas, la placa ofrecida dejaba de
+  ajustarse al cambiar de perfil. El revisor no volvió a ver los arreglos. Queda sin cambiar, porque ya estaba: con un barreno escrito a mano más grande que la rondana, el choque con el perfil se
+  mide con la rondana y puede no avisar.
+
+### 2.2 El primero, `eaa76c600`
+
+- SHA: `eaa76c600d0a521bf3ceabe4a0f41de837cf8146`. El código empieza en `147256bdc`; los arreglos de las revisiones y de las alteraciones son `a5c43a053`, `6ccc6f2df`, `1534d6acb` y el propio Candidato.
 - **CI de push:** ejecución `50998461984` sobre ese SHA, todos los trabajos en verde. Antes hubo un rojo, en `a5c43a053` (`50982507825`): el trabajo del Plugin no admite advertencias del compilador y dos pruebas nuevas tenían una (CS8602 y CS8603). Se
   corrigió en `6ccc6f2df`.
 - **Core Full en local**, `Category!=Legacy`, con árbol limpio, sobre ese SHA: 23 954 correctas, 403 omitidas, 0 fallos, de 24 357; 14 min 44 s.
@@ -25,7 +50,7 @@ El marco rígido es solo un boceto (D-55 a D-61). No hay código suyo en esta ra
 - **Antes del Candidato**, dos Core Full: la primera con 16 fallos, todos de listas que cuentan los tipos de rack y las órdenes, que se pusieron al día; la segunda, sin fallos (23 940 de 24 343, con
   403 omitidas).
 
-## 3. En AutoCAD, con ese DLL
+## 3. En AutoCAD, con el DLL del primer Candidato
 
 ### 3.1 Sin pantalla
 
@@ -93,12 +118,12 @@ pruebas. No hay código de RackCad en la traza y las corridas cuentan como corre
 | --- | --- |
 | Arquetipo inicial / final y disparadores | NEW ARCHITECTURE / NEW ARCHITECTURE; M-02 y M-06 |
 | Rondas de Discovery y EXP | 0 con el formato DC; un boceto con el Owner. Sin EXP |
-| Rondas Architect y modo | 0. Dos revisiones independientes, con una segunda vuelta sobre los arreglos (§4) |
+| Rondas Architect y modo | 0. Dos revisiones independientes, con una segunda vuelta sobre los arreglos (§4), y una más sobre la corrección (§2.1) |
 | Gates totales / verificables | 4 en el contrato §8, con «Columna» en lugar de «Viga»; se cerraron juntos en el Candidato |
-| Full locales | 3 de Core (la primera con 16 fallos, la segunda sin fallos, la del Candidato) y 1 de UI |
-| Intentos de Candidato e invalidaciones | 1, sin invalidaciones |
-| Intentos de CI y rojos no leídos | 3 ejecuciones con código; 1 rojo, leído y corregido |
-| Rondas del Owner | 1 sobre el boceto y 1 aclaración; ninguna todavía sobre el programa |
+| Full locales | 4 de Core (la primera con 16 fallos, la segunda sin fallos y las de los dos Candidatos) y 2 de UI |
+| Intentos de Candidato e invalidaciones | 2: el primero lo reemplazó una corrección del Owner |
+| Intentos de CI y rojos no leídos | 6 ejecuciones con código; 2 rojos, leídos y corregidos |
+| Rondas del Owner | 1 sobre el boceto, 1 aclaración y 1 corrección del programa; la validación, pendiente |
 | Desviaciones | Las de §5 |
 | Invalidaciones de Freeze | No aplica: no hay Freeze |
 | Hallazgos escapados después del merge | No aplica todavía |

@@ -107,7 +107,7 @@ en espera de su validación.
 **Este lote hace la columna:**
 
 1. La página «Nuevo › Columna»: un perfil del catálogo AISC (W, S, HSS, C o L), su posición y su alto, de abajo de la placa base a la punta.
-2. La placa base con sus anclas (barreno y rondana según la tabla 14-2 de AISC), el grout y su barreno; varios grupos de cartabones, cada uno con su lugar y sus medidas; y la tapa de la
+2. La placa base con sus anclas (barreno y rondana según la tabla 14-2 de AISC), el grout y su barreno, que se pueden quitar, igual que el dibujo de las anclas (D-66 a D-68); varios grupos de cartabones, cada uno con su lugar y sus medidas; y la tapa de la
    punta con sus barrenos.
 3. Las vigas que recibe, de una plantilla de viga del dibujo o de un perfil del catálogo: a qué lado y a qué altura, con ángulo de asiento, placa de cortante, ménsula, o solo los barrenos
    para la placa o los ángulos de esa viga.
