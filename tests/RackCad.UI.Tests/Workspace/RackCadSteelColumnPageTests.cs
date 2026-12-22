@@ -461,7 +461,8 @@ namespace RackCad.UI.Tests
             // The grout goes with its hole, and comes back with it as it was.
             Box(page, "Grueso del grout").Text = "2";
             Check(page, "Grout debajo de la placa").IsChecked = false;
-            Assert.Equal((0.0, (SteelColumnGroutHole)null), (Plate().Grout, Plate().GroutHole));
+            Assert.Equal(0, Plate().Grout);
+            Assert.Null(Plate().GroutHole);
             Assert.DoesNotContain(Cells(page), cell => cell.Name is "Grueso del grout" or "Barreno para el grout");
             Assert.False(page.HasErrors);
             Check(page, "Grout debajo de la placa").IsChecked = true;

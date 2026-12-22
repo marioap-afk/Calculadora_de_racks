@@ -9,7 +9,7 @@
 ## 1. Preparación
 
 1. Cierra AutoCAD del todo y ábrelo con un dibujo nuevo en pulgadas (`INSUNITS` = 1).
-2. `NETLOAD` y elige `D:\i88-l02-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`. Si pregunta, «Load Once».
+2. `NETLOAD` y elige `D:\i88-l02-ov2\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`. Si pregunta, «Load Once».
 3. `RACKCAD`, y en «Nuevo» pulsa «Columna». También la abre la orden `RACKCOLUMNA`.
 
 ## 2. Casos
@@ -28,9 +28,11 @@ se llama «Columna 1». Sale en la lista de racks de la ventana al pulsar «Volv
 2. Pon la orilla a los lados en `1`. Lee el aviso y mira en rojo las anclas que nombra. Regrésala a `2 1/2`.
 3. En «Filas a lo ancho» y «Filas a lo fondo» escribe `3`. Quita y pon «Solo en la orilla, ninguna adentro».
 4. En «De lado a lado» elige «Corrida a la derecha» con `2`, y después «Centrada en la columna».
-5. Marca «Barreno para el grout».
+5. Marca «Barreno para el grout». Quita «Grout debajo de la placa» y ponlo otra vez.
+6. Quita «Dibujar las anclas» y pulsa «Actualizar». Mira la planta en AutoCAD. Vuelve a marcar «Dibujar las anclas» y pulsa «Actualizar» otra vez.
 
-**Debe verse:** la placa desde arriba, la base de frente y en 3D cambian con cada cosa, y sus cotas dicen lo que escribiste.
+**Debe verse:** la placa desde arriba, la base de frente y en 3D cambian con cada cosa, y sus cotas dicen lo que escribiste. El barreno del grout se va y regresa con el grout.
+Sin las anclas quedan los barrenos, redondos y en línea continua, en la página y en AutoCAD.
 
 ### CL-03. Varios cartabones distintos
 
