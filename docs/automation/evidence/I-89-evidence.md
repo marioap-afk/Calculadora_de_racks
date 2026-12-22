@@ -51,13 +51,13 @@
 | Escenarios legítimos, en copias | V06 de SEL cambiado y regenerado, y un sistema nuevo con columna en A, B y C: el verificador da OK y la prueba pasa 35 de 35 |
 | Core Full local sobre `e8e90494e`, árbol limpio, SDK 8.0.423, con el bloqueo común | 23731 superadas, 0 con error, 403 omitidas (24134 en total) |
 | Core Full local sobre `b9f5b4b03` (ronda anterior) | El mismo resultado |
-| UI Full local | **No ejecutada**: ninguna prueba UI lee los archivos cambiados, y así se evita robar el foco. La cubre la CI |
+| UI Full local | En el cierre, sobre el Candidato exacto en copia limpia, 4184 superadas, 0 con error y 34 omitidas (sin Legacy) |
 | CI push de `e8e90494e`, corrida 50953694503 | `success` en los seis jobs: Tests, Build UI, UI partes 1 y 2, UI Tests y Build Plugin |
 | CI push de `b9f5b4b03`, corrida 50948321334 | `success` en los seis jobs |
-| Builds Debug locales de UI y Plugin | No ejecutados: no cambia código. La CI compila UI y Plugin |
+| Builds Debug locales de UI y Plugin | En el cierre se compiló Plugin Debug con sus referencias, incluida UI. Cero errores. Los cuatro ensamblados llevan el SHA del Candidato |
 | `git merge-tree` contra I-79 `a3ef02fbe`, I-88 `ad9242f05` e I-90 `b4a1fbf10` | Sin conflictos. El único archivo común es `docs/ROADMAP.md`, en filas separadas |
 
-El proceso corto omite Freeze aparte (el contrato §4 hace de Freeze), conformidad Architect/Coordinator y tag. No se integró nada.
+En la preparación del Candidato se siguió el proceso corto. El contrato §4 hizo de Freeze y no hubo una ronda separada de Architect/Coordinator. El cierre añade la comprobación local de UI y del build, y la verificación de integración sigue WORKFLOW §11.
 
 ## 4. Revisión independiente
 
@@ -81,7 +81,7 @@ La revisión no concede la conformidad del Owner.
 
 ## 5. Owner Validation
 
-No se ha hecho. Sin AutoCAD. Guía corta, sobre `e8e90494e` o un commit posterior que solo toque documentación:
+El 2026-12-22 el Owner dio la orden explícita de integrar I-89. La aprobación se limita a I-89. No se atribuye al Owner la ejecución de las pruebas. Sin AutoCAD. Guía reproducible sobre `e8e90494e` o un commit posterior que solo toque documentación:
 
 1. `pwsh -NoProfile -File docs/paridad/verificar-paridad.ps1`: debe decir «Paridad OK: 68 criterios funcionales x 11 sistemas…».
 2. `pwsh -NoProfile -File docs/paridad/probar-verificar-paridad.ps1`: debe decir «Casos: 35, fallidos: 0».

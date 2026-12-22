@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-89
 title: Capacidades de desarrollo — matriz de paridad con fuente de verdad y regla de proceso
 type: docs
-status: candidate
+status: integrated
 workflow: V2
 conceptual_initiative: I-89
 delivery_unit: I-89 (una sola unidad; solo documentación y su verificador local)
@@ -98,7 +98,7 @@ sistema nuevo y cada función transversal vuelve a descubrir qué le falta, y la
 
 ## 6. Owner Validation
 
-Sin AutoCAD. El Owner revisa la matriz, la regla de WORKFLOW §4 y ejecuta los dos comandos de AGENTS. La guía corta
+El Owner autorizó integrar I-89 el 2026-12-22. La iniciativa es documental y no requiere AutoCAD. La guía corta
 está en la evidencia.
 
 ## 7. Hallazgos fuera de alcance
