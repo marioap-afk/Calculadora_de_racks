@@ -40,8 +40,10 @@ namespace RackCad.Application.Systems.SteelBeams
         internal static string Listed(IReadOnlyList<int> numbers)
         {
             if (numbers.Count > 2 && numbers.Last() - numbers[0] == numbers.Count - 1) return numbers[0] + " a " + numbers.Last();
-            return numbers.Count < 2 ? string.Concat(numbers) : string.Join(", ", numbers.Take(numbers.Count - 1)) + " y " + numbers.Last();
+            return Listed(numbers.Select(number => number.ToString(CultureInfo.InvariantCulture)).ToArray());
         }
+
+        internal static string Listed(IReadOnlyList<string> texts) => texts.Count < 2 ? string.Concat(texts) : string.Join(", ", texts.Take(texts.Count - 1)) + " y " + texts[^1];
     }
 
     /// <summary>One thickness or one diameter a list offers.</summary>

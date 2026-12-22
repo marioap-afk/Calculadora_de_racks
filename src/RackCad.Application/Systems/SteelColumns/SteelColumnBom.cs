@@ -32,14 +32,7 @@ namespace RackCad.Application.Systems.SteelColumns
             {
                 new BomLine { Category = Section, ProfileId = column.Content.SectionId, Description = parts.Section.Designation, Length = Math.Round(parts.CutLength, 4), Quantity = 1 },
             };
-            pieces.AddRange(PiecesOf(parts).GroupBy(piece => (piece.Category, piece.Description, piece.Length)).Select(same => new BomLine
-            {
-                Category = same.Key.Category,
-                ProfileId = same.Key.Description,
-                Description = same.Key.Description,
-                Length = same.Key.Length,
-                Quantity = same.Count(),
-            }));
+            pieces.AddRange(LinesOf(PiecesOf(parts)));
             return new BillOfMaterials(new[]
             {
                 new BomComponent
@@ -54,8 +47,18 @@ namespace RackCad.Application.Systems.SteelColumns
             });
         }
 
-        /// <summary>What the column is, in one line: «W12X65, con placa base, 2 cartabones, tapa y 1 asiento».</summary>
-        public static string DescriptionOf(SteelColumnParts parts)
+        /// <summary>The equal pieces, once and with how many there are.</summary>
+        internal static IEnumerable<BomLine> LinesOf(IEnumerable<(string Category, string Description, double Length)> pieces) => pieces.GroupBy(piece => piece).Select(same => new BomLine
+        {
+            Category = same.Key.Category,
+            ProfileId = same.Key.Description,
+            Description = same.Key.Description,
+            Length = same.Key.Length,
+            Quantity = same.Count(),
+        });
+
+        /// <summary>What the column is, in one line: «W12X65, con placa base, 2 cartabones, tapa y 1 asiento». <paramref name="more"/> is what a frame puts on it.</summary>
+        public static string DescriptionOf(SteelColumnParts parts, params string[] more)
         {
             var content = parts.Column.Content;
             var with = new List<string>();
@@ -72,6 +75,7 @@ namespace RackCad.Application.Systems.SteelColumns
             Say(Of(SteelColumnArrivalKind.ShearTab), "placa de cortante", "placas de cortante");
             Say(Of(SteelColumnArrivalKind.Bracket), "ménsula", "ménsulas");
             Say(parts.Stiffeners.Count, "atiesador", "atiesadores");
+            with.AddRange(more);
             return parts.Section.Designation + (with.Count == 0 ? string.Empty : ", con " + (with.Count == 1 ? with[0] : string.Join(", ", with.Take(with.Count - 1)) + " y " + with.Last()));
         }
 
@@ -90,23 +94,23 @@ namespace RackCad.Application.Systems.SteelColumns
 
         public static string TextOf(double thickness, double one, double other) => SteelBeamBom.TextOf(thickness, one, other);
 
-        private static string Inches(double value) => SteelBeamNumbers.Inches(Math.Round(value, 4));
+        internal static string Inches(double value) => SteelBeamNumbers.Inches(Math.Round(value, 4));
 
-        private static string Holes(int count, double diameter) => count + (count == 1 ? " barreno Ø " : " barrenos Ø ") + Inches(diameter);
+        internal static string Holes(int count, double diameter) => count + (count == 1 ? " barreno Ø " : " barrenos Ø ") + Inches(diameter);
 
         /// <summary>«1 1/4" × 22" × 22", 4 barrenos Ø 1 7/8" para ancla de 1"».</summary>
         public static string TextOf(SteelColumnParts parts, SteelColumnBasePlate plate) => TextOf(plate.Thickness, plate.Width, plate.Depth) + ", " + Holes(parts.Anchors.Count, parts.AnchorHole) + " para ancla de " + Inches(plate.AnchorDiameter);
 
         public static string TextOf(SteelColumnParts parts, SteelColumnCap cap) => TextOf(cap.Thickness, cap.Width, cap.Depth) + (cap.Holes == null ? ", sin barrenos" : ", " + Holes(parts.CapHoles.Count, cap.Holes.Diameter));
 
-        private static IEnumerable<(string Category, string Description, double Length)> PiecesOf(SteelColumnParts parts)
+        internal static IEnumerable<(string Category, string Description, double Length)> PiecesOf(SteelColumnParts parts, bool hasCap = true)
         {
             var content = parts.Column.Content;
             if (content.Base is { } plate)
                 yield return (Plate, "Placa base " + TextOf(parts, plate) + " (" + plate.AnchorsAcross + " × " + plate.AnchorsDeep + (plate.AnchorsAcross > 2 && plate.AnchorsDeep > 2 && plate.OnlyAround ? ", solo en la orilla" : string.Empty)
                     + EdgesOf(plate) + ")" + (plate.GroutHole is { } grout ? ", y uno de Ø " + Inches(grout.Diameter) + " para el grout" : string.Empty), 0);
             foreach (var gusset in parts.Gussets.Select(one => content.Gussets[one.Group])) yield return (Gusset, "Cartabón de la base " + TextOf(gusset.Thickness, gusset.Along, gusset.Tall) + ClipOf(gusset.Clip), 0);
-            if (content.Cap is { } cap)
+            if (hasCap && content.Cap is { } cap)
                 yield return (Plate, "Tapa " + TextOf(parts, cap) + (cap.Holes is not { } holes ? string.Empty : " (" + holes.Across + " × " + holes.Deep
                     + (holes.Across > 1 ? ", cada " + Inches(holes.SpacingX) + " a lo ancho" : string.Empty) + (holes.Deep > 1 ? ", cada " + Inches(holes.SpacingZ) + " a lo fondo" : string.Empty) + ")"), 0);
             foreach (var placed in parts.Arrivals)
@@ -147,13 +151,17 @@ namespace RackCad.Application.Systems.SteelColumns
 
         // What tells two columns of the same section apart in the total of the drawing: where everything that is made is. Which beam asked for a hole says nothing, nor from which side of
         // its plate, nor in which order the pieces were described: only the pieces and the holes.
-        private static string MarkOf(SteelColumnParts parts)
+        private static string MarkOf(SteelColumnParts parts) => MarkOf(parts.Pieces);
+
+        /// <summary>The mark of what those pieces make: each one by its corners, however it is told.</summary>
+        internal static string MarkOf(IEnumerable<SteelColumnPiece> pieces)
         {
-            static string Number(double value) => (Math.Round(value, 3) is var round && round != 0 ? round : 0).ToString(CultureInfo.InvariantCulture) + " "; // never «-0»
+            // Twice, so what falls in the middle of two numbers falls to the same one wherever the piece stands.
+            static string Number(double value) => (Math.Round(Math.Round(value, 6), 3) is var round && round != 0 ? round : 0).ToString(CultureInfo.InvariantCulture) + " "; // never «-0»
             static string Point(SteelPoint point) => Number(point.X) + Number(point.Y) + Number(point.Z);
             static string Drill(SteelColumnDrill drill) => Point(drill.Middle - drill.Out * (drill.Depth / 2)) + Number(drill.Width) + Number(drill.Height);
-            static string Piece(SteelColumnPiece piece) => (int)piece.Kind + ":" + string.Concat(piece.Base.Select(Point)) + Point(piece.Along) + "|" + string.Join(";", piece.Drills.Select(Drill).Distinct().OrderBy(text => text, StringComparer.Ordinal));
-            var text = string.Join("\n", parts.Pieces.Where(piece => piece.Kind is not (SteelColumnPieceKind.Beam or SteelColumnPieceKind.Grout or SteelColumnPieceKind.Washer or SteelColumnPieceKind.Nut or SteelColumnPieceKind.Rod))
+            static string Piece(SteelColumnPiece piece) => (int)piece.Kind + ":" + string.Concat(piece.Base.Concat(piece.Base.Select(point => point + piece.Along)).Select(Point).OrderBy(point => point, StringComparer.Ordinal)) + "|" + string.Join(";", piece.Drills.Select(Drill).Distinct().OrderBy(text => text, StringComparer.Ordinal));
+            var text = string.Join("\n", pieces.Where(piece => piece.Kind is not (SteelColumnPieceKind.Beam or SteelColumnPieceKind.Shim or SteelColumnPieceKind.Grout or SteelColumnPieceKind.Washer or SteelColumnPieceKind.Nut or SteelColumnPieceKind.Rod))
                 .Select(Piece).OrderBy(piece => piece, StringComparer.Ordinal));
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).Substring(0, 6);
         }

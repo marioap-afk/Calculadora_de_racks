@@ -95,9 +95,9 @@ namespace RackCad.Application.Systems.SteelBeams
             return work.Count == 0 ? string.Empty : " (" + string.Join("; ", work) + ")";
         }
 
-        private static IEnumerable<(string Category, string Description, double Length)> PiecesOf(SteelBeamParts parts)
+        internal static IEnumerable<(string Category, string Description, double Length)> PiecesOf(SteelBeamParts parts, bool hasPlates = true)
         {
-            foreach (var plate in parts.Plates) yield return (Plate, (plate.Kind == SteelBeamEndKind.EndPlate ? "Placa de extremo " : "Placa de apoyo ") + TextOf(plate.Plate) + GridOf(plate.Plate), 0);
+            foreach (var plate in parts.Plates.Where(_ => hasPlates)) yield return (Plate, (plate.Kind == SteelBeamEndKind.EndPlate ? "Placa de extremo " : "Placa de apoyo ") + TextOf(plate.Plate) + GridOf(plate.Plate), 0);
             foreach (var angle in parts.Angles)
             {
                 var angles = parts.EndAt(angle.IsRight).Angles;

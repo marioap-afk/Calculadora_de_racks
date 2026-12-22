@@ -113,10 +113,26 @@ namespace RackCad.Application.Systems.SteelColumns
 
         /// <summary>A beam that arrives: the page shows it, and nothing draws nor counts it with the column.</summary>
         Beam,
+
+        /// <summary>Of the beam of a frame: a plate or an angle of its ends.</summary>
+        Plate,
+
+        /// <summary>In a frame, what fills the room over the beam: it is drawn, not counted.</summary>
+        Shim,
     }
 
-    /// <summary>A hole through a piece: the middle of it on one of its faces, to where that face looks, its width, its height and how deep it goes.</summary>
-    public sealed record SteelColumnDrill(SteelPoint Middle, SteelPoint Out, double Width, double Height, double Depth);
+    /// <summary>
+    /// A hole through a piece: the middle of it on one of its faces, to where that face looks, its width, its height and how deep it goes. In a plate that lies down its width is from
+    /// left to right and its height from back to front.
+    /// </summary>
+    public sealed record SteelColumnDrill(SteelPoint Middle, SteelPoint Out, double Width, double Height, double Depth)
+    {
+        /// <summary>To where its height goes.</summary>
+        internal SteelPoint Tall => Math.Abs(Out.Y) > 0.5 ? new SteelPoint(0, 0, 1) : new SteelPoint(0, 1, 0);
+
+        /// <summary>To where its width goes.</summary>
+        internal SteelPoint Wide => Tall.Cross(Out);
+    }
 
     /// <summary>
     /// A solid of the column: a flat outline carried along a vector. <see cref="Of"/> is the group or the beam it is of. An angle is two of them with the same <see cref="Body"/>:

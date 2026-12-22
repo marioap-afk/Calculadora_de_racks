@@ -73,7 +73,7 @@ namespace RackCad.Application.Systems.SteelColumns
             .OrderBy(face => face.Corners.Max(eye.Near)).Select(face => new SteelColumnSolidFace(face.Kind, face.Corners.Select(eye.OnPaper).ToArray(), 0, Array.Empty<IReadOnlyList<Point2D>>())).ToArray();
 
         // The furthest first: a piece goes when nothing left is behind it. With two that are each behind the other, the boxes around them cannot say it: any goes.
-        private static IReadOnlyList<SteelColumnSolidFace> Paint(IReadOnlyList<SteelColumnPiece> pieces, SteelEye eye)
+        internal static IReadOnlyList<SteelColumnSolidFace> Paint(IReadOnlyList<SteelColumnPiece> pieces, SteelEye eye)
         {
             var left = pieces.Select(piece => new Solid(piece, eye)).ToList();
             var faces = new List<SteelColumnSolidFace>();
@@ -117,10 +117,10 @@ namespace RackCad.Application.Systems.SteelColumns
             {
                 // On the face that is seen, whichever of the two it goes through.
                 var middle = drill.Out.Dot(face.Normal) > 0 ? drill.Middle : drill.Middle - drill.Out * drill.Depth;
-                var up = Math.Abs(drill.Out.Y) > 0.5 ? new SteelPoint(0, 0, 1) : new SteelPoint(0, 1, 0);
-                var across = up.Cross(drill.Out).Unit();
-                var (radius, straight) = (drill.Width / 2, Math.Max(0, drill.Height - drill.Width) / 2);
-                return (IReadOnlyList<Point2D>)Enumerable.Range(0, 32).Select(at => at * Math.PI / 16).Select(angle => eye.OnPaper(middle + across * (radius * Math.Cos(angle)) + up * (radius * Math.Sin(angle) + (Math.Sin(angle) >= 0 ? straight : -straight)))).ToArray();
+                var radius = Math.Min(drill.Width, drill.Height) / 2;
+                // A slotted hole is a round one whose two halves are apart.
+                double At(double turn, double size) => radius * turn + (turn >= 0 ? 1 : -1) * (size / 2 - radius);
+                return (IReadOnlyList<Point2D>)Enumerable.Range(0, 32).Select(at => at * Math.PI / 16).Select(angle => eye.OnPaper(middle + drill.Wide * At(Math.Cos(angle), drill.Width) + drill.Tall * At(Math.Sin(angle), drill.Height))).ToArray();
             }).ToArray();
         }
     }

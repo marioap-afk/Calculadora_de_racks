@@ -200,6 +200,18 @@ namespace RackCad.Application.Systems.SteelColumns
         /// <summary>What is seen of some pieces with nothing else in front.</summary>
         internal static IReadOnlyList<SteelColumnShape> Apart(SteelEye eye, IReadOnlyList<SteelColumnPiece> pieces) => Solids(eye, pieces, Array.Empty<Cover>()).Where(shape => !shape.IsHidden).ToArray();
 
+        /// <summary>
+        /// All of those pieces, the hidden lines too, without a line over another: one that is behind another, or an edge of a section where a plate already has its own, is only drawn where
+        /// it is alone. <paramref name="cut"/> are the sections cut over everything else.
+        /// </summary>
+        internal static IReadOnlyList<SteelColumnShape> Whole(SteelEye eye, IReadOnlyList<SteelColumnPiece> pieces, IEnumerable<IReadOnlyList<Point2D>> cut)
+        {
+            var shapes = Solids(eye, pieces, cut.Select(outline => new Cover(outline, _ => 1e6, -1)).ToArray());
+            bool IsLast(SteelColumnShape shape) => shape.IsHidden || shape.Kind == SteelColumnShapeKind.Profile;
+            var lines = new SteelColumnLines(shapes.Where(shape => !IsLast(shape)));
+            return shapes.Where(shape => !IsLast(shape)).Concat(shapes.Where(IsLast).OrderBy(shape => shape.IsHidden).SelectMany(lines.Rest).ToArray()).ToArray();
+        }
+
         private static bool SameBox(SteelColumnPiece piece, SteelColumnBox box) => piece.Base[0].X == box.MinX && piece.Base[1].X == box.MaxX && piece.Base[0].Z == box.MinZ && piece.Base[2].Z == box.MaxZ;
 
         // From the front or the right the section says its lines; from the other two sides they are the same, with what is nearest turned around.
@@ -348,13 +360,13 @@ namespace RackCad.Application.Systems.SteelColumns
                         var (halfWidth, halfHeight) = (drill.Width / 2, drill.Height / 2);
                         var over = covers.Where(cover => cover.MaxX > at.X - halfWidth && cover.MinX < at.X + halfWidth && cover.MaxY > at.Y - halfHeight && cover.MinY < at.Y + halfHeight).ToArray(); // the few that may
                         var isHidden = over.Length > 0 && InHole.Count(part => IsCovered(new Point2D(at.X + part.X * halfWidth, at.Y + part.Y * halfHeight), near, over)) * 2 > InHole.Length;
-                        yield return drill.Height > drill.Width + Hair ? Slot(at, drill.Width, drill.Height, isHidden) : new SteelColumnShape(SteelColumnShapeKind.Hole, new[] { at }, true, isHidden, drill.Width / 2);
+                        yield return Math.Abs(drill.Height - drill.Width) > Hair ? Slot(at, drill.Width, drill.Height, isHidden) : new SteelColumnShape(SteelColumnShapeKind.Hole, new[] { at }, true, isHidden, drill.Width / 2);
                         continue;
                     }
 
                     var (one, other) = (eye.OnPaper(drill.Middle), eye.OnPaper(drill.Middle - drill.Out * drill.Depth));
                     var isUpright = Math.Abs(one.X - other.X) < Hair;
-                    var half = (isUpright || Math.Abs(drill.Out.Y) > 0.5 ? drill.Width : drill.Height) / 2;
+                    var half = (Math.Abs((isUpright ? eye.Right : eye.Up).Dot(drill.Wide)) > 0.5 ? drill.Width : drill.Height) / 2;
                     foreach (var side in new[] { -half, half })
                         yield return new SteelColumnShape(SteelColumnShapeKind.Hole, isUpright ? new[] { new Point2D(one.X + side, one.Y), new Point2D(other.X + side, other.Y) } : new[] { new Point2D(one.X, one.Y + side), new Point2D(other.X, other.Y + side) }, false, true);
                 }
@@ -362,8 +374,10 @@ namespace RackCad.Application.Systems.SteelColumns
 
         private static SteelColumnShape Slot(Point2D at, double width, double height, bool isHidden)
         {
-            var (radius, straight) = (width / 2, (height - width) / 2);
-            var over = Enumerable.Range(0, 9).Select(step => Math.PI * step / 8).Select(angle => new Point2D(at.X + radius * Math.Cos(angle), at.Y + straight + radius * Math.Sin(angle))).ToArray();
+            // Half of it, with a round end, and the other half: up or, in one that lies down, to the right.
+            var (radius, straight, lies) = (Math.Min(width, height) / 2, Math.Abs(height - width) / 2, width > height);
+            var over = Enumerable.Range(0, 9).Select(step => Math.PI * step / 8 - (lies ? Math.PI / 2 : 0))
+                .Select(angle => new Point2D(at.X + (lies ? straight : 0) + radius * Math.Cos(angle), at.Y + (lies ? 0 : straight) + radius * Math.Sin(angle))).ToArray();
             return new SteelColumnShape(SteelColumnShapeKind.Hole, over.Concat(over.Select(point => new Point2D(2 * at.X - point.X, 2 * at.Y - point.Y))).ToArray(), true, isHidden);
         }
 

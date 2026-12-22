@@ -149,7 +149,7 @@ namespace RackCad.Application.Systems.SteelColumns
         }
 
         // The usual gage of the bolts of a flange.
-        private static double GageOf(SteelBeamSection beam) => beam == null || beam.Width >= 5 ? 3.5 : beam.Width >= 3.5 ? 2.25 : 1.5;
+        internal static double GageOf(SteelBeamSection beam) => beam == null || beam.Width >= 5 ? 3.5 : beam.Width >= 3.5 ? 2.25 : 1.5;
 
         private static double WideFor(SteelBeamSection beam) => Math.Max(6, Math.Ceiling((beam?.Width ?? 6.5) + 1.5));
 
