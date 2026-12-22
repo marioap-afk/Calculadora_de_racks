@@ -90,7 +90,8 @@ namespace RackCad.UI.VentanaRackCad
         private SteelBeamRead _lastRead;
         private string _status = string.Empty;
         private bool _statusFailed;
-        private bool _isStale;
+        private bool _areTemplatesStale; // the drawing changed since they were read
+        private bool _isBeamStale; // and since the beam opened was
 
         // ------------------------------------------------------------------ the beam of the drawing opened in the page
 
@@ -174,7 +175,11 @@ namespace RackCad.UI.VentanaRackCad
             if (!IsEditing || !CanLetGo) return;
             var name = OpenedName;
             LetGo();
-            if (_beam.Name == name) Show(_beam with { Name = string.Empty }); // it is another beam: RackCad gives it the next name of the drawing, unless it is written
+
+            // It is another beam: RackCad gives it the next name of the drawing, unless it is written.
+            SteelBeam Unnamed(SteelBeam beam) => beam.Name == name ? beam with { Name = string.Empty } : beam;
+            SettlePast(Unnamed, onlyTheOneShown: true);
+            Show(Unnamed(_beam));
             Say(string.Empty, failed: false);
         }
 
@@ -185,6 +190,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _opened = null;
             _clean = null;
+            _isBeamStale = false;
             ViewsChanged();
             RaiseDoor();
         }
@@ -268,8 +274,12 @@ namespace RackCad.UI.VentanaRackCad
 
             if (read.Opens && _catalog != null)
             {
+                // Read again: when it is the same one there is nothing to change, and what «Deshacer» has of other beams stays in any case.
+                var isAgain = IsOpened(session, read.RackId);
                 _opened = new OpenedSteelBeam(read.RackId, session, read.Name);
-                Load(read.Beam);
+                _isBeamStale = false;
+                if (!isAgain) Load(read.Beam);
+                else if (!Equals(read.Beam, _clean)) LoadAgain(read.Beam);
                 Say(string.Empty, failed: false);
                 return;
             }
@@ -298,6 +308,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (answer.Beam != null)
                 {
                     _opened = new OpenedSteelBeam(answer.RackId, session, answer.Beam.Name);
+                    _isBeamStale = false;
                     var changed = !Equals(_beam, _sent);
                     _clean = answer.Beam;
                     // What the drawing gave it is not a change to undo.
@@ -307,13 +318,13 @@ namespace RackCad.UI.VentanaRackCad
                 }
                 else TemplateWritten();
 
-                TemplateReachedPast();
+                TemplateReachedPast(session);
                 if (_operation == SteelBeamOperation.Insert) CloseViews();
             }
             else
             {
                 if (IsEditing) LetGoIfGone(answer.Message);
-                _isStale |= answer.Message == SteelBeamDoorTexts.TemplateGone;
+                _areTemplatesStale |= answer.Message == SteelBeamDoorTexts.TemplateGone;
             }
 
             Say(answer.Message, answer.Failed);
@@ -332,17 +343,24 @@ namespace RackCad.UI.VentanaRackCad
         {
             ReadCatalog();
             RaiseDoor();
-            if (_isStale) Reread(quiet: true);
+            if (CanReread) Reread(quiet: true);
             else ReadTemplates();
         }
 
-        /// <summary>Something that is not the page changed the drawing since it was read: a «U», another command.</summary>
-        public bool IsStale => _isStale;
+        /// <summary>Something that is not the page changed the drawing since the beam opened, or the templates, were read: a «U», another command.</summary>
+        public bool IsStale => _areTemplatesStale || _isBeamStale;
+
+        /// <summary>There is something to read again: a beam with changes to write is not, or they would be lost.</summary>
+        public bool CanReread => _areTemplatesStale || (_isBeamStale && !IsDirty);
+
+        public string StaleText => _isBeamStale && IsDirty ? "El dibujo cambió desde que se leyó esta viga, que tiene cambios sin escribir: «Actualizar» la escribe como se ve aquí." : "El dibujo cambió desde que se leyó esta página.";
 
         internal void DrawingChanged(SessionId session)
         {
-            if (_isStale || (_templatesSession != session && _opened?.Session != session)) return;
-            _isStale = true;
+            _areTemplatesStale |= _templatesSession == session;
+            _isBeamStale |= _opened?.Session == session;
+            for (var at = 0; at < _past.Count; at++)
+                if (_past[at].Opened?.Session == session) _past[at] = _past[at] with { IsStale = true };
             RaiseDoor();
         }
 
@@ -409,7 +427,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             nameof(IsEditing), nameof(OpenedRackId), nameof(OpenedName), nameof(IsDirty), nameof(StateText), nameof(CanUpdate), nameof(UpdateTip), nameof(CanInsert), nameof(InsertReason), nameof(IsWaiting),
             nameof(CanLetGo), nameof(CanUndo), nameof(CanSaveToLibrary), nameof(StatusText), nameof(HasStatus), nameof(StatusFailed), nameof(TemplateStateText), nameof(IsOffTemplate), nameof(CanWriteTemplate),
-            nameof(CanSaveTemplate), nameof(CanChangeTemplate), nameof(IsStale), nameof(UpdateTemplateText), nameof(TemplateTip), nameof(CanConfirmTemplate),
+            nameof(CanSaveTemplate), nameof(CanChangeTemplate), nameof(IsStale), nameof(CanReread), nameof(StaleText), nameof(UpdateTemplateText), nameof(TemplateTip), nameof(CanConfirmTemplate),
         };
 
         private void RaiseDoor()

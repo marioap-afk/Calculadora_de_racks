@@ -116,6 +116,21 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "Troqueles 1: 1 troquel queda junto al alma: falta 1/4\" para la tuerca." }, Notices(Holed(Plain(C10, rotation, mirrored), small)).Where(notice => notice.Contains("alma")).ToArray());
         }
 
+        // Where the web is: at the back when what is at the right of the table goes to the front.
+        [Theory]
+        [InlineData(0, false, 1)]
+        [InlineData(180, false, -1)]
+        [InlineData(0, true, -1)]
+        [InlineData(90, false, 1)]
+        [InlineData(270, false, -1)]
+        public void TheWebOfAChannelIsAtOneSide(int rotation, bool mirrored, int side)
+        {
+            var section = Plain(C10, rotation, mirrored).Parts().Section;
+            var web = section.Boxes[0];
+            Assert.Equal(side, section.AcrossSide);
+            Assert.Equal(-side, Math.Sign(section.IsUpright ? web.MinZ + web.MaxZ : web.MinY + web.MaxY + section.Height));
+        }
+
         // ------------------------------------------------------------------ what a plate hides
 
         [Fact]
@@ -206,6 +221,53 @@ namespace RackCad.Tests
             var pair = Flange(SteelBeamHolePlace.BothFlanges) with { Rows = 2, RowSpacing = 3.5 };
             Assert.Equal(" (troqueles: 4 en los patines)", Work(pair));
             Assert.Equal(" (troqueles: 4 en los patines)", Work(pair, pair));
+        }
+
+        // The row that is apart may be over another one of the plate.
+        [Fact]
+        public void TheRowOfBelowOverAnotherIsSaid()
+        {
+            SteelBeam Lower(double lower) => Beam.With(content => content with { Left = content.Left with { Plate = content.Left.Plate with { Holes = SteelBeamTestKit.Grid(5) with { LowerRow = lower } } } }); // 18" with rows at 3, 6, 9, 12 and 15
+            const string Said = "Extremo izquierdo: hay barrenos que se enciman: sepáralos más.";
+            Assert.Empty(Notices(Lower(1.5)));
+            Assert.Equal(new[] { Said }, Notices(Lower(2.5)));
+            Assert.Equal(new[] { Said }, Notices(Lower(3))); // the same place
+            Assert.Equal(new[] { 9, 10, 11, 12 }, SteelBeamRules.HoleNoticesOf(Lower(2.5).Parts(), Lower(2.5).Parts().PlateAt(false)).Single().Holes);
+        }
+
+        [Fact]
+        public void OnlyWhatIsOnThePlateFallsOnIt()
+        {
+            const string Said = "cae sobre la placa de apoyo";
+            bool Falls(string section, int rotation, SteelBeamHolePlace place)
+            {
+                var beam = Holed(Plain(section, rotation), Flange(place) with { From = SteelBeamFrom.RightEnd, At = 4 }).With(content => content with { Right = new SteelBeamEnd(SteelBeamEndKind.BearingPlate, SteelBeamTestKit.BearingPlate()) });
+                return SteelBeamRules.GroupNoticesOf(beam.Parts(), 0).Any(notice => notice.Contains(Said));
+            }
+
+            Assert.True(Falls(SteelBeamTestKit.W21, 0, SteelBeamHolePlace.BottomFlange));
+            Assert.False(Falls(SteelBeamTestKit.W21, 0, SteelBeamHolePlace.TopFlange));
+            Assert.False(Falls(SteelBeamTestKit.W21, 90, SteelBeamHolePlace.BottomFlange)); // it is upright, at the back
+            Assert.True(Falls(C10, 90, SteelBeamHolePlace.Web)); // open to the top, its web is what is on the plate
+            Assert.False(Falls(C10, 270, SteelBeamHolePlace.Web));
+        }
+
+        [Fact]
+        public void ACutThatDoesNotFitInTheStiffenerIsAnError()
+        {
+            SteelBeam With(double clip) => Beam.With(content => content with { Stiffeners = new[] { SteelBeamEditing.NewStiffener with { Clip = clip } } });
+            Assert.Empty(SteelBeamRules.ErrorsOf(With(2.7), SteelBeamTestKit.Catalog));
+            Assert.Equal("Atiesadores 1: su chaflán no cabe en la placa: va hasta 2 11/16\".", Assert.Single(SteelBeamRules.ErrorsOf(With(5), SteelBeamTestKit.Catalog)));
+        }
+
+        // As many as the limits let: the notices are worked out at every change of the page.
+        [Fact]
+        public void ManyStiffenersAreLookedAtOnce()
+        {
+            var many = Beam.With(content => content with { Stiffeners = Enumerable.Range(0, 50).Select(at => SteelBeamEditing.NewStiffener with { From = SteelBeamFrom.LeftEnd, At = 10 + at * 0.4, Count = 50, Spacing = 45, Thickness = 0.25 }).ToArray() }) with { Length = 2400 };
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Empty(Enumerable.Range(0, 50).SelectMany(at => SteelBeamRules.StiffenerNoticesOf(many.Parts(), at)));
+            Assert.True(watch.Elapsed.TotalSeconds < 10, watch.Elapsed.ToString()); // it was 36 s, for one time
         }
 
         [Fact]
@@ -362,6 +424,11 @@ namespace RackCad.Tests
             var plan = Plan(new SteelBeamWriteRequest(1, Session, changed, "A", Array.Empty<SteelBeamViewKind>()), Register(), View(carrier, "A"));
             Assert.Null(plan.Beam.TemplateId);
             Assert.Equal("V-1", Assert.Single(DrawingTemplatesRegister.Parse(plan.RegisterJson).Beams).Name);
+
+            // Also when the page had already let it go, or took another one.
+            var second = new SteelBeamTemplate("T2", "V-2", changed.Content);
+            foreach (var beam in new[] { SteelBeamTemplates.LetGo(changed), SteelBeamTemplates.Follow(changed, second) })
+                Assert.Equal(new[] { "V-1", "V-2" }, DrawingTemplatesRegister.Parse(Plan(new SteelBeamWriteRequest(1, Session, beam, "A", Array.Empty<SteelBeamViewKind>()), Register(second), View(carrier, "A")).RegisterJson).Beams.Select(one => one.Name).OrderBy(name => name).ToArray());
 
             var taken = Plan(new SteelBeamWriteRequest(1, Session, carrier, null, new[] { SteelBeamViewKind.Frontal }), Register(template with { Id = "T2" }));
             Assert.Null(taken.Beam.TemplateId);

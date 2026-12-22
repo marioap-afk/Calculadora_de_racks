@@ -103,6 +103,26 @@ namespace RackCad.Application.Systems.SteelBeams
 
         public IReadOnlyList<SteelBeamPlacedGroupHole> GroupHoles { get; }
 
+        private IReadOnlyList<(int One, int Other)> _stiffenerClashes;
+
+        /// <summary>The groups of stiffeners with one that is over another of another group (the first one has the lower number).</summary>
+        internal IReadOnlyList<(int One, int Other)> StiffenerClashes => _stiffenerClashes ??= StiffenerClashesOf();
+
+        private IReadOnlyList<(int One, int Other)> StiffenerClashesOf()
+        {
+            var clashes = new HashSet<(int, int)>();
+            var ones = Stiffeners.Select(one => (one.Group, one.MinX, one.MaxX, MinZ: one.Outline.Min(point => point.X), MaxZ: one.Outline.Max(point => point.X), MinY: one.Outline.Min(point => point.Y), MaxY: one.Outline.Max(point => point.Y)))
+                .OrderBy(one => one.MinX).ToArray();
+            for (var one = 0; one < ones.Length; one++)
+                for (var other = one + 1; other < ones.Length && ones[other].MinX < ones[one].MaxX - 1e-6; other++)
+                {
+                    var (a, b) = (ones[one], ones[other]);
+                    if (a.Group != b.Group && a.MinZ < b.MaxZ - 1e-6 && b.MinZ < a.MaxZ - 1e-6 && a.MinY < b.MaxY - 1e-6 && b.MinY < a.MaxY - 1e-6) clashes.Add((Math.Min(a.Group, b.Group), Math.Max(a.Group, b.Group)));
+                }
+
+            return clashes.OrderBy(pair => pair).ToArray();
+        }
+
         private IReadOnlyList<(int One, int Other)> _groupClashes;
 
         /// <summary>The groups of holes with one that is over another: of the same group, or of two of them (the first one has the lower number).</summary>
@@ -215,6 +235,9 @@ namespace RackCad.Application.Systems.SteelBeams
         /// <summary>The height of a stiffener: the one it says, or from flange to flange.</summary>
         public double HeightOf(SteelBeamStiffener stiffener) => stiffener.Height ?? Math.Round(Section.Clear, 4);
 
+        /// <summary>The largest cut of its corners a stiffener takes: with more there is no plate against the web.</summary>
+        public double MostClipOf(SteelBeamStiffener stiffener) => Math.Min(WidthOf(stiffener), HeightOf(stiffener) / 2) * 0.9;
+
         /// <summary>How much an end plate goes past the beam on that side of its depth; negative when it does not reach.</summary>
         public double PastBeam(SteelBeamPlacedPlate plate, bool isAbove) => isAbove ? plate.Box.MaxY : -Section.Height - plate.Box.MinY;
 
@@ -297,7 +320,7 @@ namespace RackCad.Application.Systems.SteelBeams
         {
             var (width, height) = (WidthOf(stiffener), HeightOf(stiffener));
             var top = stiffener.Height == null || (stiffener.Against == SteelBeamFlange.Top) != Section.IsTurnedOver ? Section.Clear / 2 : -Section.Clear / 2 + height;
-            var clip = Math.Max(0, Math.Min(stiffener.Clip, Math.Min(width, height / 2) * 0.9));
+            var clip = Math.Max(0, Math.Min(stiffener.Clip, MostClipOf(stiffener)));
             foreach (var x in PlacesOf(stiffener))
                 foreach (var side in Section.SidesOf(stiffener.Sides))
                 {

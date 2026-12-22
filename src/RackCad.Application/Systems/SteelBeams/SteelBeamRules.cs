@@ -88,6 +88,8 @@ namespace RackCad.Application.Systems.SteelBeams
                     var stiffener = content.Stiffeners[at];
                     if (parts.PlacesOf(stiffener).Any(x => x - stiffener.Thickness / 2 < parts.ProfileStart - 1e-6 || x + stiffener.Thickness / 2 > parts.ProfileEnd + 1e-6))
                         errors.Add("Atiesadores " + (at + 1) + ": alguno queda fuera del perfil.");
+                    if (stiffener.Clip > parts.MostClipOf(stiffener) + 1e-6)
+                        errors.Add("Atiesadores " + (at + 1) + ": su chaflán no cabe en la placa: va hasta " + SteelBeamNumbers.Inches(Math.Floor(parts.MostClipOf(stiffener) * 16) / 16) + ".");
                     if (parts.HeightOf(stiffener) > section.Clear + 1e-3)
                         errors.Add("Atiesadores " + (at + 1) + ": no caben entre los patines, que dejan " + SteelBeamNumbers.Inches(section.Clear) + ".");
                 }
@@ -170,7 +172,20 @@ namespace RackCad.Application.Systems.SteelBeams
             foreach (var group in plate.Holes.Where(hole => Edge(hole) >= radius - 1e-6).GroupBy(Hits).Where(group => group.Key != null))
                 Say(group, isEnd ? "choca" : "queda", isEnd ? "chocan" : "quedan", (isEnd ? "con " : "bajo ") + group.Key + " de la viga: falta 1/4\" para la tuerca.");
 
-            if ((grid.Rows > 1 && grid.Pitch < grid.Diameter) || (grid.Columns > 1 && grid.Gage < grid.Diameter)) notices.Add(("los barrenos se enciman: sepáralos más.", plate.Holes.Select(hole => hole.Number).ToArray()));
+            // The rows as they are, with the one that is apart; the columns of all of them are the same.
+            var over = new List<SteelBeamPlacedHole>();
+            foreach (var line in new[] { plate.Holes.GroupBy(hole => Math.Round(hole.Z, 6)), plate.Holes.GroupBy(hole => Math.Round(isEnd ? hole.Y : hole.X, 6)) })
+                foreach (var ones in line)
+                {
+                    var row = ones.OrderBy(hole => isEnd ? hole.Y : hole.X).ThenBy(hole => hole.Z).ToArray();
+                    for (var at = 1; at < row.Length; at++)
+                    {
+                        var (dy, dz) = (isEnd ? row[at].Y - row[at - 1].Y : row[at].X - row[at - 1].X, row[at].Z - row[at - 1].Z);
+                        if (Math.Sqrt(dy * dy + dz * dz) < grid.Diameter - 1e-6) over.AddRange(new[] { row[at - 1], row[at] });
+                    }
+                }
+
+            if (over.Count > 0) notices.Add(("hay barrenos que se enciman: sepáralos más.", over.Select(hole => hole.Number).Distinct().OrderBy(number => number).ToArray()));
             return notices;
         }
 
@@ -243,9 +258,7 @@ namespace RackCad.Application.Systems.SteelBeams
             var notices = new List<string>();
             if (!parts.Section.TakesStiffeners) return notices;
             if (parts.WidthOf(parts.Beam.Content.Stiffeners[group]) > parts.Section.Outstand + 1e-3) notices.Add("salen del patín, que deja " + SteelBeamNumbers.Inches(parts.Section.Outstand) + " desde el alma.");
-            var others = parts.Stiffeners.Where(other => other.Group != group && parts.Stiffeners.Any(one => one.Group == group && Meet((one.MinX, one.MaxX), (other.MinX, other.MaxX))
-                && Meet(RangeOf(one.Outline, point => point.X), RangeOf(other.Outline, point => point.X)) && Meet(RangeOf(one.Outline, point => point.Y), RangeOf(other.Outline, point => point.Y)))).Select(other => other.Group + 1).Distinct().ToArray();
-            if (others.Length > 0) notices.Add("se enciman con los del grupo " + SteelBeamNumbers.Listed(others) + ".");
+            AddOthers(notices, parts.StiffenerClashes, group);
             return notices;
         }
 
@@ -313,8 +326,10 @@ namespace RackCad.Application.Systems.SteelBeams
                 Say(hole => Edge(hole) < radius - 1e-6, "se sale del patín, que mide " + SteelBeamNumbers.Inches(section.FlangeWidth) + " de ancho.", "se salen del patín, que mide " + SteelBeamNumbers.Inches(section.FlangeWidth) + " de ancho.");
                 Say(hole => Edge(hole) >= radius - 1e-6 && Edge(hole) < least - 1e-6, "queda a menos de 1 1/2 diámetros de la orilla del patín.", "quedan a menos de 1 1/2 diámetros de la orilla del patín.");
                 Say(hole => Web(hole) < radius + NutRoom - 1e-6, "queda junto al alma: falta 1/4\" para la tuerca.", "quedan junto al alma: falta 1/4\" para la tuerca.");
-                Say(hole => !hole.IsTop && parts.Plates.Any(plate => plate.Kind == SteelBeamEndKind.BearingPlate && hole.X > plate.Box.MinX && hole.X < plate.Box.MaxX), "cae sobre la placa de apoyo.", "caen sobre la placa de apoyo.");
             }
+
+            // Whatever part of the section is on the plate: its bottom flange, or the web of a channel that lies on it.
+            Say(hole => hole.IsVertical && hole.Through.MinY <= -section.Height + 1e-6 && parts.Plates.Any(plate => plate.Kind == SteelBeamEndKind.BearingPlate && hole.X > plate.Box.MinX && hole.X < plate.Box.MaxX), "cae sobre la placa de apoyo.", "caen sobre la placa de apoyo.");
 
             bool IsOff(SteelBeamPlacedGroupHole hole) => hole.MinX < parts.ProfileStart - 1e-6 || hole.MaxX > parts.ProfileEnd + 1e-6;
             Say(IsOff, "queda fuera del largo del perfil.", "quedan fuera del largo del perfil.");
@@ -336,9 +351,15 @@ namespace RackCad.Application.Systems.SteelBeams
 
             Say(hole => parts.Stiffeners.Any(stiffener => IsByStiffener(hole, stiffener)), one.Place == SteelBeamHolePlace.Web ? "cae sobre un atiesador." : "queda junto a un atiesador: no entra la tuerca.", one.Place == SteelBeamHolePlace.Web ? "caen sobre un atiesador." : "quedan junto a un atiesador: no entra la tuerca.");
             if (parts.GroupClashes.Contains((group, group))) notices.Add("se enciman: sepáralos más.");
-            var others = parts.GroupClashes.Where(pair => pair.One != pair.Other && (pair.One == group || pair.Other == group)).Select(pair => (pair.One == group ? pair.Other : pair.One) + 1).ToArray();
-            if (others.Length > 0) notices.Add("se enciman con los del grupo " + SteelBeamNumbers.Listed(others) + ".");
+            AddOthers(notices, parts.GroupClashes, group);
             return notices;
+        }
+
+        // The other groups that are over this one.
+        private static void AddOthers(List<string> notices, IEnumerable<(int One, int Other)> clashes, int group)
+        {
+            var others = clashes.Where(pair => pair.One != pair.Other && (pair.One == group || pair.Other == group)).Select(pair => (pair.One == group ? pair.Other : pair.One) + 1).ToArray();
+            if (others.Length > 0) notices.Add("se enciman con los del grupo " + SteelBeamNumbers.Listed(others) + ".");
         }
 
         public static string FamilyName(StructuralSectionFamily family) => family switch

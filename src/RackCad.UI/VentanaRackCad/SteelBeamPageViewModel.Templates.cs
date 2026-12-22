@@ -171,15 +171,15 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // The beams of the drawing that follow the template were written with it, whichever the page has now; the ones «Deshacer» would bring back are as they are there.
-        private void TemplateReachedPast()
+        private void TemplateReachedPast(SessionId session)
         {
             if (_sentTemplate == null) return;
             bool Follows(SteelBeam beam) => SteelBeamTemplates.SameId(beam.TemplateId, _sentTemplate.Id);
-            if (_sentAction == SteelBeamTemplateAction.Rename) SettlePast(beam => Follows(beam) ? beam with { TemplateName = _sentTemplate.Name } : beam);
-            else if (_sentAction == SteelBeamTemplateAction.Delete) SettlePast(beam => Follows(beam) ? SteelBeamTemplates.LetGo(beam) : beam);
+            if (_sentAction == SteelBeamTemplateAction.Rename) SettlePast(beam => Follows(beam) ? beam with { TemplateName = _sentTemplate.Name } : beam, session: session);
+            else if (_sentAction == SteelBeamTemplateAction.Delete) SettlePast(beam => Follows(beam) ? SteelBeamTemplates.LetGo(beam) : beam, session: session);
             else if (_sentAction == SteelBeamTemplateAction.Save)
                 for (var at = 0; at < _past.Count; at++)
-                    if (_past[at] is { Opened: not null, Clean: { } clean } past && Follows(clean))
+                    if (_past[at] is { Opened: { } opened, Clean: { } clean } past && opened.Session == session && Follows(clean))
                     {
                         var now = SteelBeamTemplates.Follow(clean, _sentTemplate);
                         _past[at] = past with { Beam = Equals(past.Beam, clean) ? now : past.Beam, Clean = now };
@@ -273,7 +273,7 @@ namespace RackCad.UI.VentanaRackCad
         private void TakeTemplates(IReadOnlyList<SteelBeamTemplateEntry> templates, SessionId? session)
         {
             (_templates, _templatesSession) = (templates, session);
-            _isStale = false;
+            _areTemplatesStale = false;
             if (_templates == null || (_asked != null && !_templates.Any(entry => SteelBeamTemplates.SameId(entry.Template.Id, _asked.Id)))) CloseQuestion();
             RefreshTemplates();
         }

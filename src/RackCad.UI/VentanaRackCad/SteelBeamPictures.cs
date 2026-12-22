@@ -96,6 +96,10 @@ namespace RackCad.UI.VentanaRackCad
             var side = view.Kind == SteelBeamViewKind.LateralRight ? -1 : 1;
             if (!view.Shapes.Any(shape => shape.Kind == SteelBeamShapeKind.Profile && shape.IsClosed && !shape.IsHidden)) // that one is filled already
                 foreach (var contour in parts.Section.Contour()) sheet.Figure(SteelBeamLooks.Steel, contour.Select(point => frame.At(new Point2D(side * point.X, point.Y))).ToArray(), true);
+            var isRight = side < 0;
+            foreach (var (minZ, maxZ, outline) in parts.Gussets.Where(one => one.IsRight == isRight).Select(one => (one.MinZ, one.MaxZ, one.Triangle))
+                         .Concat(parts.GussetPlates.Where(one => one.IsRight == isRight).Select(one => (-one.Width / 2, one.Width / 2, one.Outline)))) // and so are its gussets
+                sheet.Box(SteelBeamLooks.Gusset, frame.X(side * minZ), frame.Y(outline.Max(point => point.Y)), frame.X(side * maxZ), frame.Y(outline.Min(point => point.Y)));
             Draw(sheet, frame, view);
         }
 

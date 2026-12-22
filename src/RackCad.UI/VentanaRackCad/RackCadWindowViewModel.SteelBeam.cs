@@ -19,6 +19,7 @@ namespace RackCad.UI.VentanaRackCad
         private IRackCadSteelBeamDoorPort _steelBeamDoor;
         private SessionId? _steelBeamAsked; // the drawing whose templates were asked for while the page was shown
         private bool _steelBeamReadComes; // the page is shown for a beam that is read next, with the templates
+        private bool _steelBeamOpens; // the beam that is read was asked for by the user, who goes to the page with it
 
         /// <summary>The page «Viga».</summary>
         public SteelBeamPageViewModel SteelBeam { get; private set; }
@@ -52,18 +53,20 @@ namespace RackCad.UI.VentanaRackCad
             PropertyChanged += OnWindowChangedForSteelBeam;
         }
 
-        // Another request of the window waits, or not; the drawing presented changed: what the page can ask follows. The templates of another drawing are asked for once.
+        // Another request of the window waits, or not; the drawing presented changed: what the page can ask follows.
         private void OnWindowChangedForSteelBeam(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName != nameof(IsWaitingForAutoCad) && e.PropertyName != nameof(HeaderText)) return;
-            Contained(() =>
-            {
-                if (SteelBeam == null) return;
-                SteelBeam.HostChanged();
-                if (_steelBeamAsked != Panel.PresentedSession) _steelBeamAsked = null;
-                if (!IsSteelBeamPage || _inFlight != null || _shortcutAsking || !(Panel.PresentedSession is SessionId session) || _steelBeamAsked == session) return;
-                SteelBeam.ReadTemplates();
-            });
+            Contained(() => SteelBeam?.HostChanged());
+        }
+
+        // From Present, once each time the window follows AutoCAD: the page that is shown reads the templates of a drawing it never read, also when AutoCAD was busy before.
+        private void PresentSteelBeam()
+        {
+            if (SteelBeam == null) return;
+            SteelBeam.HostChanged();
+            if (_steelBeamAsked != Panel.PresentedSession) _steelBeamAsked = null;
+            if (IsSteelBeamPage && _inFlight == null && !_shortcutAsking && Panel.PresentedSession != null && _steelBeamAsked == null) SteelBeam.ReadTemplates();
         }
 
         // From ShowPage: what the center shows follows the page.
@@ -143,10 +146,11 @@ namespace RackCad.UI.VentanaRackCad
         void ISteelBeamPageHost.SaveSteelBeamToLibrary()
         {
             // What is saved is what the page shows then, but of this beam: with another one in the page it would go under the name of this one.
-            var loaded = SteelBeam.Loaded;
+            var (loaded, rack, session) = (SteelBeam.Loaded, SteelBeam.OpenedRackId, SteelBeam.OpenedSession);
+            bool IsOther() => SteelBeam.Loaded != loaded && !(session is SessionId own && SteelBeam.IsOpened(own, rack)); // read again, it is the same one
             BeginLibrarySave(new RackCadLibrarySaveSource(SteelBeam, SteelBeam.Beam.Name, "Viga", () => ChangesNote(!SteelBeam.IsEditing, SteelBeam.IsDirty),
                 name => (RackProject.ForSteelBeam(SteelBeam.Beam with { Name = name }), null),
-                () => SteelBeam.Loaded != loaded ? "La página «Viga» ya tiene otra viga: vuelve a ella y pulsa «Guardar en biblioteca…» otra vez." : SteelBeam.LibraryRefusal()));
+                () => IsOther() ? "La página «Viga» ya tiene otra viga: vuelve a ella y pulsa «Guardar en biblioteca…» otra vez." : SteelBeam.LibraryRefusal()));
         }
 
         // A beam of the library, as a new one of the page.
@@ -188,7 +192,7 @@ namespace RackCad.UI.VentanaRackCad
 
         void ISteelBeamPageHost.ShowError(Exception exception) => ShowError(exception);
 
-        private string RequestSteelBeamRead(string rack)
+        private string RequestSteelBeamRead(string rack, bool opens = true)
         {
             if (rack == null) return SteelBeamPageViewModel.NoDrawingText;
             if (_inFlight == null && SteelBeam.OpenRefusal() is string unwritten)
@@ -197,6 +201,7 @@ namespace RackCad.UI.VentanaRackCad
                 return unwritten;
             }
 
+            _steelBeamOpens = opens; // before the call: the answer may come during it
             return AskSteelBeam(SteelBeamOperation.Read, rack, null, null, (id, session) => _steelBeamDoor.RequestSteelBeam(new RackDoorRequest(id, session, rack)));
         }
 
@@ -205,11 +210,11 @@ namespace RackCad.UI.VentanaRackCad
             if (_steelBeamReadComes) return null;
             _steelBeamAsked = Panel.PresentedSession;
             var refusal = AskSteelBeam(SteelBeamOperation.Templates, null, null, null, (id, session) => _steelBeamDoor.RequestSteelBeam(new RackDoorRequest(id, session, null)));
-            if (refusal != null) _steelBeamAsked = null; // AutoCAD was busy: the next change of the window asks again, once this call is over
+            if (refusal != null) _steelBeamAsked = null; // AutoCAD was busy: it is asked again the next time the window follows it
             return refusal;
         }
 
-        string ISteelBeamPageHost.RequestSteelBeam(string rackId) => _steelBeamReadComes ? null : RequestSteelBeamRead(rackId);
+        string ISteelBeamPageHost.RequestSteelBeam(string rackId) => _steelBeamReadComes ? null : RequestSteelBeamRead(rackId, opens: false);
 
         string ISteelBeamPageHost.RequestSteelBeamWrite(SteelBeamWriteRequest request, SteelBeamOperation operation)
         {
@@ -264,8 +269,8 @@ namespace RackCad.UI.VentanaRackCad
                 if (read == null || !(TakeSteelBeamRequest(read.RequestId, isWrite: false) is DoorRequest request)) return;
                 SteelBeam.ReadAnswered(read, request.Session);
                 RaiseWaiting();
-                if (read.Opens) ShowPage(RackCadWindowPage.Viga);
-                else if (!IsSteelBeamPage && request.RackId != null) Say(SteelBeam.StatusText, failed: SteelBeam.StatusFailed);
+                if (read.Opens && _steelBeamOpens) ShowPage(RackCadWindowPage.Viga);
+                else if (!IsSteelBeamPage && request.RackId != null && !read.Opens) Say(SteelBeam.StatusText, failed: SteelBeam.StatusFailed);
             });
         }
 

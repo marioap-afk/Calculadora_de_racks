@@ -1438,6 +1438,7 @@ namespace RackCad.UI.VentanaRackCad
             Contained(PresentDrawingChange); // T6 st: a command that is not of the window and changed the drawing marks the editors of its drawing
             Contained(PresentVariables); // T4 va
             Contained(PresentTemplates); // I-76
+            Contained(PresentSteelBeam); // I-88
             Contained(FollowSelectionOfTheActiveRack);
             Contained(PresentBom); // T4 bom
             Contained(PresentWarehouse); // T5 al

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.StructuralSections;
 using RackCad.Application.Systems.SteelBeams;
+using RackCad.Application.Workspace;
 using RackCad.Domain.Systems.SteelBeams;
 
 namespace RackCad.UI.VentanaRackCad
@@ -79,7 +80,7 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isByTwoPoints;
 
         /// <summary>What «Deshacer» brings back: the beam and, where another one took its place, which one was opened and how it was written.</summary>
-        private sealed record PastSteelBeam(SteelBeam Beam, bool WasTogether, bool WasReplaced = false, OpenedSteelBeam Opened = null, SteelBeam Clean = null);
+        private sealed record PastSteelBeam(SteelBeam Beam, bool WasTogether, bool WasReplaced = false, OpenedSteelBeam Opened = null, SteelBeam Clean = null, bool IsStale = false);
 
         internal SteelBeamPageViewModel(ISteelBeamPageHost host, Func<StructuralSectionCatalog> loadCatalog)
         {
@@ -190,7 +191,7 @@ namespace RackCad.UI.VentanaRackCad
             _past.RemoveAt(_past.Count - 1);
             if (last.WasReplaced)
             {
-                (_opened, _clean) = (last.Opened, last.Clean);
+                (_opened, _clean, _isBeamStale) = (last.Opened, last.Clean, last.IsStale);
                 _loaded++;
                 ViewsChanged();
             }
@@ -218,8 +219,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void Replace(SteelBeam beam)
         {
-            var had = new PastSteelBeam(_beam, _endsTogether, true, _opened, _clean);
-            _opened = null;
+            var had = new PastSteelBeam(_beam, _endsTogether, true, _opened, _clean, _isBeamStale);
+            (_opened, _isBeamStale) = (null, false);
             Load(beam);
             Remember(had);
             Say(string.Empty, failed: false);
@@ -238,15 +239,33 @@ namespace RackCad.UI.VentanaRackCad
             CloseQuestion();
             ViewsChanged();
             Show(beam);
+            ShowSection(); // also when it is the one of the beam before: the search may not have it
+        }
+
+        // The beam opened, as the drawing has it now. The changes the page wrote of it are not to undo any more; the beams there were before it are.
+        private void LoadAgain(SteelBeam beam)
+        {
+            var before = _past.Take(_past.FindLastIndex(past => past.WasReplaced) + 1).ToList();
+            Load(beam);
+            _past.AddRange(before);
+            RaiseDoor();
         }
 
         // What the drawing did to the beams it has is done to the ones «Deshacer» would bring back too: one that was as the drawing had it still is.
-        private void SettlePast(Func<SteelBeam, SteelBeam> settle, bool onlyTheOneShown = false)
+        private void SettlePast(Func<SteelBeam, SteelBeam> settle, bool onlyTheOneShown = false, SessionId? session = null)
         {
-            var from = onlyTheOneShown ? _past.FindLastIndex(past => past.WasReplaced) + 1 : 0;
-            for (var at = from; at < _past.Count; at++)
+            // The changes of a beam come before the mark that another one took its place, which says which one it was.
+            var of = _opened;
+            for (var at = _past.Count - 1; at >= 0; at--)
             {
                 var past = _past[at];
+                if (past.WasReplaced)
+                {
+                    if (onlyTheOneShown) return;
+                    of = past.Opened;
+                }
+
+                if (session != null && of != null && of.Session != session) continue; // of another drawing
                 _past[at] = past with { Beam = settle(past.Beam), Clean = past.Clean == null ? null : settle(past.Clean) };
             }
         }

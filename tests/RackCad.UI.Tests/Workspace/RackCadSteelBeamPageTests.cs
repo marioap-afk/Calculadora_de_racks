@@ -395,9 +395,9 @@ namespace RackCad.UI.Tests
 
             // One that does not come from the list brings the list to it.
             page.ChangeContent(content => SteelBeamEditing.WithSection(content, "AISC-C-C10X15_3", Sections));
-            Assert.Equal(("C10X15.3", "Canal (C)", string.Empty), (page.Section.Designation, page.SectionFamily.Label, page.SectionFilter));
+            Assert.Equal(("C10X15.3", "Canal (C)", string.Empty), (page.Section!.Designation, page.SectionFamily.Label, page.SectionFilter));
             page.Undo();
-            Assert.Equal("W12X26", page.Section.Designation);
+            Assert.Equal("W12X26", page.Section!.Designation);
         }
 
         [Fact]
@@ -812,7 +812,19 @@ namespace RackCad.UI.Tests
             rig.Window.ShowPage(RackCadWindowPage.Bom);
             rig.Window.ShowPage(RackCadWindowPage.Viga);
             Assert.Null(rig.Door.Reads.Last().RackId);
-            Assert.Equal((120.0, false), (rig.Page.Beam.Length, rig.Page.IsStale));
+            Assert.Equal(120.0, rig.Page.Beam.Length);
+
+            // The beam was not read, and what the page shows of it may not be what the drawing has: it goes on saying it, until the changes are written or undone.
+            Assert.Equal((true, false), (rig.Page.IsStale, rig.Page.CanReread));
+            Assert.Contains("«Actualizar» la escribe como se ve aquí", rig.Page.StaleText);
+            rig.Page.Undo();
+            Assert.Equal((true, true), (rig.Page.IsStale, rig.Page.CanReread));
+
+            // The templates come with the page «Plantillas de dibujo» too: the beam is as old as it was.
+            rig.Page.TemplatesRead(Array.Empty<SteelBeamTemplateEntry>(), Session);
+            Assert.True(rig.Page.IsStale);
+            rig.Page.StopEditing();
+            Assert.False(rig.Page.IsStale);
 
             // A template that went tells the same.
             var other = new Rig(templates: Entry("T1", "V-1", Start.Content));
@@ -821,6 +833,78 @@ namespace RackCad.UI.Tests
             other.Page.ConfirmTemplate();
             other.Door.Written(SteelBeamDoorTexts.Refused(other.Door.Writes[0], SteelBeamDoorTexts.TemplateGone));
             Assert.Equal((true, true), (other.Page.StatusFailed, other.Page.IsStale));
+        }
+
+        // Reading again the beam that is there does not take away what «Deshacer» has of another one, nor takes the user back to the page.
+        [Fact]
+        public void ReadingAgainKeepsTheBeamsOfBefore()
+        {
+            var rig = new Rig();
+            var page = rig.Open();
+            Box(page, "Largo de la viga").Text = "77"; // a beam that is nowhere else
+            page.Reset();
+            page.Insert();
+            var written = rig.Door.Writes[0].Beam with { Name = "Viga 1" };
+            rig.Door.Written(new SteelBeamWritten(rig.Door.Writes[0].RequestId, true, false, "Se insertó.", "VIG-9", written, Array.Empty<SteelBeamTemplateEntry>()));
+
+            void ReadAgain(SteelBeam beam)
+            {
+                page.DrawingChanged(Session);
+                rig.Window.ShowPage(RackCadWindowPage.Bom);
+                rig.Window.ShowPage(RackCadWindowPage.Viga);
+                Assert.Equal("VIG-9", rig.Door.Reads.Last().RackId);
+                rig.Window.ShowPage(RackCadWindowPage.Biblioteca);
+                rig.Door.Read(new SteelBeamRead(rig.Door.Reads.Last().RequestId, "VIG-9", true, beam.Name, beam, null, Array.Empty<SteelBeamTemplateEntry>()));
+                Assert.False(rig.Window.IsSteelBeamPage); // the user is somewhere else by now
+                Assert.Equal((beam.Length, false, false), (page.Beam.Length, page.IsDirty, page.IsStale));
+            }
+
+            ReadAgain(written);
+            ReadAgain(written with { Length = 99 }); // the drawing has another one
+            page.Undo();
+            Assert.Equal((77.0, false), (page.Beam.Length, page.IsEditing));
+        }
+
+        [Fact]
+        public void ACopyDoesNotTakeTheNameBackWithUndo()
+        {
+            var rig = new Rig();
+            rig.OpenFirst();
+            Box(rig.Page, "Largo de la viga").Text = "160";
+            rig.Page.StopEditing();
+            rig.Page.Undo();
+            Assert.Equal((string.Empty, 240.0), (rig.Page.NameText, rig.Page.Beam.Length));
+        }
+
+        // A drawing and its copy have the same templates: what is written in one is not in the other.
+        [Fact]
+        public void ATemplateOfAnotherDrawingDoesNotReachTheBeamsOfThisOne()
+        {
+            var entry = Entry("T1", "V-1", Start.Content, "VIG-1");
+            var rig = new Rig(templates: entry);
+            rig.OpenFirst(SteelBeamTemplates.Follow(Start, entry.Template), entry);
+            var page = rig.Page;
+            page.Reset();
+            rig.Present(8);
+            Choose(page.TemplateList, "V-1");
+            page.Tab = SteelBeamTab.Ends;
+            Box(page, "Ancho de la placa").Text = "9";
+            page.UpdateTemplate();
+            var saved = rig.Door.Writes[0].Template;
+            rig.Door.Written(new SteelBeamWritten(rig.Door.Writes[0].RequestId, true, false, "Hecho.", Templates: new[] { Entry("T1", "V-1", saved.Content, "VIG-1") }));
+            while (!page.IsEditing) page.Undo();
+            Assert.Equal(8.0, page.Beam.Content.Left.Plate.Width);
+        }
+
+        // The search of the list goes with the beam it was made for.
+        [Fact]
+        public void TheListShowsTheSectionOfTheBeamThatOpens()
+        {
+            var rig = new Rig();
+            rig.Open().SectionFilter = "w12";
+            Assert.Null(rig.Page.Section);
+            rig.OpenFirst();
+            Assert.Equal("W21X44", rig.Page.Section?.Designation);
         }
 
         // The question is about the template it names, whatever is undone while it is open.

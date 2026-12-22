@@ -201,6 +201,7 @@ namespace RackCad.Application.VentanaRackCad
             var isOfDrawing = request.Beam != null && !request.IsNew;
             SteelBeam own = null;
             string ownJson = null;
+            string carried = null; // the template it has in the drawing now
             if (request.Beam != null)
             {
                 var name = newName;
@@ -208,6 +209,7 @@ namespace RackCad.Application.VentanaRackCad
                 if (isOfDrawing)
                 {
                     if (Check(request.RackId, drawing, out var current, out project) is string reason) return SteelBeamWritePlan.Refused(reason);
+                    carried = project.SteelBeam.TemplateId;
                     name = string.IsNullOrWhiteSpace(request.Beam.Name) ? current : request.Beam.Name.Trim();
                 }
 
@@ -244,8 +246,8 @@ namespace RackCad.Application.VentanaRackCad
             if (own != null && request.IsNew && request.ByTwoPoints && SteelBeamRules.LengthNoticesOf(own, catalog) is { Count: > 0 } notices) notes.Add("Con ese largo hay avisos. " + string.Join(" ", notices));
 
             // The register gets what changed, and a template the drawing had only in a beam: the one written brings it, or was the last one to carry it.
-            var brought = own?.TemplateId ?? request.Beam?.TemplateId;
-            var changes = action != SteelBeamTemplateAction.None || (templates.Any(one => SteelBeamTemplates.SameId(one.Id, brought)) && !register.Beams.Any(one => SteelBeamTemplates.SameId(one.Id, brought)));
+            bool IsOnlyInBeams(string id) => templates.Any(one => SteelBeamTemplates.SameId(one.Id, id)) && !register.Beams.Any(one => SteelBeamTemplates.SameId(one.Id, id));
+            var changes = action != SteelBeamTemplateAction.None || IsOnlyInBeams(own?.TemplateId) || IsOnlyInBeams(request.Beam?.TemplateId) || IsOnlyInBeams(carried);
             return new SteelBeamWritePlan(true, null)
             {
                 Beam = own,
