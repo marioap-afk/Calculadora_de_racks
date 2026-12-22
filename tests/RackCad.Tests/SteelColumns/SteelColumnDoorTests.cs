@@ -59,6 +59,18 @@ namespace RackCad.Tests
             Assert.NotEqual(column.Content, column.Content with { Stiffeners = new[] { column.Content.Stiffeners[0] with { Clip = -1 } } });
         }
 
+        // A column stored before the anchors could be left out has nothing about them: they are drawn. And one that has them drawn is stored as it was.
+        [Fact]
+        public void TheAnchorsAreDrawnUnlessItIsSaidThatTheyAreNot()
+        {
+            var json = SteelColumnDesign.JsonOf(Column);
+            Assert.DoesNotContain("AnchorsDrawn", json);
+            Assert.True(SteelColumnDesign.Read(json).SteelColumn.Content.Base.AnchorsDrawn);
+            var without = Column with { Content = Column.Content with { Base = Column.Content.Base with { AnchorsDrawn = false } } };
+            Assert.Contains("\"AnchorsDrawn\": false", SteelColumnDesign.JsonOf(without));
+            Assert.Equal(without, SteelColumnDesign.Read(SteelColumnDesign.JsonOf(without)).SteelColumn);
+        }
+
         // Every property with a value of its own, so one forgotten in the document is read as another one.
         private static object Filled(Type type, int[] next)
         {

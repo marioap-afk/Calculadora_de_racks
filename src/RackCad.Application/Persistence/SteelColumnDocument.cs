@@ -139,7 +139,7 @@ namespace RackCad.Application.Persistence
         };
     }
 
-    /// <summary>I-88: the base plate and its anchors; <c>HoleDiameter</c> is absent when it is the one of the table, and the fields <c>GroutHole…</c> when it has none.</summary>
+    /// <summary>I-88: the base plate and its anchors; <c>HoleDiameter</c> is absent when it is the one of the table, <c>AnchorsDrawn</c> when they are drawn, and the fields <c>GroutHole…</c> when it has none.</summary>
     public sealed class SteelColumnBasePlateDocument
     {
         public double? Width { get; set; }
@@ -167,6 +167,9 @@ namespace RackCad.Application.Persistence
 
         public double? EdgeZ { get; set; }
 
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? AnchorsDrawn { get; set; }
+
         public double? Grout { get; set; }
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -181,8 +184,8 @@ namespace RackCad.Application.Persistence
         internal static SteelColumnBasePlateDocument FromDomain(SteelColumnBasePlate plate) => plate == null ? null : new SteelColumnBasePlateDocument
         {
             Width = plate.Width, Depth = plate.Depth, Thickness = plate.Thickness, MoveX = plate.MoveX, MoveZ = plate.MoveZ, AnchorDiameter = plate.AnchorDiameter, HoleDiameter = plate.HoleDiameter,
-            AnchorsAcross = plate.AnchorsAcross, AnchorsDeep = plate.AnchorsDeep, OnlyAround = plate.OnlyAround, EdgeX = plate.EdgeX, EdgeZ = plate.EdgeZ, Grout = plate.Grout,
-            GroutHoleDiameter = plate.GroutHole?.Diameter, GroutHoleX = plate.GroutHole?.X, GroutHoleZ = plate.GroutHole?.Z,
+            AnchorsAcross = plate.AnchorsAcross, AnchorsDeep = plate.AnchorsDeep, OnlyAround = plate.OnlyAround, EdgeX = plate.EdgeX, EdgeZ = plate.EdgeZ, AnchorsDrawn = plate.AnchorsDrawn ? null : false,
+            Grout = plate.Grout, GroutHoleDiameter = plate.GroutHole?.Diameter, GroutHoleX = plate.GroutHole?.X, GroutHoleZ = plate.GroutHole?.Z,
         };
 
         internal SteelColumnBasePlate ToDomain(string where) => new SteelColumnBasePlate
@@ -199,6 +202,7 @@ namespace RackCad.Application.Persistence
             OnlyAround = SteelColumnDocument.Needed(OnlyAround, where + nameof(OnlyAround)),
             EdgeX = SteelColumnDocument.Needed(EdgeX, where + nameof(EdgeX)),
             EdgeZ = SteelColumnDocument.Needed(EdgeZ, where + nameof(EdgeZ)),
+            AnchorsDrawn = AnchorsDrawn ?? true,
             Grout = SteelColumnDocument.Needed(Grout, where + nameof(Grout)),
             GroutHole = (GroutHoleDiameter ?? GroutHoleX ?? GroutHoleZ) == null ? null : new SteelColumnGroutHole(SteelColumnDocument.Needed(GroutHoleDiameter, where + nameof(GroutHoleDiameter)),
                 SteelColumnDocument.Needed(GroutHoleX, where + nameof(GroutHoleX)), SteelColumnDocument.Needed(GroutHoleZ, where + nameof(GroutHoleZ))),

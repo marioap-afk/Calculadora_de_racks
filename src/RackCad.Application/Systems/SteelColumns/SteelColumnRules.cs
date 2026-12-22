@@ -40,6 +40,9 @@ namespace RackCad.Application.Systems.SteelColumns
         /// <summary>The bolts of a plate on the web of a beam are at most this far from the column: with more it is not a conventional one, which lets the beam turn.</summary>
         public const double MostTabReach = 3.5;
 
+        /// <summary>The thinnest grout the page takes: without it, the column has none.</summary>
+        public const double LeastGrout = 0.125;
+
         /// <summary>OSHA 1926.755: a column has four anchors at least; a light post may have less.</summary>
         public const int LeastAnchors = 4;
 

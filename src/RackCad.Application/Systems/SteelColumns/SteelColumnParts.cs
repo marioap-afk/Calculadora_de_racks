@@ -407,7 +407,7 @@ namespace RackCad.Application.Systems.SteelColumns
                 var drills = Anchors.Select(anchor => DownThrough(anchor.X, plate.Thickness, anchor.Z, AnchorHole, plate.Thickness)).ToList();
                 if (plate.GroutHole is { } hole) drills.Add(DownThrough(hole.X, plate.Thickness, hole.Z, hole.Diameter, plate.Thickness));
                 yield return Box(SteelColumnPieceKind.BasePlate, 0, ++_bodies, x0, x1, 0, plate.Thickness, z0, z1, drills.ToArray());
-                if (AnchorSize is { } size)
+                if (plate.AnchorsDrawn && AnchorSize is { } size)
                     foreach (var anchor in Anchors)
                     {
                         var (half, over, across) = (size.Washer / 2, plate.Thickness + size.WasherThickness, size.Diameter * 0.75 + 0.0625); // a heavy nut is a half more than its bolt, and an eighth

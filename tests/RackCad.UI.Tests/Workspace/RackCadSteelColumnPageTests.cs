@@ -458,6 +458,23 @@ namespace RackCad.UI.Tests
             Check(page, "Barreno para el grout").IsChecked = true;
             Assert.Equal(3, Plate().GroutHole.Diameter);
 
+            // The grout goes with its hole, and comes back with it as it was.
+            Box(page, "Grueso del grout").Text = "2";
+            Check(page, "Grout debajo de la placa").IsChecked = false;
+            Assert.Equal((0.0, (SteelColumnGroutHole)null), (Plate().Grout, Plate().GroutHole));
+            Assert.DoesNotContain(Cells(page), cell => cell.Name is "Grueso del grout" or "Barreno para el grout");
+            Assert.False(page.HasErrors);
+            Check(page, "Grout debajo de la placa").IsChecked = true;
+            Assert.Equal((2.0, 3.0), (Plate().Grout, Plate().GroutHole.Diameter));
+
+            // The anchors are only not drawn: everything else about them stays.
+            var drawn = Plate();
+            Check(page, "Dibujar las anclas").IsChecked = false;
+            Assert.Equal(drawn with { AnchorsDrawn = false }, Plate());
+            Assert.Contains(Cells(page), cell => cell.Name == "Diámetro del ancla");
+            Check(page, "Dibujar las anclas").IsChecked = true;
+            Assert.Equal(drawn, Plate());
+
             var plate = Plate();
             Choose(List(page, "Lo que lleva abajo la columna"), "Nada: va soldada a otra pieza");
             Assert.Null(page.Column.Content.Base);
@@ -994,6 +1011,28 @@ namespace RackCad.UI.Tests
                             Assert.True(bounds.Left > -1 && bounds.Top > -1 && bounds.Right < canvas.Width + 1 && bounds.Bottom < canvas.Height + 1, tab + ", " + picture.Sheet.Name + ": " + bounds);
                         }
                     }
+            });
+        }
+
+        // D-66 and D-67: a column whose grout was left at zero, and a hole for it, before there was a mark for it.
+        [Fact]
+        public void TheGroutCanBeLeftOutAndTheTitleSaysWhatIsSeen()
+        {
+            var page = new Rig().Open();
+            page.Tab = SteelColumnPageTab.Base;
+            var hole = new SteelColumnGroutHole(2, 0, 8);
+            page.ChangeContent(content => content with { Base = content.Base with { Grout = 0, GroutHole = hole } });
+            Assert.False(Check(page, "Grout debajo de la placa").IsChecked);
+            Assert.True(Check(page, "Barreno para el grout").IsChecked); // the hole is there: it is said, and it can be taken away
+            Check(page, "Grout debajo de la placa").IsChecked = true;
+            Assert.Equal((SteelColumnEditing.StartGrout, hole), (page.Column.Content.Base.Grout, page.Column.Content.Base.GroutHole));
+
+            StaTestRunner.Run(() =>
+            {
+                string Title() => SteelColumnPictures.Of(page.Parts, SteelColumnPageTab.Base, 0).SelectMany(picture => picture.Sheet.Texts).Single(text => text.StartsWith("Placa base, desde arriba", StringComparison.Ordinal));
+                Assert.Equal("Placa base, desde arriba · 4 anclas de 1\", barreno Ø 1 7/8\"", Title());
+                Check(page, "Dibujar las anclas").IsChecked = false;
+                Assert.Equal("Placa base, desde arriba · 4 barrenos Ø 1 7/8\" para ancla de 1\"", Title());
             });
         }
 

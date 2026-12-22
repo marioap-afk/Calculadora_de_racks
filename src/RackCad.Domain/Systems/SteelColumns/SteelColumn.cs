@@ -107,6 +107,9 @@ namespace RackCad.Domain.Systems.SteelColumns
 
         public double EdgeZ { get; init; }
 
+        /// <summary>The washers, the nuts and the rods are in the views; without them, its holes are what is seen.</summary>
+        public bool AnchorsDrawn { get; init; } = true;
+
         /// <summary>The grout under the plate; it is drawn and never counted. Zero for none.</summary>
         public double Grout { get; init; }
 

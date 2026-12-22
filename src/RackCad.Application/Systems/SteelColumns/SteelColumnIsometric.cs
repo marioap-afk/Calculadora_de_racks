@@ -120,7 +120,7 @@ namespace RackCad.Application.Systems.SteelColumns
                 var up = Math.Abs(drill.Out.Y) > 0.5 ? new SteelPoint(0, 0, 1) : new SteelPoint(0, 1, 0);
                 var across = up.Cross(drill.Out).Unit();
                 var (radius, straight) = (drill.Width / 2, Math.Max(0, drill.Height - drill.Width) / 2);
-                return (IReadOnlyList<Point2D>)Enumerable.Range(0, 16).Select(at => at * Math.PI / 8).Select(angle => eye.OnPaper(middle + across * (radius * Math.Cos(angle)) + up * (radius * Math.Sin(angle) + (Math.Sin(angle) >= 0 ? straight : -straight)))).ToArray();
+                return (IReadOnlyList<Point2D>)Enumerable.Range(0, 32).Select(at => at * Math.PI / 16).Select(angle => eye.OnPaper(middle + across * (radius * Math.Cos(angle)) + up * (radius * Math.Sin(angle) + (Math.Sin(angle) >= 0 ? straight : -straight)))).ToArray();
             }).ToArray();
         }
     }

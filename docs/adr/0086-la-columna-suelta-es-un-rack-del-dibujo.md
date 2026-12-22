@@ -27,7 +27,7 @@ del dibujo.
    el contorno del motor de secciones (ADR-0022).
 7. **La plantilla de columna** entra al registro de plantillas del dibujo (ADR-0061) en su lista `Columnas`, con las reglas de la de viga: no guarda el alto ni el nombre, y
    actualizarla escribe todas sus columnas en una sola transacción.
-8. **Las anclas y el grout se dibujan y no se cuentan** (D-43). El barreno y la rondana de cada ancla salen de la tabla 14-2 del manual de AISC, 15.ª edición, copiada en el
+8. **Las anclas y el grout se dibujan y no se cuentan** (D-43), y cada uno se puede quitar (D-66 y D-67): sin las anclas quedan a la vista sus barrenos redondos. El barreno y la rondana de cada ancla salen de la tabla 14-2 del manual de AISC, 15.ª edición, copiada en el
    código.
 
 ## Alternativas consideradas

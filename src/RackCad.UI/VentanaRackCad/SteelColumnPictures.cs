@@ -245,7 +245,10 @@ namespace RackCad.UI.VentanaRackCad
             if (xs.Length > 0) sheet.Across(frame.X(left), frame.X(xs[0]), y0 - 34, "orilla " + Near(xs[0] - left), isOver: true);
             if (zs.Length > 0) sheet.Down(frame.Y(-zs[^1]), frame.Y(-front), x0 - 12, "orilla " + Near(front - zs[^1]), isLeft: true);
             sheet.Text("el frente de la columna va hacia abajo", MainWidth / 2, H - 10, SteelBeamLooks.Soft, size: 10.5);
-            sheet.Title("Placa base, desde arriba · " + parts.Anchors.Count + (parts.Anchors.Count == 1 ? " ancla de " : " anclas de ") + SteelBeamNumbers.Inches(plate.AnchorDiameter) + ", barreno Ø " + SteelBeamNumbers.Inches(parts.AnchorHole));
+            var isOne = parts.Anchors.Count == 1;
+            sheet.Title("Placa base, desde arriba · " + parts.Anchors.Count + (plate.AnchorsDrawn
+                ? (isOne ? " ancla de " : " anclas de ") + SteelBeamNumbers.Inches(plate.AnchorDiameter) + ", barreno Ø " + SteelBeamNumbers.Inches(parts.AnchorHole)
+                : (isOne ? " barreno Ø " : " barrenos Ø ") + SteelBeamNumbers.Inches(parts.AnchorHole) + " para ancla de " + SteelBeamNumbers.Inches(plate.AnchorDiameter)));
             return sheet;
         }
 

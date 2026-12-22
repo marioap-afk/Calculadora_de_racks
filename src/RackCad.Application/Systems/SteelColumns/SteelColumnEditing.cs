@@ -33,10 +33,13 @@ namespace RackCad.Application.Systems.SteelColumns
             return new SteelColumn { Height = StartHeight, Content = content with { Base = BaseFor(SteelColumnSection.Of(content, catalog)) } };
         }
 
+        /// <summary>The grout offered under a base plate.</summary>
+        public const double StartGrout = 1.5;
+
         /// <summary>A base plate 5" past the section all around, with an anchor of 1" in each corner.</summary>
         public static SteelColumnBasePlate BaseFor(SteelColumnSection section) => new SteelColumnBasePlate
         {
-            Width = Math.Round((section?.Width ?? 12) + 10), Depth = Math.Round((section?.Deep ?? 12) + 10), Thickness = 1.25, AnchorDiameter = 1, AnchorsAcross = 2, AnchorsDeep = 2, EdgeX = 2.5, EdgeZ = 2.5, Grout = 1.5,
+            Width = Math.Round((section?.Width ?? 12) + 10), Depth = Math.Round((section?.Deep ?? 12) + 10), Thickness = 1.25, AnchorDiameter = 1, AnchorsAcross = 2, AnchorsDeep = 2, EdgeX = 2.5, EdgeZ = 2.5, Grout = StartGrout,
         };
 
         /// <summary>The hole for the grout, in front of the section.</summary>

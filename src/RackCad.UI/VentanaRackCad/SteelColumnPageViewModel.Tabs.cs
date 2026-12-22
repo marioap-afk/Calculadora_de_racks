@@ -227,19 +227,26 @@ namespace RackCad.UI.VentanaRackCad
             if (Plate().AnchorsAcross > 2 && Plate().AnchorsDeep > 2) anchors.Add(new MezzanineCheck("Anclas solo en la orilla", "Solo en la orilla, ninguna adentro", () => new[] { Plate().OnlyAround }, only => ChangeBase(one => one with { OnlyAround = only })).With(string.Empty, Whole));
             if (Plate().AnchorsAcross > 1) anchors.Add(Measure("Orilla a los lados", "Orilla de las anclas a los lados", () => Plate().EdgeX, value => ChangeBase(one => one with { EdgeX = value })));
             if (Plate().AnchorsDeep > 1) anchors.Add(Measure("Orilla al frente y atrás", "Orilla de las anclas al frente y atrás", () => Plate().EdgeZ, value => ChangeBase(one => one with { EdgeZ = value })));
+            anchors.Add(new MezzanineCheck("Dibujar las anclas", "Dibujar las anclas", () => new[] { Plate().AnchorsDrawn }, drawn => ChangeBase(one => one with { AnchorsDrawn = drawn })).With(string.Empty, Whole));
             yield return Title("Las anclas");
             yield return new MezzanineFields(anchors.ToArray());
             yield return new MezzanineNote(() => _parts?.AnchorSize is not { } size ? string.Empty : "Rondana de " + SteelBeamNumbers.Inches(size.Washer) + " × " + SteelBeamNumbers.Inches(size.WasherThickness)
-                + ". Son las medidas de la tabla 14-2 de AISC: el barreno va grande porque el ancla nunca queda exacta en el concreto. Las anclas se dibujan y no se cuentan en el BOM.");
+                + ". Son las medidas de la tabla 14-2 de AISC: el barreno va grande porque el ancla nunca queda exacta en el concreto. " + (Plate().AnchorsDrawn ? "Las anclas se dibujan y no se cuentan en el BOM." : "Se dibujan solo sus barrenos; las anclas no se cuentan en el BOM."));
 
             void ChangeGrout(Func<SteelColumnGroutHole, SteelColumnGroutHole> change) => ChangeBase(one => one.GroutHole == null ? one : one with { GroutHole = change(one.GroutHole) });
             SteelColumnGroutHole Hole() => Plate().GroutHole ?? new SteelColumnGroutHole(2, 0, 0);
+            // Without grout there is no hole for it: the two go, and come back, together.
             var under = new List<MezzanineCell>
             {
-                Measure("Grueso del grout", "Grueso del grout", () => Plate().Grout, value => ChangeBase(one => one with { Grout = value }), 0, 12),
-                new MezzanineCheck("Barreno para el grout", "Barreno para el grout", () => new[] { Plate().GroutHole != null },
-                    has => Toggle("grout", has, () => Content.Base?.GroutHole, hole => ChangeBase(one => one with { GroutHole = hole }), () => SteelColumnEditing.GroutHoleFor(SectionNow))).With(string.Empty, Half),
+                new MezzanineCheck("Grout debajo de la placa", "Grout debajo de la placa", () => new[] { Plate().Grout > 0 },
+                    has => Toggle("grout", has, () => Plate().Grout > 0 ? Tuple.Create(Plate().Grout, Plate().GroutHole) : null,
+                        grout => ChangeBase(one => one with { Grout = grout?.Item1 ?? 0, GroutHole = grout == null ? null : grout.Item2 ?? one.GroutHole }),
+                        () => Tuple.Create(SteelColumnEditing.StartGrout, (SteelColumnGroutHole)null))).With(string.Empty, Whole),
             };
+            if (Plate().Grout > 0) under.Add(Measure("Grueso del grout", "Grueso del grout", () => Plate().Grout, value => ChangeBase(one => one with { Grout = value }), SteelColumnRules.LeastGrout, 12));
+            if (Plate().Grout > 0 || Plate().GroutHole != null)
+                under.Add(new MezzanineCheck("Barreno para el grout", "Barreno para el grout", () => new[] { Plate().GroutHole != null },
+                    has => Toggle("barreno del grout", has, () => Content.Base?.GroutHole, hole => ChangeBase(one => one with { GroutHole = hole }), () => SteelColumnEditing.GroutHoleFor(SectionNow))).With(string.Empty, Half));
             if (Plate().GroutHole != null)
             {
                 under.Add(Measure("Diámetro", "Diámetro del barreno para el grout", () => Hole().Diameter, value => ChangeGrout(one => one with { Diameter = value }), 0.0625, 12, Whole));
@@ -249,7 +256,7 @@ namespace RackCad.UI.VentanaRackCad
 
             yield return Title("Abajo de la placa");
             yield return new MezzanineFields(under.ToArray());
-            yield return new MezzanineNote("El grout se dibuja; no se cuenta. El barreno conviene cuando la placa pasa de 24\".");
+            yield return new MezzanineNote(() => Plate().Grout > 0 ? "El grout se dibuja; no se cuenta. El barreno conviene cuando la placa pasa de 24\"." : "Sin grout, la placa va directo sobre el concreto.");
         }
 
         // ------------------------------------------------------------------ «Cartabones»

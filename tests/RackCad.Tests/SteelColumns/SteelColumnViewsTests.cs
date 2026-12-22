@@ -82,6 +82,40 @@ namespace RackCad.Tests
             Assert.Equal((1.25, 3.625), (Box(Of(front, SteelColumnShapeKind.Anchor).SelectMany(shape => shape.Points)).MinY, Box(Of(front, SteelColumnShapeKind.Anchor).SelectMany(shape => shape.Points)).MaxY)); // washer 3/8", nut 1" and rod 1"
         }
 
+        // D-66: without its anchors, each hole of the plate is seen: a circle, whole.
+        [Fact]
+        public void WithoutItsAnchorsTheRoundHolesOfThePlateAreSeen()
+        {
+            var column = Bare.With(content => content with { Base = content.Base with { AnchorsDrawn = false } });
+            Assert.DoesNotContain(column.Parts().Pieces, piece => piece.Kind is SteelColumnPieceKind.Washer or SteelColumnPieceKind.Nut or SteelColumnPieceKind.Rod);
+            foreach (var kind in SteelColumnViews.Kinds) Assert.Empty(Of(View(column, kind), SteelColumnShapeKind.Anchor));
+            var holes = Of(View(column, SteelColumnViewKind.Planta), SteelColumnShapeKind.Hole);
+            Assert.All(holes, shape => Assert.Equal((true, false, 0.9375), (shape.IsCircle, shape.IsHidden, shape.Radius)));
+            Assert.Equal(new[] { (-8.5, -8.5), (-8.5, 8.5), (8.5, -8.5), (8.5, 8.5) }, holes.Select(shape => (Round(shape.Points[0].X), Round(shape.Points[0].Y))).OrderBy(at => at));
+            Assert.Equal(4, Of(View(column, SteelColumnViewKind.Frontal), SteelColumnShapeKind.Hole, true).Length); // through the thickness of the plate they are hidden, as before
+            var face = SteelColumnIsometric.Base(column.Parts()).Single(one => one.Kind == SteelColumnPieceKind.BasePlate && one.Shade == 0);
+            Assert.Equal(4, face.Holes.Count);
+            Assert.All(face.Holes, hole => Assert.Equal(32, hole.Count)); // round to the eye
+
+            // They are only not drawn: the column is the same piece, with the same notices.
+            Assert.Equal((4, 1.875), (column.Parts().Anchors.Count, column.Parts().AnchorHole));
+            var near = Bare.With(content => content with { Base = content.Base with { EdgeX = 1 } });
+            Assert.NotEmpty(near.Notices());
+            Assert.Equal(near.Notices(), near.With(content => content with { Base = content.Base with { AnchorsDrawn = false } }).Notices());
+            static (string, string) Item(SteelColumn one) => SteelColumnBom.Build(one, SteelColumnTestKit.Catalog).Components[0] is var item ? (item.ProfileId, string.Join("|", item.Pieces.Select(piece => piece.Description))) : default;
+            Assert.Equal(Item(Bare), Item(column));
+        }
+
+        // D-67: without grout, the plate is what is lowest.
+        [Fact]
+        public void WithoutGroutNothingIsUnderThePlate()
+        {
+            var column = Bare.With(content => content with { Base = content.Base with { Grout = 0 } });
+            foreach (var kind in SteelColumnViews.Kinds) Assert.Empty(Of(View(column, kind), SteelColumnShapeKind.Grout));
+            Assert.Equal((-11.0, 11.0, 0.0), (Round(View(column, SteelColumnViewKind.Frontal).Bounds.MinX), Round(View(column, SteelColumnViewKind.Frontal).Bounds.MaxX), Round(View(column, SteelColumnViewKind.Frontal).Bounds.MinY)));
+            Assert.Equal(-11, Round(View(column, SteelColumnViewKind.Planta).Bounds.MinY));
+        }
+
         [Fact]
         public void AHoleIsSeenOnItsFaceAndHiddenOnItsEdge()
         {
