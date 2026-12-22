@@ -173,7 +173,48 @@ externo, sin integrar.
 
 ## 6. Evidencia
 
-Se completa sobre el Candidato.
+**Candidato: `976d0433d`.** El árbol estaba limpio. Este apartado se escribe en un commit solo de documentos, posterior al Candidato.
+
+- **Core Full local** (`Category!=Legacy`): 23 744 correctas, 403 omitidas, 0 fallos.
+- **UI Full local** (`Category!=Legacy`): 4 193 correctas, 34 omitidas, 0 fallos.
+- **Bloqueo de pruebas.** Ambas suites corrieron con el bloqueo exclusivo compartido y sin otras pruebas activas.
+- **Builds Debug** de UI y Plugin: 0 errores.
+- **CI de la rama** sobre `976d0433d`: los seis trabajos en verde.
+  - Trabajos: Tests (Domain + Application); UI Tests, partes 1 y 2, y su resumen; Build UI; Build Plugin without AutoCAD.
+  - El fallo de la CI del commit del reclamo (`eca59b69b`, árbol igual a `aa6b06bf0`) fue
+    `RackCadStructuralSectionPageTests.InAShortWindowTheAnswerOfAutoCadComesIntoViewWithoutMovingTheFocus`. Es una prueba de foco anterior
+    a I-90 y no se repitió.
+- **RED→GREEN con sensibilidad.** En cada caso, con el arreglo quitado la prueba falla y con el arreglo pasa. El archivo se restauró cada
+  vez.
+  - A-1 en Core: sin `Tell`, 2 fallos.
+  - A-1 en la UI: con el texto anterior, 2 fallos.
+  - El filtro «Solo las que faltan» de `PlanUpdate`.
+  - El indicador `OnlyMissing` de la página Mezzanine: 1 fallo.
+  - El resumen «no falta ninguna» con cortes sin dibujar: 1 fallo.
+- **Pruebas nuevas.**
+  - `I90ViewInsertTests` (Core).
+  - `I90InsertPanelTests`, que incluye el panel a 340 px.
+  - `I90MezzanineDrawnTests`.
+  - `I90MezzanineViewsTests`.
+- **Prueba de existentes actualizada.** `RackViewInsertPanelTests` fijaba el texto falso de A-1 para un rack nuevo con tres vistas. Ahora
+  fija el texto nuevo.
+- **Cruces.**
+  - Contra I-79 (`a3ef02fbe`), I-88 (`9013fbc71`) e I-89 (`7fe90f167`), el único archivo común es `docs/ROADMAP.md`.
+  - `git merge-tree` sale limpio con los tres y con `main` (`aa6b06bf0`).
+- **Compatibilidad comprobada fuera del repositorio.**
+  - El diff de I-90 aplicado sobre una copia de `a3ef02fbe`, más el prototipo de Picking, compila y pasa las pruebas focales: Core 466 y
+    UI 146, incluidas las de Picking y las del prototipo.
+  - Sobre una copia de I-88 compila la UI. La Core de esa copia no compiló porque no copié todos sus proyectos; no es por I-90.
+- **Revisión independiente de solo lectura.**
+  - No encontró nada bloqueante.
+  - Corregido: el resumen del Mezzanine con cortes sin dibujar, la casilla visible en racks nuevos y el setter.
+  - Ya declarado diferido: V10 sin conectar en el panel común.
+- **Riesgos que quedan.**
+  - Las vistas puestas se cuentan por bloques del rack. Si un sistema genera más de un bloque por vista, un lote parcial podría no
+    avisarse.
+  - Tras un U, la página del Mezzanine conserva la última lectura del dibujo hasta la siguiente. El texto dice «según la última lectura».
+  - La firma de `IMezzaninePageHost.RequestMezzanineWrite` y `RackViewInsertPanelContext` ganan parámetros opcionales. Un doble de
+    pruebas de otra rama que implemente la interfaz tendría que añadirlos; en I-79, I-88 e I-89 no hay ninguno.
 
 ## 7. Validación del Owner
 
