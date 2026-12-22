@@ -129,6 +129,23 @@ namespace RackCad.UI.Tests
             }
         }
 
+        // I-90 (V10): «Solo las que faltan» of the Selectivo and the Dinámico, from the envelopes of the drawing to the write of the door.
+        [Fact]
+        public void I90_OnlyTheMissingViewsOfASelectivoAndADinamicoGoFromTheDrawingToTheDoor()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenSelective();
+            var missing = I90DrawingViewsLink.Run(rig.Summary, rig.Host, rig.Window, RackSystemKind.SelectiveRack, "SEL-1", "selective",
+                () => { editor.InsertView(); return editor.InsertPanel!; });
+            Assert.Equal(missing, Assert.Single(rig.Door.SelectiveWrites).InsertViews!.ToArray());
+
+            var din = new Rig();
+            var dynamic = din.OpenDynamic();
+            missing = I90DrawingViewsLink.Run(din.Summary, din.Host, din.Window, RackSystemKind.PalletFlow, "DIN-1", "dynamic",
+                () => { dynamic.InsertView(); return dynamic.InsertPanel!; });
+            Assert.Equal(missing, Assert.Single(din.Door.Writes).InsertViews!.ToArray());
+        }
+
         private sealed class Rig
         {
             public Rig()
@@ -262,7 +279,9 @@ namespace RackCad.UI.Tests
             // DG-06: no name foreseen; the note says the automatic one of I-60 is taken.
             Assert.Equal("Rack nuevo: se inserta con una identidad nueva y, si no le pones nombre, toma el automático (I-60).", panel.Note);
             Assert.DoesNotContain("Selectivo 1", panel.Title + panel.Note + panel.InsertLabel, StringComparison.Ordinal);
-            Assert.Equal("Si cancelas la colocación en AutoCAD, el rack nuevo no se inserta y sigue aquí.", panel.CancelNote);
+            // I-90 (A-1): with three views an Esc after the first point leaves the new rack in the drawing with the views placed.
+            Assert.Equal("Si cancelas la colocación en AutoCAD en la primera vista, el rack nuevo no se inserta y sigue aquí; si cancelas después, el rack "
+                         + "nuevo queda en el dibujo con las vistas que ya colocaste y las demás no se insertan.", panel.CancelNote);
 
             panel.Insert();
             var write = Assert.Single(rig.Door.SelectiveWrites);
@@ -691,7 +710,7 @@ namespace RackCad.UI.Tests
                 Assert.Equal(Visibility.Visible, panelView.InsertPanelEmptyBox.Visibility);
 
                 // A box clicked through UI Automation marks its view, with its number.
-                var boxes = Descendants<CheckBox>(panelView).ToList();
+                var boxes = Descendants<CheckBox>(panelView).Where(b => b != panelView.InsertPanelOnlyMissingBox).ToList(); // I-90: the box of «Solo las que faltan» is not a view
                 Assert.Equal(new[] { "Frontal · fondo 1 · lado izquierdo", "Frontal · fondo 1 · lado derecho", "Lateral · poste 1", "Lateral · poste 2", "Lateral · poste 3", "Planta" }, boxes.Select(Name).ToArray());
                 var planta = boxes.Single(b => Name(b) == "Planta");
                 ((IToggleProvider)new CheckBoxAutomationPeer(planta).GetPattern(PatternInterface.Toggle)).Toggle();
@@ -758,7 +777,7 @@ namespace RackCad.UI.Tests
                 var panelView = view.InsertPanelView;
                 Assert.Same(editor.InsertPanel, panelView.DataContext);
                 Assert.Equal(new[] { "Frontal · salida", "Frontal · entrada" },
-                    Descendants<CheckBox>(panelView).Select(Name).Take(2).ToArray());
+                    Descendants<CheckBox>(panelView).Where(b => b != panelView.InsertPanelOnlyMissingBox).Select(Name).Take(2).ToArray()); // I-90
                 Assert.False(panelView.OrderBelow);
 
                 Lay(view, width: 420);

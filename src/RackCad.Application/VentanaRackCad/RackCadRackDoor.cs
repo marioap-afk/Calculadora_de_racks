@@ -43,6 +43,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>The calculated items of the BOM the tab «Partidas del BOM» leaves in the rack (I-77-L02, ADR-0063); null when it changed none.</summary>
         public RackBomItemsWrite BomItems { get; init; }
+
+        /// <summary>I-90 (V11): how AutoCAD places the views to insert; <see cref="RackCad.Application.Views.Placement.RackViewPlacementMode.Manual"/> (a point each) by default.</summary>
+        public RackCad.Application.Views.Placement.RackViewPlacementMode Placement { get; init; }
     }
 
     /// <summary>What AutoCAD read of ONE rack for the RackCad window, for the request of that number: its persisted design, or why there is none.</summary>
@@ -131,6 +134,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>The calculated items of the BOM the tab «Partidas del BOM» leaves in the rack (I-77); null when it changed none.</summary>
         public RackBomItemsWrite BomItems { get; init; }
+
+        /// <summary>I-90 (V11): how AutoCAD places the views to insert; <see cref="RackCad.Application.Views.Placement.RackViewPlacementMode.Manual"/> (a point each) by default.</summary>
+        public RackCad.Application.Views.Placement.RackViewPlacementMode Placement { get; init; }
     }
 
     /// <summary>

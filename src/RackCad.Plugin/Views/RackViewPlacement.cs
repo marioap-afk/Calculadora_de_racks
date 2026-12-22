@@ -21,8 +21,8 @@ namespace RackCad.Plugin.Views
         internal static RackSingleViewPlacementResult<ObjectId> PlaceSelective(Document document, RackPreparedProductView<HeaderRunPlan> product)
             => PlaceHeader(document, product, RackEmbedDocument.KindSelective);
         internal static RackSingleViewPlacementResult<ObjectId> PlaceSelective(
-            Document document, RackPreparedProductView<HeaderRunPlan> product, bool regen)
-            => PlaceHeader(document, product, RackEmbedDocument.KindSelective, regen: regen);
+            Document document, RackPreparedProductView<HeaderRunPlan> product, bool regen, RackViewRowPlacer row = null) // I-90 (V11): row
+            => PlaceHeader(document, product, RackEmbedDocument.KindSelective, regen: regen, row: row);
         internal static RackSingleViewPlacementResult<ObjectId> PlaceSelective(
             Document document,
             RackPreparedProductView<HeaderRunPlan> product,
@@ -31,32 +31,37 @@ namespace RackCad.Plugin.Views
             => PlaceHeader(document, product, RackEmbedDocument.KindSelective, beforeCommit, afterCommit);
         internal static RackSingleViewPlacementResult<ObjectId> PlaceDynamic(Document document, RackPreparedProductView<HeaderRunPlan> product)
             => PlaceHeader(document, product, RackEmbedDocument.KindDynamic);
-        internal static RackSingleViewPlacementResult<ObjectId> PlaceDynamic(Document document, RackPreparedProductView<HeaderRunPlan> product, bool regen)
-            => PlaceHeader(document, product, RackEmbedDocument.KindDynamic, regen: regen);
+        internal static RackSingleViewPlacementResult<ObjectId> PlaceDynamic(Document document, RackPreparedProductView<HeaderRunPlan> product, bool regen,
+            RackViewRowPlacer row = null) // I-90 (V11): row
+            => PlaceHeader(document, product, RackEmbedDocument.KindDynamic, regen: regen, row: row);
         internal static RackSingleViewPlacementResult<ObjectId> PlacePushBack(Document document, RackPreparedProductView<HeaderRunPlan> product)
             => PlaceHeader(document, product, RackEmbedDocument.KindPushBack);
-        internal static RackSingleViewPlacementResult<ObjectId> PlacePushBack(Document document, RackPreparedProductView<HeaderRunPlan> product, bool regen)
-            => PlaceHeader(document, product, RackEmbedDocument.KindPushBack, regen: regen);
+        internal static RackSingleViewPlacementResult<ObjectId> PlacePushBack(Document document, RackPreparedProductView<HeaderRunPlan> product, bool regen,
+            RackViewRowPlacer row = null) // I-90 (V11): row
+            => PlaceHeader(document, product, RackEmbedDocument.KindPushBack, regen: regen, row: row);
         internal static RackSingleViewPlacementResult<ObjectId> PlaceHeader(Document document, RackPreparedProductView<HeaderRunPlan> product)
             => PlaceHeader(document, product, RackEmbedDocument.KindCabecera);
-        internal static RackSingleViewPlacementResult<ObjectId> PlaceHeader(Document document, RackPreparedProductView<HeaderRunPlan> product, bool regen)
-            => PlaceHeader(document, product, RackEmbedDocument.KindCabecera, regen: regen);
+        internal static RackSingleViewPlacementResult<ObjectId> PlaceHeader(Document document, RackPreparedProductView<HeaderRunPlan> product, bool regen,
+            RackViewRowPlacer row = null) // I-90 (V11): row
+            => PlaceHeader(document, product, RackEmbedDocument.KindCabecera, regen: regen, row: row);
         internal static RackSingleViewPlacementResult<ObjectId> PlaceFlowBed(Document document, RackPreparedProductView<HeaderRunPlan> product)
             => PlaceHeader(document, product, RackEmbedDocument.KindCama);
         internal static RackSingleViewPlacementResult<ObjectId> PlaceCantilever(Document document, RackPreparedProductView<CantileverViewPlan> product)
             => RackSingleViewPlacement.Place(product, new NoRequirements(),
                 new CantileverMaterializer(document, RackEmbedDocument.KindCantilever));
-        internal static RackSingleViewPlacementResult<ObjectId> PlaceCantilever(Document document, RackPreparedProductView<CantileverViewPlan> product, bool regen)
+        internal static RackSingleViewPlacementResult<ObjectId> PlaceCantilever(Document document, RackPreparedProductView<CantileverViewPlan> product, bool regen,
+            RackViewRowPlacer row = null) // I-90 (V11): row
             => RackSingleViewPlacement.Place(product, new NoRequirements(),
-                new CantileverMaterializer(document, RackEmbedDocument.KindCantilever, regen));
+                new CantileverMaterializer(document, RackEmbedDocument.KindCantilever, regen, row));
 
         private static RackSingleViewPlacementResult<ObjectId> PlaceHeader(
             Document document, RackPreparedProductView<HeaderRunPlan> product, string kind,
             Action<Transaction> beforeCommit = null,
             Action afterCommit = null,
-            bool regen = true)
+            bool regen = true,
+            RackViewRowPlacer row = null)
             => RackSingleViewPlacement.Place(product, new HeaderRequirements(document),
-                new HeaderMaterializer(document, kind, beforeCommit, afterCommit, regen));
+                new HeaderMaterializer(document, kind, beforeCommit, afterCommit, regen, row));
 
         private sealed class HeaderRequirements : IRackSingleViewRequirementEvaluator<HeaderRunPlan>
         {
@@ -103,9 +108,10 @@ namespace RackCad.Plugin.Views
             private readonly Action<Transaction> beforeCommit;
             private readonly Action afterCommit;
             private readonly bool regen;
+            private readonly RackViewRowPlacer row; // I-90 (V11): null = the jig of every view
             internal HeaderMaterializer(Document document, string kind,
-                Action<Transaction> beforeCommit, Action afterCommit, bool regen)
-            { this.document = document; ExpectedKind = kind; this.beforeCommit = beforeCommit; this.afterCommit = afterCommit; this.regen = regen; }
+                Action<Transaction> beforeCommit, Action afterCommit, bool regen, RackViewRowPlacer row = null)
+            { this.document = document; ExpectedKind = kind; this.beforeCommit = beforeCommit; this.afterCommit = afterCommit; this.regen = regen; this.row = row; }
             public string ExpectedKind { get; }
             public bool CanPlace(RackPreparedProductView<HeaderRunPlan> product, out string diagnostic)
             { diagnostic = document == null ? "NO_ACTIVE_DOCUMENT" : null; return document != null; }
@@ -123,7 +129,7 @@ namespace RackCad.Plugin.Views
                     var id = BlockPlacement.PlaceDefinitionWithoutCleanup(document, definition.Handle, beforeCommit);
                     return id.IsNull ? RackSingleViewReference<ObjectId>.Cancelled() : RackSingleViewReference<ObjectId>.Placed(id);
                 }
-                var result = BlockPlacement.PlaceDefinitionWithStatus(document, definition.Handle);
+                var result = row != null ? row.Place(document, definition.Handle, null) : BlockPlacement.PlaceDefinitionWithStatus(document, definition.Handle);
                 if (result.Status == Autodesk.AutoCAD.EditorInput.PromptStatus.OK)
                     return RackSingleViewReference<ObjectId>.Placed(result.ReferenceId);
                 if (result.Status == Autodesk.AutoCAD.EditorInput.PromptStatus.None)
@@ -145,8 +151,9 @@ namespace RackCad.Plugin.Views
         {
             private readonly Document document;
             private readonly bool regen;
-            internal CantileverMaterializer(Document document, string kind, bool regen = true)
-            { this.document = document; ExpectedKind = kind; this.regen = regen; }
+            private readonly RackViewRowPlacer row; // I-90 (V11): null = the jig of every view
+            internal CantileverMaterializer(Document document, string kind, bool regen = true, RackViewRowPlacer row = null)
+            { this.document = document; ExpectedKind = kind; this.regen = regen; this.row = row; }
             public string ExpectedKind { get; }
             public bool CanPlace(RackPreparedProductView<CantileverViewPlan> product, out string diagnostic)
             { diagnostic = document == null ? "NO_ACTIVE_DOCUMENT" : null; return document != null; }
@@ -164,7 +171,8 @@ namespace RackCad.Plugin.Views
             }
             public RackSingleViewReference<ObjectId> Place(RackSingleViewDefinition<ObjectId> definition)
             {
-                var result = BlockPlacement.PlaceDefinitionWithStatus(document, definition.Handle, "\nPunto de insercion de la vista Cantilever: ");
+                const string prompt = "\nPunto de insercion de la vista Cantilever: ";
+                var result = row != null ? row.Place(document, definition.Handle, prompt) : BlockPlacement.PlaceDefinitionWithStatus(document, definition.Handle, prompt);
                 if (result.Status == Autodesk.AutoCAD.EditorInput.PromptStatus.OK)
                     return RackSingleViewReference<ObjectId>.Placed(result.ReferenceId);
                 if (result.Status == Autodesk.AutoCAD.EditorInput.PromptStatus.None)

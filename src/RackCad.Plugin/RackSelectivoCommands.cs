@@ -158,7 +158,8 @@ namespace RackCad.Plugin
             ISelectiveEditOutcome window,
             System.Collections.Generic.IReadOnlyList<RackViewAddress> requested,
             RackCad.Application.VentanaRackCad.SelectiveWriteReport report = null, // I-74: what the half persisted and whether its redraw was confirmed (Proposal V5 §6.3)
-            RackCad.Application.Catalogs.RackCatalog products = null) // I-74 Lote 03 (U-18): the ones the caller planned and confirms with; null = load them
+            RackCad.Application.Catalogs.RackCatalog products = null, // I-74 Lote 03 (U-18): the ones the caller planned and confirms with; null = load them
+            RackCad.Plugin.Views.RackViewRowPlacer row = null) // I-90 (V11): the automatic placement of the window; null = the jig of every view
         {
             var editor = document.Editor;
             var design = window.DesignToInsert;
@@ -254,7 +255,7 @@ namespace RackCad.Plugin
                     || redraw.Plan?.Disposition == RackSiblingRedrawDisposition.DeferToFirstPlacement
                         ? RackViewBatchRedrawResult.Applied()
                         : RackViewBatchRedrawResult.NotRequired(),
-                (_, product) => RackViewPlacement.PlaceSelective(document, product, regen: false));
+                (_, product) => RackViewPlacement.PlaceSelective(document, product, regen: false, row: row));
             var batch = driver.Execute(request);
             if (batch.Report.PlacedCount > 0) editor.Regen();
             if (redrawConfirmed || batch.Report.PlacedCount > 0) DrawingTemplatesData.Adopt(document, insertReconciled.Authored, saved); // I-76

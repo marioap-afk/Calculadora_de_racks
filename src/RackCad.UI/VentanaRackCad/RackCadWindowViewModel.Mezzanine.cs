@@ -155,11 +155,11 @@ namespace RackCad.UI.VentanaRackCad
         string IMezzaninePageHost.RequestMezzanineLevels() =>
             AskMezzanine(MezzanineOperation.Levels, null, null, (id, session) => _mezzanineDoor.RequestMezzanineDesign(new RackDoorRequest(id, session, null)));
 
-        string IMezzaninePageHost.RequestMezzanineWrite(MezzanineRack rack, string rackId, IReadOnlyList<MezzanineViewKey> insert)
+        string IMezzaninePageHost.RequestMezzanineWrite(MezzanineRack rack, string rackId, IReadOnlyList<MezzanineViewKey> insert, bool onlyMissing)
         {
             if (rackId != null && Panel.PresentedSession != Mezzanine.OpenedSession) return MezzanineDoorRules.OtherDrawingOfText(Mezzanine.OpenedName);
             return AskMezzanine(insert.Count > 0 ? MezzanineOperation.Insert : MezzanineOperation.Update, rackId, rack.Name,
-                (id, session) => _mezzanineDoor.RequestMezzanineWrite(new MezzanineWriteRequest(id, session, rack, rackId, insert)));
+                (id, session) => _mezzanineDoor.RequestMezzanineWrite(new MezzanineWriteRequest(id, session, rack, rackId, insert) { OnlyMissing = onlyMissing })); // I-90
         }
 
         // One request of the page: a refusal, or null when it waits (or already answered, during the call).

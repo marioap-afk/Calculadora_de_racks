@@ -16,6 +16,7 @@ namespace RackCad.UI.VentanaRackCad
         private void WireInsertPanel(DynamicEditorViewModel editor)
         {
             editor.ExistingViewKinds = () => RackList.ViewKindsOf(editor.RackId);
+            editor.ExistingViewAddresses = () => RackList.ViewAddressesOf(_dynamicDrafts.Values.FirstOrDefault(e => ReferenceEquals(e.Editor, editor))?.Session, editor.RackId); // I-90 (V10)
             editor.OtherRequestText = OtherRequestText;
             editor.OtherDrawingText = () => OtherDrawingText(_dynamicDrafts.Values.FirstOrDefault(e => ReferenceEquals(e.Editor, editor))?.Session);
         }
@@ -24,6 +25,7 @@ namespace RackCad.UI.VentanaRackCad
         private void WireInsertPanel(SelectiveEditorViewModel editor)
         {
             editor.ExistingViewKinds = () => RackList.ViewKindsOf(editor.RackId);
+            editor.ExistingViewAddresses = () => RackList.ViewAddressesOf(_selectiveDrafts.Values.FirstOrDefault(e => ReferenceEquals(e.Editor, editor))?.Session, editor.RackId); // I-90 (V10)
             editor.OtherRequestText = OtherRequestText;
             editor.OtherDrawingText = () => OtherDrawingText(_selectiveDrafts.Values.FirstOrDefault(e => ReferenceEquals(e.Editor, editor))?.Session);
         }

@@ -19,13 +19,23 @@ namespace RackCad.Application.VentanaRackCad
         public bool IsNew => string.IsNullOrWhiteSpace(RackId);
 
         public bool Inserts => Insert != null && Insert.Count > 0;
+
+        /// <summary>
+        /// I-90 (V10): «Solo las que faltan». The views of <see cref="Insert"/> the mezzanine of the drawing already has, as its envelopes say when the
+        /// command runs, are not placed again. False: every view asked is placed, as before.
+        /// </summary>
+        public bool OnlyMissing { get; init; }
     }
 
     /// <summary>
     /// What AutoCAD answered to the write of that number. <see cref="Written"/>: the mezzanine of the drawing is the one that was sent, with the identity and
     /// the name it has there (for a new one, the ones it was given).
     /// </summary>
-    public sealed record MezzanineWritten(long RequestId, bool Written, bool Failed, string Message, string RackId = null, string RackName = null);
+    public sealed record MezzanineWritten(long RequestId, bool Written, bool Failed, string Message, string RackId = null, string RackName = null)
+    {
+        /// <summary>I-90: the views the mezzanine has in the drawing after a write that was made; null when it is not known (nothing was written).</summary>
+        public IReadOnlyList<MezzanineViewKey> Drawn { get; init; }
+    }
 
     /// <summary>
     /// What RACKMEZZANINEABRIR read: the mezzanine of the request, when it names one (whether it opens in the page and, if not, why), and the levels that a type of
@@ -35,6 +45,12 @@ namespace RackCad.Application.VentanaRackCad
     {
         public static MezzanineDesignRead Refused(long requestId, string rackId, string name, string reason) =>
             new MezzanineDesignRead(requestId, rackId, false, name, null, reason, Array.Empty<MezzanineLevelSet>());
+
+        /// <summary>
+        /// I-90 (V10): the views the mezzanine that opens has in the drawing, each once, from the words of its envelopes (exact: a mezzanine with a word this
+        /// version does not know does not open). Empty when it does not open.
+        /// </summary>
+        public IReadOnlyList<MezzanineViewKey> Drawn { get; init; } = Array.Empty<MezzanineViewKey>();
     }
 
     /// <summary>
@@ -194,7 +210,10 @@ namespace RackCad.Application.VentanaRackCad
         {
             var reason = Check(rackId, views, out var name, out var project);
             return (reason != null ? MezzanineDesignRead.Refused(requestId, rackId, name, reason)
-                : new MezzanineDesignRead(requestId, rackId, true, name, project.Mezzanine with { Name = name }, null, null)) with { Sources = sources ?? Array.Empty<MezzanineLevelSet>() };
+                : new MezzanineDesignRead(requestId, rackId, true, name, project.Mezzanine with { Name = name }, null, null)
+                {
+                    Drawn = views.Select(view => MezzanineViewWords.KeyOf(view.View, view.Section)!.Value).Distinct().ToList(), // I-90: Check proved every word
+                }) with { Sources = sources ?? Array.Empty<MezzanineLevelSet>() };
         }
 
         /// <summary>
@@ -212,6 +231,13 @@ namespace RackCad.Application.VentanaRackCad
             var keys = views.Select(view => MezzanineViewWords.KeyOf(view.View, view.Section)!.Value).ToList();
             var updates = keys.Select((key, index) => new MezzanineViewUpdate(index, MezzanineViews.Has(rack, key) ? key : null)).ToList();
             var insert = KeysOf(request);
+            if (request.OnlyMissing && insert.Count > 0)
+            {
+                // I-90 (V10): the drawing as it is NOW decides, not what the page saw when it opened.
+                insert = insert.Where(key => !keys.Contains(key)).ToList();
+                if (insert.Count == 0) return MezzanineWritePlan.Refused(AllDrawnText);
+            }
+
             if (insert.Count == 0 && updates.All(update => update.Erases)) return MezzanineWritePlan.Refused(NoSurvivorText);
 
             var plans = keys.Where((_, index) => !updates[index].Erases).Concat(insert).Where(key => key.Kind == MezzanineViewKind.Plan && key.Number > 0).Select(key => key.Number).ToHashSet();
@@ -244,8 +270,15 @@ namespace RackCad.Application.VentanaRackCad
             message += " Un «U» lo deshace.";
             foreach (var note in notes ?? Array.Empty<string>())
                 if (!string.IsNullOrWhiteSpace(note)) message += " " + note.Trim();
-            return new MezzanineWritten(request.RequestId, true, false, message, rackId, plan.Name);
+            return new MezzanineWritten(request.RequestId, true, false, message, rackId, plan.Name)
+            {
+                Drawn = plan.Views.Where(view => !view.Erases).Select(view => view.Key!.Value).Concat(plan.Insert).Distinct().ToList(), // I-90: one transaction
+            };
         }
+
+        /// <summary>I-90 (V10): «Solo las que faltan» and every view asked is already in the drawing.</summary>
+        public const string AllDrawnText =
+            "Todas las vistas marcadas ya están en el dibujo: no se insertó ni se redibujó nada. Para volver a dibujar las que hay, usa «Actualizar».";
 
         public static MezzanineWritten Cancelled(MezzanineWriteRequest request) => new MezzanineWritten(request.RequestId, false, false, CancelledText, request.RackId);
 

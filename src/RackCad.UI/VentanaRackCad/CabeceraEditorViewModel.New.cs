@@ -129,6 +129,7 @@ namespace RackCad.UI.VentanaRackCad
         private Action<CabeceraEditorViewModel, IReadOnlyList<RackViewAddress>> _insertViews;
         private Action<CabeceraEditorViewModel, IReadOnlyList<RackViewAddress>> _insertNew;
         private Func<IReadOnlyList<string>> _existingViewKinds;
+        private Func<IReadOnlyList<RackViewAddress>> _existingViewAddresses; // I-90 (V10)
         private Func<string> _otherRequestText;
         private Func<string> _otherDrawingText;
 
@@ -151,6 +152,16 @@ namespace RackCad.UI.VentanaRackCad
         {
             get => _existingViewKinds;
             set { _existingViewKinds = value; RefreshInsertPanel(); }
+        }
+
+        /// <summary>
+        /// I-90 (V10): the views of this rack the drawing has, by address, when the list of the window can vouch for them (null otherwise);
+        /// «Solo las que faltan» of the panel is offered only with them. The window sets it.
+        /// </summary>
+        public Func<IReadOnlyList<RackViewAddress>> ExistingViewAddresses
+        {
+            get => _existingViewAddresses;
+            set { _existingViewAddresses = value; RefreshInsertPanel(); }
         }
 
         /// <summary>Why the door cannot take a write now (another request waits for AutoCAD), or empty; the window sets it.</summary>
@@ -301,7 +312,8 @@ namespace RackCad.UI.VentanaRackCad
             new RackViewInsertGroupTexts(
                 string.Empty,
                 "La cabecera vista de lado: los dos postes, las horizontales y las diagonales.",
-                "La cabecera vista desde arriba: los dos postes y sus placas, enlazada a la misma cabecera."));
+                "La cabecera vista desde arriba: los dos postes y sus placas, enlazada a la misma cabecera."),
+            _existingViewAddresses?.Invoke());
 
         private void RaiseInsertPanel()
         {

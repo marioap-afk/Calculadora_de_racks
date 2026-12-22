@@ -191,7 +191,8 @@ namespace RackCad.Plugin
         /// views it redrew and how many it erased (zero and zero when it stopped before touching any geometry); RACKEDITAR ignores the answer,
         /// the window uses it so «written» means written (I-08 of the third review).
         /// </summary>
-        internal static (int Redrawn, int Erased) ApplyDynamicEdit(Document document, ObjectId blockId, RackEmbedDocument embed, RackProject project, IDynamicEditOutcome window)
+        internal static (int Redrawn, int Erased) ApplyDynamicEdit(Document document, ObjectId blockId, RackEmbedDocument embed, RackProject project, IDynamicEditOutcome window,
+            RackCad.Plugin.Views.RackViewRowPlacer row = null) // I-90 (V11): the automatic placement of the window; null = the jig of every view
         {
             var editor = document.Editor;
             var design = window.DesignToInsert;
@@ -231,7 +232,7 @@ namespace RackCad.Plugin
             RackCad.Application.Views.Batch.RackViewBatchRequest batchRequest = null;
             if (!window.UpdateOnly)
             {
-                batchProducts = RackViewBatchProducts.Dynamic(document, system, design, id, name, embed, project, authorized.AuthoredInput);
+                batchProducts = RackViewBatchProducts.Dynamic(document, system, design, id, name, embed, project, authorized.AuthoredInput, row);
                 batchRequest = RackViewBatchProductSession<DynamicRackDesign, DynamicRackSystem,
                     RackCad.Application.Drawing.HeaderRunPlan>.Request(
                         RackCad.Application.Views.Preparation.RackProductSourceKind.ExistingRack,

@@ -19,14 +19,14 @@ Los totales orientan la revisión. No equivalen a porcentajes de calidad ni a un
 <!-- paridad:inicio resumen -->
 | Clave | Sistema | Falta | Parcial | Por verificar | Soporte | No aplica |
 |---|---|---:|---:|---:|---:|---:|
-| SEL | Selectivo | 4 | 21 | 1 | 40 | 2 |
-| DIN | Dinámico | 4 | 28 | 1 | 33 | 2 |
-| PB1 | Push Back de un sentido | 5 | 24 | 2 | 35 | 2 |
-| PB2 | Push Back de dos sentidos | 5 | 27 | 3 | 31 | 2 |
-| CAN | Cantilever | 13 | 28 | 1 | 19 | 7 |
+| SEL | Selectivo | 3 | 20 | 1 | 42 | 2 |
+| DIN | Dinámico | 3 | 27 | 1 | 35 | 2 |
+| PB1 | Push Back de un sentido | 4 | 23 | 2 | 37 | 2 |
+| PB2 | Push Back de dos sentidos | 4 | 26 | 3 | 33 | 2 |
+| CAN | Cantilever | 12 | 27 | 1 | 21 | 7 |
 | CAM | Cama de rodamiento | 12 | 25 | 1 | 13 | 17 |
-| CAB | Cabecera | 15 | 25 | 1 | 18 | 9 |
-| MEZ | Mezzanine modulado | 19 | 29 | 2 | 13 | 5 |
+| CAB | Cabecera | 14 | 24 | 1 | 20 | 9 |
+| MEZ | Mezzanine modulado | 18 | 28 | 2 | 15 | 5 |
 | PIC | Torre de picking | 8 | 31 | 4 | 24 | 1 |
 | COL | Columna | 0 | 0 | 0 | 0 | 68 |
 | VIG | Viga | 18 | 27 | 4 | 11 | 8 |
@@ -54,7 +54,7 @@ Los totales orientan la revisión. No equivalen a porcentajes de calidad ni a un
 ### Tres comprobaciones antes de ampliar sistemas
 
 1. **Resumen del proyecto.** En ProjectPopulation y las pruebas del resumen, verificar un DWG mixto con un elemento de cada sistema. Comprobar la diferencia entre tipo desconocido, métrica no disponible y exclusión intencional. Decidir explícitamente si una pieza independiente cuenta como rack (T06 y X01).
-2. **Cancelación del lote común.** En un rack existente, colocar una vista y cancelar la siguiente. RackViewInsertPanelViewModel.CancelNote anuncia que no habrá vistas nuevas. RackViewBatchPlan contempla PLACEMENT_CANCELLED_PARTIAL_BATCH. Confirmar en AutoCAD si la operación conserva la primera vista antes de decidir si se corrige el aviso o se revierte la operación (V12).
+2. **Cancelación del lote común (V12).** I-90 corrigió el aviso. Cancelar después de colocar una vista conserva lo ya insertado. El lote no se revierte en conjunto.
 3. **Ramas concurrentes.** Antes de combinar I-79 e I-88 verificar registros de tipos, enumeraciones, lectura de JSON, nombres y censos de pruebas en un mismo árbol. No deducir compatibilidad conjunta de dos ramas revisadas por separado (X02, X04, X06 y X12).
 
 ### Qué significa «piezas recicladas»
@@ -65,14 +65,14 @@ El control M01 cubre reutilizar componentes, definiciones y catálogos existente
 
 El análisis exhaustivo corresponde a da6f3ca6a. Se revisó adicionalmente la diferencia hasta 2e3346805, incluidos 5c2c49bd0 y 2e3346805. Cambiaron la orientación de perfiles, validaciones de piezas, separación de partidas del BOM y comportamiento de plantillas, deshacer y cambio de dibujo. Usar la revisión nueva para comprobar M08, U07, U09 y P07. Las pruebas añadidas incluyen ATemplateOfAnotherDrawingDoesNotReachTheBeamsOfThisOne y AChangeOfTheDrawingIsSaidAndReadAgain. No se ejecutaron. La matriz conserva el corte original para comparación.
 
-### Vigencia de los cortes revisados (21 de diciembre de 2026)
+### Vigencia de los cortes revisados (22 de diciembre de 2026)
 
 La auditoría conserva sus SHA. Comprobación posterior, sin repetir el análisis:
 
-- **main** sigue en `aa6b06bf0`. Solo las ocho primeras columnas describen producción.
+- **Base inicial de main** en `aa6b06bf0`. Solo las ocho primeras columnas describen producción.
 - **I-79 L15** (torre de picking) sigue en `a3ef02fbe`, el corte revisado. No está en main.
 - **I-88** (columnas y vigas) tiene su Candidato en `c868e6a9c`, que contiene `da6f3ca6a` y `2e3346805`. Después de `2e3346805` solo cambian pruebas y el nombre accesible de la caja de la plantilla de viga. La columna VIG no cambia. No está en main.
-- **I-90** (`codex/i90-vistas`) trabaja en paralelo en la selección e inserción de vistas (V01–V16). Hasta que se integre, las filas V describen los cortes de arriba. Si I-90 se integra después de esta matriz, su cierre actualiza las filas V con el procedimiento del final de este documento; si se integra antes, las actualiza quien integre la matriz.
+- **I-90 integrada.** Las filas V02, V03, V10, V11 y V12 incorporan el [candidato validado](automation/evidence/I-90-evidence.md) `ab9faf3aa`. Los prototipos externos no cuentan como soporte.
 
 ## Qué revisar por sistema
 
@@ -81,32 +81,32 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 <!-- paridad:inicio por-sistema -->
 ### Selectivo
 
-- **Falta**. V10, M02, M03, T09.
-- **Parcial**. V06, V11, V12, V13, V14, U02, U03, U04, U07, U08, U09, U10, P04, P09, M04, M08, T02, T05, T06, T08, T10.
+- **Falta**. M02, M03, T09.
+- **Parcial**. V06, V12, V13, V14, U02, U03, U04, U07, U08, U09, U10, P04, P09, M04, M08, T02, T05, T06, T08, T10.
 - **Por verificar**. C09.
 
 ### Dinámico
 
-- **Falta**. V10, M02, M03, T09.
-- **Parcial**. V06, V11, V12, V13, V14, V15, U01, U02, U03, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, M04, M06, M08, T01, T02, T05, T06, T08, T10.
+- **Falta**. M02, M03, T09.
+- **Parcial**. V06, V12, V13, V14, V15, U01, U02, U03, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, M04, M06, M08, T01, T02, T05, T06, T08, T10.
 - **Por verificar**. C09.
 
 ### Push Back de un sentido
 
-- **Falta**. V10, M02, M03, M08, T09.
-- **Parcial**. V06, V11, V12, V13, V14, V15, U02, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, M04, M06, T02, T05, T06, T08, T10.
+- **Falta**. M02, M03, M08, T09.
+- **Parcial**. V06, V12, V13, V14, V15, U02, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, M04, M06, T02, T05, T06, T08, T10.
 - **Por verificar**. C09, U03.
 
 ### Push Back de dos sentidos
 
-- **Falta**. V10, M02, M03, M08, T09.
-- **Parcial**. V06, V11, V12, V13, V14, V15, U02, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, P10, M04, M05, M06, M09, T02, T05, T06, T08, T10.
+- **Falta**. M02, M03, M08, T09.
+- **Parcial**. V06, V12, V13, V14, V15, U02, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, P10, M04, M05, M06, M09, T02, T05, T06, T08, T10.
 - **Por verificar**. C09, U03, P08.
 
 ### Cantilever
 
-- **Falta**. C01, C02, C03, C04, C05, C06, C07, C08, C10, V10, P06, M02, M03.
-- **Parcial**. V06, V11, V12, V13, V14, V15, U01, U02, U04, U05, U06, U07, U08, U09, U10, P04, P09, M04, M06, M07, M08, M10, T02, T05, T06, T08, T09, T10.
+- **Falta**. C01, C02, C03, C04, C05, C06, C07, C08, C10, P06, M02, M03.
+- **Parcial**. V06, V12, V13, V14, V15, U01, U02, U04, U05, U06, U07, U08, U09, U10, P04, P09, M04, M06, M07, M08, M10, T02, T05, T06, T08, T09, T10.
 - **Por verificar**. U03.
 
 ### Cama de rodamiento
@@ -117,14 +117,14 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 
 ### Cabecera
 
-- **Falta**. C01, C02, C03, C04, C05, C06, C07, C08, C10, V10, P06, P08, M02, M03, T09.
-- **Parcial**. V11, V12, V13, V14, V15, U02, U04, U05, U06, U07, U08, U09, U10, P04, P09, M04, M06, M07, M08, M10, T02, T05, T06, T08, T10.
+- **Falta**. C01, C02, C03, C04, C05, C06, C07, C08, C10, P06, P08, M02, M03, T09.
+- **Parcial**. V12, V13, V14, V15, U02, U04, U05, U06, U07, U08, U09, U10, P04, P09, M04, M06, M07, M08, M10, T02, T05, T06, T08, T10.
 - **Por verificar**. U03.
 
 ### Mezzanine modulado
 
-- **Falta**. C02, C03, C04, C05, C06, C07, C08, C10, V10, U08, P02, P04, P08, M02, M03, M05, T04, T06, T09.
-- **Parcial**. C01, V02, V11, V13, V14, V15, U02, U04, U05, U06, U07, U09, U10, P01, P03, P06, P07, P09, P10, M04, M06, M07, M08, M09, M10, T02, T03, T08, T10.
+- **Falta**. C02, C03, C04, C05, C06, C07, C08, C10, U08, P02, P04, P08, M02, M03, M05, T04, T06, T09.
+- **Parcial**. C01, V11, V13, V14, V15, U02, U04, U05, U06, U07, U09, U10, P01, P03, P06, P07, P09, P10, M04, M06, M07, M08, M09, M10, T02, T03, T08, T10.
 - **Por verificar**. C09, U03.
 
 ### Torre de picking
@@ -185,7 +185,7 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 | Clave | Criterio | SEL | DIN | PB1 | PB2 | CAN | CAM | CAB | MEZ | PIC | COL | VIG |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | V01 | Comparar Insertar en el dibujo con Insertar vista en un rack existente. | S | S | S | S | S | N | S | S | S | N | S |
-| V02 | Identificar las vistas preseleccionadas y la cantidad antes de confirmar. | S | S | S | S | S | N | S | P | P | N | P |
+| V02 | Identificar las vistas preseleccionadas y la cantidad antes de confirmar. | S | S | S | S | S | N | S | S | P | N | P |
 | V03 | Desactivar todos los grupos salvo uno y comprobar el resultado. | S | S | S | S | S | N | S | S | S | N | S |
 | V04 | Elegir una planta concreta por nivel cuando corresponda. | N | N | N | N | N | N | N | S | F | N | N |
 | V05 | Elegir solo una cara o lado. | S | S | S | S | N | N | N | S | F | N | S |
@@ -193,8 +193,8 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 | V07 | Incluir o excluir tablas y despieces independientemente de la geometría. | N | N | N | N | N | N | N | N | S | N | N |
 | V08 | No permitir una inserción vacía. Explicar por qué está deshabilitada. | S | S | S | S | S | N | S | S | S | N | S |
 | V09 | Añadir otra vista sin crear otro rack. | S | S | S | S | S | N | S | S | S | N | S |
-| V10 | Insertar solo faltantes sin duplicar las existentes. | F | F | F | F | F | N | F | F | S | N | V |
-| V11 | Comprobar orden, punto, separación, escala y posibilidad de colocar cada vista por separado. | P | P | P | P | P | P | P | P | P | N | P |
+| V10 | Insertar solo faltantes sin duplicar las existentes. | S | S | S | S | S | N | S | S | S | N | V |
+| V11 | Comprobar orden, punto, separación, escala y posibilidad de colocar cada vista por separado. | S | S | S | S | S | P | S | P | P | N | P |
 | V12 | Cancelar antes de colocar y durante la colocación. No dejar residuos. | P | P | P | P | P | P | P | S | S | N | P |
 | V13 | Deshacer la operación completa y rehacerla. | P | P | P | P | P | P | P | P | P | N | P |
 | V14 | Guardar y reabrir. Comprobar asociación, posición y cantidades. | P | P | P | P | P | P | P | P | P | N | P |
@@ -204,17 +204,17 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 | Clave | Diferencias y alcance | Evidencia de código |
 |---|---|---|
 | V01 | SEL, DIN, PB, CAN y CAB comparten el panel Insertar vista: rack nuevo con la primera vista de cada grupo, rack del dibujo vacío. MEZ, PIC y VIG usan su propia página, con un comportamiento equivalente. CAM es de una sola vista por diseño: RackViewExposure solo permite CreateFirst. VIG en da6f3ca6a, sin integrar. | src/RackCad.UI/VentanaRackCad/RackViewInsertPanelViewModel.cs; src/RackCad.Application/VentanaRackCad/RackViewInsertChoice.cs SeedFirstOfEachGroup; src/RackCad.Application/Views/Policy/RackViewExposure.cs; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.Rack.cs ViewsChanged; a3ef02fbe src/RackCad.UI/VentanaRackCad/PickTowerPageViewModel.Tower.cs; da6f3ca6a src/RackCad.UI/VentanaRackCad/SteelBeamPageViewModel.cs |
-| V02 | Panel: casillas numeradas con su puesto en el orden, Orden de colocación y botón Insertar con N vistas. MEZ: preselecciona todas las plantas y el primer corte, sin un total visible. PIC: cinco grupos activados, sin total de bloques. VIG: preselecciona Frontal, Planta y Lateral izquierda, sin total. | src/RackCad.UI/VentanaRackCad/RackViewInsertPanelViewModel.cs InsertLabel NumberText; src/RackCad.Application/Systems/Mezzanine/MezzanineViews.cs DefaultKeys; a3ef02fbe src/RackCad.UI/VentanaRackCad/PickTowerPageViewModel.Tower.cs _includeSections; da6f3ca6a src/RackCad.UI/VentanaRackCad/SteelBeamPageViewModel.Beam.cs ChosenViews; tests/RackCad.Tests/Workspace/RackViewInsertChoiceTests.cs |
-| V03 | El panel no tiene una casilla por grupo, pero cada vista se marca sola y así se arma cualquier subconjunto. PIC lo hace por grupo. MEZ tiene marcadores rápidos por familia y Ninguna. | src/RackCad.Application/VentanaRackCad/RackViewInsertChoice.cs Toggle MarkAllCuts UnmarkAllCuts; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.Rack.cs ViewMarks; a3ef02fbe src/RackCad.Application/Systems/PickTower/PickTowerViews.cs PickTowerViewSet |
+| V02 | Panel: casillas numeradas con su puesto en el orden, Orden de colocación y botón Insertar con N vistas. MEZ: preselecciona todas las plantas y el primer corte, con resumen y total visible. PIC: cinco grupos activados, sin total de bloques. VIG: preselecciona Frontal, Planta y Lateral izquierda, sin total. | src/RackCad.UI/VentanaRackCad/RackViewInsertPanelViewModel.cs InsertLabel NumberText; src/RackCad.Application/Systems/Mezzanine/MezzanineViews.cs DefaultKeys; a3ef02fbe src/RackCad.UI/VentanaRackCad/PickTowerPageViewModel.Tower.cs _includeSections; da6f3ca6a src/RackCad.UI/VentanaRackCad/SteelBeamPageViewModel.Beam.cs ChosenViews; tests/RackCad.Tests/Workspace/RackViewInsertChoiceTests.cs; docs/automation/evidence/I-90-evidence.md |
+| V03 | El panel permite seleccionar todas o ninguna globalmente y por grupo, además de las vistas individuales. MEZ añade Todas las plantas a sus marcadores. PIC mantiene la selección por grupo. | src/RackCad.Application/VentanaRackCad/RackViewInsertChoice.cs Toggle MarkAllCuts UnmarkAllCuts; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.Rack.cs ViewMarks; a3ef02fbe src/RackCad.Application/Systems/PickTower/PickTowerViews.cs PickTowerViewSet; docs/automation/evidence/I-90-evidence.md |
 | V04 | Solo MEZ y PIC tienen planta por nivel. MEZ ofrece la planta del piso 0 y de cada piso por separado. PIC solo ofrece el grupo Planta de cada nivel: no se puede pedir solo el nivel 2. Los demás sistemas tienen una sola planta (dirección Whole). | src/RackCad.Application/Views/Policy/RackViewExposure.cs Planta Whole; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.Rack.cs plans; a3ef02fbe src/RackCad.UI/VentanaRackCad/PickTowerPageView.xaml TowerIncludePlans |
 | V05 | SEL: lado izquierdo y derecho de cada fondo. DIN: salida y entrada. PB1: entrada o salida y posterior del lado A. PB2: las mismas del lado B. MEZ: cara de arriba y de abajo de cada línea. VIG: lateral izquierda y derecha. PIC: las frontales de A y B van juntas. CAN y CAB tienen una sola frontal o lateral. | src/RackCad.Application/VentanaRackCad/SelectiveDoorInsertion.cs ViewOptions; src/RackCad.UI/VentanaRackCad/RackCadModalDialogs.cs DynamicViewOptions; src/RackCad.UI/VentanaRackCad/PushBackEditorViewModel.Ins.cs InsertOptions IsTwoSided; a3ef02fbe src/RackCad.UI/VentanaRackCad/PickTowerPageView.xaml TowerIncludeFaces; da6f3ca6a src/RackCad.Application/Systems/SteelBeams/SteelBeamViews.cs SteelBeamViewKind |
 | V06 | Panel: se elige un corte concreto por poste o por estación, pero no se agrupan ni se señalan los postes de corte idéntico. MEZ: Solo los cortes distintos y el texto igual en la celda tal. PIC: identifica los grupos de frentes iguales con CutsText, pero no deja elegir un solo corte. | src/RackCad.Application/Systems/Selective/SelectiveLateralBuilder.cs Cortes; src/RackCad.Application/VentanaRackCad/RackViewInsertChoice.cs IsIndexedCut; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.Rack.cs CutText; a3ef02fbe src/RackCad.UI/VentanaRackCad/PickTowerPageViewModel.Tower.cs CutsText |
 | V07 | Entre los perfiles revisados solo PIC (a3ef02fbe) inserta tablas en el dibujo: la de posiciones y la de piezas de la estructura, cada una en su grupo independiente. Los demás sacan el BOM por ventana o Excel, no como tabla del dibujo. | a3ef02fbe src/RackCad.Application/Systems/PickTower/PickTowerViews.cs PickTowerViewKind Positions Structure; src/RackCad.UI/RackBomWindow.xaml |
 | V08 | Panel: CanInsert exige una vista y ningún motivo de bloqueo, y el botón dice Elige al menos una vista. MEZ y VIG: CanInsert y NoViewsText. PIC: CanInsert, InsertReason y NoViewsText. CAM no tiene elección. | src/RackCad.UI/VentanaRackCad/RackViewInsertPanelViewModel.cs CanInsert Reason; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.cs InsertRefusal; src/RackCad.Application/VentanaRackCad/MezzanineDoor.cs NoViewsText; a3ef02fbe src/RackCad.Application/VentanaRackCad/PickTowerDoor.cs RefusalOf; da6f3ca6a src/RackCad.UI/VentanaRackCad/SteelBeamPageViewModel.cs InsertRefusal |
 | V09 | La vista hermana se enlaza con el mismo GUID. CAM no la ofrece por decisión de producto: el lote rechaza FLOW_BED_BATCH_UNSUPPORTED. | src/RackCad.Application/Views/Insertion/RackSiblingInsertRun.cs; src/RackCad.Application/Views/Batch/RackViewBatchPlan.cs FLOW_BED_MULTI_VIEW_REJECTED; tests/RackCad.Tests/RackSiblingInsertRunTests.cs; src/RackCad.Application/VentanaRackCad/MezzanineDoor.cs MezzanineWriteRequest |
-| V10 | El panel no sabe qué vista concreta existe y lo dice: una vista que ya existe se coloca otra vez. MEZ inserta lo pedido sin cruzarlo con lo que ya hay en el dibujo. PIC tiene Solo las que faltan en el dibujo, y un corte cuenta como dibujado si está cualquier frente de su grupo. VIG: no se localizó deduplicación contra el dibujo, pendiente de verificar. | src/RackCad.UI/VentanaRackCad/RackViewInsertPanelViewModel.cs ExistingText; src/RackCad.Application/VentanaRackCad/MezzanineDoor.cs Insert Distinct Has; a3ef02fbe src/RackCad.Application/VentanaRackCad/PickTowerDoor.cs KeysOf OnlyMissing; da6f3ca6a src/RackCad.Application/VentanaRackCad/SteelBeamDoor.cs ViewsOf |
-| V11 | Panel: el orden se cambia con Subir y Bajar, y cada vista tiene su punto en el jig. La escala no se elige al colocar: es la escala de anotación del diseño. MEZ, PIC y VIG piden un punto y reparten las vistas en fila a la derecha, sin colocación separada. VIG admite además dos puntos para el largo. | src/RackCad.Application/VentanaRackCad/RackViewInsertChoice.cs MoveUp MoveDown; src/RackCad.Plugin/Views/RackViewBatchDriver.cs Place; src/RackCad.Application/Views/Placement/RackJigPrompt.cs; src/RackCad.Plugin/RackMezzanineCommands.cs Written GetPoint; a3ef02fbe src/RackCad.Plugin/Drawing/PickTower/PickTowerMaterializer.cs; da6f3ca6a src/RackCad.Plugin/RackVigaCommands.cs GetPoint |
-| V12 | Panel: cancelar a mitad del lote deja colocadas las vistas anteriores (PLACEMENT_CANCELLED_PARTIAL_BATCH) y las existentes ya reescritas. Pero CancelNote dice que no se coloca ninguna nueva: posible contradicción con varias vistas. MEZ y PIC piden el punto antes de escribir, en una sola transacción. VIG: falta verificar la cancelación en el segundo punto. | src/RackCad.Application/Views/Batch/RackViewBatchPlan.cs RackViewBatchOutcome; src/RackCad.UI/VentanaRackCad/RackViewInsertPanelViewModel.cs CancelNote; src/RackCad.Plugin/RackSelectivoCommands.cs InsertSelectiveViews PlacedCount; tests/RackCad.Tests/RackViewBatchPlanTests.cs; src/RackCad.Plugin/RackMezzanineCommands.cs Written |
+| V10 | El panel usa las direcciones de la última lectura válida. Ante datos dudosos o una lista desactualizada se desactiva el filtro. MEZ compara la clave exacta al escribir. PIC reconoce un corte por grupo. VIG sigue por verificar en su rama. | src/RackCad.Application/Workspace/BrowserRackSummaries.cs; src/RackCad.UI/VentanaRackCad/RackListViewModel.Views.cs; src/RackCad.UI/VentanaRackCad/RackViewInsertPanelViewModel.cs CanOnlyMissing; src/RackCad.Application/VentanaRackCad/MezzanineDoor.cs Insert Distinct Has; a3ef02fbe src/RackCad.Application/VentanaRackCad/PickTowerDoor.cs KeysOf OnlyMissing; da6f3ca6a src/RackCad.Application/VentanaRackCad/SteelBeamDoor.cs ViewsOf; docs/automation/evidence/I-90-evidence.md |
+| V11 | Panel con orden editable y colocación manual por defecto o automática en fila hacia +X mundial. Separación de 120 unidades. Respeta vistas RackCad medibles y vuelve a manual si falla la lectura. La escala depende del diseño. MEZ y PIC usan un punto. VIG admite dos para el largo. | src/RackCad.Application/Views/Placement/RackViewRowLayout.cs; src/RackCad.Plugin/Views/RackViewRowPlacer.cs; src/RackCad.Application/VentanaRackCad/RackViewInsertChoice.cs MoveUp MoveDown; src/RackCad.Plugin/Views/RackViewBatchDriver.cs Place; src/RackCad.Application/Views/Placement/RackJigPrompt.cs; src/RackCad.Plugin/RackMezzanineCommands.cs Written GetPoint; a3ef02fbe src/RackCad.Plugin/Drawing/PickTower/PickTowerMaterializer.cs; da6f3ca6a src/RackCad.Plugin/RackVigaCommands.cs GetPoint; docs/automation/evidence/I-90-evidence.md |
+| V12 | El aviso y el resultado indican qué vistas se conservan al cancelar. El panel sigue parcial para el criterio de cancelación sin residuos porque no revierte el lote completo ni la actualización previa. MEZ y PIC piden el punto antes de escribir. VIG requiere verificar el segundo punto. | src/RackCad.Application/Views/Batch/RackViewBatchPlan.cs RackViewBatchOutcome; src/RackCad.UI/VentanaRackCad/RackViewInsertPanelViewModel.cs CancelNote; src/RackCad.Plugin/RackSelectivoCommands.cs InsertSelectiveViews PlacedCount; tests/RackCad.Tests/RackViewBatchPlanTests.cs; src/RackCad.Plugin/RackMezzanineCommands.cs Written; docs/automation/evidence/I-90-evidence.md |
 | V13 | Cada inserción corre dentro de un solo CommandMethod sin NoUndoMarker. MEZ, PIC y VIG lo documentan como una transacción y un U. Deshacer y rehacer completos solo se confirman en AutoCAD. | src/RackCad.Plugin/VentanaRackCad/RackCadRackDoorCommands.cs RACKSELECTIVOINSERTAR; src/RackCad.Plugin/Drawing/Mezzanine/MezzanineWriter.cs; a3ef02fbe src/RackCad.Plugin/Drawing/PickTower/PickTowerMaterializer.cs; da6f3ca6a src/RackCad.Application/VentanaRackCad/SteelBeamDoor.cs |
 | V14 | La asociación se hace por GUID en el Xrecord de la envolvente. Posición y cantidades después de reabrir solo se confirman en AutoCAD. | src/RackCad.Application/Persistence/RackEmbedDocument.cs; src/RackCad.Plugin/RackCommandSupport.cs FindRackBlocks; tests/RackCad.Tests/Workspace/RackSiblingDesignsTests.cs |
 | V15 | SEL: Actualizar redibuja en sitio las vistas con el mismo GUID, sin tocar sus referencias, y solo borra las que el borrador perdió. Una vista borrada a mano no vuelve. Los demás siguen el mismo patrón en sitio sin prueba equivalente localizada. | src/RackCad.Plugin/RackSelectivoCommands.cs ApplySelectiveEdit; tests/RackCad.Tests/RackSiblingRedrawTests.cs; src/RackCad.Plugin/Drawing/Mezzanine/MezzanineWriter.cs; a3ef02fbe src/RackCad.Plugin/Drawing/PickTower/PickTowerUpdateService.cs |

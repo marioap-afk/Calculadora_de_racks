@@ -203,7 +203,7 @@ public class SelectiveBatchInsertedViewDesignTests
         Assert.Matches(@"foreach\s*\(var\s+address\s+in\s+requested\)", half);
         Assert.Contains("port.TryPrepare(address, membership, out var product, out var diagnostic)", half, StringComparison.Ordinal);
         Assert.Contains(".Success(prepared[item.Address])", half, StringComparison.Ordinal);
-        Assert.Contains("RackViewPlacement.PlaceSelective(document, product, regen: false)", half, StringComparison.Ordinal);
+        Assert.Contains("RackViewPlacement.PlaceSelective(document, product, regen: false, row: row)", half, StringComparison.Ordinal);
 
         var products = WorkspaceHostSource.Code("src/RackCad.Plugin/Views/RackViewBatchProducts.cs");
         var selectiveNew = WorkspaceHostSource.BodyOf(products, @"internal\s+static\s+[\w<>,\s]+\s+SelectiveNew\s*\(");

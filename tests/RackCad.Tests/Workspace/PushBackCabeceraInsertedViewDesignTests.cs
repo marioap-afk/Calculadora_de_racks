@@ -258,7 +258,7 @@ public class PushBackCabeceraInsertedViewDesignTests
 
         var window = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/RackPushBackWindowDrawing.cs"),
             @"internal\s+static\s+\(int\s+Redrawn,\s*int\s+Erased\)\s+Apply\s*\(");
-        Assert.Contains("RackViewBatchProducts.PushBack(document, system, design, id, name, embed, project, authorized.AuthoredInput)", window, StringComparison.Ordinal);
+        Assert.Contains("RackViewBatchProducts.PushBack(document, system, design, id, name, embed, project, authorized.AuthoredInput, row)", window, StringComparison.Ordinal);
         Assert.True(Regex.Matches(window, @"RackPushBackCommands\.BuildPushBackPayload\(design,\s*id,\s*name,").Count == 3,
             "RackPushBackWindowDrawing.Apply redraws the planta, the frontal and the lateral with the design, the identity and the name it hands "
             + "the queue, as EditPushBack (PushBackWindowDrawingMirrorGuardTests). If a kind of view is added or removed, change it in both.");
@@ -266,7 +266,7 @@ public class PushBackCabeceraInsertedViewDesignTests
         // RACKPUSHBACKINSERTAR («Insertar vista…» of the window) runs that half with the draft the window sent and the project of the picked view.
         var door = WorkspaceHostSource.BodyOf(WorkspaceHostSource.Code("src/RackCad.Plugin/VentanaRackCad/RackCadPushBackDoorCommands.cs"),
             @"private\s+static\s+void\s+Write\s*\(");
-        Assert.Contains("RackPushBackWindowDrawing.Apply(document, blockId, embed, plan.Project, write.Design, system, pending.RackId, write.InsertViews)", door, StringComparison.Ordinal);
+        Assert.Contains("RackPushBackWindowDrawing.Apply(document, blockId, embed, plan.Project, write.Design, system, pending.RackId, write.InsertViews, RackCad.Plugin.Views.RackViewRowPlacer.For(write.Placement))", Regex.Replace(door, @"\s+", " "), StringComparison.Ordinal);
     }
 
     // ================================================================== Cabecera
@@ -443,7 +443,7 @@ public class PushBackCabeceraInsertedViewDesignTests
         Assert.DoesNotContain("RackViewBatch", update, StringComparison.Ordinal);
         Assert.DoesNotContain("TryAuthorize", update, StringComparison.Ordinal);
         var insert = WorkspaceHostSource.BodyOf(halves, @"internal\s+static\s+\(int\s+Redrawn,\s*int\s+Erased\)\s+ApplyCabeceraInsert\s*\(");
-        Assert.Matches(@"RackViewBatchProducts\.Header\(\s*document,\s*config,\s*id,\s*name,\s*embed,\s*project,\s*authorized\.AuthoredInput\)", insert);
+        Assert.Matches(@"RackViewBatchProducts\.Header\(\s*document,\s*config,\s*id,\s*name,\s*embed,\s*project,\s*authorized\.AuthoredInput,\s*row\)", insert);
         // I-72 (ADR-0053): each view has TWO redraws now, of which exactly one runs — the one of a structural bolted cabecera, from its
         // resolved model, written AROUND the one of the formed cabecera. All four take the cabecera, the identity and the name.
         Assert.True(Regex.Matches(insert, @"BuildCabeceraPayload\(config,\s*id,\s*name,").Count == 4,

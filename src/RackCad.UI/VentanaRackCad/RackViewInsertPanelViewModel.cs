@@ -15,7 +15,8 @@ namespace RackCad.UI.VentanaRackCad
     /// <summary>
     /// What the editor tells the panel «Insertar vista…» each time it changes: the rack (its name, whether it is new, its system), whether
     /// the draft has changes, why the views cannot be inserted now (empty when they can; DG-05), the kinds of view the drawing already has
-    /// (null = not known; DG-04) and the help of each group.
+    /// (null = not known; DG-04) and the help of each group. I-90 (V10): <paramref name="ExistingViews"/> are the views of the rack the
+    /// drawing has, by address, when every one of them was read without doubt; null when the window does not know them (it never guesses).
     /// </summary>
     public sealed record RackViewInsertPanelContext(
         string RackName,
@@ -24,7 +25,8 @@ namespace RackCad.UI.VentanaRackCad
         bool HasChanges,
         string Reason,
         IReadOnlyList<string> ExistingKinds,
-        RackViewInsertGroupTexts Texts);
+        RackViewInsertGroupTexts Texts,
+        IReadOnlyList<RackViewAddress> ExistingViews = null);
 
     /// <summary>One check box of «Vistas de este rack»: the view by its short name in its group, and its place in the order when marked.</summary>
     public sealed class RackViewInsertOptionItem : ObservableObject
@@ -33,6 +35,8 @@ namespace RackCad.UI.VentanaRackCad
         private string _label;
         private bool _isChecked;
         private int _position;
+        private bool _isInDrawing;
+        private bool _canMark = true;
 
         internal RackViewInsertOptionItem(RackViewInsertPanelViewModel owner, RackViewAddress address)
         {
@@ -67,13 +71,42 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool HasNumber => _position > 0;
 
-        /// <summary>«puesto 2 del orden» for UI Automation (its item status), empty when it is not marked.</summary>
-        public string NumberText => _position > 0 ? "puesto " + Number + " del orden" : string.Empty;
+        /// <summary>
+        /// «puesto 2 del orden» for UI Automation (its item status), empty when it is not marked; I-90: «ya en el dibujo» is added when the
+        /// window knows the drawing has this view.
+        /// </summary>
+        public string NumberText
+        {
+            get
+            {
+                var number = _position > 0 ? "puesto " + Number + " del orden" : string.Empty;
+                if (!_isInDrawing) return number;
+                return number.Length == 0 ? InDrawingTag : number + "; " + InDrawingTag;
+            }
+        }
 
-        internal void Refresh(string label, bool isChecked, int position)
+        /// <summary>I-90 (V10): the window knows the drawing already has this view of the rack (by its address, never by a guess).</summary>
+        public bool IsInDrawing => _isInDrawing;
+
+        /// <summary>The tag of a view the drawing has.</summary>
+        public string InDrawingTag => "ya en el dibujo";
+
+        /// <summary>The box can be marked: false for a view the drawing has while «Solo las que faltan» is on.</summary>
+        public bool CanMark => _canMark;
+
+        internal void Refresh(string label, bool isChecked, int position, bool isInDrawing = false, bool canMark = true)
         {
             Label = label;
             SetProperty(ref _isChecked, isChecked, nameof(IsChecked));
+            if (_isInDrawing != isInDrawing || _canMark != canMark)
+            {
+                _isInDrawing = isInDrawing;
+                _canMark = canMark;
+                OnPropertyChanged(nameof(IsInDrawing));
+                OnPropertyChanged(nameof(CanMark));
+                OnPropertyChanged(nameof(NumberText));
+            }
+
             if (_position == position) return;
             _position = position;
             OnPropertyChanged(nameof(Number));
@@ -91,6 +124,9 @@ namespace RackCad.UI.VentanaRackCad
         private bool _canMarkAll;
         private bool _canMarkNone;
         private string _markAllLabel = "Todos los postes";
+        private bool _hasGroupButtons;
+        private bool _canMarkGroup;
+        private bool _canUnmarkGroup;
 
         internal RackViewInsertGroupItem(RackViewInsertGroup group)
         {
@@ -122,7 +158,27 @@ namespace RackCad.UI.VentanaRackCad
 
         public string MarkNoneName => "Quitar " + MarkAllLabel.ToLowerInvariant() + " del orden";
 
-        internal void Refresh(string title, string help, bool hasCuts, string markAllLabel, bool canMarkAll, bool canMarkNone)
+        /// <summary>
+        /// I-90 (V03): «Todas» and «Ninguna» of a group of two or more views with no lateral cuts (the group with cuts keeps «Todos los
+        /// postes» and «Ninguno»).
+        /// </summary>
+        public bool HasGroupButtons { get => _hasGroupButtons; private set => SetProperty(ref _hasGroupButtons, value); }
+
+        /// <summary>Some view of the group can still be marked.</summary>
+        public bool CanMarkGroup { get => _canMarkGroup; private set => SetProperty(ref _canMarkGroup, value); }
+
+        /// <summary>Some view of the group is in the order.</summary>
+        public bool CanUnmarkGroup { get => _canUnmarkGroup; private set => SetProperty(ref _canUnmarkGroup, value); }
+
+        // The names of «Todas» and «Ninguna» of the group for UI Automation, unique in the panel.
+        public string MarkGroupName => "Marcar todas las vistas " + GroupWord;
+
+        public string UnmarkGroupName => "Quitar del orden las vistas " + GroupWord;
+
+        private string GroupWord => Group == RackViewInsertGroup.Frontal ? "frontales" : Group == RackViewInsertGroup.Lateral ? "laterales" : "de planta";
+
+        internal void Refresh(string title, string help, bool hasCuts, string markAllLabel, bool canMarkAll, bool canMarkNone,
+            bool hasGroupButtons = false, bool canMarkGroup = false, bool canUnmarkGroup = false)
         {
             Title = title;
             Help = help;
@@ -130,8 +186,13 @@ namespace RackCad.UI.VentanaRackCad
             MarkAllLabel = markAllLabel;
             CanMarkAll = canMarkAll;
             CanMarkNone = canMarkNone;
+            HasGroupButtons = hasGroupButtons;
+            CanMarkGroup = canMarkGroup;
+            CanUnmarkGroup = canUnmarkGroup;
             OnPropertyChanged(nameof(MarkAllName));
             OnPropertyChanged(nameof(MarkNoneName));
+            OnPropertyChanged(nameof(MarkGroupName));
+            OnPropertyChanged(nameof(UnmarkGroupName));
         }
     }
 
@@ -210,7 +271,7 @@ namespace RackCad.UI.VentanaRackCad
     /// </list>
     /// The lists keep their items and are refreshed in place, so the box or the button with the focus survives a gesture.
     /// </summary>
-    public sealed class RackViewInsertPanelViewModel : ObservableObject
+    public sealed partial class RackViewInsertPanelViewModel : ObservableObject // I-90 (V11): partial, the placement in .Placement.cs
     {
         private readonly RackViewInsertChoice _choice;
         private readonly Action<IReadOnlyList<RackViewAddress>> _insert;
@@ -230,6 +291,7 @@ namespace RackCad.UI.VentanaRackCad
             _context = context ?? throw new ArgumentNullException(nameof(context));
             _insert = insert;
             _close = close;
+            Know(context);
             if (context.IsNewRack) _choice.SeedFirstOfEachGroup();
             Refresh();
         }
@@ -246,8 +308,9 @@ namespace RackCad.UI.VentanaRackCad
               + RackCadDraftNaming.NewText(_context.SystemName ?? string.Empty) + " en el dibujo"
             : "Insertar vistas de " + (string.IsNullOrWhiteSpace(_context.RackName) ? "este rack" : _context.RackName.Trim());
 
-        public string Lead =>
-            "Marca las vistas y ordénalas en «Orden de colocación»: AutoCAD pide el punto de cada una en ese orden. Mientras eliges, AutoCAD y el editor siguen libres.";
+        public string Lead => EffectivePlacement == RackCad.Application.Views.Placement.RackViewPlacementMode.Automatic // I-90 (V11)
+            ? "Marca las vistas y ordénalas en «Orden de colocación»: AutoCAD pide el punto de la primera y pone las demás a su derecha en ese orden. Mientras eliges, AutoCAD y el editor siguen libres."
+            : "Marca las vistas y ordénalas en «Orden de colocación»: AutoCAD pide el punto de cada una en ese orden. Mientras eliges, AutoCAD y el editor siguen libres.";
 
         public ObservableCollection<RackViewInsertGroupItem> Groups { get; } = new ObservableCollection<RackViewInsertGroupItem>();
 
@@ -268,6 +331,7 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 if (_context.IsNewRack) return string.Empty;
+                if (_choice.KnowsDrawing) return KnownDrawingText();
                 const string again = "una vista que ya existe se coloca otra vez, enlazada al mismo rack.";
                 var kinds = (_context.ExistingKinds ?? Array.Empty<string>()).Where(k => !string.IsNullOrWhiteSpace(k)).ToList();
                 if (kinds.Count == 0) return "La lista del dibujo no dice qué vistas tiene ya este rack: " + again;
@@ -305,9 +369,99 @@ namespace RackCad.UI.VentanaRackCad
                 ? "Hay cambios: AutoCAD escribe antes el borrador en las vistas que ya existen y luego coloca las nuevas, enlazadas al rack."
                 : "Sin cambios: AutoCAD redibuja tal cual las vistas que ya existen y luego coloca las nuevas, enlazadas al rack.";
 
-        public string CancelNote => _context.IsNewRack
-            ? "Si cancelas la colocación en AutoCAD, el rack nuevo no se inserta y sigue aquí."
-            : "Si cancelas la colocación en AutoCAD, las vistas que ya existían quedan escritas y no se coloca ninguna nueva.";
+        /// <summary>
+        /// What a cancellation of the placement in AutoCAD leaves (I-90, A-1 of the audit of parity A). Each view of the batch is placed on its
+        /// own (ID18: «never treats the independent placements as one transaction»), so a cancellation after the first point keeps the views
+        /// already placed (PLACEMENT_CANCELLED_PARTIAL_BATCH): with two or more views the note says so, and it promises no rollback.
+        /// </summary>
+        public string CancelNote
+        {
+            get
+            {
+                var several = _choice.InsertCount >= 2;
+                if (EffectivePlacement == RackCad.Application.Views.Placement.RackViewPlacementMode.Automatic) return AutomaticCancelNote; // I-90 (V11)
+                if (_context.IsNewRack)
+                    return several
+                        ? "Si cancelas la colocación en AutoCAD en la primera vista, el rack nuevo no se inserta y sigue aquí; si cancelas después, el rack nuevo queda en el dibujo con las vistas que ya colocaste y las demás no se insertan."
+                        : "Si cancelas la colocación en AutoCAD, el rack nuevo no se inserta y sigue aquí.";
+                return several
+                    ? "Si cancelas la colocación en AutoCAD, las vistas que ya existían quedan escritas; las nuevas que ya colocaste se quedan en el dibujo, enlazadas al rack, y las demás no se insertan."
+                    : "Si cancelas la colocación en AutoCAD, las vistas que ya existían quedan escritas y no se coloca ninguna nueva.";
+            }
+        }
+
+        // ------------------------------------------------------------------ I-90: all, none, only the missing ones and the summary
+
+        /// <summary>«Todas» is offered: some view can still be marked.</summary>
+        public bool CanMarkAllViews => _choice.CanMarkAll;
+
+        /// <summary>«Ninguna» is offered: the order is not empty.</summary>
+        public bool CanUnmarkAllViews => !_choice.IsEmpty;
+
+        /// <summary>«Solo las que faltan» can be used: a rack of the drawing whose views the window knows by address.</summary>
+        public bool CanOnlyMissing => !_context.IsNewRack && _choice.KnowsDrawing;
+
+        /// <summary>A new rack has nothing in the drawing: the box is not shown (review, narrow panel).</summary>
+        public bool ShowsOnlyMissing => !_context.IsNewRack;
+
+        /// <summary>«Solo las que faltan» (V10). Off by default: the panel keeps the behaviour of before (a view that exists can be placed again).</summary>
+        public bool OnlyMissing
+        {
+            get => _choice.OnlyMissing;
+            set
+            {
+                if (value == _choice.OnlyMissing) return;
+                Changed(_choice.SetOnlyMissing(value));
+                OnPropertyChanged(nameof(OnlyMissing));
+            }
+        }
+
+        public string OnlyMissingLabel => "Solo las que faltan en el dibujo";
+
+        /// <summary>Why «Solo las que faltan» is off for a rack of the drawing (the window does not know which view is which).</summary>
+        public string OnlyMissingHelp => _context.IsNewRack ? string.Empty
+            : _choice.KnowsDrawing
+                ? "Las vistas que ya están en el dibujo salen del orden y no se pueden marcar."
+                : "No disponible: la ventana no sabe con certeza qué vistas de este rack hay en el dibujo.";
+
+        /// <summary>
+        /// The summary of what «Insertar N vistas» will do, before it is pressed (V02): how many views, by group, and which of them the
+        /// drawing already has (they are placed again). Empty when nothing is marked.
+        /// </summary>
+        public string Summary
+        {
+            get
+            {
+                var views = _choice.ToInsert;
+                if (views.Count == 0)
+                {
+                    return _choice.OnlyMissing && _choice.Missing.Count == 0
+                        ? "Todas las vistas que puede dibujar el borrador ya están en el dibujo: no falta ninguna."
+                        : string.Empty;
+                }
+
+                var parts = new List<string>();
+                var frontal = views.Count(v => RackViewInsertChoice.GroupOf(v) == RackViewInsertGroup.Frontal);
+                var lateral = views.Count(v => RackViewInsertChoice.GroupOf(v) == RackViewInsertGroup.Lateral);
+                var planta = views.Count(v => RackViewInsertChoice.GroupOf(v) == RackViewInsertGroup.Planta);
+                if (frontal > 0) parts.Add(Plural(frontal, "frontal", "frontales"));
+                if (lateral > 0) parts.Add(Plural(lateral, "lateral", "laterales"));
+                if (planta > 0) parts.Add(Plural(planta, "planta", "plantas"));
+                var text = (_context.IsNewRack ? "Se insertará el rack nuevo con " : "Se insertarán ") + Plural(views.Count, "vista", "vistas")
+                           + ": " + JoinY(parts) + ", " + PlacementSummaryPart + "."; // I-90 (V11)
+                var again = _choice.MarkedInDrawing;
+                if (again.Count > 0)
+                {
+                    var labels = again.Select(a => _choice.Options.First(o => o.Address.Equals(a)).Label).ToList();
+                    text += " " + (again.Count == 1 ? "Ya está en el dibujo y se colocará otra vez: " : "Ya están en el dibujo y se colocarán otra vez: ")
+                            + JoinY(labels) + ".";
+                }
+
+                return text;
+            }
+        }
+
+        public bool HasSummary => !string.IsNullOrEmpty(Summary);
 
         // ------------------------------------------------------------------ the gestures
 
@@ -328,11 +482,23 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Ninguno».</summary>
         public bool UnmarkAllCuts() => Changed(_choice.UnmarkAllCuts());
 
+        /// <summary>I-90: «Todas» of a group.</summary>
+        public bool MarkGroup(RackViewInsertGroup group) => Changed(_choice.MarkGroup(group));
+
+        /// <summary>I-90: «Ninguna» of a group.</summary>
+        public bool UnmarkGroup(RackViewInsertGroup group) => Changed(_choice.UnmarkGroup(group));
+
+        /// <summary>I-90: «Todas» of the panel.</summary>
+        public bool MarkAllViews() => Changed(_choice.MarkAll());
+
+        /// <summary>I-90: «Ninguna» of the panel.</summary>
+        public bool UnmarkAllViews() => Changed(_choice.UnmarkAll());
+
         /// <summary>«Insertar N vistas»: the views the draft can draw, in their order, go to the editor; nothing when it cannot insert now.</summary>
         public bool Insert()
         {
             if (!CanInsert || _insert == null) return false;
-            _insert(_choice.ToInsert);
+            _insert(new RackViewInsertOrder(_choice.ToInsert, EffectivePlacement)); // I-90 (V11): the views and how AutoCAD places them
             return true;
         }
 
@@ -354,7 +520,12 @@ namespace RackCad.UI.VentanaRackCad
         public void Follow(IEnumerable<RackViewInsertOption> options, RackViewInsertPanelContext context)
         {
             _choice.Follow(options);
-            if (context != null) _context = context;
+            if (context != null)
+            {
+                _context = context;
+                Know(context);
+            }
+
             Refresh();
         }
 
@@ -363,8 +534,10 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (context == null || Equals(context, _context)) return;
             _context = context;
-            RaiseTexts();
+            Know(context);
             RefreshGroups();
+            RefreshOrder();
+            RaiseTexts();
         }
 
         // ------------------------------------------------------------------ internals
@@ -393,13 +566,17 @@ namespace RackCad.UI.VentanaRackCad
                 foreach (var item in group.Options)
                 {
                     var option = options.First(o => o.Address.Equals(item.Address));
-                    item.Refresh(option.Label, _choice.IsMarked(item.Address), _choice.PositionOf(item.Address));
+                    var inDrawing = _choice.IsInDrawing(item.Address);
+                    item.Refresh(option.Label, _choice.IsMarked(item.Address), _choice.PositionOf(item.Address), inDrawing,
+                        !(inDrawing && _choice.OnlyMissing));
                 }
 
                 var cuts = options.Where(o => RackViewInsertChoice.IsIndexedCut(o.Address)).ToList();
                 var stations = cuts.Count > 0 && cuts.All(o => o.Address.Variant.Kind == RackViewVariantKind.Station);
+                var markable = cuts.Where(o => !(_choice.OnlyMissing && _choice.IsInDrawing(o.Address))).ToList();
                 group.Refresh(TitleOf(group.Group, cuts.Count > 0, stations), HelpOf(group.Group), cuts.Count > 0,
-                    stations ? "Todas las estaciones" : "Todos los postes", cuts.Any(o => !_choice.IsMarked(o.Address)), _choice.AnyCutMarked);
+                    stations ? "Todas las estaciones" : "Todos los postes", markable.Any(o => !_choice.IsMarked(o.Address)), _choice.AnyCutMarked,
+                    cuts.Count == 0 && options.Count >= 2, _choice.CanMarkGroup(group.Group), _choice.AnyMarkedIn(group.Group));
             }
         }
 
@@ -425,6 +602,31 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanInsert));
             OnPropertyChanged(nameof(Note));
             OnPropertyChanged(nameof(CancelNote));
+            OnPropertyChanged(nameof(CanMarkAllViews));
+            OnPropertyChanged(nameof(CanUnmarkAllViews));
+            OnPropertyChanged(nameof(CanOnlyMissing));
+            OnPropertyChanged(nameof(ShowsOnlyMissing));
+            OnPropertyChanged(nameof(OnlyMissing));
+            OnPropertyChanged(nameof(OnlyMissingHelp));
+            OnPropertyChanged(nameof(Summary));
+            OnPropertyChanged(nameof(HasSummary));
+            RaisePlacement(); // I-90 (V11)
+        }
+
+        // What the window knows of the drawing: only for a rack of the drawing, and only the views it gave by address (never a guess).
+        private void Know(RackViewInsertPanelContext context)
+            => _choice.Know(context.IsNewRack ? null : context.ExistingViews);
+
+        private string KnownDrawingText()
+        {
+            var inDrawing = _choice.InDrawing;
+            if (inDrawing.Count == 0) return "Este rack todavía no tiene vistas en el dibujo.";
+            var offered = _choice.Options.Where(o => _choice.IsInDrawing(o.Address)).Select(o => o.Label).ToList();
+            var others = inDrawing.Count - offered.Count;
+            var text = "En el dibujo ya hay " + Plural(inDrawing.Count, "vista", "vistas") + " de este rack";
+            if (offered.Count > 0) text += ": " + JoinY(offered);
+            if (others > 0) text += (offered.Count > 0 ? ", y " : ", ") + Plural(others, "que el borrador ya no dibuja", "que el borrador ya no dibuja");
+            return text + ". Llevan «ya en el dibujo»; si marcas una, se coloca otra vez, enlazada al mismo rack, salvo con «Solo las que faltan».";
         }
 
         private static string TitleOf(RackViewInsertGroup group, bool hasCuts, bool stations)

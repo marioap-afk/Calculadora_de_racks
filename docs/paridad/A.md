@@ -1,5 +1,7 @@
 # Paridad RackCad · Frente A · Cotas (C01-C12) y vistas (V01-V16)
 
+> Informe histórico. I-90 resolvió el aviso A-1 y el filtro B-1, y añadió la colocación en fila. Para el estado actual, consultar la [matriz](../FEATURE-PARITY.md).
+
 - **Base de producción:** `aa6b06bf0`.
 - **Revisadas sin checkout, por `git show` y `git grep`:** I-79 L15, `a3ef02fbe` (Torre de picking), e I-88, `da6f3ca6a` (Viga). Ninguna está integrada en la base. Lo que se dice de ellas vale solo para su SHA: no se trasladan al tronco ni se suponen heredadas.
 - **Alcance:** análisis estático. No se ejecutaron suites, AutoCAD ni Excel.

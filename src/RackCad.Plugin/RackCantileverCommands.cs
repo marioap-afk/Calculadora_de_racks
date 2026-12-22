@@ -242,7 +242,8 @@ namespace RackCad.Plugin
         /// fails does not stop the others (dolor 12); the whole command is one «U».
         /// </summary>
         internal static (int Redrawn, int Erased) ApplyCantileverEdit(
-            Document document, ObjectId blockId, RackEmbedDocument embed, RackProject project, ICantileverEditOutcome window)
+            Document document, ObjectId blockId, RackEmbedDocument embed, RackProject project, ICantileverEditOutcome window,
+            RackCad.Plugin.Views.RackViewRowPlacer row = null) // I-90 (V11): the automatic placement of the window; null = the jig of every view
         {
             var editor = document.Editor;
 
@@ -325,7 +326,7 @@ namespace RackCad.Plugin
             if (!window.UpdateOnly)
             {
                 batchProducts = RackViewBatchProducts.Cantilever(
-                    document, line, design, factory, id, name, embed, project, authorized.AuthoredInput);
+                    document, line, design, factory, id, name, embed, project, authorized.AuthoredInput, row);
                 batchRequest = RackViewBatchProductSession<CantileverLineDesign, CantileverLineAssembly,
                     CantileverViewPlan>.Request(
                         RackCad.Application.Views.Preparation.RackProductSourceKind.ExistingRack,

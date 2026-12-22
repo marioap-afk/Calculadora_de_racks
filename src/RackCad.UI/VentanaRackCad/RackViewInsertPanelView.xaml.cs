@@ -47,6 +47,20 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnUnmarkAllCutsClick(object sender, RoutedEventArgs e) => Contained(vm => vm.UnmarkAllCuts());
 
+        // I-90: «Todas» / «Ninguna» of the panel and of a group (the group is the DataContext of its button).
+        private void OnMarkAllViewsClick(object sender, RoutedEventArgs e) => Contained(vm => vm.MarkAllViews());
+
+        private void OnUnmarkAllViewsClick(object sender, RoutedEventArgs e) => Contained(vm => vm.UnmarkAllViews());
+
+        private void OnMarkGroupClick(object sender, RoutedEventArgs e) => OnGroup(sender, (vm, group) => vm.MarkGroup(group));
+
+        private void OnUnmarkGroupClick(object sender, RoutedEventArgs e) => OnGroup(sender, (vm, group) => vm.UnmarkGroup(group));
+
+        private void OnGroup(object sender, Action<RackViewInsertPanelViewModel, RackCad.Application.VentanaRackCad.RackViewInsertGroup> act) => Contained(vm =>
+        {
+            if ((sender as FrameworkElement)?.DataContext is RackViewInsertGroupItem group) act(vm, group.Group);
+        });
+
         private void OnMoveUpClick(object sender, RoutedEventArgs e) => OnRow(sender, (vm, index) => vm.MoveUp(index));
 
         private void OnMoveDownClick(object sender, RoutedEventArgs e) => OnRow(sender, (vm, index) => vm.MoveDown(index));

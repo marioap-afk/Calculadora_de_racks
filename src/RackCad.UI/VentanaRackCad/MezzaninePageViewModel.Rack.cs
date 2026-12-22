@@ -413,6 +413,8 @@ namespace RackCad.UI.VentanaRackCad
                 _sameCuts = (_rack, MezzanineViews.CutsOf(_rack));
                 Mark(Cuts(_sameCuts.Cells.Select(cells => cells[0])), MezzanineViewKind.Section);
             }),
+            new MezzanineButton("Marcar todas las plantas", "Todas las plantas", // I-90 (V03): the plan of every floor, and the one of the ground
+                () => Mark(Enumerable.Range(0, _rack.FloorCount + 1).Select(floor => new MezzanineViewKey(MezzanineViewKind.Plan, floor)), MezzanineViewKind.Plan)),
             new MezzanineButton("Marcar todas las frontales", "Todas las frontales", () => Mark(OfLines(MezzanineViewKind.FrontUp, MezzanineViewKind.FrontDown), MezzanineViewKind.FrontUp, MezzanineViewKind.FrontDown)),
             new MezzanineButton("Marcar todas las laterales", "Todas las laterales", () => Mark(OfLines(MezzanineViewKind.Lateral), MezzanineViewKind.Lateral)),
             new MezzanineButton("Quitar todas las marcas", "Ninguna", () => Mark(Enumerable.Empty<MezzanineViewKey>(), Enum.GetValues<MezzanineViewKind>())));
@@ -425,7 +427,7 @@ namespace RackCad.UI.VentanaRackCad
         private void Mark(IEnumerable<MezzanineViewKey> views, params MezzanineViewKind[] kinds)
         {
             _checkedViews.RemoveWhere(key => kinds.Contains(key.Kind));
-            _checkedViews.UnionWith(views.Where(key => MezzanineViews.Has(_rack, key)));
+            _checkedViews.UnionWith(views.Where(key => MezzanineViews.Has(_rack, key) && !IsHeldBack(key)));
             _viewsShape = null;
             ViewsChanged();
         }
@@ -449,11 +451,12 @@ namespace RackCad.UI.VentanaRackCad
                 _viewsShape = null;
             }
 
-            var shape = string.Join("|", _rack.FloorCount, _viewCell, IsEditing) + LinesShape + string.Join("|", _rack.Lines.Select(line => line.Cells.Any(cell => cell != null)))
+            var shape = string.Join("|", _rack.FloorCount, _viewCell, IsEditing) + DrawnShape + LinesShape + string.Join("|", _rack.Lines.Select(line => line.Cells.Any(cell => cell != null)))
                 + string.Concat(Enumerable.Range(1, _rack.CellCount).Select(cell => MezzanineViews.Has(_rack, new MezzanineViewKey(MezzanineViewKind.Section, cell)) ? 'x' : '-'));
             if (shape == _viewsShape && _checkedViews != null) return;
             _viewsShape = shape;
             _checkedViews ??= IsEditing ? new HashSet<MezzanineViewKey>() : MezzanineViews.DefaultKeys(_rack).ToHashSet();
+            _checkedViews.RemoveWhere(IsHeldBack); // I-90: «Solo las que faltan»
 
             MezzanineViewGroup Group(string title, IEnumerable<(MezzanineViewKey Key, string Text)> views) => new MezzanineViewGroup(title,
                 views.Where(view => MezzanineViews.Has(_rack, view.Key)).Select(view => new MezzanineViewChoice(view.Key, view.Text, MezzanineViews.CaptionOf(_rack, view.Key), _checkedViews.Contains(view.Key), choice =>
@@ -461,7 +464,8 @@ namespace RackCad.UI.VentanaRackCad
                     if (choice.IsChecked) _checkedViews.Add(choice.Key);
                     else _checkedViews.Remove(choice.Key);
                     RaiseDoor();
-                })).ToList());
+                    RaiseViews();
+                }, IsDrawn(view.Key), !IsHeldBack(view.Key))).ToList());
 
             // The cut of the cell shown, and the ones already marked of other cells.
             var cuts = _checkedViews.Where(key => key.Kind == MezzanineViewKind.Section).Append(new MezzanineViewKey(MezzanineViewKind.Section, _viewCell + 1)).Distinct().OrderBy(key => key.Number);
@@ -484,6 +488,7 @@ namespace RackCad.UI.VentanaRackCad
             _checkedViews.IntersectWith(ViewGroups.SelectMany(group => group.Views).Select(view => view.Key));
             OnPropertyChanged(nameof(ViewGroups));
             RaiseDoor();
+            RaiseViews();
         }
 
         private string LinesShape => string.Concat(_rack.Lines.Select(line => "|" + line.Id + (int)line.Kind + line.Name));
