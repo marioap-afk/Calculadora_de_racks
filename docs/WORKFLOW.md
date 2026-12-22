@@ -304,7 +304,7 @@ fija la unidad.
    valor con que se crea y lo que depende de la vista. Si falta una decisión de UX, se conserva la conducta
    actual y se registra el supuesto.
 3. **Ausencias y diferidos.** Toda F, N o casilla «Diferido» lleva motivo y seguimiento (ID en
-   `ideas-futuras.md`, fila de ROADMAP o §2 «Fuera» del contrato). Diferir no obliga a implementarlo.
+   `ideas-futuras.md`, fila de ROADMAP o §4 «Alcance y no-objetivos» del contrato). Diferir no obliga a implementarlo.
 4. **Pruebas y revisión.** Cada capacidad adoptada lleva sus pruebas en el nivel que ya exige AGENTS.md; lo
    gráfico va a la Owner Validation (Q03). La revisión independiente comprueba la paridad contra el
    sistema de referencia (Q01) y el punto 3.

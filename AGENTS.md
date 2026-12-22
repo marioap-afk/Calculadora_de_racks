@@ -61,17 +61,6 @@ categoria, nunca un `Skip`.
 suite; el job requerido `ui-tests` solo queda en `success` si las dos partes pasan y entre las dos corrieron cada prueba una sola vez.
 Ese reparto es solo del CI.
 
-**Paridad de capacidades (solo documentacion, local, no es una suite).** Quien toque un sistema nuevo o una funcion que varios
-sistemas deberian tener sigue [WORKFLOW §4, «Paridad de capacidades»](docs/WORKFLOW.md#paridad-de-capacidades-sistema-nuevo-o-función-transversal)
-y deja verde, sin dependencias externas y en segundos:
-
-```powershell
-pwsh -NoProfile -File docs/paridad/verificar-paridad.ps1             # comprueba datos y matriz; -Escribir regenera FEATURE-PARITY.md
-pwsh -NoProfile -File docs/paridad/probar-verificar-paridad.ps1      # prueba positiva y negativa del propio verificador
-```
-
-No forma parte de Full ni del CI, y no sustituye a ninguna prueba de producto.
-
 **Hay DOS suites automatizadas y ambas son canonicas.** No existe un unico comando de pruebas: cuando
 un gate exige la validacion automatizada completa, exige **las dos** (ver «Pruebas — definicion de
 terminado»). La duracion de cada suite **se mide, no se declara**: este documento no fija ninguna
@@ -91,6 +80,17 @@ declarada por el (guia de validacion manual §8).
   en el paso de copia (MSB3021/MSB3027). Para validar solo codigo: compilar a una carpeta temporal
   (`dotnet build src/RackCad.UI/RackCad.UI.csproj -o <temp>`) y correr las pruebas. El procedimiento
   manual completo vive en [docs/guias/validacion-manual-autocad.md](docs/guias/validacion-manual-autocad.md).
+
+**Paridad de capacidades (solo documentacion, local, no es una suite).** Quien toque un sistema nuevo o una funcion que varios
+sistemas deberian tener sigue [WORKFLOW §4, «Paridad de capacidades»](docs/WORKFLOW.md#paridad-de-capacidades-sistema-nuevo-o-función-transversal)
+y deja verde, sin dependencias externas:
+
+```powershell
+pwsh -NoProfile -File docs/paridad/verificar-paridad.ps1             # comprueba datos y matriz; -Escribir regenera FEATURE-PARITY.md
+pwsh -NoProfile -File docs/paridad/probar-verificar-paridad.ps1      # prueba positiva y negativa del propio verificador
+```
+
+No forma parte de Full ni del CI, y no sustituye a ninguna prueba de producto.
 
 ## Convenciones arquitectonicas (obligatorias)
 

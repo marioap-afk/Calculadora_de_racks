@@ -12,7 +12,7 @@ materiality: []
 branch: codex/i89-capacidades
 base_branch: main
 priority:
-size:
+size: S
 depends_on: []
 conflicts_with: []
 hot_files: [docs/ROADMAP.md, AGENTS.md, docs/WORKFLOW.md]

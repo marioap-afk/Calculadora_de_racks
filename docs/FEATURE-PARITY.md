@@ -71,8 +71,8 @@ La auditoría conserva sus SHA. Comprobación posterior, sin repetir el análisi
 
 - **main** sigue en `aa6b06bf0`. Solo las ocho primeras columnas describen producción.
 - **I-79 L15** (torre de picking) sigue en `a3ef02fbe`, el corte revisado. No está en main.
-- **I-88** (columnas y vigas) tiene su Candidato en `c868e6a9c`, que contiene `da6f3ca6a` y `2e3346805`. Después de `2e3346805` solo cambian pruebas, el nombre accesible de la caja de la plantilla de viga y su evidencia. La columna VIG no cambia. No está en main.
-- **I-90** (`codex/i90-vistas`) trabaja en paralelo en la selección e inserción de vistas (V01–V16). Hasta que se integre, las filas V describen los cortes de arriba y su cierre las actualiza con el procedimiento del final de este documento.
+- **I-88** (columnas y vigas) tiene su Candidato en `c868e6a9c`, que contiene `da6f3ca6a` y `2e3346805`. Después de `2e3346805` solo cambian pruebas y el nombre accesible de la caja de la plantilla de viga. La columna VIG no cambia. No está en main.
+- **I-90** (`codex/i90-vistas`) trabaja en paralelo en la selección e inserción de vistas (V01–V16). Hasta que se integre, las filas V describen los cortes de arriba. Si I-90 se integra después de esta matriz, su cierre actualiza las filas V con el procedimiento del final de este documento; si se integra antes, las actualiza quien integre la matriz.
 
 ## Qué revisar por sistema
 
@@ -341,4 +341,4 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 4. Mantener un hallazgo por comportamiento pendiente. Anotar el resultado de la prueba en AutoCAD, su versión y la decisión del responsable antes de darlo por cerrado.
 5. Un sistema nuevo se añade en `paridad/sistemas.psv` y como columna en A, B y C. Un criterio nuevo se añade al [checklist](NEW-SYSTEM-CHECKLIST.md) y como fila en su archivo; un grupo nuevo, en `paridad/grupos.psv`. El verificador rechaza la columna o el criterio que quede sin clasificar.
 
-Fuente de verdad: los `.psv` de `paridad/` y los textos del checklist. El resumen, las listas por sistema y las tablas de criterios están entre marcas `paridad:` y se generan; lo demás de este documento se edita a mano. Sin `-Escribir`, el verificador solo comprueba; `paridad/probar-verificar-paridad.ps1` prueba sus casos positivos y negativos. Ninguno de los dos forma parte del CI.
+Fuente de verdad: los `.psv` de `paridad/` y los textos del checklist. El resumen, las listas por sistema y las tablas de criterios están entre marcas `paridad:` y se generan; lo demás de este documento se edita a mano. Sin `-Escribir`, el verificador solo comprueba; `paridad/probar-verificar-paridad.ps1` prueba sus casos positivos y negativos. Ninguno de los dos forma parte del CI. La prosa (este documento fuera de las marcas y `paridad/A.md`, `B.md`, `C.md`) no se verifica: al cambiar un estado, revisar si la menciona.

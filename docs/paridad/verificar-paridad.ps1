@@ -4,7 +4,8 @@ Valida los datos de la matriz de paridad funcional y regenera sus tablas desde l
 
 .DESCRIPTION
 Fuentes de verdad, todas bajo docs/:
-  NEW-SYSTEM-CHECKLIST.md   texto y orden de cada criterio (lineas "- [ ] C01 - texto", con raya).
+  NEW-SYSTEM-CHECKLIST.md   texto y orden de cada criterio (lineas "- [ ] C01 <raya U+2014> texto").
+                            Toda linea con casilla ("- [ ]", "* [x]"...) debe tener esa forma exacta, o es un error.
   paridad/grupos.psv        prefijo del criterio -> tipo (funcional, cierre, control), archivo de datos y titulo.
   paridad/sistemas.psv      columnas de la matriz, en orden.
   paridad/A.psv B.psv C.psv un estado por sistema, nota y evidencia de cada criterio funcional.
@@ -63,7 +64,7 @@ function Read-ParityLines([string]$Ruta) {
     $texto = [IO.File]::ReadAllText($Ruta, $Utf8).TrimStart([char]0xFEFF)
     $lineas = [string[]]$texto.Replace("`r`n", "`n").Split("`n")
     if ($lineas.Length -gt 0 -and $lineas[$lineas.Length - 1] -eq '') {
-        $lineas = [string[]]($lineas | Select-Object -First ($lineas.Length - 1))
+        $lineas = [string[]]@($lineas | Select-Object -First ($lineas.Length - 1))
     }
     return , $lineas
 }
@@ -128,14 +129,14 @@ if ($null -ne $tabla) {
 
 # 2. Sistemas (columnas de la matriz).
 $Sistemas = New-Object 'System.Collections.Generic.List[object]'
-$tabla = Read-ParityTable (Join-Path $Paridad 'sistemas.psv') @('Clave', 'Sistema', 'Corte revisado') 'FORMATO'
+$tabla = Read-ParityTable (Join-Path $Paridad 'sistemas.psv') @('Clave', 'Sistema', 'Corte auditado') 'FORMATO'
 if ($null -ne $tabla) {
     foreach ($f in $tabla) {
         $clave, $nombre, $corte = $f.Campos
         $donde = "sistemas.psv linea $($f.Linea)"
         if ($clave -cnotmatch '^[A-Z][A-Z0-9]{1,3}$') { Add-ParityError 'FORMATO' "${donde}: clave '$clave' no valida"; continue }
         if (@($Sistemas | Where-Object { $_.Clave -ceq $clave }).Count -gt 0) { Add-ParityError 'DUPLICADO' "${donde}: sistema $clave repetido"; continue }
-        if ($nombre.Trim() -eq '' -or $corte.Trim() -eq '') { Add-ParityError 'FORMATO' "${donde}: falta el nombre o el corte revisado de $clave"; continue }
+        if ($nombre.Trim() -eq '' -or $corte.Trim() -eq '') { Add-ParityError 'FORMATO' "${donde}: falta el nombre o el corte auditado de $clave"; continue }
         $Sistemas.Add([pscustomobject]@{ Clave = $clave; Nombre = $nombre; Corte = $corte })
     }
 }
@@ -147,7 +148,15 @@ $PorId = @{}
 $patron = '^- \[[ xX]\] ([A-Z][0-9]{2}) ' + $Raya + ' (.+)$'
 $lineas = Read-ParityLines (Join-Path $Docs 'NEW-SYSTEM-CHECKLIST.md')
 for ($i = 0; $i -lt $lineas.Length; $i++) {
-    if ($lineas[$i] -cnotmatch $patron) { continue }
+    if ($lineas[$i] -cnotmatch $patron) {
+        # Una casilla con forma casi correcta (guion en vez de raya, minuscula, otro marcador, ID de tres cifras)
+        # seria un criterio ignorado en silencio: se rechaza.
+        if ($lineas[$i] -match '^\s*[-*+]\s*\[[ xX]\]') {
+            Add-ParityError 'FORMATO' ("NEW-SYSTEM-CHECKLIST.md linea $($i + 1): casilla sin la forma '- [ ] C01 $Raya texto' " +
+                "(una letra mayuscula, dos cifras, un espacio, raya U+2014, un espacio)")
+        }
+        continue
+    }
     $id = $Matches[1]
     $texto = $Matches[2]
     $donde = "NEW-SYSTEM-CHECKLIST.md linea $($i + 1)"
@@ -156,11 +165,14 @@ for ($i = 0; $i -lt $lineas.Length; $i++) {
     if (-not $Grupos.Contains($g)) {
         Add-ParityError 'CRITERIO' "${donde}: $id no tiene grupo en grupos.psv (criterio nuevo sin clasificar)"; continue
     }
+    if ($Grupos[$g].Tipo -ceq 'funcional' -and $texto.Contains('|')) {
+        Add-ParityError 'FORMATO' "${donde}: el texto de $id contiene '|', que romperia la tabla generada"; continue
+    }
     $c = [pscustomobject]@{ Id = $id; Texto = $texto; Grupo = $Grupos[$g] }
     $PorId[$id] = $c
     $Criterios.Add($c)
 }
-if ($Criterios.Count -eq 0) { Add-ParityError 'FORMATO' 'NEW-SYSTEM-CHECKLIST.md no tiene criterios con la forma "- [ ] C01 - texto"' }
+if ($Criterios.Count -eq 0) { Add-ParityError 'FORMATO' ("NEW-SYSTEM-CHECKLIST.md no tiene criterios con la forma '- [ ] C01 $Raya texto'") }
 
 # 4. Filas de la matriz.
 $Filas = @{}
