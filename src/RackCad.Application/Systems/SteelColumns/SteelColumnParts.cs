@@ -69,8 +69,11 @@ namespace RackCad.Application.Systems.SteelColumns
         /// <summary>How high the top of the plate of a tab is.</summary>
         public double TabTop => Top - (Arrival.Tab?.Top ?? (Beam.Section.Height - (Arrival.Tab?.Height ?? 0)) / 2);
 
-        /// <summary>The face of the web of the beam the plate of a tab is against.</summary>
-        public double WebSide => Beam.Section.WebBoxes.Max(box => Math.Max(Across(box.MinZ), Across(box.MaxZ)));
+        /// <summary>The web of the beam lies down: there is nothing upright in the middle of it.</summary>
+        public bool IsBeamLying => Beam.Section.TakesStiffeners && !Beam.Section.IsUpright;
+
+        /// <summary>The face of the beam the plate of a tab is against: the one of its web or, in a beam that lies down, the outer one of its flange.</summary>
+        public double WebSide => (IsBeamLying ? Beam.Section.Boxes : Beam.Section.WebBoxes).Max(box => Math.Max(Across(box.MinZ), Across(box.MaxZ)));
     }
 
     /// <summary>A point of the column: X to the right, Y up and Z to the front.</summary>

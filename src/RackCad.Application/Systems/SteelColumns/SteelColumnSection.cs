@@ -33,8 +33,14 @@ namespace RackCad.Application.Systems.SteelColumns
         /// <summary>It goes between the flanges.</summary>
         public bool IsWeb => Part == SteelBeamSectionPart.Web;
 
-        /// <summary>One of the two faces of an angle that look to its inside: at one side of the room is its other leg.</summary>
-        public bool IsInCorner { get; init; }
+        /// <summary>How far out of it goes what is at its sides: the two flanges by a web, or the other leg inside of the corner of an angle; zero when nothing does.</summary>
+        public double Past { get; init; }
+
+        /// <summary>At which end of the room, across it, the other leg of an angle is; zero where it is at none.</summary>
+        public int Corner { get; init; }
+
+        /// <summary>What comes to it goes between two flanges; at the back of a channel there is nothing in its way.</summary>
+        public bool IsBetweenFlanges => IsWeb && Past > 0;
 
         /// <summary>«patín derecho», «alma, al frente».</summary>
         public string Name => Part switch
@@ -124,9 +130,6 @@ namespace RackCad.Application.Systems.SteelColumns
         /// <summary>From the face of the web to the edge of the flange.</summary>
         public double Outstand => _section.Outstand;
 
-        /// <summary>What comes to that side goes between the two flanges; at the back of a channel there is nothing in its way.</summary>
-        public bool IsBetweenFlanges(SteelColumnRoom room) => room.IsWeb && !(IsChannel && room.Place == SteelColumnPlace.Behind);
-
         /// <summary>From one flange to the other.</summary>
         public double Clear => Depth - 2 * FlangeThickness;
 
@@ -192,7 +195,7 @@ namespace RackCad.Application.Systems.SteelColumns
                 return (Math.Min(one, other), Math.Max(one, other));
             }
 
-            var isInCorner = false;
+            var (past, corner) = (0.0, 0);
             // The pieces that are flat to this side: across it they are wider than thick.
             bool IsFlat(SteelColumnBox box) => out_.X != 0 ? box.MaxX - box.MinX < box.MaxZ - box.MinZ : box.MaxZ - box.MinZ < box.MaxX - box.MinX;
             var place = out_ == _first ? SteelColumnPlace.First : out_ == (-_first.X, -_first.Z) ? SteelColumnPlace.Second : out_ == _open ? SteelColumnPlace.Open : SteelColumnPlace.Behind;
@@ -206,17 +209,18 @@ namespace RackCad.Application.Systems.SteelColumns
             {
                 // Inside of the corner, the other leg takes its thickness.
                 var leg = Across(Boxes.First(one => !ReferenceEquals(one, box)));
-                isInCorner = Outer(box) < Boxes.Max(Outer) - 1e-9;
-                if (isInCorner) (from, to) = leg.From <= from + 1e-9 ? (leg.To, to) : (from, leg.From);
+                past = Math.Max(0, Math.Round(Boxes.Max(Outer) - Outer(box), 9));
+                if (past > 0) (from, to, corner) = leg.From <= from + 1e-9 ? (leg.To, to, -1) : (from, leg.From, 1);
             }
             else if (!IsTube && !isFlange)
             {
                 // The back of a channel is whole; any other face of a web is between the flanges.
                 var room = IsChannel && place == SteelColumnPlace.Behind ? Depth : Clear;
                 (from, to) = (-room / 2, room / 2);
+                past = room == Clear ? Outstand : 0;
             }
 
-            return new SteelColumnRoom(face, place, box.Part, Outer(box), to - from, (from + to) / 2, isFlange ? FlangeThickness : WebThickness, box) { IsInCorner = isInCorner };
+            return new SteelColumnRoom(face, place, box.Part, Outer(box), to - from, (from + to) / 2, isFlange ? FlangeThickness : WebThickness, box) { Past = past, Corner = corner };
         }
 
         /// <summary>The ways of standing that section that are different, as they are named in its family.</summary>

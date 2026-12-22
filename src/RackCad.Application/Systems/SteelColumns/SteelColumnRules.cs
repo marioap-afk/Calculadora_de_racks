@@ -357,7 +357,7 @@ namespace RackCad.Application.Systems.SteelColumns
                 // The front of the beam looks to the front of the column, or to its right when it runs deep.
                 double Off(SteelColumnPlacedHole hole) => cap.BeamRunsDeep ? hole.X : hole.Z;
                 if (beam.TakesStiffeners) SayOf(hole => beam.WebBoxes.Any(web => Off(hole) > web.MinZ - radius - NutRoom + 1e-6 && Off(hole) < web.MaxZ + radius + NutRoom - 1e-6), "queda bajo el alma de la viga de encima.", "quedan bajo el alma de la viga de encima.");
-                else notices.Add(new SteelColumnHoleNotice("la viga de encima no tiene patines: por dentro no se puede apretar la tuerca.", Array.Empty<int>()));
+                else if (beam.Definition.Family == StructuralSectionFamily.HssRectangular) notices.Add(new SteelColumnHoleNotice("la viga de encima es un tubo: por dentro no se puede apretar la tuerca.", Array.Empty<int>()));
                 SayOf(hole => Math.Abs(Off(hole)) > beam.Width / 2 - radius + 1e-6, "queda fuera de la viga de encima.", "quedan fuera de la viga de encima.");
             }
 
@@ -370,13 +370,13 @@ namespace RackCad.Application.Systems.SteelColumns
             var notices = new List<string>();
             if (parts.ArrivalAt(index) is not { } placed) return notices;
             var (arrival, room, section, beam) = (placed.Arrival, placed.Room, parts.Section, placed.Beam.Section);
-            var isBetween = section.IsBetweenFlanges(room);
+            var isBetween = room.IsBetweenFlanges;
             string Wide(double value) => SteelBeamNumbers.Inches(Math.Round(value, 4));
             if (placed.Top > parts.Column.Height + 1e-6) notices.Add("queda " + Wide(placed.Top - parts.Column.Height) + " más arriba que la punta de la columna.");
             else if (placed.To > parts.ProfileEnd + 1e-6) notices.Add(arrival.Kind == SteelColumnArrivalKind.Seat ? "el ángulo de arriba no cabe: ahí termina el perfil. Quítalo o baja la viga." : "lo que la recibe pasa de donde termina el perfil.");
             if (Math.Min(placed.From, placed.Bottom) < parts.ProfileStart - 1e-6) notices.Add("choca con la base de la columna.");
 
-            var (hasPlate, hasAngles) = (placed.Beam.PlateAt(arrival.AtRightEnd)?.Kind == SteelBeamEndKind.EndPlate, placed.Beam.AnglesAt(arrival.AtRightEnd).Any());
+            var (hasPlate, hasAngles) = (placed.Beam.PlateAt(arrival.AtRightEnd) is { Kind: SteelBeamEndKind.EndPlate, Holes.Count: > 0 }, placed.Beam.AnglesAt(arrival.AtRightEnd).Any());
             if (hasPlate && arrival.Kind != SteelColumnArrivalKind.BeamPlate) notices.Add("la viga trae placa en ese extremo y la columna no lleva sus barrenos.");
             if (hasAngles && arrival.Kind != SteelColumnArrivalKind.BeamAngles) notices.Add("la viga trae ángulos en ese extremo y la columna no lleva sus barrenos.");
             if (placed.Holes.Count > 0)
@@ -405,7 +405,7 @@ namespace RackCad.Application.Systems.SteelColumns
             void Fits(double width, string what)
             {
                 if (width <= room.Width + 1e-6) return;
-                notices.Add(isBetween ? what + " mide " + Wide(width) + " y entre los patines hay " + Wide(room.Width) + ": no cabe." : room.IsInCorner ? what + " mide " + Wide(width) + " y dentro de la esquina hay " + Wide(room.Width) + ": choca con la otra ala."
+                notices.Add(isBetween ? what + " mide " + Wide(width) + " y entre los patines hay " + Wide(room.Width) + ": no cabe." : room.Corner != 0 ? what + " mide " + Wide(width) + " y dentro de la esquina hay " + Wide(room.Width) + ": choca con la otra ala."
                     : what + " sobresale: mide " + Wide(width) + " y ahí hay " + Wide(room.Width) + ".");
             }
 
@@ -415,17 +415,20 @@ namespace RackCad.Application.Systems.SteelColumns
                 var at = sides.Select(z => placed.Across(z) - room.Middle).ToArray();
                 if (at.Length == 0) return;
                 var reach = Math.Max(Math.Abs(at.Min()), Math.Abs(at.Max()));
-                if (at.Max() - at.Min() > room.Width + 1e-6 || reach <= room.Width / 2 + 1e-6) Fits(at.Max() - at.Min(), what);
-                else notices.Add(what + " va corrida: llega a " + Wide(reach) + " del centro y " + (isBetween ? "el patín está a " + Wide(room.Width / 2) + ": no cabe." : room.IsInCorner ? "ahí hay " + Wide(room.Width / 2) + ": choca con la otra ala." : "ahí hay " + Wide(room.Width / 2) + ": sobresale."));
+                if (reach <= room.Width / 2 + 1e-6) return;
+                // Inside of a corner it hits the other leg only at its side; at the other one it goes past the edge.
+                var hits = room.Corner != 0 && (room.Corner < 0 ? -at.Min() : at.Max()) > room.Width / 2 + 1e-6;
+                if (Math.Abs(at.Min() + at.Max()) < 1e-6) Fits(at.Max() - at.Min(), what);
+                else notices.Add(what + " va corrida: llega a " + Wide(hits ? room.Corner < 0 ? -at.Min() : at.Max() : reach) + " del centro y " + (isBetween ? "el patín está a " + Wide(room.Width / 2) + ": no cabe." : "ahí hay " + Wide(room.Width / 2) + (hits ? ": choca con la otra ala." : ": sobresale.")));
             }
 
             if (arrival.Kind == SteelColumnArrivalKind.BeamPlate && placed.Beam.PlateAt(arrival.AtRightEnd) is { } plate) FitsAt("la placa de la viga", new[] { plate.Box.MinZ, plate.Box.MaxZ });
             if (arrival.Kind == SteelColumnArrivalKind.BeamAngles) FitsAt("la viga con sus ángulos", placed.Beam.AnglesAt(arrival.AtRightEnd).SelectMany(angle => angle.Outline).Select(point => point.Y));
-            // A beam between the flanges needs its own cut as far as it goes between them.
-            var inside = section.Outstand - SteelColumnParts.ShortOf(arrival);
+            // A beam between the flanges needs its own cut as far as it goes between them; one that lies down has nothing to cut. Inside of a corner it is the same with the other leg.
+            var inside = room.Past - SteelColumnParts.ShortOf(arrival);
             if (isBetween && beam.Width > room.Width - 0.5 + 1e-6 && inside > 1e-6 && new[] { true, false }.Any(isTop => !(placed.Beam.CopeAt(arrival.AtRightEnd, isTop)?.Length >= inside - 1e-6)))
-                notices.Add("la viga mide " + Wide(beam.Width) + " de ancho y entre los patines hay " + Wide(room.Width) + ": hay que despatinarla.");
-            if (room.IsInCorner && beam.Width > room.Width + 1e-6) notices.Add("la viga mide " + Wide(beam.Width) + " de ancho y dentro de la esquina hay " + Wide(room.Width) + ": choca con la otra ala.");
+                notices.Add("la viga mide " + Wide(beam.Width) + " de ancho y entre los patines hay " + Wide(room.Width) + (beam.TakesCopes ? ": hay que despatinarla." : ": no cabe."));
+            if (room.Corner != 0 && beam.Width > room.Width + 1e-6 && inside > 1e-6) notices.Add("la viga mide " + Wide(beam.Width) + " de ancho y dentro de la esquina hay " + Wide(room.Width) + ": choca con la otra ala.");
             switch (arrival.Kind)
             {
                 case SteelColumnArrivalKind.Seat when placed.Legs is { } legs:
@@ -442,12 +445,16 @@ namespace RackCad.Application.Systems.SteelColumns
                 case SteelColumnArrivalKind.ShearTab:
                     var tab = arrival.Tab;
                     var last = tab.FirstRow + (tab.Rows - 1) * tab.Pitch;
-                    if (placed.TabTop > placed.Top - beam.FlangeThickness - 0.4 || placed.TabTop - tab.Height < placed.Bottom + beam.FlangeThickness + 0.4) notices.Add("la placa no cabe entre los patines de la viga.");
+                    if (placed.IsBeamLying)
+                    {
+                        if (placed.TabTop > placed.Top + 1e-6 || placed.TabTop - tab.Height < placed.Bottom - 1e-6) notices.Add("la placa es más alta que la viga, que va acostada.");
+                    }
+                    else if (placed.TabTop > placed.Top - beam.FlangeThickness - 0.4 || placed.TabTop - tab.Height < placed.Bottom + beam.FlangeThickness + 0.4) notices.Add("la placa no cabe entre los patines de la viga.");
                     if (last + tab.HoleDiameter / 2 > tab.Height + 1e-6) notices.Add("las filas de barrenos no caben en la placa.");
                     else if (tab.FirstRow < EdgeDiameters * tab.HoleDiameter - 1e-6 || tab.Height - last < EdgeDiameters * tab.HoleDiameter - 1e-6) notices.Add("hay barrenos a menos de 1 1/2 diámetros de la punta de la placa.");
                     if (tab.Width - tab.FromColumn < EdgeDiameters * tab.HoleDiameter - 1e-6) notices.Add("los barrenos quedan a menos de 1 1/2 diámetros de la orilla de la placa.");
                     if (tab.Rows > 1 && tab.Pitch < tab.HoleDiameter) notices.Add("los barrenos se enciman: sepáralos más.");
-                    if (isBetween && tab.FromColumn < section.Outstand + 1.5) notices.Add("los tornillos quedan entre los patines de la columna: revisa que entre la llave, o alarga la placa para que salga de ellos.");
+                    if (isBetween && tab.FromColumn < room.Past + 0.75) notices.Add("los tornillos quedan " + (tab.FromColumn < room.Past ? "entre los patines" : "junto a la orilla de los patines") + " de la columna: revisa que entre la llave, o alarga la placa para que salga de ellos.");
                     if (tab.FromColumn > MostTabReach + 1e-6) notices.Add("los tornillos quedan a más de " + SteelBeamNumbers.Inches(MostTabReach) + " de la columna: ya no es una placa convencional, que la revise quien calcula.");
                     var most = BoltOf(tab.HoleDiameter) / 2 + 0.0625;
                     if (tab.Thickness > most + 1e-6) notices.Add("con ese tornillo, más de " + Wide(most) + " de espesor no deja girar a la viga: que la revise quien calcula.");
@@ -472,14 +479,30 @@ namespace RackCad.Application.Systems.SteelColumns
         // The holes of the flange of a beam that rests on something.
         private static void RestNotices(List<string> notices, SteelBeamSection beam, double gage, double diameter, string of)
         {
-            if (!beam.TakesStiffeners || !beam.IsUpright) return; // a tube, or an angle, has no flange with two halves
+            if (!beam.TakesStiffeners) return; // a tube, or an angle, has no flange with two halves
+            if (!beam.IsUpright)
+            {
+                // Lying down, a W rests on the edges of its flanges, and so does a channel that opens down.
+                bool HasSteel(double z) => beam.Boxes.Any(box => box.Part != SteelBeamSectionPart.Bore && box.MinY < -beam.Height + 1e-6 && z - diameter / 2 > box.MinZ - 1e-6 && z + diameter / 2 < box.MaxZ + 1e-6);
+                if (!HasSteel(gage / 2) || !HasSteel(-gage / 2)) notices.Add("la viga va acostada: los barrenos " + of + " no caen en su acero.");
+                return;
+            }
+
             if (gage / 2 > beam.FlangeWidth / 2 - diameter / 2 + 1e-6) notices.Add("los barrenos " + of + " quedan fuera del patín de la viga.");
             if (beam.Definition.Family != StructuralSectionFamily.Channel && gage / 2 < beam.WebThickness / 2 + diameter / 2 + NutRoom - 1e-6) notices.Add("los barrenos " + of + " quedan bajo el alma de la viga.");
         }
 
         // A stiffener is at the other side of the web, and of the flanges, where the nut goes.
-        private static bool IsByStiffener(SteelColumnParts parts, SteelColumnFaceHole hole) => hole.Room.Part is SteelBeamSectionPart.Web or SteelBeamSectionPart.Flange
-            && parts.Stiffeners.Any(one => Math.Abs(one.Y - hole.Y) < hole.Height / 2 + parts.Column.Content.Stiffeners[one.Group].Thickness / 2 + NutRoom - 1e-6);
+        private static bool IsByStiffener(SteelColumnParts parts, SteelColumnFaceHole hole) => parts.Stiffeners.Any(one => IsBy(parts, one, hole));
+
+        // Behind a flange, only at its own side of the web.
+        private static bool IsBy(SteelColumnParts parts, SteelColumnPlacedStiffener stiffener, SteelColumnFaceHole hole)
+        {
+            if (hole.Room.Part is not (SteelBeamSectionPart.Web or SteelBeamSectionPart.Flange)) return false;
+            if (Math.Abs(stiffener.Y - hole.Y) >= hole.Height / 2 + parts.Column.Content.Stiffeners[stiffener.Group].Thickness / 2 + NutRoom - 1e-6) return false;
+            var (at, side) = (hole.Room.At(0, hole.Across), stiffener.Room.At(1, 0));
+            return hole.Room.IsWeb || parts.Section.IsChannel || at.X * side.X + at.Z * side.Z > 0;
+        }
 
         private static string OtherOf(SteelColumnSection section) => section.IsAngle ? "a la otra ala" : "al alma";
 
@@ -505,9 +528,9 @@ namespace RackCad.Application.Systems.SteelColumns
             var half = stiffener.Thickness / 2;
             var hit = parts.Arrivals.Where(arrival => arrival.Room.IsWeb && ones.Any(one => one.Room.Face == arrival.Room.Face && one.Y > arrival.From && one.Y < arrival.To)).Select(arrival => arrival.Index + 1).ToArray();
             if (hit.Length > 0) notices.Add((hit.Length == 1 ? "chocan con lo que recibe a la viga " : "chocan con lo que recibe a las vigas ") + SteelBeamNumbers.Listed(hit) + ".");
-            bool IsBy(SteelColumnFaceHole hole) => ones.Any(one => Math.Abs(one.Y - hole.Y) < hole.Height / 2 + half + NutRoom - 1e-6);
-            if (parts.GroupHoles.Any(hole => hole.Hole.Room.IsWeb && IsBy(hole.Hole))) notices.Add("hay troqueles del alma junto a ellos: no entra la tuerca.");
-            var nuts = parts.Arrivals.Where(arrival => arrival.Holes.Any(IsBy)).Select(arrival => arrival.Index + 1).ToArray();
+            bool IsByOne(SteelColumnFaceHole hole) => ones.Any(one => IsBy(parts, one, hole));
+            if (parts.GroupHoles.Any(hole => hole.Hole.Room.IsWeb && IsByOne(hole.Hole))) notices.Add("hay troqueles del alma junto a ellos: no entra la tuerca.");
+            var nuts = parts.Arrivals.Where(arrival => arrival.Holes.Any(IsByOne)).Select(arrival => arrival.Index + 1).ToArray();
             if (nuts.Length > 0) notices.Add("quedan junto a los barrenos de " + (nuts.Length == 1 ? "la viga " : "las vigas ") + SteelBeamNumbers.Listed(nuts) + ": no entra la tuerca.");
             var others = parts.Stiffeners.Where(other => other.Group != group && ones.Any(one => one.Room.Face == other.Room.Face && Math.Abs(one.Y - other.Y) < half + parts.Column.Content.Stiffeners[other.Group].Thickness / 2 - 1e-6)).Select(other => other.Group + 1).Distinct().OrderBy(number => number).ToArray();
             if (others.Length > 0) notices.Add("se enciman con los del grupo " + SteelBeamNumbers.Listed(others) + ".");

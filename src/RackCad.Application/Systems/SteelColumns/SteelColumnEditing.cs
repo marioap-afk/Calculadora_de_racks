@@ -158,7 +158,9 @@ namespace RackCad.Application.Systems.SteelColumns
 
         public static SteelColumnTab TabFor(SteelBeamSection beam)
         {
-            var rows = Math.Max(2, Math.Min(7, 1 + (int)Math.Floor(((beam?.Clear ?? 11.4) - 5) / 3)));
+            // As many rows as go between its flanges or, in a beam that lies down, in the one it is against.
+            var room = beam == null ? 11.4 : beam.TakesStiffeners && !beam.IsUpright ? beam.Height + 2 : beam.Clear;
+            var rows = Math.Max(2, Math.Min(7, 1 + (int)Math.Floor((room - 5) / 3)));
             return new SteelColumnTab { Width = 4.5, Height = 3 * rows, Thickness = 0.375, HoleDiameter = Hole, Rows = rows, Pitch = 3, FirstRow = 1.5, FromColumn = 3 };
         }
 

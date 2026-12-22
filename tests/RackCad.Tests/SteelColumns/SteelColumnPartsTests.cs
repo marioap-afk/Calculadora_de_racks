@@ -609,6 +609,13 @@ namespace RackCad.Tests
             Assert.Contains("el asiento mide 8\" y dentro de la esquina hay 5 1/2\": choca con la otra ala.", inside);
             Assert.Contains("la viga mide 6.49\" de ancho y dentro de la esquina hay 5 1/2\": choca con la otra ala.", inside);
 
+            // Moved to its free edge a plate only goes past it; a beam that starts out of the corner hits nothing.
+            const string Equal = "AISC-L-L6X6X1_2"; // 5 1/2" inside, from −2.5 to 3
+            Assert.Contains(Of(With(Equal, SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, Plated("AISC-W-W12X26", 4, 1.5, -1.5)))), notice => notice.EndsWith("del centro y ahí hay 2 3/4\": sobresale."));
+            Assert.Contains(Of(With(Equal, SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, Plated("AISC-W-W12X26", 4, 1.5, 1.5)))), notice => notice.EndsWith("del centro y ahí hay 2 3/4\": choca con la otra ala."));
+            var far = SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, SteelColumnEditing.BeamOf("AISC-W-W12X26"), SteelColumnArrivalKind.ShearTab);
+            Assert.DoesNotContain(Of(With(SteelColumnTestKit.L6, far with { Tab = far.Tab with { FromColumn = 7, Width = 9 } })), notice => notice.Contains("otra ala"));
+
             // What the page offers never goes in it.
             foreach (var id in StructuralSectionSearch.Choices(Catalog, new[] { StructuralSectionFamily.Angle }).Select(choice => choice.Id.Value))
                 foreach (var place in SectionOf(id).HolePlaces())
@@ -626,7 +633,7 @@ namespace RackCad.Tests
                 var column = With(SteelColumnTestKit.W12, SteelColumnTestKit.Arrival(face, 120, Plated("AISC-W-W12X26", 6, 3))); // d 12.2, a plate of 9" in the middle: rows at 116.9, 113.9 and 110.9
                 Assert.Empty(Of(column));
                 var stiffened = column.With(content => content with { Stiffeners = new[] { new SteelColumnStiffener { At = 113.9, Thickness = 0.5, Sides = SteelColumnStiffenerSides.Behind } } });
-                Assert.Contains("2 barrenos quedan junto a un atiesador de la columna: no entra la tuerca.", Of(stiffened));
+                Assert.Contains(face == SteelColumnFace.Right ? "1 barreno queda junto a un atiesador de la columna: no entra la tuerca." : "2 barrenos quedan junto a un atiesador de la columna: no entra la tuerca.", Of(stiffened)); // behind a flange, only at its side of the web
                 Assert.Contains("quedan junto a los barrenos de la viga 1: no entra la tuerca.", Of(stiffened, "Atiesadores 1: "));
                 Assert.Empty(Of(column.With(content => content with { Stiffeners = new[] { new SteelColumnStiffener { At = 100, Thickness = 0.5, Sides = SteelColumnStiffenerSides.Behind } } }), "Atiesadores 1: "));
             }
@@ -663,7 +670,35 @@ namespace RackCad.Tests
             Assert.Contains("el asiento sobresale: mide 8\" y ahí hay 6\".", back);
             Assert.DoesNotContain(back, notice => notice.Contains("patines") || notice.Contains(Said));
             Assert.Contains(Of(With("AISC-C-C6X8_2", SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, SteelColumnEditing.BeamOf("AISC-W-W12X26")))), notice => notice.StartsWith("el asiento mide 8\" y entre los patines hay"));
+            Assert.DoesNotContain(Of(With("AISC-C-C10X15_3", SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, SteelColumnEditing.BeamOf("AISC-W-W8X10"), SteelColumnArrivalKind.ShearTab))), notice => notice.StartsWith("los tornillos quedan entre")); // its flanges end at 2.36"
             Assert.Contains(Of(With("AISC-C-C15X50", SteelColumnTestKit.Arrival(SteelColumnFace.Front, 120, SteelColumnEditing.BeamOf("AISC-W-W8X10"), SteelColumnArrivalKind.ShearTab))), notice => notice.StartsWith("los tornillos quedan entre los patines de la columna"));
+        }
+
+        // A beam that lies down: a tab is against the outer face of its flange, and what it rests on finds no steel for the bolts.
+        [Fact]
+        public void ABeamThatLiesDownIsReceivedByItsFlange()
+        {
+            var lying = SteelColumnEditing.BeamOf("AISC-W-W12X26") with { Rotation = 90 }; // 6.49 tall and 12.2 wide
+            var tab = SteelColumnTestKit.Arrival(SteelColumnFace.Right, 120, lying, SteelColumnArrivalKind.ShearTab);
+            Assert.Equal((2, 6.0), (tab.Tab.Rows, tab.Tab.Height));
+            var column = With(SteelColumnTestKit.W12, tab);
+            Assert.Equal(6.1, Round(column.Parts().Arrivals[0].WebSide));
+            Assert.Empty(Of(column));
+            Assert.Contains("la placa es más alta que la viga, que va acostada.", Of(With(SteelColumnTestKit.W12, tab with { Tab = tab.Tab with { Height = 7 } })));
+            Assert.Contains("la viga va acostada: los barrenos del asiento no caen en su acero.", Of(With(SteelColumnTestKit.W12, SteelColumnTestKit.Arrival(SteelColumnFace.Right, 120, lying))));
+            Assert.Contains(Of(With(SteelColumnTestKit.W12, tab with { Face = SteelColumnFace.Front })), notice => notice == "la viga mide 12.2\" de ancho y entre los patines hay 10.89\": no cabe.");
+
+            // A channel that lies down opening up rests on its web.
+            var channel = SteelColumnEditing.BeamOf("AISC-C-C10X15_3");
+            var down = SteelBeamEditing.PositionsOf(SteelBeamSection.Of(channel, Catalog).Definition).Select(position => channel with { Rotation = position.Rotation, Mirrored = position.Mirrored }).Where(one => !SteelBeamSection.Of(one, Catalog).IsUpright).ToArray();
+            Assert.Equal(new[] { false, true }, down.Select(one => Of(With(SteelColumnTestKit.W12, SteelColumnTestKit.Arrival(SteelColumnFace.Right, 120, one))).Any(notice => notice.Contains("no caen en su acero"))).OrderBy(says => says));
+        }
+
+        [Fact]
+        public void AnEndPlateWithoutHolesAsksForNone()
+        {
+            var plated = Plated("AISC-W-W12X26", 6, 3) is var one ? one with { Left = one.Left with { Plate = one.Left.Plate with { Holes = null } } } : null;
+            Assert.Empty(Of(With(SteelColumnTestKit.W12, SteelColumnTestKit.Arrival(SteelColumnFace.Right, 120, plated, SteelColumnArrivalKind.ShearTab))));
         }
 
         [Fact]
@@ -690,7 +725,7 @@ namespace RackCad.Tests
             Assert.Contains("el barreno 1 queda bajo el alma de la viga de encima.", Of(Under("AISC-C-C12X20_7", 2, 2, true), "Tapa: ")); // and of the left, when it runs deep
             var tube = Of(Under(SteelColumnTestKit.Hss, 2, 3), "Tapa: ");
             Assert.DoesNotContain(tube, notice => notice.Contains(Web));
-            Assert.Contains("la viga de encima no tiene patines: por dentro no se puede apretar la tuerca.", tube);
+            Assert.Contains("la viga de encima es un tubo: por dentro no se puede apretar la tuerca.", tube);
         }
 
         // What a height says is only what another height would not.
@@ -730,6 +765,8 @@ namespace RackCad.Tests
         {
             var column = Bare.With(content => content with { Cap = SteelColumnEditing.CapFor(Bare.Parts().Section) });
             column = column.With(content => content with { Gussets = new[] { SteelColumnEditing.NewGusset(content, column.Parts().Section), SteelColumnEditing.NewGusset(content, column.Parts().Section) with { Along = 3 } } });
+            Assert.Equal((4.5, 9.0), (column.Content.Gussets[0].Along, column.Content.Gussets[0].Tall));
+            Assert.Equal((10.5, 12.0), (SteelColumnEditing.GussetFor(column.Parts().Section, column.Content.Base, SteelColumnPlace.OpenAndBehind).Along, SteelColumnEditing.GussetFor(column.Parts().Section, column.Content.Base, SteelColumnPlace.OpenAndBehind).Tall)); // not twice as tall: 21" is too much
             var other = column.With(content => SteelColumnEditing.WithSection(content, "AISC-W-W8X31", Catalog)); // 8 × 8
             var section = other.Parts().Section;
             Assert.Equal((18.0, 18.0), (other.Content.Base.Width, other.Content.Base.Depth));

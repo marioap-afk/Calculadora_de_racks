@@ -419,7 +419,7 @@ namespace RackCad.UI.Tests
         {
             var page = new Rig().Open();
             page.Tab = SteelColumnPageTab.Base;
-            SteelColumnBasePlate Plate() => page.Column.Content.Base;
+            SteelColumnBasePlate Plate() => page.Column.Content.Base!;
             Box(page, "Ancho de la placa base").Text = "24";
             Choose(List(page, "Diámetro del ancla"), "1 1/4\"");
             Assert.Equal("Recomendado: 2 1/8\"", List(page, "Barreno para el ancla").Selected.Label); // the one of the table for it
@@ -756,7 +756,7 @@ namespace RackCad.UI.Tests
             for (var time = 0; time < 3; time++) page.Undo();
             Assert.Null(page.Column.Content.Base);
             Choose(List(page, "Lo que lleva abajo la columna"), "Placa base");
-            Assert.Equal(22, page.Column.Content.Base.Width);
+            Assert.Equal(22, page.Column.Content.Base!.Width);
 
             // Nor the plate for a beam to the one of a template of the same section.
             var tall = Start.Content with { Arrivals = new[] { SteelColumnEditing.WithBeam(SteelColumnEditing.NewArrival(240, Sections), SteelColumnEditing.BeamOf("AISC-W-W24X76"), null, Sections) } };

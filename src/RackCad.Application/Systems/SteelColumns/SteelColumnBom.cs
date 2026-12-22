@@ -104,7 +104,7 @@ namespace RackCad.Application.Systems.SteelColumns
             var content = parts.Column.Content;
             if (content.Base is { } plate)
                 yield return (Plate, "Placa base " + TextOf(parts, plate) + " (" + plate.AnchorsAcross + " × " + plate.AnchorsDeep + (plate.AnchorsAcross > 2 && plate.AnchorsDeep > 2 && plate.OnlyAround ? ", solo en la orilla" : string.Empty)
-                    + ", a " + Inches(plate.EdgeX) + " y " + Inches(plate.EdgeZ) + " de las orillas)" + (plate.GroutHole is { } grout ? ", y uno de Ø " + Inches(grout.Diameter) + " para el grout" : string.Empty), 0);
+                    + EdgesOf(plate) + ")" + (plate.GroutHole is { } grout ? ", y uno de Ø " + Inches(grout.Diameter) + " para el grout" : string.Empty), 0);
             foreach (var gusset in parts.Gussets.Select(one => content.Gussets[one.Group])) yield return (Gusset, "Cartabón de la base " + TextOf(gusset.Thickness, gusset.Along, gusset.Tall) + ClipOf(gusset.Clip), 0);
             if (content.Cap is { } cap)
                 yield return (Plate, "Tapa " + TextOf(parts, cap) + (cap.Holes is not { } holes ? string.Empty : " (" + holes.Across + " × " + holes.Deep
@@ -113,6 +113,10 @@ namespace RackCad.Application.Systems.SteelColumns
                 foreach (var piece in PiecesOf(parts, placed)) yield return piece;
             foreach (var one in parts.Stiffeners.Select(one => content.Stiffeners[one.Group])) yield return (Stiffener, "Atiesador " + TextOf(one.Thickness, parts.StiffenerWidth, parts.StiffenerLength) + ClipOf(one.Clip), 0);
         }
+
+        // A single row goes in the middle, whatever its edge says.
+        private static string EdgesOf(SteelColumnBasePlate plate) => plate.AnchorsAcross > 1 && plate.AnchorsDeep > 1 ? ", a " + Inches(plate.EdgeX) + " y " + Inches(plate.EdgeZ) + " de las orillas"
+            : plate.AnchorsAcross > 1 || plate.AnchorsDeep > 1 ? ", a " + Inches(plate.AnchorsAcross > 1 ? plate.EdgeX : plate.EdgeZ) + " de la orilla" : string.Empty;
 
         private static string ClipOf(double clip) => clip > 0 ? ", chaflán " + Inches(clip) : string.Empty;
 

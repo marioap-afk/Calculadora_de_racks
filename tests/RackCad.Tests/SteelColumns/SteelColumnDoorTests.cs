@@ -297,6 +297,17 @@ namespace RackCad.Tests
             Assert.True(Plan(Ask(Column, "R1"), Drawing(DrawingTemplatesRegister.Parse("no"), View(Column, "R1"))).CanWrite); // and does not keep a column from being written
         }
 
+        // A column whose height is short for what its template has now is drawn with it, and it is named.
+        [Fact]
+        public void AColumnThatIsShortForItsTemplateIsNamed()
+        {
+            var template = C1 with { Content = C1.Content with { Stiffeners = Array.Empty<SteelColumnStiffener>() } };
+            var linked = SteelColumnTemplates.Follow(Column, template);
+            var plan = Plan(Template(SteelColumnTemplateAction.Save, template), Drawing(Register(template), View(linked, "R1"), View(linked with { Name = "Baja", Height = 228.5 }, "R2")));
+            Assert.True(plan.CanWrite, plan.Reason);
+            Assert.Equal("Por su alto, revisa los avisos de la columna «Baja»: ábrela en la página.", Assert.Single(plan.Notes));
+        }
+
         [Fact]
         public void ATemplateIsRenamedAndDeletedWithoutChangingItsColumns()
         {

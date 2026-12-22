@@ -416,6 +416,7 @@ namespace RackCad.Tests
             Assert.StartsWith("1 Cartabón de asiento 3/8\" × 3 1/4\" × 5 1/4\"", seat[1]); // the legs less their thickness and 1/4"
             Assert.Equal(2, seat.Length);
             Assert.EndsWith("(3 × 3, solo en la orilla, a 2 1/2\" y 2 1/2\" de las orillas), y uno de Ø 2\" para el grout", Pieces(content => content with { Base = content.Base with { AnchorsAcross = 3, AnchorsDeep = 3, GroutHole = new SteelColumnGroutHole(2, 0, 7.5) } })[0]);
+            Assert.EndsWith("(1 × 2, a 2 1/2\" de la orilla)", Pieces(content => content with { Base = content.Base with { AnchorsAcross = 1, EdgeX = 9 } })[0]); // the row goes in the middle: its other edge says nothing
             Assert.Equal("1 Tapa 3/4\" × 14\" × 14\", sin barrenos", Pieces(content => content with { Base = null, Cap = Sketch.Content.Cap with { Holes = null } })[0]);
         }
 
@@ -427,6 +428,8 @@ namespace RackCad.Tests
             Assert.Equal(own, Id(Sketch with { Name = "Otra", TemplateId = "T", TemplateName = "C-9" }));
             Assert.Equal(own, Id(Sketch.With(content => content with { Cap = content.Cap with { BeamSectionId = null, BeamRunsDeep = true } }))); // only to be looked at
             Assert.Equal(own, Id(Sketch.With(content => content with { Base = content.Base with { Grout = 0 } }))); // neither is the grout of the column
+            // Of the beam that arrives only its holes count: with another plate they are the same.
+            Assert.Equal(own, Id(Sketch.With(content => content with { Arrivals = content.Arrivals.Select((one, at) => at == 0 ? one with { Beam = one.Beam with { Left = one.Beam.Left with { Plate = one.Beam.Left.Plate with { Thickness = 1 } } } } : one).ToArray() })));
             // The same holes asked for by another beam are the same holes, and measured from the top they are at the same place.
             Assert.Equal(own, Id(Sketch.With(content => content with { Arrivals = content.Arrivals.Select((one, at) => at == 0 ? one with { From = SteelColumnFrom.Top, At = 12, BeamTemplateName = "V-9" } : one).ToArray() })));
 
