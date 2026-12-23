@@ -103,9 +103,18 @@ namespace RackCad.UI
 
         private void Batch_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
-            // A filter changed: the table keeps selected the lines that are still seen.
-            if (e.PropertyName == nameof(RackRenameBatch.ShowOnlyBlocked) || e.PropertyName == nameof(RackRenameBatch.SearchText)) rows.Refresh();
+            if (e.PropertyName == nameof(RackRenameBatch.ShowOnlyBlocked) || e.PropertyName == nameof(RackRenameBatch.SearchText)) Refilter();
             Present();
+        }
+
+        // A filter changed: the table keeps selected the lines that are still seen. A line left in edition (F2 on «Incluir») is finished first,
+        // because a view cannot be filtered again while one of its lines is being edited.
+        private void Refilter()
+        {
+            RacksGrid.CommitEdit(DataGridEditingUnit.Row, exitEditingMode: true);
+            if (rows.IsAddingNew) rows.CancelNew();
+            if (rows.IsEditingItem) rows.CommitEdit();
+            rows.Refresh();
         }
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)

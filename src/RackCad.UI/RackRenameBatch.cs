@@ -94,6 +94,7 @@ namespace RackCad.UI
         private RackRenamePlan _plan;
         private EditorStatusMessage _status = EditorStatusMessage.None;
         private string _located;
+        private bool _statusOfLocating;
         private bool _onlyBlocked;
         private string _search = string.Empty;
 
@@ -269,6 +270,8 @@ namespace RackCad.UI
         {
             var rackId = _located;
             _located = null;
+            if (rackId == null && _statusOfLocating) Status = EditorStatusMessage.None; // what locating said is for the window that came after it, only
+            _statusOfLocating = rackId != null && !Status.IsEmpty;
             return rackId;
         }
 
@@ -280,6 +283,7 @@ namespace RackCad.UI
         {
             _located = rackId ?? throw new ArgumentNullException(nameof(rackId));
             Status = failure == null ? EditorStatusMessage.None : EditorStatusMessage.Warning(failure);
+            _statusOfLocating = failure != null;
         }
 
         // ---------------------------------------------------------------- gestures
@@ -402,6 +406,7 @@ namespace RackCad.UI
             _plan = RackRenamePlan.Of(_reading, new RackRenameRequest(Selection, _order, _rackIds.Select(rackId => new RackRenameEntry(rackId, !_excluded.Contains(rackId))).ToList(), _options, _drafts));
             ShowRows(_plan.Rows);
             Status = EditorStatusMessage.None;
+            _statusOfLocating = false;
             foreach (var property in new[] { nameof(Plan), nameof(ApplyBlockedReason), nameof(SummaryText), nameof(ErrorsText), nameof(NoticesText), nameof(HasErrorRows), nameof(CountersText), nameof(NextBlockedReason) })
                 OnPropertyChanged(property);
         }

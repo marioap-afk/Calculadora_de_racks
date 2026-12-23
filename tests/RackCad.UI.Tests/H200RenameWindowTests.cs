@@ -253,6 +253,33 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void ALineLeftInEditionDoesNotStopTheFilters()
+        {
+            var rig = Blocked(3, "B");
+            Shown(rig.Batch, window =>
+            {
+                var grid = Named<DataGrid>(window, "RacksGrid");
+                grid.SelectedItem = rig.Batch.Items[0];
+                grid.CurrentCell = new DataGridCellInfo(rig.Batch.Items[0], grid.Columns[0]);
+                Assert.True(grid.BeginEdit()); // F2 on «Incluir»
+                Named<TextBox>(window, "SearchBox").Text = "viejo b";
+                Assert.Equal(new[] { "B" }, Lines(grid));
+                Named<CheckBox>(window, "OnlyBlockedCheck").IsChecked = true;
+                Assert.Equal(new[] { "B" }, Lines(grid));
+                Assert.EndsWith("Se ven 1 de 3", Named<TextBlock>(window, "CountersTextBlock").Text);
+            });
+        }
+
+        [Fact]
+        public void WhatLocatingSaidIsOnlyForTheWindowThatComesAfterIt()
+        {
+            var rig = Blocked(2, "A");
+            StaTestRunner.Run(() => rig.Batch.Located("A", "Las vistas que elegiste de este rack no tienen una extensión que enseñar en el dibujo."));
+            Shown(rig.Batch, window => Assert.Contains("no tienen una extensión", Named<EditorStatusPresenter>(window, "StatusPresenter").Message.Text));
+            Shown(rig.Batch, window => Assert.True(Named<EditorStatusPresenter>(window, "StatusPresenter").Message.IsEmpty)); // a picking that was cancelled
+        }
+
+        [Fact]
         public void TheNewControlsHaveTheirNameAndSayWhatTheyDoForWhoDoesNotSeeThem()
         {
             Shown(Blocked(2, "A").Batch, window =>

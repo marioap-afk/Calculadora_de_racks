@@ -36,11 +36,12 @@ namespace RackCad.Plugin.Renaming
             if (!database.TileMode && Convert.ToInt32(AcApplication.GetSystemVariable("CVPORT"), CultureInfo.InvariantCulture) == 1)
                 return "Estás en el espacio papel de una presentación y los racks están en el modelo. Entra en una ventana gráfica o cambia a Modelo y vuelve a localizarlo.";
 
-            var (views, shown, extents) = Read(document, selection, rackId, ucs);
+            var editor = document.Editor;
+            var (views, shown, extents, locked) = Read(document, editor, selection, rackId, ucs);
+            if (locked) return "La ventana gráfica activa tiene la vista bloqueada: entra en otra, o desbloquéala, y vuelve a localizar el rack.";
             if (views == 0) return "Lo que elegiste de este rack ya no lo dibuja: vuelve a seleccionar los racks.";
             if (extents == null) return "Las vistas que elegiste de este rack no tienen una extensión que enseñar en el dibujo.";
 
-            var editor = document.Editor;
             try
             {
                 ZoomTo(editor, extents.Value);
@@ -55,8 +56,10 @@ namespace RackCad.Plugin.Renaming
             try
             {
                 var name = string.IsNullOrWhiteSpace(rackName) ? "El rack" : "«" + rackName + "»";
-                var where = shown.Count == 1 ? "" : " (resaltadas sus " + shown.Count.ToString(CultureInfo.InvariantCulture) + " vistas elegidas)";
-                editor.GetString(new PromptStringOptions("\nRackCad: " + name + " está en el centro de la vista" + where + ". Pulsa Enter para volver a la tabla: ")
+                var where = shown.Count == 1
+                    ? " está en el centro de la vista"
+                    : ": la vista se centra en la primera de sus " + shown.Count.ToString(CultureInfo.InvariantCulture) + " vistas elegidas, y todas están resaltadas";
+                editor.GetString(new PromptStringOptions("\nRackCad: " + name + where + ". Pulsa Enter para volver a la tabla: ")
                 {
                     AllowSpaces = false,
                 });
@@ -69,11 +72,16 @@ namespace RackCad.Plugin.Renaming
             return null;
         }
 
-        // The references picked of that rack that still draw it, read again now; the view goes to the first one that has extents.
-        private static (int Views, IReadOnlyList<ObjectId> Shown, Extents3d? Extents) Read(Document document, RackRenameSelection selection, string rackId, Matrix3d ucs)
+        // The references picked of that rack that still draw it, read again now; the view goes to the first one that has extents. Locked: the
+        // floating viewport the view would move has its view locked.
+        private static (int Views, IReadOnlyList<ObjectId> Shown, Extents3d? Extents, bool Locked) Read(
+            Document document, Editor editor, RackRenameSelection selection, string rackId, Matrix3d ucs)
             => InDocumentTransaction.Run(document, transaction =>
             {
                 var database = document.Database;
+                if (!database.TileMode && !editor.CurrentViewportObjectId.IsNull
+                    && transaction.GetObject(editor.CurrentViewportObjectId, OpenMode.ForRead) is Viewport { Locked: true })
+                    return (0, (IReadOnlyList<ObjectId>)Array.Empty<ObjectId>(), (Extents3d?)null, true);
                 var drawing = new RackRenameDrawing(document, transaction, selection.ReferenceKeys, ucs);
                 var views = drawing.Picked
                     .Where(picked => picked.Kind == RackRenamePickedKind.Rack && string.Equals(picked.RackId, rackId, StringComparison.OrdinalIgnoreCase))
@@ -90,7 +98,7 @@ namespace RackCad.Plugin.Renaming
                     extents ??= bounds.Value;
                 }
 
-                return (views.Count, (IReadOnlyList<ObjectId>)shown, extents);
+                return (views.Count, (IReadOnlyList<ObjectId>)shown, extents, false);
             });
 
         // No transaction is open here: a view written inside one that ends without Commit goes back (I-64, D-08).
