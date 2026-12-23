@@ -265,9 +265,7 @@ namespace RackCad.Plugin
                         SelectiveDepthLayout.FondoSystemView(resolved, address.Variant), catalog);
                 var cut = new SelectiveLateralBuilder().Cortes(resolved, catalog)
                     .First(item => item.PostIndex == address.Variant.Index);
-                var parameters = LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera);
-                var layout = new LateralHeaderLayoutBuilder().BuildForSystem(cut.Cabecera, parameters, catalog);
-                return HeaderInstanceGrouper.Group(layout.Instances.Concat(cut.Largueros).ToList(), ViewName(resolved, address));
+                return SelectiveLateralBuilder.CortePlan(cut, catalog, ViewName(resolved, address)); // I-92: the plan the panel compares
             }
 
             private string ViewName(SelectiveRackSystem resolved, RackViewAddress address)

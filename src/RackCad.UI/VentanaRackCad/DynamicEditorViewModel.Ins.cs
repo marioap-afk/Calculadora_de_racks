@@ -104,8 +104,11 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>The views «Insertar vista…» offers now: the two frontal cuts, a lateral by post that has one, the plan.</summary>
+        /// <remarks>I-92 (V06): each lateral cut carries the fingerprint of the plan AutoCAD draws for it, so the panel groups the equal ones.</remarks>
         public IReadOnlyList<RackViewInsertOption> InsertOptions() =>
-            RackCadModalDialogs.DynamicViewOptions(_editor.System, _editor.Catalog).Select(o => new RackViewInsertOption(o.Label, o.Address)).ToList();
+            RackCutSignatures.Attach(
+                RackCadModalDialogs.DynamicViewOptions(_editor.System, _editor.Catalog).Select(o => new RackViewInsertOption(o.Label, o.Address)),
+                _editor.System == null ? null : RackCutSignatures.Dynamic(_editor.System, _editor.Catalog));
 
         private void OpenInsertPanel()
         {
