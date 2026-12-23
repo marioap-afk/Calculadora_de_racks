@@ -121,6 +121,9 @@ en espera de su validación.
 
 ### 4.3 Enmienda (2026-12-22): el tercer lote, el marco rígido
 
+**Estado (2026-12-22): el enfoque no fue aceptado y el lote vuelve a boceto.** Rige [decisiones](../automation/decisions/I-88.md) §17: las piezas salen enteras de sus motores y el marco solo las une, revisa y propone.
+El Candidato `6ba654e2c` no se valida ni se integra; lo que sigue describe ese Candidato.
+
 El Owner mandó programar el marco sobre su tercer boceto: «Prográmalo» (decisión D-69). Se hace en la rama `feature/i88-l03-marco`, encima de la rama de la columna, que sigue en espera de su
 validación.
 

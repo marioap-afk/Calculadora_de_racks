@@ -1,5 +1,8 @@
 # I-88, lote 3: guía de la Owner Validation del marco rígido
 
+> **Superado el 2026-12-22, sin validar.** El Owner no aceptó el enfoque de este lote: la columna y la viga deben salir enteras de sus motores ([decisiones de I-88](../decisions/I-88.md) §17). El Candidato `6ba654e2c` no se
+> valida ni se integra. Lo que sigue queda como registro.
+
 - **Qué se prueba:** la página «Nuevo › Marco rígido». Son doce casos, los MR-01 a MR-12, unos 50 minutos.
 - **Quién:** el Owner, en AutoCAD 2025. Los casos 1 a 11, en un dibujo nuevo en pulgadas. El 12, en una **copia** de un dibujo tuyo anterior.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.

@@ -5,6 +5,9 @@
 - **Decisores:** Owner (pidió el marco y mandó programar la página); sesión de I-88 (redactó)
 - **Iniciativa relacionada:** I-88, rama `feature/i88-l03-marco`
 
+> **Por cambiar:** el Owner no aceptó el 2026-12-22 el punto 5 de la decisión, ni que el marco guarde la unión y la base de cada lado (punto 3). La unión no se arma en el marco: cada pieza trae lo suyo desde su motor y el marco revisa y propone
+> ([decisiones de I-88](../automation/decisions/I-88.md) §17, D-80 a D-86). Este ADR se reescribe cuando se programe el nuevo enfoque.
+
 ## Contexto
 
 El [ADR-0085](0085-la-viga-suelta-es-un-rack-del-dibujo.md) y el [ADR-0086](0086-la-columna-suelta-es-un-rack-del-dibujo.md) hicieron de la viga y de la columna sueltas racks del dibujo. Un marco son

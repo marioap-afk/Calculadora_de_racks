@@ -1,5 +1,8 @@
 # Evidencia — I-88, lote 3 (página «Marco rígido»)
 
+> **Superado el 2026-12-22, sin validar.** El Owner no aceptó el enfoque de este lote: la columna y la viga deben salir enteras de sus motores ([decisiones de I-88](../decisions/I-88.md) §17). El Candidato `6ba654e2c` no se
+> valida ni se integra. Lo que sigue queda como registro.
+
 Fecha: 2026-12-22. Workflow V2, con el proceso corto (CD-L03-05). La escribe la sesión que hizo el trabajo.
 
 - **Unidad / iniciativa:** I-88-L03 / I-88. **Base:** la rama de la columna, `feature/i88-l02-columna`, en `dbd28e925`, con `main` `136e9edda` (I-90) unido en `09a6ad8e9`, sin conflictos.
