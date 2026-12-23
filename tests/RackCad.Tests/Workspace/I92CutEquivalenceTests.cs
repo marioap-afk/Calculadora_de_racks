@@ -449,6 +449,44 @@ public class I92CutEquivalenceTests
         Assert.Equal(new[] { P(12), P(1), P(6) }, choice.ToInsert);
     }
 
+    [Fact]
+    public void D1TwoFondosNumberedCompareEveryFondoAndLeaveOutOnlyTheOneNumberOfTheCut()
+    {
+        var numbered = DimensionViewScenarios.Selective(DimensionDetail.Detailed, true, Catalog);
+        var plain = DimensionViewScenarios.Selective(DimensionDetail.Detailed, true, Catalog);
+        numbered.NumberFronts = true;
+        plain.NumberFronts = false;
+        var numberedPlans = Plans(numbered);
+        var plainPlans = Plans(plain);
+        Assert.True(numberedPlans.Count >= 2);
+        foreach (var (address, plan) in numberedPlans) OnlyOneLineMore(plan, plainPlans[address]); // one number per cut, not one per fondo
+
+        var signatures = RackCutSignatures.Selective(numbered, Catalog);
+        Assert.All(signatures.Values, Assert.NotNull);
+        AssertGroupsAreTheDrawnEquality(signatures, plainPlans, Drawn);
+        Assert.Equal(GroupsOf(RackCutSignatures.Selective(plain, Catalog)), GroupsOf(signatures));
+    }
+
+    [Fact]
+    public void D1NumberedWithoutRackNameNorLevelNumbersTheHeightOfTheCutStillSeparatesIt()
+    {
+        // Without the other texts, the number is the only label; its place (over the post) still tells a lower post apart.
+        SelectiveRackSystem Bare(bool numberFronts)
+        {
+            var system = SelectiveOf(numberFronts, 4, 4, 3, 3, 4, 4);
+            system.DrawRackName = false;
+            system.NumberLevels = false;
+            return system;
+        }
+
+        var numbered = Bare(true);
+        var plainPlans = Plans(Bare(false));
+        foreach (var (address, plan) in Plans(numbered)) OnlyOneLineMore(plan, plainPlans[address]);
+        var signatures = RackCutSignatures.Selective(numbered, Catalog);
+        AssertGroupsAreTheDrawnEquality(signatures, plainPlans, Drawn);
+        Assert.Equal(new[] { new[] { 1, 2, 3, 5, 6, 7 } }, GroupsOf(signatures).Select(g => g.ToArray()));
+    }
+
     private static HeaderBlockInstance Text(string text, double y = 100.0, double height = 4.0)
         => new() { Role = HeaderBlockRole.Annotation, View = "LATERAL", Text = text, TextHeight = height, Insertion = new Point2D(0.0, y), ConnectionAnchor = new Point2D(0.0, y) };
 

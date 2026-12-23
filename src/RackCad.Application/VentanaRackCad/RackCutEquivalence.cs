@@ -26,6 +26,9 @@ namespace RackCad.Application.VentanaRackCad
     /// <item>a <see cref="CantileverViewPlan"/>: every curve with its role (its layer), kind, points, closure and diameter. The piece id is
     /// left out: it carries the station it belongs to and the materializer never draws it.</item>
     /// </list>
+    /// One exception, by order of the Owner (I-92 D-1): the text of a cut's OWN post number, the label Selectivo draws with «Numerar
+    /// frentes», is left out (<see cref="Of(HeaderRunPlan, HeaderBlockInstance)"/>). Such cuts draw the same but for that number, and each
+    /// one still draws its own; the label still counts by its place and height, and every other text counts whole.
     /// The comparison is EXACT (round-trip doubles): a cut that differs by any amount is a different cut. A false «different» only leaves the
     /// cut on its own, which is the safe side; a false «same» would hide a cut, so there is no tolerance.
     /// </summary>
