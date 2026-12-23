@@ -4,16 +4,21 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using RackCad.Application.Drawing;
 using RackCad.Application.Systems.Mezzanine;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Mezzanine;
+using RackCad.Domain.Systems.Shared;
 using Xunit;
 
 namespace RackCad.Tests
 {
     /// <summary>
     /// I-91: the dimensions of the views of a mezzanine. The reference in <c>Golden/mezzanine-cotas-antes-de-I-91.txt</c> was written by the code of main
-    /// 136e9edda, before I-91: every dimension of every view of three mezzanines, with its two points and its offset, and the box of the view.
+    /// 136e9edda, before I-91: every dimension of every view of three mezzanines, with its two points and its offset, and the box of the view. «Estándar»
+    /// draws it again, the other levels hold the one below, a family turned off draws none, and nothing but the dimensions changes.
     /// </summary>
     public class MezzanineDimensionsTests
     {
@@ -80,6 +85,264 @@ namespace RackCad.Tests
             Assert.Equal(reference.Length, now.Count);
             for (var i = 0; i < reference.Length; i++) Assert.Equal(reference[i], now[i]);
             Assert.True(now.Count(line => line.StartsWith("COTA|", StringComparison.Ordinal)) > 100);
+        }
+
+        private static readonly DimensionViewVisibility All = DimensionViewVisibility.Frontal | DimensionViewVisibility.Lateral | DimensionViewVisibility.Planta;
+
+        private static MezzanineRack At(MezzanineRack rack, DimensionDetail detail, DimensionViewVisibility? views = null) => rack with { Dimensions = detail, DimensionViews = views };
+
+        // The dimensions of each view, as a measured segment: its two points, without where the line goes.
+        private static Dictionary<MezzanineViewKey, List<string>> Segments(MezzanineRack rack)
+        {
+            var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
+            return KeysOf(rack).ToDictionary(key => key, key => MezzanineViews.Build(assembly, key).Plan.Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Dimension)
+                .Select(piece => string.Join("|", N(piece.Insertion.X), N(piece.Insertion.Y), N(piece.ConnectionAnchor.X), N(piece.ConnectionAnchor.Y))).OrderBy(one => one, StringComparer.Ordinal).ToList());
+        }
+
+        // Everything a view draws but its dimensions, and its box.
+        private static List<string> NotDimensions(MezzanineRack rack)
+        {
+            var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
+            return KeysOf(rack).SelectMany(key =>
+            {
+                var view = MezzanineViews.Build(assembly, key);
+                return view.Plan.Flatten().Instances.Where(piece => piece.Role != HeaderBlockRole.Dimension && !(piece.Role == HeaderBlockRole.Annotation && piece.Text.StartsWith("Piso ", StringComparison.Ordinal)))
+                    .Select(piece => string.Join("|", key, piece.Role, piece.BlockName, piece.Text, N(piece.Insertion.X), N(piece.Insertion.Y), N(piece.ConnectionAnchor.X), N(piece.ConnectionAnchor.Y), N(piece.RotationRadians)));
+            }).ToList();
+        }
+
+        // The BOM, each component with the pieces of one: the weight of the Excel comes from them.
+        private static string BomOf(MezzanineRack rack) =>
+            string.Join("\n", MezzanineBom.Build(rack, MezzanineTestKit.Catalog).Components.Select(one => string.Join("|", one.Category, one.ProfileId, one.Description, N(one.Length), one.Quantity, one.Calculated,
+                string.Join(";", one.Pieces.Select(piece => string.Join(",", piece.Category, piece.ProfileId, piece.Description, N(piece.Length), piece.Quantity, piece.Calculated))))));
+
+        [Fact]
+        public void AMezzanineIsInStandardWithEveryFamilyUntilItIsChanged()
+        {
+            var rack = MezzanineTestKit.Example();
+            Assert.Equal(DimensionDetail.Standard, rack.Dimensions);
+            Assert.Null(rack.DimensionViews);
+            foreach (var (name, one) in ReferenceRacks())
+                Assert.Equal(DimensionsOf(name, one), DimensionsOf(name, At(one, DimensionDetail.Standard, All)));
+        }
+
+        [Fact]
+        public void NoneDrawsNoDimensionAndTheRestOfTheViewsStays()
+        {
+            foreach (var (_, rack) in ReferenceRacks())
+            {
+                var none = At(rack, DimensionDetail.None);
+                Assert.All(Segments(none), view => Assert.Empty(view.Value));
+                Assert.Equal(NotDimensions(rack), NotDimensions(none));
+                Assert.Equal(DimensionsOf("x", rack).Where(line => line.StartsWith("VISTA|", StringComparison.Ordinal)), DimensionsOf("x", none).Where(line => line.StartsWith("VISTA|", StringComparison.Ordinal)));
+            }
+        }
+
+        [Fact]
+        public void EachLevelHoldsTheOneBelow()
+        {
+            foreach (var (_, rack) in ReferenceRacks())
+            {
+                var minimal = Segments(At(rack, DimensionDetail.Minimal));
+                var standard = Segments(rack);
+                var detailed = Segments(At(rack, DimensionDetail.Detailed));
+                foreach (var key in standard.Keys)
+                {
+                    Assert.Empty(minimal[key].Except(standard[key]));
+                    Assert.Empty(standard[key].Except(detailed[key]));
+                    Assert.True(minimal[key].Count < standard[key].Count, key.ToString());
+                    Assert.Equal(minimal[key].Count, minimal[key].Distinct().Count());
+                    Assert.Equal(detailed[key].Count, detailed[key].Distinct().Count());
+                }
+            }
+        }
+
+        [Fact]
+        public void MinimalDrawsOnlyTheWholeMeasuresNextToTheDrawing()
+        {
+            var rack = MezzanineTestKit.Example();
+            var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
+            var minimal = At(rack, DimensionDetail.Minimal);
+            var built = new MezzanineAssembly(minimal, MezzanineTestKit.Catalog);
+            foreach (var key in KeysOf(rack))
+            {
+                var dimensions = MezzanineViews.Build(built, key).Plan.Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Dimension).ToList();
+                Assert.Equal(2, dimensions.Count);
+                var lengths = dimensions.Select(piece => Math.Round(Math.Abs(piece.ConnectionAnchor.X - piece.Insertion.X) + Math.Abs(piece.ConnectionAnchor.Y - piece.Insertion.Y), 4)).ToList();
+                var widths = key.Kind switch
+                {
+                    MezzanineViewKind.Plan => new[] { assembly.Width },
+                    MezzanineViewKind.Section => new[] { assembly.Width, assembly.Height },
+                    MezzanineViewKind.FrontUp or MezzanineViewKind.FrontDown => new[] { assembly.Height },
+                    _ => Array.Empty<double>(),
+                };
+                foreach (var width in widths) Assert.Contains(Math.Round(width, 4), lengths);
+                if (key.Kind != MezzanineViewKind.Plan && key.Kind != MezzanineViewKind.LinePlan)
+                    Assert.All(dimensions, piece => Assert.InRange(Math.Abs(piece.DimensionOffset), 24, 30));
+            }
+        }
+
+        [Fact]
+        public void DetailedAddsTheElevationOfEachFloorFromTheSecondInTheElevations()
+        {
+            foreach (var (_, rack) in ReferenceRacks())
+            {
+                var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
+                var standard = Segments(rack);
+                var detailed = Segments(At(rack, DimensionDetail.Detailed));
+                foreach (var key in standard.Keys)
+                {
+                    var added = detailed[key].Except(standard[key]).ToList();
+                    if (key.Kind == MezzanineViewKind.Plan || key.Kind == MezzanineViewKind.LinePlan)
+                    {
+                        Assert.Empty(added);
+                        continue;
+                    }
+
+                    Assert.Equal(rack.FloorCount - 1, added.Count);
+                    var tops = added.Select(one => double.Parse(one.Split('|')[3], CultureInfo.InvariantCulture)).OrderBy(one => one).ToList();
+                    Assert.Equal(Enumerable.Range(1, rack.FloorCount - 1).Select(floor => Math.Round(assembly.FloorY(floor), 4)), tops);
+                    Assert.All(added, one => Assert.Equal("0", one.Split('|')[1]));
+                }
+            }
+        }
+
+        [Fact]
+        public void InDetailedTheNamesOfTheFloorsAndTheBoxGoAsFarOutAsTheElevations()
+        {
+            var rack = MezzanineTestKit.Example();
+            Assert.Equal(3, rack.FloorCount);
+            var detailed = At(rack, DimensionDetail.Detailed);
+            var assembly = new MezzanineAssembly(detailed, MezzanineTestKit.Catalog);
+            foreach (var key in KeysOf(rack).Where(key => MezzanineViews.FamilyOf(key.Kind) != DimensionViewKind.Planta))
+            {
+                var before = MezzanineViews.Build(new MezzanineAssembly(rack, MezzanineTestKit.Catalog), key);
+                var view = MezzanineViews.Build(assembly, key);
+                var pieces = view.Plan.Flatten().Instances;
+                var farthest = pieces.Where(piece => piece.Role == HeaderBlockRole.Dimension && piece.Insertion.X == piece.ConnectionAnchor.X).Min(piece => piece.Insertion.X + piece.DimensionOffset);
+                var names = pieces.Where(piece => piece.Role == HeaderBlockRole.Annotation && piece.Text.StartsWith("Piso ", StringComparison.Ordinal)).Select(piece => piece.Insertion.X).Distinct().ToList();
+                var name = Assert.Single(names);
+                Assert.Equal(farthest - 24, name, 6);
+                Assert.True(view.MinX <= name - 40, key.ToString());
+                Assert.Equal(before.MaxX, view.MaxX);
+                Assert.Equal(before.MinY, view.MinY);
+                Assert.Equal(before.MaxY, view.MaxY);
+            }
+        }
+
+        [Fact]
+        public void AFamilyTurnedOffDrawsNoneAndTheOthersStay()
+        {
+            foreach (var (_, rack) in ReferenceRacks())
+                foreach (var detail in new[] { DimensionDetail.Minimal, DimensionDetail.Standard, DimensionDetail.Detailed })
+                {
+                    var on = Segments(At(rack, detail));
+                    foreach (var family in new[] { DimensionViewKind.Frontal, DimensionViewKind.Lateral, DimensionViewKind.Planta })
+                    {
+                        var off = Segments(At(rack, detail, DimensionViewPolicy.With(null, family, false)));
+                        foreach (var key in on.Keys)
+                            if (MezzanineViews.FamilyOf(key.Kind) == family) Assert.Empty(off[key]);
+                            else Assert.Equal(on[key], off[key]);
+                    }
+
+                    Assert.All(Segments(At(rack, detail, (DimensionViewVisibility)0)), view => Assert.Empty(view.Value));
+                }
+        }
+
+        [Fact]
+        public void TheFamiliesAreTheRealViewsOfTheMezzanine()
+        {
+            Assert.Equal(DimensionViewKind.Planta, MezzanineViews.FamilyOf(MezzanineViewKind.Plan));
+            Assert.Equal(DimensionViewKind.Planta, MezzanineViews.FamilyOf(MezzanineViewKind.LinePlan));
+            Assert.Equal(DimensionViewKind.Lateral, MezzanineViews.FamilyOf(MezzanineViewKind.Section));
+            Assert.Equal(DimensionViewKind.Lateral, MezzanineViews.FamilyOf(MezzanineViewKind.Lateral));
+            Assert.Equal(DimensionViewKind.Frontal, MezzanineViews.FamilyOf(MezzanineViewKind.FrontUp));
+            Assert.Equal(DimensionViewKind.Frontal, MezzanineViews.FamilyOf(MezzanineViewKind.FrontDown));
+            Assert.Equal(6, Enum.GetValues<MezzanineViewKind>().Length); // a new kind of view says its family here
+        }
+
+        [Fact]
+        public void FromDetailedToNoneAndBackToStandardIsTheReferenceAgain()
+        {
+            // As the page does it: each change saved and read back, as «Actualizar» writes it in the views.
+            foreach (var (name, rack) in ReferenceRacks())
+            {
+                var now = rack;
+                foreach (var detail in new[] { DimensionDetail.Detailed, DimensionDetail.None, DimensionDetail.Standard })
+                    now = MezzanineDesign.Read(MezzanineDesign.JsonOf(now with { Dimensions = detail })).Mezzanine;
+                Assert.Equal(DimensionsOf(name, rack), DimensionsOf(name, now));
+            }
+        }
+
+        [Fact]
+        public void APiecesBomOrWeightNeverChangesWithTheDimensions()
+        {
+            foreach (var (_, rack) in ReferenceRacks())
+            {
+                var bom = BomOf(rack);
+                var pieces = NotDimensions(rack);
+                foreach (var detail in new[] { DimensionDetail.None, DimensionDetail.Minimal, DimensionDetail.Detailed })
+                    foreach (var views in new DimensionViewVisibility?[] { null, (DimensionViewVisibility)0, DimensionViewVisibility.Lateral, DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta })
+                    {
+                        var changed = At(rack, detail, views);
+                        Assert.Equal(bom, BomOf(changed));
+                        Assert.Equal(pieces, NotDimensions(changed));
+                        Assert.Equal(MezzanineRules.ErrorsOf(rack, MezzanineTestKit.Catalog), MezzanineRules.ErrorsOf(changed, MezzanineTestKit.Catalog));
+                    }
+            }
+        }
+
+        [Fact]
+        public void AMezzanineInStandardIsSavedAsBefore()
+        {
+            var json = JsonNode.Parse(MezzanineDesign.JsonOf(MezzanineTestKit.Example()))!["Mezzanine"]!.AsObject();
+            Assert.False(json.ContainsKey("Dimensions"));
+            Assert.False(json.ContainsKey("DimensionViews"));
+            Assert.Equal("5.0", (string)json["SchemaVersion"]);
+        }
+
+        [Fact]
+        public void TheDimensionsAreSavedAndReadBack()
+        {
+            foreach (var detail in Enum.GetValues<DimensionDetail>())
+                foreach (var views in new DimensionViewVisibility?[] { null, (DimensionViewVisibility)0, DimensionViewVisibility.Lateral, All })
+                {
+                    var read = MezzanineDesign.Read(MezzanineDesign.JsonOf(At(MezzanineTestKit.Example(), detail, views))).Mezzanine;
+                    Assert.Equal((detail, views), (read.Dimensions, read.DimensionViews));
+                }
+        }
+
+        [Fact]
+        public void OneSavedBeforeTheDimensionsIsInStandardWithEveryFamily()
+        {
+            var json = JsonNode.Parse(MezzanineDesign.JsonOf(At(MezzanineTestKit.Example(), DimensionDetail.Detailed, DimensionViewVisibility.Planta)))!.AsObject();
+            var mezzanine = json["Mezzanine"]!.AsObject();
+            Assert.True(mezzanine.Remove("Dimensions"));
+            Assert.True(mezzanine.Remove("DimensionViews"));
+            var read = MezzanineDesign.Read(json.ToJsonString()).Mezzanine;
+            Assert.Equal(DimensionDetail.Standard, read.Dimensions);
+            Assert.Null(read.DimensionViews);
+            Assert.Equal(DimensionsOf("ejemplo", MezzanineTestKit.Example()), DimensionsOf("ejemplo", read));
+        }
+
+        [Fact]
+        public void ALevelThisVersionDoesNotKnowIsNotRead()
+        {
+            foreach (var unknown in new[] { -1, 4, 99 })
+            {
+                var json = JsonNode.Parse(MezzanineDesign.JsonOf(MezzanineTestKit.Example()))!.AsObject();
+                json["Mezzanine"]!["Dimensions"] = unknown;
+                Assert.Throws<InvalidOperationException>(() => MezzanineDesign.Read(json.ToJsonString()));
+            }
+        }
+
+        [Fact]
+        public void AnIndependentCopyKeepsTheDimensions()
+        {
+            var rack = At(MezzanineTestKit.Example(), DimensionDetail.Minimal, DimensionViewVisibility.Frontal);
+            var copy = MezzanineDesign.Read(MezzanineDesign.Renamed(MezzanineDesign.JsonOf(rack), "Copia")).Mezzanine;
+            Assert.Equal("Copia", copy.Name);
+            Assert.Equal((DimensionDetail.Minimal, (DimensionViewVisibility?)DimensionViewVisibility.Frontal), (copy.Dimensions, copy.DimensionViews));
         }
     }
 }

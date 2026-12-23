@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RackCad.Application.Catalogs;
+using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Mezzanine;
+using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Mezzanine;
+using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -146,6 +149,13 @@ namespace RackCad.UI.VentanaRackCad
                 new MezzanineFields(new MezzanineButtons(
                     new MezzanineButton("Agregar rack", "Agregar rack", () => Change(rack => MezzanineEditing.AddLine(rack, MezzanineLineKind.Rack)), () => _rack.Lines.Count < MezzanineRules.MaxLines),
                     new MezzanineButton("Agregar línea de postes", "Agregar línea de postes", () => Change(rack => MezzanineEditing.AddLine(rack, MezzanineLineKind.Posts)), () => _rack.Lines.Count < MezzanineRules.MaxLines))),
+                new MezzanineTitle("Cotas"),
+                new MezzanineNote(DimensionsHint),
+                new MezzanineFields(
+                    MezzanineList.Of("Cotas", DimensionLevels, () => new[] { _rack.Dimensions }, detail => Change(rack => rack with { Dimensions = detail })).With("Cotas", 135),
+                    DimensionsIn(DimensionViewKind.Frontal, "las frontales", "Frontales").With("Mostrar cotas en", 110),
+                    DimensionsIn(DimensionViewKind.Lateral, "los cortes y laterales", "Cortes y laterales").With(string.Empty, 150),
+                    DimensionsIn(DimensionViewKind.Planta, "las plantas", "Plantas").With(string.Empty, 100)),
                 new MezzanineTitle("Calculado"),
                 new MezzanineTable(new[] { ("", 250.0), ("", 130) }, new (string Name, Func<string> Text)[]
                 {
@@ -159,6 +169,20 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private IEnumerable<MezzanineLine> Racks => _rack.Lines.Where(line => line.Kind == MezzanineLineKind.Rack);
+
+        /// <summary>I-91: what each level of «Cotas» draws, under the title of the block.</summary>
+        internal const string DimensionsHint =
+            "Estándar: las de siempre. Mínimo: solo el largo, el ancho y la altura totales. Detallado: además, la altura de cada piso desde el suelo, a partir del Piso 2. "
+            + "«Actualizar» las cambia en las vistas que ya están en el dibujo, y las que insertes salen igual.";
+
+        // The levels of «Cotas», with the words of the other systems.
+        private static readonly (DimensionDetail Value, string Label)[] DimensionLevels =
+            SelectiveChoiceOffers.DimensionLevels.Select(level => (Enum.Parse<DimensionDetail>(level.Text), level.Label)).ToArray();
+
+        // «Mostrar cotas en»: one box for each family of view (ADR-0035).
+        private MezzanineCheck DimensionsIn(DimensionViewKind kind, string where, string text) => new MezzanineCheck("Mostrar cotas en " + where, text,
+            () => new[] { DimensionViewPolicy.Shows(_rack.DimensionViews, kind) },
+            shows => Change(rack => rack with { DimensionViews = DimensionViewPolicy.With(rack.DimensionViews, kind, shows) }));
 
         // How many fondos the rack of a line has.
         private int Fondos(int id) => MezzanineRules.RackOf(_rack, LineAt(id)) is var (first, last) ? last - first + 1 : 1;

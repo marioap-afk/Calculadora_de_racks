@@ -46,6 +46,7 @@ namespace RackCad.Tests
             return rack with
             {
                 Name = "Mezzanine Norte", Net = true, LastLineId = 9, SeparatorsPerFrame = 4, Grating = new MezzanineGrating(40, 3),
+                Dimensions = DimensionDetail.Detailed, DimensionViews = DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta,
                 InsideJoists = new MezzanineJoists(true, 6, 16),
                 Railing = new MezzanineRailing(72, false, true)
                 {
@@ -149,7 +150,8 @@ namespace RackCad.Tests
         [Fact]
         public void ARequiredFieldMissingIsNeverAMezzanineOfZeros()
         {
-            var optional = new[] { "Name", "SchemaVersion", "ExtensionData", "RailingRails", "RailingTop" }; // the last two, only of one before 4.0
+            // RailingRails and RailingTop, only of one before 4.0; the dimensions (I-91), absent in every mezzanine saved before them
+            var optional = new[] { "Name", "SchemaVersion", "ExtensionData", "RailingRails", "RailingTop", "Dimensions", "DimensionViews" };
             foreach (var property in typeof(MezzanineDocument).GetProperties().Where(property => !optional.Contains(property.Name)))
             {
                 var json = JsonNode.Parse(MezzanineDesign.JsonOf(Full()))!.AsObject();
