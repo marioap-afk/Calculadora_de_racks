@@ -459,6 +459,13 @@ namespace RackCad.Application.Systems.PushBack
         }
 
         /// <summary>
+        /// H179/H182 — who is told, before it starts, of each generation of the BOM and the drawings of THIS assembler (<see cref="BuildFrom"/>),
+        /// with the design it is given. Only the tests set it, to count the generations of one editor without a counter shared by everything;
+        /// null in the product. What it throws leaves <see cref="BuildFrom"/> as an exception of the assembly would.
+        /// </summary>
+        internal Action<PushBackDesign> Generating { get; set; }
+
+        /// <summary>
         /// Resuelve un diseno YA armado y construye el BOM y las vistas. Existe para que el editor COMPUESTO de I-42
         /// —que arma su diseno con <see cref="PushBackCompositeEditorAssembler"/>— comparta EXACTAMENTE este camino, y
         /// no acabe con un segundo constructor de vistas que pueda divergir del de un solo sentido.
@@ -471,6 +478,7 @@ namespace RackCad.Application.Systems.PushBack
         public PushBackEditorComputation BuildFrom(
             PushBackDesign design, PushBackSide frontalSide = PushBackSide.A)
         {
+            Generating?.Invoke(design);
             PushBackSystem system = null;
             try
             {
