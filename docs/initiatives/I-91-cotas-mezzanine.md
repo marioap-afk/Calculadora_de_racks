@@ -44,6 +44,9 @@ automation:
 
 ## 1. Identidad
 
+**READY FOR OWNER VALIDATION** (2026-12-22). Candidato `3189ed3f8`, sin integrar. Las pruebas, la CI, el DLL y la guía de validación están en la
+[evidencia](../automation/evidence/I-91-evidence.md).
+
 El Owner la ordenó el 2026-12-22, caso (d) de [WORKFLOW](../WORKFLOW.md) §2: «El Owner autoriza iniciar I-91, cotas configurables de
 Mezzanine, hasta dejar un candidato listo para validar en AutoCAD. No integres en main.»
 
@@ -186,5 +189,5 @@ Requiere AutoCAD, porque solo se juzga el dibujo (C09). El Owner la hace con el 
 
 ## 7. Evidencia
 
-- [Evidencia](../automation/evidence/I-91-evidence.md), cuando exista el Candidato.
+- [Evidencia](../automation/evidence/I-91-evidence.md) del Candidato `3189ed3f8`.
 - Tag esperado: `integration/I-91`.
