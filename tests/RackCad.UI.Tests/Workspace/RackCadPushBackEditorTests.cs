@@ -568,6 +568,22 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void I92EachCutOfAPushBackOfOneAndTwoWaysCarriesTheFingerprintOfThePlanAutoCadDrawsForItsPost()
+        {
+            foreach (var editor in new[] { new Rig().OpenEditor(), new Rig().OpenEditor("PB-2", "pb-20-ab", "PB 2") })
+            {
+                var options = editor.InsertOptions();
+                var builder = new PushBackSystemLateralBuilder();
+                var cuts = options.Where(o => RackViewInsertChoice.IsIndexedCut(o.Address)).ToList();
+                Assert.NotEmpty(cuts);
+                // RackViewBatchProducts.PushBackPlan draws Build(system, catalog, post).
+                foreach (var cut in cuts)
+                    Assert.Equal(RackCutSignature.Of(builder.Build(editor.Draft.System, editor.Draft.Catalog, cut.Address.Variant.Index)), cut.DrawnSignature);
+                Assert.All(options.Where(o => !RackViewInsertChoice.IsIndexedCut(o.Address)), o => Assert.Null(o.DrawnSignature));
+            }
+        }
+
+        [Fact]
         public void InsertViewOfARackOfTheDrawingSendsTheDraftWithTheViewsAndSideBOnlyInATwoWayRack()
         {
             var rig = new Rig();

@@ -78,6 +78,14 @@ namespace RackCad.Application.VentanaRackCad
             _composite = new PushBackCompositeEditorAssembler(catalog);
         }
 
+        /// <summary>
+        /// H179/H182 — an editor whose generations of the BOM and the drawings are told to <paramref name="generating"/>
+        /// (<see cref="PushBackEditorDesignAssembler.Generating"/>), so a test counts the generations of this editor and of no other.
+        /// </summary>
+        internal PushBackDraftEditor(RackCatalog catalog, Action<PushBackDesign> generating)
+            : this(catalog)
+            => _assembler.Generating = generating;
+
         // ------------------------------------------------------------------ the state
 
         public RackCatalog Catalog { get; }
@@ -128,17 +136,40 @@ namespace RackCad.Application.VentanaRackCad
         // ------------------------------------------------------------------ loads and recomposition
 
         /// <summary>A new rack, as the classic window opens: LoadNew, a pass, the default safety and a pass. Recomposed.</summary>
-        public static PushBackDraftEditor CreateNew(RackCatalog catalog)
+        public static PushBackDraftEditor CreateNew(RackCatalog catalog) => CreateNew(catalog, null);
+
+        /// <summary>
+        /// <see cref="CreateNew(RackCatalog)"/> with its generations told to <paramref name="generating"/> (H182).
+        ///
+        /// The computation of the first pass is only read when the second one gives none, so in the normal case that pass is the one of the
+        /// state (<see cref="PushBackEditableStateSeat.PassOfTheState"/>, which leaves the state and the design of the whole pass: a test ties
+        /// the two) and the BOM and the drawings are generated once. When the second pass is not valid the new rack is opened again, from the
+        /// start, with the classic sequence of two whole passes, so a failure leaves the state, the error and the fallback to the first
+        /// computation that the classic window leaves.
+        /// </summary>
+        internal static PushBackDraftEditor CreateNew(RackCatalog catalog, Action<PushBackDesign> generating)
         {
-            var editor = new PushBackDraftEditor(catalog);
+            var editor = new PushBackDraftEditor(catalog, generating);
             var state = new PushBackEditableState();
             state.LoadNew(catalog);
-            var first = PushBackEditableStateSeat.Pass(state, editor._assembler, editor._composite, PushBackSide.A);
+            PushBackEditableStateSeat.PassOfTheState(state, editor._assembler, editor._composite);
             state.SeedDefaultSafety(catalog);
-            var second = PushBackEditableStateSeat.Pass(state, editor._assembler, editor._composite, PushBackSide.A);
+            var computation = PushBackEditableStateSeat.Pass(state, editor._assembler, editor._composite, PushBackSide.A);
+            if (computation?.IsValid != true) (state, computation) = editor.OpenNewAsTheClassicWindow();
             editor.State = state;
-            editor.Adopt(second ?? first);
+            editor.Adopt(computation);
             return editor;
+        }
+
+        // The sequence of the classic window when it opens, each pass whole: the second computation, else the first one.
+        private (PushBackEditableState State, PushBackEditorComputation Computation) OpenNewAsTheClassicWindow()
+        {
+            var state = new PushBackEditableState();
+            state.LoadNew(Catalog);
+            var first = PushBackEditableStateSeat.Pass(state, _assembler, _composite, PushBackSide.A);
+            state.SeedDefaultSafety(Catalog);
+            var second = PushBackEditableStateSeat.Pass(state, _assembler, _composite, PushBackSide.A);
+            return (state, second ?? first);
         }
 
         /// <summary>

@@ -41,6 +41,12 @@ namespace RackCad.Plugin
                     var window = new RackRenameWindow(batch, plan => applied = RackRenameExecutor.Apply(document, plan, ucs));
                     AcApplication.ShowModalWindow(window);
                     if (window.Asked == RackRenameAsked.Nothing) break;
+                    if (window.Asked == RackRenameAsked.Locate)
+                    {
+                        Locate(document, batch, window.LocatedRackId, ucs);
+                        continue;
+                    }
+
                     Pick(document, batch, isAddition: window.Asked == RackRenameAsked.Add, useImplied: false, ref ucs);
                 }
 
@@ -62,6 +68,27 @@ namespace RackCad.Plugin
             var (selection, reading) = RackRenameExecutor.ReadSelection(document, picked, turns, before, ucs);
             batch.Show(selection, reading, RackCadRackDoorPort.UnwrittenOf(document, reading.WrittenIds), isAddition);
             return true;
+        }
+
+        /// <summary>
+        /// «Localizar en el dibujo» (H200): the drawing shows that rack until the user goes back, and the table opens again as it was, on that line.
+        /// Nothing is read into the table nor written: the batch keeps its selection, its options, its filters and the work the window has not written.
+        /// </summary>
+        private static void Locate(Document document, RackRenameBatch batch, string rackId, Matrix3d ucs)
+        {
+            string failure;
+            try
+            {
+                var name = batch.Items.FirstOrDefault(item => string.Equals(item.Row.RackId, rackId, StringComparison.OrdinalIgnoreCase))?.Row.CurrentName;
+                failure = RackRenameLocator.Locate(document, batch.Selection, rackId, name, ucs);
+            }
+            catch (System.Exception ex)
+            {
+                RackLog.Exception("RACKRENOMBRAR, localizar", ex);
+                failure = "No se pudo localizar el rack en el dibujo. El detalle está en el registro de RackCad.";
+            }
+
+            batch.Located(rackId, failure);
         }
 
         // The set AutoCAD gives at the end has no order: the order is in what it says while the user picks (I-81 §2.5).

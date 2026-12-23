@@ -37,6 +37,8 @@ namespace RackCad.UI.VentanaRackCad
         private int _position;
         private bool _isInDrawing;
         private bool _canMark = true;
+        private string _equivalenceTag = string.Empty;
+        private string _sameAsText = string.Empty;
 
         internal RackViewInsertOptionItem(RackViewInsertPanelViewModel owner, RackViewAddress address)
         {
@@ -79,11 +81,21 @@ namespace RackCad.UI.VentanaRackCad
         {
             get
             {
-                var number = _position > 0 ? "puesto " + Number + " del orden" : string.Empty;
-                if (!_isInDrawing) return number;
-                return number.Length == 0 ? InDrawingTag : number + "; " + InDrawingTag;
+                var parts = new List<string>();
+                if (_position > 0) parts.Add("puesto " + Number + " del orden");
+                if (_isInDrawing) parts.Add(InDrawingTag);
+                if (_sameAsText.Length > 0) parts.Add("corte " + _equivalenceTag + ", " + _sameAsText); // I-92 (V06)
+                return string.Join("; ", parts);
             }
         }
+
+        /// <summary>I-92 (V06): the letter of the group of cuts that draw the same as this one («A»); empty when it draws unlike the others.</summary>
+        public string EquivalenceTag => _equivalenceTag;
+
+        public bool HasEquivalence => _equivalenceTag.Length > 0;
+
+        /// <summary>I-92 (V06): «igual que los postes 1 y 4»; empty when it draws unlike the others (or that could not be proved).</summary>
+        public string SameAsText => _sameAsText;
 
         /// <summary>I-90 (V10): the window knows the drawing already has this view of the rack (by its address, never by a guess).</summary>
         public bool IsInDrawing => _isInDrawing;
@@ -94,10 +106,23 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The box can be marked: false for a view the drawing has while «Solo las que faltan» is on.</summary>
         public bool CanMark => _canMark;
 
-        internal void Refresh(string label, bool isChecked, int position, bool isInDrawing = false, bool canMark = true)
+        internal void Refresh(string label, bool isChecked, int position, bool isInDrawing = false, bool canMark = true,
+            string equivalenceTag = "", string sameAsText = "")
         {
             Label = label;
             SetProperty(ref _isChecked, isChecked, nameof(IsChecked));
+            equivalenceTag ??= string.Empty;
+            sameAsText ??= string.Empty;
+            if (_equivalenceTag != equivalenceTag || _sameAsText != sameAsText)
+            {
+                _equivalenceTag = equivalenceTag;
+                _sameAsText = sameAsText;
+                OnPropertyChanged(nameof(EquivalenceTag));
+                OnPropertyChanged(nameof(HasEquivalence));
+                OnPropertyChanged(nameof(SameAsText));
+                OnPropertyChanged(nameof(NumberText));
+            }
+
             if (_isInDrawing != isInDrawing || _canMark != canMark)
             {
                 _isInDrawing = isInDrawing;
@@ -127,6 +152,9 @@ namespace RackCad.UI.VentanaRackCad
         private bool _hasGroupButtons;
         private bool _canMarkGroup;
         private bool _canUnmarkGroup;
+        private bool _hasDistinctCuts;
+        private bool _canMarkDistinct;
+        private string _equivalenceText = string.Empty;
 
         internal RackViewInsertGroupItem(RackViewInsertGroup group)
         {
@@ -153,6 +181,20 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Some cut is in the order.</summary>
         public bool CanMarkNone { get => _canMarkNone; private set => SetProperty(ref _canMarkNone, value); }
 
+        /// <summary>I-92 (V06): some cuts draw the same, so «Solo los distintos» is offered (next to «Todos los postes», which stays).</summary>
+        public bool HasDistinctCuts { get => _hasDistinctCuts; private set => SetProperty(ref _hasDistinctCuts, value); }
+
+        /// <summary>«Solo los distintos» would change the order.</summary>
+        public bool CanMarkDistinct { get => _canMarkDistinct; private set => SetProperty(ref _canMarkDistinct, value); }
+
+        /// <summary>I-92 (V06): which cuts draw the same («Se dibujan iguales: A, postes 1 a 10; …»); empty for a group without cuts.</summary>
+        public string EquivalenceText { get => _equivalenceText; private set => SetProperty(ref _equivalenceText, value ?? string.Empty); }
+
+        public bool HasEquivalenceText => _equivalenceText.Length > 0;
+
+        /// <summary>The name of «Solo los distintos» for UI Automation (the same words as the button of Mezzanine).</summary>
+        public string MarkDistinctName => "Marcar solo los cortes distintos";
+
         // The names of «Todos los postes» and «Ninguno» for UI Automation, which say what they do.
         public string MarkAllName => "Marcar " + MarkAllLabel.ToLowerInvariant();
 
@@ -178,8 +220,13 @@ namespace RackCad.UI.VentanaRackCad
         private string GroupWord => Group == RackViewInsertGroup.Frontal ? "frontales" : Group == RackViewInsertGroup.Lateral ? "laterales" : "de planta";
 
         internal void Refresh(string title, string help, bool hasCuts, string markAllLabel, bool canMarkAll, bool canMarkNone,
-            bool hasGroupButtons = false, bool canMarkGroup = false, bool canUnmarkGroup = false)
+            bool hasGroupButtons = false, bool canMarkGroup = false, bool canUnmarkGroup = false,
+            bool hasDistinctCuts = false, bool canMarkDistinct = false, string equivalenceText = "")
         {
+            HasDistinctCuts = hasDistinctCuts;
+            CanMarkDistinct = canMarkDistinct;
+            EquivalenceText = equivalenceText;
+            OnPropertyChanged(nameof(HasEquivalenceText));
             Title = title;
             Help = help;
             HasCuts = hasCuts;
@@ -482,6 +529,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Ninguno».</summary>
         public bool UnmarkAllCuts() => Changed(_choice.UnmarkAllCuts());
 
+        /// <summary>I-92 (V06): «Solo los distintos», one cut of each group of cuts that draw the same.</summary>
+        public bool MarkDistinctCuts() => Changed(_choice.MarkDistinctCuts());
+
         /// <summary>I-90: «Todas» of a group.</summary>
         public bool MarkGroup(RackViewInsertGroup group) => Changed(_choice.MarkGroup(group));
 
@@ -568,7 +618,8 @@ namespace RackCad.UI.VentanaRackCad
                     var option = options.First(o => o.Address.Equals(item.Address));
                     var inDrawing = _choice.IsInDrawing(item.Address);
                     item.Refresh(option.Label, _choice.IsMarked(item.Address), _choice.PositionOf(item.Address), inDrawing,
-                        !(inDrawing && _choice.OnlyMissing));
+                        !(inDrawing && _choice.OnlyMissing), _choice.CutGroupOf(item.Address)?.Letter ?? string.Empty,
+                        RackCutEquivalenceText.SameAs(_choice, item.Address));
                 }
 
                 var cuts = options.Where(o => RackViewInsertChoice.IsIndexedCut(o.Address)).ToList();
@@ -576,7 +627,9 @@ namespace RackCad.UI.VentanaRackCad
                 var markable = cuts.Where(o => !(_choice.OnlyMissing && _choice.IsInDrawing(o.Address))).ToList();
                 group.Refresh(TitleOf(group.Group, cuts.Count > 0, stations), HelpOf(group.Group), cuts.Count > 0,
                     stations ? "Todas las estaciones" : "Todos los postes", markable.Any(o => !_choice.IsMarked(o.Address)), _choice.AnyCutMarked,
-                    cuts.Count == 0 && options.Count >= 2, _choice.CanMarkGroup(group.Group), _choice.AnyMarkedIn(group.Group));
+                    cuts.Count == 0 && options.Count >= 2, _choice.CanMarkGroup(group.Group), _choice.AnyMarkedIn(group.Group),
+                    cuts.Count > 0 && _choice.HasEquivalentCuts, cuts.Count > 0 && _choice.CanMarkDistinctCuts,
+                    cuts.Count > 0 ? RackCutEquivalenceText.Describe(_choice) : string.Empty); // I-92 (V06)
             }
         }
 

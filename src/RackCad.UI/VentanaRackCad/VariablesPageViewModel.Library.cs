@@ -125,12 +125,14 @@ namespace RackCad.UI.VentanaRackCad
 
         public string ChoiceAutomationName => "Qué hacer con «" + Name + "»";
 
-        internal void Show(LibraryImportEntry entry)
+        /// <param name="entry">What the plan does with it.</param>
+        /// <param name="pageWarning">What the page adds to the warning of the plan (H213); null for nothing.</param>
+        internal void Show(LibraryImportEntry entry, string pageWarning = null)
         {
             Status = entry.Status;
             IsDependency = entry.IsDependency;
             Text = entry.Text;
-            Warning = entry.Warning;
+            Warning = string.Join(" ", new[] { entry.Warning, pageWarning }.Where(w => !string.IsNullOrWhiteSpace(w)));
             FinalName = entry.FinalName;
             Choices = ListOf(entry.Choices);
             var shown = _choices.FirstOrDefault(c => c.Choice == entry.Choice);
@@ -346,10 +348,21 @@ namespace RackCad.UI.VentanaRackCad
             foreach (var item in ImportEntries)
             {
                 var entry = _importPlan.Entries.FirstOrDefault(e => string.Equals(e.FileKey, item.FileKey, StringComparison.OrdinalIgnoreCase));
-                if (entry != null) item.Show(entry);
+                if (entry != null) item.Show(entry, RemovedTwinWarning(entry));
             }
 
             RaiseLibrary();
+        }
+
+        // H213: the plan does not link to a removed variable of the draft (its rule), so one of the library with its name is added with that
+        // name. Said here, before «Agregar al borrador»: «No eliminar» would then leave two variables with one name.
+        private string RemovedTwinWarning(LibraryImportEntry entry)
+        {
+            if (!entry.IsAdded || !CountsForRepeats(entry.FinalName)) return null;
+            var removed = Rows.FirstOrDefault(row => row.IsRemoved
+                                                     && string.Equals((row.Name ?? string.Empty).Trim(), entry.FinalName.Trim(), StringComparison.CurrentCultureIgnoreCase));
+            return removed == null ? null
+                : "En el borrador, «" + removed.DisplayName + "» se va a eliminar: si pulsas «No eliminar», su nombre se repetirá con esta.";
         }
 
         // An option the lists of this window have; unknown (not said) when the window has no list for it.

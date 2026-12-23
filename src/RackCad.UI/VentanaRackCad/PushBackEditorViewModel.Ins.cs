@@ -160,7 +160,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             options.Add(new RackViewInsertOption("Planta", RackViewAddress.Whole(DimensionViewKind.Planta)));
-            return options;
+            // I-92 (V06): the plan of each corte of the computation is the one AutoCAD draws (PushBackSystemLateralBuilder.Cortes).
+            return RackCutSignatures.Attach(options, RackCutSignatures.OfCortes(_draft.Computation?.LateralCortes));
         }
 
         /// <summary>«Cancelar» of the panel: it closes and nothing is inserted.</summary>
