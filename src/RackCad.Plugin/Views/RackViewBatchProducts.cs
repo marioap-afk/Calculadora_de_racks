@@ -180,9 +180,7 @@ namespace RackCad.Plugin.Views
                     SelectiveDepthLayout.FondoSystemView(system, address.Variant), catalog);
             var cut = new SelectiveLateralBuilder().Cortes(system, catalog)
                 .First(c => c.PostIndex == address.Variant.Index);
-            var parameters = LateralHeaderParametersFactory.FromConfiguration(cut.Cabecera);
-            var layout = new LateralHeaderLayoutBuilder().BuildForSystem(cut.Cabecera, parameters, catalog);
-            return HeaderInstanceGrouper.Group(layout.Instances.Concat(cut.Largueros).ToList(), rackName);
+            return SelectiveLateralBuilder.CortePlan(cut, catalog, rackName); // I-92: the plan the panel compares
         }
 
         internal static HeaderRunPlan PushBackPlan(PushBackSystem system, RackViewAddress address, RackCatalog catalog)

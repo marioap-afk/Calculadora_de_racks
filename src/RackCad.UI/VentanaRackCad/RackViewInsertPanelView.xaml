@@ -42,6 +42,10 @@
                             AutomationProperties.Name="{Binding MarkAllName}" Click="OnMarkAllCutsClick" />
                     <Button Content="Ninguno" Style="{StaticResource SmallButton}" IsEnabled="{Binding CanMarkNone}"
                             AutomationProperties.Name="{Binding MarkNoneName}" Click="OnUnmarkAllCutsClick" />
+                    <!-- I-92 (V06): one cut of each group of cuts that draw the same; only when some do. -->
+                    <Button Content="Solo los distintos" Style="{StaticResource SmallButton}" IsEnabled="{Binding CanMarkDistinct}"
+                            AutomationProperties.Name="{Binding MarkDistinctName}" Click="OnMarkDistinctCutsClick"
+                            Visibility="{Binding HasDistinctCuts, Converter={StaticResource FlagToVisibility}}" />
                 </StackPanel>
             </DataTemplate>
             <!-- I-90 (V03): «Todas» / «Ninguna» of a group of two or more views without lateral cuts. Its DataContext is the group. -->
@@ -130,6 +134,10 @@
                                             </ContentControl.Style>
                                         </ContentControl>
                                     </WrapPanel>
+                                    <!-- I-92 (V06): which cuts draw the same, by the letter each chip shows. -->
+                                    <TextBlock Text="{Binding EquivalenceText}" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,4"
+                                               Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                               Visibility="{Binding HasEquivalenceText, Converter={StaticResource FlagToVisibility}}" />
                                     <ItemsControl ItemsSource="{Binding Options}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -157,6 +165,11 @@
                                                                   IsEnabled="{Binding CanMark}"
                                                                   AutomationProperties.Name="{Binding Label}"
                                                                   AutomationProperties.ItemStatus="{Binding NumberText}" />
+                                                        <!-- I-92 (V06): the letter of its group of equal cuts; the tooltip says which ones. -->
+                                                        <TextBlock Text="{Binding EquivalenceTag}" Margin="6,0,0,0" FontSize="11" FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                                                   ToolTip="{Binding SameAsText}"
+                                                                   Visibility="{Binding HasEquivalence, Converter={StaticResource FlagToVisibility}}" />
                                                         <TextBlock Text="{Binding InDrawingTag}" Margin="6,0,0,0" FontSize="11" FontStyle="Italic" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource ShellTextSecondaryBrush}"
                                                                    Visibility="{Binding IsInDrawing, Converter={StaticResource FlagToVisibility}}" />

@@ -145,7 +145,10 @@ namespace RackCad.UI.VentanaRackCad
             };
             var stations = _draft.IsResolved ? _draft.Computation.Line.Stations.Count : _draft.Design.StationCount;
             for (var i = 0; i < stations; i++) options.Add(new RackViewInsertOption("Lateral · estación " + (i + 1), RackViewAddress.Station(i)));
-            return options;
+            // I-92 (V06): only a resolved line has the plans AutoCAD would draw; an unresolved one offers its stations ungrouped.
+            return _draft.IsResolved
+                ? RackCutSignatures.Attach(options, RackCutSignatures.Cantilever(_draft.Computation.Line, _draft.GeometryFactory))
+                : options;
         }
 
         public void CloseInsertPanel()

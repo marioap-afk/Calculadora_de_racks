@@ -72,3 +72,51 @@ Comparar los 30 cortes de un caso de tres grupos con los tres representantes. Pr
 corte diferente, cambio de plantilla, selección manual del segundo equivalente, todos y ninguno, filtro de faltantes,
 orden manual y automático, cancelar, deshacer, guardar y reabrir. Confirmar identidad y BOM. Actualizar V06 por
 sistema solo con evidencia. No integrar sin autorización del Owner.
+
+## 6. Implementación
+
+[Decisiones y supuestos](../automation/decisions/I-92.md). Resumen:
+
+- **Regla única.** `RackCutSignature` toma la firma exacta del plan que inserta el Plugin para cada corte. `RackCutSignatures` la obtiene por
+  sistema. El plan del corte del Selectivo vive ahora en `SelectiveLateralBuilder.CortePlan`, y el Plugin lo usa para dibujar.
+- **Selector.** `RackViewInsertChoice` agrupa los cortes con la misma firma (`CutGroups`, letras A, B, C…) cada vez que el borrador cambia.
+  `MarkDistinctCuts` es «Solo los distintos». Un corte sin firma no entra en ningún grupo.
+- **Panel.** Cada corte de un grupo lleva su letra y, para UI Automation, «corte A, igual que los postes 3 y 4». Debajo del grupo Lateral, una
+  línea dice qué cortes se dibujan iguales. «Solo los distintos» aparece junto a «Todos los postes» o «Todas las estaciones» solo si hay
+  cortes iguales.
+- **Editores.** Selectivo, Dinámico, Push Back y Cantilever dan la firma de cada corte. Cantilever solo con la línea resuelta.
+- **Sin cambios.** Selección inicial, «Todos los postes», «Ninguno», selección individual, «Solo las que faltan», colocación manual o en fila,
+  identidad, persistencia, BOM, editor clásico, Mezzanine, Picking, Viga y Marco.
+
+**Diferencias por sistema que quedan.**
+
+| Sistema | Estado del candidato |
+|---|---|
+| SEL | Agrupa los cortes iguales. Con «Numerar frentes» activado cada corte dibuja su número y no se agrupa (D-1, pendiente del Owner). |
+| DIN | Agrupa los postes cuyo plan coincide; un rack escalonado no tiene grupos. |
+| PB1 | Igual que DIN; los fondos distintos separan los cortes. |
+| PB2 | Agrupa los cortes del rack compuesto que coinciden. |
+| CAN | Agrupa estaciones iguales con la línea resuelta; sin resolver, las ofrece una a una. |
+| MEZ, PIC, VIG, CAB, CAM | Fuera de alcance (I-91, I-79, I-88; sin cortes indexados). |
+
+## 7. Guía de validación en AutoCAD
+
+Con el DLL Debug del worktree de I-92 y [la guía de validación manual](../guias/validacion-manual-autocad.md). En un dibujo de prueba, no en uno
+del cliente.
+
+1. **Selectivo de 29 frentes, tres grupos.** Niveles por frente: 2,2,2,2,2, 4,4,4, 2,2,2, 3,3,3,3, 2,2, 4,4, 3,3,3, 2,2,2,2,2,2,2, todos con
+   la misma tarima y «Numerar frentes» apagado. En «Insertar vista…» deben salir tres letras: A en los postes 1 a 5, 10, 11, 17 y 24 a 30; B en
+   6 a 9 y 18 a 20; C en 12 a 16 y 21 a 23. «Solo los distintos» deja los postes 1, 6 y 12. Insertarlos y comparar a ojo con los otros
+   27 cortes, que se pueden insertar con «Todos los postes».
+2. **Un solo corte distinto.** Frentes 4,4,3,3,4,4: el poste 4 queda sin letra y los demás son A.
+3. **Elección individual.** Tras «Solo los distintos», marcar a mano un segundo corte de A: se añade al final y se inserta.
+4. **Representante ya elegido.** Marcar el poste 6 y luego el 3 (los dos A): «Solo los distintos» deja el 6 y quita el 3; las demás vistas no
+   se mueven.
+5. **«Solo las que faltan».** Con un corte A ya en el dibujo, «Solo los distintos» no añade otro de A.
+6. **Cambio del borrador.** Con el panel abierto, cambiar los niveles de un frente: las letras cambian sin perder lo marcado.
+7. **Numerar frentes activado.** Los cortes del Selectivo no llevan letra y el botón no aparece (D-1).
+8. **Dinámico y Push Back.** Uno de frentes iguales muestra letras; uno escalonado, no. En Push Back de dos sentidos comparar un corte A con
+   otro A del dibujo.
+9. **Cantilever.** Tres estaciones iguales: «Se dibujan iguales: A, estaciones 1 a 3». «Solo los distintos» inserta solo la estación 1.
+10. **Lo que no cambia.** Colocación manual y en fila, cancelar a la mitad, `U` y `REDO`, guardar, cerrar y reabrir. Un corte insertado como
+    representante es el de ese poste, con la identidad del rack, y el BOM es el mismo con uno o con todos los cortes.

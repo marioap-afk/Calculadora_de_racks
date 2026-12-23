@@ -30,6 +30,22 @@ namespace RackCad.Application.Systems.Selective
 
         private readonly LateralHeaderLayoutBuilder layoutBuilder = new LateralHeaderLayoutBuilder();
 
+        /// <summary>
+        /// I-92 — THE plan a lateral corte is drawn with: its cabecera by the builder of the systems plus its largueros, grouped as every
+        /// view is. The Plugin inserts exactly this plan («Insertar vista…» of the window, new and existing racks), and the equivalence of
+        /// cortes (<c>RackCutSignatures</c>) compares exactly this plan, so the two cannot drift apart: what the panel calls «the same cut»
+        /// is what AutoCAD would draw.
+        /// </summary>
+        public static HeaderRunPlan CortePlan(SelectiveCorte corte, RackCatalog catalog, string namePrefix)
+        {
+            if (corte == null) throw new ArgumentNullException(nameof(corte));
+            var parameters = LateralHeaderParametersFactory.FromConfiguration(corte.Cabecera);
+            var layout = new LateralHeaderLayoutBuilder().BuildForSystem(corte.Cabecera, parameters, catalog);
+            var instances = new List<HeaderBlockInstance>(layout.Instances);
+            instances.AddRange(corte.Largueros);
+            return HeaderInstanceGrouper.Group(instances, namePrefix);
+        }
+
         public IReadOnlyList<SelectiveCorte> Cortes(SelectiveRackSystem system, RackCatalog catalog)
         {
             var cortes = new List<SelectiveCorte>();
