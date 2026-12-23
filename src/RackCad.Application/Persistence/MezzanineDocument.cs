@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Domain.Systems.Mezzanine;
+using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.Application.Persistence
 {
@@ -22,7 +23,7 @@ namespace RackCad.Application.Persistence
     /// the stairs that give to one); a 1.0 reads as it was drawn, with the posts alone. 3.0 says what there is at each end of an aisle, floor by floor, where 2.0 had
     /// one mark for all of them. 4.0 has the railing floor by floor, with the ground, and the cargadores by distance: before it every floor had the same rails,
     /// the ground none, and the cargadores were so many per front, four inside the racks. 5.0 says what there is at the face of a front in place of the railing; before it,
-    /// the railing went on all of them.</para>
+    /// the railing went on all of them. I-91 added the dimensions without a new version: a build before it keeps them as unknown fields and draws Estándar.</para>
     /// </summary>
     public sealed class MezzanineDocument
     {
@@ -103,6 +104,14 @@ namespace RackCad.Application.Persistence
 
         public bool? Net { get; set; }
 
+        /// <summary>I-91: the number of <see cref="DimensionDetail"/>, written only when it is not Estándar, so a mezzanine as before is saved as before. Absent is Estándar.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Dimensions { get; set; }
+
+        /// <summary>I-91: the number of <see cref="DimensionViewVisibility"/> as it is, as in the other systems; absent is every family.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? DimensionViews { get; set; }
+
         /// <summary>JSON fields this build does not know about, preserved verbatim across a load/save (I-11, D3).</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement> ExtensionData { get; set; }
@@ -148,6 +157,8 @@ namespace RackCad.Application.Persistence
                 InsideJoistsByDistance = rack.InsideJoists.ByDistance,
                 InsideJoistDistance = rack.InsideJoists.Distance,
                 Net = rack.Net,
+                Dimensions = rack.Dimensions == DimensionDetail.Standard ? null : (int)rack.Dimensions,
+                DimensionViews = (int?)rack.DimensionViews,
             };
         }
 
@@ -181,6 +192,8 @@ namespace RackCad.Application.Persistence
             InsideJoists = Major < 4 ? MezzanineEditing.DefaultJoists : new MezzanineJoists(InsideJoistsByDistance ?? throw Missing(nameof(InsideJoistsByDistance)),
                 InsideJoistsPerCell ?? throw Missing(nameof(InsideJoistsPerCell)), InsideJoistDistance ?? throw Missing(nameof(InsideJoistDistance))),
             Net = Net ?? throw Missing(nameof(Net)),
+            Dimensions = Dimensions is { } detail ? Known((DimensionDetail?)detail, nameof(Dimensions)) : DimensionDetail.Standard,
+            DimensionViews = (DimensionViewVisibility?)DimensionViews, // as the other systems: the number as it is, no mask
         };
 
         private int Major => SchemaVersionPolicy.MajorOf(SchemaVersion);

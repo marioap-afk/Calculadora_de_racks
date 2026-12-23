@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.Domain.Systems.Mezzanine
 {
@@ -323,6 +324,12 @@ namespace RackCad.Domain.Systems.Mezzanine
 
         /// <summary>Whether a nylon net goes around the mezzanine.</summary>
         public bool Net { get; init; }
+
+        /// <summary>I-91: how many dimensions its views draw. Estándar, the ones every mezzanine had before, unless the user chooses another.</summary>
+        public DimensionDetail Dimensions { get; init; } = DimensionDetail.Standard;
+
+        /// <summary>I-91 (ADR-0035): the families of view that draw them, frontales, cortes y laterales and plantas; null is all of them.</summary>
+        public DimensionViewVisibility? DimensionViews { get; init; }
 
         /// <summary>How many cells it has along: the same in every line, every aisle and <see cref="CellLengths"/>.</summary>
         public int CellCount => CellLengths.Count;

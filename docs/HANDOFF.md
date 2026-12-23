@@ -8,6 +8,8 @@
 
 ## 1. Resumen y estado actual
 
+**2026-12-22 · I-91 integrada.** El mezzanine elige sus cotas en su pestaña: Ninguna, Mínimo, Estándar o Detallado, y en qué vistas (frontales, cortes y laterales, plantas). Estándar dibuja las de antes y es el valor de los dibujos anteriores. [Evidencia](automation/evidence/I-91-evidence.md).
+
 **2026-12-22 · I-90 integrada.** El panel ofrece selección por grupo, solo faltantes y colocación manual o en fila. Al cancelar, conserva lo ya colocado. Mezzanine filtra las vistas por clave al escribir. [Validación y pendientes de Picking y Viga](automation/evidence/I-90-evidence.md).
 
 **2026-12-22 · I-89 integrada.** La [matriz](FEATURE-PARITY.md) y el [checklist](NEW-SYSTEM-CHECKLIST.md) cubren 68 criterios funcionales en 11 sistemas. Para un sistema nuevo o una función transversal, aplicar [WORKFLOW §4](WORKFLOW.md) y ejecutar el verificador de paridad. [Evidencia](automation/evidence/I-89-evidence.md).
@@ -2445,6 +2447,11 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-91 (integrada el 2026-12-22)
+
+Las dudas de diseño de las cotas del mezzanine están en [ideas-futuras](ideas-futuras.md), «I-91 — después del cierre». **Para I-92:** comparte con I-91 la
+matriz de paridad; si choca en `docs/FEATURE-PARITY.md`, se regenera desde los `.psv` con `verificar-paridad.ps1 -Escribir`.
 
 ### Sin trabajo activo de I-81 (integrada el 2026-12-20)
 
