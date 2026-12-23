@@ -1,0 +1,23 @@
+<UserControl x:Class="RackCad.UI.VentanaRackCad.RackCadSteelColumnOfferPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.Name="Editar la columna aquí">
+    <!-- I-88: a column of the list opens in the page «Columna» of the window, which writes it in place. Its data
+         context is the view-model of the window (the page of the rack), as the other offers. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RackCad.UI;component/Themes/AppStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Border Padding="10,8" BorderThickness="1" CornerRadius="6" BorderBrush="{DynamicResource ShellBorderBrush}" Background="{DynamicResource ShellSurfaceBrush}">
+        <DockPanel>
+            <Button x:Name="EditSteelColumnHereButton" DockPanel.Dock="Right" Content="Editar aquí" Padding="12,4" Margin="8,0,0,0"
+                    Style="{StaticResource PrimaryButtonStyle}" AutomationProperties.Name="Editar la columna en la ventana"
+                    Click="OnEditSteelColumnHereClick" />
+            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextPrimaryBrush}"
+                       Text="Es una columna suelta. «Editar aquí» la abre en la página «Columna», que la vuelve a dibujar en su lugar con «Actualizar». RACKEDITAR también la abre aquí." />
+        </DockPanel>
+    </Border>
+</UserControl>

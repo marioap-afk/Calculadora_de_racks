@@ -3,6 +3,9 @@ using System;
 using System.Collections.Generic;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Shared;
+using RackCad.Application.Systems.SteelBeams;
+using RackCad.Application.Systems.SteelColumns;
+using RackCad.Application.Systems.SteelFrames;
 
 namespace RackCad.Application.Workspace
 {
@@ -293,7 +296,7 @@ namespace RackCad.Application.Workspace
         {
             var decoded = RackViewCodec.Decode(fact.Kind ?? string.Empty, fact.View!, fact.Section);
             if (decoded.HasAddress) return decoded.Address.Kind.ToString().ToLowerInvariant();
-            return string.IsNullOrWhiteSpace(fact.View) ? null : MezzanineViewWords.KindOf(fact.View, fact.Section) ?? fact.View; // I-78 L05
+            return string.IsNullOrWhiteSpace(fact.View) ? null : MezzanineViewWords.KindOf(fact.View, fact.Section) ?? SteelBeamViewWords.NameOf(fact.View) ?? SteelColumnViewWords.NameOf(fact.View) ?? SteelFrameViewWords.NameOf(fact.View) ?? fact.View; // I-78 L05; I-88
         }
 
         private static int CompareViews(string left, string right)

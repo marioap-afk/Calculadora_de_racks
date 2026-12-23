@@ -216,6 +216,31 @@ public class WorkspaceBrowserSummaryTests
         Assert.Equal(new[] { "corte del mezzanine", "frontal de línea", "planta del mezzanine" }, rig.Summaries.Read(S1, "R-8").Views);
     }
 
+    // I-88: nor the ones of a beam.
+    [Fact]
+    public void TheViewsOfABeamAreNamedInItsWords()
+    {
+        var rig = new Rig();
+        foreach (var view in new[] { "viga-frontal", "viga-planta", "viga-lateral-izquierda", "viga-lateral-derecha" }) rig.Facts[S1].Add(new BrowserRackFact(true, "V-8", "viga", view, "Viga 1", 0));
+        Assert.Equal(new[] { "frontal", "planta", "lateral derecha", "lateral izquierda" }, rig.Summaries.Read(S1, "V-8").Views);
+    }
+
+    [Fact]
+    public void TheViewsOfAColumnAreNamedInItsWords()
+    {
+        var rig = new Rig();
+        foreach (var view in new[] { "columna-frontal", "columna-lateral-derecha", "columna-planta" }) rig.Facts[S1].Add(new BrowserRackFact(true, "C-8", "columna", view, "Columna 1", 0));
+        Assert.Equal(new[] { "frontal", "planta", "lateral derecha" }, rig.Summaries.Read(S1, "C-8").Views);
+    }
+
+    [Fact]
+    public void TheViewsOfAFrameAreNamedInItsWords()
+    {
+        var rig = new Rig();
+        foreach (var view in new[] { "marco-frontal", "marco-lateral-derecha", "marco-planta" }) rig.Facts[S1].Add(new BrowserRackFact(true, "M-8", "marco", view, "Marco 1", 0));
+        Assert.Equal(new[] { "frontal", "planta", "lateral derecha" }, rig.Summaries.Read(S1, "M-8").Views);
+    }
+
     // ------------------------------------------------------------------ INV-F3T2-05 and 06: memory by (session, rack), no inventory
 
     [Fact]

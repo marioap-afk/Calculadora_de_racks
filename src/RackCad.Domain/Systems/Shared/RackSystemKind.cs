@@ -33,6 +33,23 @@ namespace RackCad.Domain.Systems.Shared
         /// A modular mezzanine: lines of cabeceras and largueros of rack that carry the floors, stored as ONE rack of the drawing (I-78 Lote 5,
         /// ADR-0077). Its number is written out: 7 belongs to the picking tower of I-79, which is not in this branch.
         /// </summary>
-        Mezzanine = 8
+        Mezzanine = 8,
+
+        /// <summary>
+        /// A loose steel beam: a section of the AISC catalog with the plates of its ends, its stiffeners and its gussets, stored as ONE rack of the drawing (I-88,
+        /// ADR-0085). A column has a kind of its own.
+        /// </summary>
+        SteelBeam = 9,
+
+        /// <summary>
+        /// A loose steel column: a section of the AISC catalog with its base plate, its cap and what it has for the beams that arrive, stored as ONE rack of the drawing (I-88,
+        /// ADR-0086).
+        /// </summary>
+        SteelColumn = 10,
+
+        /// <summary>
+        /// A rigid frame: two columns and a beam of the AISC catalog with their joints and their bases, stored as ONE rack of the drawing (I-88, ADR-0087).
+        /// </summary>
+        SteelFrame = 11
     }
 }

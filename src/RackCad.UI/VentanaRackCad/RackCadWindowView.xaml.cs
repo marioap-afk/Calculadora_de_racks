@@ -40,6 +40,9 @@ namespace RackCad.UI.VentanaRackCad
             WarehousePage.Content = new WarehousePageView(viewModel.Warehouse); // T5 al: the page «Almacén»
             StructuralSectionPage.Content = new StructuralSectionPageView(viewModel.StructuralSection); // T7 per: «Nuevo › Perfil estructural»
             MezzaninePage.Content = new MezzaninePageView(viewModel.Mezzanine); // I-78 L05: «Nuevo › Mezzanine»
+            SteelBeamPage.Content = new SteelBeamPageView(viewModel.SteelBeam); // I-88: «Nuevo › Viga»
+            SteelColumnPage.Content = new SteelColumnPageView(viewModel.SteelColumn); // I-88: «Nuevo › Columna»
+            SteelFramePage.Content = new SteelFramePageView(viewModel.SteelFrame); // I-88: «Nuevo › Marco rígido»
 
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             SizeChanged += OnSizeChanged;

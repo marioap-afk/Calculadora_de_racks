@@ -51,6 +51,9 @@ namespace RackCad.UI.VentanaRackCad
             if (card == null) return;
             if (card.Action == RackCadClassicAction.StructuralSection) OpenStructuralSectionPage();
             else if (card.Action == RackCadClassicAction.Mezzanine) OpenMezzaninePage(); // I-78 L05: «Mezzanine» opens its page
+            else if (card.Action == RackCadClassicAction.SteelBeam) OpenSteelBeamPage(); // I-88: «Viga» opens its page
+            else if (card.Action == RackCadClassicAction.SteelColumn) OpenSteelColumnPage(); // I-88: «Columna» opens its page
+            else if (card.Action == RackCadClassicAction.SteelFrame) OpenSteelFramePage(); // I-88: «Marco rígido» opens its page
             else Run(card.Action);
         }
 

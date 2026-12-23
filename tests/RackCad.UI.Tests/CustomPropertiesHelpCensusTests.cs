@@ -48,6 +48,15 @@ namespace RackCad.UI.Tests
         /// <summary>I-78 (Lote 5): RACKMEZZANINE abre «Nuevo» › «Mezzanine»; sin atajo (alias vacio), como RACKSECCION.</summary>
         private static readonly (string Command, string Alias) I78Help = ("RACKMEZZANINE", "");
 
+        /// <summary>I-88: RACKVIGA abre «Nuevo» › «Viga»; sin atajo, como RACKMEZZANINE.</summary>
+        private static readonly (string Command, string Alias) I88Help = ("RACKVIGA", "");
+
+        /// <summary>I-88: y RACKCOLUMNA abre «Nuevo» › «Columna».</summary>
+        private static readonly (string Command, string Alias) I88ColumnHelp = ("RACKCOLUMNA", "");
+
+        /// <summary>I-88: y RACKMARCO abre «Nuevo» › «Marco rígido».</summary>
+        private static readonly (string Command, string Alias) I88FrameHelp = ("RACKMARCO", "");
+
         [Fact]
         public void TGrd08_ElCensoDeLaAyudaEsElDeAperturaMasRackPropiedadesYRackProyectar()
         {
@@ -149,7 +158,7 @@ namespace RackCad.UI.Tests
         private static string Pair((string Command, string Alias) entry) => entry.Command + "/" + entry.Alias;
 
         // Cuarta tanda: RACKVARIABLES/RVA lo añadieron ut (T4UtHelp) y va (VA-10); al integrar queda una sola vez, en T4UtHelp.
-        private static IEnumerable<string> Baseline() => OpeningHelp.Append(G7Help).Append(G15Help).Concat(T4UtHelp).Append(I81Help).Append(I78Help).Select(Pair);
+        private static IEnumerable<string> Baseline() => OpeningHelp.Append(G7Help).Append(G15Help).Concat(T4UtHelp).Append(I81Help).Append(I78Help).Append(I88Help).Append(I88ColumnHelp).Append(I88FrameHelp).Select(Pair);
 
         /// <summary>Vacia si la ayuda tiene exactamente los pares de apertura mas `RACKPROPIEDADES/RPR`, cada uno una vez.</summary>
         private static IReadOnlyList<string> HelpViolations(IEnumerable<(string Command, string Alias)> entries)

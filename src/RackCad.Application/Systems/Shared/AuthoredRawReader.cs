@@ -116,7 +116,7 @@ namespace RackCad.Application.Systems.Shared
                     items = v.Clone();
                     continue;
                 }
-                if (key is "HEADER" or "DYNAMICSYSTEM" or "SELECTIVERACK" or "FLOWBED" or "LARGUERO" or "PUSHBACK" or "CANTILEVER" or "MEZZANINE")
+                if (key is "HEADER" or "DYNAMICSYSTEM" or "SELECTIVERACK" or "FLOWBED" or "LARGUERO" or "PUSHBACK" or "CANTILEVER" or "MEZZANINE" or "STEELBEAM" or "STEELCOLUMN" or "STEELFRAME")
                 {
                     if (v.ValueKind != JsonValueKind.Null) throw Invalid(path, "ambiguous inactive payload");
                     continue;

@@ -8,5 +8,6 @@ CAM|Cama de rodamiento|main aa6b06bf0
 CAB|Cabecera|main aa6b06bf0
 MEZ|Mezzanine modulado|main aa6b06bf0
 PIC|Torre de picking|I-79 L15 a3ef02fbe, sin integrar
-COL|Columna|I-88 da6f3ca6a, alcance futuro sin editor
-VIG|Viga|I-88 da6f3ca6a, sin integrar
+COL|Columna|I-88 e4e74e134
+VIG|Viga|I-88 e4e74e134
+MAR|Marco rígido|I-88 e4e74e134

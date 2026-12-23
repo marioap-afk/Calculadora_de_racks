@@ -669,6 +669,36 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void LlevarAlAlmacenSaysThatABeamIsCopied()
+        {
+            var rig = new Rig(extra: new BrowserRackListEntry("VIG-1", "Viga 1", RackEmbedDocument.KindSteelBeam, new[] { "viga-planta" })); // I-88
+            rig.Window.OpenRack("VIG-1");
+            Assert.True(rig.Window.ShowTakeToWarehouse);
+            Assert.False(rig.Window.CanTakeToWarehouse);
+            Assert.Equal("Una viga no se acomoda en el almacén (RACKLAYOUT): cópiala con COPIA o con RACKDUPLICAR.", rig.Window.TakeToWarehouseReason);
+        }
+
+        [Fact]
+        public void LlevarAlAlmacenSaysThatAFrameIsCopied()
+        {
+            var rig = new Rig(extra: new BrowserRackListEntry("MAR-1", "Marco 1", RackEmbedDocument.KindSteelFrame, new[] { "marco-planta" })); // I-88
+            rig.Window.OpenRack("MAR-1");
+            Assert.True(rig.Window.ShowTakeToWarehouse);
+            Assert.False(rig.Window.CanTakeToWarehouse);
+            Assert.Equal("Un marco no se acomoda en el almacén (RACKLAYOUT): cópialo con COPIA o con RACKDUPLICAR.", rig.Window.TakeToWarehouseReason);
+        }
+
+        [Fact]
+        public void LlevarAlAlmacenSaysThatAColumnIsCopied()
+        {
+            var rig = new Rig(extra: new BrowserRackListEntry("COL-1", "Columna 1", RackEmbedDocument.KindSteelColumn, new[] { "columna-planta" })); // I-88
+            rig.Window.OpenRack("COL-1");
+            Assert.True(rig.Window.ShowTakeToWarehouse);
+            Assert.False(rig.Window.CanTakeToWarehouse);
+            Assert.Equal("Una columna no se acomoda en el almacén (RACKLAYOUT): cópiala con COPIA o con RACKDUPLICAR.", rig.Window.TakeToWarehouseReason);
+        }
+
+        [Fact]
         public void LlevarAlAlmacenOpensTheSectionWithTheRackAsTheSeedAndReadsIt()
         {
             var rig = new Rig();

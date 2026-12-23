@@ -2665,6 +2665,19 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
   distintos adelante y atrás, la derecha usa el troquel (estructural) o el perfil (formado) general.
 - **La matriz no se separa por lado:** el Owner lo decidió («Con las frontales basta»). No volver a proponerlo.
 
+## I-88 — después del cierre (2026-12-23)
+
+«Viga», «Columna» y «Marco rígido» están en `main`. Nada de esto está ordenado:
+
+- **La torre y el mezzanine toman las piezas.** Qué necesitará la torre está en la [evidencia de la viga](automation/evidence/I-88-evidence.md) §7. Falta que el Owner diga si la torre se redibuja al cambiar la plantilla o al abrirla.
+- **Marcos más complejos,** de varios claros o niveles. El Owner los dejó para después (2026-12-21).
+- **Tres pruebas miden el reloj** (`ManyStiffenersAreLookedAtOnce`, `ManyHolesAreLookedAtOnce` y `ThePicturesAreReadyAtOnce`) y fallan con la computadora saturada aunque nada esté mal. Conviene que cuenten el trabajo hecho y no los segundos.
+- **El orden de los grupos de una viga cambia su partida:** dos vigas iguales con los grupos en otro orden salen como dos partidas del BOM. La columna ya no lo hace.
+- **Lo que la página «Viga» recuerda de un extremo** puede volver después de «Deshacer», aunque sea de otra viga.
+- **Código repetido entre las tres páginas** (puerta, plantillas y página). Se dejó así mientras se validaban; ya se puede unir en un solo lugar.
+- **Lo que las tres no tienen y otros sistemas sí** ([matriz](FEATURE-PARITY.md)): variables en sus campos (P02 y P04), «Actualizar todo» (U08), `RACKRENOMBRAR` (T04), el resumen del proyecto (T06), partidas propias en el BOM (M05), cotas en
+  el dibujo (C01 a C08 y C10) y decir qué vistas ya están (V10).
+
 ## I-91 — después del cierre (2026-12-22)
 
 Las cotas configurables del mezzanine están en `main`. Quedan para que el Owner decida si se acotan, y en qué nivel ([contrato](initiatives/I-91-cotas-mezzanine.md) §4.4):
