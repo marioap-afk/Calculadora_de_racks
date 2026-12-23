@@ -267,7 +267,7 @@ namespace RackCad.Tests
             var many = Beam.With(content => content with { Stiffeners = Enumerable.Range(0, 50).Select(at => SteelBeamEditing.NewStiffener with { From = SteelBeamFrom.LeftEnd, At = 10 + at * 0.4, Count = 50, Spacing = 45, Thickness = 0.25 }).ToArray() }) with { Length = 2400 };
             var watch = System.Diagnostics.Stopwatch.StartNew();
             Assert.Empty(Enumerable.Range(0, 50).SelectMany(at => SteelBeamRules.StiffenerNoticesOf(many.Parts(), at)));
-            Assert.True(watch.Elapsed.TotalSeconds < 10, watch.Elapsed.ToString()); // it was 36 s, for one time
+            Assert.True(watch.Elapsed.TotalSeconds < 30, watch.Elapsed.ToString()); // it was 36 s, for one time; it takes 1 s, and 12 s with the computer at its limit
         }
 
         [Fact]
