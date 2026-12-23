@@ -16,9 +16,24 @@ using Xunit;
 namespace RackCad.UI.Tests
 {
     /// <summary>
+    /// Serializes <see cref="H200RenameWindowTests"/>. Its tests listen to the binding errors of the WHOLE process and push nested frames
+    /// of the dispatcher (<c>Settle</c>) on the one STA thread of the suite (<see cref="StaTestRunner"/>): such a frame runs inside itself
+    /// the bodies of OTHER test classes of the parallel collections, with their own windows, and their binding errors landed in this
+    /// listener (the CI of the joint candidate OV23, «Cannot find source for binding with reference 'ElementName…'», while the local
+    /// suite passed on the same SHA). Alone, the frame and the listener only see this window, so the assertion of no binding error keeps
+    /// all its strength. Same remedy and idiom as <see cref="RealFocusWindowCollection"/>; the rest of the suite keeps its parallelism.
+    /// </summary>
+    [CollectionDefinition(Name, DisableParallelization = true)]
+    public sealed class RenameWindowNestedFrameCollection
+    {
+        public const string Name = "rackcad-rename-window-nested-frame";
+    }
+
+    /// <summary>
     /// H200: the real window of RACKRENOMBRAR with «Buscar», «Solo con errores», the counters, «Siguiente error» and «Localizar en el dibujo». The
     /// filters only hide lines; locating closes the window as picking does, and it opens again on the same batch with that line.
     /// </summary>
+    [Collection(RenameWindowNestedFrameCollection.Name)]
     public sealed class H200RenameWindowTests
     {
         private sealed class BindingErrors : TraceListener
