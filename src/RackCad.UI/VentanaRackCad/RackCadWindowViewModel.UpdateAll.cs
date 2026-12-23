@@ -636,9 +636,9 @@ namespace RackCad.UI.VentanaRackCad
                 var rack = PickTower.OpenedRackId;
                 var name = TowerName;
                 yield return new UpdateAllEntry(
-                    new UpdateAllCandidate(UpdateAllSystem.PickTower, rack, name, PickTower.IsDirty, PickTower.IsWriting, false,
-                        BlockedOf(session, rack, PickTower, PickTower.IsDirty, PickTower.CanUpdate, PickTower.UpdateReason), IsStale(session, rack)),
-                    id => PickTower.Rack is not { } tower ? null : new UpdateAllSent(
+                    new UpdateAllCandidate(UpdateAllSystem.PickTower, rack, name, PickTower.IsDirty || PickTower.HasSteelChanged, PickTower.IsWriting, false,
+                        BlockedOf(session, rack, PickTower, PickTower.IsDirty || PickTower.HasSteelChanged, PickTower.CanUpdate, PickTower.UpdateReason), IsStale(session, rack)),
+                    id => PickTower.TakeNewestSteelForUpdateAll() != null || PickTower.Rack is not { } tower ? null : new UpdateAllSent( // Lote 16: with the templates of now
                         new DoorRequest(id, true, session, rack, null, tower.Name, IsPickTower: true),
                         new UpdateAllItem(UpdateAllSystem.PickTower, rack, name, PickTower: new PickTowerUpdateRequest(id, session, rack, tower)
                         {

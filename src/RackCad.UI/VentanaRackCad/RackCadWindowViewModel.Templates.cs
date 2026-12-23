@@ -379,6 +379,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             foreach (var session in _templatesOfDrawing.Keys.Where(s => !IsAlive(port, s)).ToList()) _templatesOfDrawing.Remove(session);
             foreach (var session in _systemsOfDrawing.Keys.Where(s => !IsAlive(port, s)).ToList()) _systemsOfDrawing.Remove(session);
+            foreach (var session in _steelOfDrawing.Keys.Where(s => !IsAlive(port, s)).ToList()) _steelOfDrawing.Remove(session); // I-79 Lote 16
             var dead = _templatesPages.Where(p => !IsAlive(port, p.Key)).ToList();
             if (dead.Count == 0) return;
             if (dead.Any(p => p.Value.IsDirty || p.Value.IsWriting)) LostOnPrune("«" + TemplatesName + "»");

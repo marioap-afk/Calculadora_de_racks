@@ -80,6 +80,7 @@ namespace RackCad.UI.VentanaRackCad
         private void OnPickTowerChanged(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(PickTowerPageViewModel.IsEditingTower)) OnPropertyChanged(nameof(ShowBomOfTower));
+            if (e.PropertyName == nameof(PickTowerPageViewModel.HasSteelChanged)) Contained(RaiseUpdateAll); // Lote 16: a changed template is something to write
             if (e.PropertyName != nameof(PickTowerPageViewModel.IsDirty) && e.PropertyName != nameof(PickTowerPageViewModel.IsWaiting)) return;
             var state = (PickTower.OpenedRackId, PickTower.IsDirty, PickTower.IsWriting);
             if (state == _towerState) return;
@@ -198,6 +199,15 @@ namespace RackCad.UI.VentanaRackCad
             var session = PickTower.OpenedSession ?? Panel.PresentedSession;
             PickTower.SetDrawingTemplates(session.HasValue && _templatesOfDrawing.TryGetValue(session.Value, out var templates) ? templates : Array.Empty<DrawingCabeceraTemplate>());
             if (session.HasValue && _steelOfDrawing.TryGetValue(session.Value, out var steel)) PickTower.SetSteelTemplates(steel.Frames, steel.Beams); // Lote 16
+            else PickTower.ForgetSteelTemplates(); // never the ones of another drawing
+        }
+
+        // Lote 16: a tower with steel, opened from a drawing whose templates of frames and beams were not read: they are read, without a word, to write it with them.
+        private void NeedSteelTemplates(SessionId session)
+        {
+            GiveTowerTemplates();
+            if (PickTower.WantsSteelTemplates && _templatesDoor != null && _inFlight == null && !_shortcutAsking && Panel.PresentedSession == session)
+                ReadTemplates(TemplatesPageFor(session), quiet: true);
         }
 
         // Lote 16: the templates of frames and beams of each drawing, as its last read of «Plantillas» brought them; the tower offers them in «Túneles».
@@ -206,7 +216,7 @@ namespace RackCad.UI.VentanaRackCad
         private void RememberSteelTemplates(SessionId session, DrawingTemplatesSnapshot snapshot)
         {
             _steelOfDrawing[session] = (snapshot.Frames.Select(entry => entry.Template).ToArray(), snapshot.Beams.Select(entry => entry.Template).ToArray());
-            if (PickTower != null && TowerIsOf(session)) GiveTowerTemplates();
+            if (PickTower != null && TowerIsOf(session)) GiveTowerTemplates(); // RememberTemplates, before it, gave the tower a drawing without them
         }
 
         string IPickTowerPageHost.RequestSteelTemplates(bool quiet)
@@ -387,6 +397,7 @@ namespace RackCad.UI.VentanaRackCad
                 var answered = PickTower.LastRead ?? read; // the page may refuse what the read opened: a variable that gives nothing (Lote 8)
                 if (answered.Opens) ShowPage(RackCadWindowPage.TorrePicking);
                 else if (!IsPickTowerPage) Say(answered.Reason ?? string.Empty, failed: true);
+                if (answered.Opens && PickTower.IsEditingTower) NeedSteelTemplates(request.Session); // Lote 16
             });
         }
 

@@ -93,6 +93,12 @@ namespace RackCad.Application.Systems.PickTower
             }
         }
 
+        /// <summary>Lote 16: the free width between the columns of the frames of the central tunnel; null without them, or while the steel has errors.</summary>
+        public double? SteelCentralFree => Steel.Issues.Any(issue => issue.IsError) ? null : Steel.CentralFree;
+
+        /// <summary>The same along the tower, for each tunnel across with frames (by its index).</summary>
+        public IReadOnlyDictionary<int, double> SteelCrossFree => Steel.Issues.Any(issue => issue.IsError) ? new Dictionary<int, double>() : Steel.CrossFree;
+
         private PickTowerSteelPlan SteelPlan()
         {
             if (!PickTowerSteelPlan.IsOn(Rack) || _sections != null) return new PickTowerSteelPlan(this, _sections, null);

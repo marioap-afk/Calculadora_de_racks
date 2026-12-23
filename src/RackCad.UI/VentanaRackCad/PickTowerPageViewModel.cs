@@ -385,7 +385,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private string UpdateRefusal => TowerRefusal is { } refusal && (IsEditingTower || _request.HasValue) ? refusal
             : !IsEditingTower ? NotInsertedText
-            : !IsDirty ? NothingToUpdateText : PropertiesRefusal;
+            : !IsDirty && !HasSteelChanged ? NothingToUpdateText : PropertiesRefusal; // Lote 16: a template the tower carries changed in the drawing
 
         public string UpdateToolTip => CanUpdate ? "Vuelve a dibujar en su lugar cada vista que la torre tiene en el dibujo; un «U» lo deshace." : UpdateReason;
 

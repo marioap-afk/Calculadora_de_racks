@@ -24,6 +24,10 @@ namespace RackCad.UI.VentanaRackCad
 
         internal const string NoSteelTemplatesText = "Todavía no se leen las plantillas de marcos y vigas del dibujo.";
 
+        internal const string SteelReadingText = "Primero se leen las plantillas de marcos y vigas del dibujo, para escribir la torre con ellas: cuando terminen, vuelve a pulsar.";
+
+        internal const string SteelUnreadText = "La torre se escribe con las plantillas de marcos y vigas del dibujo: léelas en «Túneles», con «Leer plantillas del dibujo».";
+
         private IReadOnlyList<SteelFrameTemplate> _steelFrames = Array.Empty<SteelFrameTemplate>();
         private IReadOnlyList<SteelBeamTemplate> _steelBeams = Array.Empty<SteelBeamTemplate>();
         private bool _steelRead;
@@ -90,19 +94,52 @@ namespace RackCad.UI.VentanaRackCad
             RaiseSteel();
         }
 
+        /// <summary>
+        /// The drawing of the tower has no read of its templates (another drawing, or none yet): the ones of another drawing are not offered, and the tab, «Actualizar» and
+        /// «Insertar» read them again.
+        /// </summary>
+        internal void ForgetSteelTemplates()
+        {
+            if (!_steelRead && _steelFrames.Count == 0 && _steelBeams.Count == 0) return;
+            _steelFrames = Array.Empty<SteelFrameTemplate>();
+            _steelBeams = Array.Empty<SteelBeamTemplate>();
+            _steelRead = false;
+            ShowSteel();
+            RaiseSteel();
+        }
+
+        /// <summary>The tower carries steel and the page has not read the templates of its drawing: the window reads them when it opens it.</summary>
+        internal bool WantsSteelTemplates => !_steelRead && Steel.IsOn && HasAnyTunnel;
+
         /// <summary>«Leer plantillas del dibujo».</summary>
         public void ReadSteelTemplates()
         {
             if (_host.RequestSteelTemplates(quiet: false) is { } refusal) SetStatus(refusal, failed: true);
         }
 
-        // «Actualizar» and «Insertar» write the tower with the templates as the drawing has them now.
-        private string TakeNewestSteel()
+        // «Actualizar», «Insertar» and «Actualizar todo» write the tower with the templates as the drawing has them now: unread, they are read first (not by «Actualizar
+        // todo», which waits for AutoCAD with its own request).
+        internal string TakeNewestSteel(bool mayRead = true)
         {
-            if (!_steelRead || ReferenceEquals(PickTowerSteelTemplates.Refreshed(Draft, _steelFrames, _steelBeams), Draft)) return null;
+            if (!_steelRead)
+            {
+                if (!Steel.IsOn || !HasAnyTunnel) return null;
+                if (!mayRead) return SteelUnreadText;
+                return _host.RequestSteelTemplates(quiet: false) ?? SteelReadingText;
+            }
+
+            if (ReferenceEquals(PickTowerSteelTemplates.Refreshed(Draft, _steelFrames, _steelBeams), Draft)) return null;
             if (Edit(rack => PickTowerSteelTemplates.Refreshed(rack, _steelFrames, _steelBeams)) is { } refusal) return refusal;
             Changed();
             return IsValid ? null : "Con las plantillas de ahora la torre tiene errores: corrígelos y vuelve a intentarlo.";
+        }
+
+        /// <summary>«Actualizar todo» over this tower: what stops it, said in the page too.</summary>
+        internal string TakeNewestSteelForUpdateAll()
+        {
+            var refusal = TakeNewestSteel(mayRead: false);
+            if (refusal != null) SetStatus(refusal, failed: true);
+            return refusal;
         }
 
         // ------------------------------------------------------------------ what is shown
@@ -132,7 +169,8 @@ namespace RackCad.UI.VentanaRackCad
                             new SelectiveChoiceOption(nameof(PickTowerTunnelMeasure.Posts), "El de «Rack», entre postes"),
                             new SelectiveChoiceOption(nameof(PickTowerTunnelMeasure.InsideFrames), "Libre entre las columnas"),
                         }, steel.Measure.ToString(), "Los marcos van dentro del túnel: su claro sale del ancho.",
-                        value => Choose(() => Edit(rack => PickTowerEditing.WithSteel(rack, s => s with { Measure = Enum.Parse<PickTowerTunnelMeasure>(value) }))), isOff));
+                        value => Choose(() => Edit(rack => PickTowerEditing.WithSteel(rack, s => Enum.Parse<PickTowerTunnelMeasure>(value) is var measure && measure == s.Measure ? s
+                            : s with { Measure = measure, InsideWidth = measure == PickTowerTunnelMeasure.InsideFrames ? PickTowerSteelSizes.InsideWidthOf(rack) : s.InsideWidth }))), isOff));
                 }
                 else
                 {
@@ -250,8 +288,12 @@ namespace RackCad.UI.VentanaRackCad
             if (Draft.CrossTunnels.Count > 0) lines.Add("Los postes de arriba de los túneles transversales, a " + PickTowerNumbers.Inches(Draft.CrossTunnelTop) + ".");
             if (Draft.HasTunnel && Steel.Support == PickTowerTunnelSupport.Frames && Steel.Measure == PickTowerTunnelMeasure.InsideFrames)
                 lines.Add("Ancho del túnel entre postes: " + PickTowerNumbers.Inches(Draft.TunnelWidth) + ".");
+            if (_plans?.SteelCentralFree is double free) lines.Add("Paso libre entre las columnas de los marcos del túnel central: " + PickTowerNumbers.Inches(free) + ".");
+            for (var i = 0; i < Draft.CrossTunnels.Count; i++)
+                if (_plans?.SteelCrossFree is { } across && across.TryGetValue(i, out var along))
+                    lines.Add("Túnel transversal " + (i + 1) + ": paso libre entre las columnas de sus marcos, " + PickTowerNumbers.Inches(along) + ".");
             for (var i = 0; i < Draft.CrossTunnels.Count && Draft.HasTunnel; i++)
-                if (Steel.CrossAt(i) is { Joint: PickTowerTransferJoint.Web, Drop: > 0 } cross)
+                if (Steel.CrossAt(i) is { Joint: PickTowerTransferJoint.Web, Drop: > 0 } cross && PickTowerSteelSizes.HasFrames(Draft, i))
                     lines.Add("Túnel transversal " + (i + 1) + ": las vigas del túnel central y sus postes bajan " + PickTowerNumbers.Inches(cross.Drop) + " en su marco de transferencia.");
             if (_plans?.SteelCounts is { } counts && counts.Frames + counts.Beams + counts.Ties > 0)
                 lines.Add("Se dibujan y se cuentan " + Count(counts.Frames, "marco rígido", "marcos rígidos") + ", " + Count(counts.Beams, "viga", "vigas") + " y " + Count(counts.Ties, "separador", "separadores") + ".");
@@ -263,7 +305,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void RaiseSteel()
         {
-            foreach (var name in new[] { nameof(HasSteel), nameof(HasAnyTunnel), nameof(HasNoTunnel), nameof(ShowsSteel), nameof(SteelLines), nameof(HasSteelLines), nameof(SteelTemplatesText), nameof(SteelChangedText), nameof(HasSteelChanged) })
+            foreach (var name in new[] { nameof(HasSteel), nameof(HasAnyTunnel), nameof(HasNoTunnel), nameof(ShowsSteel), nameof(SteelLines), nameof(HasSteelLines), nameof(SteelTemplatesText), nameof(SteelChangedText), nameof(HasSteelChanged),
+                         nameof(CanUpdate), nameof(UpdateReason), nameof(UpdateToolTip), nameof(HeadReason) })
                 OnPropertyChanged(name);
         }
     }

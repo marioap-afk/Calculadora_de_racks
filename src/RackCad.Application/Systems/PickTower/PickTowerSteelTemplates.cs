@@ -22,13 +22,13 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The tower with each template as the drawing has it now; the same one when none changed or the drawing does not have them.</summary>
         public static PickTowerRack Refreshed(PickTowerRack rack, IReadOnlyList<SteelFrameTemplate> frames, IReadOnlyList<SteelBeamTemplate> beams)
         {
-            if (rack?.Steel is not { } steel || steel.Equals(PickTowerSteel.Off)) return rack;
+            if (rack?.Steel is not { IsOn: true } steel) return rack; // turned off, it keeps what it had: nothing to write
             var now = steel with
             {
                 Frame = Newest(steel.Frame, frames),
                 Beam = Newest(steel.Beam, beams),
                 Tie = Newest(steel.Tie, beams),
-                Cross = steel.Cross.Select(cross => cross == null ? null : cross with
+                Cross = (steel.Cross ?? Array.Empty<PickTowerCrossSteel>()).Select(cross => cross == null ? null : cross with
                 {
                     Frame = Newest(cross.Frame, frames),
                     Transfer = Newest(cross.Transfer, frames),
@@ -52,7 +52,7 @@ namespace RackCad.Application.Systems.PickTower
             See(steel.Frame, Newest(steel.Frame, frames));
             See(steel.Beam, Newest(steel.Beam, beams));
             See(steel.Tie, Newest(steel.Tie, beams));
-            foreach (var cross in steel.Cross.Where(one => one != null))
+            foreach (var cross in (steel.Cross ?? Array.Empty<PickTowerCrossSteel>()).Where(one => one != null))
             {
                 See(cross.Frame, Newest(cross.Frame, frames));
                 See(cross.Transfer, Newest(cross.Transfer, frames));

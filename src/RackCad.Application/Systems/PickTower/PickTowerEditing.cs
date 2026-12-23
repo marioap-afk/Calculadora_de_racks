@@ -407,13 +407,22 @@ namespace RackCad.Application.Systems.PickTower
         public static PickTowerRack WithTunnelAcross(PickTowerRack rack, int index, PickTowerCrossTunnel tunnel) =>
             rack with { CrossTunnels = rack.CrossTunnels.Select((old, i) => i == index ? tunnel : old).ToList() };
 
-        // Lote 16: the steel of that tunnel goes with it, so each of the others keeps its own; the last one stays, for a tunnel added later.
+        // Lote 16: the steel of that tunnel goes with it, so each of the others keeps the one it had, its own or the one it took from the last; the last one stays, for a
+        // tunnel added later.
         public static PickTowerRack WithTunnelAcrossRemoved(PickTowerRack rack, int index) =>
             rack with
             {
                 CrossTunnels = rack.CrossTunnels.Where((_, i) => i != index).ToList(),
-                Steel = rack.Steel is { } steel && steel.Cross.Count > Math.Max(1, index) ? steel with { Cross = steel.Cross.Where((_, i) => i != index).ToArray() } : rack.Steel,
+                Steel = WithoutCross(rack.Steel, rack.CrossTunnels.Count, index),
             };
+
+        private static PickTowerSteel WithoutCross(PickTowerSteel steel, int tunnels, int index)
+        {
+            if (steel?.Cross == null || steel.Cross.Count == 0) return steel;
+            var all = Enumerable.Range(0, Math.Max(tunnels, steel.Cross.Count)).Select(steel.CrossAt).ToList();
+            if (all.Count > 1 && index >= 0 && index < all.Count) all.RemoveAt(index);
+            return steel with { Cross = all.ToArray() };
+        }
 
         /// <summary>Lote 16 (ADR-0088): the steel of the tunnels changed.</summary>
         public static PickTowerRack WithSteel(PickTowerRack rack, Func<PickTowerSteel, PickTowerSteel> change) => rack with { Steel = change(rack.Steel ?? PickTowerSteel.Off) ?? PickTowerSteel.Off };
@@ -421,7 +430,7 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The steel of the tunnel across <paramref name="index"/> changed; the ones before it that had none take the one they showed.</summary>
         public static PickTowerRack WithCrossSteel(PickTowerRack rack, int index, Func<PickTowerCrossSteel, PickTowerCrossSteel> change) => WithSteel(rack, steel =>
         {
-            var cross = Enumerable.Range(0, Math.Max(index + 1, steel.Cross.Count)).Select(steel.CrossAt).ToArray();
+            var cross = Enumerable.Range(0, Math.Max(index + 1, steel.Cross?.Count ?? 0)).Select(steel.CrossAt).ToArray();
             cross[index] = change(cross[index]) ?? new PickTowerCrossSteel();
             return steel with { Cross = cross };
         });

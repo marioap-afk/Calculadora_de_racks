@@ -47,8 +47,15 @@ namespace RackCad.Tests
             Right = new SteelBeamEnd(SteelBeamEndKind.EndPlate, SteelBeamTestKit.EndPlate()),
         });
 
-        /// <summary>«PUNTA-21»: the end the beams of the central tunnel have at the web of a transfer frame, an end plate of 18 in that fits between its flanges.</summary>
-        internal static PickTowerBeamChoice Tip { get; } = EdgeBeam with { TemplateId = "PUNTA-21-id", TemplateName = "PUNTA-21" };
+        /// <summary>
+        /// «PUNTA-21»: the end the beams of the central tunnel have at the web of a transfer frame, an end plate of 12 in, as the prototype: it fits between the flanges of the
+        /// transfer frame and in what the copes leave of the web of a W21X44, which one of 18 does not.
+        /// </summary>
+        internal static PickTowerBeamChoice Tip { get; } = new PickTowerBeamChoice("PUNTA-21-id", "PUNTA-21", EdgeBeam.Content with
+        {
+            Left = new SteelBeamEnd(SteelBeamEndKind.EndPlate, SteelBeamTestKit.EndPlate(12)),
+            Right = new SteelBeamEnd(SteelBeamEndKind.EndPlate, SteelBeamTestKit.EndPlate(12)),
+        });
 
         private static PickTowerFrameChoice Choice(string name, SteelFrame frame) => new PickTowerFrameChoice(name + "-id", name, frame.Content);
 
@@ -243,6 +250,46 @@ namespace RackCad.Tests
             var rack = PickTowerSteelKit.Tower(new PickTowerSteel { IsOn = true });
             var issues = PickTowerSteelKit.Plans(rack).Issues.Where(issue => issue.IsError).Select(issue => issue.Text).ToList();
             Assert.Contains(issues, text => text.Contains("marco rígido del túnel central"));
+        }
+
+        // The frames as the page «Marco rígido» makes them, with each joint it offers: the tower is drawn, or says why in its own words.
+        [Fact]
+        public void EveryJointOfTheFramePageGivesATowerOrSaysWhy()
+        {
+            foreach (var kind in Enum.GetValues<SteelFrameJointKind>())
+            {
+                PickTowerFrameChoice Choice(string name, string beam)
+                {
+                    var frame = SteelFrameEditing.Start(PickTowerSteelKit.Sections);
+                    frame = frame with { Content = frame.Content with { Beam = SteelFrameEditing.BeamOf(beam) } };
+                    var fix = SteelFrameFixes.With(new SteelFrameCheck(SteelFrameParts.Of(frame, PickTowerSteelKit.Sections)), false, kind, PickTowerSteelKit.Sections);
+                    return new PickTowerFrameChoice(name + "-id", name, Assert.IsType<SteelFrameFix>(fix).Frame.Content);
+                }
+
+                var central = Choice("MR-21", SteelBeamTestKit.W21);
+                var cross = PickTowerSteelKit.Steel().Cross[0] with { Frame = Choice("MR-18", PickTowerSteelKit.W18), Transfer = Choice("MT-24", PickTowerSteelKit.W24) };
+                foreach (var tip in new[] { PickTowerSteelKit.Tip, null })
+                    foreach (var joint in Enum.GetValues<PickTowerTransferJoint>())
+                    {
+                        var rack = PickTowerSteelKit.Tower(PickTowerSteelKit.Steel() with { Frame = central, Cross = new[] { cross with { Tip = tip, Joint = joint } } });
+                        var plans = PickTowerSteelKit.Plans(rack);
+                        var errors = plans.Issues.Where(issue => issue.IsError).Select(issue => issue.Text).ToList();
+                        var what = kind + ", " + joint + (tip == null ? ", sin punta" : ", con punta") + ": " + string.Join(" | ", errors);
+                        if (tip != null || errors.Count == 0)
+                        {
+                            // With the tip of 12 in every joint fits; without it, the ones whose beam has no plate are drawn too, with a warning.
+                            Assert.True(errors.Count == 0, what);
+                            Assert.Equal((47, 0, 132), plans.SteelCounts);
+                            Assert.All(PickTowerViews.KeysOf(rack), key => PickTowerViews.Build(plans, key));
+                            continue;
+                        }
+
+                        // A plate of a joint with a column that does not fit at the web: that, once for each tunnel across, and nothing else.
+                        Assert.True(errors.All(text => text.Contains("no cabe entre los patines del marco de transferencia") && text.Contains("«Punta que llega»")), what);
+                        Assert.Equal(2, errors.Count);
+                        Assert.Equal((0, 0, 0), plans.SteelCounts);
+                    }
+            }
         }
 
         // «Sí se cambia la plantilla, al actualizar.»

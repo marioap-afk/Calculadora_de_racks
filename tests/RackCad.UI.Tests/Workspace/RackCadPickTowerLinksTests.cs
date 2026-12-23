@@ -130,6 +130,14 @@ namespace RackCad.UI.Tests
                 TemplatesRead?.Invoke(new TemplatesDoorRead(TemplatesReads.Last().RequestId,
                     new DrawingTemplatesSnapshot(null, templates.Select(t => new DrawingTemplateEntry(t, Array.Empty<TemplateRackUse>())).ToList(), null, "f")));
 
+            /// <summary>I-79 Lote 16: the templates of frames and beams of the drawing, with no cabecera template.</summary>
+            public void AnswerSteelTemplates(IEnumerable<RackCad.Domain.Systems.SteelFrames.SteelFrameTemplate> frames, IEnumerable<RackCad.Domain.Systems.SteelBeams.SteelBeamTemplate> beams) =>
+                TemplatesRead?.Invoke(new TemplatesDoorRead(TemplatesReads.Last().RequestId, new DrawingTemplatesSnapshot(null, Array.Empty<DrawingTemplateEntry>(), null, "f")
+                {
+                    Frames = frames.Select(t => new RackCad.Application.Systems.SteelFrames.SteelFrameTemplateEntry(t, Array.Empty<RackCad.Application.Systems.SteelFrames.SteelFrameOfDrawing>())).ToList(),
+                    Beams = beams.Select(t => new RackCad.Application.Systems.SteelBeams.SteelBeamTemplateEntry(t, Array.Empty<RackCad.Application.Systems.SteelBeams.SteelBeamOfDrawing>())).ToList(),
+                }));
+
             public void RefuseTemplates() =>
                 TemplatesRead?.Invoke(new TemplatesDoorRead(TemplatesReads.Last().RequestId,
                     new DrawingTemplatesSnapshot("no se leen.", Array.Empty<DrawingTemplateEntry>(), null, null)));

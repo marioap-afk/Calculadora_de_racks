@@ -19,13 +19,13 @@ namespace RackCad.UI.Tests
     {
         private static readonly StructuralSectionCatalog Sections = StructuralSectionCatalogSource.Load();
 
-        private static SteelFrameTemplate FrameTemplate(string name, string beam)
+        internal static SteelFrameTemplate FrameTemplate(string name, string beam)
         {
             var side = new SteelFrameSide { Column = SteelFrameEditing.ColumnOf("AISC-W-W12X65", Sections), Above = SteelFrameEditing.StartAbove };
             return new SteelFrameTemplate(name + "-id", name, new SteelFrameContent { Left = side, Right = side, Beam = SteelFrameEditing.BeamOf(beam) });
         }
 
-        private static SteelBeamTemplate BeamTemplate(string name, string section, double plateHeight)
+        internal static SteelBeamTemplate BeamTemplate(string name, string section, double plateHeight)
         {
             var plate = new SteelBeamPlate { Width = 6, Height = plateHeight, Thickness = 0.375, Holes = new SteelBeamHoles(0.8125, 2, 2, 3, 3.5) };
             return new SteelBeamTemplate(name + "-id", name, new SteelBeamContent
@@ -36,19 +36,24 @@ namespace RackCad.UI.Tests
             });
         }
 
-        private static readonly SteelFrameTemplate[] SteelFrames =
+        internal static readonly SteelFrameTemplate[] SteelFrames =
         {
             FrameTemplate("MR-21", "AISC-W-W21X44"), FrameTemplate("MT-24", "AISC-W-W24X55"), FrameTemplate("MR-18", "AISC-W-W18X35"),
         };
 
-        private static readonly SteelBeamTemplate[] SteelBeams = { BeamTemplate("SEP-8", "AISC-W-W8X18", 7), BeamTemplate("PUNTA-21", "AISC-W-W21X44", 14) };
+        internal static readonly SteelBeamTemplate[] SteelBeams = { BeamTemplate("SEP-8", "AISC-W-W8X18", 7), BeamTemplate("PUNTA-21", "AISC-W-W21X44", 14) };
 
         // The example with its first level at 124 in: at 109 its Push Back would bring the tunnels across down, under the transfer frames.
         private static PickTowerPageViewModel WithSteel(Rig rig)
         {
-            var page = rig.Page;
+            rig.Page.SetSteelTemplates(SteelFrames, SteelBeams);
+            return ChooseSteel(rig.Page);
+        }
+
+        // The templates of the steel chosen in «Túneles», from the ones the page has.
+        internal static PickTowerPageViewModel ChooseSteel(PickTowerPageViewModel page)
+        {
             page.Levels[0].Elevation.Text = "124";
-            page.SetSteelTemplates(SteelFrames, SteelBeams);
             page.HasSteel = true;
             page.SteelChoices.Single(choice => choice.Key == "steelFrame").SelectedValue = "MR-21-id";
             page.SteelChoices.Single(choice => choice.Key == "steelTie").SelectedValue = "SEP-8-id";
@@ -91,8 +96,11 @@ namespace RackCad.UI.Tests
             Assert.Contains(page.SteelLines, line => line.StartsWith("Se dibujan y se cuentan ", System.StringComparison.Ordinal));
             Assert.Contains(page.SteelLines, line => line == "Túnel transversal 1: las vigas del túnel central y sus postes bajan 1.25\" en su marco de transferencia.");
 
-            // Measured inside the frames, the width of the tunnel is computed and its box of «Rack» says so.
+            // Measured inside the frames, the width of the tunnel is computed and its box of «Rack» says so. Changing how it is measured does not move the tower: the width
+            // between the columns starts as the one it has.
             page.SteelChoices.Single(choice => choice.Key == "steelMeasure").SelectedValue = nameof(PickTowerTunnelMeasure.InsideFrames);
+            Assert.Equal((292 - 2 * 12.1, 292.0), (page.Rack!.Steel.InsideWidth, page.Rack.TunnelWidth));
+            Assert.Equal("267.8", page.SteelInsideWidth.Text);
             page.SteelInsideWidth.Text = "280";
             Assert.Equal((280 + 2 * 12.1, false), (page.Rack!.TunnelWidth, page.TunnelWidth.IsEnabled)); // and a W12X65 at each side
             Assert.Equal("Lo da el ancho libre entre columnas, en «Túneles».", page.TunnelWidth.Note);
@@ -120,6 +128,23 @@ namespace RackCad.UI.Tests
             var sent = Assert.Single(rig.Door.Inserts).Rack;
             Assert.Equal("AISC-W-W18X35", sent.Steel.Frame.Content.Beam.SectionId);
             Assert.Empty(page.SteelChangedText);
+        }
+
+        // The review of the lot: the templates of another drawing are not offered, nor taken by «Insertar».
+        [Fact]
+        public void TheTemplatesOfOneDrawingAreNotThoseOfAnother()
+        {
+            var rig = new Rig();
+            var page = WithSteel(rig);
+            Assert.True(page.IsValid, string.Join(" | ", page.Errors));
+            rig.Present(8);
+            Assert.StartsWith(PickTowerPageViewModel.NoSteelTemplatesText, page.SteelTemplatesText);
+            Assert.Equal(new[] { "none", "MR-21-id" }, page.SteelChoices.Single(choice => choice.Key == "steelFrame").Options.Select(option => option.Value).ToArray());
+            Assert.Equal("MR-21 (la que lleva la torre)", page.SteelChoices.Single(choice => choice.Key == "steelFrame").Options[1].Label);
+
+            // Unread, «Insertar» does not write it with the copies it carries: it asks for them first (this window cannot read them).
+            page.Insert();
+            Assert.Empty(rig.Door.Inserts);
         }
 
         [Fact]

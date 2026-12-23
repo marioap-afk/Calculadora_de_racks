@@ -87,6 +87,9 @@ namespace RackCad.Application.Systems.PickTower
 
         /// <summary>What decides that two of them are the same piece.</summary>
         public string Key { get; init; }
+
+        /// <summary>The beam of its template, before the tower put on it its stiffeners, its holes and its tips: what its engine says of that one is not said again.</summary>
+        public SteelBeamContent Own { get; init; }
     }
 
     /// <summary>
@@ -145,6 +148,11 @@ namespace RackCad.Application.Systems.PickTower
             {
                 Error("Túneles: " + ex.Message);
             }
+            catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or NullReferenceException or KeyNotFoundException)
+            {
+                // Never a tower that the page shows valid and AutoCAD cannot draw.
+                Error("Túneles: no se pudo hacer el acero (" + ex.Message.Trim() + ").");
+            }
         }
 
         /// <summary>Whether the tower has steel to draw: it is on, and there is some tunnel.</summary>
@@ -164,6 +172,7 @@ namespace RackCad.Application.Systems.PickTower
 
             for (var i = 0; i < (rack.CrossTunnels?.Count ?? 0); i++)
             {
+                if (!HasFrames(rack, i)) continue;
                 var cross = steel.CrossAt(i);
                 var name = "Túneles, " + TunnelText(rack, i) + ": ";
                 if (cross.Frame?.Content == null) yield return name + "elige la plantilla de sus marcos rígidos.";
@@ -171,6 +180,16 @@ namespace RackCad.Application.Systems.PickTower
                 if (cross.Ties > 0 && cross.Tie?.Content == null) yield return name + "elige la plantilla de sus separadores de marco.";
             }
         }
+
+        /// <summary>
+        /// A tunnel across with some line of posts over it. One of one front has none: the lines at its two ends carry what is over it, so it needs no frame, and its templates are
+        /// neither asked nor counted.
+        /// </summary>
+        internal static bool HasFrames(PickTowerRack rack, int index) => rack?.CrossTunnels?[index] is { } tunnel
+            && Enumerable.Range(tunnel.From, Math.Max(0, tunnel.To - tunnel.From)).Any(line => PickTowerLayout.IsLineRaised(rack, line, tunnel.Side));
+
+        // «del túnel transversal…»: «de» and «el» go together.
+        private static string Of(string text) => text.StartsWith("el ", StringComparison.Ordinal) ? "del " + text.Substring(3) : "de " + text;
 
         /// <summary>«el túnel transversal del lado A, frentes 9 a 13».</summary>
         internal static string TunnelText(PickTowerRack rack, int index) => rack.CrossTunnels[index] is { } tunnel
@@ -214,7 +233,63 @@ namespace RackCad.Application.Systems.PickTower
             if (central != null)
                 foreach (var cross in crosses) cross.CheckJoints(central);
             CheckHeights(central, crosses);
+            CentralFree = central?.IsFrame == true ? central.Free : null;
+            foreach (var cross in crosses.Where(one => one.Frames.Count > 0)) _crossFree[cross.Index] = cross.Free;
+            SayNotices(crosses);
         }
+
+        /// <summary>The free width between the columns of the frames of the central tunnel; null without them.</summary>
+        public double? CentralFree { get; private set; }
+
+        private readonly Dictionary<int, double> _crossFree = new Dictionary<int, double>();
+
+        /// <summary>The same along the tower in each tunnel across that has frames.</summary>
+        public IReadOnlyDictionary<int, double> CrossFree => _crossFree;
+
+        /// <summary>Under this much the prototype warns of the free width inside the frames of the central tunnel (inches).</summary>
+        internal const double LeastFree = 200;
+
+        // What the engine of the beams says of the work the tower adds to them (its stiffeners, its holes, the tips that arrive at a transfer frame), once for each kind of piece; not
+        // what it says of the template itself, which its page says. The receiving flange a beam that goes down to the web does not meet, and a plate the plan already refused, are not said.
+        private void SayNotices(IReadOnlyList<CrossTunnel> crosses)
+        {
+            var seen = new HashSet<SteelBeam>();
+            foreach (var element in _elements.Select(Now).Distinct().Where(one => one.Beam != null && one.Own != null))
+            {
+                if (!seen.Add(element.Beam.Beam)) continue;
+                var own = SteelBeamRules.NoticesOf(new SteelBeam { Length = element.Beam.Beam.Length, Content = element.Own }, _sections);
+                var web = element.Kind == PickTowerSteelKind.Junction || element.Kind == PickTowerSteelKind.EdgeBeam && element.Cross >= 0
+                    ? crosses.FirstOrDefault(cross => cross.Index == element.Cross)?.Steel.Joint == PickTowerTransferJoint.Web : false;
+                foreach (var notice in SteelBeamRules.NoticesOf(element.Beam).Except(own))
+                {
+                    if (notice.Contains("más que el recorte", StringComparison.Ordinal) || (web && notice.Contains("de la viga que la recibe", StringComparison.Ordinal))) continue;
+                    // Holes over holes say which groups: the page of the tower has no such numbers.
+                    var said = notice.Contains("se enciman", StringComparison.Ordinal)
+                        ? "hay barrenos que se enciman: los de los separadores caen sobre otros. Cambia cuántos separadores lleva, o la placa de su plantilla."
+                        : Lower(Unnumbered(notice));
+                    WarningOnce("Túneles, " + WhatOf(element) + ": " + said);
+                }
+            }
+        }
+
+        // «Atiesadores 4: …» numbers a group the tower added: the page of the tower has no such number.
+        private static string Unnumbered(string notice)
+        {
+            foreach (var (prefix, said) in new[] { ("Atiesadores ", "los atiesadores: "), ("Troqueles ", "los troqueles: "), ("Cartabones ", "los cartabones: ") })
+                if (notice.StartsWith(prefix, StringComparison.Ordinal) && notice.IndexOf(": ", StringComparison.Ordinal) is var colon and > 0) return said + notice.Substring(colon + 2);
+            return notice;
+        }
+
+        private string WhatOf(PickTowerSteelElement element) => element.Kind switch
+        {
+            PickTowerSteelKind.Central => "los marcos del túnel central",
+            PickTowerSteelKind.Junction => "las vigas del túnel central que llegan al marco de transferencia",
+            PickTowerSteelKind.EdgeBeam => "las vigas del túnel central",
+            PickTowerSteelKind.Transfer => "el marco de transferencia " + Of(TunnelText(Rack, element.Cross)),
+            PickTowerSteelKind.Cross => "los marcos rígidos " + Of(TunnelText(Rack, element.Cross)),
+            PickTowerSteelKind.CentralTie => "los separadores de marco del túnel central",
+            _ => "los separadores de marco " + Of(TunnelText(Rack, element.Cross)),
+        };
 
         // The steel keeps the free height, or says what it leaves.
         private void CheckHeights(CentralTunnel central, IReadOnlyList<CrossTunnel> crosses)
@@ -222,6 +297,7 @@ namespace RackCad.Application.Systems.PickTower
             var clear = Rack.TunnelClear;
             if (central != null)
             {
+                if (central.IsFrame && central.Free < LeastFree - 1e-6) Warning("Túneles: el paso libre entre las columnas de los marcos del túnel central es de solo " + Inches(central.Free) + ".");
                 var under = central.LeastClear;
                 if (under < clear - 1e-6) Warning("Túneles: bajo las vigas del túnel central quedan " + Inches(under) + ", " + Inches(clear - under) + " menos que su alto libre.");
             }
@@ -310,6 +386,9 @@ namespace RackCad.Application.Systems.PickTower
                 {
                     var lostA = crosses.FirstOrDefault(cross => cross.Side == PickTowerSide.A && cross.Raises(line));
                     var lostB = crosses.FirstOrDefault(cross => cross.Side == PickTowerSide.B && cross.Raises(line));
+                    if (lostA != null && lostB != null && lostA.Steel.Joint != lostB.Steel.Joint)
+                        _plan.ErrorOnce("Túneles: la viga del túnel central de la línea " + line + " llega a dos marcos de transferencia, uno al alma y otro recortada: elige en «Cómo llegan las vigas» la misma forma para "
+                            + TunnelText(_plan.Rack, lostA.Index) + " y " + TunnelText(_plan.Rack, lostB.Index) + ".");
                     _atLine[line] = lostA == null && lostB == null ? Whole(line, top) : Junction(line, top - _plan.Layout.DropAt(line), lostA, lostB);
                 }
             }
@@ -323,7 +402,7 @@ namespace RackCad.Application.Systems.PickTower
                     return _plan.Add(new PickTowerSteelElement
                     {
                         Kind = PickTowerSteelKind.EdgeBeam, Line = line, OriginX = Start, OriginY = _plan.Lines[line], Beam = beam, BeamStart = 0, BeamTop = top,
-                        Pieces = BeamPieces(beam, 0, top), TemplateName = Template, Key = "V|" + KeyOf(beam.Beam),
+                        Pieces = BeamPieces(beam, 0, top), TemplateName = Template, Key = "V|" + KeyOf(beam.Beam), Own = BeamContent,
                     });
                 }
 
@@ -336,7 +415,7 @@ namespace RackCad.Application.Systems.PickTower
                 return _plan.Add(new PickTowerSteelElement
                 {
                     Kind = PickTowerSteelKind.Central, Line = line, OriginX = origin, OriginY = _plan.Lines[line], Frame = frame, Beam = frame.Beam, BeamStart = frame.Left.Tip, BeamTop = frame.Top,
-                    Pieces = frame.Pieces.ToArray(), TemplateName = steel.TemplateName, Key = "M|" + KeyOf(frame.Frame),
+                    Pieces = frame.Pieces.ToArray(), TemplateName = steel.TemplateName, Key = "M|" + KeyOf(frame.Frame), Own = BeamContent,
                 });
             }
 
@@ -381,7 +460,7 @@ namespace RackCad.Application.Systems.PickTower
                 {
                     Kind = whole != null || IsFrame ? PickTowerSteelKind.Junction : PickTowerSteelKind.EdgeBeam, Line = line, OriginX = origin, OriginY = _plan.Lines[line],
                     Frame = whole, Beam = beam, BeamStart = start, BeamTop = top, Kept = kept, Pieces = pieces, TemplateName = IsFrame ? steel.TemplateName : Template, Key = key,
-                    Cross = (lostA ?? lostB).Index,
+                    Cross = (lostA ?? lostB).Index, Own = BeamContent,
                 });
             }
 
@@ -405,6 +484,13 @@ namespace RackCad.Application.Systems.PickTower
                     }
 
                     content = isRight ? content with { Right = end } : content with { Left = end };
+                    // The gussets of the joint with the column that is not there go with it.
+                    var lostEnd = isRight ? SteelBeamGussetEnds.Right : SteelBeamGussetEnds.Left;
+                    content = content with
+                    {
+                        Gussets = content.Gussets.Where(gusset => gusset.Ends != lostEnd)
+                            .Select(gusset => gusset.Ends == SteelBeamGussetEnds.Both ? gusset with { Ends = isRight ? SteelBeamGussetEnds.Left : SteelBeamGussetEnds.Right } : gusset).ToArray(),
+                    };
                 }
 
                 return content with { Stiffeners = content.Stiffeners.Concat(_plan.StiffenersAt(content, Posts.Select(x => x - leftTip), SteelBeamStiffenerSides.Both)).ToArray() };
@@ -414,27 +500,33 @@ namespace RackCad.Application.Systems.PickTower
             public void PlaceTies()
             {
                 var steel = _plan.Rack.Steel;
-                foreach (var one in ExistingLines.Select(At).Where(one => one != null))
-                    LeastClear = Math.Min(LeastClear, one.Kind == PickTowerSteelKind.Central ? one.Frame.Clear : one.BeamTop - one.Beam.Section.Height);
+                foreach (var one in ExistingLines.Select(At).Where(one => one != null)) LeastClear = Math.Min(LeastClear, LowestOf(one));
                 if (steel.Ties <= 0) return;
                 var places = TiePlaces;
+                var web = WebOf(ExistingLines.Select(At));
                 for (var front = 1; front <= (_plan.Rack.Fronts?.Count ?? 0); front++)
                 {
                     if (At(front - 1) is not { } a || At(front) is not { } b) continue;
-                    var tie = _plan.TieBetween(steel.Tie, a.Beam.Section, a.BeamTop, b.Beam.Section, b.BeamTop, _plan.Lines[front] - _plan.Lines[front - 1],
-                        "los separadores de marco del túnel central, frente " + front);
+                    var tie = _plan.TieBetween(steel.Tie, a.Beam.Section, b.Beam.Section, _plan.Lines[front] - _plan.Lines[front - 1], web, "los separadores de marco del túnel central");
                     if (tie == null) continue;
                     foreach (var x in places)
                         _plan._elements.Add(new PickTowerSteelElement
                         {
                             Kind = PickTowerSteelKind.CentralTie, Line = front, IsAlong = true, OriginX = x, OriginY = _plan.Lines[front - 1] + a.Beam.Section.WebThickness / 2 + TipGap,
-                            Beam = tie.Parts, BeamStart = 0, BeamTop = tie.Top, Pieces = BeamPieces(tie.Parts, 0, tie.Top), TemplateName = steel.Tie.TemplateName, Key = "S|" + KeyOf(tie.Parts.Beam),
+                            Beam = tie.Parts, BeamStart = 0, BeamTop = tie.Top, Pieces = BeamPieces(tie.Parts, 0, tie.Top), TemplateName = steel.Tie.TemplateName, Key = "S|" + KeyOf(tie.Parts.Beam), Own = steel.Tie.Content,
                         });
                     // The holes go where the plates of the separators are: the same in the beam before and in the one after.
                     _plan.AddHoles(a, tie, places.Select(x => x - a.OriginX - a.BeamStart), 1, isRight: false);
                     _plan.AddHoles(At(front), tie, places.Select(x => x - b.OriginX - b.BeamStart), 1, isRight: true);
                 }
             }
+        }
+
+        // What is lowest under a piece: its beam, the plates under it and, of a frame (also the one of a junction, at its column), its joints.
+        private static double LowestOf(PickTowerSteelElement one)
+        {
+            var lowest = one.BeamTop + Math.Min(-one.Beam.Section.Height, one.Beam.Plates.Select(plate => plate.Box.MinY).DefaultIfEmpty(0).Min());
+            return one.Frame != null ? Math.Min(lowest, one.Frame.Clear) : lowest;
         }
 
         // ------------------------------------------------------------------ a tunnel across
@@ -450,24 +542,30 @@ namespace RackCad.Application.Systems.PickTower
                 Index = index;
                 Tunnel = plan.Rack.CrossTunnels[index];
                 Steel = plan.Rack.Steel.CrossAt(index);
-                var name = "el marco rígido de " + TunnelText(plan.Rack, index);
+                RaisedLines = Enumerable.Range(Tunnel.From, Math.Max(0, Tunnel.To - Tunnel.From)).Where(one => PickTowerLayout.IsLineRaised(plan.Rack, one, Side)).ToList();
+                (Low, High) = (plan.Lines[Tunnel.From - 1] + plan._postAlong / 2, plan.Lines[Tunnel.To] - plan._postAlong / 2);
+                if (RaisedLines.Count == 0)
+                {
+                    Rows = Array.Empty<double>(); // nothing over it: nothing of its steel is made
+                    return;
+                }
+
+                var name = "el marco rígido " + Of(TunnelText(plan.Rack, index));
                 var draft = PickTowerSteelSizes.Draft(Steel.Frame, plan._sections) ?? throw new InvalidOperationException("un perfil de " + name + " no está en el catálogo.");
                 (HalfA, HalfB) = (draft.Left.Half, draft.Right.Half);
                 FrameSection = draft.Beam.Section;
                 if (plan.Rack.HasTunnel)
                 {
-                    var transfer = PickTowerSteelSizes.Draft(Steel.Transfer, plan._sections) ?? throw new InvalidOperationException("un perfil del marco de transferencia de " + TunnelText(plan.Rack, index) + " no está en el catálogo.");
+                    var transfer = PickTowerSteelSizes.Draft(Steel.Transfer, plan._sections) ?? throw new InvalidOperationException("un perfil del marco de transferencia " + Of(TunnelText(plan.Rack, index)) + " no está en el catálogo.");
                     (TransferHalfA, TransferHalfB, TransferSection) = (transfer.Left.Half, transfer.Right.Half, transfer.Beam.Section);
                 }
 
                 // The rows of posts of its side, from the central tunnel out: the middle of each, across the tower.
-                var line = Enumerable.Range(Tunnel.From, Math.Max(0, Tunnel.To - Tunnel.From)).FirstOrDefault(one => PickTowerLayout.IsLineRaised(plan.Rack, one, Side));
+                var line = RaisedLines[0];
                 var zone = Side == PickTowerSide.A ? PickTowerZone.SideA : PickTowerZone.SideB;
                 Rows = plan.Layout.PostsOf(line).Where(post => post.Module.Zone == zone)
                     .Select(post => post.IsLoose ? post.Position : post.IsRight ? post.Position - plan._postAcross / 2 : post.Position + plan._postAcross / 2)
                     .Distinct().OrderBy(x => Side == PickTowerSide.A ? -x : x).ToList();
-                RaisedLines = Enumerable.Range(Tunnel.From, Math.Max(0, Tunnel.To - Tunnel.From)).Where(one => PickTowerLayout.IsLineRaised(plan.Rack, one, Side)).ToList();
-                (Low, High) = (plan.Lines[Tunnel.From - 1] + plan._postAlong / 2, plan.Lines[Tunnel.To] - plan._postAlong / 2);
             }
 
             public int Index { get; }
@@ -505,6 +603,9 @@ namespace RackCad.Application.Systems.PickTower
 
             public double? TransferClear { get; private set; }
 
+            /// <summary>What is left along the tower between the columns of its frames.</summary>
+            public double Free => High - Low - 2 * HalfA - 2 * HalfB;
+
             public bool Raises(int line) => RaisedLines.Contains(line);
 
             /// <summary>Its frames, from the central tunnel out, with where each one is across the tower.</summary>
@@ -525,7 +626,7 @@ namespace RackCad.Application.Systems.PickTower
                     var (halfA, halfB) = isTransfer ? (TransferHalfA, TransferHalfB) : (HalfA, HalfB);
                     var origin = Low + halfA;
                     var span = High - Low - halfA - halfB;
-                    var what = isTransfer ? "el marco de transferencia de " + TunnelText(_plan.Rack, Index) : "los marcos rígidos de " + TunnelText(_plan.Rack, Index);
+                    var what = isTransfer ? "el marco de transferencia " + Of(TunnelText(_plan.Rack, Index)) : "los marcos rígidos " + Of(TunnelText(_plan.Rack, Index));
                     var bare = _plan.FrameOf(choice, span, top, null, what);
                     var leftTip = origin + bare.Left.Tip;
                     // Under each post of the lines over it; in the transfer frame only on the side of the tunnel across, as the beams of the central tunnel arrive at the other one.
@@ -538,7 +639,7 @@ namespace RackCad.Application.Systems.PickTower
                     var element = _plan.Add(new PickTowerSteelElement
                     {
                         Kind = isTransfer ? PickTowerSteelKind.Transfer : PickTowerSteelKind.Cross, Cross = Index, Row = row, IsAlong = true, OriginX = Rows[row], OriginY = origin, Frame = frame,
-                        Beam = frame.Beam, BeamStart = frame.Left.Tip, BeamTop = frame.Top, Pieces = frame.Pieces.ToArray(), TemplateName = choice.TemplateName, Key = "M|" + KeyOf(frame.Frame),
+                        Beam = frame.Beam, BeamStart = frame.Left.Tip, BeamTop = frame.Top, Pieces = frame.Pieces.ToArray(), TemplateName = choice.TemplateName, Key = "M|" + KeyOf(frame.Frame), Own = choice.Content.Beam,
                     });
                     _rows.Add((Rows[row], element));
                     if (isTransfer) TransferClear = frame.Clear;
@@ -550,21 +651,24 @@ namespace RackCad.Application.Systems.PickTower
             public void PlaceTies()
             {
                 if (Steel.Ties <= 0 || _rows.Count < 2) return;
-                var start = Low + 2 * HalfA;
-                var places = Places(Steel.Ties, start, High - 2 * HalfB - start);
+                // The same places between every two rows, so the separators at both sides of a frame share its holes; clear of the columns of its frames and of its transfer
+                // frame, whose columns may be wider (with no central tunnel it has none: 0).
+                var (halfA, halfB) = (Math.Max(HalfA, TransferHalfA), Math.Max(HalfB, TransferHalfB));
+                var start = Low + 2 * halfA;
+                var places = Places(Steel.Ties, start, High - 2 * halfB - start);
+                var web = WebOf(Frames.Select(frame => frame.Element));
                 for (var row = 0; row + 1 < _rows.Count; row++)
                 {
                     var rows = Frames;
                     var (near, far) = (rows[row], rows[row + 1]);
                     var (a, b) = Side == PickTowerSide.A ? (far, near) : (near, far); // a is the one towards side A
-                    var tie = _plan.TieBetween(Steel.Tie, a.Element.Beam.Section, a.Element.BeamTop, b.Element.Beam.Section, b.Element.BeamTop, b.X - a.X,
-                        "los separadores de marco de " + TunnelText(_plan.Rack, Index));
+                    var tie = _plan.TieBetween(Steel.Tie, a.Element.Beam.Section, b.Element.Beam.Section, b.X - a.X, web, "los separadores de marco " + Of(TunnelText(_plan.Rack, Index)));
                     if (tie == null) continue;
                     foreach (var y in places)
                         _plan._elements.Add(new PickTowerSteelElement
                         {
                             Kind = PickTowerSteelKind.CrossTie, Cross = Index, Row = row, IsAlong = false, OriginX = a.X + a.Element.Beam.Section.WebThickness / 2 + TipGap, OriginY = y,
-                            Beam = tie.Parts, BeamStart = 0, BeamTop = tie.Top, Pieces = BeamPieces(tie.Parts, 0, tie.Top), TemplateName = Steel.Tie.TemplateName, Key = "S|" + KeyOf(tie.Parts.Beam),
+                            Beam = tie.Parts, BeamStart = 0, BeamTop = tie.Top, Pieces = BeamPieces(tie.Parts, 0, tie.Top), TemplateName = Steel.Tie.TemplateName, Key = "S|" + KeyOf(tie.Parts.Beam), Own = Steel.Tie.Content,
                         });
                     // A frame along the tower has its front towards side B: the separator towards side A arrives at its back.
                     _plan.AddHoles(a.Element, tie, places.Select(y => y - a.Element.OriginY - a.Element.BeamStart), -1, isRight: false);
@@ -589,6 +693,8 @@ namespace RackCad.Application.Systems.PickTower
                     return;
                 }
 
+                if (TransferSection.Height <= central.Section.Height + 1e-6)
+                    _plan.WarningOnce(name + "el marco de transferencia (" + TransferSection.Designation + ") debería tener más peralte que las vigas del túnel central (" + central.Section.Designation + ").");
                 var bottomFlange = top - TransferSection.Height + TransferSection.FlangeThickness;
                 var topFlange = top - TransferSection.FlangeThickness;
                 foreach (var line in RaisedLines)
@@ -609,8 +715,24 @@ namespace RackCad.Application.Systems.PickTower
                     }
 
                     if (beam.BeamTop + plate.Box.MaxY > topFlange + 1e-6 || beam.BeamTop + plate.Box.MinY < bottomFlange - 1e-6)
+                    {
+                        // Its holes would fall out of the web, and say it again in words of the engine: the reason is this one.
                         _plan.ErrorOnce(name + "la placa de la punta de la viga del túnel central (" + Inches(plate.Box.MaxY - plate.Box.MinY) + " de alto) no cabe entre los patines del marco de transferencia ("
                             + Inches(topFlange - bottomFlange) + ")." + (Steel.Tip == null ? " Elige en «Punta que llega» una plantilla de viga con una placa que sí quepa." : " Usa en su plantilla una placa más chica."));
+                        continue;
+                    }
+
+                    // Nor out of what its patines and its copes leave of its own web, 1/8" from each.
+                    var own = beam.Beam.Section;
+                    var (copeTop, copeBottom) = (beam.Beam.CopeAt(tipIsRight, true), beam.Beam.CopeAt(tipIsRight, false));
+                    var (webTop, webBottom) = (-(copeTop?.Depth ?? own.FlangeThickness), -own.Height + (copeBottom?.Depth ?? own.FlangeThickness));
+                    if (plate.Box.MaxY > webTop - TipGap + 1e-6 || plate.Box.MinY < webBottom + TipGap - 1e-6)
+                    {
+                        _plan.ErrorOnce(name + "la placa de la punta de la viga del túnel central (" + Inches(plate.Box.MaxY - plate.Box.MinY) + " de alto) no cabe en lo que queda de su alma ("
+                            + Inches(webTop - webBottom) + ")." + (Steel.Tip == null ? " Elige en «Punta que llega» una plantilla de viga con una placa más chica." : " Usa en su plantilla una placa más chica."));
+                        continue;
+                    }
+
                     // Its holes, where the plate is: along the transfer frame, the middle of the line.
                     var at = _plan.Lines[line] - transfer.OriginY - transfer.BeamStart;
                     _plan.AddHoleGroups(transfer, plate.Holes.Select(hole => (Along: at - hole.Z, Down: transfer.BeamTop - (beam.BeamTop + hole.Y))), plate.Plate.Holes?.Diameter ?? 0, 1, 0);
@@ -652,13 +774,12 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>A separator and the elevation of its top.</summary>
         private sealed record Tie(SteelBeamParts Parts, double Top);
 
-        // A separator between two webs that far apart: as long as what is left between them, and at the middle of what the two webs have in common.
-        private Tie TieBetween(PickTowerBeamChoice choice, SteelBeamSection a, double topA, SteelBeamSection b, double topB, double apart, string what)
+        // A separator between two webs that far apart: as long as what is left between them, and at the middle of the web every beam its tunnel joins has.
+        private Tie TieBetween(PickTowerBeamChoice choice, SteelBeamSection a, SteelBeamSection b, double apart, (double High, double Low) web, string what)
         {
             var clear = apart - (a.WebThickness + b.WebThickness) / 2;
             var tie = BeamOf(choice.Content, clear - 2 * TipGap, what);
-            var high = Math.Min(topA - a.FlangeThickness, topB - b.FlangeThickness);
-            var low = Math.Max(topA - a.Height + a.FlangeThickness, topB - b.Height + b.FlangeThickness);
+            var (high, low) = web;
             var tall = Math.Max(tie.Section.Height, tie.Plates.Select(plate => plate.Box.MaxY - plate.Box.MinY).DefaultIfEmpty(0).Max());
             if (tall > high - low - 2 * PickTowerSteelSizes.Gap + 1e-6)
                 ErrorOnce("Túneles, " + what + ": la " + tie.Section.Designation + " no cabe entre los patines de las vigas que une (" + Inches(Math.Max(0, high - low)) + " de alma): usa una de menos peralte.");
@@ -666,6 +787,16 @@ namespace RackCad.Application.Systems.PickTower
                 WarningOnce("Túneles, " + what + ": su plantilla no tiene placa de extremo en las dos puntas, y se atornillan al alma con ella: revisa la plantilla.");
             var top = Math.Round((high + low) / 2 + tie.Section.Height / 2, 4);
             return new Tie(tie, top);
+        }
+
+        // What the webs of some beams have in common: under the lowest of their top flanges, over the highest of their bottom ones. Every separator of a tunnel goes at the middle of
+        // it: at one height, the separators at both sides of a beam bolt through the same holes, as two at other heights would put holes over holes (a beam that goes down at a
+        // transfer frame, or one of another section, would move theirs).
+        private static (double High, double Low) WebOf(IEnumerable<PickTowerSteelElement> beams)
+        {
+            var all = beams.Where(one => one?.Beam != null).ToList();
+            return all.Count == 0 ? (0, 0)
+                : (all.Min(one => one.BeamTop - one.Beam.Section.FlangeThickness), all.Max(one => one.BeamTop - one.Beam.Section.Height + one.Beam.Section.FlangeThickness));
         }
 
         /// <summary>The separators of a span, at equal parts of it: the middle of each, from its start.</summary>
@@ -724,7 +855,7 @@ namespace RackCad.Application.Systems.PickTower
                 {
                     Kind = element.Kind, Line = element.Line, Cross = element.Cross, Row = element.Row, IsAlong = element.IsAlong, OriginX = element.OriginX, OriginY = element.OriginY,
                     Frame = element.Frame, Beam = beam, BeamStart = element.BeamStart, BeamTop = element.BeamTop, Kept = element.Kept, Pieces = kept.Concat(pieces).ToArray(),
-                    TemplateName = element.TemplateName,
+                    TemplateName = element.TemplateName, Own = element.Own,
                     Key = (element.Frame == null ? "V|" : "J|" + element.Kept + "|" + KeyOf(element.Frame.SideAt(element.Kept.Value).Own) + "|") + KeyOf(beam.Beam),
                 };
             }
@@ -734,7 +865,7 @@ namespace RackCad.Application.Systems.PickTower
             return new PickTowerSteelElement
             {
                 Kind = element.Kind, Line = element.Line, Cross = element.Cross, Row = element.Row, IsAlong = element.IsAlong, OriginX = element.OriginX, OriginY = element.OriginY,
-                Frame = parts, Beam = parts.Beam, BeamStart = parts.Left.Tip, BeamTop = parts.Top, Pieces = parts.Pieces.ToArray(), TemplateName = element.TemplateName, Key = "M|" + KeyOf(parts.Frame),
+                Frame = parts, Beam = parts.Beam, BeamStart = parts.Left.Tip, BeamTop = parts.Top, Pieces = parts.Pieces.ToArray(), TemplateName = element.TemplateName, Key = "M|" + KeyOf(parts.Frame), Own = element.Own,
             };
         }
 
@@ -845,8 +976,11 @@ namespace RackCad.Application.Systems.PickTower
             var description = (element.Kind == PickTowerSteelKind.Junction
                     ? "Columna " + sides[0].Section.Designation + ", viga " + element.Beam.Section.Designation
                     : SteelFrameBom.DescriptionOf(parts))
+                + SteelBeamBom.WorkOf(element.Beam) // its holes and its copes, as the page of the beam says them
                 + "; claro " + Inches(element.Kind == PickTowerSteelKind.Junction ? element.Beam.Beam.Length : parts.SpanOfFaces) + ", alto " + Inches(element.BeamTop) + what;
-            var mark = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|", pieces.Select(piece => piece.Category + "/" + piece.ProfileId + "/" + piece.Length.ToString(CultureInfo.InvariantCulture) + "x" + piece.Quantity))))).Substring(0, 6);
+            // The marks of its columns and its beam as their pages give them: two frames whose beams have their holes or their copes elsewhere are two pieces.
+            var mark = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|", columns.Append(beam)
+                .Select(component => component.ProfileId + "/" + Math.Round(component.Length, 4).ToString(CultureInfo.InvariantCulture) + "x" + component.Quantity))))).Substring(0, 6);
             return new BomComponent
             {
                 Category = FrameCategory,

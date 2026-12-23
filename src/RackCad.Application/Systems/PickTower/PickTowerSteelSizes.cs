@@ -45,6 +45,7 @@ namespace RackCad.Application.Systems.PickTower
             if (rack.HasTunnel) depths.Add(steel.Support == PickTowerTunnelSupport.Frames ? DepthOf(Draft(steel.Frame, sections)) : DepthOf(steel.Beam, sections));
             for (var i = 0; i < (rack.CrossTunnels?.Count ?? 0); i++)
             {
+                if (!HasFrames(rack, i)) continue; // of one front: no frame, nothing under the free height
                 var cross = steel.CrossAt(i);
                 depths.Add(DepthOf(Draft(cross.Frame, sections)));
                 if (rack.HasTunnel && steel.UnderTransfer == PickTowerTransferClear.Keep) depths.Add(DepthOf(Draft(cross.Transfer, sections)));
@@ -58,13 +59,34 @@ namespace RackCad.Application.Systems.PickTower
             }
 
             // What the beams of the central tunnel go down at the web of each transfer frame.
-            if (rack.HasTunnel && steel.Cross.Count > 0)
+            if (rack.HasTunnel && steel.Cross?.Count > 0)
             {
                 var cross = steel.Cross.Select(one => one ?? new PickTowerCrossSteel()).Select(one => one with { Drop = DropOf(one, sections) }).ToList();
                 if (!cross.SequenceEqual(steel.Cross)) settled = settled with { Steel = steel with { Cross = cross } };
             }
 
             return settled;
+        }
+
+        /// <summary>Whether a tunnel across has frames: one of one front has no line over it (<see cref="PickTowerSteelPlan.HasFrames"/>).</summary>
+        public static bool HasFrames(PickTowerRack rack, int index) => PickTowerSteelPlan.HasFrames(rack, index);
+
+        /// <summary>
+        /// The free width between the columns of the frames of the central tunnel that keeps the tunnel as wide as it is: «Libre entre las columnas» starts with it, so changing how
+        /// the width is measured does not move the tower. The one the steel has when its frame cannot be drafted.
+        /// </summary>
+        public static double InsideWidthOf(PickTowerRack rack)
+        {
+            var load = StructuralSectionCatalogSource.TryLoad();
+            return InsideWidthOf(rack, load.Loaded ? load.Catalog : null);
+        }
+
+        public static double InsideWidthOf(PickTowerRack rack, StructuralSectionCatalog sections)
+        {
+            var steel = rack?.Steel ?? PickTowerSteel.Off;
+            if (sections == null || Draft(steel.Frame, sections) is not { } frame) return steel.InsideWidth;
+            var inside = rack.TunnelWidth - 2 * frame.Left.Half - 2 * frame.Right.Half;
+            return inside > 0 ? Math.Round(inside, 4) : steel.InsideWidth;
         }
 
         /// <summary>How much lower than the others a beam of the central tunnel goes when it arrives at the web of that transfer frame: under its top flange and a little more.</summary>

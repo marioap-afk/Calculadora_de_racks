@@ -41,13 +41,13 @@ namespace RackCad.Application.Systems.PickTower
             foreach (var element in steel.Elements.Where(one => !one.IsAlong && one.Kind is PickTowerSteelKind.Central or PickTowerSteelKind.Junction or PickTowerSteelKind.EdgeBeam && one.Line == line))
                 lines.AddRange(Placed(Seen(seen, element, eye), point => new Point2D(element.OriginX + point.X, point.Y)));
 
-            // The separators of a tunnel across in this front are one behind the other: one of each row is seen.
-            var (from, to) = (plans.Lines[front - 1], plans.Lines[front]);
-            foreach (var element in steel.Elements.Where(one => one.Kind == PickTowerSteelKind.CrossTie && one.OriginY > from && one.OriginY < to).GroupBy(one => (one.Cross, one.Row)).Select(rows => rows.First()))
+            // The separators of a tunnel across that has this front are one behind the other along it: one of each row is seen, the same from any of its fronts, as the fronts
+            // of a tunnel share their cut when nothing else tells them apart (the separators go at equal parts of the whole tunnel, not of each front).
+            var tunnels = Enumerable.Range(0, plans.Rack.CrossTunnels?.Count ?? 0).Where(i => plans.Rack.CrossTunnels[i]?.Covers(front) == true).ToHashSet();
+            foreach (var element in steel.Elements.Where(one => one.Kind == PickTowerSteelKind.CrossTie && tunnels.Contains(one.Cross)).GroupBy(one => (one.Cross, one.Row)).Select(rows => rows.First()))
                 lines.AddRange(Placed(Seen(seen, element, eye), point => new Point2D(element.OriginX + point.X, point.Y)));
 
             // What runs along the tower is cut: the separators of the central tunnel in this front, and the frames of a tunnel across that has it.
-            var tunnels = Enumerable.Range(0, plans.Rack.CrossTunnels?.Count ?? 0).Where(i => plans.Rack.CrossTunnels[i]?.Covers(front) == true).ToHashSet();
             foreach (var element in steel.Elements.Where(one => one.IsAlong && (one.Kind == PickTowerSteelKind.CentralTie ? one.Line == front : tunnels.Contains(one.Cross))))
                 foreach (var contour in element.Beam.Section.Contour())
                     lines.AddRange(Outline(contour.Select(point => new Point2D(element.OriginX + point.X, element.BeamTop + point.Y)).ToList(), true, PickTowerLineKind.Steel));
