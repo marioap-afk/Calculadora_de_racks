@@ -30,6 +30,7 @@ namespace RackCad.UI
                 OnPropertyChanged(nameof(IsIncluded));
                 OnPropertyChanged(nameof(StateText));
                 OnPropertyChanged(nameof(StateKind));
+                OnPropertyChanged(nameof(IsBlocked));
             }
         }
 
@@ -52,6 +53,12 @@ namespace RackCad.UI
                 return state == null ? _row.Message ?? string.Empty : _row.Message == null ? state : state + ". " + _row.Message;
             }
         }
+
+        /// <summary>
+        /// Whether the rack cannot take a name (H200): a line with an error, or one taken out that keeps its reason. «Solo con errores», «Siguiente
+        /// error» and «Localizar en el dibujo» go by this.
+        /// </summary>
+        public bool IsBlocked => _row.State == RackRenameRowState.Error || (_row.State == RackRenameRowState.Excluded && _row.Message != null);
 
         /// <summary>How the line looks: «Error», «Warning», «Excluded» or nothing special.</summary>
         public string StateKind => _row.State switch
@@ -86,6 +93,9 @@ namespace RackCad.UI
         private RackNameOptions _options = new RackNameOptions();
         private RackRenamePlan _plan;
         private EditorStatusMessage _status = EditorStatusMessage.None;
+        private string _located;
+        private bool _onlyBlocked;
+        private string _search = string.Empty;
 
         public static IReadOnlyList<RackRenameChoice<RackRenameOrder>> Orders { get; } = new[]
         {
@@ -174,6 +184,103 @@ namespace RackCad.UI
         public EditorStatusMessage Status { get => _status; private set => SetProperty(ref _status, value); }
 
         public bool HasErrorRows => _plan != null && _plan.RackIdsWithErrors.Count > 0;
+
+        /// <summary>«Incluidos · Excluidos · Bloqueados», and how many lines are seen when a filter hides some. Empty without racks.</summary>
+        public string CountersText
+        {
+            get
+            {
+                if (Items.Count == 0) return string.Empty;
+                var excluded = Items.Count(item => item.Row.State == RackRenameRowState.Excluded);
+                var text = "Incluidos: " + Number(Items.Count - excluded) + " · Excluidos: " + Number(excluded) + " · Bloqueados: " + Number(Items.Count(item => item.IsBlocked));
+                return IsFiltered ? text + " · Se ven " + Number(Items.Count(Shows)) + " de " + Number(Items.Count) : text;
+            }
+        }
+
+        // ---------------------------------------------------------------- what the table lets be seen (H200)
+        // Only the eye: what is applied, its order and the plan are never touched by these. They live here, and not in the window, so that a window
+        // opened again after picking or locating shows the table as it was.
+
+        /// <summary>«Solo con errores»: only the lines of the racks that cannot take a name.</summary>
+        public bool ShowOnlyBlocked
+        {
+            get => _onlyBlocked;
+            set
+            {
+                if (SetProperty(ref _onlyBlocked, value)) Filtered();
+            }
+        }
+
+        /// <summary>«Buscar»: the lines whose current or new name has that text, without looking at case or accents.</summary>
+        public string SearchText
+        {
+            get => _search;
+            set
+            {
+                if (SetProperty(ref _search, value ?? string.Empty)) Filtered();
+            }
+        }
+
+        /// <summary>Whether some line may be hidden: then moving lines is closed, because whoever moves cannot see what they jump over.</summary>
+        public bool IsFiltered => _onlyBlocked || _search.Trim().Length > 0;
+
+        /// <summary>Whether that line is seen with the filters of now.</summary>
+        public bool Shows(RackRenameItem item)
+        {
+            if (item == null) throw new ArgumentNullException(nameof(item));
+            if (_onlyBlocked && !item.IsBlocked) return false;
+            var search = _search.Trim();
+            return search.Length == 0 || Contains(item.Row.CurrentName, search) || Contains(item.Row.NewName, search);
+        }
+
+        /// <summary>
+        /// The next line that is seen and blocked, after that one in the order of the table, or from the start; it comes back to the first one after the
+        /// last. Null when no line that is seen is blocked.
+        /// </summary>
+        public RackRenameItem NextBlocked(RackRenameItem after)
+        {
+            var start = after == null ? -1 : Items.IndexOf(after);
+            for (var step = 1; step <= Items.Count; step++)
+            {
+                var item = Items[(start + step + Items.Count) % Items.Count];
+                if (item.IsBlocked && Shows(item)) return item;
+            }
+
+            return null;
+        }
+
+        /// <summary>Why «Siguiente error» cannot be pressed, or null when it can.</summary>
+        public string NextBlockedReason
+            => !Items.Any(item => item.IsBlocked) ? "Ningún rack de la tabla está bloqueado."
+                : NextBlocked(null) == null ? "Los racks bloqueados no se ven con la búsqueda de ahora." : null;
+
+        /// <summary>Why «Localizar en el dibujo» cannot be pressed for those lines, or null when it can. Whether the view is still there is seen in the drawing.</summary>
+        public string LocateBlockedReason(IReadOnlyCollection<RackRenameItem> selected)
+        {
+            if (selected == null || selected.Count == 0) return "Elige en la tabla la fila bloqueada que quieres ver en el dibujo.";
+            if (selected.Count > 1) return "Elige una sola fila para verla en el dibujo.";
+            var item = selected.First();
+            if (!item.IsBlocked) return "Solo se localizan las filas bloqueadas, las que dicen su motivo en «Estado».";
+            return Selection.IsLost(item.Row.RackId) ? "Ninguna de las vistas que elegiste de este rack sigue en el dibujo: no hay nada que enseñar." : null;
+        }
+
+        /// <summary>The line the window that opens next selects, after «Localizar en el dibujo»; it is given once.</summary>
+        public string TakeLocated()
+        {
+            var rackId = _located;
+            _located = null;
+            return rackId;
+        }
+
+        /// <summary>
+        /// What «Localizar en el dibujo» did: the drawing showed that rack, or it says why not. It writes nothing and the table stays as it is: the same
+        /// plan, the same options, the same filters.
+        /// </summary>
+        public void Located(string rackId, string failure)
+        {
+            _located = rackId ?? throw new ArgumentNullException(nameof(rackId));
+            Status = failure == null ? EditorStatusMessage.None : EditorStatusMessage.Warning(failure);
+        }
 
         // ---------------------------------------------------------------- gestures
 
@@ -295,7 +402,8 @@ namespace RackCad.UI
             _plan = RackRenamePlan.Of(_reading, new RackRenameRequest(Selection, _order, _rackIds.Select(rackId => new RackRenameEntry(rackId, !_excluded.Contains(rackId))).ToList(), _options, _drafts));
             ShowRows(_plan.Rows);
             Status = EditorStatusMessage.None;
-            foreach (var property in new[] { nameof(Plan), nameof(ApplyBlockedReason), nameof(SummaryText), nameof(ErrorsText), nameof(NoticesText), nameof(HasErrorRows) }) OnPropertyChanged(property);
+            foreach (var property in new[] { nameof(Plan), nameof(ApplyBlockedReason), nameof(SummaryText), nameof(ErrorsText), nameof(NoticesText), nameof(HasErrorRows), nameof(CountersText), nameof(NextBlockedReason) })
+                OnPropertyChanged(property);
         }
 
         // Each rack keeps its object, and only those that changed of place move: the table keeps its selection and its scroll.
@@ -320,6 +428,18 @@ namespace RackCad.UI
                 item.Row = rows[i];
             }
         }
+
+        private void Filtered()
+        {
+            OnPropertyChanged(nameof(IsFiltered));
+            OnPropertyChanged(nameof(CountersText));
+            OnPropertyChanged(nameof(NextBlockedReason));
+        }
+
+        private static bool Contains(string text, string search)
+            => text != null && CultureInfo.CurrentCulture.CompareInfo.IndexOf(text, search, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+
+        private static string Number(int count) => count.ToString(CultureInfo.CurrentCulture);
 
         private static string Counted(long count, string one, string several) => count.ToString(CultureInfo.CurrentCulture) + " " + (count == 1 ? one : several);
     }

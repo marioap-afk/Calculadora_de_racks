@@ -15,6 +15,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -87,8 +88,23 @@
 
         <WrapPanel Grid.Row="2" x:Name="TableActionsPanel" Margin="0,12,0,0" />
 
-        <DataGrid Grid.Row="3" x:Name="RacksGrid" ItemsSource="{Binding Items}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                  CanUserSortColumns="False" CanUserReorderColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Extended"
+        <!-- H200: lo que se ve de la tabla. Solo la vista: no cambia que se aplica ni su orden. -->
+        <DockPanel Grid.Row="3" x:Name="FilterPanel" Margin="0,0,0,8" LastChildFill="True">
+            <Label DockPanel.Dock="Left" Content="_Buscar" Target="{Binding ElementName=SearchBox}" Padding="0,0,6,0" VerticalAlignment="Center" />
+            <TextBox DockPanel.Dock="Left" x:Name="SearchBox" Width="220" Padding="6,4" VerticalAlignment="Center"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="Busca en el nombre actual y en el nuevo, sin mirar mayúsculas ni acentos (Ctrl+F). Solo cambia lo que se ve."
+                     AutomationProperties.HelpText="Busca en el nombre actual y en el nuevo. Solo cambia lo que se ve: se aplica toda la tabla." />
+            <CheckBox DockPanel.Dock="Left" x:Name="OnlyBlockedCheck" Content="Solo con e_rrores" IsChecked="{Binding ShowOnlyBlocked, Mode=TwoWay}"
+                      Margin="12,0,0,0" VerticalAlignment="Center"
+                      ToolTip="Enseña solo los racks bloqueados. Solo cambia lo que se ve: se aplica toda la tabla." />
+            <TextBlock x:Name="CountersTextBlock" Text="{Binding CountersText}" Margin="12,0,0,0" VerticalAlignment="Center" TextAlignment="Right"
+                       TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                       AutomationProperties.Name="Contadores de la tabla" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+
+        <DataGrid Grid.Row="4" x:Name="RacksGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  CanUserSortColumns="False" CanUserReorderColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Extended" IsSynchronizedWithCurrentItem="False"
                   Background="{DynamicResource ShellSurfaceBrush}" RowBackground="{DynamicResource ShellSurfaceBrush}" BorderThickness="1"
                   BorderBrush="{DynamicResource ShellBorderBrush}" HorizontalGridLinesBrush="{DynamicResource ShellBorderBrush}"
                   EnableRowVirtualization="True" SelectionChanged="RacksGrid_SelectionChanged" AutomationProperties.Name="Racks que se renombran">
@@ -140,7 +156,7 @@
             </DataGrid.Columns>
         </DataGrid>
 
-        <StackPanel Grid.Row="4" Margin="0,8,0,0">
+        <StackPanel Grid.Row="5" Margin="0,8,0,0">
             <TextBlock x:Name="SummaryTextBlock" Text="{Binding SummaryText}" FontSize="12" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
             <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
                 <StackPanel>
@@ -150,7 +166,7 @@
             </ScrollViewer>
         </StackPanel>
 
-        <DockPanel Grid.Row="5" Margin="0,12,0,0">
+        <DockPanel Grid.Row="6" Margin="0,12,0,0">
             <StackPanel x:Name="CloseActionsPanel" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" />
             <shell:EditorStatusPresenter x:Name="StatusPresenter" VerticalAlignment="Center" Margin="0,0,12,0" />
         </DockPanel>
