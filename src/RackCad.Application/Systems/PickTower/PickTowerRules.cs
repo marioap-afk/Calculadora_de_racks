@@ -87,6 +87,7 @@ namespace RackCad.Application.Systems.PickTower
             CheckTunnels(rack, layout, issues);
             CheckOwnHeights(rack, layout, issues);
             CheckFloors(rack, issues);
+            CheckSteel(rack, issues);
             if (!issues.Any(i => i.IsError)) CheckCells(rack, layout, issues, refused);
             return issues;
         }
@@ -188,6 +189,32 @@ namespace RackCad.Application.Systems.PickTower
                         if (tunnels[j] != null && tunnels[j].Side == tunnel.Side && tunnels[j].From <= tunnel.To && tunnel.From <= tunnels[j].To)
                             issues.Add(Error(name + ": se encima con el túnel transversal " + (j + 1) + ", del mismo lado."));
             }
+        }
+
+        /// <summary>Lote 16: the most separators between two frames.</summary>
+        public const int MaxTies = 20;
+
+        // The steel of the tunnels (Lote 16, ADR-0088): what is written of it. Whether its templates fit and where each piece goes, only the catalog of sections tells
+        // (PickTowerSteelPlan).
+        private static void CheckSteel(PickTowerRack rack, List<PickTowerIssue> issues)
+        {
+            if (rack.Steel is not { IsOn: true } steel) return;
+            if (!Enum.IsDefined(typeof(PickTowerTunnelSupport), steel.Support)) issues.Add(Error("Túneles: elige cómo se carga el túnel central."));
+            if (!Enum.IsDefined(typeof(PickTowerTunnelMeasure), steel.Measure)) issues.Add(Error("Túneles: elige de dónde sale el ancho del túnel central."));
+            if (!Enum.IsDefined(typeof(PickTowerTransferClear), steel.UnderTransfer)) issues.Add(Error("Túneles: elige el alto libre bajo los marcos de transferencia."));
+            if (rack.HasTunnel && steel.Support == PickTowerTunnelSupport.Frames && steel.Measure == PickTowerTunnelMeasure.InsideFrames && (!(steel.InsideWidth > 0) || steel.InsideWidth > MaxLength))
+                issues.Add(Error("Túneles: el ancho libre entre las columnas de los marcos debe ser mayor que 0."));
+            if (steel.Ties < 0 || steel.Ties > MaxTies) issues.Add(Error("Túneles: los separadores entre dos marcos del túnel central van de 0 a " + MaxTies + "."));
+            var tunnels = rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>();
+            for (var i = 0; i < tunnels.Count; i++)
+            {
+                var cross = steel.CrossAt(i);
+                var name = "Túneles, túnel transversal " + (i + 1);
+                if (cross.Ties < 0 || cross.Ties > MaxTies) issues.Add(Error(name + ": los separadores entre dos marcos van de 0 a " + MaxTies + "."));
+                if (!Enum.IsDefined(typeof(PickTowerTransferJoint), cross.Joint)) issues.Add(Error(name + ": elige cómo llegan las vigas al marco de transferencia."));
+            }
+
+            if (!rack.HasTunnel && tunnels.Count == 0) issues.Add(Warning("Túneles: el acero está encendido, pero la torre no tiene túneles: no se dibuja nada de él."));
         }
 
         /// <summary>The most joists and the most rails a floor of an aisle takes.</summary>

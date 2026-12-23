@@ -435,7 +435,7 @@ namespace RackCad.Tests
             // «Mínimo», the whole measures; «Ninguna», none; «Detallado», also each front, each module of the plan and the elevation of each level.
             var minimal = rack with { Dimensions = DimensionDetail.Minimal };
             Assert.Equal((2, 2, 2), (Count(minimal, cut), Count(minimal, face), Count(minimal, plan)));
-            var tall = PickTowerTestKit.Everything() with { Dimensions = DimensionDetail.Standard, DimensionViews = null }; // headers of more than one height
+            var tall = PickTowerTestKit.Everything(withSteel: false) with { Dimensions = DimensionDetail.Standard, DimensionViews = null }; // headers of more than one height
             bool IsHeight(HeaderBlockInstance piece) => piece.Insertion.X == 0 && piece.ConnectionAnchor.X == 0 && piece.DimensionOffset <= -120;
             var cutsOfTall = PickTowerViews.KeysOf(tall).Where(key => key.Kind == PickTowerViewKind.Section).ToList();
             Assert.Contains(cutsOfTall, key => Dimensions(tall, key).Count(IsHeight) > 1);
@@ -482,7 +482,7 @@ namespace RackCad.Tests
         [Fact]
         public void TheDimensionsOfStandardAreInThePlaceTheyHadBeforeTheDimensionsCouldBeChosen()
         {
-            var everything = PickTowerTestKit.Everything() with { Dimensions = DimensionDetail.Standard, DimensionViews = null };
+            var everything = PickTowerTestKit.Everything(withSteel: false) with { Dimensions = DimensionDetail.Standard, DimensionViews = null };
             Assert.Equal(new[] { "318089A1BEFDC2EE 2153", "4305F4BAA90ACE0E 2153", "7174EC7F8100206F 1031" },
                 new[] { Example(), PickTowerEditing.WithConstruction(Example(), FrameConstruction.Formed), everything }.Select(rack => Fingerprint(Plans(rack))));
         }
@@ -523,7 +523,7 @@ namespace RackCad.Tests
                 "one header a side" => PickTowerEditing.WithStructure(example, old => old with { HeadersA = 1, HeadersB = 1 }),
                 "a header over the tunnel of its own height" => PickTowerEditing.WithHeaderHeight(example, new[] { key }, 300),
                 "blank fronts" => PickTowerEditing.WithUse(example, new[] { 2, 3, 4 }, PickTowerFrontUse.Blank),
-                _ => PickTowerTestKit.Everything(),
+                _ => PickTowerTestKit.Everything(withSteel: false),
             };
             return PickTowerRules.Check(rack).Any(issue => issue.IsError) ? PickTowerRules.WithoutWhatDoesNotFit(rack) : rack;
         }

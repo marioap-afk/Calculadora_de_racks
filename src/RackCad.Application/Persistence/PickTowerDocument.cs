@@ -121,6 +121,10 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public PickTowerFloorsDocument Floors { get; set; }
 
+        /// <summary>Lote 16 (ADR-0088): the steel of the tunnels; written only when it was on, or said something. A tower saved before has none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PickTowerSteelDocument Steel { get; set; }
+
         public bool? DrawPallets { get; set; }
 
         /// <summary>Lote 8 (I-76): the cabecera template of the drawing its headers take; written only when there is one.</summary>
@@ -188,6 +192,7 @@ namespace RackCad.Application.Persistence
                 CrossTunnels = (rack.CrossTunnels ?? Array.Empty<PickTowerCrossTunnel>())
                     .Select(tunnel => new PickTowerCrossTunnelDocument { Side = tunnel.Side, From = tunnel.From, To = tunnel.To }).ToList(),
                 Floors = PickTowerFloorsDocument.FromDomain(rack.Floors),
+                Steel = PickTowerSteelDocument.FromDomain(rack.Steel),
                 DrawPallets = rack.DrawPallets,
                 CabeceraTemplate = DrawingCabeceraTemplateDocument.From(rack.CabeceraTemplate),
                 PropertyValues = ValueLinksJson.ToDocument(rack.ValueLinks),
@@ -238,6 +243,7 @@ namespace RackCad.Application.Persistence
                     Known(tunnel.Side, where + nameof(tunnel.Side)), tunnel.From ?? throw Missing(where + nameof(tunnel.From)),
                     tunnel.To ?? throw Missing(where + nameof(tunnel.To)))),
                 Floors = Floors?.ToDomain() ?? PickTowerFloors.Off,
+                Steel = Steel?.ToDomain() ?? PickTowerSteel.Off,
                 DrawPallets = DrawPallets ?? true,
                 CabeceraTemplate = CabeceraTemplate?.ToDomain(admitsStructural: true),
                 ValueLinks = LinksOf(PropertyValues),

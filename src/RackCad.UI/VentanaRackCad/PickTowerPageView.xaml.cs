@@ -419,6 +419,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnAddTunnelClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.AddTunnel);
 
+        private void OnReadSteelTemplatesClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.ReadSteelTemplates); // Lote 16
+
         private void OnRemoveTunnelClick(object sender, RoutedEventArgs e) =>
             _viewModel.Contained(() => _viewModel.RemoveTunnel((sender as FrameworkElement)?.DataContext as PickTowerTunnelRow));
 

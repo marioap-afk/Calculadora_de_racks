@@ -119,6 +119,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0085](0085-la-viga-suelta-es-un-rack-del-dibujo.md) | Una viga suelta es un rack del dibujo, y su plantilla vive en el registro de plantillas | propuesto |
 | [0086](0086-la-columna-suelta-es-un-rack-del-dibujo.md) | Una columna suelta es un rack del dibujo, y guarda la viga que recibe | propuesto |
 | [0087](0087-un-marco-rigido-es-un-rack-del-dibujo.md) | Un marco rígido es un rack del dibujo que une una columna y una viga hechas por sus motores | propuesto |
+| [0088](0088-el-acero-de-los-tuneles-de-la-torre.md) | El acero de los túneles de la torre son marcos rígidos y vigas de I-88, puestos por la torre | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,

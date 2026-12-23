@@ -6,6 +6,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Drawing;
 using RackCad.Application.Geometry;
 using RackCad.Application.RackFrames;
+using RackCad.Application.StructuralSections;
 using RackCad.Application.Systems.Dynamic;
 using RackCad.Application.Systems.FlowBed;
 using RackCad.Application.Systems.PushBack;
@@ -47,12 +48,21 @@ namespace RackCad.Application.Systems.PickTower
         private IReadOnlyList<double> _lines;
         private PickTowerSafetyPlan _safety;
         private PickTowerFloorPlan _floors;
+        private PickTowerSteelPlan _steel;
+        private readonly StructuralSectionCatalog _sections;
         private IReadOnlyList<PickTowerIssue> _issues;
 
         public PickTowerPlans(PickTowerRack rack, RackCatalog catalog)
+            : this(rack, catalog, null)
+        {
+        }
+
+        /// <summary>The same with the catalog of structural sections the steel of the tunnels takes (Lote 16); without it, it is read when the steel is on.</summary>
+        public PickTowerPlans(PickTowerRack rack, RackCatalog catalog, StructuralSectionCatalog sections)
         {
             Rack = rack ?? throw new ArgumentNullException(nameof(rack));
             _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+            _sections = sections;
             Layout = PickTowerLayout.Of(rack);
         }
 
@@ -68,12 +78,34 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The floors of the aisles (Lote 11).</summary>
         internal PickTowerFloorPlan Floors => _floors ??= new PickTowerFloorPlan(this);
 
+        /// <summary>The steel of the tunnels (Lote 16): the frames and beams of I-88 in their places; none with it off.</summary>
+        internal PickTowerSteelPlan Steel => _steel ??= SteelPlan();
+
+        /// <summary>Lote 16: how many rigid frames, loose beams and separators the steel of the tunnels has; none without it, or while it cannot be placed.</summary>
+        public (int Frames, int Beams, int Ties) SteelCounts
+        {
+            get
+            {
+                var elements = Steel.Issues.Any(issue => issue.IsError) ? Array.Empty<PickTowerSteelElement>() : Steel.Elements;
+                return (elements.Count(one => one.Kind == PickTowerSteelKind.Junction ? one.Kept != null : one.Frame != null),
+                    elements.Count(one => one.Kind == PickTowerSteelKind.EdgeBeam || one.Kind == PickTowerSteelKind.Junction && one.Kept == null),
+                    elements.Count(one => one.Kind is PickTowerSteelKind.CentralTie or PickTowerSteelKind.CrossTie));
+            }
+        }
+
+        private PickTowerSteelPlan SteelPlan()
+        {
+            if (!PickTowerSteelPlan.IsOn(Rack) || _sections != null) return new PickTowerSteelPlan(this, _sections, null);
+            var load = StructuralSectionCatalogSource.TryLoad();
+            return new PickTowerSteelPlan(this, load.Catalog, load.Detail);
+        }
+
         /// <summary>The square meters someone walks on in the aisles; 0 with no floors.</summary>
         public double FloorArea => Floors.Area;
 
         /// <summary>What is wrong in the tower, or is worth saying, that only the catalog tells: its post, its template and its floors (Lote 11).</summary>
         public IReadOnlyList<PickTowerIssue> Issues => _issues ??= Refusals().Select(text => new PickTowerIssue(PickTowerIssueSeverity.Error, null, text))
-            .Concat(Floors.Issues).Concat(PitchNotice()).Concat(HiddenSafety()).ToList();
+            .Concat(Floors.Issues).Concat(Steel.Issues).Concat(PitchNotice()).Concat(HiddenSafety()).ToList();
 
         // A template is tried when it is chosen; a height written after it, or one a variable gives, may be one it does not go in.
         private IEnumerable<string> Refusals() => new[] { PickTowerPosts.Refusal(Rack, _catalog), PickTowerCabeceraTemplate.Misfit(Rack, _catalog) }.Where(text => text != null);

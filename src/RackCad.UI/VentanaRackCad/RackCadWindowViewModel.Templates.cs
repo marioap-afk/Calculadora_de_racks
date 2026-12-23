@@ -152,6 +152,7 @@ namespace RackCad.UI.VentanaRackCad
                     SteelBeamTemplatesRead(request.Session, read.Snapshot); // I-88
                     SteelColumnTemplatesRead(request.Session, read.Snapshot);
                     SteelFrameTemplatesRead(request.Session, read.Snapshot);
+                    RememberSteelTemplates(request.Session, read.Snapshot); // I-79 Lote 16
                 }
                 OnPropertyChanged(nameof(HeaderText));
             });

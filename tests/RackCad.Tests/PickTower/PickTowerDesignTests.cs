@@ -126,13 +126,18 @@ namespace RackCad.Tests
             PickTowerPosts.WithBeamsThatGo(PickTowerEditing.WithConstruction(Full(), construction), Catalog);
 
         /// <summary><see cref="Full"/> with what a tower has only sometimes (Lotes 8 and 9): a cabecera template of the drawing, a field of a variable and safety elements.</summary>
-        internal static PickTowerRack Everything()
+        /// <summary>
+        /// Every field away from its default. Lote 16: <paramref name="withSteel"/> false leaves the steel of the tunnels off, for the views whose dimensions were pinned before
+        /// there was steel; it has tests of its own.
+        /// </summary>
+        internal static PickTowerRack Everything(bool withSteel = true)
         {
             // Lote 15: its width follows its pallet, which a variable gives, and its derived posts are alone.
             var rack = Full() with
             {
                 CabeceraTemplate = Template(FrameConstruction.Formed, eachPostHeight: true), Safety = PickTowerSafetyRules.Defaults(Catalog), IsFrontWidthCalculated = true,
                 DerivedPostReinforced = false, Dimensions = DimensionDetail.Detailed, DimensionViews = DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta,
+                Steel = withSteel ? Steel : PickTowerSteel.Off, // Lote 16
             };
             var draft = new PickTowerDraftEditor(rack);
             Assert.True(VariableId.TryParse(G8ContractTestSupport.IdA, out var variable));
@@ -140,6 +145,25 @@ namespace RackCad.Tests
             Assert.Equal(49, draft.Rack.FrontWidth);
             return draft.Rack;
         }
+
+        /// <summary>Lote 16: steel for the tunnels with every field of it away from its default, and of each tunnel across in one of the two.</summary>
+        internal static PickTowerSteel Steel => new PickTowerSteel
+        {
+            IsOn = true,
+            Support = PickTowerTunnelSupport.EdgeBeams,
+            Frame = PickTowerSteelKit.Central,
+            Beam = PickTowerSteelKit.EdgeBeam,
+            Measure = PickTowerTunnelMeasure.InsideFrames,
+            InsideWidth = 250,
+            Ties = 4,
+            Tie = PickTowerSteelKit.Tie,
+            UnderTransfer = PickTowerTransferClear.Lower,
+            Cross = new[]
+            {
+                new PickTowerCrossSteel { Frame = PickTowerSteelKit.Cross, Transfer = PickTowerSteelKit.Transfer, Ties = 2, Tie = PickTowerSteelKit.Tie, Joint = PickTowerTransferJoint.Coped, Tip = PickTowerSteelKit.Tip },
+                new PickTowerCrossSteel { Transfer = PickTowerSteelKit.Transfer, Joint = PickTowerTransferJoint.Web },
+            },
+        };
 
         /// <summary>A cabecera template of the drawing, 240" tall.</summary>
         internal static DrawingCabeceraTemplate Template(FrameConstruction construction, bool eachPostHeight, double height = 240, string id = "T-1", string name = "Cabecera A")
@@ -283,6 +307,10 @@ namespace RackCad.Tests
             Assert.Equal(Settable(typeof(PickTowerCell)), Settable(typeof(PickTowerCellDocument)));
             Assert.Equal(Settable(typeof(PickTowerBed)), Settable(typeof(PickTowerBedDocument)));
             Assert.Equal(Settable(typeof(PickTowerThroughBed)), Settable(typeof(PickTowerThroughDocument)));
+            Assert.Equal(Settable(typeof(PickTowerSteel)), Settable(typeof(PickTowerSteelDocument)));
+            Assert.Equal(Settable(typeof(PickTowerCrossSteel)), Settable(typeof(PickTowerCrossSteelDocument)));
+            Assert.Equal(Settable(typeof(PickTowerFrameChoice)), Settable(typeof(PickTowerFrameChoiceDocument)));
+            Assert.Equal(Settable(typeof(PickTowerBeamChoice)), Settable(typeof(PickTowerBeamChoiceDocument)));
 
             // It has every field of its own: none is the default, so the round trip above proves each one.
             var blank = new PickTowerRack();
@@ -290,6 +318,11 @@ namespace RackCad.Tests
                 Assert.NotEqual(property.GetValue(blank), property.GetValue(PickTowerTestKit.Everything()));
             foreach (var property in typeof(PickTowerFloors).GetProperties().Where(property => property.SetMethod != null))
                 Assert.NotEqual(property.GetValue(PickTowerFloors.Off), property.GetValue(Full().Floors));
+            var steel = PickTowerTestKit.Everything().Steel;
+            foreach (var property in typeof(PickTowerSteel).GetProperties().Where(property => property.SetMethod != null))
+                Assert.NotEqual(property.GetValue(PickTowerSteel.Off), property.GetValue(steel));
+            foreach (var property in typeof(PickTowerCrossSteel).GetProperties().Where(property => property.SetMethod != null))
+                Assert.Contains(steel.Cross, cross => !Equals(property.GetValue(new PickTowerCrossSteel()), property.GetValue(cross)));
         }
 
         [Fact]
@@ -303,8 +336,16 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "SchemaVersion", "Name", "Construction", "PostId", "Height", "IsHeightCalculated", "HeadersA", "HeadersB", "HeaderDepth", "SeparatorDepth", "HasTunnel",
                 "TunnelWidth", "TunnelClear", "TunnelBeam", "CrossTunnelBeam", "UpperHeaderDepth", "ModuleDepths", "HeaderHeights", "PalletFront", "PalletDepth", "PalletHeight", "FrontWidth",
                 "DerivedPostReinforced", "Levels", "Fronts", "CrossTunnels", "Floors", "DrawPallets" }, Keys(tower));
-            Assert.Equal(new[] { "IsFrontWidthCalculated", "Dimensions", "DimensionViews", "CabeceraTemplate", "PropertyValues", "SafetySelections" },
+            Assert.Equal(new[] { "IsFrontWidthCalculated", "Dimensions", "DimensionViews", "Steel", "CabeceraTemplate", "PropertyValues", "SafetySelections" },
                 Keys(Wrapper(PickTowerDesign.JsonOf(PickTowerTestKit.Everything()))["PickTower"]!).Except(Keys(tower)));
+            // Lote 16: the steel of the tunnels, and each tunnel across.
+            var steel = Wrapper(PickTowerDesign.JsonOf(PickTowerTestKit.Everything()))["PickTower"]!["Steel"]!;
+            Assert.Equal(new[] { "IsOn", "Support", "Frame", "Beam", "Measure", "InsideWidth", "Ties", "Tie", "UnderTransfer", "Cross" }, Keys(steel));
+            Assert.Equal(new[] { "Frame", "Transfer", "Ties", "Tie", "Joint", "Drop", "Tip" }, Keys(steel["Cross"]![0]!));
+            Assert.Equal(new[] { "TemplateId", "TemplateName", "Content" }, Keys(steel["Frame"]!));
+            Assert.Equal(new[] { "TemplateId", "TemplateName", "Content" }, Keys(steel["Tie"]!));
+            Assert.Equal(("EdgeBeams", "InsideFrames", "Lower", "Coped"), ((string)steel["Support"]!, (string)steel["Measure"]!, (string)steel["UnderTransfer"]!, (string)steel["Cross"]![0]!["Joint"]!));
+
             Assert.Equal("2.0", (string)tower["SchemaVersion"]!);
             Assert.Equal("Formed", (string)tower["Construction"]!);
             Assert.Equal(new[] { "Index", "Depth" }, Keys(tower["ModuleDepths"]![0]!));

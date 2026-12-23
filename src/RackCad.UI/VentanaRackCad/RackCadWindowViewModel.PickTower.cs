@@ -10,6 +10,8 @@ using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.PickTower;
+using RackCad.Domain.Systems.SteelBeams;
+using RackCad.Domain.Systems.SteelFrames;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -195,6 +197,26 @@ namespace RackCad.UI.VentanaRackCad
         {
             var session = PickTower.OpenedSession ?? Panel.PresentedSession;
             PickTower.SetDrawingTemplates(session.HasValue && _templatesOfDrawing.TryGetValue(session.Value, out var templates) ? templates : Array.Empty<DrawingCabeceraTemplate>());
+            if (session.HasValue && _steelOfDrawing.TryGetValue(session.Value, out var steel)) PickTower.SetSteelTemplates(steel.Frames, steel.Beams); // Lote 16
+        }
+
+        // Lote 16: the templates of frames and beams of each drawing, as its last read of «Plantillas» brought them; the tower offers them in «Túneles».
+        private readonly Dictionary<SessionId, (IReadOnlyList<SteelFrameTemplate> Frames, IReadOnlyList<SteelBeamTemplate> Beams)> _steelOfDrawing = new();
+
+        private void RememberSteelTemplates(SessionId session, DrawingTemplatesSnapshot snapshot)
+        {
+            _steelOfDrawing[session] = (snapshot.Frames.Select(entry => entry.Template).ToArray(), snapshot.Beams.Select(entry => entry.Template).ToArray());
+            if (PickTower != null && TowerIsOf(session)) GiveTowerTemplates();
+        }
+
+        string IPickTowerPageHost.RequestSteelTemplates(bool quiet)
+        {
+            if (_templatesDoor == null) return quiet ? null : "Esta ventana no puede leer las plantillas del dibujo.";
+            var session = PickTower.OpenedSession ?? Panel.PresentedSession;
+            if (!session.HasValue || Panel.PresentedSession != session) return quiet ? null : "Abre en AutoCAD el dibujo de la torre para leer sus plantillas.";
+            if (_inFlight != null || _shortcutAsking) return quiet ? null : DoorBusyText;
+            ReadTemplates(TemplatesPageFor(session.Value), quiet);
+            return null;
         }
 
         // ------------------------------------------------------------------ Lote 8: the tower opened, one more editor of the window

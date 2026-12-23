@@ -63,6 +63,12 @@ namespace RackCad.Application.Systems.PickTower
         /// <summary>The cover of the floor of an aisle (Lote 11): no block of the library is one. Lote 12: the joists, which were lines too, are
         /// the entrepaños of the library now, and their number 2 is not given to another kind.</summary>
         Deck = 1,
+
+        /// <summary>The steel of the tunnels (Lote 16): what is seen of its frames, beams and separators.</summary>
+        Steel = 3,
+
+        /// <summary>The same where it is behind something, or over the cut of a plan: dashed.</summary>
+        SteelHidden = 4,
     }
 
     /// <summary>A straight line of a view: of a table, or of a piece with no block.</summary>
@@ -131,6 +137,10 @@ namespace RackCad.Application.Systems.PickTower
                 text.Append("piso").AppendJoin(',', floors).Append(layout.LineOf(front - 1).Key).Append('/').Append(layout.LineOf(front).Key);
             foreach (var side in new[] { PickTowerSide.A, PickTowerSide.B })
                 text.Append(PickTowerLayout.IsLineRaised(rack, line, side) ? '1' : '0').Append(rack.TunnelAt(side, front) != null ? '1' : '0');
+            // Lote 16: with the steel of the tunnels, the cut shows the frames of its tunnel across, which may be of another template than those of the next one.
+            if (rack.Steel is { IsOn: true })
+                foreach (var side in new[] { PickTowerSide.A, PickTowerSide.B })
+                    text.Append('t').Append(rack.TunnelAt(side, front) is { } tunnel ? rack.CrossTunnels.ToList().IndexOf(tunnel) : -1);
             for (var level = 0; level < rack.LevelCount; level++)
             {
                 var through = PickTowerLayout.EffectiveThrough(rack, front, level);
@@ -253,7 +263,10 @@ namespace RackCad.Application.Systems.PickTower
 
             var left = Heights(view, detail, layout.Modules.Where(module => module.IsHeader).Select(module => line.Spans[module.Index].Top), loose);
             var right = Elevations(plans, view, detail, total, loose, key.Number);
-            return View(key, drawn.Headers, loose, -left, -BottomMargin, total + right, top + TopMargin) with { Lines = plans.Floors.LateralLines(key.Number).ToList() };
+            return View(key, drawn.Headers, loose, -left, -BottomMargin, total + right, top + TopMargin) with
+            {
+                Lines = plans.Floors.LateralLines(key.Number).Concat(PickTowerSteelViews.Section(plans, key.Number)).ToList(),
+            };
         }
 
         /// <summary>Lote 15: the dimensions a kind of view draws, by the level of the tower and its boxes, with the rule of the other systems.</summary>
@@ -321,7 +334,10 @@ namespace RackCad.Application.Systems.PickTower
                 for (var front = 1; front <= rack.Fronts.Count; front++) loose.Add(Measure(view, plans.Lines[front - 1], 0, plans.Lines[front], 0, -32));
             var left = Heights(view, detail, tops, loose);
             var right = Elevations(plans, view, detail, length, loose);
-            return View(key, drawn.Headers, loose, -left, -BottomMargin, length + right, top + TopMargin) with { Lines = plans.Floors.FrontalLines(side).ToList() };
+            return View(key, drawn.Headers, loose, -left, -BottomMargin, length + right, top + TopMargin) with
+            {
+                Lines = plans.Floors.FrontalLines(side).Concat(PickTowerSteelViews.Face(plans, side)).ToList(),
+            };
         }
 
         // ------------------------------------------------------------------ the plan of a level
@@ -356,7 +372,10 @@ namespace RackCad.Application.Systems.PickTower
                 for (var front = 1; front <= rack.Fronts.Count; front++) loose.Add(Measure(view, 0, plans.Lines[front - 1], 0, plans.Lines[front], -60));
             }
 
-            return View(key, drawn.Headers, loose, -LeftMargin, -BottomMargin, total + RightMargin, length + TopMargin) with { Lines = plans.Floors.PlanLines(level).ToList() };
+            return View(key, drawn.Headers, loose, -LeftMargin, -BottomMargin, total + RightMargin, length + TopMargin) with
+            {
+                Lines = plans.Floors.PlanLines(level).Concat(PickTowerSteelViews.Plan(plans, level)).ToList(),
+            };
         }
 
         // ------------------------------------------------------------------ a table

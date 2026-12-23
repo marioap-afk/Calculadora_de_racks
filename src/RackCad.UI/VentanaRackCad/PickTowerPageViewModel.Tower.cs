@@ -155,7 +155,9 @@ namespace RackCad.UI.VentanaRackCad
 
         public const int AdvancedTabIndex = 3;
 
-        /// <summary>0 = Rack, 1 = Matriz (the first one, as in the other editors), 2 = Extremos y seguridad, 3 = Avanzado, 4 = Partidas del BOM, 5 = Propiedades.</summary>
+        /// <summary>
+        /// 0 = Rack, 1 = Matriz (the first one, as in the other editors), 2 = Extremos y seguridad, 3 = Avanzado, 4 = Túneles (Lote 16), 5 = Partidas del BOM, 6 = Propiedades.
+        /// </summary>
         public int SelectedTab
         {
             get => _selectedTab;
@@ -165,6 +167,7 @@ namespace RackCad.UI.VentanaRackCad
                 ShowSafety();
                 if (value == ItemsTabIndex) ItemsTab.Show(true); // I-77: the quantities are those of the tower when it is looked at
                 else _itemsTab?.Show(false);
+                if (value == TunnelsTabIndex && !_steelRead) _host.RequestSteelTemplates(quiet: true); // Lote 16: the templates it offers
             }
         }
 
@@ -1026,6 +1029,8 @@ namespace RackCad.UI.VentanaRackCad
             yield return (FloorJoists, rack.Floors.Joists);
             yield return (FloorRails, rack.Floors.Rails);
             yield return (FloorRailHeight, rack.Floors.RailHeight);
+            yield return (SteelInsideWidth, (rack.Steel ?? PickTowerSteel.Off).InsideWidth); // Lote 16
+            yield return (SteelTies, (rack.Steel ?? PickTowerSteel.Off).Ties);
         }
 
         // Everything the page shows, again, from the tower.
@@ -1043,12 +1048,13 @@ namespace RackCad.UI.VentanaRackCad
             ShowTunnels();
             ShowLevels();
             ShowFloors();
+            ShowSteel(); // Lote 16
             ShowModules();
             ShowHeaders();
             ShowChosen(force: KeepChosen());
 
             var unreadable = Boxes().Select(box => box.Field).Concat(Tunnels.SelectMany(row => new[] { row.From, row.To })).Concat(Levels.SelectMany(row => new[] { row.Elevation, row.Floor }))
-                .Concat(Modules.Select(row => row.Depth)).Append(Pallets).Append(Width).Append(HeaderHeight)
+                .Concat(Modules.Select(row => row.Depth)).Concat(SteelCross.Select(row => row.Ties)).Append(Pallets).Append(Width).Append(HeaderHeight)
                 .Where(field => field.HasProblem && field.IsEnabled).Select(field => field.Name + ": " + field.Problem).ToList();
             var issues = unreadable.Count > 0 ? Array.Empty<PickTowerIssue>() : PickTowerRules.Check(Draft);
             _isReadable = unreadable.Count == 0;
@@ -1083,6 +1089,7 @@ namespace RackCad.UI.VentanaRackCad
             })
                 OnPropertyChanged(name);
             RaiseDimensionBoxes(); // Lote 15
+            SteelComputed(); // Lote 16
             ShowPreviews();
             StaleSafety();
             MatrixChanged?.Invoke();

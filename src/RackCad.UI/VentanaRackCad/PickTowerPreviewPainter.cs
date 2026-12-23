@@ -50,13 +50,14 @@ namespace RackCad.UI.VentanaRackCad
             var beds = token("ShellStatusInfoBrush");
             var safety = token("ShellStatusSuccessBrush"); // the colour of what a post has in «Extremos y seguridad»
 
-            var looks = new List<(Brush Stroke, double Thickness, StreamGeometry Geometry, StreamGeometryContext Context)>();
-            StreamGeometryContext In(Brush stroke, double thickness)
+            var looks = new List<(Brush Stroke, double Thickness, bool IsDashed, StreamGeometry Geometry, StreamGeometryContext Context)>();
+            // Lote 16: what of the steel of the tunnels is behind something is dashed, as in the drawing.
+            StreamGeometryContext In(Brush stroke, double thickness, bool isDashed = false)
             {
                 foreach (var look in looks)
-                    if (ReferenceEquals(look.Stroke, stroke) && look.Thickness == thickness) return look.Context;
+                    if (ReferenceEquals(look.Stroke, stroke) && look.Thickness == thickness && look.IsDashed == isDashed) return look.Context;
                 var geometry = new StreamGeometry();
-                looks.Add((stroke, thickness, geometry, geometry.Open()));
+                looks.Add((stroke, thickness, isDashed, geometry, geometry.Open()));
                 return looks[looks.Count - 1].Context;
             }
 
@@ -127,9 +128,15 @@ namespace RackCad.UI.VentanaRackCad
                 }
             }
 
-            // The cover of the floor of an aisle has no block (Lote 11): the color of the beds.
+            // The cover of the floor of an aisle has no block (Lote 11): the color of the beds. The steel of the tunnels (Lote 16), the color of the posts.
             foreach (var line in view.Lines)
-                Line(line.Kind == PickTowerLineKind.Deck ? In(token("ShellStatusInfoBrush"), 1.0) : In(primary, 0.8), line.X1, line.Y1, line.X2, line.Y2);
+                Line(line.Kind switch
+                {
+                    PickTowerLineKind.Deck => In(token("ShellStatusInfoBrush"), 1.0),
+                    PickTowerLineKind.Steel => In(primary, 1.2),
+                    PickTowerLineKind.SteelHidden => In(secondary, 0.6, isDashed: true),
+                    _ => In(primary, 0.8),
+                }, line.X1, line.Y1, line.X2, line.Y2);
 
             // Its entrepaños (Lote 12), as the mezzanine shows them: a line in a plan, its C under the top of the larguero in a cut, and its end in a face.
             var soft = In(token("ShellTextSecondaryBrush"), 0.8);
@@ -173,7 +180,9 @@ namespace RackCad.UI.VentanaRackCad
             {
                 look.Context.Close();
                 look.Geometry.Freeze();
-                canvas.Children.Add(new Path { Data = look.Geometry, Stroke = look.Stroke, StrokeThickness = look.Thickness * unit });
+                var path = new Path { Data = look.Geometry, Stroke = look.Stroke, StrokeThickness = look.Thickness * unit };
+                if (look.IsDashed) path.StrokeDashArray = new DoubleCollection { 6, 4 };
+                canvas.Children.Add(path);
             }
 
             foreach (var text in texts)

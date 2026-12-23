@@ -19,7 +19,8 @@ namespace RackCad.Application.Systems.PickTower
     /// I-79 (Lote 7, ADR-0076): the BOM of a tower, with the components the BOM of RackCad already has. The headers, the separators and the loose
     /// posts are counted line of posts by line of posts, each with the height it is drawn with; the beams and the beds come from the BOM of the
     /// Dinámico and of the Push Back, one bed at a time; the safety elements (Lote 9) and the floors of the aisles (Lote 11) are the pieces the
-    /// views draw. The tunnel beams are not drawn and not counted. Pallets never are. Each component says its part (Lote 14, <see cref="BomParts"/>):
+    /// views draw. The tunnel beams are counted only with the steel of the tunnels on (Lote 16): its rigid frames, its beams and its separators of frames, in the
+    /// structure, as I-88 counts them; with it off they are not drawn nor counted. Pallets never are. Each component says its part (Lote 14, <see cref="BomParts"/>):
     /// the structure, each Push Back and Dinámico by its pallets deep, the «Paso de gato» and the safety; equal pieces of two parts are two lines.
     /// </summary>
     public static class PickTowerBom
@@ -92,6 +93,9 @@ namespace RackCad.Application.Systems.PickTower
                 foreach (var group in drawn.Where(piece => piece.Role == HeaderBlockRole.Separator).GroupBy(piece => (piece.PieceId, Length: LengthOf(piece))))
                     yield return Single(SystemBomBuilder.Separator, group.Key.PieceId, plans.Catalog, group.Key.Length, group.Count() * count);
             }
+
+            // Lote 16: the steel of the tunnels, after the headers that stand on it.
+            foreach (var component in plans.Steel.Components()) yield return component;
         }
 
         // The botas, the lateral guards, the deflectors and the defenses: the same pieces the views draw.

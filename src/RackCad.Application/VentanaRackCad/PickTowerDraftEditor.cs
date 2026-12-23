@@ -167,8 +167,9 @@ namespace RackCad.Application.VentanaRackCad
 
         internal override bool ComposeLinks(out string error)
         {
-            // Lote 15: the width first, so the height is the one of the tower that is kept.
-            Rack = PickTowerHeights.Settled(PickTowerWidths.Settled(Rack));
+            // Lote 15: the width first, so the height is the one of the tower that is kept. Lote 16: then what the steel of the tunnels decides, the height of their beams
+            // among it, which the height of the headers counts.
+            Rack = PickTowerHeights.Settled(PickTowerSteelSizes.Settled(PickTowerWidths.Settled(Rack)));
             error = LinkRefusal();
             if (error != null) return false;
 

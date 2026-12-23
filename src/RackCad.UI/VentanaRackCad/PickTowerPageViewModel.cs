@@ -28,6 +28,12 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         string RequestInsert(PickTowerRack rack, PickTowerViewSet views, string rackId, bool onlyMissing, RackBomItemsWrite items, RackPropertiesWrite properties);
 
+        /// <summary>
+        /// Lote 16: the templates of frames and beams of the drawing the page offers, read again; a refusal, or null when the request waits. <paramref name="quiet"/>: nobody
+        /// asked, the page only wants them, and a busy AutoCAD is no refusal to say.
+        /// </summary>
+        string RequestSteelTemplates(bool quiet);
+
         /// <summary>Lote 5 (D-38): «Actualizar» of the tower opened; a refusal, or null when the request waits.</summary>
         string RequestTowerUpdate(SessionId session, string rackId, PickTowerRack rack, RackBomItemsWrite items, RackPropertiesWrite properties);
 
@@ -316,6 +322,12 @@ namespace RackCad.UI.VentanaRackCad
         public void Insert()
         {
             if (!CanInsert) return;
+            if (TakeNewestSteel() is { } refusal) // Lote 16: with the templates as the drawing has them now
+            {
+                SetStatus(refusal, failed: true);
+                return;
+            }
+
             Send(() => _host.RequestInsert(Draft, IncludedViews, _openedRackId, IsEditingTower && _onlyMissing, ItemsWrite(), IsNewTower ? PropertiesWrite() : null));
         }
 
@@ -389,6 +401,13 @@ namespace RackCad.UI.VentanaRackCad
 
         private void WriteTower()
         {
+            if (!CanUpdate) return;
+            if (TakeNewestSteel() is { } refusal) // Lote 16: with the templates as the drawing has them now
+            {
+                SetStatus(refusal, failed: true);
+                return;
+            }
+
             if (CanUpdate) Send(() => _host.RequestTowerUpdate(_openedSession.Value, _openedRackId, Draft, ItemsWrite(), PropertiesWrite()));
         }
 

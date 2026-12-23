@@ -77,14 +77,23 @@ namespace RackCad.Plugin.Drawing.PickTower
         /// <summary>The layers of the floors of the aisles (Lote 11), with the colors the mezzanine gives to the same pieces.</summary>
         internal const string DeckLayer = "RACKCAD_TORRE_PISO";
 
-        // The lines of a view: the ones of a table on the layer of its texts, and the cover of a floor on its own (Lote 12: its entrepaños are blocks).
-        // The layer decides how they look.
+        /// <summary>Lote 16 (ADR-0088): the layers of the steel of the tunnels, what is seen and what is not, dashed as the pages of I-88 draw it.</summary>
+        internal const string SteelLayer = "RACKCAD_TORRE_ACERO";
+
+        internal const string SteelHiddenLayer = "RACKCAD_TORRE_ACERO_OCULTAS";
+
+        private const string HiddenLinetype = "RACKCAD_OCULTA";
+
+        // The lines of a view: the ones of a table on the layer of its texts, and the cover of a floor on its own (Lote 12: its entrepaños are blocks), and the steel of
+        // the tunnels on its two (Lote 16). The layer decides how they look.
         private static void AppendLines(Database database, Transaction transaction, ObjectId definitionId, PickTowerView view)
         {
             if (view.Lines.Count == 0) return;
             var layers = view.Lines.Select(line => line.Kind).Distinct().ToDictionary(kind => kind, kind => kind switch
             {
                 PickTowerLineKind.Deck => LayerHelper.EnsureLayer(database, transaction, DeckLayer, 4), // cyan
+                PickTowerLineKind.Steel => LayerHelper.EnsureLayer(database, transaction, SteelLayer, 5), // blue
+                PickTowerLineKind.SteelHidden => HiddenLayerOf(database, transaction),
                 _ => LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer, 2), // yellow
             });
             var definition = (BlockTableRecord)transaction.GetObject(definitionId, OpenMode.ForWrite);
@@ -100,6 +109,32 @@ namespace RackCad.Plugin.Drawing.PickTower
                 definition.AppendEntity(entity);
                 transaction.AddNewlyCreatedDBObject(entity, true);
             }
+        }
+
+        // Lote 16: as the writers of I-88 make it. The linetype is made here and not loaded: acad.lin may not be at hand. One the drawing already has, as its user left it, stays.
+        private static ObjectId HiddenLayerOf(Database database, Transaction transaction)
+        {
+            var layers = (LayerTable)transaction.GetObject(database.LayerTableId, OpenMode.ForRead);
+            if (layers.Has(SteelHiddenLayer)) return layers[SteelHiddenLayer];
+
+            var linetypes = (LinetypeTable)transaction.GetObject(database.LinetypeTableId, OpenMode.ForRead);
+            ObjectId linetype;
+            if (linetypes.Has(HiddenLinetype)) linetype = linetypes[HiddenLinetype];
+            else
+            {
+                linetypes.UpgradeOpen();
+                var record = new LinetypeTableRecord { Name = HiddenLinetype, AsciiDescription = "Lo que no se ve __ __ __ __", PatternLength = 1.125, NumDashes = 2 };
+                record.SetDashLengthAt(0, 0.75);
+                record.SetDashLengthAt(1, -0.375);
+                linetype = linetypes.Add(record);
+                transaction.AddNewlyCreatedDBObject(record, true);
+            }
+
+            layers.UpgradeOpen();
+            var layer = new LayerTableRecord { Name = SteelHiddenLayer, Color = Autodesk.AutoCAD.Colors.Color.FromColorIndex(Autodesk.AutoCAD.Colors.ColorMethod.ByAci, 8), LinetypeObjectId = linetype };
+            var id = layers.Add(layer);
+            transaction.AddNewlyCreatedDBObject(layer, true);
+            return id;
         }
 
         internal static ObjectId InsertReference(Database database, Transaction transaction, ObjectId definitionId, Point3d insertion)

@@ -893,6 +893,61 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- Lote 16 (ADR-0088): the steel of the tunnels, with the frames and beams of the drawing (I-88). -->
+            <TabItem x:Name="TunnelsTab" Header="Túneles">
+                <ScrollViewer x:Name="TowerSteelScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="10">
+                        <TextBlock Text="Acero de los túneles" Style="{StaticResource GroupTitle}" Margin="0,0,0,2" />
+                        <TextBlock Style="{StaticResource UtText}"
+                                   Text="Marcos rígidos, vigas y separadores, de las plantillas de «Marco rígido» y «Viga». Se dibujan en los cortes, en las caras y en la planta del piso, y van al BOM en «Estructura»." />
+                        <CheckBox x:Name="TowerHasSteel" Content="Lleva acero en los túneles" IsChecked="{Binding HasSteel}" HorizontalAlignment="Left" Margin="0,0,0,6"
+                                  AutomationProperties.Name="Lleva acero en los túneles" />
+                        <TextBlock x:Name="TowerSteelNoTunnelText" Style="{StaticResource UtText}" Text="La torre no tiene túneles: agrégalos en «Rack»."
+                                   Visibility="{Binding HasNoTunnel, Converter={StaticResource UtFlagToVisibility}}" />
+                        <WrapPanel Margin="0,0,0,8">
+                            <TextBlock x:Name="TowerSteelTemplatesText" Text="{Binding SteelTemplatesText}" Style="{StaticResource UtText}" MaxWidth="520" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <Button x:Name="TowerReadSteelButton" Content="Leer plantillas del dibujo" Style="{StaticResource TowerSmallButton}"
+                                    AutomationProperties.Name="Leer las plantillas de marcos y vigas del dibujo" Click="OnReadSteelTemplatesClick" />
+                        </WrapPanel>
+                        <TextBlock x:Name="TowerSteelChangedText" Text="{Binding SteelChangedText}" Style="{StaticResource UtPlain}" Foreground="{DynamicResource ShellStatusWarningBrush}"
+                                   Visibility="{Binding HasSteelChanged, Converter={StaticResource UtFlagToVisibility}}" Margin="0,0,0,6" />
+
+                        <StackPanel x:Name="TowerSteelPanel" Visibility="{Binding ShowsSteel, Converter={StaticResource UtFlagToVisibility}}">
+                            <TextBlock Text="Túnel central" Style="{StaticResource SubTitle}" />
+                            <ItemsControl x:Name="TowerSteelChoices" ItemsSource="{Binding SteelChoices}" ItemTemplate="{StaticResource TowerListField}"
+                                          ItemsPanel="{StaticResource WrapItems}" Focusable="False" />
+                            <WrapPanel x:Name="TowerSteelFields">
+                                <ContentControl Content="{Binding SteelInsideWidth}" ContentTemplate="{StaticResource TowerField}" Focusable="False" />
+                                <ContentControl Content="{Binding SteelTies}" ContentTemplate="{StaticResource TowerField}" Focusable="False" />
+                            </WrapPanel>
+
+                            <ItemsControl x:Name="TowerSteelCrossList" ItemsSource="{Binding SteelCross}" Focusable="False" AutomationProperties.Name="Acero de los túneles transversales">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:PickTowerSteelCrossRow}">
+                                        <StackPanel Margin="0,4,0,6" AutomationProperties.Name="{Binding Name}">
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource SubTitle}" />
+                                            <ItemsControl ItemsSource="{Binding Choices}" ItemTemplate="{StaticResource TowerListField}" ItemsPanel="{StaticResource WrapItems}" Focusable="False" />
+                                            <ContentControl Content="{Binding Ties}" ContentTemplate="{StaticResource TowerField}" Focusable="False" HorizontalAlignment="Left" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="Lo que decide" Style="{StaticResource SubTitle}" Visibility="{Binding HasSteelLines, Converter={StaticResource UtFlagToVisibility}}" />
+                            <ItemsControl x:Name="TowerSteelLines" ItemsSource="{Binding SteelLines}" Focusable="False" AutomationProperties.Name="Lo que decide el acero de los túneles">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" Style="{StaticResource UtPlain}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Style="{StaticResource UtOptional}" Margin="0,6,0,0"
+                                       Text="Los avisos y los errores del acero salen arriba, con los de la torre. Para ver el acero, elige un corte, una cara o la planta del piso en «Vistas», en «Rack»." />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- The calculated items of the BOM (I-77), a draft of the editor as the properties. -->
             <TabItem x:Name="BomItemsTabItem" Header="{Binding ItemsTab.TabHeader}" AutomationProperties.Name="Partidas del BOM">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

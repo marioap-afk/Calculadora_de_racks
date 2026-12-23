@@ -1002,7 +1002,7 @@ namespace RackCad.UI.Tests
                 PreviewDraws(page.SectionPainted, rig.Page.SectionView);
                 PreviewDraws(page.OtherPainted, rig.Page.OtherView);
                 Assert.Equal(7, page.TowerCountList.Items.Count);
-                Assert.Equal(6, page.Tabs.Items.Count);
+                Assert.Equal(7, page.Tabs.Items.Count); // Lote 16: «Túneles»
                 // Lote 13: the bed from face to face is a Dinámico, as the Owner says; it was «cama corrida».
                 Assert.Equal("Sentido de lado a lado", AutomationProperties.GetName(page.TowerDirectionBox));
                 Assert.Contains("→, Dinámico de lado a lado", page.TowerLegend.Children.OfType<StackPanel>().SelectMany(one => one.Children.OfType<TextBlock>()).Select(label => label.Text));

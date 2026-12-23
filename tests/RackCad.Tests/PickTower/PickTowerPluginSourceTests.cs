@@ -122,6 +122,10 @@ namespace RackCad.Tests
             var lines = WorkspaceHostSource.BodyOf(code, @"private static void AppendLines\(");
             InOrder(lines, "if (view.Lines.Count == 0) return;", "LayerHelper.EnsureLayer(database, transaction, StructuralSectionMaterializer.AnnotationLayer", "foreach (var line in view.Lines)",
                 "LayerId = layers[line.Kind],", "ColorIndex = 256,", "Linetype = \"ByLayer\",", "definition.AppendEntity(entity);");
+            // Lote 16: the steel of the tunnels on two layers of its own, the hidden one dashed with the linetype of the pages of I-88.
+            InOrder(lines, "PickTowerLineKind.Steel => LayerHelper.EnsureLayer(database, transaction, SteelLayer, 5)", "PickTowerLineKind.SteelHidden => HiddenLayerOf(database, transaction)");
+            var hidden = WorkspaceHostSource.BodyOf(code, @"private static ObjectId HiddenLayerOf\(");
+            InOrder(hidden, "if (layers.Has(SteelHiddenLayer)) return layers[SteelHiddenLayer];", "if (linetypes.Has(HiddenLinetype))", "LinetypeObjectId = linetype");
             Assert.DoesNotMatch(new Regex(@"new BlockTableRecord|Polyline|DBText|PickTowerProvisionalBlocks"), code);
         }
 

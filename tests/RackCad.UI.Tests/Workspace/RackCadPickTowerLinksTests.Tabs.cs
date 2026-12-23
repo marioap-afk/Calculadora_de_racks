@@ -86,7 +86,7 @@ namespace RackCad.UI.Tests
                 var rig = new Rig();
                 var view = new PickTowerPageView(rig.New());
                 Lay(view);
-                Assert.Equal(new[] { "Rack", "Matriz", "Extremos y seguridad", "Avanzado", "Partidas del BOM", "Propiedades" },
+                Assert.Equal(new[] { "Rack", "Matriz", "Extremos y seguridad", "Avanzado", "Túneles", "Partidas del BOM", "Propiedades" }, // Lote 16: «Túneles»
                     view.Tabs.Items.Cast<TabItem>().Select(tab => tab.Header as string ?? string.Empty));
                 Assert.Same(view.MatrixTab, view.Tabs.SelectedItem);
 
@@ -97,6 +97,7 @@ namespace RackCad.UI.Tests
                     (view.MatrixTab, new FrameworkElement[] { view.TowerMatrix, view.TowerLoadBox, view.TowerGuideBox, view.InspectorPanel }),
                     (view.SafetyTab, new FrameworkElement[] { view.SafetyTable, view.SafetyInspector, view.ExtremeList, view.TowerGuideEverywhereButton }),
                     (view.AdvancedTab, new FrameworkElement[] { view.TowerModulesList, view.TowerBothSidesBox, view.TowerAdvancedCanvas }),
+                    (view.TunnelsTab, new FrameworkElement[] { view.TowerHasSteel, view.TowerSteelTemplatesText, view.TowerReadSteelButton }),
                 };
                 foreach (var (tab, _) in places)
                 {

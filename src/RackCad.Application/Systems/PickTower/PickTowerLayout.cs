@@ -301,12 +301,28 @@ namespace RackCad.Application.Systems.PickTower
                 var top = module.IsHeader ? TopOf(module)
                     : new[] { Modules.LastOrDefault(one => one.IsHeader && one.Index < module.Index), Modules.FirstOrDefault(one => one.IsHeader && one.Index > module.Index) }
                         .Where(header => header != null).Select(TopOf).DefaultIfEmpty(_rack.Height).Min();
-                return new PickTowerSpan(BaseOf(module.Zone, raisedA, raisedB), top);
+                return new PickTowerSpan(BaseOf(module.Zone, raisedA, raisedB) - (module.Zone == PickTowerZone.Tunnel ? DropAt(line) : 0), top);
             }).ToList();
             var key = string.Join("|", spans.Select(span => Text(span.Base) + ":" + Text(span.Top)));
             return _lines[line] = new PickTowerPostLine(line, spans, spans.Select(span => span.Top).DefaultIfEmpty(_rack.Height).Max(), key);
 
             static string Text(double value) => Math.Round(value, 4).ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Lote 16 (ADR-0088): how much lower than the others what stands over the central tunnel starts in a line, with the steel on: its beam arrives at the web of
+        /// the transfer frame of a tunnel across, under its top flange, and the headers over it go that much lower and are that much taller, so the levels stay
+        /// where they are. 0 in the other lines, and with the steel off.
+        /// </summary>
+        public double DropAt(int line)
+        {
+            if (_rack.Steel is not { IsOn: true } steel || !_rack.HasTunnel || _rack.CrossTunnels == null) return 0;
+            var drop = 0.0;
+            for (var i = 0; i < _rack.CrossTunnels.Count; i++)
+                if (_rack.CrossTunnels[i] is { } tunnel && IsLineRaised(_rack, line, tunnel.Side) && line >= tunnel.From && line + 1 <= tunnel.To
+                    && steel.CrossAt(i) is { Joint: PickTowerTransferJoint.Web } cross)
+                    drop = Math.Max(drop, Math.Max(0, cross.Drop));
+            return drop;
         }
 
         /// <summary>Every post of a line, from side A to side B.</summary>

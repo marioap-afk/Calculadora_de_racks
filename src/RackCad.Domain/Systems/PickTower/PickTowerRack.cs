@@ -236,7 +236,7 @@ namespace RackCad.Domain.Systems.PickTower
         /// <summary>The free height of the tunnels, the central one and those across.</summary>
         public double TunnelClear { get; init; }
 
-        /// <summary>The height of the beam of the central tunnel: its place is kept; the beam itself is not drawn yet.</summary>
+        /// <summary>The height of the beam of the central tunnel: its place is kept, and with <see cref="Steel"/> on, it is the one of its beams.</summary>
         public double TunnelBeam { get; init; }
 
         /// <summary>The height of the beam of the tunnels across, as that of <see cref="TunnelBeam"/>.</summary>
@@ -294,6 +294,12 @@ namespace RackCad.Domain.Systems.PickTower
 
         /// <summary>Lote 11: the floors of the aisles; never null.</summary>
         public PickTowerFloors Floors { get; init; } = PickTowerFloors.Off;
+
+        /// <summary>
+        /// Lote 16 (ADR-0088): the steel of the tunnels, of the rigid frames and the beams of the drawing; never null. While it is on, <see cref="TunnelBeam"/>
+        /// and <see cref="CrossTunnelBeam"/> are the room its beams take, and the tower computes them.
+        /// </summary>
+        public PickTowerSteel Steel { get; init; } = PickTowerSteel.Off;
 
         /// <summary>
         /// Lote 9: the safety elements, one selection per family, as those of a Dinámico: its exit is side A and its entrance is side B, and its

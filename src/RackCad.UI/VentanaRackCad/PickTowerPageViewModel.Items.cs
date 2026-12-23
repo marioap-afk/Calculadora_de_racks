@@ -14,9 +14,9 @@ namespace RackCad.UI.VentanaRackCad
     /// </summary>
     public sealed partial class PickTowerPageViewModel
     {
-        public const int ItemsTabIndex = 4;
+        public const int ItemsTabIndex = 5; // Lote 16: after «Túneles»
 
-        public const int PropertiesTabIndex = 5;
+        public const int PropertiesTabIndex = 6;
 
         private RackBomItemsTabViewModel _itemsTab;
         private RackPropertiesTabViewModel _propertiesTab;
