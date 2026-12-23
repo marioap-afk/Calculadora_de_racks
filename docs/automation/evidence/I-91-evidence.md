@@ -13,6 +13,12 @@
   - `3189ed3f8`: pruebas más estrictas tras la revisión. Con las tres casillas marcadas, el mezzanine se guarda como antes.
 - Este commit de cierre solo toca `docs/`.
 
+## Validación
+
+El 22 de diciembre de 2026 el Owner validó el DLL del Candidato en AutoCAD con la guía de abajo y respondió: «Funciona bien». Es una
+aprobación conjunta del recorrido; no se atribuyen resultados de pasos concretos que no se informaron. No autoriza la integración:
+`main` no cambia sin una orden expresa.
+
 ## Comprobaciones del Candidato
 
 | Comprobación | Resultado |
@@ -103,7 +109,7 @@ Hallazgo B-3 de [A.md](../../paridad/A.md), «Cotas fijas»: lo resuelve el Cand
   - qué más acotar en las plantas.
 - **Matriz y I-92.** `docs/FEATURE-PARITY.md` es generado. Si I-92 se integra antes, el conflicto se resuelve regenerándolo desde los `.psv`.
   `git merge-tree` contra `codex/i92-cortes-equivalentes` (`e4a9bdc7f`) no da conflictos.
-- **Validación del Owner.** No se hizo: la guía está abajo.
+- **Validación del Owner.** APROBADA el 2026-12-22 («Funciona bien»). La guía incluía C09, pero no se informó por separado: la matriz lo deja en V.
 
 ## Guía de validación en AutoCAD
 
