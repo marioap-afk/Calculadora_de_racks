@@ -5,7 +5,7 @@
 - Unidad I-91, Workflow V2, rama `feature/i91-cotas-mezzanine` desde `main` `136e9edda` (con I-89 `212a1f861` e I-90 `136e9edda`).
   Claim-Id `8e4d0e52-1e24-4773-b6dc-00bd2010da5f`.
 - FINAL_CANDIDATE_SHA `3189ed3f8819c0de057e561ea1ea6d697eba66a1`. [Contrato](../../initiatives/I-91-cotas-mezzanine.md), con la Discovery y el Freeze en §3 y §4.
-- Sin integrar en `main`. El Owner pidió dejar un Candidato listo para validar en AutoCAD.
+- El Owner pidió primero un Candidato listo para validar en AutoCAD, sin integrar. Lo validó y ordenó integrarlo el 2026-12-22: «Sí, intégrala».
 - **Referencia anterior a I-91.** Se escribió en `efd274e44`, con el código de `136e9edda` sin cambios y antes de tocar producción:
   `tests/RackCad.Tests/Mezzanine/Golden/mezzanine-cotas-antes-de-I-91.txt`, con 113 vistas de tres mezzanines y sus 1 628 cotas.
 - **Commits de producto:**
@@ -18,6 +18,18 @@
 El 22 de diciembre de 2026 el Owner validó el DLL del Candidato en AutoCAD con la guía de abajo y respondió: «Funciona bien». Es una
 aprobación conjunta del recorrido; no se atribuyen resultados de pasos concretos que no se informaron. No autoriza la integración:
 `main` no cambia sin una orden expresa.
+
+## Integración
+
+- **Orden del Owner:** «Sí, intégrala» (chat, 2026-12-22), después de la validación.
+- **Cierre documental:** este commit. Frente al Candidato solo toca `docs/` y se acredita con su propia CI (ADR-0083).
+- **Merge, CI de `main` y cobertura del Candidato:** en el tag anotado `integration/I-91`, que se crea después de las dos compuertas.
+- **Desviaciones aceptadas** (proceso corto, como I-78-L05):
+  - el contrato hace de Discovery y de Freeze; no hubo revisión del Architect ni conformidad READY aparte;
+  - lo que señaló la revisión independiente se corrigió en `3189ed3f8` sin una segunda revisión;
+  - la Owner Validation no detalla cada paso de la guía;
+  - C09 queda en V en la matriz, porque no se informó por separado.
+- **Lo que queda:** [ideas-futuras](../../ideas-futuras.md), «I-91 — después del cierre».
 
 ## Comprobaciones del Candidato
 

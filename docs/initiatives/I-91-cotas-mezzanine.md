@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-91
 title: Cotas configurables del mezzanine
 type: feature
-status: claimed
+status: integrated
 workflow: V2
 conceptual_initiative: I-91
 delivery_unit: I-91 (una unidad funcional)
@@ -44,7 +44,8 @@ automation:
 
 ## 1. Identidad
 
-**OWNER VALIDATION APROBADA** (2026-12-22, «Funciona bien»). Candidato `3189ed3f8`, sin integrar: espera la orden del Owner. Las pruebas, la CI, el DLL y la guía de validación están en la
+**INTEGRADO** el 2026-12-22, por orden del Owner («Sí, intégrala»), después de su Owner Validation («Funciona bien»). Candidato `3189ed3f8`; el merge `--no-ff` y su
+CI están en el tag `integration/I-91`. Las pruebas, la CI, el DLL y la guía de validación están en la
 [evidencia](../automation/evidence/I-91-evidence.md).
 
 El Owner la ordenó el 2026-12-22, caso (d) de [WORKFLOW](../WORKFLOW.md) §2: «El Owner autoriza iniciar I-91, cotas configurables de
