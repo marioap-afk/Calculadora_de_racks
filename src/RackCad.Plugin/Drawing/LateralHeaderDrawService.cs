@@ -218,12 +218,9 @@ namespace RackCad.Plugin.Drawing
                 payloadJson, products);
 
         /// <summary>The plan of the corte of a rack: its cabecera, by the builder of the systems, and its largueros, grouped as every view is.</summary>
-        private HeaderRunPlan CortePlan(RackFrameConfiguration cabecera, IReadOnlyList<HeaderBlockInstance> largueros, RackCatalog catalog, string blockName)
-        {
-            var parameters = LateralHeaderParametersFactory.FromConfiguration(cabecera);
-            var layout = Merge(builder.BuildForSystem(cabecera, parameters, catalog), largueros);
-            return HeaderInstanceGrouper.Group(layout.Instances, blockName);
-        }
+        /// <remarks>I-92: the one composition of <see cref="RackCad.Application.Systems.Selective.SelectiveLateralBuilder.CortePlan(RackFrameConfiguration, IReadOnlyList{HeaderBlockInstance}, RackCatalog, string)"/>, which the panel compares.</remarks>
+        private static HeaderRunPlan CortePlan(RackFrameConfiguration cabecera, IReadOnlyList<HeaderBlockInstance> largueros, RackCatalog catalog, string blockName)
+            => RackCad.Application.Systems.Selective.SelectiveLateralBuilder.CortePlan(cabecera, largueros, catalog, blockName);
 
         /// <summary>
         /// Draw one cabecera as its own block at a GIVEN point (no jig), embedding its payload on the definition.

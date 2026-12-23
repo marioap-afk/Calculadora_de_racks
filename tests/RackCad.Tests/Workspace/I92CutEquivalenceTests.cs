@@ -124,6 +124,26 @@ public class I92CutEquivalenceTests
     }
 
     [Fact]
+    public void WithOnlyMissingACutMarkedByHandInAGroupAlreadyDrawnStaysAsTheChoiceOfTheUser()
+    {
+        // S-2: the group adds none, but a cut the user marked is an individual choice and stays (its repeats still leave).
+        var choice = SixPosts();
+        choice.Know(new[] { P(3) });
+        Assert.True(choice.SetOnlyMissing(true));
+        choice.Mark(P(1));
+        choice.Mark(P(6));
+        Assert.True(choice.MarkDistinctCuts());
+        Assert.Equal(new[] { P(1), P(2), P(4) }, choice.ToInsert);
+    }
+
+    [Fact]
+    public void FreeTextCannotMakeTwoDifferentPiecesReadTheSame()
+    {
+        Assert.NotEqual(Sig(Piece(p => { p.Text = "a|b"; p.DimensionStyleName = "c"; })), Sig(Piece(p => { p.Text = "a"; p.DimensionStyleName = "b|c"; })));
+        Assert.NotEqual(Sig(Piece(p => p.Text = null)), Sig(Piece(p => p.Text = "")));
+    }
+
+    [Fact]
     public void TheGroupsAreWorkedOutAgainWhenTheDraftChangesAndTheMarksStay()
     {
         var choice = SixPosts();
@@ -171,8 +191,10 @@ public class I92CutEquivalenceTests
 
         Assert.Equal("Cada corte se dibuja distinto.", RackCutEquivalenceText.Describe(Choice("a", "b")));
         Assert.Equal("No se pudo comprobar si los cortes se dibujan iguales: elígelos uno a uno.", RackCutEquivalenceText.Describe(Choice(null, null)));
-        Assert.Equal("Se dibujan iguales: A, postes 1 y 2. No se pudo comprobar el dibujo de poste 3: queda aparte.",
+        Assert.Equal("Se dibujan iguales: A, postes 1 y 2. No se pudo comprobar el dibujo del poste 3: queda aparte.",
             RackCutEquivalenceText.Describe(Choice("a", "a", null)));
+        Assert.Equal("Se dibujan iguales: A, postes 1 y 2. No se pudo comprobar el dibujo de los postes 3 y 4: quedan aparte.",
+            RackCutEquivalenceText.Describe(Choice("a", "a", null, null)));
         Assert.Equal(string.Empty, RackCutEquivalenceText.Describe(Choice("a")));
 
         var stations = new RackViewInsertChoice(RackSystemKind.Cantilever, new[]
@@ -180,6 +202,13 @@ public class I92CutEquivalenceTests
             new RackViewInsertOption("Lateral · estación 1", S(1), "x"), new RackViewInsertOption("Lateral · estación 2", S(2), "x"),
         });
         Assert.Equal("igual que la estación 2", RackCutEquivalenceText.SameAs(stations, S(1)));
+        var unprovedStations = new RackViewInsertChoice(RackSystemKind.Cantilever, new[]
+        {
+            new RackViewInsertOption("Lateral · estación 1", S(1), "x"), new RackViewInsertOption("Lateral · estación 2", S(2)),
+            new RackViewInsertOption("Lateral · estación 3", S(3)),
+        });
+        Assert.Equal("Cada corte se dibuja distinto. No se pudo comprobar el dibujo de las estaciones 2 y 3: quedan aparte.",
+            RackCutEquivalenceText.Describe(unprovedStations));
     }
 
     // ------------------------------------------------------------------ the fingerprint: any drawn field makes another cut

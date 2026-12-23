@@ -37,7 +37,7 @@
             <!-- «Todos los postes» / «Ninguno»: made only for the group with lateral cuts, so no hidden button repeats their names
                  (correction 8 of the review). Its DataContext is the group. -->
             <DataTemplate x:Key="CutsButtons" DataType="{x:Type local:RackViewInsertGroupItem}">
-                <StackPanel Orientation="Horizontal">
+                <WrapPanel Orientation="Horizontal"> <!-- I-92: three buttons, they wrap in a narrow panel -->
                     <Button Content="{Binding MarkAllLabel}" Style="{StaticResource SmallButton}" IsEnabled="{Binding CanMarkAll}"
                             AutomationProperties.Name="{Binding MarkAllName}" Click="OnMarkAllCutsClick" />
                     <Button Content="Ninguno" Style="{StaticResource SmallButton}" IsEnabled="{Binding CanMarkNone}"
@@ -46,7 +46,7 @@
                     <Button Content="Solo los distintos" Style="{StaticResource SmallButton}" IsEnabled="{Binding CanMarkDistinct}"
                             AutomationProperties.Name="{Binding MarkDistinctName}" Click="OnMarkDistinctCutsClick"
                             Visibility="{Binding HasDistinctCuts, Converter={StaticResource FlagToVisibility}}" />
-                </StackPanel>
+                </WrapPanel>
             </DataTemplate>
             <!-- I-90 (V03): «Todas» / «Ninguna» of a group of two or more views without lateral cuts. Its DataContext is the group. -->
             <DataTemplate x:Key="GroupButtons" DataType="{x:Type local:RackViewInsertGroupItem}">

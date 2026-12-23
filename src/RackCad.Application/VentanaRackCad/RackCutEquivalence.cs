@@ -69,17 +69,20 @@ namespace RackCad.Application.VentanaRackCad
         {
             if (instance == null) return "null";
             var text = new StringBuilder();
-            text.Append(instance.Role).Append('|').Append(instance.PieceId).Append('|').Append(instance.BlockName).Append('|').Append(instance.View)
+            text.Append(instance.Role).Append('|').Append(T(instance.PieceId)).Append('|').Append(T(instance.BlockName)).Append('|').Append(T(instance.View))
                 .Append('|').Append(D(instance.Insertion.X)).Append(',').Append(D(instance.Insertion.Y))
                 .Append('|').Append(D(instance.ConnectionAnchor.X)).Append(',').Append(D(instance.ConnectionAnchor.Y))
                 .Append('|').Append(D(instance.RotationRadians)).Append('|').Append(instance.MirroredX ? 'X' : '-').Append(instance.MirroredY ? 'Y' : '-')
-                .Append('|').Append(instance.Text).Append('|').Append(D(instance.TextHeight)).Append('|').Append(D(instance.DimensionOffset))
-                .Append('|').Append(instance.DimensionStyleName);
+                .Append('|').Append(T(instance.Text)).Append('|').Append(D(instance.TextHeight)).Append('|').Append(D(instance.DimensionOffset))
+                .Append('|').Append(T(instance.DimensionStyleName));
             // The drawer sets the parameters by name, case-insensitively: two spellings of one name are one parameter.
             foreach (var pair in instance.DynamicParameters.OrderBy(p => p.Key.ToUpperInvariant(), StringComparer.Ordinal))
-                text.Append('|').Append(pair.Key.ToUpperInvariant()).Append('=').Append(D(pair.Value));
+                text.Append('|').Append(T(pair.Key.ToUpperInvariant())).Append('=').Append(D(pair.Value));
             return text.ToString();
         }
+
+        // Free text goes with its length first, so no text can make two different instances read the same ("a|b" + "c" vs "a" + "b|c").
+        private static string T(string value) => value == null ? "~" : value.Length.ToString(CultureInfo.InvariantCulture) + ":" + value;
 
         // Round-trip, culture-free; −0 is 0 (the same number).
         private static string D(double value) => (value == 0.0 ? 0.0 : value).ToString("R", CultureInfo.InvariantCulture);
@@ -134,8 +137,9 @@ namespace RackCad.Application.VentanaRackCad
             {
                 return build() ?? new Dictionary<RackViewAddress, string>();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Diagnostics.RackLog.Exception("I-92 firmas de los cortes", ex); // safe, but not silent
                 return new Dictionary<RackViewAddress, string>();
             }
         }
@@ -185,8 +189,12 @@ namespace RackCad.Application.VentanaRackCad
                 text = "Cada corte se dibuja distinto.";
             }
 
-            if (unproved.Count > 0) text += " No se pudo comprobar " + (unproved.Count == 1 ? "el dibujo de" : "el dibujo de los") + " " + Numbers(unproved) + ": "
-                                           + (unproved.Count == 1 ? "queda aparte." : "quedan aparte.");
+            if (unproved.Count > 0)
+            {
+                var station = unproved[0].Variant.Kind == RackViewVariantKind.Station;
+                var of = unproved.Count == 1 ? (station ? "de la " : "del ") : (station ? "de las " : "de los ");
+                text += " No se pudo comprobar el dibujo " + of + Numbers(unproved) + ": " + (unproved.Count == 1 ? "queda aparte." : "quedan aparte.");
+            }
             return text;
         }
 

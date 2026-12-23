@@ -39,10 +39,16 @@ namespace RackCad.Application.Systems.Selective
         public static HeaderRunPlan CortePlan(SelectiveCorte corte, RackCatalog catalog, string namePrefix)
         {
             if (corte == null) throw new ArgumentNullException(nameof(corte));
-            var parameters = LateralHeaderParametersFactory.FromConfiguration(corte.Cabecera);
-            var layout = new LateralHeaderLayoutBuilder().BuildForSystem(corte.Cabecera, parameters, catalog);
+            return CortePlan(corte.Cabecera, corte.Largueros, catalog, namePrefix);
+        }
+
+        /// <summary>The same plan from the cabecera and the largueros of a corte (the redraw in place of a corte of the drawing uses it).</summary>
+        public static HeaderRunPlan CortePlan(RackFrameConfiguration cabecera, IReadOnlyList<HeaderBlockInstance> largueros, RackCatalog catalog, string namePrefix)
+        {
+            var parameters = LateralHeaderParametersFactory.FromConfiguration(cabecera);
+            var layout = new LateralHeaderLayoutBuilder().BuildForSystem(cabecera, parameters, catalog);
             var instances = new List<HeaderBlockInstance>(layout.Instances);
-            instances.AddRange(corte.Largueros);
+            if (largueros != null) instances.AddRange(largueros);
             return HeaderInstanceGrouper.Group(instances, namePrefix);
         }
 

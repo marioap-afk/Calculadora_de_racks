@@ -118,5 +118,8 @@ del cliente.
 8. **Dinámico y Push Back.** Uno de frentes iguales muestra letras; uno escalonado, no. En Push Back de dos sentidos comparar un corte A con
    otro A del dibujo.
 9. **Cantilever.** Tres estaciones iguales: «Se dibujan iguales: A, estaciones 1 a 3». «Solo los distintos» inserta solo la estación 1.
-10. **Lo que no cambia.** Colocación manual y en fila, cancelar a la mitad, `U` y `REDO`, guardar, cerrar y reabrir. Un corte insertado como
+10. **Ancho mínimo.** Con la ventana estrecha, «Todas las estaciones», «Ninguno» y «Solo los distintos» pasan a la línea siguiente sin cortarse.
+11. **Variables.** Con un rack vinculado a una variable de proyecto, cambiarla desde otro rack con el panel abierto y anotar si las letras
+    cambian antes de insertar y si los cortes insertados coinciden con lo que decía el panel (S-5).
+12. **Lo que no cambia.** Colocación manual y en fila, cancelar a la mitad, `U` y `REDO`, guardar, cerrar y reabrir. Un corte insertado como
     representante es el de ese poste, con la identidad del rack, y el BOM es el mismo con uno o con todos los cortes.
