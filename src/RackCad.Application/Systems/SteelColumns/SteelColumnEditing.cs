@@ -62,10 +62,18 @@ namespace RackCad.Application.Systems.SteelColumns
             return new SteelColumnGusset { Place = place, Count = 1, Spacing = 4, Thickness = 0.5, Along = along, Tall = Math.Max(along, Math.Min(2 * along, 12)), Clip = 0.75 };
         }
 
-        /// <summary>The next group of gussets: in the first place where there is none yet, so it is not over the ones there are.</summary>
+        /// <summary>The ones offered under a cap: up to near its edge, and as tall as they are long, but not under 6".</summary>
+        public static SteelColumnGusset GussetFor(SteelColumnSection section, SteelColumnCap cap, SteelColumnPlace place = SteelColumnPlace.FirstAndSecond) =>
+            GussetFor(section, cap == null ? null : new SteelColumnBasePlate { Width = cap.Width, Depth = cap.Depth, MoveX = cap.MoveX, MoveZ = cap.MoveZ }, place) is var offered
+                ? offered with { IsAtTop = true, Tall = Math.Max(6, offered.Along), Clip = Math.Min(0.75, Math.Round(offered.Along / 4 * 8) / 8) } : null;
+
+        /// <summary>The ones offered for that place, on the base plate or under the cap.</summary>
+        public static SteelColumnGusset GussetFor(SteelColumnContent content, SteelColumnSection section, SteelColumnPlace place, bool isAtTop) => isAtTop ? GussetFor(section, content.Cap, place) : GussetFor(section, content.Base, place);
+
+        /// <summary>The next group of gussets of the base: in the first place where there is none yet, so it is not over the ones there are.</summary>
         public static SteelColumnGusset NewGusset(SteelColumnContent content, SteelColumnSection section)
         {
-            var taken = (section == null ? Array.Empty<SteelColumnPlace>() : content.Gussets.SelectMany(one => one.Place == SteelColumnPlace.FlangeTips ? new[] { one.Place } : section.RoomsOf(one.Place).Select(room => room.Place)).ToArray()).ToHashSet();
+            var taken = (section == null ? Array.Empty<SteelColumnPlace>() : content.Gussets.Where(one => !one.IsAtTop).SelectMany(one => one.Place == SteelColumnPlace.FlangeTips ? new[] { one.Place } : section.RoomsOf(one.Place).Select(room => room.Place)).ToArray()).ToHashSet();
             bool IsFree(SteelColumnPlace place) => place == SteelColumnPlace.FlangeTips ? !taken.Contains(place) : section.RoomsOf(place).All(room => !taken.Contains(room.Place));
             var free = section?.GussetPlaces().Select(place => (SteelColumnPlace?)place.Place).FirstOrDefault(place => IsFree(place.Value));
             return GussetFor(section, content.Base, free ?? SteelColumnPlace.FirstAndSecond);
@@ -104,8 +112,9 @@ namespace RackCad.Application.Systems.SteelColumns
             {
                 Kind = kind,
                 Seat = kind == SteelColumnArrivalKind.Seat ? SeatFor(beam) : null,
-                Tab = kind == SteelColumnArrivalKind.ShearTab ? TabFor(beam) : null,
+                Tab = kind is SteelColumnArrivalKind.ShearTab or SteelColumnArrivalKind.FlangePlates ? TabFor(beam) : null,
                 Bracket = kind == SteelColumnArrivalKind.Bracket ? BracketFor(beam) : null,
+                FlangePlates = kind == SteelColumnArrivalKind.FlangePlates ? FlangePlatesFor(beam) : null,
             };
         }
 
@@ -117,7 +126,7 @@ namespace RackCad.Application.Systems.SteelColumns
         {
             var changed = arrival with { Beam = beam, BeamTemplateId = template?.Id, BeamTemplateName = template?.Name };
             var kind = KindFor(beam, arrival.AtRightEnd, catalog);
-            if (kind == SteelColumnArrivalKind.Seat && arrival.Kind is SteelColumnArrivalKind.ShearTab or SteelColumnArrivalKind.Bracket) kind = arrival.Kind;
+            if (kind == SteelColumnArrivalKind.Seat && arrival.Kind is SteelColumnArrivalKind.ShearTab or SteelColumnArrivalKind.Bracket or SteelColumnArrivalKind.FlangePlates) kind = arrival.Kind;
             var isOwn = arrival.Beam != null && kind == arrival.Kind && !arrival.Equals(WithKind(arrival, kind, catalog));
             return isOwn ? changed : WithKind(changed, kind, catalog);
         }
@@ -137,9 +146,9 @@ namespace RackCad.Application.Systems.SteelColumns
             return isOfEnd || isOffered ? WithKind(arrival, KindFor(arrival.Beam, arrival.AtRightEnd, catalog), catalog) : arrival;
         }
 
-        /// <summary>The ways of receiving that beam: the three of the column, and the holes of what its end has.</summary>
+        /// <summary>The ways of receiving that beam: the four of the column, and the holes of what its end has.</summary>
         public static IReadOnlyList<SteelColumnArrivalKind> KindsFor(SteelColumnArrival arrival, StructuralSectionCatalog catalog) =>
-            new[] { SteelColumnArrivalKind.Seat, SteelColumnArrivalKind.ShearTab, SteelColumnArrivalKind.Bracket }.Append(KindFor(arrival.Beam, arrival.AtRightEnd, catalog)).Append(arrival.Kind).Distinct().ToArray();
+            new[] { SteelColumnArrivalKind.Seat, SteelColumnArrivalKind.ShearTab, SteelColumnArrivalKind.Bracket, SteelColumnArrivalKind.FlangePlates }.Append(KindFor(arrival.Beam, arrival.AtRightEnd, catalog)).Append(arrival.Kind).Distinct().ToArray();
 
         /// <summary>The beam the page adds: on a seat, at the right, halfway up.</summary>
         public static SteelColumnArrival NewArrival(double height, StructuralSectionCatalog catalog)
@@ -169,6 +178,12 @@ namespace RackCad.Application.Systems.SteelColumns
         public static SteelColumnBracket BracketFor(SteelBeamSection beam) => new SteelColumnBracket
         {
             Width = WideFor(beam), Reach = 10, Thickness = 0.5, Ribs = 2, RibSpacing = WideFor(beam) - 1.5, RibHeight = 9, RibThickness = 0.5, HoleDiameter = Hole, Gage = GageOf(beam), FromColumn = 6,
+        };
+
+        /// <summary>As wide as the beam and a little more, for three rows of bolts, with 1/4" over it so the beam goes in.</summary>
+        public static SteelColumnFlangePlates FlangePlatesFor(SteelBeamSection beam) => new SteelColumnFlangePlates
+        {
+            Width = Math.Max(4, Math.Ceiling(((beam?.Width ?? 6.5) + 0.5) * 2 - 1e-6) / 2), Reach = 10, Thickness = 0.625, Shim = 0.25, HoleDiameter = Hole, Rows = 3, Pitch = 3, Gage = GageOf(beam), FromColumn = 2.5,
         };
 
         /// <summary>The column without one of its beams: the stiffeners in front of it go too, and the others go on after the one they follow.</summary>
@@ -240,12 +255,17 @@ namespace RackCad.Application.Systems.SteelColumns
         private static SteelColumnContent Fitted(SteelColumnContent changed, SteelColumnContent content, SteelColumnSection before, SteelColumnSection after)
         {
             var plate = before == null ? content.Base : Fitted(content.Base, before, after);
+            var cap = before != null && content.Cap != null && content.Cap.Equals(CapFor(before)) ? CapFor(after) : content.Cap;
             var (gussets, holes) = (after.GussetPlaces().Select(place => place.Place).ToHashSet(), after.HolePlaces().Select(place => place.Place).ToArray());
             return changed with
             {
                 Base = plate,
-                Cap = before != null && content.Cap != null && content.Cap.Equals(CapFor(before)) ? CapFor(after) : content.Cap,
-                Gussets = content.Gussets.Select(one => before != null && one.Equals(GussetFor(before, content.Base, one.Place)) ? GussetFor(after, plate, gussets.Contains(one.Place) ? one.Place : SteelColumnPlace.FirstAndSecond) : gussets.Contains(one.Place) ? one : one with { Place = SteelColumnPlace.FirstAndSecond }).ToArray(),
+                Cap = cap,
+                Gussets = content.Gussets.Select(one =>
+                {
+                    var place = gussets.Contains(one.Place) ? one.Place : SteelColumnPlace.FirstAndSecond;
+                    return before != null && one.Equals(GussetFor(content, before, one.Place, one.IsAtTop)) ? GussetFor(content with { Base = plate, Cap = cap }, after, place, one.IsAtTop) : one with { Place = place };
+                }).ToArray(),
                 HoleGroups = content.HoleGroups.Select(one => holes.Contains(one.Place) ? one : one with { Place = holes[0] }).ToArray(),
             };
         }

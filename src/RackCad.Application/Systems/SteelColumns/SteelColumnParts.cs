@@ -26,10 +26,10 @@ namespace RackCad.Application.Systems.SteelColumns
     /// <summary>An anchor, or a hole of the cap, in its place, with its number: from the left to the right, and in each row from the back to the front.</summary>
     public sealed record SteelColumnPlacedHole(int Number, double X, double Z);
 
-    /// <summary>One gusset of the base in its place: the side it stands on, with its surface where the gusset starts, and how far to the right of it.</summary>
+    /// <summary>One gusset in its place: the side it stands on, with its surface where the gusset starts, and how far to the right of it.</summary>
     public sealed record SteelColumnPlacedGusset(int Group, SteelColumnRoom Room, double Across)
     {
-        /// <summary>What it takes of the base plate.</summary>
+        /// <summary>What it takes of the base plate, or of the cap.</summary>
         public SteelColumnBox Foot(SteelColumnGusset gusset)
         {
             var (one, other) = (Room.At(Room.Offset, Across - gusset.Thickness / 2), Room.At(Room.Offset + gusset.Along, Across + gusset.Thickness / 2));
@@ -117,8 +117,14 @@ namespace RackCad.Application.Systems.SteelColumns
         /// <summary>Of the beam of a frame: a plate or an angle of its ends.</summary>
         Plate,
 
-        /// <summary>In a frame, what fills the room over the beam: it is drawn, not counted.</summary>
+        /// <summary>What fills the room between a beam and the plate over it: it is seen where its beam is, and not counted.</summary>
         Shim,
+
+        /// <summary>A plate welded to the column on a flange of the beam.</summary>
+        FlangePlate,
+
+        /// <summary>A gusset under the cap.</summary>
+        CapGusset,
     }
 
     /// <summary>
@@ -223,16 +229,25 @@ namespace RackCad.Application.Systems.SteelColumns
 
         public SteelColumnPlacedArrival ArrivalAt(int index) => Arrivals.FirstOrDefault(arrival => arrival.Index == index);
 
-        /// <summary>The heights of the middle of the stiffeners of a group: one, or two, where the beam in front of them pushes and pulls.</summary>
+        /// <summary>
+        /// The heights of the middle of the stiffeners of a group: one, or two, where the beam in front of them pushes and pulls. In a column that ends there the cap does the work of the
+        /// upper ones, which are not there.
+        /// </summary>
         public IReadOnlyList<double> HeightsOf(SteelColumnStiffener stiffener)
         {
             if (stiffener.Arrival is not int index) return new[] { HeightOf(stiffener.From, stiffener.At) };
-            return ArrivalAt(index) is { } arrival ? new[] { PushOf(arrival, true), PushOf(arrival, false) } : Array.Empty<double>();
+            if (ArrivalAt(index) is not { } arrival) return Array.Empty<double>();
+            var (upper, lower) = (PushOf(arrival, true), PushOf(arrival, false));
+            var isCapThere = Column.Content.Cap != null && upper + stiffener.Thickness / 2 > ProfileEnd + 1e-6 && upper <= Column.Height + 1e-6;
+            return isCapThere ? new[] { lower } : new[] { upper, lower };
         }
 
-        // In front of the flange of the beam; or, with a gusset closed by a plate, of that plate where it meets the end plate, which takes the push of the flange there.
+        // In front of the flange of the beam; or, with a gusset closed by a plate, of that plate where it meets the end plate, which takes the push of the flange there. The plates of the
+        // flanges take it themselves.
         private static double PushOf(SteelColumnPlacedArrival arrival, bool isAbove)
         {
+            if (arrival.Arrival.Kind == SteelColumnArrivalKind.FlangePlates && arrival.Arrival.FlangePlates is { } plates)
+                return isAbove ? arrival.Top + plates.Shim + plates.Thickness / 2 : arrival.Bottom - plates.Thickness / 2;
             if (arrival.Arrival.Kind == SteelColumnArrivalKind.BeamPlate && arrival.Beam.GussetPlates.FirstOrDefault(plate => plate.IsRight == arrival.Arrival.AtRightEnd && plate.IsAbove == isAbove) is { } haunch)
                 return arrival.Top + (haunch.Outline[0].Y + haunch.Outline[3].Y) / 2;
             var half = arrival.Beam.Section.FlangeThickness / 2;
@@ -343,7 +358,12 @@ namespace RackCad.Application.Systems.SteelColumns
                 case SteelColumnArrivalKind.ShearTab:
                     return placed with { From = placed.TabTop - (arrival.Tab?.Height ?? 0), To = placed.TabTop };
                 case SteelColumnArrivalKind.Bracket:
-                    return placed with { From = placed.Bottom - (arrival.Bracket?.Thickness ?? 0) - (arrival.Bracket?.RibHeight ?? 0), To = placed.Bottom };
+                    return placed with
+                    {
+                        From = placed.Bottom - (arrival.Bracket?.Thickness ?? 0) - (arrival.Bracket?.RibHeight ?? 0), To = arrival.Bracket?.HasTopAngle == true ? placed.Top + TopAngleLeg : placed.Bottom,
+                    };
+                case SteelColumnArrivalKind.FlangePlates:
+                    return placed with { From = placed.Bottom - (arrival.FlangePlates?.Thickness ?? 0), To = placed.Top + (arrival.FlangePlates?.Shim ?? 0) + (arrival.FlangePlates?.Thickness ?? 0) };
                 default:
                     if (arrival.Seat is not { } seat || LegsOf(seat.SectionId) is not { } legs) return placed with { From = placed.Bottom, To = placed.Bottom };
                     var (up, out_) = seat.LongLegUp ? (legs.Long, legs.Short) : (legs.Short, legs.Long);
@@ -402,9 +422,18 @@ namespace RackCad.Application.Systems.SteelColumns
 
         private static SteelPoint RightOf(SteelColumnRoom room) => SteelColumnRoom.RightOf(SteelColumnRoom.OutOf(room.Face)) is var right ? new SteelPoint(right.X, 0, right.Z) : default;
 
-        // Two holes of the flange of a beam, on what it rests on.
-        private static SteelColumnDrill[] Rests(SteelColumnRoom room, double out_, double gage, double y, double diameter, double depth) => new[] { -1, 1 }
-            .Select(side => room.At(room.Offset + out_, room.Middle + side * gage / 2)).Select(at => DownThrough(at.X, y, at.Z, diameter, depth)).ToArray();
+        // Two holes of the flange of a beam, on what it rests on; or some rows of them.
+        private static SteelColumnDrill[] Rests(SteelColumnRoom room, double out_, double gage, double y, double diameter, double depth, int rows = 1, double pitch = 0) => Enumerable.Range(0, Math.Max(0, rows))
+            .SelectMany(row => new[] { -1, 1 }.Select(side => room.At(room.Offset + out_ + row * pitch, room.Middle + side * gage / 2))).Select(at => DownThrough(at.X, y, at.Z, diameter, depth)).ToArray();
+
+        // The angle over a beam, which only keeps it from turning over: its two legs.
+        private IEnumerable<SteelColumnPiece> TopAngleOf(SteelColumnPlacedArrival placed)
+        {
+            var (room, at, start, middle) = (placed.Room, placed.Index, placed.Room.Offset, placed.Room.Middle);
+            var (top, wide) = (++_bodies, TopAngleLengthOf(placed) / 2);
+            yield return OnSide(room, SteelColumnPieceKind.TopAngle, at, top, start, start + TopAngleThickness, middle - wide, middle + wide, placed.Top, placed.Top + TopAngleLeg);
+            yield return OnSide(room, SteelColumnPieceKind.TopAngle, at, top, start + TopAngleThickness, start + TopAngleLeg, middle - wide, middle + wide, placed.Top, placed.Top + TopAngleThickness);
+        }
 
         private IEnumerable<SteelColumnPiece> PiecesOf()
         {
@@ -437,10 +466,12 @@ namespace RackCad.Application.Systems.SteelColumns
             {
                 var gusset = content.Gussets[placed.Group];
                 var (start, clip) = (placed.Room.Offset, Math.Max(0, Math.Min(gusset.Clip, MostClipOf(gusset))));
+                var (foot, up) = gusset.IsAtTop ? (ProfileEnd, -1) : (ProfileStart, 1); // under the cap it hangs from it
                 var outline = clip > 0
-                    ? new[] { (start + clip, ProfileStart), (start + gusset.Along, ProfileStart), (start, ProfileStart + gusset.Tall), (start, ProfileStart + clip) }
-                    : new[] { (start, ProfileStart), (start + gusset.Along, ProfileStart), (start, ProfileStart + gusset.Tall) };
-                yield return Standing(placed.Room, SteelColumnPieceKind.Gusset, placed.Group, ++_bodies, outline, placed.Across - gusset.Thickness / 2, placed.Across + gusset.Thickness / 2);
+                    ? new[] { (start + clip, foot), (start + gusset.Along, foot), (start, foot + up * gusset.Tall), (start, foot + up * clip) }
+                    : new[] { (start, foot), (start + gusset.Along, foot), (start, foot + up * gusset.Tall) };
+                yield return Standing(placed.Room, gusset.IsAtTop ? SteelColumnPieceKind.CapGusset : SteelColumnPieceKind.Gusset, placed.Group, ++_bodies, outline, placed.Across - gusset.Thickness / 2,
+                    placed.Across + gusset.Thickness / 2);
             }
 
             if (content.Cap is { } cap)
@@ -481,14 +512,21 @@ namespace RackCad.Application.Systems.SteelColumns
                 if (seat.StiffenerThickness is double thickness)
                     yield return Standing(room, SteelColumnPieceKind.SeatStiffener, at, ++_bodies, StiffenerOf(legs).Select(point => (start + point.Out, placed.Bottom + point.Y)), middle - thickness / 2, middle + thickness / 2);
                 if (seat.HasTopAngle)
-                {
-                    var (top, wide) = (++_bodies, TopAngleLengthOf(placed) / 2);
-                    yield return OnSide(room, SteelColumnPieceKind.TopAngle, at, top, start, start + TopAngleThickness, middle - wide, middle + wide, placed.Top, placed.Top + TopAngleLeg);
-                    yield return OnSide(room, SteelColumnPieceKind.TopAngle, at, top, start + TopAngleThickness, start + TopAngleLeg, middle - wide, middle + wide, placed.Top, placed.Top + TopAngleThickness);
-                }
+                    foreach (var piece in TopAngleOf(placed)) yield return piece;
             }
 
-            if (arrival.Kind == SteelColumnArrivalKind.ShearTab && arrival.Tab is { } tab)
+            if (arrival.Kind == SteelColumnArrivalKind.FlangePlates && arrival.FlangePlates is { } plates)
+            {
+                var (half, end) = (plates.Width / 2, start + plates.Reach);
+                foreach (var top in new[] { placed.Top + plates.Shim + plates.Thickness, placed.Bottom })
+                    yield return OnSide(room, SteelColumnPieceKind.FlangePlate, at, ++_bodies, start, end, middle - half, middle + half, top - plates.Thickness, top,
+                        Rests(room, plates.FromColumn, plates.Gage, top, plates.HoleDiameter, plates.Thickness, plates.Rows, plates.Pitch));
+                // The filler goes with the beam, from where it starts to the tip of the plate, and as wide as the narrower of the two.
+                if (plates.Shim > 0 && plates.Reach > ShortOf(arrival) && Math.Min(plates.Width, placed.Beam.Section.Width) / 2 is var wide)
+                    yield return OnSide(room, SteelColumnPieceKind.Shim, at, ++_bodies, start + ShortOf(arrival), end, middle - wide, middle + wide, placed.Top, placed.Top + plates.Shim);
+            }
+
+            if (arrival.Kind is SteelColumnArrivalKind.ShearTab or SteelColumnArrivalKind.FlangePlates && arrival.Tab is { } tab)
             {
                 var side = placed.WebSide;
                 yield return OnSide(room, SteelColumnPieceKind.Tab, at, ++_bodies, start, start + tab.Width, side, side + tab.Thickness, placed.TabTop - tab.Height, placed.TabTop,
@@ -503,6 +541,8 @@ namespace RackCad.Application.Systems.SteelColumns
                     yield return Standing(room, SteelColumnPieceKind.Rib, at, ++_bodies,
                         new[] { (start, placed.Bottom - bracket.Thickness), (start + RibReachOf(bracket), placed.Bottom - bracket.Thickness), (start, placed.Bottom - bracket.Thickness - bracket.RibHeight) },
                         middle + across - bracket.RibThickness / 2, middle + across + bracket.RibThickness / 2);
+                if (bracket.HasTopAngle)
+                    foreach (var piece in TopAngleOf(placed)) yield return piece;
             }
         }
 
@@ -531,7 +571,7 @@ namespace RackCad.Application.Systems.SteelColumns
             double Out(double x) => start + beam.FromFace(isRight, x);
             var body = ++_bodies;
             var from = Out(isRight ? beam.ProfileEnd : beam.ProfileStart);
-            var reach = room.Offset + Math.Max(18, Math.Max(short_ + 12, (arrival.Bracket?.Reach ?? 0) + 6));
+            var reach = room.Offset + Math.Max(18, Math.Max(short_ + 12, Math.Max(arrival.Bracket?.Reach ?? 0, arrival.FlangePlates?.Reach ?? 0) + 6));
             foreach (var box in beam.Section.Boxes.Where(box => box.Part != SteelBeamSectionPart.Bore))
                 yield return OnSide(room, SteelColumnPieceKind.Beam, placed.Index, body, from, reach, placed.Across(box.MinZ), placed.Across(box.MaxZ), placed.Top + box.MinY, placed.Top + box.MaxY);
             if (beam.PlateAt(isRight) is { } plate)

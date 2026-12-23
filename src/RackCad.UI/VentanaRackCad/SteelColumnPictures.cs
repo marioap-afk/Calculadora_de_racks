@@ -40,9 +40,12 @@ namespace RackCad.UI.VentanaRackCad
                 case SteelColumnPageTab.Base:
                     return content.Base == null ? new[] { Main(BaseSolid(MainWidth, 340)) } : new[] { Main(BasePlan(parts)), Half(BaseSide(parts)), Half(BaseSolid(HalfWidth, 240)) };
                 case SteelColumnPageTab.Gussets:
+                    if (at < content.Gussets.Count && content.Gussets[at].IsAtTop && parts.Gussets.Any(one => one.Group == at))
+                        return new[] { Main(Gusset(parts, at)), content.Cap == null ? Main(Solid("La punta en 3D", SteelColumnIsometric.Top(parts), MainWidth, 320)) : Main(CapPlan(parts)), Main(Solid("La punta en 3D, desde abajo", SteelColumnIsometric.Top(parts), MainWidth, 320)) }
+                            .Take(content.Cap == null ? 2 : 3).ToArray();
                     return parts.Gussets.Any(one => one.Group == at) ? new[] { Main(Gusset(parts, at)), Half(Plan(parts, HalfWidth, 260)), Half(BaseSolid(HalfWidth, 260)) } : new[] { Main(BaseSolid(MainWidth, 340)) };
                 case SteelColumnPageTab.Top:
-                    var top = Main(Solid("La punta en 3D", SteelColumnIsometric.Top(parts), MainWidth, 320));
+                    var top = Main(Solid(content.Gussets.Any(one => one.IsAtTop) ? "La punta en 3D, desde abajo" : "La punta en 3D", SteelColumnIsometric.Top(parts), MainWidth, 320));
                     return content.Cap == null ? new[] { top } : new[] { Main(CapPlan(parts)), top };
                 case SteelColumnPageTab.Arrivals:
                     return parts.ArrivalAt(at) is { } arrival
@@ -99,7 +102,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             SteelColumnPieceKind.Profile => SteelBeamLooks.Steel,
             SteelColumnPieceKind.Stiffener => SteelBeamLooks.Stiffener,
-            SteelColumnPieceKind.Gusset or SteelColumnPieceKind.SeatStiffener or SteelColumnPieceKind.Rib => SteelBeamLooks.Gusset,
+            SteelColumnPieceKind.Gusset or SteelColumnPieceKind.CapGusset or SteelColumnPieceKind.SeatStiffener or SteelColumnPieceKind.Rib => SteelBeamLooks.Gusset,
             SteelColumnPieceKind.Washer or SteelColumnPieceKind.Nut or SteelColumnPieceKind.Rod => Anchor,
             SteelColumnPieceKind.Grout => Grout,
             SteelColumnPieceKind.Beam => SteelBeamLooks.Other,
@@ -295,14 +298,15 @@ namespace RackCad.UI.VentanaRackCad
             var shown = placed.Where(one => SteelColumnDetails.IsSeenFromFront(one.Room.Face) == isFront).OrderByDescending(Outwards).First();
             var side = Outwards(shown) > 0 ? 1 : -1;
             var sheet = new SteelBeamSheet("El cartabón, de lado", MainWidth, H);
-            var detail = SteelColumnDetails.Base(parts, isFront);
+            var detail = gusset.IsAtTop ? SteelColumnDetails.Top(parts, isFront) : SteelColumnDetails.Base(parts, isFront);
             var frame = Fit(detail.Bounds, MainWidth, H, 100, 56, 100, 40);
             Draw(sheet, frame, detail);
             double X(double out_) => frame.X(side * out_);
-            var (start, foot) = (shown.Room.Offset, parts.ProfileStart);
-            sheet.Across(X(start), X(start + gusset.Along), frame.Y(foot + gusset.Tall) - 12, string.Empty);
-            sheet.Text("a lo largo " + SteelBeamNumbers.Inches(gusset.Along), X(start + gusset.Along) + side * 8, frame.Y(foot + gusset.Tall) - 12, SteelBeamLooks.Measure, side > 0 ? 0 : 1);
-            sheet.Down(frame.Y(foot + gusset.Tall), frame.Y(foot), X(start + gusset.Along) + side * 20, "alto " + SteelBeamNumbers.Inches(gusset.Tall), isLeft: side < 0);
+            var (start, foot, tip) = gusset.IsAtTop ? (shown.Room.Offset, parts.ProfileEnd, parts.ProfileEnd - gusset.Tall) : (shown.Room.Offset, parts.ProfileStart, parts.ProfileStart + gusset.Tall);
+            var beyond = frame.Y(tip) + (gusset.IsAtTop ? 12 : -12);
+            sheet.Across(X(start), X(start + gusset.Along), beyond, string.Empty);
+            sheet.Text("a lo largo " + SteelBeamNumbers.Inches(gusset.Along), X(start + gusset.Along) + side * 8, beyond, SteelBeamLooks.Measure, side > 0 ? 0 : 1);
+            sheet.Down(Math.Min(frame.Y(tip), frame.Y(foot)), Math.Max(frame.Y(tip), frame.Y(foot)), X(start + gusset.Along) + side * 20, "alto " + SteelBeamNumbers.Inches(gusset.Tall), isLeft: side < 0);
             if (gusset.Clip > 0) sheet.Text("chaflán " + SteelBeamNumbers.Inches(gusset.Clip), MainWidth / 2, H - 12, SteelBeamLooks.Measure);
             sheet.Title("El cartabón, de lado · " + SteelBeamSizes.ThicknessText(gusset.Thickness));
             return sheet;
@@ -372,6 +376,12 @@ namespace RackCad.UI.VentanaRackCad
                     FromColumn(tab.Width, y1 + 12, "ancho " + SteelBeamNumbers.Inches(tab.Width));
                     if (tab.Rows > 1) sheet.Down(frame.Y(high - tab.FirstRow), frame.Y(high - tab.FirstRow - tab.Pitch), beyond + side * 12, "paso " + SteelBeamNumbers.Inches(tab.Pitch), isLeft: side < 0);
                     break;
+                case SteelColumnArrivalKind.FlangePlates:
+                    var plates = arrival.FlangePlates;
+                    sheet.Down(frame.Y(placed.To), frame.Y(placed.From), behind, "alto " + Near(placed.To - placed.From), isLeft: side > 0);
+                    FromColumn(plates.FromColumn, frame.Y(placed.To) - 12, "primera fila a " + SteelBeamNumbers.Inches(plates.FromColumn));
+                    FromColumn(plates.Reach, frame.Y(placed.From) + 12, "salen " + SteelBeamNumbers.Inches(plates.Reach));
+                    break;
                 case SteelColumnArrivalKind.Bracket:
                     var bracket = arrival.Bracket;
                     sheet.Down(y1, frame.Y(placed.From), behind, "alto " + SteelBeamNumbers.Inches(bracket.Thickness + bracket.RibHeight), isLeft: side > 0);
@@ -402,9 +412,9 @@ namespace RackCad.UI.VentanaRackCad
                 sheet.Down(frame.Y(placed.Top), frame.Y(ys[0]), x, Near(placed.Top - ys[0]));
                 if (ys.Length > 1) sheet.Down(frame.Y(ys[0]), frame.Y(ys[1]), x, "paso " + Near(ys[0] - ys[1]));
             }
-            else if (placed.Arrival.Kind is SteelColumnArrivalKind.Seat or SteelColumnArrivalKind.Bracket)
+            else if (placed.Arrival.Kind is SteelColumnArrivalKind.Seat or SteelColumnArrivalKind.Bracket or SteelColumnArrivalKind.FlangePlates)
             {
-                var wide = placed.Arrival.Seat?.Length ?? placed.Arrival.Bracket?.Width ?? 0;
+                var wide = placed.Arrival.Seat?.Length ?? placed.Arrival.Bracket?.Width ?? placed.Arrival.FlangePlates?.Width ?? 0;
                 sheet.Across(frame.X(placed.Room.Middle - wide / 2), frame.X(placed.Room.Middle + wide / 2), top - 12, (placed.Arrival.Seat != null ? "largo " : "ancho ") + SteelBeamNumbers.Inches(wide), isOver: true);
             }
 

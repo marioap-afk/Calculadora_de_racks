@@ -137,7 +137,10 @@ namespace RackCad.Application.Systems.SteelColumns
 
         // ------------------------------------------------------------------ the three views
 
-        private static bool IsDrawn(SteelColumnPiece piece) => piece.Kind != SteelColumnPieceKind.Beam;
+        private static bool IsDrawn(SteelColumnPiece piece) => !IsOfBeam(piece);
+
+        /// <summary>A beam that arrives, and what fills the room over it: they are not of the column, which is drawn without them.</summary>
+        internal static bool IsOfBeam(SteelColumnPiece piece) => piece.Kind is SteelColumnPieceKind.Beam or SteelColumnPieceKind.Shim;
 
         private static bool IsOfBase(SteelColumnPiece piece) => piece.Kind is SteelColumnPieceKind.BasePlate or SteelColumnPieceKind.Grout or SteelColumnPieceKind.Washer or SteelColumnPieceKind.Rod or SteelColumnPieceKind.Gusset;
 
@@ -308,7 +311,7 @@ namespace RackCad.Application.Systems.SteelColumns
         {
             SteelColumnPieceKind.Profile => SteelColumnShapeKind.Profile,
             SteelColumnPieceKind.Stiffener => SteelColumnShapeKind.Stiffener,
-            SteelColumnPieceKind.Gusset or SteelColumnPieceKind.SeatStiffener or SteelColumnPieceKind.Rib => SteelColumnShapeKind.Gusset,
+            SteelColumnPieceKind.Gusset or SteelColumnPieceKind.CapGusset or SteelColumnPieceKind.SeatStiffener or SteelColumnPieceKind.Rib => SteelColumnShapeKind.Gusset,
             SteelColumnPieceKind.Washer or SteelColumnPieceKind.Nut or SteelColumnPieceKind.Rod => SteelColumnShapeKind.Anchor,
             SteelColumnPieceKind.Grout => SteelColumnShapeKind.Grout,
             _ => SteelColumnShapeKind.Plate,

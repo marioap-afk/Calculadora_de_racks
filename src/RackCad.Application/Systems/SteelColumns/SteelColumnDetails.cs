@@ -71,6 +71,13 @@ namespace RackCad.Application.Systems.SteelColumns
             return Near(parts, isFromFront ? SteelEye.Front : SteelEye.FromRight, SteelColumnIsometric.Cut(parts, SteelColumnIsometric.IsOfBase, from, to), from, to);
         }
 
+        /// <summary>The top, down to a little under the gussets of its cap.</summary>
+        public static SteelColumnDetail Top(SteelColumnParts parts, bool isFromFront)
+        {
+            var (from, to) = (SteelColumnIsometric.TopStart(parts), parts.ProfileEnd);
+            return Near(parts, isFromFront ? SteelEye.Front : SteelEye.FromRight, SteelColumnIsometric.Cut(parts, SteelColumnIsometric.IsOfTop, from, to), from, to);
+        }
+
         /// <summary>Where a beam arrives, seen from a side of the beam, or from where it comes.</summary>
         public static SteelColumnDetail Arrival(SteelColumnParts parts, SteelColumnPlacedArrival arrival, bool isFromBeam)
         {
@@ -120,6 +127,7 @@ namespace RackCad.Application.Systems.SteelColumns
             static SteelColumnShape Box(SteelColumnShapeKind kind, double x0, double x1, double z0, double z1, bool isHidden) =>
                 new SteelColumnShape(kind, new[] { new Point2D(x0, -z0), new Point2D(x1, -z0), new Point2D(x1, -z1), new Point2D(x0, -z1) }, true, isHidden);
             var shapes = new[] { Box(SteelColumnShapeKind.Plate, cap.MoveX - cap.Width / 2, cap.MoveX + cap.Width / 2, cap.MoveZ - cap.Depth / 2, cap.MoveZ + cap.Depth / 2, false) }.Concat(Contour(parts, isHidden: true))
+                .Concat(parts.Gussets.Where(one => parts.Column.Content.Gussets[one.Group].IsAtTop).Select(one => one.Foot(parts.Column.Content.Gussets[one.Group])).Select(foot => Box(SteelColumnShapeKind.Gusset, foot.MinX, foot.MaxX, foot.MinZ, foot.MaxZ, true)))
                 .Concat(parts.CapHoles.Select(hole => new SteelColumnShape(SteelColumnShapeKind.Hole, new[] { new Point2D(hole.X, -hole.Z) }, true, false, cap.Holes.Diameter / 2))).ToArray();
             if (parts.CapBeam is not { } beam) return new SteelColumnDetail(shapes);
             var reach = cap.BeamRunsDeep ? Math.Abs(cap.MoveZ) + cap.Depth / 2 + 2 : Math.Abs(cap.MoveX) + cap.Width / 2 + 2;
@@ -136,14 +144,14 @@ namespace RackCad.Application.Systems.SteelColumns
 
         private static SteelColumnDetail Near(SteelColumnParts parts, SteelEye eye, IReadOnlyList<SteelColumnPiece> pieces, double from, double to, bool isOpened = false)
         {
-            var shapes = SteelColumnViews.Shapes(parts, eye, pieces.Where(piece => piece.Kind != SteelColumnPieceKind.Beam).ToArray(), (from, to));
+            var shapes = SteelColumnViews.Shapes(parts, eye, pieces.Where(piece => !SteelColumnViews.IsOfBeam(piece)).ToArray(), (from, to));
             return In(parts, eye, shapes, pieces, from, to, isOpened);
         }
 
         private static SteelColumnDetail In(SteelColumnParts parts, SteelEye eye, IReadOnlyList<SteelColumnShape> shapes, IReadOnlyList<SteelColumnPiece> pieces, double from, double to, bool isOpened = false)
         {
             var across = parts.Section.Boxes.Where(box => box.Part != SteelBeamSectionPart.Bore).SelectMany(box => new[] { new SteelPoint(box.MinX, 0, box.MinZ), new SteelPoint(box.MaxX, 0, box.MaxZ) }).Select(point => eye.OnPaper(point).X).ToArray();
-            return new SteelColumnDetail(shapes, SteelColumnViews.Apart(eye, pieces.Where(piece => piece.Kind == SteelColumnPieceKind.Beam).ToArray()), SteelColumnIsometric.Flat(pieces.Where(piece => piece.Kind != SteelColumnPieceKind.Beam), eye))
+            return new SteelColumnDetail(shapes, SteelColumnViews.Apart(eye, pieces.Where(SteelColumnViews.IsOfBeam).ToArray()), SteelColumnIsometric.Flat(pieces.Where(piece => !SteelColumnViews.IsOfBeam(piece)), eye))
             {
                 From = from, To = to, Left = across.Min(), Right = across.Max(), GoesOnDown = from > parts.ProfileStart + 1e-6, GoesOnUp = to < parts.ProfileEnd - 1e-6, IsOpened = isOpened,
             };

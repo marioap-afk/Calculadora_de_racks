@@ -13,7 +13,7 @@ namespace RackCad.Application.Systems.SteelColumns
 {
     /// <summary>
     /// I-88: the BOM of a column: one component, the column, with its pieces: the section with the length it is cut to, and each plate and angle by its measures. It has no weight, no
-    /// bolts, no anchors and no grout (D-06, D-16, D-43), nor anything of the beams that arrive. Two columns that are the same piece are one item of two in the total of the drawing.
+    /// bolts, no fillers, no anchors and no grout (D-06, D-16, D-43), nor anything of the beams that arrive. Two columns that are the same piece are one item of two in the total of the drawing.
     /// </summary>
     public static class SteelColumnBom
     {
@@ -74,6 +74,7 @@ namespace RackCad.Application.Systems.SteelColumns
             Say(Of(SteelColumnArrivalKind.Seat), "asiento", "asientos");
             Say(Of(SteelColumnArrivalKind.ShearTab), "placa de cortante", "placas de cortante");
             Say(Of(SteelColumnArrivalKind.Bracket), "ménsula", "ménsulas");
+            Say(Of(SteelColumnArrivalKind.FlangePlates), "juego de placas de patín", "juegos de placas de patín");
             Say(parts.Stiffeners.Count, "atiesador", "atiesadores");
             with.AddRange(more);
             return parts.Section.Designation + (with.Count == 0 ? string.Empty : ", con " + (with.Count == 1 ? with[0] : string.Join(", ", with.Take(with.Count - 1)) + " y " + with.Last()));
@@ -109,7 +110,7 @@ namespace RackCad.Application.Systems.SteelColumns
             if (content.Base is { } plate)
                 yield return (Plate, "Placa base " + TextOf(parts, plate) + " (" + plate.AnchorsAcross + " × " + plate.AnchorsDeep + (plate.AnchorsAcross > 2 && plate.AnchorsDeep > 2 && plate.OnlyAround ? ", solo en la orilla" : string.Empty)
                     + EdgesOf(plate) + ")" + (plate.GroutHole is { } grout ? ", y uno de Ø " + Inches(grout.Diameter) + " para el grout" : string.Empty), 0);
-            foreach (var gusset in parts.Gussets.Select(one => content.Gussets[one.Group])) yield return (Gusset, "Cartabón de la base " + TextOf(gusset.Thickness, gusset.Along, gusset.Tall) + ClipOf(gusset.Clip), 0);
+            foreach (var gusset in parts.Gussets.Select(one => content.Gussets[one.Group])) yield return (Gusset, (gusset.IsAtTop ? "Cartabón de la tapa " : "Cartabón de la base ") + TextOf(gusset.Thickness, gusset.Along, gusset.Tall) + ClipOf(gusset.Clip), 0);
             if (hasCap && content.Cap is { } cap)
                 yield return (Plate, "Tapa " + TextOf(parts, cap) + (cap.Holes is not { } holes ? string.Empty : " (" + holes.Across + " × " + holes.Deep
                     + (holes.Across > 1 ? ", cada " + Inches(holes.SpacingX) + " a lo ancho" : string.Empty) + (holes.Deep > 1 ? ", cada " + Inches(holes.SpacingZ) + " a lo fondo" : string.Empty) + ")"), 0);
@@ -134,19 +135,29 @@ namespace RackCad.Application.Systems.SteelColumns
                         + ", 2 barrenos Ø " + Inches(seat.HoleDiameter) + ", gramil " + Inches(seat.Gage) + ", a " + Inches(seat.FromColumn) + (seat.IsBolted ? ", atornillado con " + placed.Holes.Count : ", soldado"), seat.Length);
                     if (seat.StiffenerThickness is double under && SteelColumnParts.StiffenerOf(legs) is { } corner)
                         yield return (Gusset, "Cartabón de asiento " + TextOf(under, Math.Round(corner[1].Out - corner[0].Out, 4), Math.Round(corner[0].Y - corner[2].Y, 4)), 0);
-                    if (seat.HasTopAngle) yield return (Angle, "Ángulo de arriba " + SteelColumnParts.TopAngleName, Math.Round(SteelColumnParts.TopAngleLengthOf(placed), 4));
+                    if (seat.HasTopAngle) yield return TopAngle();
                     break;
                 case SteelColumnArrivalKind.ShearTab:
-                    var tab = placed.Arrival.Tab;
-                    yield return (Plate, "Placa de cortante " + TextOf(tab.Thickness, tab.Width, tab.Height) + ", " + Holes(tab.Rows, tab.HoleDiameter) + (tab.Rows > 1 ? " cada " + Inches(tab.Pitch) : string.Empty)
-                        + ", orilla " + Inches(tab.FirstRow) + ", a " + Inches(tab.FromColumn), 0);
+                    yield return Tab();
+                    break;
+                case SteelColumnArrivalKind.FlangePlates:
+                    var plates = placed.Arrival.FlangePlates;
+                    for (var one = 0; one < 2; one++)
+                        yield return (Plate, "Placa de patín " + TextOf(plates.Thickness, plates.Width, plates.Reach) + ", " + Holes(2 * plates.Rows, plates.HoleDiameter) + (plates.Rows > 1 ? " cada " + Inches(plates.Pitch) : string.Empty)
+                            + ", gramil " + Inches(plates.Gage) + ", a " + Inches(plates.FromColumn), 0);
+                    yield return Tab();
                     break;
                 case SteelColumnArrivalKind.Bracket:
                     var bracket = placed.Arrival.Bracket;
                     yield return (Plate, "Placa de ménsula " + TextOf(bracket.Thickness, bracket.Width, bracket.Reach) + ", 2 barrenos Ø " + Inches(bracket.HoleDiameter) + ", gramil " + Inches(bracket.Gage) + ", a " + Inches(bracket.FromColumn), 0);
                     for (var rib = 0; rib < bracket.Ribs; rib++) yield return (Gusset, "Cartabón de ménsula " + TextOf(bracket.RibThickness, Math.Round(SteelColumnParts.RibReachOf(bracket), 4), bracket.RibHeight), 0);
+                    if (bracket.HasTopAngle) yield return TopAngle();
                     break;
             }
+
+            (string, string, double) TopAngle() => (Angle, "Ángulo de arriba " + SteelColumnParts.TopAngleName, Math.Round(SteelColumnParts.TopAngleLengthOf(placed), 4));
+            (string, string, double) Tab() => placed.Arrival.Tab is var tab ? (Plate, "Placa de cortante " + TextOf(tab.Thickness, tab.Width, tab.Height) + ", " + Holes(tab.Rows, tab.HoleDiameter)
+                + (tab.Rows > 1 ? " cada " + Inches(tab.Pitch) : string.Empty) + ", orilla " + Inches(tab.FirstRow) + ", a " + Inches(tab.FromColumn), 0) : default;
         }
 
         // What tells two columns of the same section apart in the total of the drawing: where everything that is made is. Which beam asked for a hole says nothing, nor from which side of

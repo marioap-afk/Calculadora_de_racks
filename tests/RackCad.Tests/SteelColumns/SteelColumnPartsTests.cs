@@ -773,7 +773,8 @@ namespace RackCad.Tests
                 Assert.Empty(column.Notices());
                 column = column.With(content => content with
                 {
-                    Gussets = new[] { SteelColumnEditing.NewGusset(content, section) }, Cap = SteelColumnEditing.CapFor(section), Arrivals = new[] { SteelColumnEditing.NewArrival(240, Catalog) }, HoleGroups = new[] { SteelColumnEditing.NewHoleGroup(section) },
+                    Gussets = new[] { SteelColumnEditing.NewGusset(content, section), SteelColumnEditing.GussetFor(section, SteelColumnEditing.CapFor(section)) }, Cap = SteelColumnEditing.CapFor(section),
+                    Arrivals = new[] { SteelColumnEditing.NewArrival(240, Catalog) }, HoleGroups = new[] { SteelColumnEditing.NewHoleGroup(section) },
                 });
                 if (section.TakesStiffeners) column = column.With(content => content with { Stiffeners = new[] { SteelColumnEditing.NewStiffener(column) with { Clip = 0.25 } } });
                 Assert.True(column.Errors().Count == 0, id + ": " + string.Join(" | ", column.Errors()));
@@ -846,8 +847,8 @@ namespace RackCad.Tests
             Assert.True(taller.Tab.Rows > tab.Tab.Rows);
             Assert.Equal(6, SteelColumnEditing.WithBeam(tab with { Tab = tab.Tab with { Width = 6 } }, SteelColumnEditing.BeamOf(SteelBeamTestKit.W21), null, Catalog).Tab.Width);
 
-            Assert.Equal(new[] { SteelColumnArrivalKind.Seat, SteelColumnArrivalKind.ShearTab, SteelColumnArrivalKind.Bracket, SteelColumnArrivalKind.BeamPlate }, SteelColumnEditing.KindsFor(haunched, Catalog));
-            Assert.Equal(new[] { SteelColumnArrivalKind.Seat, SteelColumnArrivalKind.ShearTab, SteelColumnArrivalKind.Bracket }, SteelColumnEditing.KindsFor(seat, Catalog));
+            Assert.Equal(new[] { SteelColumnArrivalKind.Seat, SteelColumnArrivalKind.ShearTab, SteelColumnArrivalKind.Bracket, SteelColumnArrivalKind.FlangePlates, SteelColumnArrivalKind.BeamPlate }, SteelColumnEditing.KindsFor(haunched, Catalog));
+            Assert.Equal(new[] { SteelColumnArrivalKind.Seat, SteelColumnArrivalKind.ShearTab, SteelColumnArrivalKind.Bracket, SteelColumnArrivalKind.FlangePlates }, SteelColumnEditing.KindsFor(seat, Catalog));
         }
 
         [Fact]

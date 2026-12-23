@@ -221,7 +221,7 @@ namespace RackCad.Tests
                 Arrivals = new[] { SteelColumnTestKit.Arrival(SteelColumnFace.Right, 120, SteelColumnEditing.BeamOf("AISC-W-W12X26")), SteelColumnTestKit.Arrival(SteelColumnFace.Front, 160, SteelColumnEditing.BeamOf("AISC-W-W12X26"), SteelColumnArrivalKind.Bracket) },
                 Gussets = new[] { new SteelColumnGusset { Place = SteelColumnPlace.FirstAndSecond, Thickness = 0.5, Along = 4, Tall = 8, Clip = 0.5 } },
                 Stiffeners = column.Parts().Section.TakesStiffeners ? new[] { new SteelColumnStiffener { At = 60, Thickness = 0.5 } } : Array.Empty<SteelColumnStiffener>(),
-            })).Append(Sketch).ToArray();
+            })).Append(Sketch).Append(SteelColumnTestKit.Receiving()).ToArray();
             var (seen, hidden) = (0, 0);
             foreach (var column in columns)
                 foreach (var isFront in new[] { true, false })
@@ -229,7 +229,7 @@ namespace RackCad.Tests
                     double Across(SteelPoint point) => isFront ? point.X : -point.Z;
                     double Near(SteelPoint point) => isFront ? point.Z : point.X;
                     var parts = column.Parts();
-                    var faces = parts.Pieces.Where(piece => piece.Kind != SteelColumnPieceKind.Beam).SelectMany(piece => SteelColumnViews.FacesOf(isFront ? SteelEye.Front : SteelEye.FromRight, piece)
+                    var faces = parts.Pieces.Where(piece => piece.Kind is not (SteelColumnPieceKind.Beam or SteelColumnPieceKind.Shim)).SelectMany(piece => SteelColumnViews.FacesOf(isFront ? SteelEye.Front : SteelEye.FromRight, piece)
                         .Select(face => (Piece: piece, Face: face, Outline: face.Corners.Select(corner => new Point2D(Across(corner), corner.Y)).ToArray()))).ToArray();
                     bool IsBehind(SteelColumnPiece own, double depth, double x, double y) => faces.Any(face => !ReferenceEquals(face.Piece, own) && Has(face.Outline, x, y) && At(face.Face, x, y, Across, Near) > depth + 1e-3);
                     var view = SteelColumnViews.Build(parts, isFront ? SteelColumnViewKind.Frontal : SteelColumnViewKind.LateralRight);
@@ -269,8 +269,8 @@ namespace RackCad.Tests
         private static SteelColumnShapeKind KindOf(SteelColumnPieceKind kind) => kind switch
         {
             SteelColumnPieceKind.Stiffener => SteelColumnShapeKind.Stiffener,
-            SteelColumnPieceKind.Gusset or SteelColumnPieceKind.Rib or SteelColumnPieceKind.SeatStiffener => SteelColumnShapeKind.Gusset,
-            SteelColumnPieceKind.BasePlate or SteelColumnPieceKind.Cap or SteelColumnPieceKind.Seat or SteelColumnPieceKind.TopAngle or SteelColumnPieceKind.Tab or SteelColumnPieceKind.Bracket => SteelColumnShapeKind.Plate,
+            SteelColumnPieceKind.Gusset or SteelColumnPieceKind.CapGusset or SteelColumnPieceKind.Rib or SteelColumnPieceKind.SeatStiffener => SteelColumnShapeKind.Gusset,
+            SteelColumnPieceKind.BasePlate or SteelColumnPieceKind.Cap or SteelColumnPieceKind.Seat or SteelColumnPieceKind.TopAngle or SteelColumnPieceKind.Tab or SteelColumnPieceKind.Bracket or SteelColumnPieceKind.FlangePlate => SteelColumnShapeKind.Plate,
             _ => SteelColumnShapeKind.Profile,
         };
 
@@ -319,7 +319,7 @@ namespace RackCad.Tests
         [Fact]
         public void EveryColumnIsDrawnWithEveryLineOnce()
         {
-            foreach (var column in SteelColumnTestKit.EveryStanding().Append(Sketch))
+            foreach (var column in SteelColumnTestKit.EveryStanding().Append(Sketch).Append(SteelColumnTestKit.Receiving()))
                 foreach (var kind in SteelColumnViews.Kinds)
                 {
                     var view = View(column, kind);
@@ -352,7 +352,7 @@ namespace RackCad.Tests
         {
             foreach (var column in SteelColumnTestKit.EveryStanding())
                 foreach (var face in Enum.GetValues<SteelColumnFace>())
-                    foreach (var kind in new[] { SteelColumnArrivalKind.Seat, SteelColumnArrivalKind.ShearTab, SteelColumnArrivalKind.Bracket })
+                    foreach (var kind in new[] { SteelColumnArrivalKind.Seat, SteelColumnArrivalKind.ShearTab, SteelColumnArrivalKind.Bracket, SteelColumnArrivalKind.FlangePlates })
                     {
                         var parts = column.With(content => content with { Arrivals = new[] { SteelColumnTestKit.Arrival(face, 120, SteelColumnEditing.BeamOf("AISC-W-W12X26"), kind) } }).Parts();
                         var placed = parts.Arrivals[0];
@@ -412,7 +412,7 @@ namespace RackCad.Tests
         [Fact]
         public void ThePicturesInThreeDimensionsArePaintedFromTheBackToTheFront()
         {
-            foreach (var column in SteelColumnTestKit.EveryStanding().Append(Sketch))
+            foreach (var column in SteelColumnTestKit.EveryStanding().Append(Sketch).Append(SteelColumnTestKit.Receiving()))
             {
                 var parts = column.Parts();
                 foreach (var faces in new[] { SteelColumnIsometric.Base(parts), SteelColumnIsometric.Top(parts) })

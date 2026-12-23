@@ -324,7 +324,7 @@ namespace RackCad.UI.VentanaRackCad
         public string NoNoticesText => HasNotices || _parts == null || HasErrors ? string.Empty : _tab switch
         {
             SteelColumnPageTab.Base when _column.Content.Base != null => "Sin avisos: caben las rondanas y nada choca.",
-            SteelColumnPageTab.Gussets when _parts.Gussets.Count > 0 => "Sin avisos: caben en la placa y no estorban a las anclas.",
+            SteelColumnPageTab.Gussets when _parts.Gussets.Count > 0 => _column.Content.Gussets[_gusset].IsAtTop ? "Sin avisos: caben en la tapa y no estorban a sus barrenos." : "Sin avisos: caben en la placa y no estorban a las anclas.",
             SteelColumnPageTab.Top when _parts.CapHoles.Count > 0 => "Sin avisos: caben los barrenos y entra la tuerca.",
             SteelColumnPageTab.Arrivals when _parts.Arrivals.Count > 0 => "Sin avisos: cabe, entra la tuerca y no choca con nada de la columna.",
             SteelColumnPageTab.Stiffeners when _parts.Stiffeners.Count > 0 => "Sin avisos.",

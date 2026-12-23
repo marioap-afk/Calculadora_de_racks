@@ -282,8 +282,8 @@ namespace RackCad.UI.VentanaRackCad
             SteelColumnGusset New() => SteelColumnEditing.NewGusset(Content, SectionNow);
             SteelColumnGusset One() => _gusset < Content.Gussets.Count ? Content.Gussets[_gusset] : New();
             void ChangeOne(Func<SteelColumnGusset, SteelColumnGusset> change) => ChangeContent(content => content with { Gussets = With(content.Gussets, _gusset, change) });
-            if (count == 0) yield return new MezzanineNote("Esta columna no lleva cartabones en la base.");
-            yield return Groups("Cartabones de la base", "Agregar cartabones", count, () => Content.Gussets.Count, TextOfGussets, () => _gusset, at => _gusset = at,
+            if (count == 0) yield return new MezzanineNote("Esta columna no lleva cartabones.");
+            yield return Groups("Cartabones de la columna", "Agregar cartabones", count, () => Content.Gussets.Count, TextOfGussets, () => _gusset, at => _gusset = at,
                 () => ChangeContent(content => content with { Gussets = content.Gussets.Append(New()).ToArray() }), at =>
                 {
                     Forget("cartabon");
@@ -291,11 +291,13 @@ namespace RackCad.UI.VentanaRackCad
                 });
             if (count == 0) yield break;
 
+            // The ones offered for a place are not for another; the ones that were changed stay.
+            void Move(SteelColumnPlace place, bool isAtTop) => ChangeOne(one => one.Equals(SteelColumnEditing.GussetFor(Content, SectionNow, one.Place, one.IsAtTop))
+                ? SteelColumnEditing.GussetFor(Content, SectionNow, place, isAtTop) : one with { Place = place, IsAtTop = isAtTop });
             var where = new List<MezzanineCell>
             {
-                MezzanineList.Of("Dónde van los cartabones de la base", SectionNow?.GussetPlaces() ?? Array.Empty<(SteelColumnPlace, string)>(), () => new[] { One().Place }, 
-                    // The ones offered for a place are not for another; the ones that were changed stay.
-                    place => ChangeOne(one => one.Equals(SteelColumnEditing.GussetFor(SectionNow, Content.Base, one.Place)) ? SteelColumnEditing.GussetFor(SectionNow, Content.Base, place) : one with { Place = place })).With("Van en", Whole),
+                MezzanineList.Of("En qué placa van los cartabones", new[] { (false, "Abajo, en la placa base"), (true, "Arriba, bajo la tapa") }, () => new[] { One().IsAtTop }, isAtTop => Move(One().Place, isAtTop)).With("Están", Whole),
+                MezzanineList.Of("Dónde van los cartabones de la columna", SectionNow?.GussetPlaces() ?? Array.Empty<(SteelColumnPlace, string)>(), () => new[] { One().Place }, place => Move(place, One().IsAtTop)).With("Van en", Whole),
             };
             if (One().Place != SteelColumnPlace.FlangeTips)
                 where.AddRange(Rows("En cada cara", "Cartabones en cada cara", () => One().Count, value => ChangeOne(one => one with { Count = value }), () => One().Spacing, value => ChangeOne(one => one with { Spacing = value })));
@@ -303,10 +305,10 @@ namespace RackCad.UI.VentanaRackCad
             yield return new MezzanineFields(where.ToArray());
             if (One().Place == SteelColumnPlace.FlangeTips) yield return new MezzanineNote("Uno en cada punta, en línea con el patín.");
 
-            var body = Thickness("cartabon" + _gusset, "Espesor del cartabón de la base", () => One().Thickness, value => ChangeOne(one => one with { Thickness = value })).ToList();
-            body.Add(Measure("A lo largo, en la placa", "Cartabón de la base a lo largo", () => One().Along, value => ChangeOne(one => one with { Along = value }), 0.25));
-            body.Add(Measure("Alto, en la columna", "Alto del cartabón de la base", () => One().Tall, value => ChangeOne(one => one with { Tall = value }), 0.25));
-            body.Add(Measure("Chaflán", "Chaflán del cartabón de la base", () => One().Clip, value => ChangeOne(one => one with { Clip = value }), 0, 12, Whole));
+            var body = Thickness("cartabon" + _gusset, "Espesor del cartabón de la columna", () => One().Thickness, value => ChangeOne(one => one with { Thickness = value })).ToList();
+            body.Add(Measure("A lo largo, en la placa", "Cartabón de la columna a lo largo", () => One().Along, value => ChangeOne(one => one with { Along = value }), 0.25));
+            body.Add(Measure("Alto, en la columna", "Alto del cartabón de la columna", () => One().Tall, value => ChangeOne(one => one with { Tall = value }), 0.25));
+            body.Add(Measure("Chaflán", "Chaflán del cartabón de la columna", () => One().Clip, value => ChangeOne(one => one with { Clip = value }), 0, 12, Whole));
             yield return Title("El cartabón");
             yield return new MezzanineFields(body.ToArray());
             yield return new MezzanineNote("El chaflán quita la esquina de adentro, para librar la soldadura de la columna.");
@@ -317,7 +319,7 @@ namespace RackCad.UI.VentanaRackCad
             var one = Content.Gussets[at];
             var place = SectionNow?.GussetPlaces().FirstOrDefault(each => each.Place == one.Place).Name ?? string.Empty;
             if (place.StartsWith("Solo ", StringComparison.Ordinal)) place = place.Substring(5);
-            return (_parts?.Gussets.Count(placed => placed.Group == at) ?? 0) + " de " + SteelColumnBom.TextOf(one.Thickness, one.Along, one.Tall) + (place.Length == 0 ? string.Empty : ", " + char.ToLowerInvariant(place[0]) + place.Substring(1));
+            return (_parts?.Gussets.Count(placed => placed.Group == at) ?? 0) + " de " + SteelColumnBom.TextOf(one.Thickness, one.Along, one.Tall) + (one.IsAtTop ? ", bajo la tapa" : string.Empty) + (place.Length == 0 ? string.Empty : ", " + char.ToLowerInvariant(place[0]) + place.Substring(1));
         }
 
         // ------------------------------------------------------------------ «Punta»
@@ -333,6 +335,7 @@ namespace RackCad.UI.VentanaRackCad
                 has => Toggle("tapa", has, () => Content.Cap, cap => ChangeContent(content => content with { Cap = cap }), () => SteelColumnEditing.CapFor(SectionNow))).With("Arriba lleva", Whole));
             yield return new MezzanineNote("La tapa es para apoyar una viga encima, empalmar otro tramo o cerrar un tubo.");
             if (Content.Cap == null) yield break;
+            yield return new MezzanineNote("Los cartabones de la tapa se ponen en «Cartabones».");
 
             SteelColumnCap Cap() => Content.Cap ?? new SteelColumnCap();
             SteelColumnCapHoles Holes() => Cap().Holes ?? new SteelColumnCapHoles(0, 0, 0, 0, 0);
@@ -413,7 +416,9 @@ namespace RackCad.UI.VentanaRackCad
             yield return Title("Dónde");
             yield return new MezzanineFields(where.ToArray());
             if (One().Arrival != null)
-                yield return new MezzanineNote(() => _parts?.HeightsOf(One()) is { Count: > 1 } heights ? "Dos alturas, donde la viga jala y donde empuja: " + string.Join(" y ", heights.Select(Near)) + ". Siguen a la viga si cambia." : string.Empty);
+                yield return new MezzanineNote(() => _parts?.HeightsOf(One()) is not { Count: > 0 } heights ? string.Empty
+                    : heights.Count > 1 ? "Dos alturas, donde la viga jala y donde empuja: " + string.Join(" y ", heights.Select(Near)) + ". Siguen a la viga si cambia."
+                    : "Una altura, " + Near(heights[0]) + ": arriba la columna termina con la viga y la tapa hace ese trabajo. Sigue a la viga si cambia.");
 
             var plate = Thickness("atiesador" + _stiffener, "Espesor del atiesador de la columna", () => One().Thickness, value => ChangeOne(one => one with { Thickness = value })).ToList();
             plate.Add(Measure("Chaflán, junto al alma", "Chaflán del atiesador de la columna", () => One().Clip, value => ChangeOne(one => one with { Clip = value }), 0, 12, Whole));

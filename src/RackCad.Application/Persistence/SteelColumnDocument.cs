@@ -227,13 +227,18 @@ namespace RackCad.Application.Persistence
 
         public double? Clip { get; set; }
 
+        /// <summary>Written only by the ones under the cap.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? AtTop { get; set; }
+
         internal static SteelColumnGussetDocument FromDomain(SteelColumnGusset one) => new SteelColumnGussetDocument
         {
-            Place = one.Place, Count = one.Count, Spacing = one.Spacing, Thickness = one.Thickness, Along = one.Along, Tall = one.Tall, Clip = one.Clip,
+            AtTop = one.IsAtTop ? true : null, Place = one.Place, Count = one.Count, Spacing = one.Spacing, Thickness = one.Thickness, Along = one.Along, Tall = one.Tall, Clip = one.Clip,
         };
 
         internal SteelColumnGusset ToDomain(string where) => new SteelColumnGusset
         {
+            IsAtTop = AtTop ?? false,
             Place = SteelColumnDocument.Known(Place, where + nameof(Place)),
             Count = SteelColumnDocument.Needed(Count, where + nameof(Count)),
             Spacing = SteelColumnDocument.Needed(Spacing, where + nameof(Spacing)),
@@ -331,17 +336,22 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public SteelColumnBracketDocument Bracket { get; set; }
 
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SteelColumnFlangePlatesDocument FlangePlates { get; set; }
+
         internal static SteelColumnArrivalDocument FromDomain(SteelColumnArrival one) => new SteelColumnArrivalDocument
         {
             Face = one.Face, From = one.From, At = one.At, Beam = SteelBeamContentDocument.FromDomain(one.Beam), BeamTemplateId = one.BeamTemplateId, BeamTemplateName = one.BeamTemplateName, AtRightEnd = one.AtRightEnd,
             Kind = one.Kind, Seat = SteelColumnSeatDocument.FromDomain(one.Seat), Tab = SteelColumnTabDocument.FromDomain(one.Tab), Bracket = SteelColumnBracketDocument.FromDomain(one.Bracket),
+            FlangePlates = SteelColumnFlangePlatesDocument.FromDomain(one.FlangePlates),
         };
 
         internal SteelColumnArrival ToDomain(string where)
         {
             var kind = SteelColumnDocument.Known(Kind, where + nameof(Kind));
             if (kind == SteelColumnArrivalKind.Seat) SteelColumnDocument.Part(Seat, where + nameof(Seat));
-            if (kind == SteelColumnArrivalKind.ShearTab) SteelColumnDocument.Part(Tab, where + nameof(Tab));
+            if (kind is SteelColumnArrivalKind.ShearTab or SteelColumnArrivalKind.FlangePlates) SteelColumnDocument.Part(Tab, where + nameof(Tab));
+            if (kind == SteelColumnArrivalKind.FlangePlates) SteelColumnDocument.Part(FlangePlates, where + nameof(FlangePlates));
             if (kind == SteelColumnArrivalKind.Bracket) SteelColumnDocument.Part(Bracket, where + nameof(Bracket));
             return new SteelColumnArrival
             {
@@ -356,6 +366,7 @@ namespace RackCad.Application.Persistence
                 Seat = Seat?.ToDomain(where + nameof(Seat) + "."),
                 Tab = Tab?.ToDomain(where + nameof(Tab) + "."),
                 Bracket = Bracket?.ToDomain(where + nameof(Bracket) + "."),
+                FlangePlates = FlangePlates?.ToDomain(where + nameof(FlangePlates) + "."),
             };
         }
     }
@@ -443,6 +454,46 @@ namespace RackCad.Application.Persistence
         };
     }
 
+    /// <summary>I-88: the plates of the flanges of a beam.</summary>
+    public sealed class SteelColumnFlangePlatesDocument
+    {
+        public double? Width { get; set; }
+
+        public double? Reach { get; set; }
+
+        public double? Thickness { get; set; }
+
+        public double? Shim { get; set; }
+
+        public double? HoleDiameter { get; set; }
+
+        public int? Rows { get; set; }
+
+        public double? Pitch { get; set; }
+
+        public double? Gage { get; set; }
+
+        public double? FromColumn { get; set; }
+
+        internal static SteelColumnFlangePlatesDocument FromDomain(SteelColumnFlangePlates one) => one == null ? null : new SteelColumnFlangePlatesDocument
+        {
+            Width = one.Width, Reach = one.Reach, Thickness = one.Thickness, Shim = one.Shim, HoleDiameter = one.HoleDiameter, Rows = one.Rows, Pitch = one.Pitch, Gage = one.Gage, FromColumn = one.FromColumn,
+        };
+
+        internal SteelColumnFlangePlates ToDomain(string where) => new SteelColumnFlangePlates
+        {
+            Width = SteelColumnDocument.Needed(Width, where + nameof(Width)),
+            Reach = SteelColumnDocument.Needed(Reach, where + nameof(Reach)),
+            Thickness = SteelColumnDocument.Needed(Thickness, where + nameof(Thickness)),
+            Shim = SteelColumnDocument.Needed(Shim, where + nameof(Shim)),
+            HoleDiameter = SteelColumnDocument.Needed(HoleDiameter, where + nameof(HoleDiameter)),
+            Rows = SteelColumnDocument.Needed(Rows, where + nameof(Rows)),
+            Pitch = SteelColumnDocument.Needed(Pitch, where + nameof(Pitch)),
+            Gage = SteelColumnDocument.Needed(Gage, where + nameof(Gage)),
+            FromColumn = SteelColumnDocument.Needed(FromColumn, where + nameof(FromColumn)),
+        };
+    }
+
     /// <summary>I-88: a bracket.</summary>
     public sealed class SteelColumnBracketDocument
     {
@@ -460,6 +511,10 @@ namespace RackCad.Application.Persistence
 
         public double? RibThickness { get; set; }
 
+        /// <summary>Written only by the ones that have it.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? HasTopAngle { get; set; }
+
         public double? HoleDiameter { get; set; }
 
         public double? Gage { get; set; }
@@ -468,8 +523,8 @@ namespace RackCad.Application.Persistence
 
         internal static SteelColumnBracketDocument FromDomain(SteelColumnBracket one) => one == null ? null : new SteelColumnBracketDocument
         {
-            Width = one.Width, Reach = one.Reach, Thickness = one.Thickness, Ribs = one.Ribs, RibSpacing = one.RibSpacing, RibHeight = one.RibHeight, RibThickness = one.RibThickness, HoleDiameter = one.HoleDiameter,
-            Gage = one.Gage, FromColumn = one.FromColumn,
+            Width = one.Width, Reach = one.Reach, Thickness = one.Thickness, Ribs = one.Ribs, RibSpacing = one.RibSpacing, RibHeight = one.RibHeight, RibThickness = one.RibThickness, HasTopAngle = one.HasTopAngle ? true : null,
+            HoleDiameter = one.HoleDiameter, Gage = one.Gage, FromColumn = one.FromColumn,
         };
 
         internal SteelColumnBracket ToDomain(string where) => new SteelColumnBracket
@@ -481,6 +536,7 @@ namespace RackCad.Application.Persistence
             RibSpacing = SteelColumnDocument.Needed(RibSpacing, where + nameof(RibSpacing)),
             RibHeight = SteelColumnDocument.Needed(RibHeight, where + nameof(RibHeight)),
             RibThickness = SteelColumnDocument.Needed(RibThickness, where + nameof(RibThickness)),
+            HasTopAngle = HasTopAngle ?? false,
             HoleDiameter = SteelColumnDocument.Needed(HoleDiameter, where + nameof(HoleDiameter)),
             Gage = SteelColumnDocument.Needed(Gage, where + nameof(Gage)),
             FromColumn = SteelColumnDocument.Needed(FromColumn, where + nameof(FromColumn)),

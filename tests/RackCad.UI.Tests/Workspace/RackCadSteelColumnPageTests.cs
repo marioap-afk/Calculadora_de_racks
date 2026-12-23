@@ -344,7 +344,7 @@ namespace RackCad.UI.Tests
                     };
                     for (var at = 0; at < Math.Max(1, count); at++)
                     {
-                        if (count > 0) Press(page, tab switch { SteelColumnPageTab.Gussets => "Cartabones de la base ", SteelColumnPageTab.Arrivals => "Viga que llega ", SteelColumnPageTab.Stiffeners => "Atiesadores de la columna ", _ => "Troqueles de la columna " } + (at + 1));
+                        if (count > 0) Press(page, tab switch { SteelColumnPageTab.Gussets => "Cartabones de la columna ", SteelColumnPageTab.Arrivals => "Viga que llega ", SteelColumnPageTab.Stiffeners => "Atiesadores de la columna ", _ => "Troqueles de la columna " } + (at + 1));
                         var names = Cells(page).Select(cell => cell.Name).Where(name => name.Length > 0).ToList();
                         Assert.Equal(names.Distinct(), names);
                         Assert.NotEmpty(page.Blocks);
@@ -539,13 +539,13 @@ namespace RackCad.UI.Tests
         {
             var page = new Rig().Open();
             page.Tab = SteelColumnPageTab.Gussets;
-            Assert.Contains("Esta columna no lleva cartabones en la base.", page.Blocks.OfType<MezzanineNote>().Select(note => note.Text.Text));
-            Press(page, "Agregar: cartabones de la base");
-            Box(page, "Alto del cartabón de la base").Text = "10";
-            Press(page, "Agregar: cartabones de la base");
+            Assert.Contains("Esta columna no lleva cartabones.", page.Blocks.OfType<MezzanineNote>().Select(note => note.Text.Text));
+            Press(page, "Agregar: cartabones de la columna");
+            Box(page, "Alto del cartabón de la columna").Text = "10";
+            Press(page, "Agregar: cartabones de la columna");
             Box(page, "Cartabones en cada cara").Text = "2";
-            Choose(List(page, "Espesor del cartabón de la base"), "3/8\"");
-            Press(page, "Agregar: cartabones de la base");
+            Choose(List(page, "Espesor del cartabón de la columna"), "3/8\"");
+            Press(page, "Agregar: cartabones de la columna");
             Assert.Equal(new[] { SteelColumnPlace.FirstAndSecond, SteelColumnPlace.OpenAndBehind, SteelColumnPlace.FlangeTips }, page.Column.Content.Gussets.Select(gusset => gusset.Place).ToArray());
             Assert.Equal(new[] { (1, 10.0, 0.5), (2, 12.0, 0.375) }, page.Column.Content.Gussets.Take(2).Select(gusset => (gusset.Count, gusset.Tall, gusset.Thickness)).ToArray());
             Assert.Equal(10, page.Parts.Gussets.Count); // 2, 4 and 4
@@ -554,22 +554,84 @@ namespace RackCad.UI.Tests
             Assert.DoesNotContain(Cells(page), cell => cell.Name == "Cartabones en cada cara"); // at the tips there is always one
 
             // What was offered for a place is not for another; what was changed stays.
-            Choose(List(page, "Dónde van los cartabones de la base"), "Solo el patín derecho");
+            Choose(List(page, "Dónde van los cartabones de la columna"), "Solo el patín derecho");
             Assert.Equal(4.5, page.Column.Content.Gussets[2].Along);
-            Box(page, "Cartabón de la base a lo largo").Text = "3";
-            Choose(List(page, "Dónde van los cartabones de la base"), "Solo el alma, atrás");
+            Box(page, "Cartabón de la columna a lo largo").Text = "3";
+            Choose(List(page, "Dónde van los cartabones de la columna"), "Solo el alma, atrás");
             Assert.Equal(3, page.Column.Content.Gussets[2].Along);
 
-            Press(page, "Cartabones de la base 1");
-            Choose(List(page, "Espesor del cartabón de la base"), "Personalizado…");
-            Press(page, "Quitar: cartabones de la base");
+            Press(page, "Cartabones de la columna 1");
+            Choose(List(page, "Espesor del cartabón de la columna"), "Personalizado…");
+            Press(page, "Quitar: cartabones de la columna");
             Assert.Equal(2, page.Column.Content.Gussets.Count);
-            Assert.Equal("3/8\"", List(page, "Espesor del cartabón de la base").Selected.Label); // the one that took its place
+            Assert.Equal("3/8\"", List(page, "Espesor del cartabón de la columna").Selected.Label); // the one that took its place
             page.Undo();
             Assert.Equal(3, page.Column.Content.Gussets.Count);
         }
 
+        // D-85: under the cap too, where a cap that is not there is asked for.
+        [Fact]
+        public void TheGussetsGoUnderTheCapToo()
+        {
+            var page = new Rig().Open();
+            page.Tab = SteelColumnPageTab.Gussets;
+            Press(page, "Agregar: cartabones de la columna");
+            Assert.False(page.Column.Content.Gussets[0].IsAtTop);
+            Choose(List(page, "En qué placa van los cartabones"), "Arriba, bajo la tapa");
+            Assert.True(page.Column.Content.Gussets[0].IsAtTop);
+            Assert.Contains("Van bajo la tapa y la columna no la lleva: ponla en «Punta».", page.Notices);
+            page.ChangeContent(content => content with { Cap = SteelColumnEditing.CapFor(page.Parts.Section) with { Width = 20 } });
+            // The one offered below is not the one offered above; one that was changed stays.
+            Choose(List(page, "En qué placa van los cartabones"), "Abajo, en la placa base");
+            Assert.Equal(SteelColumnEditing.GussetFor(page.Parts.Section, page.Column.Content.Base) with { Along = page.Column.Content.Gussets[0].Along, Tall = page.Column.Content.Gussets[0].Tall }, page.Column.Content.Gussets[0] with { Clip = 0.75 });
+            page.ChangeContent(content => content with { Gussets = new[] { SteelColumnEditing.GussetFor(page.Parts.Section, content.Base) } });
+            Choose(List(page, "En qué placa van los cartabones"), "Arriba, bajo la tapa");
+            Assert.Equal(SteelColumnEditing.GussetFor(page.Parts.Section, page.Column.Content.Cap), page.Column.Content.Gussets[0]);
+            Assert.False(page.HasNotices, string.Join(" ", page.Notices));
+            Assert.Equal("1. 2 de 1/2\" × 3 1/2\" × 6\", bajo la tapa, los dos patines", page.Blocks.SelectMany(block => block.Cells).OfType<MezzanineButtons>().First().Buttons[0].Text);
+            Box(page, "Alto del cartabón de la columna").Text = "7";
+            Choose(List(page, "En qué placa van los cartabones"), "Abajo, en la placa base");
+            Assert.Equal((7.0, false), (page.Column.Content.Gussets[0].Tall, page.Column.Content.Gussets[0].IsAtTop));
+        }
+
         // ------------------------------------------------------------------ the beams that arrive
+
+        // D-85: the plates of the flanges, with the one of the web, and the angle over the beam of a bracket.
+        [Fact]
+        public void ABeamIsHeldByPlatesInItsFlanges()
+        {
+            var page = new Rig(beams: new[] { Beam }).Open();
+            page.Tab = SteelColumnPageTab.Arrivals;
+            Press(page, "Agregar: viga que llega");
+            Choose(List(page, "Lo que lleva la columna para la viga"), "Placas en los patines");
+            SteelColumnArrival One() => page.Column.Content.Arrivals[0];
+            Assert.Equal((SteelColumnArrivalKind.FlangePlates, true, true), (One().Kind, One().FlangePlates != null, One().Tab != null));
+            Assert.Null(One().Seat);
+            Box(page, "Ancho de las placas de los patines").Text = "8";
+            Box(page, "Holgura sobre la viga").Text = "1/8";
+            Choose(List(page, "Espesor de las placas de los patines"), "3/4\"");
+            Box(page, "Gramil de los barrenos de los patines").Text = "4";
+            Assert.Equal((8.0, 0.125, 0.75, 4.0), (One().FlangePlates.Width, One().FlangePlates.Shim, One().FlangePlates.Thickness, One().FlangePlates.Gage));
+
+            // As long as its rows need, while nobody writes another length.
+            Box(page, "Filas de las placas de los patines").Text = "4";
+            Assert.Equal((4, 13.0), (One().FlangePlates.Rows, One().FlangePlates.Reach));
+            Box(page, "De la columna a la primera fila de los patines").Text = "3";
+            Assert.Equal(13.5, One().FlangePlates.Reach);
+            Box(page, "Lo que salen las placas de los patines").Text = "15";
+            Box(page, "Filas de las placas de los patines").Text = "3";
+            Assert.Equal(15, One().FlangePlates.Reach);
+            Box(page, "Ancho de la placa de cortante").Text = "5"; // and the plate of its web is there with its own measures
+            Assert.Equal(5, One().Tab.Width);
+            Assert.False(page.HasErrors, string.Join(" ", page.Errors));
+
+            Choose(List(page, "Lo que lleva la columna para la viga"), "Ménsula");
+            Check(page, "Ángulo arriba de la viga").IsChecked = true;
+            Assert.True(One().Bracket.HasTopAngle);
+            Assert.Null(One().FlangePlates);
+            Choose(List(page, "Lo que lleva la columna para la viga"), "Placas en los patines");
+            Assert.Equal((15.0, 5.0), (One().FlangePlates.Reach, One().Tab.Width)); // what was written of a kind is there when it comes back
+        }
 
         [Fact]
         public void ABeamArrivesFromATemplateOrFromTheCatalog()
@@ -579,7 +641,7 @@ namespace RackCad.UI.Tests
             Press(page, "Agregar: viga que llega");
             SteelColumnArrival One() => page.Column.Content.Arrivals[0];
             Assert.Equal((SteelColumnArrivalKind.Seat, SteelColumnFace.Right, 120.0), (One().Kind, One().Face, One().At));
-            Assert.Equal(new[] { "Ángulo de asiento", "Placa de cortante", "Ménsula" }, List(page, "Lo que lleva la columna para la viga").Options.Select(option => option.Label).ToArray());
+            Assert.Equal(new[] { "Ángulo de asiento", "Placa de cortante", "Ménsula", "Placas en los patines" }, List(page, "Lo que lleva la columna para la viga").Options.Select(option => option.Label).ToArray());
 
             Choose(List(page, "Viga o plantilla que llega"), "V-1 · W21X44");
             Assert.Equal((SteelColumnArrivalKind.BeamPlate, "B1", "V-1"), (One().Kind, One().BeamTemplateId, One().BeamTemplateName));

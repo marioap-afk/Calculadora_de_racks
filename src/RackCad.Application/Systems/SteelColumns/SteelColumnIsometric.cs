@@ -23,18 +23,26 @@ namespace RackCad.Application.Systems.SteelColumns
             or SteelColumnPieceKind.Gusset;
 
         /// <summary>How high the pictures of the base go.</summary>
-        internal static double BaseTop(SteelColumnParts parts) => Math.Min(parts.ProfileEnd, parts.ProfileStart + Math.Max(17, parts.Column.Content.Gussets.Select(gusset => gusset.Tall + 7).DefaultIfEmpty(0).Max()));
+        internal static double BaseTop(SteelColumnParts parts) => Math.Min(parts.ProfileEnd, parts.ProfileStart + Math.Max(17, parts.Column.Content.Gussets.Where(gusset => !gusset.IsAtTop).Select(gusset => gusset.Tall + 7).DefaultIfEmpty(0).Max()));
 
-        /// <summary>The top, with its cap.</summary>
-        public static IReadOnlyList<SteelColumnSolidFace> Top(SteelColumnParts parts) =>
-            Paint(Cut(parts, piece => piece.Kind is SteelColumnPieceKind.Cap or SteelColumnPieceKind.Stiffener, parts.ProfileEnd - 14, double.PositiveInfinity), SteelEye.From(0.55, 0.55, 0.72));
+        /// <summary>The top, with its cap; with gussets under it, seen from below.</summary>
+        public static IReadOnlyList<SteelColumnSolidFace> Top(SteelColumnParts parts)
+        {
+            var isFromBelow = parts.Column.Content.Gussets.Any(gusset => gusset.IsAtTop);
+            return Paint(Cut(parts, IsOfTop, TopStart(parts), double.PositiveInfinity), SteelEye.From(0.55, isFromBelow ? -0.45 : 0.55, 0.72));
+        }
+
+        internal static bool IsOfTop(SteelColumnPiece piece) => piece.Kind is SteelColumnPieceKind.Cap or SteelColumnPieceKind.CapGusset or SteelColumnPieceKind.Stiffener;
+
+        /// <summary>How low the pictures of the top go.</summary>
+        internal static double TopStart(SteelColumnParts parts) => Math.Max(parts.ProfileStart, parts.ProfileEnd - Math.Max(14, parts.Column.Content.Gussets.Where(gusset => gusset.IsAtTop).Select(gusset => gusset.Tall + 5).DefaultIfEmpty(0).Max()));
 
         /// <summary>Where a beam arrives, without the beam: from the side it comes from.</summary>
         public static IReadOnlyList<SteelColumnSolidFace> Arrival(SteelColumnParts parts, SteelColumnPlacedArrival arrival)
         {
             var (from, to) = StretchOf(parts, arrival);
             var (x, z) = SteelColumnRoom.OutOf(arrival.Room.Face);
-            return Paint(Cut(parts, piece => piece.Kind == SteelColumnPieceKind.Stiffener || (piece.Kind != SteelColumnPieceKind.Beam && piece.Of == arrival.Index && IsOfArrival(piece)), from, to),
+            return Paint(Cut(parts, piece => piece.Kind == SteelColumnPieceKind.Stiffener || (!SteelColumnViews.IsOfBeam(piece) && piece.Of == arrival.Index && IsOfArrival(piece)), from, to),
                 SteelEye.From(x != 0 ? x * 0.62 : 0.55, 0.42, z != 0 ? z * 0.72 : 0.68));
         }
 
@@ -49,7 +57,7 @@ namespace RackCad.Application.Systems.SteelColumns
         }
 
         internal static bool IsOfArrival(SteelColumnPiece piece) => piece.Kind is SteelColumnPieceKind.Seat or SteelColumnPieceKind.SeatStiffener or SteelColumnPieceKind.TopAngle or SteelColumnPieceKind.Tab or SteelColumnPieceKind.Bracket
-            or SteelColumnPieceKind.Rib or SteelColumnPieceKind.Beam;
+            or SteelColumnPieceKind.Rib or SteelColumnPieceKind.FlangePlate or SteelColumnPieceKind.Shim or SteelColumnPieceKind.Beam;
 
         /// <summary>The stretch of the column the pictures of a beam that arrives show.</summary>
         internal static (double From, double To) StretchOf(SteelColumnParts parts, SteelColumnPlacedArrival arrival) =>

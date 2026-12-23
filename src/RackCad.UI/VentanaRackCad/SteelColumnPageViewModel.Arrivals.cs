@@ -49,6 +49,7 @@ namespace RackCad.UI.VentanaRackCad
             SteelColumnArrivalKind.Seat => "Ángulo de asiento",
             SteelColumnArrivalKind.ShearTab => "Placa de cortante",
             SteelColumnArrivalKind.Bracket => "Ménsula",
+            SteelColumnArrivalKind.FlangePlates => "Placas en los patines",
             SteelColumnArrivalKind.BeamPlate => "Barrenos para la placa de la viga",
             _ => "Barrenos para los ángulos de la viga",
         };
@@ -105,12 +106,14 @@ namespace RackCad.UI.VentanaRackCad
                 // What it was before comes back when it is that again.
                 _remembered[key + One().Kind] = One();
                 var had = _remembered.TryGetValue(key + kind, out var before) ? (SteelColumnArrival)before : null;
-                ChangeOne(one => had != null ? one with { Kind = kind, Seat = had.Seat, Tab = had.Tab, Bracket = had.Bracket } : SteelColumnEditing.WithKind(one, kind, _catalog));
+                ChangeOne(one => had != null ? one with { Kind = kind, Seat = had.Seat, Tab = had.Tab, Bracket = had.Bracket, FlangePlates = had.FlangePlates } : SteelColumnEditing.WithKind(one, kind, _catalog));
             }).With("La columna lleva", Whole));
             var blocks = own.Kind switch
             {
                 SteelColumnArrivalKind.Seat => SeatBlocks(key, () => One().Seat ?? new SteelColumnSeat(), change => ChangeOne(one => one.Seat == null ? one : one with { Seat = change(one.Seat) })),
                 SteelColumnArrivalKind.ShearTab => TabBlocks(key, () => One().Tab ?? new SteelColumnTab(), change => ChangeOne(one => one.Tab == null ? one : one with { Tab = change(one.Tab) })),
+                SteelColumnArrivalKind.FlangePlates => FlangePlatesBlocks(key, () => One().FlangePlates ?? new SteelColumnFlangePlates(), change => ChangeOne(one => one.FlangePlates == null ? one : one with { FlangePlates = change(one.FlangePlates) }))
+                    .Concat(TabBlocks(key + "alma/", () => One().Tab ?? new SteelColumnTab(), change => ChangeOne(one => one.Tab == null ? one : one with { Tab = change(one.Tab) }), "La placa del alma", "Los barrenos del alma")),
                 SteelColumnArrivalKind.Bracket => BracketBlocks(key, () => One().Bracket ?? new SteelColumnBracket(), change => ChangeOne(one => one.Bracket == null ? one : one with { Bracket = change(one.Bracket) })),
                 _ => new MezzanineBlock[] { new MezzanineNote(HolesOfBeamText) },
             };
@@ -180,7 +183,32 @@ namespace RackCad.UI.VentanaRackCad
             yield return new MezzanineFields(holes.ToArray());
         }
 
-        private IEnumerable<MezzanineBlock> TabBlocks(string key, Func<SteelColumnTab> get, Action<Func<SteelColumnTab, SteelColumnTab>> change)
+        private IEnumerable<MezzanineBlock> FlangePlatesBlocks(string key, Func<SteelColumnFlangePlates> get, Action<Func<SteelColumnFlangePlates, SteelColumnFlangePlates>> change)
+        {
+            const double Edge = 1.5; // past the last row
+            static SteelColumnFlangePlates Long(SteelColumnFlangePlates one) => one with { Reach = one.FromColumn + (one.Rows - 1) * one.Pitch + Edge };
+            // A plate as long as its rows need goes on being so.
+            SteelColumnFlangePlates Again(SteelColumnFlangePlates was, SteelColumnFlangePlates now) => Math.Abs(Long(was).Reach - was.Reach) < 1e-6 ? Long(now) : now;
+            var plate = new List<MezzanineCell>
+            {
+                Measure("Ancho", "Ancho de las placas de los patines", () => get().Width, value => change(one => one with { Width = value }), 0.5),
+                Measure("Salen de la columna", "Lo que salen las placas de los patines", () => get().Reach, value => change(one => one with { Reach = value }), 0.5),
+            };
+            plate.AddRange(Thickness(key + "patin", "Espesor de las placas de los patines", () => get().Thickness, value => change(one => one with { Thickness = value })));
+            plate.Add(Measure("Holgura sobre la viga", "Holgura sobre la viga", () => get().Shim, value => change(one => one with { Shim = value }), 0, SteelColumnRules.MostShim, Whole));
+            yield return Title("Las placas de los patines");
+            yield return new MezzanineFields(plate.ToArray());
+            yield return new MezzanineNote("Son dos, iguales. La de abajo va pegada a la viga; la holgura queda arriba para que la viga entre, y se llena con una lámina que no se cuenta.");
+
+            var holes = Diameter(key + "patin-barreno", "Diámetro", "Diámetro de los barrenos de los patines", () => get().HoleDiameter, value => change(one => one with { HoleDiameter = value })).ToList();
+            holes.AddRange(Rows("Filas", "Filas de las placas de los patines", () => get().Rows, value => change(one => Again(one, one with { Rows = value })), () => get().Pitch, value => change(one => Again(one, one with { Pitch = value }))));
+            holes.Add(Measure("Gramil", "Gramil de los barrenos de los patines", () => get().Gage, value => change(one => one with { Gage = value }), 0.0625));
+            holes.Add(Measure("La primera, de la columna", "De la columna a la primera fila de los patines", () => get().FromColumn, value => change(one => Again(one, one with { FromColumn = value })), 0.0625));
+            yield return Title("Los barrenos de los patines");
+            yield return new MezzanineFields(holes.ToArray());
+        }
+
+        private IEnumerable<MezzanineBlock> TabBlocks(string key, Func<SteelColumnTab> get, Action<Func<SteelColumnTab, SteelColumnTab>> change, string title = "La placa", string holesTitle = "Los barrenos")
         {
             var plate = new List<MezzanineCell>
             {
@@ -190,7 +218,7 @@ namespace RackCad.UI.VentanaRackCad
             plate.AddRange(Thickness(key + "placa", "Espesor de la placa de cortante", () => get().Thickness, value => change(one => one with { Thickness = value })));
             plate.AddRange(OrOwn("Altura", "Altura de la placa de cortante", "Centrada en la viga", () => get().Top, value => change(one => one with { Top = value }),
                 () => Math.Max(0, Math.Round(((_parts?.ArrivalAt(_arrival)?.Beam.Section.Height ?? get().Height) - get().Height) / 2 * 8) / 8), 0).Select((cell, at) => at == 0 ? cell : cell.With("Desde arriba (in)")));
-            yield return Title("La placa");
+            yield return Title(title);
             yield return new MezzanineFields(plate.ToArray());
 
             var holes = Diameter(key + "barreno", "Diámetro", "Diámetro de los barrenos de la placa de cortante", () => get().HoleDiameter, value => change(one => one with { HoleDiameter = value })).ToList();
@@ -198,7 +226,7 @@ namespace RackCad.UI.VentanaRackCad
             holes.AddRange(Rows("Filas", "Filas de la placa de cortante", () => get().Rows, value => change(one => one with { Rows = value, Height = 2 * one.FirstRow + (value - 1) * one.Pitch }), () => get().Pitch, value => change(one => one with { Pitch = value })));
             holes.Add(Measure("Orilla de arriba", "Orilla de arriba de la placa de cortante", () => get().FirstRow, value => change(one => one with { FirstRow = value }), 0.0625));
             holes.Add(Measure("De la columna", "De la columna a los barrenos de la placa de cortante", () => get().FromColumn, value => change(one => one with { FromColumn = value }), 0.0625));
-            yield return Title("Los barrenos");
+            yield return Title(holesTitle);
             yield return new MezzanineFields(holes.ToArray());
         }
 
@@ -219,6 +247,7 @@ namespace RackCad.UI.VentanaRackCad
             yield return Title("Sus cartabones");
             yield return new MezzanineFields(ribs.ToArray());
             foreach (var block in RestBlocks(key, "de la ménsula", () => (get().HoleDiameter, get().Gage, get().FromColumn), (diameter, gage, from) => change(one => one with { HoleDiameter = diameter, Gage = gage, FromColumn = from }))) yield return block;
+            yield return new MezzanineFields(new MezzanineCheck("Ángulo arriba de la viga", "Ángulo de arriba, " + SteelColumnParts.TopAngleName, () => new[] { get().HasTopAngle }, has => change(one => one with { HasTopAngle = has })).With(string.Empty, Whole));
         }
     }
 }

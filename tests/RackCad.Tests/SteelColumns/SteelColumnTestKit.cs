@@ -57,6 +57,22 @@ namespace RackCad.Tests
             HoleGroups = new[] { new SteelColumnHoleGroup { Place = SteelColumnPlace.Open, Diameter = 0.8125, Across = 2, Rows = 2, Gage = 3.5, Pitch = 3, At = 60, Count = 3, Every = 36 } },
         });
 
+        /// <summary>One with what a joint of a frame may need (D-85): plates on the flanges of a beam, a bracket with the angle over its beam, and gussets under the cap.</summary>
+        internal static SteelColumn Receiving() => Bare().With(content =>
+        {
+            var cap = SteelColumnEditing.CapFor(SteelColumnSection.Of(content, Catalog)) with { Width = 20 };
+            return content with
+            {
+                Cap = cap, Gussets = new[] { SteelColumnEditing.GussetFor(SteelColumnSection.Of(content, Catalog), cap) },
+                Arrivals = new[]
+                {
+                    Arrival(SteelColumnFace.Right, 200, SteelColumnEditing.BeamOf("AISC-W-W12X26"), SteelColumnArrivalKind.FlangePlates),
+                    Arrival(SteelColumnFace.Front, 200, SteelColumnEditing.BeamOf("AISC-W-W12X26"), SteelColumnArrivalKind.Bracket) is var bracket ? bracket with { Bracket = bracket.Bracket with { HasTopAngle = true } } : null,
+                },
+                Stiffeners = new[] { new SteelColumnStiffener { Arrival = 0, Thickness = 0.5, Clip = 0.75 } },
+            };
+        });
+
         internal static SteelColumn With(this SteelColumn column, Func<SteelColumnContent, SteelColumnContent> change) => column with { Content = change(column.Content) };
 
         internal static SteelColumnParts Parts(this SteelColumn column) => SteelColumnParts.Of(column, Catalog);

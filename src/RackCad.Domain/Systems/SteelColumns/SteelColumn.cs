@@ -62,6 +62,9 @@ namespace RackCad.Domain.Systems.SteelColumns
 
         /// <summary>Only the holes of the connection angles of the beam, which are pieces of the beam (D-25).</summary>
         BeamAngles,
+
+        /// <summary>A plate on each flange of the beam, bolted to it, and the one of its web: the three welded to the column (D-85).</summary>
+        FlangePlates,
     }
 
     /// <summary>On which faces of the web a stiffener goes. A channel only has one, whatever this says.</summary>
@@ -117,11 +120,14 @@ namespace RackCad.Domain.Systems.SteelColumns
     }
 
     /// <summary>
-    /// A group of equal gussets on the base plate: triangles between it and the column, <see cref="Along"/> on the plate and <see cref="Tall"/> on the column, without the corner of
-    /// <see cref="Clip"/>. <see cref="Count"/> of them on each face, <see cref="Spacing"/> apart; at the tips of the flanges there is always one at each.
+    /// A group of equal gussets on the base plate, or under the cap: triangles between it and the column, <see cref="Along"/> on the plate and <see cref="Tall"/> on the column, without
+    /// the corner of <see cref="Clip"/>. <see cref="Count"/> of them on each face, <see cref="Spacing"/> apart; at the tips of the flanges there is always one at each.
     /// </summary>
     public sealed record SteelColumnGusset
     {
+        /// <summary>Under the cap, and not on the base plate (D-85).</summary>
+        public bool IsAtTop { get; init; }
+
         public SteelColumnPlace Place { get; init; }
 
         public int Count { get; init; } = 1;
@@ -233,6 +239,9 @@ namespace RackCad.Domain.Systems.SteelColumns
 
         public double RibThickness { get; init; }
 
+        /// <summary>The small angle over the beam, the same one of a seat (D-85).</summary>
+        public bool HasTopAngle { get; init; }
+
         public double HoleDiameter { get; init; }
 
         public double Gage { get; init; }
@@ -241,8 +250,35 @@ namespace RackCad.Domain.Systems.SteelColumns
     }
 
     /// <summary>
+    /// The two equal plates over and under a beam, welded to the column and bolted to its flanges. The lower one is against the beam; the upper one leaves <see cref="Shim"/> over it,
+    /// so the beam goes in between them, and a filler takes that room. Their holes are <see cref="Rows"/> rows of two, <see cref="Gage"/> apart, the first one at
+    /// <see cref="FromColumn"/> of the face of the column.
+    /// </summary>
+    public sealed record SteelColumnFlangePlates
+    {
+        public double Width { get; init; }
+
+        /// <summary>How far out of the column they go.</summary>
+        public double Reach { get; init; }
+
+        public double Thickness { get; init; }
+
+        public double Shim { get; init; }
+
+        public double HoleDiameter { get; init; }
+
+        public int Rows { get; init; }
+
+        public double Pitch { get; init; }
+
+        public double Gage { get; init; }
+
+        public double FromColumn { get; init; }
+    }
+
+    /// <summary>
     /// A beam that arrives at the column and what the column has for it. <see cref="At"/> is to the top of the beam. The column keeps its own copy of the beam, so it is drawn and
-    /// counted alone: when it comes from a template of the drawing, that copy is of when it was chosen. Only the part of <see cref="Kind"/> is there; the others are null.
+    /// counted alone: when it comes from a template of the drawing, that copy is of when it was chosen. Only the parts of <see cref="Kind"/> are there; the others are null.
     /// </summary>
     public sealed record SteelColumnArrival
     {
@@ -269,6 +305,9 @@ namespace RackCad.Domain.Systems.SteelColumns
         public SteelColumnTab Tab { get; init; }
 
         public SteelColumnBracket Bracket { get; init; }
+
+        /// <summary>The plates of its flanges; with them the one of its web is <see cref="Tab"/>.</summary>
+        public SteelColumnFlangePlates FlangePlates { get; init; }
     }
 
     /// <summary>
