@@ -49,6 +49,16 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>The template of the action, as it is to be; of a deleted one only its id counts.</summary>
         public SteelFrameTemplate Template { get; init; }
+
+        /// <summary>
+        /// The templates of the pieces of the frame of the page that are saved, new or changed (D-84): the loose columns, or beams, that follow them are redrawn, as their own pages do. It is a
+        /// write of its own, without the frame, in one operation; <see cref="RackId"/> only says which frame asks for it.
+        /// </summary>
+        public SteelColumnTemplate ColumnTemplate { get; init; }
+
+        public SteelBeamTemplate BeamTemplate { get; init; }
+
+        public bool SavesPieces => ColumnTemplate != null || BeamTemplate != null;
     }
 
     /// <summary>
@@ -57,21 +67,21 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public sealed record SteelFrameWritten(long RequestId, bool Written, bool Failed, string Message, string RackId = null, SteelFrame Frame = null, IReadOnlyList<SteelFrameTemplateEntry> Templates = null)
     {
-        /// <summary>The templates of columns of the drawing, read with <see cref="Templates"/>.</summary>
-        public IReadOnlyList<SteelColumnTemplate> Columns { get; init; }
+        /// <summary>The templates of columns of the drawing, read with <see cref="Templates"/>, each with the loose columns that follow it.</summary>
+        public IReadOnlyList<SteelColumnTemplateEntry> Columns { get; init; }
 
         /// <summary>And the ones of beams.</summary>
-        public IReadOnlyList<SteelBeamTemplate> Beams { get; init; }
+        public IReadOnlyList<SteelBeamTemplateEntry> Beams { get; init; }
     }
 
     /// <summary>What RACKMARCOABRIR read: the frame of the request, when it names one (whether it opens in the page and, if not, why), and the templates of the drawing.</summary>
     public sealed record SteelFrameRead(long RequestId, string RackId, bool Opens, string Name, SteelFrame Frame, string Reason, IReadOnlyList<SteelFrameTemplateEntry> Templates)
     {
-        /// <summary>The templates of columns of the drawing, for the ones of the frame; null when they were not read.</summary>
-        public IReadOnlyList<SteelColumnTemplate> Columns { get; init; }
+        /// <summary>The templates of columns of the drawing, for the ones of the frame, each with the loose columns that follow it; null when they were not read.</summary>
+        public IReadOnlyList<SteelColumnTemplateEntry> Columns { get; init; }
 
         /// <summary>And the ones of beams, for its beam.</summary>
-        public IReadOnlyList<SteelBeamTemplate> Beams { get; init; }
+        public IReadOnlyList<SteelBeamTemplateEntry> Beams { get; init; }
 
         public static SteelFrameRead Refused(long requestId, string rackId, string name, string reason) => new SteelFrameRead(requestId, rackId, false, name, null, reason, null);
     }
@@ -117,6 +127,11 @@ namespace RackCad.Application.VentanaRackCad
 
         public string RegisterJson { get; init; }
 
+        /// <summary>What it does to the template of a column and to the columns that follow it, and the same of a beam; null when it saves none.</summary>
+        public SteelColumnWritePlan Columns { get; init; }
+
+        public SteelBeamWritePlan Beams { get; init; }
+
         /// <summary>What the write has to say besides what it did: a template left behind, frames that could not be read.</summary>
         public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
     }
@@ -153,6 +168,7 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>Why the request cannot be written, whatever the drawing has; null when it can.</summary>
         public static string RefusalOf(SteelFrameWriteRequest request, StructuralSectionCatalog catalog)
         {
+            if (request?.SavesPieces == true) return request.Frame == null && request.TemplateAction == SteelFrameTemplateAction.None ? null : SteelFrameDoorTexts.NothingToWrite;
             if (request == null || (request.Frame == null && request.TemplateAction == SteelFrameTemplateAction.None)) return SteelFrameDoorTexts.NothingToWrite;
             if (request.TemplateAction != SteelFrameTemplateAction.None && string.IsNullOrWhiteSpace(request.Template?.Id)) return SteelFrameDoorTexts.TemplateGone;
             if (request.Frame != null && SteelFrameRules.ErrorsOf(request.Frame, catalog).FirstOrDefault() is string error) return "El marco tiene errores: " + error;
@@ -169,10 +185,10 @@ namespace RackCad.Application.VentanaRackCad
             view != null && !string.IsNullOrWhiteSpace(view.Id) && string.Equals(view.Kind, RackEmbedDocument.KindSteelFrame, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>The templates of columns of the drawing, by name, also the ones only a column brings.</summary>
-        public static IReadOnlyList<SteelColumnTemplate> ColumnsOf(SteelFrameDrawing drawing) => SteelColumnDoorRules.TemplatesOf(new SteelColumnDrawing(drawing.Views, drawing.Register)).Select(entry => entry.Template).ToArray();
+        public static IReadOnlyList<SteelColumnTemplateEntry> ColumnsOf(SteelFrameDrawing drawing) => SteelColumnDoorRules.TemplatesOf(new SteelColumnDrawing(drawing.Views, drawing.Register));
 
         /// <summary>The templates of beams, the same.</summary>
-        public static IReadOnlyList<SteelBeamTemplate> BeamsOf(SteelFrameDrawing drawing) => SteelBeamDoorRules.TemplatesOf(new SteelBeamDrawing(drawing.Views, drawing.Register)).Select(entry => entry.Template).ToArray();
+        public static IReadOnlyList<SteelBeamTemplateEntry> BeamsOf(SteelFrameDrawing drawing) => SteelBeamDoorRules.TemplatesOf(new SteelBeamDrawing(drawing.Views, drawing.Register));
 
         public static IReadOnlyList<SteelFrameTemplateEntry> TemplatesOf(SteelFrameDrawing drawing) => SteelFrameTemplates.Of(drawing.Register, FramesOf(drawing));
 
@@ -199,6 +215,7 @@ namespace RackCad.Application.VentanaRackCad
         public static SteelFrameWritePlan PlanWrite(SteelFrameWriteRequest request, string newName, SteelFrameDrawing drawing, StructuralSectionCatalog catalog)
         {
             if (RefusalOf(request, catalog) is string refusal) return SteelFrameWritePlan.Refused(refusal);
+            if (request.SavesPieces) return PlanPieces(request, drawing, catalog);
             var register = drawing.Register;
             var frames = FramesOf(drawing);
             var templates = SteelFrameTemplates.Of(register, frames).Select(entry => entry.Template).ToList();
@@ -283,6 +300,37 @@ namespace RackCad.Application.VentanaRackCad
                 Notes = notes,
             };
         }
+
+        // The templates of the pieces go through the plans of their own pages, one after the other on the same register. The other frames that use them keep their copy (D-73), and it is said.
+        private static SteelFrameWritePlan PlanPieces(SteelFrameWriteRequest request, SteelFrameDrawing drawing, StructuralSectionCatalog catalog)
+        {
+            var register = drawing.Register;
+            SteelColumnWritePlan columns = null;
+            SteelBeamWritePlan beams = null;
+            if (request.ColumnTemplate is { } column)
+            {
+                columns = SteelColumnDoorRules.PlanWrite(new SteelColumnWriteRequest(request.RequestId, request.Session, null, null, Array.Empty<SteelColumnViewKind>()) { TemplateAction = SteelColumnTemplateAction.Save, Template = column },
+                    null, new SteelColumnDrawing(drawing.Views, register), catalog);
+                if (!columns.CanWrite) return SteelFrameWritePlan.Refused(columns.Reason);
+                if (columns.RegisterJson != null) register = DrawingTemplatesRegister.Parse(columns.RegisterJson);
+            }
+
+            if (request.BeamTemplate is { } beam)
+            {
+                beams = SteelBeamDoorRules.PlanWrite(new SteelBeamWriteRequest(request.RequestId, request.Session, null, null, Array.Empty<SteelBeamViewKind>()) { TemplateAction = SteelBeamTemplateAction.Save, Template = beam },
+                    null, new SteelBeamDrawing(drawing.Views, register), catalog);
+                if (!beams.CanWrite) return SteelFrameWritePlan.Refused(beams.Reason);
+            }
+
+            var notes = (columns?.Notes ?? Array.Empty<string>()).Concat(beams?.Notes ?? Array.Empty<string>()).ToList();
+            var others = FramesOf(drawing).Where(one => one.Frame != null && !SteelFrameTemplates.SameId(one.RackId, request.RackId) && UsesOf(one.Frame, request.ColumnTemplate?.Id, request.BeamTemplate?.Id)).Select(one => one.Name).ToArray();
+            if (others.Length > 0) notes.Add(SteelFrameDoorTexts.UsedBy(others));
+            return new SteelFrameWritePlan(true, null) { Columns = columns, Beams = beams, Notes = notes };
+        }
+
+        /// <summary>That frame has a column of that template, or its beam is of that one.</summary>
+        public static bool UsesOf(SteelFrame frame, string columnId, string beamId) =>
+            SteelFrameTemplates.SameId(frame.Content.Left.ColumnTemplateId, columnId) || SteelFrameTemplates.SameId(frame.Content.Right.ColumnTemplateId, columnId) || SteelFrameTemplates.SameId(frame.Content.BeamTemplateId, beamId);
 
         // The frame of the page keeps the template it says while it is as the template is, with the name the template has now. One the drawing does not have (of a design of the
         // library) joins the drawing with the frame, unless another one has its name.

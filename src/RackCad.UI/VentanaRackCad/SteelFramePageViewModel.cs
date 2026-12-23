@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Bom;
 using RackCad.Application.StructuralSections;
+using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.Systems.SteelColumns;
 using RackCad.Application.Systems.SteelFrames;
 using RackCad.Application.VentanaRackCad;
@@ -68,7 +69,7 @@ namespace RackCad.UI.VentanaRackCad
     /// </summary>
     public sealed partial class SteelFramePageViewModel : ObservableObject
     {
-        public const string IntroText = "Dos columnas y una viga, con sus uniones y sus bases. RackCad saca el largo de la viga, el alto de las columnas y los barrenos de cada pieza. Las medidas van en pulgadas; se pueden escribir como fracción: «5/32».";
+        public const string IntroText = "Dos columnas y una viga, como las hiciste en «Columna» y en «Viga». Aquí das el claro y la altura; RackCad saca el largo de la viga y el alto de las columnas, y revisa que sus uniones coincidan. Las medidas van en pulgadas; se pueden escribir como fracción: «5/32».";
 
         public const string NoDoorText = "Aquí no se puede escribir el dibujo.";
 
@@ -233,7 +234,7 @@ namespace RackCad.UI.VentanaRackCad
             _operation = operation;
             _taken = false;
             _sent = _frame;
-            (_sentAction, _sentTemplate) = (write?.TemplateAction ?? SteelFrameTemplateAction.None, write?.Template);
+            (_sentAction, _sentTemplate, _sentColumn, _sentBeam) = (write?.TemplateAction ?? SteelFrameTemplateAction.None, write?.Template, write?.ColumnTemplate, write?.BeamTemplate);
             if (operation == SteelFrameOperation.Read) _lastRead = null;
             if (operation != SteelFrameOperation.Templates) Say(string.Empty, failed: false); // the templates are read without a word
             else RaiseDoor();
@@ -249,6 +250,7 @@ namespace RackCad.UI.VentanaRackCad
         internal void RequestStopped(string text)
         {
             _request = null;
+            if (text != null) _doneWhenWritten = null; // a write that was not started says why itself
             if (text == null && _operation == SteelFrameOperation.Templates) RaiseDoor(); // what the page had to say stays
             else Say(text, failed: false);
         }
@@ -320,6 +322,7 @@ namespace RackCad.UI.VentanaRackCad
                     // What was changed while it was written stays, over what the drawing has.
                     Show(changed ? Settled(_frame) : answer.Frame);
                 }
+                else if (_sentColumn != null || _sentBeam != null) PiecesWritten();
                 else TemplateWritten();
 
                 TemplateReachedPast(session);
@@ -329,6 +332,13 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (IsEditing) LetGoIfGone(answer.Message);
                 _areTemplatesStale |= answer.Message == SteelFrameDoorTexts.TemplateGone;
+                if (_doneWhenWritten != null)
+                {
+                    // The proposal was applied to the page before AutoCAD was asked for its templates.
+                    _doneWhenWritten = null;
+                    Say((answer.Message + " El cambio quedó solo en este marco.").Trim(), answer.Failed);
+                    return;
+                }
             }
 
             Say(answer.Message, answer.Failed);
@@ -384,10 +394,10 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>The page «Plantillas de dibujo» read them.</summary>
-        internal void TemplatesRead(IReadOnlyList<SteelFrameTemplateEntry> templates, SessionId session, IReadOnlyList<SteelColumnTemplate> columns, IReadOnlyList<SteelBeamTemplate> beams) => TakeTemplates(templates, session, columns, beams);
+        internal void TemplatesRead(IReadOnlyList<SteelFrameTemplateEntry> templates, SessionId session, IReadOnlyList<SteelColumnTemplateEntry> columns, IReadOnlyList<SteelBeamTemplateEntry> beams) => TakeTemplates(templates, session, columns, beams);
 
         /// <summary>The page «Viga», or «Columna», wrote one of its templates in the drawing this page read; null for the ones that are the same.</summary>
-        internal void PiecesRead(IReadOnlyList<SteelColumnTemplate> columns, IReadOnlyList<SteelBeamTemplate> beams, SessionId session)
+        internal void PiecesRead(IReadOnlyList<SteelColumnTemplateEntry> columns, IReadOnlyList<SteelBeamTemplateEntry> beams, SessionId session)
         {
             if (_templatesSession == session) TakePieces(columns ?? _columns, beams ?? _beams);
         }
@@ -438,11 +448,13 @@ namespace RackCad.UI.VentanaRackCad
             nameof(IsEditing), nameof(OpenedRackId), nameof(OpenedName), nameof(IsDirty), nameof(StateText), nameof(CanUpdate), nameof(UpdateTip), nameof(CanInsert), nameof(InsertReason), nameof(IsWaiting),
             nameof(CanLetGo), nameof(CanUndo), nameof(CanSaveToLibrary), nameof(StatusText), nameof(HasStatus), nameof(StatusFailed), nameof(TemplateStateText), nameof(IsOffTemplate), nameof(CanWriteTemplate),
             nameof(CanSaveTemplate), nameof(CanChangeTemplate), nameof(IsStale), nameof(CanReread), nameof(StaleText), nameof(UpdateTemplateText), nameof(TemplateTip), nameof(CanConfirmTemplate),
+            nameof(CanUpdatePieceTemplate), nameof(PieceTemplateTip),
         };
 
         private void RaiseDoor()
         {
             foreach (var name in DoorProperties) OnPropertyChanged(name);
+            foreach (var cell in AllCells.Where(cell => cell is MezzanineButtons or MezzanineButton)) cell.Refresh(); // the ones that ask AutoCAD something are on, or not, with it
         }
     }
 }

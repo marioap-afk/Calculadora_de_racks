@@ -82,14 +82,20 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>What «Deshacer» brings back: the column and, where another one took its place, which one was opened and how it was written.</summary>
         private sealed record PastSteelColumn(SteelColumn Column, bool WasReplaced = false, OpenedSteelColumn Opened = null, SteelColumn Clean = null, bool IsStale = false);
 
-        internal SteelColumnPageViewModel(ISteelColumnPageHost host, Func<StructuralSectionCatalog> loadCatalog)
+        internal SteelColumnPageViewModel(ISteelColumnPageHost host, Func<StructuralSectionCatalog> loadCatalog, Action<SteelColumnContent> owner = null)
         {
+            _owner = owner;
             _host = host ?? throw new ArgumentNullException(nameof(host));
             _loadCatalog = loadCatalog ?? throw new ArgumentNullException(nameof(loadCatalog));
             MezzanineButton Tab(SteelColumnPageTab tab, string text) => new MezzanineButton("Columna, pestaña " + text, () => text + (NoticesOf(tab).Count is var count && count > 0 ? " (" + count + (count == 1 ? " aviso)" : " avisos)") : string.Empty),
                 () => this.Tab = tab, isPressed: () => _tab == tab);
-            Tabs = new MezzanineButtons(Tab(SteelColumnPageTab.Column, "Columna"), Tab(SteelColumnPageTab.Base, "Placa base"), Tab(SteelColumnPageTab.Gussets, "Cartabones"), Tab(SteelColumnPageTab.Top, "Punta"),
-                Tab(SteelColumnPageTab.Arrivals, "Vigas que recibe"), Tab(SteelColumnPageTab.Stiffeners, "Atiesadores"), Tab(SteelColumnPageTab.Holes, "Troqueles"), Tab(SteelColumnPageTab.Bom, "BOM"));
+            var tabs = new List<MezzanineButton>
+            {
+                Tab(SteelColumnPageTab.Column, "Columna"), Tab(SteelColumnPageTab.Base, "Placa base"), Tab(SteelColumnPageTab.Gussets, "Cartabones"), Tab(SteelColumnPageTab.Top, "Punta"),
+                Tab(SteelColumnPageTab.Arrivals, "Vigas que recibe"), Tab(SteelColumnPageTab.Stiffeners, "Atiesadores"), Tab(SteelColumnPageTab.Holes, "Troqueles"),
+            };
+            if (!IsPiece) tabs.Add(Tab(SteelColumnPageTab.Bom, "BOM")); // the one of the frame has it
+            Tabs = new MezzanineButtons(tabs.ToArray());
             ViewChoices = SteelColumnViews.Kinds.Select(kind => new SteelColumnViewChoice(kind, false, RaiseDoor)).ToList();
             ViewsChanged();
         }
@@ -168,6 +174,12 @@ namespace RackCad.UI.VentanaRackCad
             if (!HasColumn) return;
             var changed = change(_column);
             if (Equals(changed, _column)) return;
+            if (IsPiece)
+            {
+                Tell(changed.Content);
+                return;
+            }
+
             Remember(new PastSteelColumn(_column));
             Show(changed);
         }

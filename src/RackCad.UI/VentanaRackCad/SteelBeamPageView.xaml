@@ -219,23 +219,23 @@
     <!-- Horizontal scrolling off, as in every page of the window; only the tables scroll sideways on their own. -->
     <ScrollViewer x:Name="SteelBeamScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="14,10">
-            <WrapPanel Margin="0,0,0,2">
+            <WrapPanel x:Name="SteelBeamCrumbRow" Margin="0,0,0,2">
                 <Button x:Name="SteelBeamCrumb" Content="Nuevo" Style="{StaticResource UtLinkButton}" AutomationProperties.Name="Volver a Nuevo desde Viga" Click="OnHomeClick" />
                 <TextBlock Text=" › Viga" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
             </WrapPanel>
 
-            <WrapPanel Margin="0,0,0,2">
+            <WrapPanel x:Name="SteelBeamTitleRow" Margin="0,0,0,2">
                 <TextBlock Text="Viga" Style="{StaticResource UtPageTitle}" VerticalAlignment="Center" Margin="0,0,12,4" />
                 <Border Background="{DynamicResource ShellWindowBackgroundBrush}" BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="9,2"
                         VerticalAlignment="Center" Margin="0,0,12,4">
                     <TextBlock x:Name="SteelBeamState" Text="{Binding StateText}" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                 </Border>
             </WrapPanel>
-            <TextBlock Style="{StaticResource UtText}" Text="{x:Static local:SteelBeamPageViewModel.IntroText}" />
+            <TextBlock x:Name="SteelBeamIntro" Style="{StaticResource UtText}" Text="{x:Static local:SteelBeamPageViewModel.IntroText}" />
             <TextBlock x:Name="SteelBeamCatalogNotice" Text="{Binding CatalogNotice}" Style="{StaticResource UtError}" />
 
             <StackPanel IsEnabled="{Binding HasBeam}">
-                <WrapPanel Margin="0,2,0,4">
+                <WrapPanel x:Name="SteelBeamHead" Margin="0,2,0,4">
                     <TextBlock Text="Nombre" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                     <TextBox x:Name="SteelBeamNameBox" Width="190" Style="{StaticResource FieldBox}" Padding="5,3" Text="{Binding NameText, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"
                              Margin="0,1,12,1" AutomationProperties.Name="Nombre de la viga" ToolTip="Déjalo vacío y RackCad le pone el siguiente «Viga N» del dibujo." />

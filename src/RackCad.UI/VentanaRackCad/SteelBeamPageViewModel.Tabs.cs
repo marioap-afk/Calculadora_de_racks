@@ -193,7 +193,8 @@ namespace RackCad.UI.VentanaRackCad
             yield return new MezzanineTitle("Largo y posición", isMain: false);
             var positions = SteelBeamEditing.PositionsOf(SectionNow?.Definition);
             yield return new MezzanineFields(
-                Measure("Largo, de cara a cara", "Largo de la viga", () => _beam.Length, length => Change(beam => beam with { Length = length }), SteelBeamRules.LeastLength, SteelBeamRules.MostLength),
+                IsPiece ? new MezzanineText(() => SteelBeamNumbers.Inches(Math.Round(_beam.Length * 16) / 16) + ", lo da el marco").With("Largo, de punta a punta", Half)
+                    : Measure("Largo, de cara a cara", "Largo de la viga", () => _beam.Length, length => Change(beam => beam with { Length = length }), SteelBeamRules.LeastLength, SteelBeamRules.MostLength),
                 new MezzanineText(() => "= " + Math.Round(_beam.Length / 12, 2).ToString("0.##", CultureInfo.InvariantCulture) + " ft", isSoft: true).With(string.Empty, Half),
                 MezzanineList.Of("Posición del perfil", positions.Select(position => ((position.Rotation, position.Mirrored), position.Label)), () => new[] { (Content.Rotation, Content.Mirrored) },
                     position => ChangeContent(content => content with { Rotation = position.Item1, Mirrored = position.Item2 })).With("Posición del perfil", Whole));

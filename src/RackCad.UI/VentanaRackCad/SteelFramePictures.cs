@@ -7,6 +7,7 @@ using RackCad.Application.Geometry;
 using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.Systems.SteelColumns;
 using RackCad.Application.Systems.SteelFrames;
+using RackCad.Domain.Systems.SteelBeams;
 using RackCad.Domain.Systems.SteelFrames;
 
 namespace RackCad.UI.VentanaRackCad
@@ -23,34 +24,48 @@ namespace RackCad.UI.VentanaRackCad
         // The axis of a bolt that is seen from its side.
         private static readonly SteelBeamLook Axis = SteelBeamLooks.Dimension with { Dash = Dashes(9, 3, 2, 3) };
 
-        /// <param name="isRight">The side the tab shows: false for column A.</param>
-        internal static IReadOnlyList<SteelBeamPicture> Of(SteelFrameParts parts, SteelFramePageTab tab, bool isRight)
+        private static SteelBeamPicture Main(SteelBeamSheet sheet) => new SteelBeamPicture(SteelBeamPictureRoom.Main, sheet);
+
+        private static SteelBeamPicture Half(SteelBeamSheet sheet) => new SteelBeamPicture(SteelBeamPictureRoom.Half, sheet);
+
+        /// <summary>The frame whole: the three views and the solid.</summary>
+        internal static IReadOnlyList<SteelBeamPicture> Whole(SteelFrameParts parts) => parts == null ? Array.Empty<SteelBeamPicture>()
+            : new[] { Main(Front(parts, 390)), Main(PlanAndLateral(parts)), Main(SteelColumnPictures.Solid("El marco en 3D", SteelFrameDetails.Solid(parts), MainWidth, 320)) };
+
+        /// <summary>A joint that agrees.</summary>
+        internal static IReadOnlyList<SteelBeamPicture> Joint(SteelFrameJoint joint)
         {
-            if (parts == null) return Array.Empty<SteelBeamPicture>();
-            static SteelBeamPicture Main(SteelBeamSheet sheet) => new SteelBeamPicture(SteelBeamPictureRoom.Main, sheet);
-            static SteelBeamPicture Half(SteelBeamSheet sheet) => new SteelBeamPicture(SteelBeamPictureRoom.Half, sheet);
-            var side = parts.SideAt(isRight);
-            switch (tab)
+            var near = SteelFrameDetails.NearOf(joint.Frame, joint.Side);
+            var pictures = new List<SteelBeamPicture>
             {
-                case SteelFramePageTab.Frame:
-                    return new[] { Main(Front(parts, 390)), Main(PlanAndLateral(parts)), Main(SteelColumnPictures.Solid("El marco en 3D", SteelFrameDetails.Solid(parts), MainWidth, 320)) };
-                case SteelFramePageTab.Joints:
-                    var pictures = new List<SteelBeamPicture>
-                    {
-                        Main(JointSide(parts, side)), Half(JointFace(parts, side)), Half(SteelColumnPictures.Solid("En 3D", SteelFrameDetails.JointSolid(parts, side), HalfWidth, 330)),
-                    };
-                    if (SteelFrameDetails.JointTop(parts, side) is { } top) pictures.Add(Main(JointTop(parts, side, top)));
-                    return pictures;
-                case SteelFramePageTab.Columns:
-                    return new[] { Main(Column(parts, side)) };
-                case SteelFramePageTab.Beam:
-                    return new[] { Main(Beam(parts)), Main(Front(parts, 380)) };
-                case SteelFramePageTab.Bases:
-                    return side.Parts.Column.Content.Base == null ? new[] { Main(SteelColumnPictures.BaseSolid(side.Parts, MainWidth, 340)) }
-                        : new[] { Main(SteelColumnPictures.BasePlan(side.Parts)), Half(SteelColumnPictures.BaseSide(side.Parts)), Half(SteelColumnPictures.BaseSolid(side.Parts, HalfWidth, 240)) };
-                default:
-                    return Array.Empty<SteelBeamPicture>();
+                Main(JointSide(joint, near)), Half(HolesOf(joint, "Los barrenos de las dos piezas")),
+                Half(SteelColumnPictures.Solid("Separadas, en 3D", SteelFrameDetails.JointApart(joint.Frame, joint.Side, near), HalfWidth, HolesHeight)),
+            };
+            if (SteelFrameDetails.JointTop(joint) is { } top) pictures.Add(Main(JointTop(joint, top)));
+            return pictures;
+        }
+
+        /// <summary>A joint that does not agree beside the same one with a proposal: at the left as it is, with what goes or moves in red; at the right with the proposal, with what is new in green.</summary>
+        internal static IReadOnlyList<SteelBeamPicture> BeforeAndAfter(SteelFrameJoint before, SteelFrameJoint after)
+        {
+            var near = SteelFrameDetails.NearOf(before.Frame, after.Frame, before.Side.IsRight);
+            SteelBeamPicture Apart(SteelFrameJoint one, SteelFrameJoint other, SteelColumnMark mark, string when) =>
+                Half(SteelColumnPictures.Solid(when + ", separadas", SteelFrameDetails.JointApart(one.Frame, one.Side, near, other.Frame, mark), HalfWidth, 270));
+            SteelBeamPicture Side(SteelFrameJoint one, SteelFrameJoint other, SteelColumnMark mark, string when)
+            {
+                var sheet = new SteelBeamSheet(when + ", de lado", HalfWidth, 230);
+                var detail = SteelFrameDetails.Joint(one.Frame, one.Side, near, other.Frame, mark);
+                SteelColumnPictures.Draw(sheet, SteelColumnPictures.Fit(detail.Bounds, HalfWidth, 230, 14, 32, 14, 16), detail);
+                sheet.Title(when + ", de lado");
+                return Half(sheet);
             }
+
+            const string Now = "Así están", With = "Con la propuesta";
+            return new[]
+            {
+                Apart(before, after, SteelColumnMark.Gone, Now), Apart(after, before, SteelColumnMark.New, With), Side(before, after, SteelColumnMark.Gone, Now), Side(after, before, SteelColumnMark.New, With),
+                Half(HolesOf(before, Now + ", sus barrenos")), Half(HolesOf(after, With + ", sus barrenos")),
+            };
         }
 
         private static DoubleCollection Dashes(params double[] lengths)
@@ -73,7 +88,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the whole frame
 
-        private static double GroundOf(SteelFrameParts parts) => -parts.Sides.Max(side => side.Parts.Column.Content.Base?.Grout ?? 0);
+        private static double GroundOf(SteelFrameParts parts) => -parts.Sides.Max(side => side.Side.Column.Base?.Grout ?? 0);
 
         private static SteelBeamSheet Front(SteelFrameParts parts, double height)
         {
@@ -86,7 +101,7 @@ namespace RackCad.UI.VentanaRackCad
             var (left, right, ground, floor) = (frame.X(detail.Bounds.MinX) - 14, frame.X(detail.Bounds.MaxX) + 14, frame.Y(GroundOf(parts)), frame.Y(0));
             sheet.Line(SteelBeamLooks.Level, left - 8, ground, right + 8, ground);
             var isOfAxes = parts.Frame.SpanMode == SteelFrameSpanMode.Axes;
-            sheet.Across(frame.X(isOfAxes ? parts.Left.Axis : parts.Left.Face), frame.X(isOfAxes ? parts.Right.Axis : parts.Right.Face), ground + 18,
+            sheet.Across(frame.X(isOfAxes ? parts.Left.Axis : parts.Left.Inner), frame.X(isOfAxes ? parts.Right.Axis : parts.Right.Inner), ground + 18,
                 (isOfAxes ? "claro " : "claro entre caras ") + Inches(isOfAxes ? parts.SpanOfAxes : parts.SpanOfFaces) + " (" + Feet(isOfAxes ? parts.SpanOfAxes : parts.SpanOfFaces) + ")");
             foreach (var side in parts.Sides) Bubble(sheet, frame.X(side.Axis), ground + 54, side.Letter);
 
@@ -129,63 +144,32 @@ namespace RackCad.UI.VentanaRackCad
             return sheet;
         }
 
-        // ------------------------------------------------------------------ a column and the beam, alone
-
-        private static SteelBeamSheet Column(SteelFrameParts parts, SteelFramePlacedSide side)
-        {
-            const double H = 500;
-            var sheet = new SteelBeamSheet("La columna " + side.Letter + ", con lo de su unión", MainWidth, H);
-            var detail = SteelFrameDetails.Column(side);
-            var frame = SteelColumnPictures.Fit(detail.Bounds, MainWidth, H, 100, 32, 100, 30);
-            SteelColumnPictures.Draw(sheet, frame, detail);
-            var (left, right, ground) = (frame.X(detail.Bounds.MinX), frame.X(detail.Bounds.MaxX), frame.Y(GroundOf(parts)));
-            sheet.Line(SteelBeamLooks.Level, left - 60, ground, right + 60, ground);
-            sheet.Down(frame.Y(side.Height), frame.Y(0), left - 14, Inches(side.Height), isLeft: true);
-            if (side.Joint.Over == null)
-            {
-                var isRest = side.Joint.Seat != null || side.Joint.Bracket != null;
-                var at = isRest ? parts.Top - parts.Beam.Section.Height : parts.Top;
-                sheet.Down(frame.Y(at), frame.Y(0), right + 14, Inches(at));
-                sheet.Text(isRest ? "al apoyo" : "a la viga", right + 20, (frame.Y(at) + frame.Y(0)) / 2 + 14, SteelBeamLooks.Measure, 0);
-            }
-
-            sheet.Title("La columna " + side.Letter + ", con lo de su unión");
-            return sheet;
-        }
-
-        private static SteelBeamSheet Beam(SteelFrameParts parts)
-        {
-            const double H = 210;
-            var sheet = new SteelBeamSheet("La viga sola, con lo de sus puntas", MainWidth, H);
-            var detail = SteelFrameDetails.Beam(parts);
-            var frame = SteelColumnPictures.Fit(detail.Bounds, MainWidth, H, 24, 36, 24, 66);
-            SteelColumnPictures.Draw(sheet, frame, detail);
-            var (beam, under) = (parts.Beam, frame.Y(detail.Bounds.MinY));
-            var start = parts.Left.Tip;
-            sheet.Across(frame.X(start), frame.X(parts.Right.Tip), under + 14, "de punta a punta " + Inches(beam.Beam.Length));
-            if (beam.Beam.Length - beam.CutLength > 1e-6) sheet.Across(frame.X(start + beam.ProfileStart), frame.X(start + beam.ProfileEnd), under + 40, "el perfil se corta a " + Inches(beam.CutLength));
-            sheet.Title("La viga sola, con lo de sus puntas");
-            return sheet;
-        }
-
         // ------------------------------------------------------------------ a joint, near
 
-        private static SteelBeamSheet JointSide(SteelFrameParts parts, SteelFramePlacedSide side)
+        private const double HolesHeight = 270;
+
+        private static SteelBeamSheet JointSide(SteelFrameJoint joint, SteelFrameNear near)
         {
             const double H = 420;
-            var (joint, beam, s) = (side.Joint, parts.Beam.Section, side.Towards);
-            var sheet = new SteelBeamSheet("La unión de la columna " + side.Letter + ", de lado", MainWidth, H);
-            var detail = SteelFrameDetails.Joint(parts, side);
+            var (parts, side) = (joint.Frame, joint.Side);
+            var (beam, s, placed, name) = (parts.Beam.Section, side.Towards, side.Placed, "La unión de la columna " + side.Letter + ", de lado");
+            var sheet = new SteelBeamSheet(name, MainWidth, H);
+            var detail = SteelFrameDetails.Joint(parts, side, near);
+            var plate = parts.Beam.PlateAt(side.IsRight);
+            var end = plate?.Kind == SteelBeamEndKind.EndPlate ? plate : null;
+            var gusset = parts.Beam.Gussets.Where(one => one.IsRight == side.IsRight && !one.IsAbove).Take(1).ToArray();
+            var plates = placed?.Arrival.FlangePlates;
             // The measures of the column go at its back, and the ones of the beam before it.
-            var isTwice = joint.EndPlate is { } both && (both.Above > 0 || both.Below > 0);
-            var (behind, before) = (isTwice ? 138.0 : joint.EndPlate == null ? 118 : 96, joint.EndPlate?.Haunch != null ? 96.0 : 92);
-            var frame = SteelColumnPictures.Fit(detail.Bounds, MainWidth, H, s > 0 ? behind : before, joint.Over != null ? 54 : joint.FlangePlates != null ? 64 : 42, s > 0 ? before : behind, 64);
+            var isTwice = end != null && (end.Box.MaxY > 1e-6 || (gusset.Length == 0 && end.Box.MinY < -beam.Height - 1e-6));
+            var (behind, before) = (isTwice ? 138.0 : end == null ? 118 : 96, 96.0);
+            var frame = SteelColumnPictures.Fit(detail.Bounds, MainWidth, H, s > 0 ? behind : before, side.IsOver ? 54 : plates != null ? 64 : 42, s > 0 ? before : behind, 64);
             SteelColumnPictures.Draw(sheet, frame, detail);
 
-            // From the face of the column, towards the beam.
-            double X(double along) => frame.X(side.Face + s * along);
+            // From what the beam comes to, towards the beam.
+            var contact = side.Axis + s * side.Contact;
+            double X(double along) => frame.X(contact + s * along);
             double Y(double height) => frame.Y(height);
-            var (top, bottom, after, behindOf) = (parts.Top, parts.Top - beam.Height, s > 0 ? 0 : 1, s > 0 ? 1 : 0);
+            var (top, bottom, after, behindOf) = (parts.Top, parts.Bottom, s > 0 ? 0 : 1, s > 0 ? 1 : 0);
             var far = s > 0 ? frame.X(detail.Bounds.MaxX) : frame.X(detail.Bounds.MinX);
             var back = (s > 0 ? frame.X(detail.Bounds.MinX) : frame.X(detail.Bounds.MaxX)) - s * 16;
             void Far(string text, double x, double y) => sheet.Text(text, x + s * 8, y, SteelBeamLooks.Measure, after);
@@ -205,39 +189,40 @@ namespace RackCad.UI.VentanaRackCad
             void Bolt(double x, double from, double to) => sheet.Line(Axis, x, Y(from), x, Y(to));
 
             sheet.Line(SteelBeamLooks.Level, far, Y(top), far + s * 8, Y(top));
-            Far("viga a " + Inches(top), far + s * 3, Y(top) - (joint.Over != null ? 8 : 0));
+            Far("viga a " + Inches(top), far + s * 3, Y(top) - (side.IsOver ? 8 : 0));
 
-            if (joint.EndPlate is { } plate)
+            if (end != null)
             {
-                Back(top + plate.Above, top + plate.Above - side.EndPlate.Height, "placa " + Inches(side.EndPlate.Height));
-                if (plate.Above > 0) Back(top + plate.Above, top, "sube " + Inches(plate.Above), more: 74);
-                if (plate.Haunch == null && plate.Below > 0) Back(bottom, bottom - plate.Below, "baja " + Inches(plate.Below), more: 74);
-                if (plate.Haunch is { } haunch)
-                {
-                    var start = joint.Gap + plate.Thickness;
-                    sheet.Across(X(start), X(start + haunch.Along), Y(bottom - haunch.Tall - side.EndPlate.HaunchPlateTall) + 14, "a lo largo " + Inches(haunch.Along));
-                    sheet.Down(Y(bottom), Y(bottom - haunch.Tall), X(start + haunch.Along) + s * 26, "alto " + Inches(haunch.Tall), isLeft: s < 0);
-                }
+                Back(top + end.Box.MaxY, top + end.Box.MinY, "placa " + Inches(end.Box.MaxY - end.Box.MinY));
+                if (end.Box.MaxY > 1e-6) Back(top + end.Box.MaxY, top, "sube " + Inches(end.Box.MaxY), more: 74);
+                if (gusset.Length == 0 && -beam.Height - end.Box.MinY > 1e-6) Back(bottom, top + end.Box.MinY, "baja " + Inches(-beam.Height - end.Box.MinY), more: 74);
             }
 
-            if (joint.FlangePlates is { } plates)
+            foreach (var one in gusset)
             {
-                var (over, length) = (top + plates.Shim + plates.Thickness, SteelFrameJoints.LengthOf(plates));
+                var (x0, x1, y0, y1) = (one.Triangle.Min(point => point.X), one.Triangle.Max(point => point.X), one.Triangle.Min(point => point.Y), one.Triangle.Max(point => point.Y));
+                var out_ = s > 0 ? x1 : x0;
+                sheet.Across(frame.X(parts.Left.Tip + (s > 0 ? x0 : x1)), frame.X(parts.Left.Tip + out_), Y(top + y0) + 18, "a lo largo " + Inches(x1 - x0));
+                sheet.Down(Y(top + y1), Y(top + y0), frame.X(parts.Left.Tip + out_) + s * 26, "alto " + Inches(y1 - y0), isLeft: s < 0);
+            }
+
+            if (plates != null)
+            {
+                var over = top + plates.Shim + plates.Thickness;
                 foreach (var at in Enumerable.Range(0, plates.Rows).Select(row => X(plates.FromColumn + row * plates.Pitch)))
                 {
                     Bolt(at, over + 1, top - beam.FlangeThickness - 1);
                     Bolt(at, bottom + beam.FlangeThickness + 1, bottom - plates.Thickness - 1);
                 }
 
-                sheet.Across(X(0), X(length), Y(bottom - plates.Thickness) + 18, "placa " + Inches(length));
+                sheet.Across(X(0), X(plates.Reach), Y(bottom - plates.Thickness) + 18, "placa " + Inches(plates.Reach));
                 sheet.Across(X(0), X(plates.FromColumn), Y(over) - 18, string.Empty);
                 if (plates.Rows > 1) sheet.Across(X(plates.FromColumn), X(plates.FromColumn + plates.Pitch), Y(over) - 18, string.Empty);
                 Far("barrenos a " + Inches(plates.FromColumn) + (plates.Rows > 1 ? " y cada " + Inches(plates.Pitch) : string.Empty), X(plates.FromColumn + (plates.Rows > 1 ? plates.Pitch : 0)), Y(over) - 18);
-                if (plates.Shim > 0) Far("calza de " + Inches(plates.Shim), X(length), Y(top + plates.Shim) - 6);
+                if (plates.Shim > 0) Far("calza de " + Inches(plates.Shim), X(plates.Reach), Y(top + plates.Shim) - 6);
             }
 
-            var arrival = side.Arrival is int own ? side.Parts.ArrivalAt(own) : null;
-            if (joint.Seat is { } seat && arrival?.Legs is { } legs)
+            if (placed?.Arrival.Seat is { } seat && placed.Legs is { } legs)
             {
                 Bolt(X(seat.FromColumn), bottom + beam.FlangeThickness + 1.2, bottom - legs.Thickness - 1.2);
                 Back(bottom, bottom - legs.Up, SteelBeamNumbers.Inches(legs.Up));
@@ -245,7 +230,7 @@ namespace RackCad.UI.VentanaRackCad
                 sheet.Text("asiento a " + Inches(bottom), back, Y(bottom) - 10, SteelBeamLooks.Measure, behindOf);
             }
 
-            if (joint.Bracket is { } bracket)
+            if (placed?.Arrival.Bracket is { } bracket)
             {
                 var low = Y(bottom - bracket.Thickness - bracket.RibHeight);
                 Bolt(X(bracket.FromColumn), bottom + beam.FlangeThickness + 1.2, bottom - bracket.Thickness - 1.2);
@@ -255,171 +240,149 @@ namespace RackCad.UI.VentanaRackCad
                 sheet.Text("apoyo a " + Inches(bottom), back, Y(bottom) - 10, SteelBeamLooks.Measure, behindOf);
             }
 
-            if (joint.Tab is { } tab && arrival != null)
+            if (placed?.Arrival.Tab is { } tab)
             {
-                Back(arrival.TabTop, arrival.TabTop - tab.Height.Value, Inches(tab.Height.Value), "cortante");
-                if (joint.Kind == SteelFrameJointKind.ShearTab)
+                Back(placed.TabTop, placed.TabTop - tab.Height, Inches(tab.Height), "cortante");
+                if (plates == null)
                 {
                     Out(tab.FromColumn, Y(bottom) + 16, "barrenos a " + Inches(tab.FromColumn));
                     Out(tab.Width, Y(bottom) + 34, "ancho " + Inches(tab.Width));
                 }
             }
 
-            if (joint.Angles is { } angles && arrival != null)
-            {
-                Back(arrival.To, arrival.From, Inches(angles.Height.Value), "ángulos");
-                Out(joint.Gap, Y(bottom) + 16, "la viga, " + Inches(joint.Gap) + " corta");
-                if (angles.IsBolted) Out(angles.WebGage, Y(bottom) + 34, "barrenos a " + Inches(angles.WebGage));
-            }
+            foreach (var angle in parts.Beam.AnglesAt(side.IsRight).Take(1)) Back(top + angle.MaxY, top + angle.MinY, Inches(angle.MaxY - angle.MinY), "ángulos");
 
-            if (joint.Over is { } cap)
+            if (side.IsOver && side.Side.Column.Cap is { } cap)
             {
-                var (thick, seatOf) = (cap.Bearing?.Thickness ?? 0, side.Height);
-                foreach (var at in side.CapHoles.Select(hole => Math.Round(hole.X, 6)).Distinct()) Bolt(frame.X(side.Axis + at), bottom + beam.FlangeThickness + 1.2, seatOf - cap.CapThickness - 1.2);
+                var (seatOf, middle) = (side.Height, side.Axis + side.Parts.Column.Content.Cap.MoveX);
+                foreach (var at in side.Parts.CapHoles.Select(hole => Math.Round(hole.X, 6)).Distinct()) Bolt(frame.X(side.Axis + at), bottom + beam.FlangeThickness + 1.2, seatOf - cap.Thickness - 1.2);
                 sheet.Down(Y(top), Y(bottom), far + s * 14, "viga " + Inches(beam.Height), isLeft: s < 0);
-                if (cap.Overhang > 0) sheet.Across(frame.X(side.Tip), frame.X(side.Axis - s * side.Half), Y(top) - 10, "vuelo " + Inches(cap.Overhang), isOver: true);
-                var edge = frame.X(side.Axis + s * Math.Max(cap.CapAlong.Value, cap.Bearing?.Along ?? 0) / 2);
-                if (cap.Bearing is { } bearing) Far("viga: placa " + SteelBeamSizes.ThicknessText(bearing.Thickness) + " × " + Inches(bearing.Along.Value), edge, Y(bottom) + 10);
-                Far((cap.Bearing != null ? "columna: placa " : "tapa ") + SteelBeamSizes.ThicknessText(cap.CapThickness) + " × " + Inches(cap.CapAlong.Value), edge, thick > 0 ? Y(bottom) + 25 : Y(seatOf - cap.CapThickness) + 10);
-                sheet.Line(SteelBeamLooks.Level, frame.X(side.Axis - s * cap.CapAlong.Value / 2), Y(seatOf), back, Y(seatOf));
+                if (side.Overhang > 0) sheet.Across(frame.X(side.Tip), frame.X(side.Axis - s * side.Half), Y(top) - 10, "vuelo " + Inches(side.Overhang), isOver: true);
+                var wide = side.Parts.Column.Content.Cap.Width;
+                var edge = frame.X(side.Axis + s * Math.Max(wide, plate == null ? 0 : plate.Box.MaxX - plate.Box.MinX) / 2);
+                if (plate != null) Far("viga: placa " + SteelBeamSizes.ThicknessText(plate.Plate.Thickness) + " × " + Inches(plate.Box.MaxX - plate.Box.MinX), edge, Y(bottom) + 10);
+                Far((plate != null ? "columna: tapa " : "tapa ") + SteelBeamSizes.ThicknessText(cap.Thickness) + " × " + Inches(wide), edge, plate != null ? Y(bottom) + 25 : Y(seatOf - cap.Thickness) + 10);
+                sheet.Line(SteelBeamLooks.Level, frame.X(middle - s * wide / 2), Y(seatOf), back, Y(seatOf));
                 sheet.Text("columna a", back - s * 4, Y(seatOf), SteelBeamLooks.Measure, behindOf);
                 sheet.Text(Inches(seatOf), back - s * 4, Y(seatOf) + 14, SteelBeamLooks.Measure, behindOf);
-                if (cap.CapGusset is { } gusset) sheet.Down(Y(seatOf - cap.CapThickness), Y(seatOf - cap.CapThickness - gusset.Tall), frame.X(side.Axis - s * cap.CapAlong.Value / 2) - s * 12, Inches(gusset.Tall), isLeft: s > 0);
             }
 
-            sheet.Text(FootOf(side), MainWidth / 2, H - 10, SteelBeamLooks.Soft, size: 10.5);
-            sheet.Title("La unión de la columna " + side.Letter + ", de lado");
+            sheet.Text(FootOf(joint), MainWidth / 2, H - 10, SteelBeamLooks.Soft, size: 10.5);
+            sheet.Title(name);
             return sheet;
         }
 
-        private static string FootOf(SteelFramePlacedSide side)
-        {
-            var joint = side.Joint;
-            if (joint.Over is { } over)
-                return over.Bearing != null ? "la placa de arriba es de la viga y la de abajo, de la columna" : joint.StiffenerThickness != null ? "los atiesadores de la viga van en línea con " + (side.Section.IsTube ? "las paredes del tubo" : "los patines de la columna") : "la viga va sin atiesadores";
-            if (SteelFrameJoints.IsRigid(joint.Kind))
-                return side.StiffenerHeights.Count == 0 ? "la columna va sin atiesadores"
-                    : !side.Side.Top.GoesOn ? "los atiesadores de la columna van abajo; arriba trabaja la tapa"
-                    : "los atiesadores de la columna van frente a" + (joint.FlangePlates != null ? " las placas" : joint.EndPlate.Haunch != null ? "l patín de arriba y a la placa del cartabón" : " los patines de la viga");
-            return joint.Angles != null ? "los ángulos salen del taller puestos en la viga" : joint.Seat is { IsBolted: true } ? "el asiento va atornillado a la columna" : "lo que recibe a la viga sale del taller soldado a la columna";
-        }
+        // Of whom is what is seen.
+        private static string FootOf(SteelFrameJoint joint) => joint.IsWelded ? "se suelda en obra"
+            : joint.Side.IsOver ? joint.Frame.Beam.PlateAt(joint.Side.IsRight) != null ? "la placa de arriba es de la viga y la de abajo, de la columna" : "la tapa es de la columna"
+            : joint.Beam == SteelFrameUnion.Face ? joint.Frame.Beam.PlateAt(joint.Side.IsRight) != null ? "la placa es de la viga; los barrenos de enfrente, de la columna" : "los ángulos son de la viga; los barrenos de enfrente, de la columna"
+            : "lo que recibe a la viga es de la columna; los barrenos de la viga, de la viga";
 
-        private static SteelBeamSheet JointFace(SteelFrameParts parts, SteelFramePlacedSide side)
+        // ------------------------------------------------------------------ the holes of both, one over the other
+
+        private static readonly SteelBeamLook Together = new SteelBeamLook(SteelBeamLooks.New.Stroke, SteelBeamLooks.New.Fill, 1.3);
+        private static readonly SteelBeamLook OnlyBeam = new SteelBeamLook(SteelBeamLooks.Plate.Stroke, null, 2.2);
+        private static readonly SteelBeamLook OnlyColumn = new SteelBeamLook(SteelBeamLooks.Measure, null, 2);
+
+        private static SteelBeamLook LookOf(SteelFrameAreaKind kind) => kind switch
         {
-            const double H = 330;
-            var (joint, beam) = (side.Joint, parts.Beam.Section);
-            var sheet = new SteelBeamSheet("De frente a la columna " + side.Letter, HalfWidth, H);
-            var detail = SteelFrameDetails.JointFace(parts, side);
-            var frame = SteelColumnPictures.Fit(detail.Bounds, HalfWidth, H, 34, 58, 62, joint.Over != null ? 74 : 52);
-            SteelColumnPictures.Draw(sheet, frame, detail);
-            var (top, bottom) = (parts.Top, parts.Top - beam.Height);
-            var (right, over, low) = (frame.X(detail.Bounds.MaxX) + 12, frame.Y(detail.Bounds.MaxY) - 12, frame.Y(detail.Bounds.MinY) + 14); // under the break of the column, so no text goes over it
-            void Across(double wide, double y, string text, bool isOver = false) => sheet.Across(frame.X(-wide / 2), frame.X(wide / 2), y, text, isOver);
-            // How far apart the rows of holes are, as many as can be read.
-            void Rows(IEnumerable<double> heights)
+            SteelFrameAreaKind.Column => SteelBeamLooks.Steel, SteelFrameAreaKind.Beam => SteelBeamLooks.Other, _ => SteelBeamLooks.Plate,
+        };
+
+        private static SteelBeamSheet HolesOf(SteelFrameJoint joint, string title)
+        {
+            const double Room = 40;
+            var sheet = new SteelBeamSheet(title, HalfWidth, HolesHeight);
+            sheet.Title(title);
+            if (SteelFrameDetails.HolesOf(joint) is not { } picture)
             {
-                var rows = heights.Select(height => Math.Round(height, 4)).Distinct().OrderByDescending(height => height).ToArray();
-                for (var at = 0; at + 1 < rows.Length; at++)
-                    if (frame.Y(rows[at + 1]) - frame.Y(rows[at]) > 13) sheet.Down(frame.Y(rows[at]), frame.Y(rows[at + 1]), right, Inches(rows[at] - rows[at + 1]));
+                sheet.Text("todavía sin barrenos", HalfWidth / 2, HolesHeight / 2, SteelBeamLooks.Soft);
+                return sheet;
             }
 
-            static string Holes(int count, double diameter) => count + (count == 1 ? " barreno Ø " : " barrenos Ø ") + SteelBeamNumbers.Inches(diameter);
-            var arrival = side.Arrival is int own ? side.Parts.ArrivalAt(own) : null;
-            string foot;
-            if (joint.EndPlate is { } plate)
+            var (minX, maxX) = (picture.Areas.Min(area => area.MinX), picture.Areas.Max(area => area.MaxX));
+            var (minY, maxY) = (picture.Areas.Min(area => area.MinY), picture.Areas.Max(area => area.MaxY));
+            foreach (var (middle, _, _, _) in picture.Holes) (minX, maxX, minY, maxY) = (Math.Min(minX, middle.X - 1), Math.Max(maxX, middle.X + 1), Math.Min(minY, middle.Y - 1), Math.Max(maxY, middle.Y + 1));
+            var frame = SteelBeamFrame.Fit(minX, maxX, minY, maxY, HalfWidth, HolesHeight, 14, 28, 14, Room);
+            foreach (var area in picture.Areas.OrderBy(area => area.IsDashed ? 1 : 0))
+                sheet.Box(area.IsDashed ? SteelBeamLooks.SteelHidden : SteelBeamLooks.Faded(LookOf(area.Kind)), frame.X(area.MinX), frame.Y(area.MaxY), frame.X(area.MaxX), frame.Y(area.MinY));
+            foreach (var (middle, diameter, isOfBeam, isOfColumn) in picture.Holes)
             {
-                Across(plate.Gage, over, "gramil " + Inches(plate.Gage), isOver: true);
-                Across(side.EndPlate.Width, low, "ancho " + Inches(side.EndPlate.Width));
-                Rows(side.EndPlate.Rows.Select(row => top + plate.Above - row));
-                foot = Holes(2 * side.EndPlate.Rows.Count, plate.HoleDiameter) + ", iguales en las dos";
+                var (x, y, radius) = (frame.X(middle.X), frame.Y(middle.Y), Math.Max(3.2, diameter / 2 * frame.Scale));
+                if (isOfBeam && isOfColumn) sheet.Circle(Together, x, y, radius);
+                else if (isOfBeam) sheet.Circle(OnlyBeam, x, y, radius);
+                else
+                {
+                    sheet.Line(OnlyColumn, x - radius - 1, y, x + radius + 1, y);
+                    sheet.Line(OnlyColumn, x, y - radius - 1, x, y + radius + 1);
+                }
             }
-            else if (joint.FlangePlates is { } plates)
+
+            if (picture.AreTogether)
             {
-                Across(plates.Width.Value, low, "ancho " + Inches(plates.Width.Value));
-                foot = "la viga va punteada, entre las placas";
+                sheet.Text("caen juntos", HalfWidth / 2, HolesHeight - 26, SteelBeamLooks.New.Stroke, isStrong: true);
+                sheet.Text(picture.BeamText, HalfWidth / 2, HolesHeight - 11, SteelBeamLooks.Soft, size: 10);
             }
-            else if (joint.Seat is { } seat)
-            {
-                Across(seat.Length.Value, low, "largo " + Inches(seat.Length.Value));
-                if (seat.IsBolted && arrival != null) Rows(arrival.Holes.Select(hole => hole.Y));
-                foot = "la viga va punteada, sobre el asiento";
-            }
-            else if (joint.Bracket is { } bracket)
-            {
-                Across(bracket.Width.Value, low, "ancho " + Inches(bracket.Width.Value));
-                sheet.Down(frame.Y(bottom), frame.Y(bottom - bracket.Thickness - bracket.RibHeight), right, Inches(bracket.Thickness + bracket.RibHeight));
-                foot = "la viga va punteada, sobre la ménsula";
-            }
-            else if (joint.Angles is { } angles)
-            {
-                if (angles.AtBothSides) Across(beam.WebThickness + 2 * angles.OtherGage, over, "gramil " + Inches(beam.WebThickness + 2 * angles.OtherGage), isOver: true);
-                if (arrival != null) Rows(arrival.Holes.Select(hole => hole.Y));
-                foot = Holes(arrival?.Holes.Count ?? 0, angles.HoleDiameter) + ", iguales en los dos";
-            }
-            else if (joint.Over is { } cap)
-            {
-                Across(beam.Width, over, "viga " + Inches(beam.Width), isOver: true);
-                sheet.Down(frame.Y(top), frame.Y(bottom), right, Inches(beam.Height));
-                Across(cap.Gage.Value, low, "gramil " + Inches(cap.Gage.Value));
-                Across(cap.CapAcross.Value, low + 24, (cap.Bearing == null ? "tapa " : Math.Abs(cap.Bearing.Across.Value - cap.CapAcross.Value) < 1e-6 ? "placas " : "la de abajo ") + Inches(cap.CapAcross.Value));
-                foreach (var z in new[] { -cap.Gage.Value / 2, cap.Gage.Value / 2 }) sheet.Line(Axis, frame.X(z), frame.Y(bottom + beam.FlangeThickness + 1.2), frame.X(z), frame.Y(side.Height - cap.CapThickness - 1.2));
-                foot = cap.Bearing != null ? "la viga, cortada, y las dos placas" : "la viga, cortada";
-            }
+            else if (picture.Holes.Count == 0) sheet.Text("sin barrenos", HalfWidth / 2, HolesHeight - 14, SteelBeamLooks.Soft);
             else
             {
-                Rows(Enumerable.Range(0, joint.Tab.Rows.Value).Select(row => (arrival?.TabTop ?? top) - joint.Tab.FirstRow - row * joint.Tab.Pitch));
-                foot = Holes(joint.Tab.Rows.Value, joint.Tab.HoleDiameter) + ", iguales en la placa y el alma";
+                sheet.Text("○ viga: " + picture.BeamText, HalfWidth / 2, HolesHeight - 26, SteelBeamLooks.Plate.Stroke, size: 10);
+                sheet.Text("+ columna: " + picture.ColumnText, HalfWidth / 2, HolesHeight - 11, SteelBeamLooks.Measure, size: 10);
             }
 
-            sheet.Text(foot, HalfWidth / 2, H - 10, SteelBeamLooks.Soft, size: 10.5);
-            sheet.Title("De frente a la columna");
             return sheet;
         }
 
-        private static SteelBeamSheet JointTop(SteelFrameParts parts, SteelFramePlacedSide side, SteelColumnDetail detail)
+        // ------------------------------------------------------------------ from over the joint
+
+        private static SteelBeamSheet JointTop(SteelFrameJoint joint, SteelColumnDetail detail)
         {
             const double H = 300;
-            var (joint, s) = (side.Joint, side.Towards);
-            var name = joint.Over is { } bolted ? bolted.Bearing != null ? "Las dos placas" : "La tapa" : joint.FlangePlates != null ? "La placa de arriba" : joint.Seat != null ? "El asiento" : "La ménsula";
+            var (side, placed, s) = (joint.Side, joint.Side.Placed, joint.Side.Towards);
+            var name = side.IsOver ? joint.Frame.Beam.PlateAt(side.IsRight) != null ? "La tapa y la placa de la viga" : "La tapa" : placed.Arrival.FlangePlates != null ? "La placa de arriba" : placed.Arrival.Seat != null ? "El asiento" : "La ménsula";
             var sheet = new SteelBeamSheet(name + ", desde arriba", MainWidth, H);
-            var frame = SteelColumnPictures.Fit(detail.Bounds, MainWidth, H, s > 0 ? 100 : 110, joint.Over?.Bolts == SteelFrameBolts.Both ? 70 : 52, s > 0 ? 110 : 100, 56);
+            var frame = SteelColumnPictures.Fit(detail.Bounds, MainWidth, H, s > 0 ? 100 : 110, 58, s > 0 ? 110 : 100, 56);
             SteelColumnPictures.Draw(sheet, frame, detail);
-            double X(double along) => frame.X(side.Face + s * along);
+            var contact = side.Axis + s * side.Contact;
+            double X(double along) => frame.X(contact + s * along);
             var (far, over, under) = (s > 0 ? frame.X(detail.Bounds.MaxX) : frame.X(detail.Bounds.MinX), frame.Y(detail.Bounds.MaxY) - 12, frame.Y(detail.Bounds.MinY) + 14);
-            void Gage(double gage) => sheet.Down(frame.Y(gage / 2), frame.Y(-gage / 2), far + s * 14, "gramil " + Inches(gage), isLeft: s < 0);
+            void Gage(double gage) => sheet.Down(frame.Y(gage / 2 - side.Shift), frame.Y(-gage / 2 - side.Shift), far + s * 14, "gramil " + Inches(gage), isLeft: s < 0);
             var (count, diameter) = (2, 0.0);
             var foot = "la viga va punteada";
-            if (joint.Over is { } cap)
+            if (side.IsOver)
             {
-                void Centred(double along, double y, string text, bool isOver) => sheet.Across(frame.X(side.Axis - along / 2), frame.X(side.Axis + along / 2), y, text, isOver);
-                (count, diameter) = (side.CapHoles.Count, cap.HoleDiameter);
-                Gage(cap.Gage.Value);
-                Centred(cap.CapAlong.Value, under, (cap.Bearing is { } own && Math.Abs(own.Along.Value - cap.CapAlong.Value) < 1e-6 ? "placas " : "tapa ") + Inches(cap.CapAlong.Value), isOver: false);
-                sheet.Down(frame.Y(cap.CapAcross.Value / 2), frame.Y(-cap.CapAcross.Value / 2), (s > 0 ? frame.X(detail.Bounds.MinX) : frame.X(detail.Bounds.MaxX)) - s * 14, Inches(cap.CapAcross.Value), isLeft: s > 0);
-                if (cap.Bolts != SteelFrameBolts.Outside) Centred(cap.InnerSpacing.Value, over, Inches(cap.InnerSpacing.Value), isOver: true);
-                if (cap.Bolts != SteelFrameBolts.Inside) Centred(cap.OuterSpacing.Value, over - (cap.Bolts == SteelFrameBolts.Both ? 18 : 0), Inches(cap.OuterSpacing.Value), isOver: true);
-                foot = cap.Bearing is { } bearing && (Math.Abs(bearing.Along.Value - cap.CapAlong.Value) > 1e-6 || Math.Abs(bearing.Across.Value - cap.CapAcross.Value) > 1e-6)
-                    ? "la placa de la viga, la viga y la columna van punteadas" : "la columna y la viga van punteadas";
+                var (cap, holes) = (side.Parts.Column.Content.Cap, side.Parts.CapHoles);
+                (count, diameter) = (holes.Count, cap.Holes?.Diameter ?? 0);
+                if (holes.Count > 0)
+                {
+                    var (gage, along) = (holes.Max(hole => hole.Z) - holes.Min(hole => hole.Z), holes.Max(hole => hole.X) - holes.Min(hole => hole.X));
+                    if (gage > 1e-6) Gage(gage);
+                    if (along > 1e-6) sheet.Across(frame.X(side.Axis + holes.Min(hole => hole.X)), frame.X(side.Axis + holes.Max(hole => hole.X)), over, Inches(along), isOver: true);
+                }
+
+                sheet.Across(frame.X(side.Axis + cap.MoveX - cap.Width / 2), frame.X(side.Axis + cap.MoveX + cap.Width / 2), under, "tapa " + Inches(cap.Width));
+                sheet.Down(frame.Y(cap.Depth / 2 - cap.MoveZ), frame.Y(-cap.Depth / 2 - cap.MoveZ), (s > 0 ? frame.X(detail.Bounds.MinX) : frame.X(detail.Bounds.MaxX)) - s * 14, Inches(cap.Depth), isLeft: s > 0);
+                foot = "la columna y la viga van punteadas";
             }
-            else if (joint.FlangePlates is { } plates)
+            else if (placed.Arrival.FlangePlates is { } plates)
             {
                 (count, diameter) = (2 * plates.Rows, plates.HoleDiameter);
-                Gage(plates.Gage.Value);
+                Gage(plates.Gage);
                 sheet.Across(X(0), X(plates.FromColumn), over, Inches(plates.FromColumn), isOver: true);
                 if (plates.Rows > 1) sheet.Across(X(plates.FromColumn), X(plates.FromColumn + plates.Pitch), over, Inches(plates.Pitch), isOver: true);
-                sheet.Across(X(0), X(SteelFrameJoints.LengthOf(plates)), under, "placa " + Inches(SteelFrameJoints.LengthOf(plates)));
+                sheet.Across(X(0), X(plates.Reach), under, "placa " + Inches(plates.Reach));
             }
             else
             {
-                var (gage, from, reach) = joint.Seat is { } seat ? (seat.Gage.Value, seat.FromColumn, side.Parts.ArrivalAt(side.Arrival.Value)?.Legs?.Out ?? 0) : (joint.Bracket.Gage.Value, joint.Bracket.FromColumn, joint.Bracket.Reach);
-                diameter = joint.Seat?.HoleDiameter ?? joint.Bracket.HoleDiameter;
+                var (gage, from, reach) = placed.Arrival.Seat is { } seat ? (seat.Gage, seat.FromColumn, placed.Legs?.Out ?? 0) : (placed.Arrival.Bracket.Gage, placed.Arrival.Bracket.FromColumn, placed.Arrival.Bracket.Reach);
+                diameter = placed.Arrival.Seat?.HoleDiameter ?? placed.Arrival.Bracket.HoleDiameter;
                 Gage(gage);
                 sheet.Across(X(0), X(from), over, "barrenos a " + Inches(from), isOver: true);
                 sheet.Across(X(0), X(reach), under, "sale " + Inches(reach));
             }
 
             sheet.Text(foot, MainWidth / 2, H - 10, SteelBeamLooks.Soft, size: 10.5);
-            sheet.Title(name + ", desde arriba · " + count + " barrenos Ø " + SteelBeamNumbers.Inches(diameter));
+            sheet.Title(name + ", desde arriba" + (count == 0 ? string.Empty : " · " + count + " barrenos Ø " + SteelBeamNumbers.Inches(diameter)));
             return sheet;
         }
     }

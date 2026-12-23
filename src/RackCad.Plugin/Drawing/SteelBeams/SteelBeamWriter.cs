@@ -28,7 +28,7 @@ namespace RackCad.Plugin.Drawing.SteelBeams
         /// and leaves the drawing as it was; after it only the regen may fail, and what it returns says so (null when there is nothing to say).
         /// </summary>
         internal static string Write(Document document, string rackId, SteelBeamWritePlan plan, IReadOnlyList<(ObjectId BlockId, RackEmbedDocument Embed)> blocks, Point3d point, double angle,
-            StructuralSectionCatalog catalog)
+            StructuralSectionCatalog catalog, bool regen = true)
         {
             var database = document.Database;
             using (document.LockDocument())
@@ -76,6 +76,7 @@ namespace RackCad.Plugin.Drawing.SteelBeams
                     transaction.Commit();
                 }
 
+                if (!regen) return null; // it is part of a larger write, which does it once
                 try
                 {
                     SystemBlockWriter.ApplyRegen(document, regen: true);

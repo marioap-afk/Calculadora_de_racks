@@ -5,7 +5,7 @@ using RackCad.Domain.Systems.SteelColumns;
 namespace RackCad.Application.Systems.SteelFrames
 {
     /// <summary>
-    /// I-88: a column turned around its axis, with all it has: a frame stands its columns with a flange towards the beam. What goes in a place of the section, like a gusset in its
+    /// I-88: a column turned around its axis, with all it has: a frame stands its columns with what they have for the beam towards it. What goes in a place of the section, like a gusset in its
     /// flanges, turns with it; what is said by a side, like a beam that arrives, goes to the side it ends at.
     /// </summary>
     public static class SteelColumnTurns
@@ -15,13 +15,6 @@ namespace RackCad.Application.Systems.SteelFrames
         {
             for (var at = (quarters % 4 + 4) % 4; at > 0; at--) content = Quarter(content);
             return content;
-        }
-
-        /// <summary>The base plate turned half around, as the one of the other column of a frame.</summary>
-        internal static SteelColumnBasePlate Turned(SteelColumnBasePlate plate, int quarters)
-        {
-            for (var at = (quarters % 4 + 4) % 4; at > 0; at--) plate = Quarter(plate);
-            return plate;
         }
 
         private static SteelColumnContent Quarter(SteelColumnContent content) => content with

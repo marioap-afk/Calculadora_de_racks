@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.Systems.SteelColumns;
+using RackCad.Domain.Systems.SteelBeams;
 
 namespace RackCad.Application.Systems.SteelFrames
 {
@@ -31,7 +32,14 @@ namespace RackCad.Application.Systems.SteelFrames
                 yield return SteelFrameParts.Box(SteelColumnPieceKind.Profile, 0, profile, beam.ProfileStart, beam.ProfileEnd, box.MinY, box.MaxY, box.MinZ, box.MaxZ, drills);
             }
 
-            foreach (var plate in beam.Plates) yield return SteelFrameParts.Box(SteelColumnPieceKind.Plate, Of(plate.IsRight), next(), plate.Box.MinX, plate.Box.MaxX, plate.Box.MinY, plate.Box.MaxY, plate.Box.MinZ, plate.Box.MaxZ);
+            foreach (var plate in beam.Plates)
+            {
+                // An end plate from its outer face, and a bearing plate from its top.
+                var (isEnd, box, diameter) = (plate.Kind == SteelBeamEndKind.EndPlate, plate.Box, plate.Plate.Holes?.Diameter ?? 0);
+                yield return SteelFrameParts.Box(SteelColumnPieceKind.Plate, Of(plate.IsRight), next(), box.MinX, box.MaxX, box.MinY, box.MaxY, box.MinZ, box.MaxZ, plate.Holes.Select(hole => isEnd
+                    ? new SteelColumnDrill(new SteelPoint(plate.IsRight ? box.MaxX : box.MinX, hole.Y, hole.Z), new SteelPoint(plate.IsRight ? 1 : -1, 0, 0), diameter, diameter, plate.Plate.Thickness)
+                    : new SteelColumnDrill(new SteelPoint(hole.X, box.MaxY, hole.Z), Up, diameter, diameter, plate.Plate.Thickness)));
+            }
 
             foreach (var angle in beam.Angles)
             {

@@ -193,7 +193,8 @@ namespace RackCad.UI.VentanaRackCad
             yield return Title("Alto y posición");
             var positions = SteelColumnSection.PositionsOf(SectionNow?.Definition, _catalog);
             yield return new MezzanineFields(
-                Measure("Alto, con sus placas", "Alto de la columna", () => _column.Height, height => Change(column => column with { Height = height }), SteelColumnRules.LeastHeight, SteelColumnRules.MostHeight),
+                IsPiece ? new MezzanineText(() => Near(_column.Height) + ", lo da el marco").With("Alto, con sus placas", Half)
+                    : Measure("Alto, con sus placas", "Alto de la columna", () => _column.Height, height => Change(column => column with { Height = height }), SteelColumnRules.LeastHeight, SteelColumnRules.MostHeight),
                 new MezzanineText(() => "= " + Math.Round(_column.Height / 12, 2).ToString("0.##", CultureInfo.InvariantCulture) + " ft", isSoft: true).With(string.Empty, Half),
                 MezzanineList.Of("Posición del perfil de la columna", positions.Select(position => ((position.Rotation, position.Mirrored), position.Label)), () => new[] { (Content.Rotation, Content.Mirrored) },
                     position => ChangeContent(content => SteelColumnEditing.WithPosition(content, position.Item1, position.Item2, _catalog))).With("Posición del perfil, visto desde arriba", Whole));

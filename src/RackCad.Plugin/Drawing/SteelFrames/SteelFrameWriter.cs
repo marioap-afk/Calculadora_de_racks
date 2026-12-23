@@ -73,6 +73,9 @@ namespace RackCad.Plugin.Drawing.SteelFrames
                         }
                     }
 
+                    // The templates of its pieces, with what follows them, as their own pages write them: their transactions nest in this one.
+                    if (plan.Columns != null) SteelColumns.SteelColumnWriter.Write(document, null, plan.Columns, blocks, Point3d.Origin, catalog, regen: false);
+                    if (plan.Beams != null) SteelBeams.SteelBeamWriter.Write(document, null, plan.Beams, blocks, Point3d.Origin, 0, catalog, regen: false);
                     if (plan.RegisterJson != null) DrawingTemplatesData.Write(document, plan.RegisterJson); // its transaction nests in this one
                     transaction.Commit();
                 }

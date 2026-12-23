@@ -9,11 +9,11 @@ using Autodesk.AutoCAD.Runtime;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Persistence;
 using RackCad.Application.StructuralSections;
+using RackCad.Application.Systems.SteelBeams;
+using RackCad.Application.Systems.SteelColumns;
 using RackCad.Application.Systems.SteelFrames;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Domain.Systems.Shared;
-using RackCad.Domain.Systems.SteelBeams;
-using RackCad.Domain.Systems.SteelColumns;
 using RackCad.Plugin.Drawing.SteelFrames;
 using RackCad.Plugin.Systems.Shared;
 using RackCad.Plugin.VentanaRackCad;
@@ -164,7 +164,7 @@ namespace RackCad.Plugin
         }
 
         // The drawing is already written: a read that fails here does not make the answer say that it was not.
-        private static (IReadOnlyList<SteelFrameTemplateEntry> Frames, IReadOnlyList<SteelColumnTemplate> Columns, IReadOnlyList<SteelBeamTemplate> Beams) TemplatesNow(Document document)
+        private static (IReadOnlyList<SteelFrameTemplateEntry> Frames, IReadOnlyList<SteelColumnTemplateEntry> Columns, IReadOnlyList<SteelBeamTemplateEntry> Beams) TemplatesNow(Document document)
         {
             try
             {

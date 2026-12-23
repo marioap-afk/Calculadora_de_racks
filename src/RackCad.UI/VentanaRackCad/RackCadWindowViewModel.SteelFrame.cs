@@ -22,6 +22,7 @@ namespace RackCad.UI.VentanaRackCad
         private SessionId? _steelFrameAsked; // the drawing whose templates were asked for while the page was shown
         private bool _steelFrameReadComes; // the page is shown for a frame that is read next, with the templates
         private bool _steelFrameOpens; // the frame that is read was asked for by the user, who goes to the page with it
+        private bool _steelFrameSavesPieces; // the write that waits is of templates of columns and beams
 
         /// <summary>The page «Marco rígido».</summary>
         public SteelFramePageViewModel SteelFrame { get; private set; }
@@ -168,7 +169,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             Contained(() =>
             {
-                var refusal = SteelFrame.StartFromTemplate(id, snapshot.Frames, session, ColumnsOf(snapshot), BeamsOf(snapshot));
+                var refusal = SteelFrame.StartFromTemplate(id, snapshot.Frames, session, snapshot.Columns, snapshot.Beams);
                 ShowPage(RackCadWindowPage.Marco); // where the changes are, when it was not opened
                 if (refusal != null) Say("No se abrió la plantilla. " + refusal, failed: true);
             });
@@ -177,10 +178,8 @@ namespace RackCad.UI.VentanaRackCad
         // What the read of «Plantillas de dibujo» found is what the page «Marco rígido» offers too.
         private void SteelFrameTemplatesRead(SessionId session, DrawingTemplatesSnapshot snapshot)
         {
-            if (Panel.PresentedSession == session) SteelFrame?.TemplatesRead(snapshot.Frames, session, ColumnsOf(snapshot), BeamsOf(snapshot));
+            if (Panel.PresentedSession == session) SteelFrame?.TemplatesRead(snapshot.Frames, session, snapshot.Columns, snapshot.Beams);
         }
-
-        private static IReadOnlyList<SteelColumnTemplate> ColumnsOf(DrawingTemplatesSnapshot snapshot) => snapshot.Columns.Select(entry => entry.Template).ToArray();
 
         // ------------------------------------------------------------------ the door
 
@@ -223,6 +222,7 @@ namespace RackCad.UI.VentanaRackCad
         string ISteelFramePageHost.RequestSteelFrameWrite(SteelFrameWriteRequest request, SteelFrameOperation operation)
         {
             if (request.RackId != null && Panel.PresentedSession != SteelFrame.OpenedSession) return SteelFrameDoorTexts.OtherDrawingOf(SteelFrame.OpenedName);
+            if (_inFlight == null) _steelFrameSavesPieces = request.SavesPieces;
             return AskSteelFrame(operation, request.RackId, request.Frame?.Name, request, (id, session) => _steelFrameDoor.RequestSteelFrameWrite(request with { RequestId = id, Session = session }));
         }
 
@@ -285,6 +285,13 @@ namespace RackCad.UI.VentanaRackCad
                 if (answer == null || !(TakeSteelFrameRequest(answer.RequestId, isWrite: true) is DoorRequest request)) return;
                 SteelFrame.WriteAnswered(answer, request.Session);
                 RaiseWaiting();
+                if (answer.Written && _steelFrameSavesPieces)
+                {
+                    // The loose columns and beams that follow those templates were redrawn: their pages read again what they have of the drawing.
+                    SteelColumn?.DrawingChanged(request.Session);
+                    SteelBeam?.DrawingChanged(request.Session);
+                }
+
                 // The page says it; from another page the message of the window says it too.
                 if (!IsSteelFramePage) Say(answer.Message ?? string.Empty, failed: answer.Failed);
                 // What «Plantillas de dibujo» shows is not that now: it is read again when it is shown.

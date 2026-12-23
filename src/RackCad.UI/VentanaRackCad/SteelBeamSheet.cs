@@ -34,6 +34,12 @@ namespace RackCad.UI.VentanaRackCad
         internal static readonly SteelBeamLook GussetHidden = new SteelBeamLook(Of(0x8FD3FF), null, 0.9, Dashes(4, 3));
         internal static readonly SteelBeamLook Marked = new SteelBeamLook(Brushes.White, Of(0x378ADD), 1.1);
         internal static readonly SteelBeamLook Other = new SteelBeamLook(Of(0x9FADBA), Of(0x3A4652, 0.8), 1, Rule: FillRule.EvenOdd);
+        internal static readonly SteelBeamLook New = new SteelBeamLook(Of(0xB5F0C2), Of(0x2F9150), 1.2);
+        internal static readonly SteelBeamLook NewHole = new SteelBeamLook(Of(0x7CE79A), HoleFill, 2);
+        internal static readonly SteelBeamLook Gone = new SteelBeamLook(Of(0xFFC2BC), Of(0xB23A32), 1.2);
+        internal static readonly SteelBeamLook GoneHole = new SteelBeamLook(Of(0xFF7A70), HoleFill, 2);
+        internal static readonly SteelBeamLook NewHidden = new SteelBeamLook(Of(0x7CE79A), null, 0.9, Dashes(4, 3));
+        internal static readonly SteelBeamLook GoneHidden = new SteelBeamLook(Of(0xFF7A70), null, 0.9, Dashes(4, 3));
         internal static readonly SteelBeamLook Dimension = new SteelBeamLook(Of(0x85B7EB), null, 0.8);
         internal static readonly SteelBeamLook Level = new SteelBeamLook(Of(0x85B7EB), null, 0.8, Dashes(3, 2));
 
@@ -50,6 +56,15 @@ namespace RackCad.UI.VentanaRackCad
             var brush = new SolidColorBrush(Color.FromRgb(Down(fill.Color.R), Down(fill.Color.G), Down(fill.Color.B)));
             brush.Freeze();
             return look with { Fill = brush };
+        }
+
+        /// <summary>The same look, seen through: what is drawn over it is what matters.</summary>
+        internal static SteelBeamLook Faded(SteelBeamLook look)
+        {
+            if (look.Fill is not SolidColorBrush fill) return look;
+            var brush = new SolidColorBrush(fill.Color) { Opacity = 0.35 };
+            brush.Freeze();
+            return look with { Fill = brush, Thickness = 0.8 };
         }
 
         private static Brush Of(int rgb, double opacity = 1)

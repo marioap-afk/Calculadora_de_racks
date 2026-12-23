@@ -32,29 +32,29 @@ namespace RackCad.Application.Systems.SteelFrames
         }
 
         /// <summary>The column goes on over the beam: the plan cuts it there.</summary>
-        internal static bool IsCut(SteelFramePlacedSide side) => !side.IsCapOfFrame;
+        internal static bool IsCut(SteelFrameParts parts, SteelFramePlacedSide side) => !side.IsOver && side.Parts.ProfileEnd > parts.Top + 1e-6;
 
         // What is seen from over the cut: not what is on the column over the beam, nor what is in it lower down, which is of its own drawing.
-        private static bool IsInPlan(SteelFramePlacedSide side, SteelColumnPiece piece) => piece.Kind switch
+        private static bool IsInPlan(SteelFrameParts parts, SteelFramePlacedSide side, SteelColumnPiece piece) => piece.Kind switch
         {
             SteelColumnPieceKind.Profile or SteelColumnPieceKind.Stiffener => false,
-            SteelColumnPieceKind.Cap => !IsCut(side),
+            SteelColumnPieceKind.Cap or SteelColumnPieceKind.CapGusset => !IsCut(parts, side),
             SteelColumnPieceKind.BasePlate or SteelColumnPieceKind.Grout or SteelColumnPieceKind.Washer or SteelColumnPieceKind.Rod or SteelColumnPieceKind.Gusset => true,
             SteelColumnPieceKind.Nut => false,
-            _ => piece.Of == side.Arrival,
+            _ => !side.IsOver && piece.Of == side.Arrival,
         };
 
-        internal static IReadOnlyList<SteelColumnPiece> OfPlan(SteelFrameParts parts) => parts.Sides.SelectMany(side => side.Pieces.Where(piece => IsInPlan(side, piece))).Concat(parts.BeamPieces).ToArray();
+        internal static IReadOnlyList<SteelColumnPiece> OfPlan(SteelFrameParts parts) => parts.Sides.SelectMany(side => side.Pieces.Where(piece => IsInPlan(parts, side, piece))).Concat(parts.BeamPieces).ToArray();
 
         private static IReadOnlyList<SteelColumnShape> Plan(SteelFrameParts parts)
         {
-            Point2D On(SteelFramePlacedSide side, double x, double z) => new Point2D(side.Axis + x, -z);
+            Point2D On(SteelFramePlacedSide side, double x, double z) => new Point2D(side.Axis + x, -z - side.Shift);
             var pieces = OfPlan(parts);
-            var cut = parts.Sides.Where(IsCut).SelectMany(side => side.Section.Boxes.Where(box => box.Part != SteelBeamSectionPart.Bore).Select(box => (IReadOnlyList<Point2D>)new[]
+            var cut = parts.Sides.Where(side => IsCut(parts, side)).SelectMany(side => side.Section.Boxes.Where(box => box.Part != SteelBeamSectionPart.Bore).Select(box => (IReadOnlyList<Point2D>)new[]
             {
                 On(side, box.MinX, box.MinZ), On(side, box.MaxX, box.MinZ), On(side, box.MaxX, box.MaxZ), On(side, box.MinX, box.MaxZ),
             }));
-            var contours = parts.Sides.SelectMany(side => side.Section.Contour().Select(contour => new SteelColumnShape(SteelColumnShapeKind.Profile, contour.Select(point => On(side, point.X, point.Y)).ToArray(), true, !IsCut(side))));
+            var contours = parts.Sides.SelectMany(side => side.Section.Contour().Select(contour => new SteelColumnShape(SteelColumnShapeKind.Profile, contour.Select(point => On(side, point.X, point.Y)).ToArray(), true, !IsCut(parts, side))));
             return contours.Concat(SteelColumnViews.Whole(SteelEye.Top, pieces, cut)).ToArray();
         }
     }

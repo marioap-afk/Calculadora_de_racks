@@ -172,6 +172,8 @@ namespace RackCad.Application.Persistence
                 var frames = new List<SteelFrameTemplate>();
                 foreach (var stored in document.Marcos ?? new List<SteelFrameTemplateDocument>())
                 {
+                    // The ones of the trial build are not read, and the others of the drawing do not have to pay for it: they stay as they are.
+                    if (IsOfTrial(stored)) continue;
                     var template = stored?.ToDomain();
                     if (template == null) return Unreadable("una plantilla de marco está incompleta.");
                     if (frames.Any(one => string.Equals(one.Id, template.Id, StringComparison.OrdinalIgnoreCase))) return Unreadable("dos plantillas tienen el mismo identificador.");
@@ -244,9 +246,13 @@ namespace RackCad.Application.Persistence
         public string WithFrames(IEnumerable<SteelFrameTemplate> frames)
         {
             if (!IsReadable) throw new InvalidOperationException(Error);
-            var marcos = frames.Select(frame => SteelFrameTemplateDocument.FromDomain(frame, _document.Marcos?.FirstOrDefault(one => string.Equals(one.Id?.Trim(), frame.Id, StringComparison.OrdinalIgnoreCase)))).ToList();
+            var before = _document.Marcos ?? new List<SteelFrameTemplateDocument>();
+            var marcos = frames.Select(frame => SteelFrameTemplateDocument.FromDomain(frame, before.FirstOrDefault(one => !IsOfTrial(one) && string.Equals(one.Id?.Trim(), frame.Id, StringComparison.OrdinalIgnoreCase))))
+                .Concat(before.Where(IsOfTrial)).ToList();
             return WithLoose(_document.Vigas, _document.Columnas, marcos.Count == 0 ? null : marcos);
         }
+
+        private static bool IsOfTrial(SteelFrameTemplateDocument stored) => stored != null && SteelFrameDocument.IsOfTrial(stored.SchemaVersion);
 
         private string WithLoose(List<SteelBeamTemplateDocument> vigas, List<SteelColumnTemplateDocument> columnas, List<SteelFrameTemplateDocument> marcos) => JsonSerializer.Serialize(new DrawingTemplatesDocument
         {

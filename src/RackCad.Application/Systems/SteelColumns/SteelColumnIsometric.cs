@@ -7,7 +7,13 @@ using RackCad.Domain.Systems.SteelColumns;
 namespace RackCad.Application.Systems.SteelColumns
 {
     /// <summary>A face of a piece on the paper: its outline, how dark it is (zero for the ones that look up) and the holes seen on it.</summary>
-    public sealed record SteelColumnSolidFace(SteelColumnPieceKind Kind, IReadOnlyList<Point2D> Points, double Shade, IReadOnlyList<IReadOnlyList<Point2D>> Holes);
+    public sealed record SteelColumnSolidFace(SteelColumnPieceKind Kind, IReadOnlyList<Point2D> Points, double Shade, IReadOnlyList<IReadOnlyList<Point2D>> Holes)
+    {
+        public SteelColumnMark Mark { get; init; }
+
+        /// <summary>What is said of each hole; empty when nothing is said of any.</summary>
+        public IReadOnlyList<SteelColumnMark> HoleMarks { get; init; } = Array.Empty<SteelColumnMark>();
+    }
 
     /// <summary>
     /// I-88: a part of a column in three dimensions, for the page, seen from over it. Its faces come in the order they are painted, the furthest first. Only the page uses it: the
@@ -77,8 +83,8 @@ namespace RackCad.Application.Systems.SteelColumns
         }
 
         /// <summary>The faces of some pieces seen square to one of their sides, without their holes: there the nearest one covers the others.</summary>
-        internal static IReadOnlyList<SteelColumnSolidFace> Flat(IEnumerable<SteelColumnPiece> pieces, SteelEye eye) => pieces.SelectMany(piece => SteelColumnViews.FacesOf(eye, piece).Select(face => (piece.Kind, face.Corners)))
-            .OrderBy(face => face.Corners.Max(eye.Near)).Select(face => new SteelColumnSolidFace(face.Kind, face.Corners.Select(eye.OnPaper).ToArray(), 0, Array.Empty<IReadOnlyList<Point2D>>())).ToArray();
+        internal static IReadOnlyList<SteelColumnSolidFace> Flat(IEnumerable<SteelColumnPiece> pieces, SteelEye eye) => pieces.SelectMany(piece => SteelColumnViews.FacesOf(eye, piece).Select(face => (piece.Kind, face.Corners, piece.Mark)))
+            .OrderBy(face => face.Corners.Max(eye.Near)).Select(face => new SteelColumnSolidFace(face.Kind, face.Corners.Select(eye.OnPaper).ToArray(), 0, Array.Empty<IReadOnlyList<Point2D>>()) { Mark = face.Mark }).ToArray();
 
         // The furthest first: a piece goes when nothing left is behind it. With two that are each behind the other, the boxes around them cannot say it: any goes.
         internal static IReadOnlyList<SteelColumnSolidFace> Paint(IReadOnlyList<SteelColumnPiece> pieces, SteelEye eye)
@@ -108,7 +114,10 @@ namespace RackCad.Application.Systems.SteelColumns
                 _high = new SteelPoint(points.Max(point => point.X), points.Max(point => point.Y), points.Max(point => point.Z));
                 _on = Bounds2D.FromPoints(points.Select(eye.OnPaper));
                 Faces = SteelColumnViews.FacesOf(eye, piece).Select(face => new SteelColumnSolidFace(piece.Kind, face.Corners.Select(eye.OnPaper).ToArray(),
-                    face.Normal.Y > 0.5 ? 0 : Math.Abs(face.Normal.Z) > 0.5 ? 0.12 : 0.24, HolesOf(piece, face, eye))).ToArray();
+                    face.Normal.Y > 0.5 ? 0 : Math.Abs(face.Normal.Z) > 0.5 ? 0.12 : 0.24, HolesOf(piece, face, eye))
+                {
+                    Mark = piece.Mark, HoleMarks = piece.Drills.All(drill => drill.Mark == SteelColumnMark.None) ? Array.Empty<SteelColumnMark>() : DrillsOf(piece, face).Select(drill => drill.Mark).ToArray(),
+                }).ToArray();
             }
 
             internal IReadOnlyList<SteelColumnSolidFace> Faces { get; }
@@ -121,7 +130,9 @@ namespace RackCad.Application.Systems.SteelColumns
                 return Is(eye.Viewer.X, _low.X, _high.X, other._low.X, other._high.X) || Is(eye.Viewer.Y, _low.Y, _high.Y, other._low.Y, other._high.Y) || Is(eye.Viewer.Z, _low.Z, _high.Z, other._low.Z, other._high.Z);
             }
 
-            private static IReadOnlyList<IReadOnlyList<Point2D>> HolesOf(SteelColumnPiece piece, SteelFace face, SteelEye eye) => piece.Drills.Where(drill => Math.Abs(drill.Out.Dot(face.Normal)) > 0.99).Select(drill =>
+            private static IEnumerable<SteelColumnDrill> DrillsOf(SteelColumnPiece piece, SteelFace face) => piece.Drills.Where(drill => Math.Abs(drill.Out.Dot(face.Normal)) > 0.99);
+
+            private static IReadOnlyList<IReadOnlyList<Point2D>> HolesOf(SteelColumnPiece piece, SteelFace face, SteelEye eye) => DrillsOf(piece, face).Select(drill =>
             {
                 // On the face that is seen, whichever of the two it goes through.
                 var middle = drill.Out.Dot(face.Normal) > 0 ? drill.Middle : drill.Middle - drill.Out * drill.Depth;

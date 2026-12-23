@@ -396,7 +396,7 @@ namespace RackCad.Application.Systems.SteelColumns
                 double Off(SteelColumnPlacedHole hole) => cap.BeamRunsDeep ? hole.X : hole.Z;
                 if (beam.TakesStiffeners) SayOf(hole => beam.WebBoxes.Any(web => Off(hole) > web.MinZ - radius - NutRoom + 1e-6 && Off(hole) < web.MaxZ + radius + NutRoom - 1e-6), "queda bajo el alma de la viga de encima.", "quedan bajo el alma de la viga de encima.");
                 else if (beam.Definition.Family == StructuralSectionFamily.HssRectangular) notices.Add(new SteelColumnHoleNotice("la viga de encima es un tubo: por dentro no se puede apretar la tuerca.", Array.Empty<int>()));
-                SayOf(hole => Math.Abs(Off(hole)) > beam.Width / 2 - radius + 1e-6, "queda fuera de la viga de encima.", "quedan fuera de la viga de encima.");
+                SayOf(hole => Math.Abs(Off(hole)) > beam.Width / 2 - radius + 1e-6, "queda fuera de la viga de encima: solo si la viga trae su placa de apoyo.", "quedan fuera de la viga de encima: solo si la viga trae su placa de apoyo.");
             }
 
             return notices;

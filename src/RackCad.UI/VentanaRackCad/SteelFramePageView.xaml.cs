@@ -26,6 +26,8 @@ namespace RackCad.UI.VentanaRackCad
         private bool _isPosted;
         private bool _staleParts = true;
         private bool _stalePictures = true;
+        private SteelColumnPageView _column; // each one is made the first time it is seen
+        private SteelBeamPageView _beam;
 
         public SteelFramePageView(SteelFramePageViewModel viewModel)
         {
@@ -51,7 +53,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnViewModelChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName is nameof(SteelFramePageViewModel.Blocks) or nameof(SteelFramePageViewModel.TemplateList) or nameof(SteelFramePageViewModel.Tab)) Post(ref _staleParts);
+            if (e.PropertyName is nameof(SteelFramePageViewModel.Blocks) or nameof(SteelFramePageViewModel.TemplateList) or nameof(SteelFramePageViewModel.Tab)
+                or nameof(SteelFramePageViewModel.Tabs) or nameof(SteelFramePageViewModel.PiecePage)) Post(ref _staleParts);
         }
 
         private void Post(ref bool stale)
@@ -97,8 +100,17 @@ namespace RackCad.UI.VentanaRackCad
         {
             var focused = Keyboard.FocusedElement is FrameworkElement element && IsAncestorOf(element) ? (element.DataContext as MezzanineCell)?.Name : null;
             var isPut = !ReferenceEquals(SteelFrameBlocks.ItemsSource, _viewModel.Blocks) || !ReferenceEquals(SteelFrameTemplateHost.Content, _viewModel.TemplateList);
+            SteelFrameTabs.Content = _viewModel.Tabs;
             SteelFrameBlocks.ItemsSource = _viewModel.Blocks;
+            SteelFrameSideBlocks.ItemsSource = _viewModel.SideBlocks;
             SteelFrameTemplateHost.Content = _viewModel.TemplateList;
+            SteelFramePieceHost.Content = _viewModel.PiecePage switch
+            {
+                SteelColumnPageViewModel column => _column ??= new SteelColumnPageView(column),
+                SteelBeamPageViewModel beam => _beam ??= new SteelBeamPageView(beam),
+                _ => null,
+            };
+            SteelFrameOwn.Visibility = _viewModel.HasPiecePage ? Visibility.Collapsed : Visibility.Visible;
             Place();
             if (isPut && !string.IsNullOrEmpty(focused)) Focus(focused);
         }
@@ -203,6 +215,14 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private void OnCellButtonClick(object sender, RoutedEventArgs e) => _viewModel.Contained(() => ((sender as FrameworkElement)?.DataContext as MezzanineButton)?.Press());
+
+        private void OnActionClick(object sender, RoutedEventArgs e) => _viewModel.Contained(() => ((sender as FrameworkElement)?.DataContext as SteelFrameAction)?.Button.Press());
+
+        private void OnPieceCloseClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.ClosePiece);
+
+        private void OnPieceBackToTemplateClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.BringPieceBack);
+
+        private void OnPieceUpdateTemplateClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.UpdatePieceTemplate);
 
         private void OnHomeClick(object sender, RoutedEventArgs e) => _viewModel.Contained(_viewModel.GoHome);
 

@@ -1,406 +1,268 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using RackCad.Application.Systems.SteelBeams;
-using RackCad.Application.Systems.SteelColumns;
 using RackCad.Application.Systems.SteelFrames;
-using RackCad.Domain.Systems.SteelFrames;
+using RackCad.Domain.Systems.SteelBeams;
+using RackCad.Domain.Systems.SteelColumns;
 using static RackCad.UI.VentanaRackCad.SteelColumnPageViewModel;
 
 namespace RackCad.UI.VentanaRackCad
 {
     /// <summary>
-    /// «Uniones»: how the beam is joined to the column of the side shown, and everything of it. The holes two pieces share are one measure here. A measure RackCad proposes for its beam
-    /// and its column is kept only when it is written; emptied, it is proposed again.
+    /// The tab «Uniones» (D-82 to D-84): what the column and the beam have to be joined, whether it agrees and, when it does not, the ways of making it agree, with what each one would change in
+    /// each piece. Nothing changes until the proposal is applied; it has no measures of its own, which are of the pieces.
     /// </summary>
     public sealed partial class SteelFramePageViewModel
     {
-        private const double LeastPart = 0.0625;
-
-        /// <summary>The joint of the side shown, with every measure.</summary>
-        private SteelFrameJoint Joint => _parts?.SideAt(_isRight).Joint ?? Side.Joint;
-
-        private void ChangeJoint(Func<SteelFrameJoint, SteelFrameJoint> change) => Change(frame => SteelFrameEditing.With(frame, _isRight, _same.Joints, side => side with { Joint = change(side.Joint) }));
-
-        private void ChangePlate(Func<SteelFrameEndPlate, SteelFrameEndPlate> change) => ChangeJoint(joint => joint.EndPlate == null ? joint : joint with { EndPlate = change(joint.EndPlate) });
-
-        private void ChangeHaunch(Func<SteelFrameHaunch, SteelFrameHaunch> change) => ChangePlate(plate => plate.Haunch == null ? plate : plate with { Haunch = change(plate.Haunch) });
-
-        private void ChangePlates(Func<SteelFrameFlangePlates, SteelFrameFlangePlates> change) => ChangeJoint(joint => joint.FlangePlates == null ? joint : joint with { FlangePlates = change(joint.FlangePlates) });
-
-        private void ChangeTab(Func<SteelFrameTab, SteelFrameTab> change) => ChangeJoint(joint => joint.Tab == null ? joint : joint with { Tab = change(joint.Tab) });
-
-        private void ChangeSeat(Func<SteelFrameSeat, SteelFrameSeat> change) => ChangeJoint(joint => joint.Seat == null ? joint : joint with { Seat = change(joint.Seat) });
-
-        private void ChangeBracket(Func<SteelFrameBracket, SteelFrameBracket> change) => ChangeJoint(joint => joint.Bracket == null ? joint : joint with { Bracket = change(joint.Bracket) });
-
-        private void ChangeAngles(Func<SteelFrameWebAngles, SteelFrameWebAngles> change) => ChangeJoint(joint => joint.Angles == null ? joint : joint with { Angles = change(joint.Angles) });
-
-        private void ChangeOver(Func<SteelFrameOver, SteelFrameOver> change) => ChangeJoint(joint => joint.Over == null ? joint : joint with { Over = change(joint.Over) });
-
-        // ------------------------------------------------------------------ which one it is
-
-        // The joints in their three groups, said in each one.
-        private static IEnumerable<(SteelFrameJointKind, string)> JointOptions() => SteelFrameJoints.Groups.SelectMany(group => group.Kinds)
-            .Select(kind => (kind, (SteelFrameJoints.IsOver(kind) ? string.Empty : SteelFrameJoints.IsRigid(kind) ? "Rígida · " : "Deja girar · ") + SteelFrameJoints.LabelOf(kind)));
-
-        private MezzanineCell JointList(bool isRight, string label, string name) =>
-            MezzanineList.Of(name, JointOptions(), () => new[] { Content.SideAt(isRight).Joint.Kind }, kind => SetKind(isRight, kind)).With(label, Whole);
-
-        // Another joint: the one there was comes back when it is that again; between the two that go over the column, what they share goes on.
-        private void SetKind(bool isRight, SteelFrameJointKind kind)
+        /// <summary>Where the change of a proposal stays.</summary>
+        private enum Destination
         {
-            var had = Content.SideAt(isRight).Joint;
-            string Key(SteelFrameJointKind of) => OfJoints + "tipo/" + isRight + "/" + of;
-            _customSizes.RemoveWhere(key => key.StartsWith(OfJoints, StringComparison.Ordinal));
-            _remembered[Key(had.Kind)] = had;
-            var isShared = SteelFrameJoints.IsOver(had.Kind) && SteelFrameJoints.IsOver(kind);
-            var joint = !isShared && _remembered.TryGetValue(Key(kind), out var before) ? (SteelFrameJoint)before : SteelFrameJoints.WithKind(had, kind);
-            Change(frame => SteelFrameEditing.With(frame, isRight, _same.Joints, side => side with { Joint = joint }));
+            OnlyHere,
+            NewTemplates,
+            Templates,
+        }
+
+        private SteelFrameCheck _check; // null while the frame has errors
+        private bool _isRight; // the joint shown, when they are two
+        private int _fix; // the proposal chosen
+        private SteelFrameJointKind? _kind; // the joint chosen for both pieces
+        private Destination _destination;
+        private string _newColumn; // the name for its new template; null while it is not written
+        private string _newBeam;
+        private string _done; // what the last proposal did
+        private (SteelFrameCheck Check, bool IsRight, SteelFrameJointKind? Kind, IReadOnlyList<SteelFrameFix> Fixes) _fixes;
+        private (SteelFrameFix Fix, SteelFrameCheck Check) _after;
+
+        /// <summary>The joints there is something to say of: one, when both are the same.</summary>
+        private IReadOnlyList<bool> JointsShown => _check.AreEqual ? new[] { false } : new[] { false, true };
+
+        private bool IsRightShown => _isRight && !_check.AreEqual;
+
+        private SteelFrameJoint JointShown => _check?.At(IsRightShown);
+
+        /// <summary>The tab shows a joint that does not agree beside the same one with a proposal.</summary>
+        public bool IsProposing => _tab == SteelFramePageTab.Joints && PieceShown == null && JointShown is { Fits: false } && AfterNow != null;
+
+        // Another content is other proposals.
+        private void ForgetFix() => (_fix, _kind, _destination, _newColumn, _newBeam) = (0, null, Destination.OnlyHere, null, null);
+
+        private IReadOnlyList<SteelFrameFix> FixesNow()
+        {
+            if (!ReferenceEquals(_fixes.Check, _check) || _fixes.IsRight != IsRightShown || _fixes.Kind != _kind) _fixes = (_check, IsRightShown, _kind, SteelFrameFixes.Of(_check, IsRightShown, _catalog, _kind));
+            return _fixes.Fixes;
+        }
+
+        private SteelFrameFix FixNow => FixesNow() is { Count: > 0 } fixes ? fixes[Math.Min(_fix, fixes.Count - 1)] : null;
+
+        /// <summary>The frame with the proposal chosen.</summary>
+        private SteelFrameCheck AfterNow
+        {
+            get
+            {
+                if (FixNow is not { } fix) return null;
+                if (!ReferenceEquals(_after.Fix, fix)) _after = (fix, SteelFrameParts.Of(fix.Frame, _catalog) is { } parts ? new SteelFrameCheck(parts) : null);
+                return _after.Check;
+            }
+        }
+
+        private static string SideText(bool isRight) => isRight ? "B, la derecha" : "A, la izquierda";
+
+        private SteelFrameState StateOf(bool isRight, bool hasButton)
+        {
+            var joint = _check.At(isRight);
+            var name = _check.AreEqual ? "Las dos uniones" : "La unión " + Letter(isRight);
+            return new SteelFrameState(name + ": " + Lower(joint.Title), joint.Why, joint.Fits, !hasButton ? null : new MezzanineButton(name + ": ver", joint.Fits ? "Ver" : "Ver la propuesta", () =>
+            {
+                _isRight = isRight;
+                Tab = SteelFramePageTab.Joints;
+            }));
         }
 
         private IEnumerable<MezzanineBlock> JointBlocks()
         {
-            yield return new MezzanineFields(Sides("Unión con la columna", "Unión con la columna"), Check("Las dos uniones iguales", "Las dos iguales", () => _same.Joints, SetSameJoints), JointList(_isRight, "La unión es", "Tipo de unión"));
-            yield return new MezzanineNote(() => SteelFrameJoints.AboutOf(Side.Joint.Kind));
-            var key = OfJoints + (_same.Joints || !_isRight ? "A/" : "B/") + Side.Joint.Kind + "/";
-            foreach (var block in Side.Joint.Kind switch
+            if (_check == null)
             {
-                SteelFrameJointKind.HaunchPlate or SteelFrameJointKind.EndPlate => EndPlateBlocks(key),
-                SteelFrameJointKind.FlangePlates => FlangePlateBlocks(key),
-                SteelFrameJointKind.Seat => SeatBlocks(key),
-                SteelFrameJointKind.Bracket => BracketBlocks(key),
-                SteelFrameJointKind.ShearTab => TabBlocks(key).Concat(new MezzanineBlock[] { Title("La viga"), new MezzanineFields(Gap()), new MezzanineNote(GapOfBeam) }),
-                SteelFrameJointKind.WebAngles => AngleBlocks(key),
-                _ => OverBlocks(key),
-            }) yield return block;
-            if (!SteelFrameJoints.IsEndPlate(Side.Joint.Kind)) yield return new MezzanineNote("Lo que no escribes lo propone RackCad para su viga y su columna. Si borras una medida tuya, vuelve la propuesta.");
-
-            if (_parts == null) yield break;
-            yield return Title("Quién lleva qué");
-            (IReadOnlyList<string> OfBeam, IReadOnlyList<string> OfColumn) Pieces() => _parts == null ? (Array.Empty<string>(), Array.Empty<string>()) : SteelFrameSums.PiecesOf(_parts, _parts.SideAt(_isRight));
-            yield return new MezzanineTable(new[] { ("Lleva la viga", 163.0), ("Lleva la columna", 163) }, new[]
-            {
-                new MezzanineTableRow(new MezzanineText(() => Listed(Pieces().OfBeam, "Nada: solo se corta.")), new MezzanineText(() => Listed(Pieces().OfColumn, "Nada."))),
-            });
-            if (!SteelFrameJoints.IsOver(Side.Joint.Kind)) yield break;
-            yield return Title("Lo que cambia solo");
-            foreach (var block in BeamSum().Concat(ColumnSum(_isRight, _same.AreAll ? "Cada columna" : "La columna " + (_isRight ? "B" : "A")))) yield return block;
-        }
-
-        // ------------------------------------------------------------------ what several of them have
-
-        private const string Once = "Son los mismos en las dos piezas: se escriben una sola vez.";
-
-        private const string GapOfBeam = "Entre la punta de la viga y la columna.";
-
-        private MezzanineCell Gap() => Measure("Holgura", "Holgura de la unión", () => Side.Joint.Gap, value => ChangeJoint(joint => joint with { Gap = value }), 0, 12, Whole);
-
-        // A measure RackCad proposes until it is written.
-        private static MezzanineCell Proposed(string label, string name, Func<double?> get, Action<double?> set, double width = Half, double least = LeastPart) =>
-            new SteelBeamMeasure(name, () => get() ?? 0, value => set(value), least, SteelBeamRules.MostMeasure) { WhenEmptied = () => set(null) }.With(label + " (in)", width);
-
-        // How many rows of holes, proposed, and how far apart.
-        private static IEnumerable<MezzanineCell> ProposedRows(string name, Func<int?> get, Action<int?> set, Func<double> pitch, Action<double> setPitch)
-        {
-            var isMany = get() > 1;
-            yield return new SteelBeamMeasure(name, () => get() ?? 0, value => set((int)value), 1, SteelBeamRules.MostCount, isWhole: true) { WhenEmptied = () => set(null) }.With("Filas", isMany ? Half : Whole);
-            if (isMany) yield return Measure("Cada", name + ", cada cuánto", pitch, setPitch, LeastPart);
-        }
-
-        private IEnumerable<MezzanineBlock> StiffenerBlocks(string key, string where)
-        {
-            // A tube has nowhere to put them. The ones the other side has, when the two joints are the same, stay in the frame.
-            if (_parts?.SideAt(_isRight).Section.TakesStiffeners == false)
-            {
-                yield return Title("En la columna");
-                yield return new MezzanineNote("Un tubo no lleva atiesadores: su pared recibe la viga, y eso lo revisa quien calcula.");
+                yield return new MezzanineNote(FixFirstText);
                 yield break;
             }
 
-            var cells = new List<MezzanineCell>
-            {
-                Check("Atiesadores frente a la viga", "Atiesadores frente a la viga", () => Side.Joint.StiffenerThickness != null,
-                    has => SetStiffeners(key, has)),
-            };
-            if (Side.Joint.StiffenerThickness != null) cells.AddRange(StiffenerThickness(key, "Espesor de los atiesadores de la columna"));
-            yield return Title("En la columna");
-            yield return new MezzanineFields(cells.ToArray());
-            if (Side.Joint.StiffenerThickness != null) yield return new MezzanineNote(where);
-        }
-
-        private void SetStiffeners(string key, bool has)
-        {
-            var thickness = Again(key + "atiesadores", has, Side.Joint.StiffenerThickness, () => SteelFrameJoints.New(Side.Joint.Kind).StiffenerThickness);
-            ChangeJoint(joint => joint with { StiffenerThickness = thickness });
-        }
-
-        private IEnumerable<MezzanineCell> StiffenerThickness(string key, string name) =>
-            Thickness(key + "atiesador", name, () => Side.Joint.StiffenerThickness ?? 0, value => ChangeJoint(joint => joint with { StiffenerThickness = value }));
-
-        private bool GoesOn => Side.Top.GoesOn;
-
-        // ------------------------------------------------------------------ against the flange of the column
-
-        private IEnumerable<MezzanineBlock> EndPlateBlocks(string key)
-        {
-            SteelFrameEndPlate One() => Side.Joint.EndPlate ?? new SteelFrameEndPlate();
-            var hasHaunch = One().Haunch != null;
-            var plate = new List<MezzanineCell>();
-            if (hasHaunch) plate.Add(Measure("Sube sobre la viga", "Lo que sube la placa de extremo", () => One().Above, value => ChangePlate(one => one with { Above = value }), width: Whole));
+            var (isBoth, isRight) = (_check.AreEqual, IsRightShown);
+            if (isBoth) yield return new MezzanineNote("Las dos son iguales: se revisan y se arreglan juntas.");
             else
-            {
-                double Again3(string side, bool has, double now) => Again(key + side, has, now > 0 ? now : (double?)null, () => 3) ?? 0;
-                plate.Add(MezzanineList.Of("Hasta dónde va la placa de extremo", new[] { ((false, false), "Al ras de la viga"), ((true, false), "Extendida arriba"), ((false, true), "Extendida abajo"), ((true, true), "Extendida arriba y abajo") },
-                    () => new[] { (One().Above > 0, One().Below > 0) }, goes =>
-                    {
-                        var (above, below) = (Again3("sube", goes.Item1, One().Above), Again3("baja", goes.Item2, One().Below));
-                        ChangePlate(one => one with { Above = above, Below = below });
-                    }).With("Va", Whole));
-                var isBoth = One().Above > 0 && One().Below > 0;
-                if (One().Above > 0) plate.Add(Measure("Sube", "Lo que sube la placa de extremo", () => One().Above, value => ChangePlate(one => one with { Above = value }), LeastPart, width: isBoth ? Half : Whole));
-                if (One().Below > 0) plate.Add(Measure("Baja", "Lo que baja la placa de extremo", () => One().Below, value => ChangePlate(one => one with { Below = value }), LeastPart, width: isBoth ? Half : Whole));
-            }
-
-            plate.AddRange(Thickness(key + "placa", "Espesor de la placa de extremo", () => One().Thickness, value => ChangePlate(one => one with { Thickness = value })));
-            plate.Add(Gap());
-            yield return Title("La placa de extremo");
-            yield return new MezzanineFields(plate.ToArray());
-            yield return new MezzanineNote(() => (_parts?.SideAt(_isRight).EndPlate is { } shape ? "Mide " + Near(shape.Width) + " × " + Near(shape.Height) + ": sale de la viga" + (hasHaunch ? " y del cartabón. " : ". ") : string.Empty)
-                + "La holgura va entre la placa y la columna; en obra se rellena con calzas.");
-
-            var holes = Diameter(key + "barreno", "Diámetro de los barrenos de la unión", () => One().HoleDiameter, value => ChangePlate(one => one with { HoleDiameter = value })).ToList();
-            holes.Add(Measure("Paso", "Paso de los barrenos de la unión", () => One().Pitch, value => ChangePlate(one => one with { Pitch = value }), LeastPart));
-            holes.Add(Measure("Gramil", "Gramil de los barrenos de la unión", () => One().Gage, value => ChangePlate(one => one with { Gage = value }), LeastPart));
-            yield return Title("Los barrenos");
-            yield return new MezzanineFields(holes.ToArray());
-            yield return new MezzanineNote("Son los mismos en la placa de la viga y en el patín de la columna: se escriben una sola vez.");
-
-            if (hasHaunch)
-            {
-                SteelFrameHaunch Haunch() => One().Haunch ?? new SteelFrameHaunch(0, 0, 0, 0);
-                var haunch = new List<MezzanineCell>
+                yield return new MezzanineFields(new MezzanineButtons(new[] { false, true }.Select(one => new MezzanineButton("Unión " + Letter(one), SideText(one) + (_check.At(one).Fits ? " ✓" : " !"), () =>
                 {
-                    Measure("A lo largo", "Cartabón a lo largo de la viga", () => Haunch().Along, value => ChangeHaunch(one => one with { Along = value }), 0.5),
-                    Measure("Alto", "Alto del cartabón", () => Haunch().Tall, value => ChangeHaunch(one => one with { Tall = value }), 0.5),
-                };
-                haunch.AddRange(Thickness(key + "cartabon", "Espesor del cartabón", () => Haunch().Thickness, value => ChangeHaunch(one => one with { Thickness = value })));
-                haunch.AddRange(Thickness(key + "cierre", "Espesor de la placa que cierra el cartabón", () => Haunch().PlateThickness, value => ChangeHaunch(one => one with { PlateThickness = value }), "Placa que lo cierra"));
-                yield return Title("El cartabón");
-                yield return new MezzanineFields(haunch.ToArray());
+                    _isRight = one;
+                    ForgetFix();
+                    _done = null;
+                    Refresh();
+                }, isPressed: () => _isRight == one)).ToArray()).With("Unión", Whole));
+            if (_done != null) yield return new SteelFrameDone(_done, new MezzanineButton("Deshacer lo que se aplicó", "Deshacer", Undo, () => CanUndo));
+            yield return StateOf(isRight, hasButton: false);
+            foreach (var block in _check.At(isRight).Fits ? FittingBlocks(isRight) : ProposalBlocks(isBoth, isRight)) yield return block;
+        }
+
+        private MezzanineBlock Openers(bool isRight) => Buttons(new MezzanineButton("Abrir la columna de la unión", "Abrir la columna", () => OpenPiece(ColumnPieceOf(isRight))),
+            new MezzanineButton("Abrir la viga de la unión", "Abrir la viga", () => OpenPiece(SteelFramePiece.Beam)));
+
+        private IEnumerable<MezzanineBlock> FittingBlocks(bool isRight)
+        {
+            static MezzanineBlock Lines(IReadOnlyList<SteelFrameLine> lines) => new SteelFrameLines(lines.Count == 0 ? new[] { new SteelFrameListLine(SteelFrameLineKind.Missing, "Nada") } : lines.Select(line => new SteelFrameListLine(SteelFrameLineKind.Has, line.Said)));
+            yield return Title("Lo que trae la columna");
+            yield return Lines(SteelFramePieces.OfColumn(_parts.SideAt(isRight)));
+            yield return Title("Lo que trae la viga en esa punta");
+            yield return Lines(SteelFramePieces.OfBeam(_parts, isRight, _catalog));
+            yield return Openers(isRight);
+            yield return new MezzanineNote("Aquí no hay medidas que llenar: lo de la unión es de la columna y de la viga. Para cambiarlo, abre la pieza; al volver, el marco revisa otra vez.");
+        }
+
+        private IEnumerable<MezzanineBlock> ProposalBlocks(bool isBoth, bool isRight)
+        {
+            var fixes = FixesNow();
+            if (FixNow is not { } fix || AfterNow is not { } after)
+            {
+                yield return new MezzanineNote("RackCad no tiene una propuesta para estas dos piezas: ábrelas y arréglalo ahí.");
+                yield return Openers(isRight);
+                yield break;
             }
 
-            foreach (var block in StiffenerBlocks(key, "Arriba, " + (GoesOn ? "frente al patín de la viga" : "la tapa hace ese trabajo") + ". Abajo, frente " + (hasHaunch ? "a la placa del cartabón, que es la que empuja." : "al otro patín."))) yield return block;
-        }
-
-        private IEnumerable<MezzanineBlock> FlangePlateBlocks(string key)
-        {
-            SteelFrameFlangePlates One() => Side.Joint.FlangePlates ?? new SteelFrameFlangePlates();
-            var plates = Thickness(key + "placa", "Espesor de las placas de los patines", () => One().Thickness, value => ChangePlates(one => one with { Thickness = value })).ToList();
-            plates.Add(Proposed("Ancho", "Ancho de las placas de los patines", () => Joint.FlangePlates?.Width, value => ChangePlates(one => one with { Width = value })));
-            plates.Add(Measure("Calza arriba", "Calza arriba de la viga", () => One().Shim, value => ChangePlates(one => one with { Shim = value }), 0, 12));
-            plates.Add(Gap());
-            yield return Title("Las placas de los patines");
-            yield return new MezzanineFields(plates.ToArray());
-            yield return new MezzanineNote(() => "Miden " + Near(SteelFrameJoints.LengthOf(One())) + " de largo: sale de sus barrenos. Van un poco más separadas que la viga, para que entre; la diferencia se rellena con una calza, que no se cuenta. La holgura va entre la punta de la viga y la columna.");
-
-            var holes = Diameter(key + "barreno", "Diámetro de los barrenos de los patines", () => One().HoleDiameter, value => ChangePlates(one => one with { HoleDiameter = value })).ToList();
-            holes.AddRange(Rows("Filas", "Filas de barrenos de los patines", () => One().Rows, value => ChangePlates(one => one with { Rows = value }), () => One().Pitch, value => ChangePlates(one => one with { Pitch = value }), SteelColumnRules.MostRows));
-            holes.Add(Measure("De la columna", "De la columna a los barrenos de los patines", () => One().FromColumn, value => ChangePlates(one => one with { FromColumn = value }), LeastPart));
-            holes.Add(Proposed("Gramil", "Gramil de los barrenos de los patines", () => Joint.FlangePlates?.Gage, value => ChangePlates(one => one with { Gage = value })));
-            yield return Title("Los barrenos de los patines");
-            yield return new MezzanineFields(holes.ToArray());
-            yield return new MezzanineNote(Once);
-            foreach (var block in TabBlocks(key)) yield return block;
-            foreach (var block in StiffenerBlocks(key, GoesOn ? "Arriba y abajo, frente a las placas." : "Arriba, la placa se alarga y es también la tapa. Abajo, frente a la otra placa.")) yield return block;
-        }
-
-        private IEnumerable<MezzanineBlock> TabBlocks(string key)
-        {
-            SteelFrameTab One() => Side.Joint.Tab ?? new SteelFrameTab();
-            // Where it is centred, to an eighth: from there it is moved.
-            double Centred() => Math.Max(0, Math.Round(((_parts?.Beam.Section.Height ?? 0) - (Joint.Tab?.Height ?? 0)) / 2 * 8) / 8);
-            var plate = new List<MezzanineCell>
+            var ways = new List<MezzanineBlock>
             {
-                Measure("Ancho", "Ancho de la placa de cortante", () => One().Width, value => ChangeTab(one => one with { Width = value }), 0.5),
-                Proposed("Alto", "Alto de la placa de cortante", () => Joint.Tab?.Height, value => ChangeTab(one => one with { Height = value })),
-            };
-            plate.AddRange(Thickness(key + "cortante", "Espesor de la placa de cortante", () => One().Thickness, value => ChangeTab(one => one with { Thickness = value })));
-            plate.Add(YesOrNo("Altura", "Altura de la placa de cortante", "Centrada en la viga", "Desde arriba…", () => One().Top == null, isCentred =>
-            {
-                var top = isCentred ? (double?)null : Centred();
-                ChangeTab(one => one with { Top = top });
-            }, One().Top == null ? Whole : Half));
-            if (One().Top != null) plate.Add(Measure("Desde arriba de la viga", "Altura de la placa de cortante, desde arriba", () => One().Top ?? 0, value => ChangeTab(one => one with { Top = value })));
-            yield return Title("La placa de cortante");
-            yield return new MezzanineFields(plate.ToArray());
-
-            var holes = Diameter(key + "cortante-barreno", "Diámetro de los barrenos de la placa de cortante", () => One().HoleDiameter, value => ChangeTab(one => one with { HoleDiameter = value })).ToList();
-            holes.AddRange(ProposedRows("Filas de la placa de cortante", () => Joint.Tab?.Rows, value => ChangeTab(one => one with { Rows = value }), () => One().Pitch, value => ChangeTab(one => one with { Pitch = value })));
-            holes.Add(Measure("Orilla de arriba", "Orilla de arriba de la placa de cortante", () => One().FirstRow, value => ChangeTab(one => one with { FirstRow = value }), LeastPart));
-            holes.Add(Measure("De la columna", "De la columna a los barrenos de la placa de cortante", () => One().FromColumn, value => ChangeTab(one => one with { FromColumn = value }), LeastPart));
-            yield return Title("Sus barrenos");
-            yield return new MezzanineFields(holes.ToArray());
-            yield return new MezzanineNote("Son los mismos en la placa y en el alma de la viga.");
-        }
-
-        // ------------------------------------------------------------------ the beam rests on something
-
-        // The two holes of its lower flange, how far it stops from the column, and the angle over it.
-        private IEnumerable<MezzanineBlock> RestBlocks(string key, string title, string of, Func<(double Diameter, double? Gage, double From)> get, Action<double> setDiameter, Action<double?> setGage, Action<double> setFrom, Func<bool> hasTop, Action<bool> setTop)
-        {
-            var cells = Diameter(key + "barreno", "Diámetro de los barrenos " + of, () => get().Diameter, setDiameter).ToList();
-            cells.Add(Proposed("Gramil", "Gramil de los barrenos " + of, () => get().Gage, setGage));
-            cells.Add(Measure("De la columna", "De la columna a los barrenos " + of, () => get().From, setFrom, LeastPart));
-            cells.Add(Gap());
-            cells.Add(Check("Ángulo de arriba", "Ángulo de arriba, " + SteelColumnParts.TopAngleName, hasTop, setTop));
-            yield return Title(title);
-            yield return new MezzanineFields(cells.ToArray());
-            yield return new MezzanineNote(Once + " La holgura va entre la punta de la viga y la columna. El ángulo de arriba no carga: evita que la viga se voltee.");
-        }
-
-        private IEnumerable<MezzanineBlock> SeatBlocks(string key)
-        {
-            SteelFrameSeat One() => Side.Joint.Seat ?? new SteelFrameSeat();
-            var angle = new List<MezzanineCell>
-            {
-                MezzanineList.Of("Ángulo de asiento", Offered(_angles, One().SectionId), () => new[] { One().SectionId }, id => ChangeSeat(one => SteelFrameEditing.WithAngle(one, id, one.LongLegUp, _catalog))).With("Ángulo", Half),
-                Proposed("Largo", "Largo del asiento", () => Joint.Seat?.Length, value => ChangeSeat(one => one with { Length = value })),
-            };
-            var hasTwoLegs = SteelFrameEditing.HasTwoLegs(One().SectionId, _catalog);
-            if (hasTwoLegs)
-                angle.Add(YesOrNo("Contra la columna", "Ala del asiento contra la columna", "El ala larga", "El ala corta", () => One().LongLegUp, isLong => ChangeSeat(one => SteelFrameEditing.WithAngle(one, one.SectionId, isLong, _catalog)), Half));
-            angle.Add(YesOrNo("A la columna va", "Cómo va el asiento a la columna", "Atornillado", "Soldado en taller", () => One().IsBolted, isBolted => ChangeSeat(one => one with { IsBolted = isBolted }), hasTwoLegs ? Half : Whole));
-            angle.Add(Check("Cartabón debajo del asiento", "Cartabón debajo", () => One().StiffenerThickness != null, has =>
-            {
-                var thickness = Again(key + "cartabon-asiento", has, One().StiffenerThickness, () => 0.375);
-                ChangeSeat(one => one with { StiffenerThickness = thickness });
-            }));
-            if (One().StiffenerThickness != null) angle.AddRange(Thickness(key + "cartabon", "Espesor del cartabón del asiento", () => One().StiffenerThickness ?? 0, value => ChangeSeat(one => one with { StiffenerThickness = value })));
-            yield return Title("El ángulo de asiento");
-            yield return new MezzanineFields(angle.ToArray());
-            foreach (var block in RestBlocks(key, "La viga en el asiento", "del asiento", () => (One().HoleDiameter, Joint.Seat?.Gage, One().FromColumn), value => ChangeSeat(one => one with { HoleDiameter = value }), value => ChangeSeat(one => one with { Gage = value }),
-                value => ChangeSeat(one => one with { FromColumn = value }), () => One().HasTopAngle, has => ChangeSeat(one => one with { HasTopAngle = has }))) yield return block;
-        }
-
-        private IEnumerable<MezzanineBlock> BracketBlocks(string key)
-        {
-            SteelFrameBracket One() => Side.Joint.Bracket ?? new SteelFrameBracket();
-            var plate = new List<MezzanineCell>
-            {
-                Proposed("Ancho", "Ancho de la ménsula", () => Joint.Bracket?.Width, value => ChangeBracket(one => one with { Width = value })),
-                Measure("Sale de la columna", "Lo que sale la ménsula", () => One().Reach, value => ChangeBracket(one => one with { Reach = value }), 0.5),
-            };
-            plate.AddRange(Thickness(key + "placa", "Espesor de la ménsula", () => One().Thickness, value => ChangeBracket(one => one with { Thickness = value })));
-            yield return Title("La repisa");
-            yield return new MezzanineFields(plate.ToArray());
-
-            var ribs = new List<MezzanineCell> { Count("Cuántos", "Cartabones de la ménsula", () => One().Ribs, value => ChangeBracket(one => one with { Ribs = value }), 4, One().Ribs > 1 ? Half : Whole) };
-            if (One().Ribs > 1) ribs.Add(Proposed("Cada", "Cartabones de la ménsula, cada cuánto", () => Joint.Bracket?.RibSpacing, value => ChangeBracket(one => one with { RibSpacing = value })));
-            ribs.Add(Measure("Alto", "Alto de los cartabones de la ménsula", () => One().RibHeight, value => ChangeBracket(one => one with { RibHeight = value }), 0.25, width: Whole));
-            ribs.AddRange(Thickness(key + "cartabon", "Espesor de los cartabones de la ménsula", () => One().RibThickness, value => ChangeBracket(one => one with { RibThickness = value })));
-            yield return Title("Sus cartabones");
-            yield return new MezzanineFields(ribs.ToArray());
-            foreach (var block in RestBlocks(key, "La viga en la ménsula", "de la ménsula", () => (One().HoleDiameter, Joint.Bracket?.Gage, One().FromColumn), value => ChangeBracket(one => one with { HoleDiameter = value }), value => ChangeBracket(one => one with { Gage = value }),
-                value => ChangeBracket(one => one with { FromColumn = value }), () => One().HasTopAngle, has => ChangeBracket(one => one with { HasTopAngle = has }))) yield return block;
-        }
-
-        private IEnumerable<MezzanineBlock> AngleBlocks(string key)
-        {
-            SteelFrameWebAngles One() => Side.Joint.Angles ?? new SteelFrameWebAngles();
-            var hasTwoLegs = SteelFrameEditing.HasTwoLegs(One().SectionId, _catalog);
-            var angles = new List<MezzanineCell>
-            {
-                YesOrNo("Cuántos", "Cuántos ángulos en el alma", "Dos, uno de cada lado", "Uno, al frente", () => One().AtBothSides, isBoth => ChangeAngles(one => one with { AtBothSides = isBoth }), Half),
-                MezzanineList.Of("Ángulo en el alma", Offered(_angles, One().SectionId), () => new[] { One().SectionId }, id => ChangeAngles(one => one with { SectionId = id })).With("Ángulo", Half),
-            };
-            if (hasTwoLegs) angles.Add(YesOrNo("En el alma va", "Ala del ángulo en el alma", "El ala larga", "El ala corta", () => One().LongLegOnWeb, isLong => ChangeAngles(one => one with { LongLegOnWeb = isLong }), Half));
-            angles.Add(Proposed("Alto", "Alto de los ángulos en el alma", () => Joint.Angles?.Height, value => ChangeAngles(one => one with { Height = value }), hasTwoLegs ? Half : Whole));
-            angles.Add(YesOrNo("Al alma van", "Cómo van los ángulos al alma", "Atornillados", "Soldados en taller", () => One().IsBolted, isBolted => ChangeAngles(one => one with { IsBolted = isBolted }), Half));
-            angles.Add(Measure("Holgura", "Holgura de la unión", () => Side.Joint.Gap, value => ChangeJoint(joint => joint with { Gap = value }), 0, 12));
-            yield return Title("Los ángulos");
-            yield return new MezzanineFields(angles.ToArray());
-            yield return new MezzanineNote("Son piezas de la viga y se cuentan en ella, como en la página «Viga». La holgura es lo que la viga se queda corta de la cara de la columna; los ángulos sí la tocan.");
-
-            var holes = Diameter(key + "barreno", "Diámetro de los barrenos de los ángulos", () => One().HoleDiameter, value => ChangeAngles(one => one with { HoleDiameter = value })).ToList();
-            holes.AddRange(ProposedRows("Filas de los ángulos", () => Joint.Angles?.Rows, value => ChangeAngles(one => one with { Rows = value }), () => One().Pitch, value => ChangeAngles(one => one with { Pitch = value })));
-            holes.Add(Measure("Orilla de arriba", "Orilla de arriba de los ángulos", () => One().FirstRow, value => ChangeAngles(one => one with { FirstRow = value }), LeastPart, width: One().IsBolted ? Whole : Half));
-            holes.Add(Measure("Gramil, columna", "Gramil de los ángulos en la columna", () => One().OtherGage, value => ChangeAngles(one => one with { OtherGage = value }), LeastPart));
-            if (One().IsBolted) holes.Add(Measure("Gramil, alma", "Gramil de los ángulos en el alma", () => One().WebGage, value => ChangeAngles(one => one with { WebGage = value }), LeastPart));
-            yield return Title("Los barrenos");
-            yield return new MezzanineFields(holes.ToArray());
-            yield return new MezzanineNote("El gramil se mide desde el lomo del ángulo. " + Once);
-        }
-
-        // ------------------------------------------------------------------ the beam goes over the column
-
-        private IEnumerable<MezzanineBlock> OverBlocks(string key)
-        {
-            SteelFrameOver One() => Side.Joint.Over ?? new SteelFrameOver();
-            var column = _parts?.SideAt(_isRight).Section;
-            yield return Title("La viga");
-            yield return new MezzanineFields(Measure("Vuelo", "Vuelo de la viga", () => One().Overhang, value => ChangeOver(one => one with { Overhang = value }), width: Whole));
-            yield return new MezzanineNote("Lo que sigue más allá de la columna, desde su cara de afuera. En 0 termina a su ras.");
-
-            if (One().Bearing != null)
-            {
-                void ChangeBearing(Func<SteelFrameBearingPlate, SteelFrameBearingPlate> change) => ChangeOver(one => one.Bearing == null ? one : one with { Bearing = change(one.Bearing) });
-                var bearing = new List<MezzanineCell>
+                new SteelFrameChoices(fixes.Select((one, at) => new SteelFrameChoice("Cómo se arregla", one.Header, one.Text + ".", () => ReferenceEquals(FixNow, one), () =>
                 {
-                    Proposed("A lo largo", "Placa de apoyo a lo largo", () => Joint.Over?.Bearing?.Along, value => ChangeBearing(one => one with { Along = value })),
-                    Proposed("Al ancho", "Placa de apoyo al ancho", () => Joint.Over?.Bearing?.Across, value => ChangeBearing(one => one with { Across = value })),
-                };
-                bearing.AddRange(Thickness(key + "apoyo", "Espesor de la placa de apoyo", () => One().Bearing?.Thickness ?? 0, value => ChangeBearing(one => one with { Thickness = value })));
-                yield return Title("La placa de apoyo, en la viga");
-                yield return new MezzanineFields(bearing.ToArray());
-                yield return new MezzanineNote("Va soldada en taller abajo de la viga. Mientras no escribas otra cosa, mide lo mismo que la de la columna.");
+                    _fix = at;
+                    Refresh();
+                }, at == 0 && one.Kind == null ? "recomendada" : string.Empty))),
+            };
+            if (fix.Kind is { } kind)
+            {
+                ways.Add(new MezzanineFields(MezzanineList.Of("Unión para las dos piezas", SteelFrameFixes.KindsFor(_check, isRight, _catalog).Select(one => (one, SteelFrameJoints.LabelOf(one))), () => new[] { kind }, one =>
+                {
+                    _kind = one;
+                    Refresh();
+                }).With("Unión", InCard)));
+                ways.Add(new MezzanineNote(SteelFrameJoints.HintOf(kind)));
             }
 
-            var cap = new List<MezzanineCell>
+            yield return new SteelFrameCard("Cómo se arregla", ways);
+
+            static MezzanineBlock Changes(SteelFrameChange change, bool areTwo) => new SteelFrameLines(change.IsEmpty ? new[] { new SteelFrameListLine(SteelFrameLineKind.Has, areTwo ? "Se quedan como están" : "Se queda como está") }
+                : change.Added.Select(line => new SteelFrameListLine(SteelFrameLineKind.Added, line.Said)).Concat(change.Removed.Select(line => new SteelFrameListLine(SteelFrameLineKind.Removed, line.Said)))
+                .Concat(change.Moved.Select(line => new SteelFrameListLine(SteelFrameLineKind.Moved, line.Said))));
+            yield return new SteelFrameCard("Lo que cambiaría", new[]
             {
-                Proposed("A lo largo", "Tapa de la columna a lo largo", () => Joint.Over?.CapAlong, value => ChangeOver(one => one with { CapAlong = value })),
-                Proposed("Al ancho", "Tapa de la columna al ancho", () => Joint.Over?.CapAcross, value => ChangeOver(one => one with { CapAcross = value })),
-            };
-            cap.AddRange(Thickness(key + "tapa", "Espesor de la tapa de la columna", () => One().CapThickness, value => ChangeOver(one => one with { CapThickness = value })));
-            cap.Add(Check("Cartabones debajo de la tapa", "Cartabones debajo de la tapa", () => One().CapGusset != null, has =>
+                Title(isBoth ? fix.ChangesColumn ? "En cada columna" : "En las columnas" : "En la columna " + Letter(isRight)), Changes(SteelFramePieces.ColumnChange(_parts.SideAt(isRight), after.Parts.SideAt(isRight)), isBoth),
+                Title(isBoth ? fix.ChangesBeam ? "En cada punta de la viga" : "En la viga" : "En la viga, punta " + Letter(isRight)), Changes(SteelFramePieces.BeamChange(_parts, after.Parts, isBoth), false),
+            });
+
+            if (DestinationBlocks(fix, isRight).ToArray() is { Length: > 0 } where) yield return new SteelFrameCard("Dónde queda el cambio", where);
+            yield return new SteelFrameAction(new MezzanineButton("Aplicar la propuesta", "Aplicar la propuesta", Apply, () => CanApply));
+            yield return Openers(isRight);
+            yield return new MezzanineNote("O ábrelas y arréglalo tú. Nada cambia hasta que aplicas.");
+        }
+
+        // ------------------------------------------------------------------ where the change stays
+
+        // The templates of the pieces the proposal changes; only of the ones that follow one.
+        private IReadOnlyList<SteelFramePiece> FollowersOf(SteelFrameFix fix, bool isRight)
+        {
+            var pieces = new List<SteelFramePiece>();
+            if (fix.ChangesColumn && Content.SideAt(isRight).ColumnTemplateId != null) pieces.Add(ColumnPieceOf(isRight));
+            if (fix.ChangesBeam && Content.BeamTemplateId != null) pieces.Add(SteelFramePiece.Beam);
+            return pieces;
+        }
+
+        private string TemplateNameOf(SteelFramePiece piece) => piece == SteelFramePiece.Beam ? Content.BeamTemplateName : Content.SideAt(IsRightOf(piece)).ColumnTemplateName;
+
+        // Why the change cannot stay in the templates they follow, or in new ones.
+        private string DestinationRefusal(Destination destination, IReadOnlyList<SteelFramePiece> pieces) => destination == Destination.OnlyHere ? null
+            : PiecesRefusal ?? (destination == Destination.Templates && pieces.FirstOrDefault(piece => !IsInDrawing(piece), (SteelFramePiece)(-1)) is var gone && (int)gone >= 0 ? "La plantilla «" + TemplateNameOf(gone) + "» no está en el dibujo." : null);
+
+        private Destination DestinationNow(IReadOnlyList<SteelFramePiece> pieces) => pieces.Count == 0 || DestinationRefusal(_destination, pieces) != null ? Destination.OnlyHere : _destination;
+
+        private IEnumerable<MezzanineBlock> DestinationBlocks(SteelFrameFix fix, bool isRight)
+        {
+            var pieces = FollowersOf(fix, isRight);
+            if (pieces.Count == 0) yield break;
+            var (names, are) = (string.Join(" y ", pieces.Select(piece => "«" + TemplateNameOf(piece) + "»")), pieces.Count > 1);
+            SteelFrameChoice Choice(Destination one, string header, string text) => new SteelFrameChoice("Dónde queda el cambio", header, DestinationRefusal(one, pieces) ?? text, () => DestinationNow(pieces) == one, () =>
             {
-                var gusset = Again(key + "cartabones", has, One().CapGusset, () => null);
-                ChangeOver(one => !has ? one with { CapGusset = null } : gusset != null ? one with { CapGusset = gusset } : SteelFrameEditing.WithCapGusset(one, Joint, column));
-            }));
-            if (One().CapGusset != null)
+                _destination = one;
+                Refresh();
+            }, isOn: DestinationRefusal(one, pieces) == null);
+            var carried = pieces.Any(IsChanged) ? " También lleva lo que ya habías cambiado en este marco." : string.Empty;
+            yield return new SteelFrameChoices(new[]
             {
-                void ChangeGusset(Func<SteelFrameCapGusset, SteelFrameCapGusset> change) => ChangeOver(one => one.CapGusset == null ? one : one with { CapGusset = change(one.CapGusset) });
-                cap.Add(Measure("Alto", "Alto de los cartabones de la tapa", () => One().CapGusset?.Tall ?? 0, value => ChangeGusset(one => one with { Tall = value }), 0.5, width: Whole));
-                cap.AddRange(Thickness(key + "cartabon", "Espesor de los cartabones de la tapa", () => One().CapGusset?.Thickness ?? 0, value => ChangeGusset(one => one with { Thickness = value })));
+                Choice(Destination.OnlyHere, "Solo en este marco", (are ? "Las plantillas " : "La plantilla ") + names + (are ? " no cambian." : " no cambia.")),
+                Choice(Destination.NewTemplates, are ? "En plantillas nuevas" : "En una plantilla nueva", (are ? "Sirven" : "Sirve") + " para otros marcos." + carried),
+                Choice(Destination.Templates, (are ? "En las plantillas " : "En la plantilla ") + names, string.Join(" ", pieces.Select(piece => piece == SteelFramePiece.Beam ? UsesText(EntryOfBeam()) : UsesText(EntryOf(Content.SideAt(IsRightOf(piece))))).Distinct())
+                    + " Los otros marcos se quedan como están." + carried),
+            });
+            if (DestinationNow(pieces) != Destination.NewTemplates) yield break;
+            yield return new MezzanineFields(pieces.Select(piece => piece == SteelFramePiece.Beam
+                ? new SteelFrameNameBox("Nombre de la plantilla nueva de viga", () => NewBeamName, value => _newBeam = value, () => NameProblem(true, NewBeamName)).With("Nombre, la viga", 144)
+                : new SteelFrameNameBox("Nombre de la plantilla nueva de columna", () => NewColumnName, value => _newColumn = value, () => NameProblem(false, NewColumnName)).With("Nombre, la columna", 144)).ToArray());
+        }
+
+        private string NewColumnName => _newColumn ?? NextPieceName(isBeam: false);
+
+        private string NewBeamName => _newBeam ?? NextPieceName(isBeam: true);
+
+        // ------------------------------------------------------------------ applying it
+
+        private bool CanApply
+        {
+            get
+            {
+                if (_check == null || FixNow is not { } fix) return false;
+                var pieces = FollowersOf(fix, IsRightShown);
+                return DestinationNow(pieces) != Destination.NewTemplates
+                    || (!(pieces.Contains(SteelFramePiece.Beam) && NameProblem(true, NewBeamName) != null) && !(pieces.Any(piece => piece != SteelFramePiece.Beam) && NameProblem(false, NewColumnName) != null));
+            }
+        }
+
+        // The proposal is the frame now. When it stays in templates AutoCAD writes them, and the pieces follow them once it did.
+        private void Apply()
+        {
+            if (!CanApply) return;
+            var (fix, isRight, isBoth) = (FixNow, IsRightShown, _check.AreEqual);
+            var pieces = FollowersOf(fix, isRight);
+            var destination = DestinationNow(pieces);
+            SteelColumnTemplate column = null;
+            SteelBeamTemplate beam = null;
+            if (destination != Destination.OnlyHere)
+            {
+                if (pieces.Any(piece => piece != SteelFramePiece.Beam))
+                {
+                    var content = fix.Frame.Content.SideAt(isRight).Column;
+                    column = destination == Destination.Templates ? EntryOf(Content.SideAt(isRight)).Template with { Content = content } : new SteelColumnTemplate(Guid.NewGuid().ToString(), NewColumnName.Trim(), content);
+                }
+
+                if (pieces.Contains(SteelFramePiece.Beam))
+                    beam = destination == Destination.Templates ? EntryOfBeam().Template with { Content = fix.Frame.Content.Beam } : new SteelBeamTemplate(Guid.NewGuid().ToString(), NewBeamName.Trim(), fix.Frame.Content.Beam);
             }
 
-            yield return Title("La tapa, o placa de asiento, en la columna");
-            yield return new MezzanineFields(cap.ToArray());
+            var changed = new List<string>();
+            if (fix.ChangesColumn) changed.Add(isBoth ? "las dos columnas cambiaron" : "la columna " + Letter(isRight) + " cambió");
+            if (fix.ChangesBeam) changed.Add(isBoth ? "la viga cambió en sus dos puntas" : "la viga cambió en su punta " + Letter(isRight));
+            var saved = new[] { column?.Name, beam?.Name }.Where(name => name != null).Select(name => "«" + name + "»").ToArray();
+            var said = "Listo. " + Capital(string.Join(" y ", changed)) + "." + (saved.Length > 0
+                ? " Quedó guardado en " + (destination == Destination.NewTemplates ? saved.Length > 1 ? "las plantillas nuevas " : "la plantilla nueva " : saved.Length > 1 ? "las plantillas " : "la plantilla ") + string.Join(" y ", saved) + ". «Deshacer» regresa este marco; la plantilla se regresa con «U» en AutoCAD."
+                : pieces.Count > 0 ? " Solo en este marco: " + (pieces.Count > 1 ? "las plantillas no se tocaron." : "la plantilla no se tocó.") : string.Empty);
 
-            var bolts = Joint.Over?.Bolts ?? SteelFrameBolts.Inside;
-            var holes = new List<MezzanineCell>
+            Change(_ => fix.Frame);
+            if (saved.Length == 0)
             {
-                MezzanineList.Of("Dónde van los barrenos de la tapa", column?.IsTube == true
-                        ? new[] { (SteelFrameBolts.Inside, "A los lados del tubo"), (SteelFrameBolts.Outside, "Adelante y atrás del tubo"), (SteelFrameBolts.Both, "En las dos partes") }
-                        : new[] { (SteelFrameBolts.Inside, "Entre los patines"), (SteelFrameBolts.Outside, "Afuera de los patines"), (SteelFrameBolts.Both, "Adentro y afuera") }, () => new[] { Joint.Over?.Bolts ?? SteelFrameBolts.Inside },
-                    // Without bolts out of the column, its cap does not have to go out for them.
-                    place => ChangeOver(one => one with { Bolts = place, CapAlong = place == SteelFrameBolts.Inside && one.CapGusset == null ? null : one.CapAlong })).With("Van", Whole),
-            };
-            holes.AddRange(Diameter(key + "barreno", "Diámetro de los barrenos de la tapa", () => One().HoleDiameter, value => ChangeOver(one => one with { HoleDiameter = value })));
-            if (bolts != SteelFrameBolts.Outside) holes.Add(Proposed(column?.IsTube == true ? "A los lados, cada" : "Adentro, cada", "Barrenos de la tapa adentro, cada cuánto", () => Joint.Over?.InnerSpacing, value => ChangeOver(one => one with { InnerSpacing = value })));
-            if (bolts != SteelFrameBolts.Inside) holes.Add(Proposed("Afuera, cada", "Barrenos de la tapa afuera, cada cuánto", () => Joint.Over?.OuterSpacing, value => ChangeOver(one => one with { OuterSpacing = value })));
-            holes.Add(Proposed("Gramil", "Gramil de los barrenos de la tapa", () => Joint.Over?.Gage, value => ChangeOver(one => one with { Gage = value }), bolts == SteelFrameBolts.Both ? Whole : Half));
-            yield return Title("Los barrenos");
-            yield return new MezzanineFields(holes.ToArray());
-            yield return new MezzanineNote(() => One().Bearing == null ? "Son los mismos en la tapa y en el patín de abajo de la viga: se escriben una sola vez."
-                : Joint.Over?.Gage / 2 >= _parts?.Beam.Section.Width / 2 ? "Son los mismos en las dos placas. Pasan a los lados del patín de la viga."
-                : "Son los mismos en las dos placas y en el patín de la viga, que también se barrena.");
+                _done = said;
+                Refresh();
+                return;
+            }
 
-            var stiffeners = new List<MezzanineCell> { Check("Atiesadores sobre la columna", "Atiesadores sobre la columna", () => Side.Joint.StiffenerThickness != null, has => SetStiffeners(key, has)) };
-            if (Side.Joint.StiffenerThickness != null) stiffeners.AddRange(StiffenerThickness(key, "Espesor de los atiesadores de la viga"));
-            yield return Title("En la viga");
-            yield return new MezzanineFields(stiffeners.ToArray());
-            if (Side.Joint.StiffenerThickness != null) yield return new MezzanineNote("En su alma, de los dos lados, en línea con " + (column?.IsTube == true ? "las paredes del tubo." : "los patines de la columna."));
+            _doneWhenWritten = said;
+            if (WritePieces(column, beam) is not { } refusal) return;
+            // It was not asked: what the page had stays.
+            _doneWhenWritten = null;
+            Undo();
+            Say(refusal, failed: true);
         }
     }
 }

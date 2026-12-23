@@ -127,12 +127,26 @@ namespace RackCad.Application.Systems.SteelColumns
         CapGusset,
     }
 
+    /// <summary>What a proposal does with a piece, or with a hole (I-88, D-82): only the pictures that compare two of them say it.</summary>
+    public enum SteelColumnMark
+    {
+        None = 0,
+
+        /// <summary>It would be there.</summary>
+        New,
+
+        /// <summary>It is there and would not be, or would be somewhere else.</summary>
+        Gone,
+    }
+
     /// <summary>
     /// A hole through a piece: the middle of it on one of its faces, to where that face looks, its width, its height and how deep it goes. In a plate that lies down its width is from
     /// left to right and its height from back to front.
     /// </summary>
     public sealed record SteelColumnDrill(SteelPoint Middle, SteelPoint Out, double Width, double Height, double Depth)
     {
+        public SteelColumnMark Mark { get; init; }
+
         /// <summary>To where its height goes.</summary>
         internal SteelPoint Tall => Math.Abs(Out.Y) > 0.5 ? new SteelPoint(0, 0, 1) : new SteelPoint(0, 1, 0);
 
@@ -149,6 +163,8 @@ namespace RackCad.Application.Systems.SteelColumns
         public IReadOnlyList<SteelColumnDrill> Drills { get; init; } = Array.Empty<SteelColumnDrill>();
 
         public double Radius { get; init; }
+
+        public SteelColumnMark Mark { get; init; }
     }
 
     /// <summary>

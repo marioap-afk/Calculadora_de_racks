@@ -187,9 +187,8 @@ namespace RackCad.UI.VentanaRackCad
         private void BeamTemplatesWritten(SessionId session, IReadOnlyList<SteelBeamTemplateEntry> templates)
         {
             if (templates == null) return;
-            var beams = templates.Select(entry => entry.Template).ToArray();
-            SteelColumn?.BeamsRead(beams, session);
-            SteelFrame?.PiecesRead(null, beams, session);
+            SteelColumn?.BeamsRead(templates.Select(entry => entry.Template).ToArray(), session);
+            SteelFrame?.PiecesRead(null, templates, session);
         }
 
         // ------------------------------------------------------------------ the door
@@ -295,7 +294,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (answer == null || !(TakeSteelColumnRequest(answer.RequestId, isWrite: true) is DoorRequest request)) return;
                 SteelColumn.WriteAnswered(answer, request.Session);
                 RaiseWaiting();
-                if (answer.Written && answer.Templates != null) SteelFrame?.PiecesRead(answer.Templates.Select(entry => entry.Template).ToArray(), null, request.Session); // the page «Marco rígido» offers them too
+                if (answer.Written && answer.Templates != null) SteelFrame?.PiecesRead(answer.Templates, null, request.Session); // the page «Marco rígido» offers them too
                 // The page says it; from another page the message of the window says it too.
                 if (!IsSteelColumnPage) Say(answer.Message ?? string.Empty, failed: answer.Failed);
                 // What «Plantillas de dibujo» shows is not that now: it is read again when it is shown.

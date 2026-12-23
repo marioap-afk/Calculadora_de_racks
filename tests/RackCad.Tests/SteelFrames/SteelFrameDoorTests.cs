@@ -56,27 +56,31 @@ namespace RackCad.Tests
         {
             var content = (SteelFrameContent)Filled(typeof(SteelFrameContent), new[] { 0 });
             var frame = new SteelFrame { Name = "M-9", Span = 234.5, SpanMode = SteelFrameSpanMode.Faces, Height = 123.4, HeightMode = SteelFrameHeightMode.Clear, TemplateId = "T9", TemplateName = "Nueve", Content = content };
-            // A joint has only the parts of its kind (it would not open): its document takes them all.
             var read = JsonSerializer.Deserialize<SteelFrameDocument>(JsonSerializer.Serialize(SteelFrameDocument.FromDomain(frame))).ToDomain();
             Assert.Equal(frame, read);
-            Assert.NotEqual(frame, frame with { Content = frame.Content with { Right = frame.Content.Right with { Joint = frame.Content.Right.Joint with { Over = frame.Content.Right.Joint.Over with { Gage = -1 } } } } });
+            Assert.NotEqual(frame, frame with { Content = frame.Content with { Right = frame.Content.Right with { IsColumnChanged = false } } });
+            Assert.NotEqual(frame, frame with { Content = frame.Content with { IsBeamChanged = false } });
         }
 
-        // A measure that is the one RackCad proposes is not written: it is proposed again when it is read, also with another beam.
+        // The frames of the first trial kept the joints in the frame, and not in its pieces: they are not read as one of these, and it is said.
         [Fact]
-        public void WhatRackCadProposesIsNotStored()
+        public void AFrameOfTheTrialIsNotOpened()
         {
-            foreach (var kind in SteelFrameTestKit.Kinds)
-            {
-                var frame = SteelFrameTestKit.Sketch(kind);
-                var json = SteelFrameDesign.JsonOf(frame);
-                Assert.Equal(frame, SteelFrameDesign.Read(json).SteelFrame);
-                var joint = JsonNode.Parse(json)!["SteelFrame"]!["Content"]!["Left"]!["Joint"]!.AsObject();
-                Assert.Equal(kind.ToString(), joint["Kind"]!.GetValue<string>()); // FROZEN words
-                Assert.Equal(kind is SteelFrameJointKind.HaunchPlate or SteelFrameJointKind.EndPlate, joint.ContainsKey("EndPlate"));
-                Assert.Equal(kind is SteelFrameJointKind.OverPlates or SteelFrameJointKind.OverFlange, joint.ContainsKey("Over"));
-                if (joint["Over"] is JsonObject over) Assert.False(over.ContainsKey("CapAlong"));
-            }
+            foreach (var frame in SteelFrameJoints.All.Select(SteelFrameTestKit.Sketch)) Assert.Equal(frame, SteelFrameDesign.Read(SteelFrameDesign.JsonOf(frame)).SteelFrame);
+            var root = JsonNode.Parse(SteelFrameDesign.JsonOf(Frame))!;
+            Assert.StartsWith("2.", root["SteelFrame"]!["SchemaVersion"]!.GetValue<string>());
+            root["SteelFrame"]!["SchemaVersion"] = "1.0";
+            Assert.Contains("versión de prueba", Assert.Throws<InvalidOperationException>(() => SteelFrameDesign.Read(root.ToJsonString())).Message);
+
+            // A template of then is not offered, nor lost when the others are written.
+            var register = JsonNode.Parse(Register(M1).Json)!;
+            var old = register["Marcos"]![0]!.DeepClone();
+            (old["Id"], old["SchemaVersion"]) = ("T0", "1.0");
+            register["Marcos"]!.AsArray().Add(old);
+            var read = DrawingTemplatesRegister.Parse(register.ToJsonString());
+            Assert.True(read.IsReadable);
+            Assert.Equal(M1, Assert.Single(read.Frames));
+            Assert.Contains("\"T0\"", read.WithFrames(new[] { M1 with { Name = "Otro" } }));
         }
 
         // Every property with a value of its own, so one forgotten in the document is read as another one.
@@ -120,9 +124,8 @@ namespace RackCad.Tests
             Assert.Contains("SpanMode", Assert.Throws<InvalidOperationException>(() => SteelFrameDesign.Read(Without("SpanMode"))).Message);
             Assert.Contains("Content.Right", Assert.Throws<InvalidOperationException>(() => SteelFrameDesign.Read(Without("Content", "Right"))).Message);
             Assert.Contains("Content.Left.Column.Gussets", Assert.Throws<InvalidOperationException>(() => SteelFrameDesign.Read(Without("Content", "Left", "Column", "Gussets"))).Message);
-            Assert.Contains("Content.Left.Joint.EndPlate", Assert.Throws<InvalidOperationException>(() => SteelFrameDesign.Read(Without("Content", "Left", "Joint", "EndPlate"))).Message);
-            Assert.Contains("Content.Left.Joint.EndPlate.Haunch", Assert.Throws<InvalidOperationException>(() => SteelFrameDesign.Read(Without("Content", "Left", "Joint", "EndPlate", "Haunch"))).Message);
-            Assert.False(SteelFrameDesign.Read(Without("Content", "Left", "Above")).SteelFrame.Content.Left.Top.GoesOn); // without it, the column ends at the beam
+            Assert.Contains("Content.Left.Above", Assert.Throws<InvalidOperationException>(() => SteelFrameDesign.Read(Without("Content", "Left", "Above"))).Message);
+            Assert.Contains("Content.Beam", Assert.Throws<InvalidOperationException>(() => SteelFrameDesign.Read(Without("Content", "Beam"))).Message);
             Assert.Throws<InvalidOperationException>(() => SteelFrameDesign.Read(json.Replace("\"SchemaVersion\": \"" + SteelFrameDocument.CurrentSchemaVersion + "\",\r\n    \"Name\"", "\"SchemaVersion\": \"9.0\",\"Name\"").Replace("\"SchemaVersion\": \"" + SteelFrameDocument.CurrentSchemaVersion + "\",\n    \"Name\"", "\"SchemaVersion\": \"9.0\",\"Name\"")));
             Assert.Throws<InvalidOperationException>(() => SteelFrameDesign.Read("{}"));
         }
@@ -199,13 +202,13 @@ namespace RackCad.Tests
         [Fact]
         public void TheReadBringsTheTemplatesOfColumnsAndBeamsToo()
         {
-            var (beam, column) = (new SteelBeamTemplate("B1", "V-1", SteelColumnTestKit.Haunched), new SteelColumnTemplate("K1", "C-1", SteelFrameTestKit.ColumnC1));
+            var (beam, column) = (new SteelBeamTemplate("B1", "V-1", SteelColumnTestKit.Haunched), new SteelColumnTemplate("K1", "C-1", SteelFrameTestKit.ColumnC2));
             var register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Parse(Register(M1).WithBeams(new[] { beam })).WithColumns(new[] { column }));
             Assert.Equal(M1, Assert.Single(register.Frames)); // each list keeps the others
             var none = DrawingTemplatesRegister.Parse(register.WithFrames(Array.Empty<SteelFrameTemplate>()));
             Assert.Equal((beam, column), (Assert.Single(none.Beams), Assert.Single(none.Columns)));
             foreach (var read in new[] { SteelFrameDoorRules.AnswerForOpen(1, null, Drawing(register)), SteelFrameDoorRules.AnswerForOpen(1, "R1", Drawing(register, View(Frame, "R1"))) })
-                Assert.Equal((beam, column), (Assert.Single(read.Beams), Assert.Single(read.Columns)));
+                Assert.Equal((beam, column), (Assert.Single(read.Beams).Template, Assert.Single(read.Columns).Template));
 
             // The column a frame copied from a template does not follow it: the register of the drawing does not get it from the frame.
             var copied = Frame.Both(side => side with { ColumnTemplateId = "K1", ColumnTemplateName = "C-1" });
@@ -311,7 +314,7 @@ namespace RackCad.Tests
         {
             var linked = SteelFrameTemplates.Follow(Frame, M1);
             // A gusset longer than the beam of one of them.
-            var far = M1 with { Content = M1.Content with { Left = M1.Content.Left with { Joint = M1.Content.Left.Joint with { EndPlate = M1.Content.Left.Joint.EndPlate with { Haunch = M1.Content.Left.Joint.EndPlate.Haunch with { Along = 100 } } } } } };
+            var far = M1 with { Content = M1.Content with { Beam = M1.Content.Beam with { Gussets = M1.Content.Beam.Gussets.Select(gusset => gusset with { Along = 100 }).ToArray() } } };
             var plan = Plan(Template(SteelFrameTemplateAction.Save, far), Drawing(Register(M1), View(linked, "R1"), View(linked with { Name = "Corto", Span = 100 }, "R2")));
             Assert.False(plan.CanWrite);
             Assert.StartsWith("El marco «Corto», de 100\" de claro y 144\" de alto, no puede tomar esta plantilla: ", plan.Reason);
@@ -365,6 +368,55 @@ namespace RackCad.Tests
             Assert.Empty(DrawingTemplatesRegister.Parse(deleted.RegisterJson).Frames);
         }
 
+        // ------------------------------------------------------------------ the templates of its pieces
+
+        // What a proposal changes can be saved in the template of the column, of the beam, or of both: with the loose ones that follow them, in one write, and the other frames keep their copy.
+        [Fact]
+        public void TheTemplatesOfThePiecesAreSavedWithTheOnesThatFollowThem()
+        {
+            var catalog = SteelFrameTestKit.Catalog;
+            var bare = SteelFrameTestKit.Bare.Content;
+            var (column, beam) = (new SteelColumnTemplate("K1", "C-1", bare.Left.Column), new SteelBeamTemplate("B1", "V-1", bare.Beam));
+            var register = DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Parse(Register(M1).WithBeams(new[] { beam })).WithColumns(new[] { column }));
+            RackEmbedDocument Column(string id, SteelColumn one) => new RackEmbedStore().Deserialize(SteelColumnDesign.PayloadOf(SteelColumnDesign.JsonOf(one), id, one.Name, SteelColumnViewKind.Frontal));
+            RackEmbedDocument Beam(string id, SteelBeam one) => new RackEmbedStore().Deserialize(SteelBeamDesign.PayloadOf(SteelBeamDesign.JsonOf(one), id, one.Name, SteelBeamViewKind.Frontal));
+            var used = SteelFrameTestKit.Bare.Both(side => side with { ColumnTemplateId = "K1", ColumnTemplateName = "C-1" });
+            var drawing = Drawing(register, View(used, "R1"), View(used with { Name = "Otro" }, "R2"), View(Frame, "R3"),
+                Column("R4", new SteelColumn { Name = "Suelta", Height = 200, Content = column.Content, TemplateId = "K1", TemplateName = "C-1" }), Column("R5", new SteelColumn { Name = "Ajena", Height = 200, Content = column.Content }),
+                Beam("R6", new SteelBeam { Name = "Trabe", Length = 200, Content = beam.Content, TemplateId = "B1", TemplateName = "V-1" }));
+            var fixedOne = used.Joined(SteelFrameJointKind.HaunchPlate);
+            var request = new SteelFrameWriteRequest(1, Session, null, "R1", Array.Empty<SteelColumnViewKind>()) { ColumnTemplate = column with { Content = fixedOne.Content.Left.Column }, BeamTemplate = beam with { Content = fixedOne.Content.Beam } };
+
+            var plan = Plan(request, drawing);
+            Assert.True(plan.CanWrite, plan.Reason);
+            Assert.Null(plan.Frame);
+            Assert.Null(plan.RegisterJson); // each plan has its own
+            Assert.Empty(plan.Racks);
+            Assert.Equal(("R4", fixedOne.Content.Left.Column), (Assert.Single(plan.Columns.Racks).RackId, plan.Columns.Racks[0].Column.Content));
+            Assert.Equal(("R6", fixedOne.Content.Beam), (Assert.Single(plan.Beams.Racks).RackId, plan.Beams.Racks[0].Beam.Content));
+            // The last register written has both, and the frames.
+            var after = DrawingTemplatesRegister.Parse(plan.Beams.RegisterJson);
+            Assert.Equal((request.ColumnTemplate, request.BeamTemplate, M1), (Assert.Single(after.Columns), Assert.Single(after.Beams), Assert.Single(after.Frames)));
+            Assert.Equal("El marco «Otro» también la usa y sigue como estaba: al abrirlo, la página ofrece traer la de ahora.", Assert.Single(plan.Notes));
+            Assert.Equal("Se guardó la plantilla de columna «C-1», y AutoCAD volvió a dibujar 1 columna que la sigue; y la plantilla de viga «V-1», y AutoCAD volvió a dibujar 1 viga que la sigue. " + plan.Notes[0] + " Un «U» lo deshace.",
+                SteelFrameDoorTexts.Done(request, "R1", plan, null).Message);
+
+            // A new one follows none, and only the piece that is asked is saved.
+            var made = Plan(request with { ColumnTemplate = new SteelColumnTemplate("K2", "C-2", fixedOne.Content.Left.Column), BeamTemplate = null }, drawing);
+            Assert.Null(made.Beams);
+            Assert.Empty(made.Columns.Racks);
+            Assert.Empty(made.Notes);
+            Assert.Equal(new[] { "K1", "K2" }, DrawingTemplatesRegister.Parse(made.Columns.RegisterJson).Columns.Select(one => one.Id).OrderBy(id => id, StringComparer.Ordinal));
+            Assert.Equal("Se guardó la plantilla de columna «C-2». Un «U» lo deshace.", SteelFrameDoorTexts.Done(request with { ColumnTemplate = new SteelColumnTemplate("K2", "C-2", fixedOne.Content.Left.Column), BeamTemplate = null }, "R1", made, null).Message);
+
+            // Nothing is written halfway: one that cannot be saved leaves the other as it was.
+            var refused = Plan(request with { ColumnTemplate = null, BeamTemplate = new SteelBeamTemplate("B9", "V-1", beam.Content) }, drawing);
+            Assert.False(refused.CanWrite);
+            Assert.False(Plan(request with { BeamTemplate = new SteelBeamTemplate("B9", "V-1", beam.Content) }, drawing).CanWrite);
+            Assert.False(Plan(request with { Frame = Frame }, drawing).CanWrite); // the frame is written on its own
+            Assert.False(Plan(request, Drawing(DrawingTemplatesRegister.Parse("no"), View(used, "R1"))).CanWrite);
+        }
+
         // ------------------------------------------------------------------ between two points
 
         [Fact]
@@ -387,7 +439,7 @@ namespace RackCad.Tests
             // What the span itself gives to look at is said when it is written; what the page already said is not.
             var asked = Ask(Frame with { Span = 700 }, null, SteelColumnViewKind.Frontal) with { ByTwoPoints = true };
             Assert.Contains("la regla de claro entre 24", Assert.Single(Plan(asked, Drawing(Register())).Notes));
-            Assert.Empty(Plan(asked with { Frame = Frame.Joint(_ => SteelFrameJoints.New(SteelFrameJointKind.Seat)) }, Drawing(Register())).Notes);
+            Assert.Empty(Plan(asked with { Frame = SteelFrameTestKit.Sketch(SteelFrameJointKind.Seat) }, Drawing(Register())).Notes);
             Assert.StartsWith("El marco tiene errores", Plan(asked with { Frame = Frame with { Span = 20 } }, Drawing(Register())).Reason);
         }
 

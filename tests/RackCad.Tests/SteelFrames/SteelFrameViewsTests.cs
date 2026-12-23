@@ -7,7 +7,7 @@ using RackCad.Application.Systems.SteelFrames;
 using RackCad.Domain.Systems.SteelColumns;
 using RackCad.Domain.Systems.SteelFrames;
 using Xunit;
-using K = RackCad.Domain.Systems.SteelFrames.SteelFrameJointKind;
+using K = RackCad.Application.Systems.SteelFrames.SteelFrameJointKind;
 
 namespace RackCad.Tests
 {
@@ -24,9 +24,16 @@ namespace RackCad.Tests
 
         private static IEnumerable<(Point2D One, Point2D Other)> Sides(SteelColumnShape shape) => Enumerable.Range(0, shape.IsCircle ? 0 : shape.Points.Count - (shape.IsClosed ? 0 : 1)).Select(at => (shape.Points[at], shape.Points[(at + 1) % shape.Points.Count]));
 
-        /// <summary>Every joint at both sides, with the column that goes on and with the one that ends there.</summary>
-        private static IEnumerable<SteelFrame> Every() => SteelFrameTestKit.Kinds.SelectMany(kind => new[] { true, false }.Select(goesOn => SteelFrameTestKit.Sketch(kind).Both(side => goesOn ? side : side with { Top = new SteelFrameTop(null, 0.5) })))
-            .Append(SteelFrameTestKit.Sketch(K.OverPlates).Side(true, side => side with { Column = SteelFrameEditing.ColumnOf(SteelColumnTestKit.LongHss, SteelFrameTestKit.Catalog), Joint = SteelFrameJoints.New(K.Seat) }));
+        /// <summary>Every joint at both sides, with a column that goes on as far as it is asked and with one that ends there; two different sides; and pieces that do not agree yet.</summary>
+        private static IEnumerable<SteelFrame> Every() => SteelFrameJoints.All.SelectMany(kind => new[] { SteelFrameTestKit.Sketch(kind), Ending(SteelFrameTestKit.Sketch(kind)) })
+            .Append(SteelFrameTestKit.Sketch(K.OverPlates).Side(true, _ => SteelFrameTestKit.Of(SteelFrameEditing.ColumnOf(SteelColumnTestKit.LongHss, SteelFrameTestKit.Catalog), SteelFrameTestKit.Bare.Content.Beam).Content.Right).Joined(K.Seat, true))
+            .Append(SteelFrameTestKit.Mixed(SteelFrameTestKit.Sketch(K.Bracket), SteelFrameTestKit.Sketch())).Append(SteelFrameTestKit.Mixed(SteelFrameTestKit.Bare, SteelFrameTestKit.Sketch(K.OverPlates))).Append(SteelFrameTestKit.Bare);
+
+        // Its columns end at the top of the beam, under their caps.
+        private static SteelFrame Ending(SteelFrame frame) => frame.Both(side => side with
+        {
+            Above = 0.75, Column = side.Column with { Arrivals = side.Column.Arrivals.Select(arrival => arrival.From == SteelColumnFrom.Top ? arrival with { At = 0.75 } : arrival).ToArray(), Stiffeners = Array.Empty<SteelColumnStiffener>() },
+        });
 
         [Fact]
         public void TheZeroOfTheViewsIsTheAxisOfTheLeftColumnAtItsBase()
@@ -68,7 +75,7 @@ namespace RackCad.Tests
             Assert.Equal(new[] { 0.0, 240.0 }, goesOn.Select(shape => Round((shape.Points.Min(point => point.X) + shape.Points.Max(point => point.X)) / 2)));
             // Under its cap it is hidden.
             Assert.Equal(new[] { true, true }, Contours(SteelFrameTestKit.Sketch(K.OverPlates)).Select(shape => shape.IsHidden));
-            Assert.Equal(new[] { true, true }, Contours(SteelFrameTestKit.Sketch().Both(side => side with { Top = new SteelFrameTop(null, 0.5) })).Select(shape => shape.IsHidden));
+            Assert.Equal(new[] { true, true }, Contours(Ending(SteelFrameTestKit.Sketch())).Select(shape => shape.IsHidden));
 
             // The holes of the flange plates are seen; the ones under the beam are not.
             SteelColumnShape[] Holes(K kind, bool isHidden) => Of(View(SteelFrameTestKit.Sketch(kind).Both(side => side with { Column = side.Column with { Base = null, Gussets = Array.Empty<SteelColumnGusset>() } }), SteelColumnViewKind.Planta).Shapes, SteelColumnShapeKind.Hole, isHidden).Where(shape => shape.IsCircle).ToArray();
@@ -88,7 +95,7 @@ namespace RackCad.Tests
                 foreach (var kind in SteelColumnViews.Kinds)
                 {
                     var view = SteelFrameViews.Build(parts, kind);
-                    var what = frame.Content.Left.Joint.Kind + " " + frame.Content.Left.Top.GoesOn + " " + kind;
+                    var what = SteelFrameBom.DescriptionOf(parts) + " " + frame.Content.Left.Above + " " + kind;
                     Assert.All(view.Shapes, shape => Assert.True(shape.IsCircle ? shape.Points.Count == 1 : shape.Points.Count >= (shape.IsClosed ? 3 : 2), what));
                     Assert.All(view.Shapes.SelectMany(shape => shape.Points), point => Assert.True(double.IsFinite(point.X) && double.IsFinite(point.Y)));
                     // No visible line over another one of the same kind: the drawing would have it twice.
@@ -134,7 +141,7 @@ namespace RackCad.Tests
                                 var isSeen = edges.Any(edge => !(IsBehind(edge.Near, x + nx, y + ny) && IsBehind(edge.Near, x - nx, y - ny)));
                                 // What is not a box, like a haunch, can also hide it: then the test does not know.
                                 if (shape.IsHidden && isSeen && parts.Pieces.Any(piece => piece.Base.Count != 4 || piece.Along.Y == 0)) continue;
-                                Assert.True(isSeen != shape.IsHidden, frame.Content.Left.Joint.Kind + " " + kind + " at " + x + ", " + y + (isSeen ? ": hidden, and nothing is in front" : ": seen, with something in front"));
+                                Assert.True(isSeen != shape.IsHidden, SteelFrameBom.DescriptionOf(parts) + " " + kind + " at " + x + ", " + y + (isSeen ? ": hidden, and nothing is in front" : ": seen, with something in front"));
                                 if (isSeen) seen++;
                                 else hidden++;
                             }
@@ -157,32 +164,71 @@ namespace RackCad.Tests
         {
             foreach (var frame in Every())
             {
-                var parts = frame.Parts();
+                var (parts, check) = (frame.Parts(), frame.Check());
                 Assert.NotEmpty(SteelFrameDetails.Solid(parts));
-                Assert.NotEmpty(SteelFrameDetails.Beam(parts).Shapes);
                 foreach (var side in parts.Sides)
                 {
-                    var (low, high) = SteelFrameDetails.HeightOf(parts, side);
-                    var (near, face) = (SteelFrameDetails.Joint(parts, side), SteelFrameDetails.JointFace(parts, side));
-                    Assert.True(near.Bounds.MinY <= low + 1e-6 && near.Bounds.MaxY >= high - 1e-6, side.Joint.Kind + " " + side.Letter);
-                    Assert.True(near.GoesOnDown);
-                    Assert.Equal(side.Side.Top.GoesOn && side.Joint.Over == null && side.Joint.Kind != K.EndPlate ? side.Parts.ProfileEnd > high + 9 : near.GoesOnUp, near.GoesOnUp);
+                    var joint = check.At(side.IsRight);
+                    var where = SteelFrameBom.DescriptionOf(parts) + " " + side.Letter;
+                    var room = SteelFrameDetails.NearOf(parts, side);
+                    var near = SteelFrameDetails.Joint(parts, side, room);
+                    Assert.True(near.Bounds.MinY <= parts.Bottom && near.Bounds.MaxY >= parts.Top - 1e-6, where);
+                    Assert.True(near.GoesOnDown, where);
                     Assert.Equal(side.Towards, Math.Sign(near.BeamGoesOn.Value.X - side.Axis));
-                    Assert.Equal((parts.Top - parts.Beam.Section.Height, parts.Top), (near.BeamGoesOn.Value.From, near.BeamGoesOn.Value.To));
+                    Assert.Equal((parts.Bottom, parts.Top), (near.BeamGoesOn.Value.From, near.BeamGoesOn.Value.To));
                     // Where they are cut there is no edge.
                     Assert.DoesNotContain(Of(near.Shapes, SteelColumnShapeKind.Profile).SelectMany(Sides), edge => Math.Abs(edge.One.X - near.BeamGoesOn.Value.X) < 1e-6 && Math.Abs(edge.Other.X - near.BeamGoesOn.Value.X) < 1e-6);
                     Assert.DoesNotContain(Of(near.Shapes, SteelColumnShapeKind.Profile).SelectMany(Sides), edge => Math.Abs(edge.One.Y - near.From) < 1e-6 && Math.Abs(edge.Other.Y - near.From) < 1e-6);
-                    Assert.Equal(side.Joint.Over == null, face.Others.Count > 0);
-                    Assert.InRange(face.Bounds.MaxX - face.Bounds.MinX, 5, 40);
-                    Assert.NotEmpty(SteelFrameDetails.JointSolid(parts, side));
-                    Assert.NotEmpty(SteelFrameDetails.Column(side).Shapes);
-                    var top = SteelFrameDetails.JointTop(parts, side);
-                    Assert.Equal(SteelFrameDetails.HasTop(side.Joint), top != null);
-                    if (top == null) continue;
-                    var holes = side.Joint.FlangePlates is { } plates ? 2 * plates.Rows : side.Joint.Over != null ? side.CapHoles.Count : 2;
-                    Assert.Equal(holes, Of(top.Shapes, SteelColumnShapeKind.Hole, false).Count(shape => shape.IsCircle));
+                    Assert.NotEmpty(SteelFrameDetails.JointApart(parts, side, room));
+
+                    // The holes, one over the other: together when they agree, and each of its piece when they do not.
+                    var holes = SteelFrameDetails.HolesOf(joint);
+                    Assert.Equal(joint.State == SteelFrameJointState.None, holes == null);
+                    if (holes != null)
+                    {
+                        Assert.Equal(joint.Fits, holes.AreTogether);
+                        Assert.NotEmpty(holes.Areas);
+                        Assert.All(holes.Holes, hole => Assert.True(hole.IsOfBeam || hole.IsOfColumn, where));
+                    }
+
+                    var top = SteelFrameDetails.HasTop(joint) ? SteelFrameDetails.JointTop(joint) : null;
+                    if (top == null || !joint.Fits) continue;
+                    var expected = joint.Beam == SteelFrameUnion.Flanges ? joint.Pairs.Single(pair => pair.Plane == SteelFramePlane.Top).Beam.Count : joint.Pairs[0].Beam.Count;
+                    Assert.True(expected <= Of(top.Shapes, SteelColumnShapeKind.Hole).Count(shape => shape.IsCircle), where + ": " + expected);
                 }
             }
+        }
+
+        // Of a proposal, what is new is marked in the picture after it, and what goes in the one before; both show the same place.
+        [Fact]
+        public void WhatAProposalChangesIsMarked()
+        {
+            var before = SteelFrameTestKit.Mixed(SteelFrameTestKit.Sketch(K.Bracket), SteelFrameTestKit.Sketch());
+            var fix = before.Fixes()[0];
+            Assert.True(fix.ChangesColumn && !fix.ChangesBeam);
+            var (one, other) = (before.Parts(), fix.Frame.Parts());
+            foreach (var isRight in new[] { false, true })
+            {
+                var near = SteelFrameDetails.NearOf(one, other, isRight);
+                var (was, will) = (SteelFrameDetails.Joint(one, one.SideAt(isRight), near, other, SteelColumnMark.Gone), SteelFrameDetails.Joint(other, other.SideAt(isRight), near, one, SteelColumnMark.New));
+                Assert.Equal((was.From, was.Left, was.Right), (will.From, will.Left, will.Right));
+                SteelColumnMark[] Marks(SteelColumnDetail detail) => detail.Faces.Select(face => face.Mark).Distinct().OrderBy(mark => mark).ToArray();
+                Assert.Equal(new[] { SteelColumnMark.None, SteelColumnMark.Gone }, Marks(was)); // the bracket
+                Assert.Equal(new[] { SteelColumnMark.None, SteelColumnMark.New }, Marks(will)); // the stiffeners
+
+                // Their outlines too: no plate that is new keeps the color of the ones that were there.
+                Assert.Contains(was.Shapes, shape => shape.Mark == SteelColumnMark.Gone);
+                Assert.All(will.Shapes.Where(shape => shape.Kind == SteelColumnShapeKind.Stiffener), shape => Assert.Equal(SteelColumnMark.New, shape.Mark));
+                Assert.All(will.Shapes.Where(shape => shape.Kind == SteelColumnShapeKind.Profile), shape => Assert.Equal(SteelColumnMark.None, shape.Mark));
+                Assert.Equal(2, will.Shapes.Where(shape => shape.Kind == SteelColumnShapeKind.Hole).Select(shape => shape.Mark).Distinct().Count()); // the ones of the column are new, the ones of the plate are not
+                Assert.Contains(SteelFrameDetails.JointApart(one, one.SideAt(isRight), near, other, SteelColumnMark.Gone), face => face.Mark == SteelColumnMark.Gone);
+                Assert.Contains(SteelFrameDetails.JointApart(other, other.SideAt(isRight), near, one, SteelColumnMark.New), face => face.Mark == SteelColumnMark.New);
+            }
+
+            // With nothing changed nothing is marked.
+            var same = SteelFrameDetails.NearOf(one, one, false);
+            Assert.All(SteelFrameDetails.Joint(one, one.Left, same, one, SteelColumnMark.New).Faces, face => Assert.Equal(SteelColumnMark.None, face.Mark));
+            Assert.All(SteelColumnViews.Kinds.SelectMany(kind => SteelFrameViews.Build(other, kind).Shapes), shape => Assert.Equal(SteelColumnMark.None, shape.Mark));
         }
 
         // The page paints four of these pictures every time something is written.
@@ -196,7 +242,7 @@ namespace RackCad.Tests
                 foreach (var kind in SteelColumnViews.Kinds) SteelFrameDetails.Whole(parts, kind);
                 SteelFrameDetails.Solid(parts);
                 SteelFrameRules.ErrorsOf(frame, SteelFrameTestKit.Catalog);
-                SteelFrameRules.NoticesOf(parts);
+                SteelFrameRules.NoticesOf(new SteelFrameCheck(parts));
             }
 
             Paint();

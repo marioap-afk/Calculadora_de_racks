@@ -117,7 +117,7 @@ namespace RackCad.UI.Tests
             public void Start(long requestId) => RequestStarted?.Invoke(requestId);
 
             // As the command does, the templates of frames come with the ones of columns and of beams.
-            public void Read(SteelFrameRead read) => SteelFrameRead?.Invoke(read.Templates == null || read.Beams != null ? read : read with { Columns = Array.Empty<SteelColumnTemplate>(), Beams = Array.Empty<SteelBeamTemplate>() });
+            public void Read(SteelFrameRead read) => SteelFrameRead?.Invoke(read.Templates == null || read.Beams != null ? read : read with { Columns = Array.Empty<SteelColumnTemplateEntry>(), Beams = Array.Empty<SteelBeamTemplateEntry>() });
 
             public void Written(SteelFrameWritten answer) => SteelFrameWritten?.Invoke(answer);
 
@@ -161,7 +161,7 @@ namespace RackCad.UI.Tests
         private sealed class Rig
         {
             /// <param name="templates">What the first read of the templates answers; null leaves it waiting.</param>
-            public Rig(bool withDoor = true, string library = "", SteelBeamTemplate[]? beams = null, SteelColumnTemplate[]? columns = null, params SteelFrameTemplateEntry[] templates)
+            public Rig(bool withDoor = true, string library = "", SteelBeamTemplateEntry[]? beams = null, SteelColumnTemplateEntry[]? columns = null, params SteelFrameTemplateEntry[] templates)
             {
                 Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
                 var summary = new WorkspaceBrowserSummaryPortDouble
@@ -176,7 +176,7 @@ namespace RackCad.UI.Tests
                 Panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), summary, new WorkspacePilotEditPortDouble());
                 Door.DuringTheRead = request =>
                 {
-                    if (request.RackId == null) Door.Read(new SteelFrameRead(request.RequestId, null, false, null, null, null, templates) { Columns = columns ?? Array.Empty<SteelColumnTemplate>(), Beams = beams ?? Array.Empty<SteelBeamTemplate>() });
+                    if (request.RackId == null) Door.Read(new SteelFrameRead(request.RequestId, null, false, null, null, null, templates) { Columns = columns ?? Array.Empty<SteelColumnTemplateEntry>(), Beams = beams ?? Array.Empty<SteelBeamTemplateEntry>() });
                 };
                 Window = new RackCadWindowViewModel(Panel, Classic, new SettingsDouble { DesignLibraryPath = library }, withDoor ? Door : null, UiSupport.LoadCatalogSafe);
                 Window.StructuralSectionCatalogLoader = () => Sections;
@@ -224,6 +224,8 @@ namespace RackCad.UI.Tests
 
         private static SteelFrame Start => SteelFrameEditing.Start(Sections);
 
+        private static readonly SteelBeamContent OtherBeam = SteelFrameEditing.BeamOf("AISC-W-W18X50");
+
         private static SteelFrameTemplateEntry Entry(string id, string name, SteelFrameContent content, params string[] frames) =>
             new(new SteelFrameTemplate(id, name, content), frames.Select(frame => new SteelFrameOfDrawing(frame, frame, Start with { TemplateId = id })).ToArray());
 
@@ -238,8 +240,10 @@ namespace RackCad.UI.Tests
 
         private static void Press(SteelFramePageViewModel page, string name) => Cells(page).OfType<MezzanineButton>().Single(cell => cell.Name == name).Press();
 
-        // Of the base the column A has, its own or the one of its column.
-        private static double WidthOf(SteelFramePageViewModel page) => page.Parts.Left.Parts.Column.Content.Base.Width;
+        // A measure of the content of the frame, with its box in «Marco».
+        private const string Above = "La columna sigue arriba de la viga";
+
+        private static double AboveOf(SteelFramePageViewModel page) => page.Frame.Content.Left.Above;
 
         private static void Choose(MezzanineList list, string label) => list.Selected = list.Options.Single(option => option.Label == label);
 
@@ -272,11 +276,11 @@ namespace RackCad.UI.Tests
         public void ThePageStartsWithAFrameThatCanBeDrawn()
         {
             var page = new Rig().Open();
-            Assert.Equal((240.0, 144.0, "AISC-W-W12X65", "AISC-W-W21X44", SteelFrameJointKind.HaunchPlate), (page.Frame.Span, page.Frame.Height, page.Frame.Content.Left.Column.SectionId, page.Frame.Content.Beam.SectionId, page.Frame.Content.Left.Joint.Kind));
+            Assert.Equal((240.0, 144.0, "AISC-W-W12X65", "AISC-W-W21X44", true), (page.Frame.Span, page.Frame.Height, page.Frame.Content.Left.Column.SectionId, page.Frame.Content.Beam.SectionId, new SteelFrameCheck(page.Parts).Fits));
             Assert.Equal((false, false, false, "Sin insertar"), (page.HasErrors, page.IsDirty, page.IsEditing, page.StateText));
             Assert.Equal((true, string.Empty), (page.CanInsert, page.InsertReason));
             Assert.Equal((false, SteelFramePageViewModel.NotInsertedText), (page.CanUpdate, page.UpdateTip));
-            Assert.Equal(new[] { "Marco", "Uniones", "Columnas", "Viga", "Bases", "BOM" }, page.Tabs.Buttons.Select(tab => tab.Text).ToArray());
+            Assert.Equal(new[] { "Marco", "Uniones ✓", "Columna", "Viga", "BOM" }, page.Tabs.Buttons.Select(tab => tab.Text).ToArray());
             Assert.Equal(new[] { SteelColumnViewKind.Frontal, SteelColumnViewKind.LateralRight, SteelColumnViewKind.Planta }, page.ChosenViews.ToArray());
         }
 
@@ -297,55 +301,144 @@ namespace RackCad.UI.Tests
             Assert.Equal((true, false), (page.HasFrame, page.HasCatalogNotice));
         }
 
-        private static readonly string[] SomeColumns = { "AISC-W-W12X65", "AISC-HSS-RECT-HSS8X8X_375", "AISC-W-W8X31" };
+        // ------------------------------------------------------------------ the pieces of the tests
 
-        private static readonly SteelBeamTemplate Beam = new("B1", "V-1", SteelFrameEditing.BeamOf("AISC-W-W18X50"));
+        // The column of the case that was reported: a base with gussets, and nothing for a beam.
+        private static readonly SteelColumnContent WithGussets = SteelFrameEditing.ColumnOf("AISC-W-W12X65", Sections) with
+        {
+            Gussets = new[] { new SteelColumnGusset { Place = SteelColumnPlace.FirstAndSecond, Thickness = 0.5, Along = 4, Tall = 9, Clip = 0.5 } },
+        };
 
-        private static readonly SteelColumnTemplate Column = new("K1", "C-1", SteelFrameEditing.ColumnOf("AISC-W-W10X49", Sections));
+        private static SteelFrame Of(SteelColumnContent column, SteelBeamContent beam)
+        {
+            var side = SteelFrameEditing.WithColumn(Start.Content.Left, column, null);
+            return Start with { Content = SteelFrameEditing.WithBeam(Start.Content with { Left = side, Right = side }, beam, null) };
+        }
 
-        private static SteelFrame With(SteelFrame frame, bool isRight, bool isBoth, Func<SteelFrameSide, SteelFrameSide> change) => SteelFrameEditing.With(frame, isRight, isBoth, change);
+        private static SteelFrame Bare(string column = "AISC-W-W12X65") => Of(SteelFrameEditing.ColumnOf(column, Sections), SteelFrameEditing.BeamOf("AISC-W-W21X44"));
 
-        private static SteelFrame Of(string column, SteelFrameJointKind kind, SteelFrame? frame = null, bool isRight = false, bool isBoth = true) =>
-            With(frame ?? Start, isRight, isBoth, side => SteelFrameEditing.WithColumn(side, SteelFrameEditing.ColumnOf(column, Sections), null, Sections) with { Joint = SteelFrameJoints.New(kind) });
+        /// <summary>That joint in both pieces, as RackCad puts it; null when they do not take it.</summary>
+        private static SteelFrame? Joined(SteelFrame frame, SteelFrameJointKind kind, bool isRight = false) => SteelFrameFixes.With(new SteelFrameCheck(SteelFrameParts.Of(frame, Sections)), isRight, kind, Sections)?.Frame;
 
-        private static SteelFrameJoint Joint(SteelFramePageViewModel page) => page.Frame.Content.Left.Joint;
+        private static SteelColumnContent ColumnFor(SteelFrameJointKind kind) => Joined(Bare(), kind)!.Content.Left.Column;
+
+        private static SteelBeamContent BeamFor(SteelFrameJointKind kind) => Joined(Bare(), kind)!.Content.Beam;
+
+        private static SteelColumnTemplateEntry C(string name, SteelColumnContent content, int followers = 0) =>
+            new(new SteelColumnTemplate("K" + name, name, content), Enumerable.Range(1, followers).Select(at => new SteelColumnOfDrawing("COL-" + at, "Columna " + at, null)).ToArray());
+
+        private static SteelBeamTemplateEntry V(string name, SteelBeamContent content, int followers = 0) =>
+            new(new SteelBeamTemplate("B" + name, name, content), Enumerable.Range(1, followers).Select(at => new SteelBeamOfDrawing("VIG-" + at, "Viga " + at, null)).ToArray());
+
+        // The templates of the sketch. «C-2» is the one of the case, with two loose columns that follow it.
+        private static SteelColumnTemplateEntry[] SomeColumns => new[] { C("C-1", ColumnFor(SteelFrameJointKind.HaunchPlate)), C("C-2", WithGussets, 2), C("C-3", ColumnFor(SteelFrameJointKind.Seat)), C("C-4", ColumnFor(SteelFrameJointKind.EndPlate)) };
+
+        private static SteelBeamTemplateEntry[] SomeBeams => new[] { V("V-1", BeamFor(SteelFrameJointKind.HaunchPlate), 1), V("V-2", SteelFrameEditing.BeamOf("AISC-W-W21X44")), V("V-3", BeamFor(SteelFrameJointKind.Seat)) };
+
+        private static Rig RigWithPieces() => new(beams: SomeBeams, columns: SomeColumns);
+
+        /// <summary>The page with those two templates, chosen from its lists.</summary>
+        private static SteelFramePageViewModel Opened(Rig rig, string column, string beam)
+        {
+            var page = rig.Open();
+            Choose(List(page, "Columna del marco"), column + " · W12X65");
+            Choose(List(page, "Viga del marco"), beam + " · W21X44");
+            return page;
+        }
+
+        private static IEnumerable<MezzanineBlock> Every(IEnumerable<MezzanineBlock> blocks) => blocks.SelectMany(block => block is SteelFrameCard card ? Every(card.Blocks).Prepend(block) : new[] { block });
+
+        private static IReadOnlyList<string> Notes(SteelFramePageViewModel page) => Every(page.Blocks).OfType<MezzanineNote>().Select(note => note.Text.Text).ToList();
+
+        private static IReadOnlyList<string> TableTexts(SteelFramePageViewModel page) => page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).SelectMany(row => row.Cells).OfType<MezzanineText>().Select(cell => cell.Text).ToList();
+
+        private static SteelFrameCard Card(SteelFramePageViewModel page, string title) => page.Blocks.OfType<SteelFrameCard>().Single(card => card.Title == title);
+
+        private static string Fact(SteelFramePageViewModel page, string card, string label) => Card(page, card).Blocks.OfType<SteelFrameFacts>().Single().Facts.Single(fact => fact.Label == label).Text;
+
+        private static IReadOnlyList<SteelFrameChoice> Ways(SteelFramePageViewModel page, string group) => Cells(page).OfType<SteelFrameChoice>().Where(choice => choice.Group == group).ToList();
+
+        private static SteelFrameChoice Way(SteelFramePageViewModel page, string header) => Cells(page).OfType<SteelFrameChoice>().Single(choice => choice.Header == header);
+
+        private static SteelFrameNameBox NameBox(SteelFramePageViewModel page, string name) => Cells(page).OfType<SteelFrameNameBox>().Single(cell => cell.Name == name);
+
+        // Every line of what a proposal changes, with its sign.
+        private static IReadOnlyList<string> Changes(SteelFramePageViewModel page) => Card(page, "Lo que cambiaría").Blocks.OfType<SteelFrameLines>().SelectMany(lines => lines.Lines).Select(line => line.Sign + " " + line.Text).ToList();
+
+        private static string State(SteelFramePageViewModel page) => page.Blocks.OfType<SteelFrameState>().Single().Title;
+
+        private static string Done(SteelFramePageViewModel page) => page.Blocks.OfType<SteelFrameDone>().Single().Text;
+
+        private static string[] TabTexts(SteelFramePageViewModel page) => page.Tabs.Buttons.Select(tab => tab.Text).ToArray();
+
+        private static void Show(SteelFramePageViewModel page, string tab) => page.Tabs.Buttons.Single(button => button.Text.StartsWith(tab, StringComparison.Ordinal)).Press();
+
+        // Nothing over it is hidden; no window is shown here, so «IsVisible» does not say it.
+        private static bool IsShown(DependencyObject element, DependencyObject root)
+        {
+            for (var at = element; at != null && at != root; at = VisualTreeHelper.GetParent(at))
+                if (at is UIElement { Visibility: not Visibility.Visible }) return false;
+            return true;
+        }
+
+        private static MezzanineCell InPiece(SteelFramePageViewModel page, string name) => (page.PiecePage switch
+        {
+            SteelColumnPageViewModel column => column.Blocks,
+            SteelBeamPageViewModel beam => beam.Blocks,
+            _ => throw new InvalidOperationException("Ninguna pieza se ve."),
+        }).SelectMany(block => block.Cells).Single(cell => cell.Name == name);
+
+        // As AutoCAD answers a write of templates of pieces: the ones there were, with the ones written.
+        private static void AnswerPieces(Rig rig, IEnumerable<SteelColumnTemplateEntry> columns, IEnumerable<SteelBeamTemplateEntry> beams)
+        {
+            var request = rig.Door.Writes.Last();
+            var nowColumns = columns.Where(entry => entry.Template.Id != request.ColumnTemplate?.Id).ToList();
+            if (request.ColumnTemplate != null) nowColumns.Add(new SteelColumnTemplateEntry(request.ColumnTemplate, Array.Empty<SteelColumnOfDrawing>()));
+            var nowBeams = beams.Where(entry => entry.Template.Id != request.BeamTemplate?.Id).ToList();
+            if (request.BeamTemplate != null) nowBeams.Add(new SteelBeamTemplateEntry(request.BeamTemplate, Array.Empty<SteelBeamOfDrawing>()));
+            rig.Door.Written(new SteelFrameWritten(request.RequestId, true, false, "Se guardó.", Templates: Array.Empty<SteelFrameTemplateEntry>()) { Columns = nowColumns, Beams = nowBeams });
+        }
+
+        // ------------------------------------------------------------------ the tabs
 
         // Everything a tab shows reads, whatever the frame has, and every name is said once: a screen reader and a test find one thing.
         [Fact]
         public void EveryTabShowsItsPartsAndNoNameRepeats()
         {
-            foreach (var section in SomeColumns)
-                foreach (var kind in Enum.GetValues<SteelFrameJointKind>())
+            var beam = SomeBeams[0].Template;
+            foreach (var section in new[] { "AISC-W-W12X65", "AISC-HSS-RECT-HSS8X8X_375", "AISC-W-W8X31" })
+                foreach (var kind in Enum.GetValues<SteelFrameJointKind>().Cast<SteelFrameJointKind?>().Append(null))
                     foreach (var isBoth in new[] { true, false })
                     {
-                        var page = new Rig(beams: new[] { Beam }, columns: new[] { Column }).Open();
-                        page.Change(frame => Of(section, kind, frame, isRight: true, isBoth));
-                        if (!isBoth) page.ChangeContent(content => content with { Beam = Beam.Content, BeamTemplateId = Beam.Id, BeamTemplateName = Beam.Name, Right = content.Right with { Base = SteelFrameEditing.BaseFor(content.Right, Sections), Top = new SteelFrameTop(null, 0.5) } });
-                        foreach (var tab in Enum.GetValues<SteelFramePageTab>())
+                        var bare = Bare(section);
+                        if ((kind is { } one ? Joined(bare, one) : bare) is not { } frame) continue; // a tube does not take them all
+                        var page = RigWithPieces().Open();
+                        page.Change(_ => isBoth ? frame : frame with { Content = SteelFrameEditing.WithBeam(frame.Content, beam.Content, beam) with { Right = Start.Content.Right } });
+                        for (var at = 0; at < page.Tabs.Buttons.Count; at++)
                         {
-                            page.Tab = tab;
-                            foreach (var side in tab switch { SteelFramePageTab.Joints => new[] { "Unión con la columna A", "Unión con la columna B" }, SteelFramePageTab.Columns => new[] { "Ver la columna A", "Ver la columna B" }, SteelFramePageTab.Bases => new[] { "Base de la columna A", "Base de la columna B" }, _ => new[] { "" } })
+                            page.Tabs.Buttons[at].Press();
+                            foreach (var side in page.Tab == SteelFramePageTab.Joints && Cells(page).Any(cell => cell.Name == "Unión B") ? new[] { "Unión A", "Unión B" } : new[] { string.Empty })
                             {
                                 if (side.Length > 0) Press(page, side);
-                                var where = string.Join(", ", section, kind, isBoth, tab, side);
-                                var names = Cells(page).Select(cell => cell.Name).Where(name => name.Length > 0).ToList();
-                                Assert.Equal(names.Distinct(), names);
+                                var where = string.Join(", ", section, kind, isBoth, page.Tab, side);
+                                if (page.PieceShown != null)
+                                {
+                                    Assert.True(page.HasPiecePage && page.Blocks.Count == 0, where);
+                                    continue;
+                                }
+
                                 Assert.NotEmpty(page.Blocks);
+                                var names = Cells(page).Concat(page.SideBlocks.SelectMany(block => block.Cells)).Select(cell => cell.Name).Where(name => name.Length > 0).ToList();
+                                Assert.Equal(names.Distinct(), names);
                                 foreach (var list in Cells(page).OfType<MezzanineList>())
-                                {
-                                    Assert.True(list.Options.Count > 0 && list.Options.All(one => one.Label.Length > 0), where + ", " + list.Name);
-                                    Assert.True(list.Selected != null, where + ", " + list.Name + " has none chosen");
-                                }
-
+                                    Assert.True(list.Selected != null && list.Options.All(option => option.Label.Length > 0), where + ", " + list.Name);
                                 foreach (var box in Cells(page).OfType<SteelBeamMeasure>())
-                                {
-                                    Assert.Equal(string.Empty, box.Problem);
-                                    Assert.True(SteelBeamNumbers.TryParse(box.Text, out _), where + ", " + box.Name + ": " + box.Text);
-                                }
+                                    Assert.True(box.Problem.Length == 0 && SteelBeamNumbers.TryParse(box.Text, out _), where + ", " + box.Name + ": " + box.Text);
+                                foreach (var group in Cells(page).OfType<SteelFrameChoice>().GroupBy(choice => choice.Group)) Assert.True(group.Count(choice => choice.IsChosen) == 1, where + ", " + group.Key);
 
-                                var texts = page.Blocks.OfType<MezzanineNote>().Select(note => note.Text.Text).Concat(page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).SelectMany(row => row.Cells).OfType<MezzanineText>().Select(cell => cell.Text)).ToList();
-                                Assert.All(texts, text => Assert.DoesNotContain("NaN", text));
-                                Assert.All(texts, text => Assert.DoesNotContain("--", text));
+                                var texts = Notes(page).Concat(TableTexts(page)).Concat(Every(page.Blocks).OfType<SteelFrameFacts>().SelectMany(facts => facts.Facts).Select(fact => fact.Text))
+                                    .Concat(Every(page.Blocks).OfType<SteelFrameLines>().SelectMany(lines => lines.Lines).Select(line => line.Text)).Concat(Every(page.Blocks).Concat(page.SideBlocks).OfType<SteelFrameState>().Select(state => state.Title + state.Why)).ToList();
+                                Assert.All(texts, text => Assert.True(text.Length > 0 && !text.Contains("NaN") && !text.Contains("--") && !text.Contains(" ."), where + ": " + text));
                             }
                         }
                     }
@@ -356,6 +449,7 @@ namespace RackCad.UI.Tests
         public void ABoxWritesTheFrameAndUndoBringsItBack()
         {
             var page = new Rig().Open();
+            Press(page, "Las cuentas de los largos");
             var (before, blocks) = (page.Frame, page.Blocks);
             Box(page, "Altura de arriba de la viga").Text = "151 3/8\"";
             Assert.Equal((151.375, SteelFrameHeightMode.TopOfBeam), (page.Frame.Height, page.Frame.HeightMode));
@@ -368,35 +462,26 @@ namespace RackCad.UI.Tests
             Assert.False(page.IsDirty);
         }
 
-        private static IReadOnlyList<string> TableTexts(SteelFramePageViewModel page) => page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Rows).SelectMany(row => row.Cells).OfType<MezzanineText>().Select(cell => cell.Text).ToList();
-
-        private static IReadOnlyList<string> Notes(SteelFramePageViewModel page) => page.Blocks.OfType<MezzanineNote>().Select(note => note.Text.Text).ToList();
-
         // Either measure is given; the other one comes out of it, and the one given is the one that stays with another column.
         [Fact]
         public void TheSpanAndTheHeightAreGivenEitherWay()
         {
-            var page = new Rig().Open();
+            var page = new Rig(columns: new[] { C("C-1", ColumnFor(SteelFrameJointKind.HaunchPlate)), C("C-8", Joined(Bare("AISC-W-W8X31"), SteelFrameJointKind.HaunchPlate)!.Content.Left.Column) }).Open();
             Assert.Equal(("240", "227.9"), (Box(page, "Claro de eje a eje").Text, Box(page, "Claro entre caras").Text));
-            Choose(List(page, "Perfil de la columna"), "W8X31");
+            Choose(List(page, "Columna del marco"), "C-8 · W8X31");
             Assert.Equal(("240", "232"), (Box(page, "Claro de eje a eje").Text, Box(page, "Claro entre caras").Text));
 
             Box(page, "Claro entre caras").Text = "230";
             Assert.Equal((SteelFrameSpanMode.Faces, 230.0), (page.Frame.SpanMode, page.Frame.Span));
             Assert.Equal("238", Box(page, "Claro de eje a eje").Text);
-            Choose(List(page, "Perfil de la columna"), "W12X65");
+            Choose(List(page, "Columna del marco"), "C-1 · W12X65");
             Assert.Equal(("242.1", "230"), (Box(page, "Claro de eje a eje").Text, Box(page, "Claro entre caras").Text));
 
-            Box(page, "Altura libre abajo").Text = "120";
+            Box(page, "Altura libre, abajo").Text = "120";
             Assert.Equal((SteelFrameHeightMode.Clear, 120.0), (page.Frame.HeightMode, page.Frame.Height));
             Assert.Equal(151, page.Parts.Top, 6); // the end plate goes 31" down from the top of the beam
             Box(page, "Altura de arriba de la viga").Text = "144";
             Assert.Equal((SteelFrameHeightMode.TopOfBeam, 144.0), (page.Frame.HeightMode, page.Frame.Height));
-
-            // The same number, given the other way, is given that way.
-            page.Undo();
-            Box(page, "Claro de eje a eje").Text = "242 1/8";
-            Assert.Equal((SteelFrameSpanMode.Axes, 242.125), (page.Frame.SpanMode, page.Frame.Span));
         }
 
         [Fact]
@@ -411,345 +496,405 @@ namespace RackCad.UI.Tests
             Assert.Equal(("240", string.Empty), (box.Text, box.Problem));
             Assert.True(page.CanInsert);
             box.Text = "ancho";
-            page.Tab = SteelFramePageTab.Joints; // what could not be read went with its tab
+            Show(page, "Uniones"); // what could not be read went with its tab
             Assert.True(page.CanInsert);
-            Box(page, "Holgura de la unión").Text = "poca";
-            Press(page, "Unión con la columna B"); // and with its side
+
+            // One of a piece is one of the frame too.
+            Show(page, "Columna");
+            var piece = (SteelColumnPageViewModel)page.PiecePage;
+            piece.Tab = SteelColumnPageTab.Base;
+            ((SteelBeamMeasure)InPiece(page, "Ancho de la placa base")).Text = "ancha";
+            Assert.Equal((false, SteelFramePageViewModel.FixFirstText), (page.CanInsert, page.InsertReason));
+            Show(page, "Marco");
             Assert.True(page.CanInsert);
         }
 
-        // One side is changed at a time when they are not the same; marked again, the other one takes what A has, and «Deshacer» gives it back.
+        // ------------------------------------------------------------------ the pieces come whole
+
+        // The case that was reported: the column with its gussets, saved as a template, is the one the frame has, and none of its fields is in the page.
         [Fact]
-        public void TheTwoSidesAreTheSameUntilTheMarkIsTakenAway()
+        public void APieceComesWholeFromItsTemplateAndItsFieldsAreNotHere()
         {
-            var page = new Rig().Open();
-            SteelFrameSide Left() => page.Frame.Content.Left;
-            SteelFrameSide Right() => page.Frame.Content.Right;
-            Choose(List(page, "Perfil de la columna"), "W10X49");
-            Assert.Equal(Left(), Right());
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Columna B del marco");
+            var page = RigWithPieces().Open();
+            Assert.Equal(new[] { "Marco", "Uniones ✓", "Columna", "Viga", "BOM" }, TabTexts(page));
+            Assert.Equal(new[] { "C-1 · W12X65", "C-2 · W12X65", "C-3 · W12X65", "C-4 · W12X65", "Sin plantilla: hacerla aquí" }, List(page, "Columna del marco").Options.Select(option => option.Label));
+            Assert.Contains(Notes(page), note => note.StartsWith("Sin plantilla, sus campos salen en la pestaña «Columna»", StringComparison.Ordinal));
 
-            Check(page, "Los dos lados iguales").IsChecked = false;
-            Assert.Equal(Left(), Right()); // nothing of the frame changed
-            Choose(List(page, "Perfil de la columna B"), "HSS8X8X3/8");
-            Choose(List(page, "Unión de la columna B"), "Encima, placa con placa");
-            Assert.Equal(("AISC-W-W10X49", SteelFrameJointKind.HaunchPlate), (Left().Column.SectionId, Left().Joint.Kind));
-            Assert.Equal(("AISC-HSS-RECT-HSS8X8X_375", SteelFrameJointKind.OverPlates), (Right().Column.SectionId, Right().Joint.Kind));
-            Assert.Contains("La columna B", page.Blocks.OfType<MezzanineTable>().SelectMany(table => table.Heads).Select(head => head.Text));
+            Choose(List(page, "Columna del marco"), "C-2 · W12X65");
+            foreach (var side in new[] { page.Frame.Content.Left, page.Frame.Content.Right })
+                Assert.Equal((WithGussets, "KC-2", "C-2", false), (side.Column, side.ColumnTemplateId, side.ColumnTemplateName, side.IsColumnChanged));
+            Assert.Equal(new[] { "Marco", "Uniones (2 por arreglar)", "Viga", "BOM" }, TabTexts(page));
+            Assert.Equal(4, page.Parts.Left.Parts.Gussets.Count + page.Parts.Right.Parts.Gussets.Count);
+            Assert.Contains("2 cartabones", Fact(page, "Las columnas", "Abajo"));
+            Assert.Equal("No trae nada", Fact(page, "Las columnas", "Para la viga"));
+            Assert.Contains(Cells(page), cell => cell.Name == "Columna: abrir en su página");
 
-            var apart = page.Frame;
-            Check(page, "Los dos lados iguales").IsChecked = true;
-            Assert.Equal(Left(), Right());
-            Assert.True(Check(page, "Los dos lados iguales").IsChecked);
-            page.Undo();
-            Assert.Equal(apart, page.Frame);
-            Assert.False(Check(page, "Los dos lados iguales").IsChecked);
+            Choose(List(page, "Viga del marco"), "V-2 · W21X44");
+            Assert.Equal(new[] { "Marco", "Uniones (2 por arreglar)", "BOM" }, TabTexts(page));
+            Assert.Equal((240.0, 144.0), (page.Frame.Span, page.Frame.Height)); // the measures of the frame stay
 
-            // Each tab has its own mark, and copies the side it shows.
-            page.Tab = SteelFramePageTab.Joints;
-            Assert.False(Check(page, "Las dos uniones iguales").IsChecked);
-            Press(page, "Unión con la columna B");
-            Check(page, "Las dos uniones iguales").IsChecked = true;
-            Assert.Equal((SteelFrameJointKind.OverPlates, SteelFrameJointKind.OverPlates), (Left().Joint.Kind, Right().Joint.Kind));
-            Assert.NotEqual(Left().Column, Right().Column);
-            page.Tab = SteelFramePageTab.Bases;
-            Assert.False(Check(page, "Las dos bases iguales").IsChecked); // each one is of its column
-            Check(page, "Las dos bases iguales").IsChecked = true;
-            Assert.Equal((18.0, 18.0), (Left().Base.Plate.Width, Right().Base.Plate.Width)); // the one of the tube, which was shown
-            page.Tab = SteelFramePageTab.Columns;
-            Check(page, "Las dos columnas iguales").IsChecked = true;
-            Assert.Equal(Left().Column, Right().Column);
-            Assert.Equal("AISC-W-W10X49", Right().Column.SectionId);
-            page.Tab = SteelFramePageTab.Frame;
-            Assert.True(Check(page, "Los dos lados iguales").IsChecked);
+            // Let go, each one stays as it is and its fields come back.
+            Choose(List(page, "Columna del marco"), "Sin plantilla: hacerla aquí");
+            Assert.Equal((WithGussets, null), (page.Frame.Content.Left.Column, page.Frame.Content.Left.ColumnTemplateId));
+            Assert.Equal(new[] { "Marco", "Uniones (2 por arreglar)", "Columna", "BOM" }, TabTexts(page));
         }
 
-        // A frame that comes from the drawing says by itself which of its sides are the same.
+        // The tab of a piece with no template is the page of the piece: the same tabs, without the BOM, and what is changed there is of the frame.
         [Fact]
-        public void TheMarksAreOfTheFrameThatOpens()
+        public void WithoutTemplateThePieceHasTheFieldsOfItsOwnPage()
         {
             var rig = new Rig();
-            rig.OpenFirst(Of("AISC-W-W8X31", SteelFrameJointKind.HaunchPlate, isRight: true, isBoth: false));
-            Assert.False(Check(rig.Page, "Los dos lados iguales").IsChecked);
-            rig.Page.Tab = SteelFramePageTab.Joints;
-            Assert.True(Check(rig.Page, "Las dos uniones iguales").IsChecked);
-            Box(rig.Page, "Holgura de la unión").Text = "1/4";
-            Assert.Equal((0.25, 0.25), (rig.Page.Frame.Content.Left.Joint.Gap, rig.Page.Frame.Content.Right.Joint.Gap));
-            rig.Page.Reset();
-            rig.Page.Tab = SteelFramePageTab.Frame;
-            Assert.True(Check(rig.Page, "Los dos lados iguales").IsChecked);
-        }
-
-        // A measure is proposed for the beam and the column there are, until it is written; emptied, it is proposed again.
-        [Fact]
-        public void AMeasureIsProposedUntilItIsWritten()
-        {
-            var page = new Rig().Open();
-            page.Tab = SteelFramePageTab.Joints;
-            Choose(List(page, "Tipo de unión"), "Rígida · Placas en los patines");
-            var proposed = Box(page, "Ancho de las placas de los patines").Text;
-            Assert.Null(Joint(page).FlangePlates.Width);
-            page.Tab = SteelFramePageTab.Beam;
-            Choose(List(page, "Perfil de la viga"), "W18X50");
-            page.Tab = SteelFramePageTab.Joints;
-            Assert.NotEqual(proposed, Box(page, "Ancho de las placas de los patines").Text); // another beam, another one
-
-            Box(page, "Ancho de las placas de los patines").Text = "9";
-            Assert.Equal(9, Joint(page).FlangePlates.Width);
-            page.Tab = SteelFramePageTab.Beam;
-            Choose(List(page, "Perfil de la viga"), "W21X44");
-            page.Tab = SteelFramePageTab.Joints;
-            Assert.Equal("9", Box(page, "Ancho de las placas de los patines").Text); // written: it stays
-            Box(page, "Ancho de las placas de los patines").Text = string.Empty;
-            Assert.Null(Joint(page).FlangePlates.Width);
-            Assert.Equal(proposed, Box(page, "Ancho de las placas de los patines").Text);
-
-            Box(page, "Filas de la placa de cortante").Text = "3";
-            Assert.Equal(3, Joint(page).Tab.Rows);
-            Box(page, "Filas de la placa de cortante").Text = string.Empty;
-            Assert.Null(Joint(page).Tab.Rows);
-            Assert.Equal("5", Box(page, "Filas de la placa de cortante").Text);
-        }
-
-        // Every measure of every joint is written where it goes: the box reads back what was written, and nothing else of the frame changes with it.
-        [Fact]
-        public void EveryBoxOfEveryJointWritesItsMeasure()
-        {
-            foreach (var section in SomeColumns.Take(2))
-                foreach (var kind in Enum.GetValues<SteelFrameJointKind>())
-                {
-                    var page = new Rig().Open();
-                    page.Change(frame => Of(section, kind, frame));
-                    page.Tab = SteelFramePageTab.Joints;
-                    foreach (var mark in Cells(page).OfType<MezzanineCheck>().Where(cell => cell.IsChecked != true).ToList()) Check(page, mark.Name).IsChecked = true; // with everything it may have
-                    foreach (var name in Cells(page).OfType<SteelBeamMeasure>().Select(box => box.Name).ToList())
-                    {
-                        var before = page.Frame;
-                        var others = Cells(page).OfType<SteelBeamMeasure>().Where(box => box.Name != name).ToDictionary(box => box.Name, box => box.Text);
-                        SteelBeamNumbers.TryParse(Box(page, name).Text, out var value);
-                        var written = name.StartsWith("Filas", StringComparison.Ordinal) || name == "Cartabones de la ménsula" ? value + 1 : value + 0.25;
-                        Box(page, name).Text = SteelBeamNumbers.Plain(written);
-                        Assert.Equal(SteelBeamNumbers.Plain(written), Box(page, name).Text);
-                        Assert.NotEqual(before, page.Frame);
-                        Assert.Equal(page.Frame.Content.Left, page.Frame.Content.Right);
-                        page.Undo();
-                        Assert.Equal(before, page.Frame);
-                        Assert.All(others, other => Assert.Equal(other.Value, Box(page, other.Key).Text));
-                    }
-                }
-        }
-
-        [Fact]
-        public void AJointIsRememberedAndTheTwoThatGoOverShareWhatTheyHave()
-        {
-            var page = new Rig().Open();
-            page.Tab = SteelFramePageTab.Joints;
-            Box(page, "Alto del cartabón").Text = "8";
-            Choose(List(page, "Tipo de unión"), "Deja girar · Ángulo de asiento");
-            Choose(List(page, "Cómo va el asiento a la columna"), "Atornillado");
-            Choose(List(page, "Tipo de unión"), "Rígida · Placa de extremo con cartabón");
-            Assert.Equal(8, Joint(page).EndPlate.Haunch.Tall);
-            Choose(List(page, "Tipo de unión"), "Deja girar · Ángulo de asiento");
-            Assert.True(Joint(page).Seat.IsBolted);
-
-            Choose(List(page, "Tipo de unión"), "Encima, por su patín");
-            Box(page, "Vuelo de la viga").Text = "10";
-            Choose(List(page, "Tipo de unión"), "Encima, placa con placa");
-            Assert.Equal((10.0, true), (Joint(page).Over.Overhang, Joint(page).Over.Bearing != null));
-            Box(page, "Vuelo de la viga").Text = "12";
-            Choose(List(page, "Tipo de unión"), "Encima, por su patín");
-            Assert.Equal((12.0, true), (Joint(page).Over.Overhang, Joint(page).Over.Bearing == null));
-
-            // Of another beam nothing is remembered: its measures were for the one before.
-            page.Tab = SteelFramePageTab.Beam;
-            Choose(List(page, "Perfil de la viga"), "W18X50");
-            page.Tab = SteelFramePageTab.Joints;
-            Choose(List(page, "Tipo de unión"), "Rígida · Placa de extremo con cartabón");
-            Assert.Equal(SteelFrameJoints.New(SteelFrameJointKind.HaunchPlate), Joint(page));
-        }
-
-        [Fact]
-        public void ThePartsOfAJointGoAndComeBackAsTheyWere()
-        {
-            var page = new Rig().Open();
-            page.Tab = SteelFramePageTab.Joints;
-            Choose(List(page, "Espesor de los atiesadores de la columna"), "3/8\"");
-            Check(page, "Atiesadores frente a la viga").IsChecked = false;
-            Assert.Null(Joint(page).StiffenerThickness);
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Espesor de los atiesadores de la columna");
-            Check(page, "Atiesadores frente a la viga").IsChecked = true;
-            Assert.Equal(0.375, Joint(page).StiffenerThickness);
-
-            Choose(List(page, "Tipo de unión"), "Rígida · Placa de extremo");
-            Box(page, "Lo que sube la placa de extremo").Text = "4";
-            Choose(List(page, "Hasta dónde va la placa de extremo"), "Al ras de la viga");
-            Assert.Equal((0.0, 0.0), (Joint(page).EndPlate.Above, Joint(page).EndPlate.Below));
-            Choose(List(page, "Hasta dónde va la placa de extremo"), "Extendida arriba");
-            Assert.Equal((4.0, 0.0), (Joint(page).EndPlate.Above, Joint(page).EndPlate.Below));
-
-            Choose(List(page, "Tipo de unión"), "Deja girar · Placa de cortante");
-            Assert.Null(Joint(page).Tab.Top);
-            Choose(List(page, "Altura de la placa de cortante"), "Desde arriba…");
-            Assert.Equal(2.875, Joint(page).Tab.Top); // where it was centred, to an eighth
-            Box(page, "Altura de la placa de cortante, desde arriba").Text = "2";
-            Choose(List(page, "Altura de la placa de cortante"), "Centrada en la viga");
-            Assert.Null(Joint(page).Tab.Top);
-
-            Choose(List(page, "Tipo de unión"), "Encima, por su patín");
-            Check(page, "Cartabones debajo de la tapa").IsChecked = true;
-            Box(page, "Alto de los cartabones de la tapa").Text = "9";
-            Check(page, "Cartabones debajo de la tapa").IsChecked = false;
-            Assert.Null(Joint(page).Over.CapGusset);
-            Check(page, "Cartabones debajo de la tapa").IsChecked = true;
-            Assert.Equal(9, Joint(page).Over.CapGusset.Tall);
-            Assert.False(page.HasErrors, string.Join(" ", page.Errors));
-        }
-
-        // Whoever looks at a tube does not find stiffeners to put in it.
-        [Fact]
-        public void ATubeHasNoStiffenersToPut()
-        {
-            var page = new Rig().Open();
-            page.Change(frame => Of("AISC-HSS-RECT-HSS8X8X_375", SteelFrameJointKind.FlangePlates, frame));
-            page.Tab = SteelFramePageTab.Joints;
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Atiesadores frente a la viga");
-            Assert.Contains(Notes(page), note => note.StartsWith("Un tubo no lleva atiesadores", StringComparison.Ordinal));
-            Choose(List(page, "Tipo de unión"), "Encima, por su patín");
-            Assert.Equal(new[] { "A los lados del tubo", "Adelante y atrás del tubo", "En las dos partes" }, List(page, "Dónde van los barrenos de la tapa").Options.Select(option => option.Label).ToArray());
-        }
-
-        [Fact]
-        public void TheColumnGoesOnOverTheBeamOrEndsThere()
-        {
-            var page = new Rig().Open();
-            SteelFrameTop Top() => page.Frame.Content.Left.Top;
-            Box(page, "Lo que sigue arriba la columna").Text = "12";
-            Choose(List(page, "Cómo termina la columna"), "Termina ahí, con una tapa");
-            Assert.Equal((false, SteelFrameEditing.StartCap), (Top().GoesOn, Top().CapThickness));
-            Assert.Equal(page.Frame.Content.Left, page.Frame.Content.Right);
-            Choose(List(page, "Espesor de la tapa de la columna"), "3/8\"");
-            Choose(List(page, "Cómo termina la columna"), "Sigue arriba de la viga");
-            Assert.Equal(12, Top().Above);
-
-            // The upper plate of the joint is the cap too: there is no other one to write.
-            Choose(List(page, "Cómo termina la columna"), "Termina ahí, con una tapa");
-            Choose(List(page, "Unión de los dos lados"), "Rígida · Placas en los patines");
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Espesor de la tapa de la columna");
-            Assert.Contains("La placa de arriba de la unión se alarga y es también la tapa.", Notes(page));
-
-            // Under a beam it ends by itself.
-            Choose(List(page, "Unión de los dos lados"), "Encima, por su patín");
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Cómo termina la columna");
-            Assert.DoesNotContain(page.Blocks.OfType<MezzanineNote>(), note => note.Text.Text == "Arriba de la viga");
-        }
-
-        [Fact]
-        public void TheBaseIsTheOneOfTheTemplateOrItsOwn()
-        {
-            var rig = new Rig(columns: new[] { Column });
             var page = rig.Open();
-            Choose(List(page, "Columna del marco"), "C-1 · W10X49");
-            Assert.Equal((Column.Content, "K1", "C-1"), (page.Frame.Content.Left.Column, page.Frame.Content.Left.ColumnTemplateId, page.Frame.Content.Left.ColumnTemplateName));
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Perfil de la columna");
-            page.Tab = SteelFramePageTab.Bases;
-            Assert.Null(page.Frame.Content.Left.Base);
-            Assert.DoesNotContain(Cells(page), cell => cell is SteelBeamMeasure); // the one of the template is only said
-            Choose(List(page, "De dónde sale la base"), "Otra, solo para este marco");
-            SteelFrameBase Base() => page.Frame.Content.Left.Base!;
-            Assert.Equal(Column.Content.Base, Base().Plate);
-            Box(page, "Ancho de la placa base").Text = "26";
-            Assert.Equal((26.0, 26.0), (Base().Plate.Width, page.Frame.Content.Right.Base.Plate.Width));
-            Assert.Equal(Column.Content, page.Frame.Content.Left.Column); // the template does not change
-            Choose(List(page, "De dónde sale la base"), "La de la plantilla «C-1»");
-            Assert.Null(Base());
-            Choose(List(page, "De dónde sale la base"), "Otra, solo para este marco");
-            Assert.Equal(26, Base().Plate.Width);
+            Press(page, "Columna: ver sus campos");
+            Assert.Equal((SteelFramePageTab.ColumnA, SteelFramePiece.ColumnA), (page.Tab, page.PieceShown));
+            var column = Assert.IsType<SteelColumnPageViewModel>(page.PiecePage);
+            Assert.True(column.IsPiece);
+            Assert.Equal(rig.Window.SteelColumn.Tabs.Buttons.Select(tab => tab.Text.Split(' ')[0]).Where(text => text != "BOM"), column.Tabs.Buttons.Select(tab => tab.Text.Split(' ')[0]));
+            Assert.Equal((page.Frame.Content.Left.Column, 150.0), (column.Column.Content, column.Column.Height)); // its height comes out of the frame
 
-            // The grout and the drawn anchors are up to whoever describes it.
-            Box(page, "Grueso del grout").Text = "2";
-            Check(page, "Grout debajo de la placa").IsChecked = false;
-            Assert.Equal(0, Base().Plate.Grout);
-            Check(page, "Grout debajo de la placa").IsChecked = true;
-            Assert.Equal(2, Base().Plate.Grout);
-            Check(page, "Dibujar las anclas").IsChecked = false;
-            Assert.False(Base().Plate.AnchorsDrawn);
-
-            Choose(List(page, "Dónde van las anclas"), "Entre los patines, junto al alma");
-            Assert.True(SteelFrameEditing.AreAnchorsInside(Base().Plate, page.Parts.Left.Section));
-            Assert.Equal("Entre los patines, junto al alma", List(page, "Dónde van las anclas").Selected.Label);
-            Check(page, "Cartabones de la base").IsChecked = true;
-            Box(page, "Alto del cartabón de la base").Text = "11";
-            Check(page, "Cartabones de la base").IsChecked = false;
-            Check(page, "Cartabones de la base").IsChecked = true;
-            Assert.Equal(11, Base().Gusset.Tall);
-            Choose(List(page, "Dónde van las anclas"), "Afuera de los patines");
-            Assert.False(SteelFrameEditing.AreAnchorsInside(Base().Plate, page.Parts.Left.Section));
-            Assert.False(page.HasErrors, string.Join(" ", page.Errors));
-        }
-
-        // Without a template the base is of the frame, and it starts being the one its column would have.
-        [Fact]
-        public void TheBaseOfASectionIsWrittenRightAway()
-        {
-            var page = new Rig().Open();
-            page.Tab = SteelFramePageTab.Bases;
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "De dónde sale la base");
-            Assert.Null(page.Frame.Content.Left.Base);
-            Box(page, "Fondo de la placa base").Text = "20";
-            Assert.Equal((22.0, 20.0, 20.0), (page.Frame.Content.Left.Base!.Plate.Width, page.Frame.Content.Left.Base.Plate.Depth, page.Frame.Content.Right.Base.Plate.Depth));
+            column.Tab = SteelColumnPageTab.Base;
+            ((SteelBeamMeasure)InPiece(page, "Ancho de la placa base")).Text = "24";
+            Assert.Equal((24.0, 24.0), (page.Frame.Content.Left.Column.Base.Width, page.Frame.Content.Right.Column.Base.Width));
             page.Undo();
-            Assert.Null(page.Frame.Content.Left.Base);
+            Assert.Equal(("22", SteelColumnPageTab.Base), (((SteelBeamMeasure)InPiece(page, "Ancho de la placa base")).Text, column.Tab));
+
+            Show(page, "Viga");
+            var beam = Assert.IsType<SteelBeamPageViewModel>(page.PiecePage);
+            Assert.True(beam.IsPiece);
+            Assert.Equal((page.Frame.Content.Beam, page.Parts.Beam.Beam.Length), (beam.Beam.Content, beam.Beam.Length));
+
+            // Two columns that are not the same have a tab each.
+            Show(page, "Marco");
+            Check(page, "Las dos columnas iguales").IsChecked = false;
+            Assert.Equal(new[] { "Marco", "Uniones ✓", "Columna A", "Columna B", "Viga", "BOM" }, TabTexts(page));
+            Show(page, "Columna B");
+            ((SteelColumnPageViewModel)page.PiecePage).Tab = SteelColumnPageTab.Base;
+            ((SteelBeamMeasure)InPiece(page, "Ancho de la placa base")).Text = "26";
+            Assert.Equal((22.0, 26.0), (page.Frame.Content.Left.Column.Base.Width, page.Frame.Content.Right.Column.Base.Width));
         }
 
-        // The templates of the drawing that cannot be of a frame are not offered, and it is said; one the drawing does not have stays with its name.
+        // Opened with its button, a piece of a template is changed only in this frame; «Volver a la plantilla» brings it back.
         [Fact]
-        public void TheTemplatesOfThePiecesAreOffered()
+        public void AnOpenedPieceIsChangedOnlyInThisFrame()
         {
-            var angle = new SteelColumnTemplate("K2", "Ángulo", SteelColumnEditing.WithSection(SteelColumnEditing.Start(Sections).Content, "AISC-L-L6X4X1_2", Sections));
-            var channel = new SteelBeamTemplate("B2", "Canal", new SteelBeamContent { SectionId = "AISC-C-C10X15_3" });
-            var rig = new Rig(beams: new[] { Beam, channel }, columns: new[] { Column, angle });
-            var page = rig.Open();
-            Assert.Equal(new[] { "Un perfil del catálogo", "C-1 · W10X49" }, List(page, "Columna del marco").Options.Select(option => option.Label).ToArray());
-            Assert.Contains(Notes(page), note => note.StartsWith("Las plantillas de canal o de ángulo no se ofrecen", StringComparison.Ordinal));
-            page.Tab = SteelFramePageTab.Beam;
-            Assert.Equal(new[] { "Un perfil del catálogo", "V-1 · W18X50" }, List(page, "Viga del marco").Options.Select(option => option.Label).ToArray());
-            Choose(List(page, "Viga del marco"), "V-1 · W18X50");
-            Assert.Equal((Beam.Content, "B1"), (page.Frame.Content.Beam, page.Frame.Content.BeamTemplateId));
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Perfil de la viga");
+            var rig = RigWithPieces();
+            var page = Opened(rig, "C-1", "V-1");
+            Press(page, "Columna: abrir en su página");
+            Assert.Equal((true, false, "Columna › C-1", false, false), (page.IsPieceOpen, page.HasTabs, page.PieceTitle, page.CanBringPieceBack, page.CanUpdatePieceTemplate));
+            ((SteelColumnPageViewModel)page.PiecePage).Tab = SteelColumnPageTab.Base;
+            ((SteelBeamMeasure)InPiece(page, "Ancho de la placa base")).Text = "24";
+            Assert.Equal((24.0, true, true, true), (page.Frame.Content.Left.Column.Base.Width, page.Frame.Content.Left.IsColumnChanged, page.CanBringPieceBack, page.CanUpdatePieceTemplate));
+            Assert.Equal("KC-1", page.Frame.Content.Left.ColumnTemplateId);
+            page.ClosePiece();
+            Assert.Equal((false, SteelFramePageTab.Frame), (page.IsPieceOpen, page.Tab));
+            Assert.Contains("Con cambios solo de este marco: la plantilla «C-1» no cambió.", Notes(page));
+            Assert.Empty(rig.Door.Writes);
 
-            // The page «Viga» wrote it again: the frame stays as it was, and offers to bring it.
-            var newer = Beam with { Content = SteelFrameEditing.BeamOf("AISC-W-W21X44") };
-            page.PiecesRead(null, new[] { newer }, Session);
-            Assert.Contains(Notes(page), note => note.Contains("«V-1» cambió desde que se eligió", StringComparison.Ordinal));
-            Assert.Equal("AISC-W-W18X50", page.Frame.Content.Beam.SectionId);
-            Press(page, "Traer la plantilla de la viga como está ahora");
-            Assert.Equal("AISC-W-W21X44", page.Frame.Content.Beam.SectionId);
+            Press(page, "Columna: volver a la plantilla");
+            Assert.Equal((22.0, false), (page.Frame.Content.Left.Column.Base.Width, page.Frame.Content.Left.IsColumnChanged));
+            page.Undo();
+            Assert.True(page.Frame.Content.Left.IsColumnChanged);
+
+            // Or the template takes it, with the loose columns that follow it.
+            Press(page, "Columna: abrir en su página");
+            page.UpdatePieceTemplate();
+            var request = Assert.Single(rig.Door.Writes);
+            Assert.Equal(("KC-1", "C-1", 24.0, true, true), (request.ColumnTemplate.Id, request.ColumnTemplate.Name, request.ColumnTemplate.Content.Base.Width, request.BeamTemplate == null, request.Frame == null));
+            AnswerPieces(rig, SomeColumns, SomeBeams);
+            Assert.Equal((false, 24.0), (page.Frame.Content.Left.IsColumnChanged, page.Frame.Content.Left.Column.Base.Width));
+            Assert.False(page.CanUpdatePieceTemplate);
+
+            Press(page, "Abrir la viga");
+            void Press(SteelFramePageViewModel of, string name)
+            {
+                if (name == "Abrir la viga") of.OpenPiece(SteelFramePiece.Beam);
+                else RackCadSteelFramePageTests.Press(of, name);
+            }
+
+            Assert.Equal("Viga › V-1", page.PieceTitle);
+            Assert.IsType<SteelBeamPageViewModel>(page.PiecePage);
+        }
+
+        // One is changed at a time when they are not the same; marked again, the B takes what the A has, and «Deshacer» gives it back.
+        [Fact]
+        public void TheTwoColumnsAreTheSameUntilTheMarkIsTakenAway()
+        {
+            var rig = RigWithPieces();
+            var page = Opened(rig, "C-1", "V-1");
+            SteelFrameSide Left() => page.Frame.Content.Left;
+            SteelFrameSide Right() => page.Frame.Content.Right;
+            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Columna B del marco");
+
+            Check(page, "Las dos columnas iguales").IsChecked = false;
+            Assert.Equal(Left(), Right()); // nothing of the frame changed
+            Choose(List(page, "Columna B del marco"), "C-2 · W12X65");
+            Assert.Equal(("KC-1", "KC-2"), (Left().ColumnTemplateId, Right().ColumnTemplateId));
+            Assert.Equal(new[] { "Marco", "Uniones (1 por arreglar)", "BOM" }, TabTexts(page));
+            Box(page, "La columna B sigue arriba de la viga").Text = "10";
+            Assert.Equal((6.0, 10.0), (Left().Above, Right().Above));
+
+            var apart = page.Frame;
+            Check(page, "Las dos columnas iguales").IsChecked = true;
+            Assert.Equal(Left(), Right());
+            Assert.Equal("KC-1", Right().ColumnTemplateId);
+            page.Undo();
+            Assert.Equal(apart, page.Frame);
+            Assert.False(Check(page, "Las dos columnas iguales").IsChecked);
+
+            // A frame that comes from the drawing says by itself whether they are.
+            page.StopEditing();
+            page.Reset();
+            Assert.True(Check(page, "Las dos columnas iguales").IsChecked);
+        }
+
+        [Fact]
+        public void APieceMadeHereIsSavedAsATemplateAndFollowsIt()
+        {
+            var rig = RigWithPieces();
+            var page = rig.Open();
+            Press(page, "Columna: guardar como plantilla");
+            var box = NameBox(page, "Columna: nombre de la plantilla nueva");
+            Assert.Equal(("C-5", string.Empty), (box.Text, box.Problem)); // the next one free
+            box.Text = "c-1";
+            MezzanineButton SaveButton() => Cells(page).OfType<MezzanineButton>().Single(cell => cell.Name == "Columna: guardar plantilla");
+            Assert.True(NameBox(page, "Columna: nombre de la plantilla nueva").Problem.Length > 0 && !SaveButton().IsEnabled);
+            NameBox(page, "Columna: nombre de la plantilla nueva").Text = "Poste";
+            Assert.True(SaveButton().IsEnabled);
+            SaveButton().Press();
+            var request = Assert.Single(rig.Door.Writes);
+            Assert.Equal(("Poste", page.Frame.Content.Left.Column, true), (request.ColumnTemplate.Name, request.ColumnTemplate.Content, request.SavesPieces));
+            Assert.Null(page.Frame.Content.Left.ColumnTemplateId); // until AutoCAD did it
+            AnswerPieces(rig, SomeColumns, SomeBeams);
+            Assert.Equal((request.ColumnTemplate.Id, "Poste", request.ColumnTemplate.Id), (page.Frame.Content.Left.ColumnTemplateId, page.Frame.Content.Left.ColumnTemplateName, page.Frame.Content.Right.ColumnTemplateId));
+            Assert.Equal((false, "Se guardó."), (page.IsDirty, page.StatusText)); // a frame nobody changed is still that one
+            Assert.Equal(new[] { "Marco", "Uniones ✓", "Viga", "BOM" }, TabTexts(page));
+
+            Press(page, "Viga: guardar como plantilla");
+            Assert.Equal("V-4", NameBox(page, "Viga: nombre de la plantilla nueva").Text);
+            Press(page, "Viga: no guardar plantilla");
+            Assert.DoesNotContain(Cells(page), cell => cell is SteelFrameNameBox);
+        }
+
+        // D-73: a frame keeps the copy it took. Another drawing of the template is said, and taken when it is asked.
+        [Fact]
+        public void ATemplateThatChangedIsSaidAndTakenWhenItIsAsked()
+        {
+            var rig = RigWithPieces();
+            var page = Opened(rig, "C-1", "V-1");
+            var wider = SomeColumns[0].Template.Content with { Base = SomeColumns[0].Template.Content.Base with { Width = 25 } };
+            page.TemplatesRead(Array.Empty<SteelFrameTemplateEntry>(), Session, new[] { C("C-1", wider) }, Array.Empty<SteelBeamTemplateEntry>());
+            Assert.Equal(22, page.Frame.Content.Left.Column.Base.Width);
+            Assert.Contains("La plantilla «C-1» cambió desde que se eligió: el marco sigue con la de antes.", Notes(page));
+            Press(page, "Columna: traer la plantilla de ahora");
+            Assert.Equal((wider, false), (page.Frame.Content.Right.Column, page.Frame.Content.Right.IsColumnChanged));
             Assert.DoesNotContain(Notes(page), note => note.Contains("cambió desde que se eligió", StringComparison.Ordinal));
 
-            // Deleted, the frame keeps what it took from it.
-            page.PiecesRead(Array.Empty<SteelColumnTemplate>(), Array.Empty<SteelBeamTemplate>(), Session);
+            // One that is not in this drawing stays chosen, and says it.
             Assert.Equal("V-1 · W21X44 (no está en el dibujo)", List(page, "Viga del marco").Selected.Label);
-            Choose(List(page, "Viga del marco"), "Un perfil del catálogo");
-            Assert.Equal((null, "AISC-W-W21X44"), (page.Frame.Content.BeamTemplateId, page.Frame.Content.Beam.SectionId));
+            Assert.DoesNotContain("Viga", TabTexts(page));
+        }
 
-            page.PiecesRead(new[] { Column }, null, new SessionId(8)); // of another drawing
-            page.Tab = SteelFramePageTab.Columns;
-            Assert.Single(List(page, "Columna del marco").Options);
+        // The column says how far it goes on over the beam when its own beam is measured from its tip: the frame does not ask it.
+        [Fact]
+        public void HowFarTheColumnGoesOnIsAskedOnlyWhenItDoesNotSayIt()
+        {
+            var page = new Rig(columns: SomeColumns).Open();
+            Assert.Contains(Cells(page), cell => cell.Name == "La columna sigue arriba de la viga");
+            var arrival = page.Frame.Content.Left.Column.Arrivals.Single();
+            page.Change(frame => SteelFrameEditing.With(frame, false, true, side => SteelFrameEditing.WithColumn(side, side.Column with { Arrivals = new[] { arrival with { From = SteelColumnFrom.Top, At = 9 } } }, null)));
+            Assert.Equal((true, 9.0), (page.Parts.Left.SaysAbove, page.Parts.Left.Above));
+            Assert.DoesNotContain(Cells(page), cell => cell.Name == "La columna sigue arriba de la viga");
+        }
+
+        // ------------------------------------------------------------------ the joints
+
+        // The case that was reported, all the way: the page says what is missing, proposes it, and nothing changes until it is applied.
+        [Fact]
+        public void AJointThatDoesNotAgreeIsProposedAndChangesNothingUntilItIsApplied()
+        {
+            var rig = RigWithPieces();
+            var page = Opened(rig, "C-2", "V-1");
+            var state = Assert.IsType<SteelFrameState>(Assert.Single(page.SideBlocks));
+            Assert.Equal(("Las dos uniones: a la columna le falta su parte", false, "Ver la propuesta"), (state.Title, state.Fits, state.Button.Text));
+            Assert.True(page.CanInsert); // D-86
+            Assert.StartsWith("Hay dos uniones sin arreglar", page.OpenJointsText);
+
+            var before = page.Frame;
+            state.Button.Press();
+            Assert.Equal((SteelFramePageTab.Joints, state.Title, true), (page.Tab, State(page), page.IsProposing));
+            Assert.Equal(new[] { "Arreglar la columna", "Poner otra unión en las dos piezas" }, Ways(page, "Cómo se arregla").Select(way => way.Header));
+            Assert.Equal((true, "recomendada"), (Ways(page, "Cómo se arregla")[0].IsChosen, Ways(page, "Cómo se arregla")[0].Extra));
+            var changes = Changes(page);
+            Assert.Contains(changes, line => line.StartsWith("+ Atiesador", StringComparison.Ordinal) && line.EndsWith("4 piezas", StringComparison.Ordinal));
+            Assert.Contains(changes, line => line.StartsWith("+ 12 barrenos Ø 13/16\" en su patín derecho", StringComparison.Ordinal));
+            Assert.Contains("· Se queda como está", changes); // the beam
+            Assert.DoesNotContain(changes, line => line.StartsWith("−", StringComparison.Ordinal));
+            Assert.Equal(new[] { "Solo en este marco", "En una plantilla nueva", "En la plantilla «C-2»" }, Ways(page, "Dónde queda el cambio").Select(way => way.Header));
+            Assert.Empty(rig.Door.Writes);
+            Assert.Contains("las 2 columnas sueltas", Way(page, "En la plantilla «C-2»").Text);
+            Assert.True(Way(page, "Solo en este marco").IsChosen);
+            Assert.Equal(before, page.Frame);
+
+            Press(page, "Aplicar la propuesta");
+            var column = page.Frame.Content.Left.Column;
+            Assert.Equal((WithGussets.Gussets.Single(), WithGussets.Base, "KC-2", true), (column.Gussets.Single(), column.Base, page.Frame.Content.Left.ColumnTemplateId, page.Frame.Content.Left.IsColumnChanged)); // what it had is still there
+            Assert.Equal((page.Frame.Content.Left, before.Content.Beam), (page.Frame.Content.Right, page.Frame.Content.Beam));
+            Assert.Equal(("Las dos uniones: coinciden", false, string.Empty), (State(page), page.IsProposing, page.OpenJointsText));
+            Assert.Contains("Solo en este marco: la plantilla no se tocó.", Done(page));
+            Assert.Equal("Uniones ✓", page.Tabs.Buttons[1].Text);
+            Assert.Empty(rig.Door.Writes);
+
+            Press(page, "Deshacer lo que se aplicó");
+            Assert.Equal((before, true), (page.Frame, page.IsProposing));
         }
 
         [Fact]
-        public void AThicknessIsAGaugeAFractionOrAnyOther()
+        public void WhatIsAppliedCanStayInANewTemplate()
         {
-            var page = new Rig().Open();
-            page.Tab = SteelFramePageTab.Joints;
-            Choose(List(page, "Espesor de la placa de extremo"), "Personalizado…");
-            Assert.Equal(0.5, Joint(page).EndPlate.Thickness); // nothing changes until it is written
-            Box(page, "Espesor de la placa de extremo, personalizado").Text = "19/32";
-            Assert.Equal(0.59375, Joint(page).EndPlate.Thickness);
-            Choose(List(page, "Espesor de la placa de extremo"), "1\"");
-            Assert.Equal(1, Joint(page).EndPlate.Thickness);
-            Assert.DoesNotContain(Cells(page), cell => cell.Name == "Espesor de la placa de extremo, personalizado");
+            var rig = RigWithPieces();
+            var page = Opened(rig, "C-2", "V-1");
+            Show(page, "Uniones");
+            Way(page, "En una plantilla nueva").IsChosen = true;
+            var box = NameBox(page, "Nombre de la plantilla nueva de columna");
+            Assert.Equal("C-5", box.Text);
+            MezzanineButton ApplyButton() => Cells(page).OfType<MezzanineButton>().Single(cell => cell.Name == "Aplicar la propuesta");
+            box.Text = "C-1";
+            Assert.False(ApplyButton().IsEnabled); // another one has it
+            NameBox(page, "Nombre de la plantilla nueva de columna").Text = "C-2 con unión";
+            Assert.True(ApplyButton().IsEnabled);
+            ApplyButton().Press();
+            var request = Assert.Single(rig.Door.Writes);
+            Assert.Equal(("C-2 con unión", page.Frame.Content.Left.Column, false), (request.ColumnTemplate.Name, request.ColumnTemplate.Content, SomeColumns.Any(entry => entry.Template.Id == request.ColumnTemplate.Id)));
+            Assert.Equal("KC-2", page.Frame.Content.Left.ColumnTemplateId); // until it is written
+            AnswerPieces(rig, SomeColumns, SomeBeams);
+            Assert.Equal((request.ColumnTemplate.Id, "C-2 con unión", false, false), (page.Frame.Content.Left.ColumnTemplateId, page.Frame.Content.Right.ColumnTemplateName, page.Frame.Content.Left.IsColumnChanged, page.StatusFailed));
+            Assert.Contains("en la plantilla nueva «C-2 con unión»", Done(page));
+            Press(page, "Deshacer lo que se aplicó");
+            Assert.Equal((WithGussets, "KC-2"), (page.Frame.Content.Left.Column, page.Frame.Content.Left.ColumnTemplateId));
         }
+
+        // Or in the one it follows: the drawing writes it, with the loose ones. When AutoCAD does not write it, the change stays only here, and it is said.
+        [Fact]
+        public void WhatIsAppliedCanStayInItsTemplate()
+        {
+            var rig = RigWithPieces();
+            var page = Opened(rig, "C-2", "V-1");
+            Show(page, "Uniones");
+            Way(page, "En la plantilla «C-2»").IsChosen = true;
+            Press(page, "Aplicar la propuesta");
+            var request = Assert.Single(rig.Door.Writes);
+            Assert.Equal(("KC-2", "C-2", page.Frame.Content.Left.Column), (request.ColumnTemplate.Id, request.ColumnTemplate.Name, request.ColumnTemplate.Content));
+            AnswerPieces(rig, SomeColumns, SomeBeams);
+            Assert.Equal(("KC-2", false), (page.Frame.Content.Left.ColumnTemplateId, page.Frame.Content.Left.IsColumnChanged));
+            Assert.Contains("en la plantilla «C-2»", Done(page));
+
+            var other = RigWithPieces();
+            page = Opened(other, "C-2", "V-1");
+            Show(page, "Uniones");
+            Way(page, "En la plantilla «C-2»").IsChosen = true;
+            Press(page, "Aplicar la propuesta");
+            other.Door.Written(SteelFrameDoorTexts.Failed(other.Door.Writes[0], "La capa está bloqueada."));
+            Assert.Equal((true, true, true), (page.StatusFailed, page.StatusText.EndsWith("El cambio quedó solo en este marco.", StringComparison.Ordinal), page.Frame.Content.Left.IsColumnChanged));
+
+            // One that could not even be asked leaves the page as it was.
+            other = RigWithPieces();
+            page = Opened(other, "C-2", "V-1");
+            Show(page, "Uniones");
+            Way(page, "En la plantilla «C-2»").IsChosen = true;
+            other.Door.Answer = RackCadClassicResult.Without(RackCadClassicStatus.Busy, "AutoCAD está ocupado.");
+            var before = page.Frame;
+            Press(page, "Aplicar la propuesta");
+            Assert.Equal((before, true), (page.Frame, page.StatusFailed));
+
+            // While the templates of the drawing are not read there is none to write: only here.
+            other = RigWithPieces();
+            page = Opened(other, "C-2", "V-1");
+            Show(page, "Uniones");
+            Way(page, "En una plantilla nueva").IsChosen = true;
+            other.Door.DuringTheRead = null;
+            other.Present(8);
+            Assert.True(Way(page, "Solo en este marco").IsChosen);
+            Assert.False(Way(page, "En una plantilla nueva").IsEnabled);
+        }
+
+        // Whatever the two pieces have, every way of joining them is right once it is applied, and it says what it changed.
+        [Fact]
+        public void EveryProposalAgreesOnceItIsApplied()
+        {
+            var seen = new HashSet<string>();
+            foreach (var column in SomeColumns)
+                foreach (var beam in SomeBeams.Append(V("V-5", BeamFor(SteelFrameJointKind.EndPlate))).Append(V("V-6", BeamFor(SteelFrameJointKind.WebAngles))))
+                {
+                    var page = RigWithPieces().Open();
+                    page.Change(_ => Of(column.Template.Content, beam.Template.Content));
+                    Show(page, "Uniones");
+                    if (!page.IsProposing) continue;
+                    var before = page.Frame;
+                    var ways = Ways(page, "Cómo se arregla").Select(way => way.Header + ". " + way.Text).ToArray();
+                    Assert.Equal(ways.Distinct(), ways);
+                    for (var at = 0; at < ways.Length; at++)
+                    {
+                        Ways(page, "Cómo se arregla")[at].IsChosen = true;
+                        seen.Add(ways[at]);
+                        Assert.True(Changes(page).Any(line => line[0] != '·'), column.Template.Name + " y " + beam.Template.Name + ", " + ways[at]);
+                        Press(page, "Aplicar la propuesta");
+                        Assert.True(State(page).EndsWith("coinciden", StringComparison.Ordinal), column.Template.Name + " y " + beam.Template.Name + ", " + ways[at] + ": " + State(page));
+                        Assert.StartsWith("Listo. ", Done(page));
+                        Assert.DoesNotContain("plantilla", Done(page)); // they follow none
+                        page.Undo();
+                        Assert.Equal(before, page.Frame);
+                    }
+                }
+
+            Assert.True(seen.Count >= 6, string.Join(", ", seen));
+        }
+
+        // «Poner otra unión»: every one of the list, in both pieces.
+        [Fact]
+        public void AnotherJointIsChosenFromTheListForBothPieces()
+        {
+            var page = Opened(RigWithPieces(), "C-2", "V-2");
+            Show(page, "Uniones");
+            Assert.Equal("Las dos uniones: ninguna de las dos trae la unión", State(page));
+            Assert.Equal(new[] { "Ponerles la unión a las dos" }, Ways(page, "Cómo se arregla").Select(way => way.Header));
+            Assert.Equal((new[] { "Solo en este marco", "En plantillas nuevas", "En las plantillas «C-2» y «V-2»" }), Ways(page, "Dónde queda el cambio").Select(way => way.Header));
+            var labels = List(page, "Unión para las dos piezas").Options.Select(option => option.Label).ToArray();
+            Assert.Equal(Enum.GetValues<SteelFrameJointKind>().Length, labels.Length); // a W12X65 and a W21X44 take them all
+            foreach (var label in labels)
+            {
+                Choose(List(page, "Unión para las dos piezas"), label);
+                Assert.Equal(label, List(page, "Unión para las dos piezas").Selected.Label);
+                Press(page, "Aplicar la propuesta");
+                Assert.True(page.Tabs.Buttons[1].Text.StartsWith("Uniones", StringComparison.Ordinal) && State(page).EndsWith("coinciden", StringComparison.Ordinal), label + ": " + State(page));
+                Assert.Equal(WithGussets.Gussets.Single(), page.Frame.Content.Left.Column.Gussets.First(gusset => !gusset.IsAtTop)); // the gussets of the base are always there
+                page.Undo();
+            }
+        }
+
+        // Two columns that are not the same: each joint is looked at and fixed on its own.
+        [Fact]
+        public void EachJointIsFixedOnItsOwnWhenTheColumnsAreNotTheSame()
+        {
+            var page = Opened(RigWithPieces(), "C-1", "V-1");
+            Check(page, "Las dos columnas iguales").IsChecked = false;
+            Choose(List(page, "Columna B del marco"), "C-2 · W12X65");
+            Assert.Equal(new[] { "La unión A: coinciden", "La unión B: a la columna le falta su parte" }, page.SideBlocks.Cast<SteelFrameState>().Select(state => state.Title));
+            Assert.StartsWith("Hay una unión sin arreglar", page.OpenJointsText);
+            page.SideBlocks.Cast<SteelFrameState>().Last().Button.Press();
+            Assert.Equal("La unión B: a la columna le falta su parte", State(page));
+            var (left, beam) = (page.Frame.Content.Left, page.Frame.Content.Beam);
+            Press(page, "Aplicar la propuesta");
+            Assert.Equal(("La unión B: coinciden", left, beam), (State(page), page.Frame.Content.Left, page.Frame.Content.Beam));
+            Press(page, "Unión A");
+            Assert.Equal("La unión A: coinciden", State(page));
+
+            Press(page, "Abrir la columna de la unión");
+            Assert.Equal((SteelFramePiece.ColumnA, "Columna A › C-1"), (page.PieceShown, page.PieceTitle));
+            page.ClosePiece();
+            Assert.Equal(SteelFramePageTab.Joints, page.Tab);
+        }
+
+        // ------------------------------------------------------------------ what is wrong, and the BOM
 
         // What an error is keeps it from being drawn; a notice does not, and it is counted in its tab.
         [Fact]
@@ -757,103 +902,85 @@ namespace RackCad.UI.Tests
         {
             var page = new Rig().Open();
             Assert.Equal(string.Empty, page.NoNoticesText);
-            page.Tab = SteelFramePageTab.Joints;
+            Show(page, "Uniones");
             Assert.StartsWith("Sin avisos", page.NoNoticesText);
-            Choose(List(page, "Tipo de unión"), "Deja girar · Placa de cortante");
-            Assert.Equal((true, true, "Uniones (1 aviso)", string.Empty), (page.HasNotices, page.CanInsert, page.Tabs.Buttons[(int)SteelFramePageTab.Joints].Text, page.NoNoticesText));
+            page.Change(_ => Joined(Bare(), SteelFrameJointKind.WebAngles)!); // it lets the beam turn on both sides
+            Show(page, "Marco");
+            Assert.Equal((true, true, "Marco (1 aviso)"), (page.HasNotices, page.CanInsert, page.Tabs.Buttons[0].Text));
 
-            page.Tab = SteelFramePageTab.Frame;
-            Box(page, "Claro de eje a eje").Text = "30";
+            Box(page, "Claro de eje a eje").Text = "12";
             Assert.True(page.HasErrors);
             Assert.Equal((false, SteelFramePageViewModel.FixFirstText, false), (page.CanInsert, page.InsertReason, page.CanSaveToLibrary));
-            page.Tab = SteelFramePageTab.Bom;
-            Assert.Equal(SteelFramePageViewModel.FixFirstText, Assert.Single(Notes(page)));
+            foreach (var tab in new[] { "Uniones", "BOM" })
+            {
+                Show(page, tab);
+                Assert.Equal(SteelFramePageViewModel.FixFirstText, Assert.Single(Notes(page)));
+            }
+
             page.Undo();
             Assert.True(page.CanInsert);
         }
 
+        // Each piece is counted as its own page counts it.
         [Fact]
-        public void TheBomTellsEachPieceAndItsTwoColumns()
+        public void TheBomTellsEachPieceAsItsPageDoes()
         {
-            var page = new Rig().Open();
-            page.Tab = SteelFramePageTab.Bom;
-            Assert.Equal(2, page.Blocks.OfType<MezzanineTable>().Count());
-            Assert.Contains(page.Blocks.OfType<MezzanineTable>().First().Rows, row => row.Cells.OfType<MezzanineText>().Select(cell => cell.Text).SequenceEqual(new[] { "Perfil W12X65", "2", "148 3/4\"" }));
-            Assert.Contains(page.Blocks.OfType<MezzanineTable>().Last().Rows, row => row.Cells.OfType<MezzanineText>().Select(cell => cell.Text).SequenceEqual(new[] { "Perfil W21X44", "1", "226 5/8\"" }));
-            page.Change(frame => Of("AISC-HSS-RECT-HSS8X8X_375", SteelFrameJointKind.OverPlates, frame, isRight: true, isBoth: false));
-            Assert.Equal(3, page.Blocks.OfType<MezzanineTable>().Count());
+            var page = Opened(RigWithPieces(), "C-2", "V-1");
+            Show(page, "BOM");
+            var tables = page.Blocks.OfType<MezzanineTable>().ToList();
+            Assert.Equal(2, tables.Count);
+            string[] Row(MezzanineTableRow row) => row.Cells.OfType<MezzanineText>().Select(cell => cell.Text).ToArray();
+            Assert.Contains(tables[0].Rows, row => Row(row).SequenceEqual(new[] { "Perfil W12X65", "2", "148 3/4\"" }));
+            Assert.Contains(tables[0].Rows.Select(row => string.Join(" | ", Row(row))), row => row.StartsWith("Cartabón ", StringComparison.Ordinal) && row.Contains(" | 4 | ", StringComparison.Ordinal));
+            Assert.Contains(tables[1].Rows, row => Row(row).SequenceEqual(new[] { "Perfil W21X44", "1", "226 5/8\"" }));
+            Assert.Contains(Notes(page), note => note.StartsWith("Hay uniones sin arreglar", StringComparison.Ordinal));
+            var own = SteelColumnBom.Build(page.Parts.Left.Own, Sections).Components.Single();
+            Assert.Equal(own.Pieces.Count, tables[0].Rows.Count);
+
+            page.ChangeContent(content => content with { Right = SteelFrameEditing.WithColumn(content.Right, SomeColumns[0].Template.Content, SomeColumns[0].Template) });
+            Assert.Equal(new[] { "La columna A: ", "La columna B: ", "La viga: " }, page.Blocks.OfType<MezzanineTitle>().Select(title => title.Text.Substring(0, title.Text.IndexOf(':') + 2)));
         }
 
         // ------------------------------------------------------------------ the pictures
 
         // Whatever the frame has, what is drawn is on the sheet: no number that is not one, and nothing out of the whole.
-        // One angle, at the front of the beam: at the right of a column and at the left of the other.
         [Fact]
-        public void TwoColumnsThatAreMirroredAreSaidApart()
-        {
-            var rig = new Rig();
-            var page = rig.Open();
-            page.Tab = SteelFramePageTab.Columns;
-            Assert.Contains("Las dos columnas son la misma pieza: la B es la A girada.", Notes(page));
-            var angle = SteelFrameJoints.New(SteelFrameJointKind.WebAngles);
-            rig.OpenFirst(With(Start, false, true, side => side with { Joint = angle with { Angles = angle.Angles with { AtBothSides = false } } }));
-            page.Tab = SteelFramePageTab.Columns;
-            const string Mirrored = "Las dos columnas son piezas distintas: una es el espejo de la otra, porque lo que recibe a la viga va de un solo lado.";
-            Assert.Contains(Mirrored, Notes(page));
-            page.Tab = SteelFramePageTab.Bom;
-            var titles = page.Blocks.OfType<MezzanineTitle>().Select(title => title.Text).ToList();
-            Assert.Equal(new[] { "La columna A: ", "La columna B: ", "La viga: " }, titles.Select(title => title.Substring(0, title.IndexOf(':') + 2)));
-            Assert.Contains(Mirrored, Notes(page));
-            page.ChangeContent(content => content with { Right = content.Right with { Joint = SteelFrameJoints.New(SteelFrameJointKind.Seat) } });
-            page.Tab = SteelFramePageTab.Columns;
-            Assert.Contains("Las dos columnas son piezas distintas.", Notes(page));
-        }
-
-        [Fact]
-        public void TheClearHeightSaysWhatTheCapGoesDown()
-        {
-            var rig = new Rig();
-            var page = rig.Open();
-            Assert.DoesNotContain(Notes(page), note => note.Contains("la tapa baja", StringComparison.Ordinal));
-            rig.OpenFirst(With(Start, false, true, side => side with { Joint = SteelFrameJoints.New(SteelFrameJointKind.OverPlates) }));
-            page.Tab = SteelFramePageTab.Frame;
-            Assert.Contains(Notes(page), note => note.EndsWith("Junto a la columna, la tapa baja 1 1/4\" más que la libre.", StringComparison.Ordinal));
-        }
-
-        [Fact]
-        public void EveryTabIsDrawnWhateverTheFrameHas()
+        public void EverythingIsDrawnWhateverTheFrameHas()
         {
             StaTestRunner.Run(() =>
             {
-                foreach (var section in SomeColumns)
+                static void Check(IReadOnlyList<SteelBeamPicture> pictures, string where)
+                {
+                    Assert.NotEmpty(pictures);
+                    foreach (var picture in pictures)
+                    {
+                        var canvas = picture.Sheet.Done();
+                        var what = where + ", " + picture.Sheet.Name;
+                        Assert.True(canvas.Width > 0 && canvas.Height > 0 && canvas.Height < 700, what + ": " + canvas.Height);
+                        Assert.DoesNotContain(picture.Sheet.Texts, text => text.Contains("NaN") || text.Contains("∞") || text.Contains("--"));
+                        foreach (var path in canvas.Children.OfType<System.Windows.Shapes.Path>())
+                        {
+                            var bounds = path.Data.Bounds;
+                            Assert.True(bounds.Left > -1 && bounds.Top > -1 && bounds.Right < canvas.Width + 1 && bounds.Bottom < canvas.Height + 1, what + ": " + bounds);
+                        }
+                    }
+                }
+
+                foreach (var section in new[] { "AISC-W-W12X65", "AISC-HSS-RECT-HSS8X8X_375", "AISC-W-W8X31" })
                     foreach (var kind in Enum.GetValues<SteelFrameJointKind>())
-                        foreach (var goesOn in new[] { true, false })
-                            foreach (var (span, height) in new[] { (144.0, 144.0), (720, 120), (120, 480) })
-                            {
-                                var frame = Of(section, kind);
-                                frame = With(frame, true, false, side => SteelFrameEditing.WithColumn(side, SteelFrameEditing.ColumnOf("AISC-W-W10X49", Sections), null, Sections));
-                                if (!goesOn) frame = With(frame, false, true, side => side with { Top = new SteelFrameTop(null, 0.5) });
-                                var parts = SteelFrameParts.Of(frame with { Span = span, Height = height }, Sections);
-                                foreach (var tab in Enum.GetValues<SteelFramePageTab>().Where(tab => tab != SteelFramePageTab.Bom))
-                                    foreach (var isRight in new[] { false, true })
-                                    {
-                                        var pictures = SteelFramePictures.Of(parts, tab, isRight);
-                                        Assert.NotEmpty(pictures);
-                                        foreach (var picture in pictures)
-                                        {
-                                            var canvas = picture.Sheet.Done();
-                                            var what = string.Join(", ", section, kind, goesOn, span, tab, isRight, picture.Sheet.Name);
-                                            Assert.True(picture.Sheet.Shapes > 0, what);
-                                            Assert.True(canvas.Width > 0 && canvas.Height > 0 && canvas.Height < 700, what + ": " + canvas.Height);
-                                            Assert.DoesNotContain(picture.Sheet.Texts, text => text.Contains("NaN") || text.Contains("∞") || text.Contains("--"));
-                                            foreach (var path in canvas.Children.OfType<System.Windows.Shapes.Path>())
-                                            {
-                                                var bounds = path.Data.Bounds;
-                                                Assert.True(bounds.Left > -1 && bounds.Top > -1 && bounds.Right < canvas.Width + 1 && bounds.Bottom < canvas.Height + 1, what + ": " + bounds);
-                                            }
-                                        }
-                                    }
-                            }
+                        foreach (var (span, height) in new[] { (144.0, 144.0), (720, 120), (120, 480) })
+                        {
+                            var bare = Bare(section) with { Span = span, Height = height };
+                            var (parts, where) = (SteelFrameParts.Of(bare, Sections), string.Join(", ", section, kind, span));
+                            var check = new SteelFrameCheck(parts);
+                            if (SteelFrameFixes.With(check, false, kind, Sections) is not { } fix) continue;
+                            var after = new SteelFrameCheck(SteelFrameParts.Of(fix.Frame, Sections));
+                            Check(SteelFramePictures.Whole(after.Parts), where);
+                            Check(SteelFramePictures.Joint(after.Left), where);
+                            Check(SteelFramePictures.Joint(after.Right), where);
+                            Check(SteelFramePictures.BeforeAndAfter(check.Left, after.Left), where + ", antes y después");
+                            Check(SteelFramePictures.BeforeAndAfter(after.Right, check.Right), where + ", al revés");
+                        }
             });
         }
 
@@ -862,16 +989,16 @@ namespace RackCad.UI.Tests
         {
             StaTestRunner.Run(() =>
             {
-                string[] Texts(SteelFrame frame, SteelFramePageTab tab, bool isRight = false) => SteelFramePictures.Of(SteelFrameParts.Of(frame, Sections), tab, isRight).SelectMany(picture => picture.Sheet.Texts).ToArray();
-                void Says(string[] texts, params string[] wanted) => Assert.All(wanted, text => Assert.Contains(text, texts));
-                Says(Texts(Start, SteelFramePageTab.Frame), "Frontal", "Planta", "Lateral derecha", "El marco en 3D", "A", "B", "claro 240\" (20 ft)", "viga, de punta a punta 227 5/8\"", "144\"", "113\"", "150\"");
-                Says(Texts(Start, SteelFramePageTab.Joints), "La unión de la columna A, de lado", "placa 31\"", "a lo largo 12\"", "alto 6\"", "gramil 5 1/2\"", "ancho 8\"", "viga a 144\"");
-                Says(Texts(Start, SteelFramePageTab.Joints, isRight: true), "La unión de la columna B, de lado");
-                Says(Texts(Start, SteelFramePageTab.Columns), "150\"", "144\"");
-                Says(Texts(Start, SteelFramePageTab.Beam), "de punta a punta 227 5/8\"", "el perfil se corta a 226 5/8\"");
-                Says(Texts(Start, SteelFramePageTab.Bases), "ancho 22\"", "fondo 22\"", "orilla 2 1/2\"");
-                Says(Texts(Of("AISC-W-W12X65", SteelFrameJointKind.OverPlates), SteelFramePageTab.Joints), "vuelo 6\"", "placas 13\"", "placas 14\"", "columna: placa 3/4\" × 14\"", "viga: placa 1/2\" × 14\"");
-                Says(Texts(Of("AISC-W-W12X65", SteelFrameJointKind.WebAngles), SteelFramePageTab.Joints), "la viga, 1/2\" corta", "barrenos a 2 1/4\"");
+                static SteelFrameCheck Check(SteelFrame frame) => new(SteelFrameParts.Of(frame, Sections));
+                static string[] Texts(IReadOnlyList<SteelBeamPicture> pictures) => pictures.SelectMany(picture => picture.Sheet.Texts).ToArray();
+                static void Says(string[] texts, params string[] wanted) => Assert.All(wanted, text => Assert.Contains(text, texts));
+                Says(Texts(SteelFramePictures.Whole(Check(Start).Parts)), "Frontal", "Planta", "Lateral derecha", "El marco en 3D", "A", "B", "claro 240\" (20 ft)", "viga, de punta a punta 227 5/8\"", "144\"", "113\"", "150\"");
+                Says(Texts(SteelFramePictures.Joint(Check(Start).Left)), "La unión de la columna A, de lado", "placa 31\"", "a lo largo 12\"", "alto 6\"", "viga a 144\"", "caen juntos");
+                Says(Texts(SteelFramePictures.Joint(Check(Start).Right)), "La unión de la columna B, de lado");
+                Says(Texts(SteelFramePictures.Joint(Check(Joined(Bare(), SteelFrameJointKind.OverPlates)!).Left)), "vuelo 6\"", "columna: tapa 3/4\" × 14\"", "viga: placa 1/2\" × 14\"");
+                var open = Check(Of(WithGussets, BeamFor(SteelFrameJointKind.HaunchPlate)));
+                var fix = SteelFrameFixes.Of(open, false, Sections).First();
+                Says(Texts(SteelFramePictures.BeforeAndAfter(open.Left, Check(fix.Frame).Left)), "Así están, separadas", "Con la propuesta, separadas", "Así están, de lado", "Con la propuesta, de lado", "+ columna: ninguno", "caen juntos");
             });
         }
 
@@ -916,12 +1043,12 @@ namespace RackCad.UI.Tests
         {
             var rig = new Rig();
             var page = rig.Open();
-            page.Tab = SteelFramePageTab.Bases;
-            Box(page, "Ancho de la placa base").Text = "24";
+            page.Tab = SteelFramePageTab.Frame;
+            Box(page, Above).Text = "24";
             page.Insert();
             rig.Door.Written(new SteelFrameWritten(rig.Door.Writes[0].RequestId, true, false, "Se insertó.", "MAR-9", rig.Door.Writes[0].Frame with { Name = "Marco 3" }));
             page.Undo();
-            Assert.Equal((22.0, "Marco 3", true), (WidthOf(page), page.NameText, page.IsDirty));
+            Assert.Equal((6.0, "Marco 3", true), (AboveOf(page), page.NameText, page.IsDirty));
 
             page.StopEditing();
             Assert.Equal((false, string.Empty), (page.IsEditing, page.NameText)); // a copy is another frame, with a name of its own
@@ -933,16 +1060,16 @@ namespace RackCad.UI.Tests
         {
             var rig = new Rig();
             var page = rig.Open();
-            page.Tab = SteelFramePageTab.Bases;
-            Box(page, "Ancho de la placa base").Text = "24";
+            page.Tab = SteelFramePageTab.Frame;
+            Box(page, Above).Text = "24";
             page.Insert();
-            Box(page, "Ancho de la placa base").Text = "25"; // while it asks
+            Box(page, Above).Text = "25"; // while it asks
             rig.Door.Written(new SteelFrameWritten(rig.Door.Writes[0].RequestId, true, false, "Se insertó.", "MAR-9", rig.Door.Writes[0].Frame with { Name = "Marco 3", Span = 300 }));
-            Assert.Equal((300.0, 25.0, "Marco 3", true), (page.Frame.Span, WidthOf(page), page.NameText, page.IsDirty));
+            Assert.Equal((300.0, 25.0, "Marco 3", true), (page.Frame.Span, AboveOf(page), page.NameText, page.IsDirty));
             page.Undo();
-            Assert.Equal((300.0, 24.0, false), (page.Frame.Span, WidthOf(page), page.IsDirty));
+            Assert.Equal((300.0, 24.0, false), (page.Frame.Span, AboveOf(page), page.IsDirty));
             page.Undo();
-            Assert.Equal((300.0, 22.0, true), (page.Frame.Span, WidthOf(page), page.IsDirty));
+            Assert.Equal((300.0, 6.0, true), (page.Frame.Span, AboveOf(page), page.IsDirty));
             page.UpdateDrawing();
             Assert.Equal(300, rig.Door.Writes[1].Frame.Span);
 
@@ -1151,7 +1278,7 @@ namespace RackCad.UI.Tests
             Assert.Equal((true, true), (rig.Page.IsStale, rig.Page.CanReread));
 
             // The templates come with the page «Plantillas de dibujo» too: the frame is as old as it was.
-            rig.Page.TemplatesRead(Array.Empty<SteelFrameTemplateEntry>(), Session, Array.Empty<SteelColumnTemplate>(), Array.Empty<SteelBeamTemplate>());
+            rig.Page.TemplatesRead(Array.Empty<SteelFrameTemplateEntry>(), Session, Array.Empty<SteelColumnTemplateEntry>(), Array.Empty<SteelBeamTemplateEntry>());
             Assert.True(rig.Page.IsStale);
             rig.Page.StopEditing();
             Assert.False(rig.Page.IsStale);
@@ -1161,7 +1288,7 @@ namespace RackCad.UI.Tests
             back.OpenFirst();
             back.Page.Reset();
             back.Page.DrawingChanged(Session);
-            back.Page.TemplatesRead(Array.Empty<SteelFrameTemplateEntry>(), Session, Array.Empty<SteelColumnTemplate>(), Array.Empty<SteelBeamTemplate>());
+            back.Page.TemplatesRead(Array.Empty<SteelFrameTemplateEntry>(), Session, Array.Empty<SteelColumnTemplateEntry>(), Array.Empty<SteelBeamTemplateEntry>());
             Assert.False(back.Page.IsStale);
             back.Page.Undo();
             Assert.Equal((true, true), (back.Page.IsEditing, back.Page.IsStale));
@@ -1233,20 +1360,20 @@ namespace RackCad.UI.Tests
             page.Reset();
             rig.Present(8);
             Choose(page.TemplateList, "C-1");
-            page.Tab = SteelFramePageTab.Bases;
-            Box(page, "Ancho de la placa base").Text = "9";
+            page.Tab = SteelFramePageTab.Frame;
+            Box(page, Above).Text = "9";
             page.UpdateTemplate();
             var saved = rig.Door.Writes[0].Template;
             rig.Door.Written(new SteelFrameWritten(rig.Door.Writes[0].RequestId, true, false, "Hecho.", Templates: new[] { Entry("T1", "C-1", saved.Content, "MAR-1") }));
             while (!page.IsEditing) page.Undo();
-            Assert.Equal(22.0, WidthOf(page));
+            Assert.Equal(6.0, AboveOf(page));
         }
 
         // The question is about the template it names, whatever is undone while it is open.
         [Fact]
         public void TheTemplateThatIsDeletedIsTheOneThatWasAsked()
         {
-            var rig = new Rig(templates: new[] { Entry("T1", "C-1", Start.Content), Entry("T2", "C-2", Start.Content with { Beam = Beam.Content }) });
+            var rig = new Rig(templates: new[] { Entry("T1", "C-1", Start.Content), Entry("T2", "C-2", Start.Content with { Beam = OtherBeam }) });
             var page = rig.Open();
             Choose(page.TemplateList, "C-2");
             Choose(page.TemplateList, "C-1");
@@ -1268,14 +1395,14 @@ namespace RackCad.UI.Tests
             var page = rig.Page;
             page.Reset();
             Choose(page.TemplateList, "C-1");
-            page.Tab = SteelFramePageTab.Bases;
-            Box(page, "Ancho de la placa base").Text = "9";
+            page.Tab = SteelFramePageTab.Frame;
+            Box(page, Above).Text = "9";
             Assert.Equal("Actualizar plantilla y su marco", page.UpdateTemplateText); // the one of the page is not in the drawing
             page.UpdateTemplate();
             var saved = rig.Door.Writes[0].Template;
             rig.Door.Written(new SteelFrameWritten(rig.Door.Writes[0].RequestId, true, false, "Hecho.", Templates: new[] { Entry("T1", "C-1", saved.Content, "MAR-1") }));
             while (page.CanUndo && !page.IsEditing) page.Undo();
-            Assert.Equal((true, 9.0, false, false), (page.IsEditing, WidthOf(page), page.IsDirty, page.IsOffTemplate)); // it was redrawn with the template
+            Assert.Equal((true, 9.0, false, false), (page.IsEditing, AboveOf(page), page.IsDirty, page.IsOffTemplate)); // it was redrawn with the template
 
             page.Reset();
             Choose(page.TemplateList, "C-1");
@@ -1310,7 +1437,7 @@ namespace RackCad.UI.Tests
         [Fact]
         public void ATemplateGivesItsContentAndNotTheHeight()
         {
-            var other = Start.Content with { Beam = Beam.Content };
+            var other = Start.Content with { Beam = OtherBeam };
             var rig = new Rig(templates: new[] { Entry("T1", "C-1", Start.Content, "MAR-1", "MAR-2"), Entry("T2", "C-2", other) });
             var page = rig.Open();
             Assert.Equal(new[] { "Ninguna", "C-1", "C-2" }, page.TemplateList.Options.Select(option => option.Label).ToArray());
@@ -1320,27 +1447,22 @@ namespace RackCad.UI.Tests
 
             // Changed, it says it and offers both ways out.
             Choose(page.TemplateList, "C-1");
-            page.Tab = SteelFramePageTab.Bases;
-            Box(page, "Ancho de la placa base").Text = "9";
+            page.Tab = SteelFramePageTab.Frame;
+            Box(page, Above).Text = "9";
             Assert.True(page.IsOffTemplate);
             Assert.Equal("Actualizar plantilla y sus 2 marcos", page.UpdateTemplateText);
             page.BackToTemplate();
             Assert.Equal((false, Start.Content), (page.IsOffTemplate, page.Frame.Content));
 
-            Box(page, "Ancho de la placa base").Text = "9";
+            Box(page, Above).Text = "9";
             page.UpdateTemplate();
             var request = Assert.Single(rig.Door.Writes);
-            Assert.Equal((SteelFrameTemplateAction.Save, "T1", 9.0), (request.TemplateAction, request.Template.Id, request.Template.Content.Left.Base.Plate.Width));
+            Assert.Equal((SteelFrameTemplateAction.Save, "T1", 9.0), (request.TemplateAction, request.Template.Id, request.Template.Content.Left.Above));
 
             // Let go, it stays as it is.
             rig.Door.Written(new SteelFrameWritten(request.RequestId, true, false, "Hecho.", Templates: new[] { Entry("T1", "C-1", request.Template.Content, "MAR-1", "MAR-2") }));
-            page.Tab = SteelFramePageTab.Bases;
-            Box(page, "Grueso del grout").Text = "3";
-            Check(page, "Grout debajo de la placa").IsChecked = false;
             Choose(page.TemplateList, "Ninguna");
-            Assert.Equal((null, 9.0), (page.Frame.TemplateId, WidthOf(page)));
-            Check(page, "Grout debajo de la placa").IsChecked = true;
-            Assert.Equal(3, page.Frame.Content.Left.Base.Plate.Grout); // the frame is the same, and so is what it had
+            Assert.Equal((null, 9.0), (page.Frame.TemplateId, AboveOf(page)));
         }
 
         // The frame opened goes with the template it changes, and it is counted apart from the others.
@@ -1351,11 +1473,11 @@ namespace RackCad.UI.Tests
             var rig = new Rig();
             rig.OpenFirst(frame, Entry("T1", "C-1", Start.Content, "MAR-1", "MAR-2"));
             var page = rig.Page;
-            page.Tab = SteelFramePageTab.Bases;
-            Box(page, "Ancho de la placa base").Text = "9";
+            page.Tab = SteelFramePageTab.Frame;
+            Box(page, Above).Text = "9";
             Assert.Equal("Actualizar plantilla y su otro marco", page.UpdateTemplateText);
             page.UpdateTemplate();
-            Assert.Equal(("MAR-1", 9.0), (rig.Door.Writes[0].RackId, rig.Door.Writes[0].Frame.Content.Left.Base.Plate.Width));
+            Assert.Equal(("MAR-1", 9.0), (rig.Door.Writes[0].RackId, rig.Door.Writes[0].Frame.Content.Left.Above));
             rig.Door.Written(new SteelFrameWritten(rig.Door.Writes[0].RequestId, true, false, "Hecho.", "MAR-1", rig.Door.Writes[0].Frame, new[] { Entry("T1", "C-1", rig.Door.Writes[0].Template.Content, "MAR-1", "MAR-2") }));
             Assert.Equal((false, false), (page.IsDirty, page.IsOffTemplate));
         }
@@ -1363,7 +1485,7 @@ namespace RackCad.UI.Tests
         [Fact]
         public void ATemplateIsRenamedAndDeletedAndTheFrameStaysAsItIs()
         {
-            var rig = new Rig(templates: new[] { Entry("T1", "C-1", Start.Content), Entry("T2", "C-2", Start.Content with { Beam = Beam.Content }) });
+            var rig = new Rig(templates: new[] { Entry("T1", "C-1", Start.Content), Entry("T2", "C-2", Start.Content with { Beam = OtherBeam }) });
             var page = rig.Open();
             Choose(page.TemplateList, "C-1");
             page.Ask(SteelFrameTemplateQuestion.Rename);
@@ -1485,6 +1607,8 @@ namespace RackCad.UI.Tests
             return page;
         }
 
+        private static Button ButtonOf(DependencyObject root, string name) => Descendants<Button>(root).Single(button => AutomationProperties.GetName(button) == name);
+
         [Fact]
         public void TheViewShowsEveryTabAndItsButtonsDoWhatTheySay()
         {
@@ -1493,17 +1617,20 @@ namespace RackCad.UI.Tests
                 var rig = new Rig();
                 var page = ShownIn(rig, out var window);
                 Assert.Equal(Visibility.Visible, window.SteelFramePage.Visibility);
-                foreach (var tab in Enum.GetValues<SteelFramePageTab>())
+                for (var at = 0; at < rig.Page.Tabs.Buttons.Count; at++)
                 {
-                    Click(Descendants<Button>(page.SteelFrameTabs).Single(button => ((MezzanineButton)button.DataContext).Name == rig.Page.Tabs.Buttons[(int)tab].Name));
-                    Assert.Equal(tab, rig.Page.Tab);
+                    Click(Descendants<Button>(page.SteelFrameTabs).Single(button => ((MezzanineButton)button.DataContext).Name == rig.Page.Tabs.Buttons[at].Name));
                     page.Show();
                     Lay(window);
 
-                    // Every box, list and mark of the tab is on the screen with its name, and its pictures are drawn.
+                    // Every box, list and mark of the tab is on the screen with its name, and its pictures are drawn; a piece is its own page.
                     var names = Descendants<Control>(page).Select(AutomationProperties.GetName).ToHashSet(StringComparer.Ordinal);
                     Assert.All(Cells(rig.Page).Where(cell => cell.Name.Length > 0), cell => Assert.Contains(cell.Name, names));
-                    Assert.Equal(tab == SteelFramePageTab.Bom, page.Pictures.Count == 0);
+                    var isPiece = rig.Page.PieceShown != null;
+                    Assert.Equal(isPiece || rig.Page.Tab == SteelFramePageTab.Bom, page.Pictures.Count == 0);
+                    Assert.Equal((isPiece, isPiece ? Visibility.Collapsed : Visibility.Visible), (page.SteelFramePieceHost.Content != null, page.SteelFrameOwn.Visibility));
+                    if (rig.Page.Tab == SteelFramePageTab.ColumnA) Assert.IsType<SteelColumnPageView>(page.SteelFramePieceHost.Content);
+                    if (rig.Page.Tab == SteelFramePageTab.Beam) Assert.IsType<SteelBeamPageView>(page.SteelFramePieceHost.Content);
                 }
 
                 Assert.False(page.SteelFrameUpdateButton.IsEnabled);
@@ -1515,30 +1642,121 @@ namespace RackCad.UI.Tests
             });
         }
 
+        // The page of a piece, inside this one, has only its fields: what is of a loose piece is not there, and the buttons of the strip go back and bring the template.
+        [Fact]
+        public void TheViewOpensAPieceAndGoesBack()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = RigWithPieces();
+                var page = ShownIn(rig, out var window);
+                void Again()
+                {
+                    page.Show();
+                    (page.SteelFramePieceHost.Content as SteelColumnPageView)?.Show();
+                    Lay(window);
+                }
+
+                Choose(List(rig.Page, "Columna del marco"), "C-2 · W12X65");
+                Again();
+                Assert.Equal(Visibility.Collapsed, page.SteelFramePieceStrip.Visibility);
+                Click(ButtonOf(page, "Columna: abrir en su página"));
+                Again();
+                Assert.Equal((Visibility.Visible, Visibility.Collapsed, "Columna › C-2"), (page.SteelFramePieceStrip.Visibility, page.SteelFrameTabs.Visibility, page.SteelFramePieceTitle.Text));
+                Assert.Equal((false, false), (IsShown(page.SteelFramePieceTemplateBack, page), IsShown(page.SteelFramePieceTemplateUpdate, page)));
+                var piece = Assert.IsType<SteelColumnPageView>(page.SteelFramePieceHost.Content);
+                var seen = Descendants<Control>(piece).Where(element => IsShown(element, page)).Select(AutomationProperties.GetName).ToList();
+                Assert.Contains("Buscar el perfil de la columna", seen);
+                Assert.DoesNotContain(seen, name => name.Contains("Insertar", StringComparison.Ordinal) || name.Contains("Nombre", StringComparison.Ordinal) || name.Contains("plantilla", StringComparison.OrdinalIgnoreCase));
+
+                var column = (SteelColumnPageViewModel)rig.Page.PiecePage;
+                column.Tab = SteelColumnPageTab.Base;
+                ((SteelBeamMeasure)InPiece(rig.Page, "Ancho de la placa base")).Text = "24";
+                Again();
+                Assert.Equal((true, true), (IsShown(page.SteelFramePieceTemplateBack, page), page.SteelFramePieceTemplateUpdate.IsEnabled));
+                Click(page.SteelFramePieceTemplateBack);
+                Assert.Equal(WithGussets, rig.Page.Frame.Content.Left.Column);
+                Again();
+                Click(page.SteelFramePieceBack);
+                Again();
+                Assert.Equal((Visibility.Collapsed, Visibility.Visible, true), (page.SteelFramePieceStrip.Visibility, page.SteelFrameTabs.Visibility, page.SteelFramePieceHost.Content == null));
+            });
+        }
+
+        // The proposal, on the screen: what there is and what there would be, side by side, and the button that puts it.
+        [Fact]
+        public void TheViewShowsTheProposalAndAppliesIt()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var rig = RigWithPieces();
+                var page = ShownIn(rig, out var window);
+                Choose(List(rig.Page, "Columna del marco"), "C-2 · W12X65");
+                Choose(List(rig.Page, "Viga del marco"), "V-1 · W21X44");
+                page.Show();
+                Lay(window);
+                Click(ButtonOf(page, "Las dos uniones: ver"));
+                page.Show();
+                Lay(window);
+                Assert.Equal((SteelFramePageTab.Joints, Visibility.Visible, 6), (rig.Page.Tab, page.SteelFrameKey.Visibility, page.Pictures.Count));
+                RadioButton Way(string header) => Descendants<RadioButton>(page).Single(button => (button.DataContext as SteelFrameChoice)?.Header == header);
+                Assert.Equal((true, false), (Way("Arreglar la columna").IsChecked, Way("En una plantilla nueva").IsChecked));
+                Way("En una plantilla nueva").IsChecked = true;
+                page.Show();
+                Lay(window);
+                Assert.Equal((false, true), (Way("Solo en este marco").IsChecked, Way("En una plantilla nueva").IsChecked));
+                var box = Descendants<TextBox>(page).Single(one => AutomationProperties.GetName(one) == "Nombre de la plantilla nueva de columna");
+                Assert.Equal("C-5", box.Text);
+                Way("Solo en este marco").IsChecked = true;
+                page.Show();
+                Lay(window);
+                Assert.DoesNotContain(Descendants<TextBox>(page), one => AutomationProperties.GetName(one) == "Nombre de la plantilla nueva de columna");
+
+                Click(ButtonOf(page, "Aplicar la propuesta"));
+                page.Show();
+                Lay(window);
+                Assert.True(rig.Page.Frame.Content.Left.IsColumnChanged);
+                Assert.Equal(Visibility.Collapsed, page.SteelFrameKey.Visibility);
+                Click(ButtonOf(page, "Deshacer lo que se aplicó"));
+                Assert.False(rig.Page.Frame.Content.Left.IsColumnChanged);
+            });
+        }
+
         // The list whose own choice makes the tab again, and the one of the templates: their options cannot be replaced inside their commit (WPF throws, and AutoCAD with it).
         [Fact]
         public void AListThatMakesItsTabAgainIsReplacedAfterItsGesture()
         {
             StaTestRunner.Run(() =>
             {
-                var rig = new Rig();
+                var rig = RigWithPieces();
                 var page = ShownIn(rig, out var window);
-                rig.Page.Tab = SteelFramePageTab.Joints;
-                page.Show();
-                Lay(window);
                 ComboBox Combo(string name) => Descendants<ComboBox>(page).Single(box => AutomationProperties.GetName(box) == name);
-                var combo = Combo("Tipo de unión");
+                var combo = Combo("Columna del marco");
                 combo.IsDropDownOpen = true;
                 combo.SelectedIndex = 1;
-                Assert.Equal(SteelFrameJointKind.EndPlate, Joint(rig.Page).Kind);
+                Assert.Equal("KC-2", rig.Page.Frame.Content.Left.ColumnTemplateId);
                 Assert.Contains(combo, Descendants<ComboBox>(page)); // still there until the gesture ends
                 combo.IsDropDownOpen = false;
                 page.Show();
                 Lay(window);
-                Assert.NotSame(combo, Combo("Tipo de unión"));
-                Assert.Equal(1, Combo("Tipo de unión").SelectedIndex);
+                Assert.NotSame(combo, Combo("Columna del marco"));
+                Assert.Equal(1, Combo("Columna del marco").SelectedIndex);
+
+                // The one of the joints too.
+                Choose(List(rig.Page, "Viga del marco"), "V-2 · W21X44");
+                rig.Page.Tab = SteelFramePageTab.Joints;
+                page.Show();
+                Lay(window);
+                combo = Combo("Unión para las dos piezas");
+                combo.IsDropDownOpen = true;
+                combo.SelectedIndex = 3;
+                combo.IsDropDownOpen = false;
+                page.Show();
+                Lay(window);
+                Assert.Equal(3, Combo("Unión para las dos piezas").SelectedIndex);
 
                 // A template the drawing does not have goes from the list when the frame lets it go.
+                rig.Page.Undo();
                 rig.Page.Undo();
                 rig.OpenFirst(SteelFrameTemplates.Follow(Start, new SteelFrameTemplate("T9", "De otro dibujo", Start.Content)));
                 page.Show();
@@ -1560,12 +1778,23 @@ namespace RackCad.UI.Tests
         {
             StaTestRunner.Run(() =>
             {
-                var page = ShownIn(new Rig(), out var window);
-                var inside = new FrameworkElement[] { page }.Concat(Descendants<FrameworkElement>(page)).ToList();
-                var named = inside.OfType<Control>().Select(AutomationProperties.GetName).Where(name => !string.IsNullOrEmpty(name)).ToList();
-                Assert.Equal(named.Distinct(StringComparer.Ordinal), named);
-                var outside = Descendants<FrameworkElement>(window).Except(inside).Select(AutomationProperties.GetName).Where(name => !string.IsNullOrEmpty(name)).ToHashSet(StringComparer.Ordinal);
-                Assert.DoesNotContain(named, outside.Contains);
+                var rig = RigWithPieces();
+                var page = ShownIn(rig, out var window);
+                for (var at = 0; at < 6; at++)
+                {
+                    if (at < 5) rig.Page.Tabs.Buttons[at].Press();
+                    else rig.Page.Change(_ => Of(WithGussets, SomeBeams[0].Template.Content)); // the BOM, and then a proposal
+                    if (at == 5) rig.Page.Tab = SteelFramePageTab.Joints;
+                    page.Show();
+                    (page.SteelFramePieceHost.Content as SteelColumnPageView)?.Show();
+                    (page.SteelFramePieceHost.Content as SteelBeamPageView)?.Show();
+                    Lay(window);
+                    var inside = new FrameworkElement[] { page }.Concat(Descendants<FrameworkElement>(page)).ToList();
+                    var named = inside.OfType<Control>().Where(control => control is not ListBoxItem && IsShown(control, window)).Select(AutomationProperties.GetName).Where(name => !string.IsNullOrEmpty(name)).ToList();
+                    Assert.Equal(named.Distinct(StringComparer.Ordinal), named);
+                    var outside = Descendants<FrameworkElement>(window).Except(inside).Where(element => IsShown(element, window)).Select(AutomationProperties.GetName).Where(name => !string.IsNullOrEmpty(name)).ToHashSet(StringComparer.Ordinal);
+                    Assert.DoesNotContain(named, outside.Contains);
+                }
             });
         }
 

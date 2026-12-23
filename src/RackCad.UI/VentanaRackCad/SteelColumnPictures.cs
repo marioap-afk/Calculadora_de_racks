@@ -71,7 +71,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the lines on a sheet
 
-        private static SteelBeamLook LookOf(SteelColumnShape shape) => shape.Kind switch
+        private static SteelBeamLook LookOf(SteelColumnShape shape) => shape.Mark != SteelColumnMark.None ? MarkLookOf(shape) : shape.Kind switch
         {
             SteelColumnShapeKind.Profile => shape.IsHidden ? SteelBeamLooks.SteelHidden : SteelBeamLooks.Steel,
             SteelColumnShapeKind.Plate => shape.IsHidden ? SteelBeamLooks.PlateHidden : SteelBeamLooks.Plate,
@@ -98,6 +98,20 @@ namespace RackCad.UI.VentanaRackCad
             else sheet.Figure(look, shape.Points.Select(frame.At).ToArray(), shape.IsClosed);
         }
 
+        // The ones a proposal adds or takes away.
+        private static SteelBeamLook MarkLookOf(SteelColumnShape shape) =>
+            shape.IsHidden ? shape.Mark == SteelColumnMark.New ? SteelBeamLooks.NewHidden : SteelBeamLooks.GoneHidden
+            : shape.Kind == SteelColumnShapeKind.Hole ? HoleLookOf(shape.Mark) : shape.Mark == SteelColumnMark.New ? SteelBeamLooks.New : SteelBeamLooks.Gone;
+
+        private static SteelBeamLook LookOf(SteelColumnSolidFace face) => face.Mark switch
+        {
+            SteelColumnMark.New => SteelBeamLooks.New,
+            SteelColumnMark.Gone => SteelBeamLooks.Gone,
+            _ => LookOf(face.Kind),
+        };
+
+        private static SteelBeamLook HoleLookOf(SteelColumnMark mark) => mark == SteelColumnMark.New ? SteelBeamLooks.NewHole : mark == SteelColumnMark.Gone ? SteelBeamLooks.GoneHole : SteelBeamLooks.Hole;
+
         private static SteelBeamLook LookOf(SteelColumnPieceKind kind) => kind switch
         {
             SteelColumnPieceKind.Profile => SteelBeamLooks.Steel,
@@ -117,7 +131,7 @@ namespace RackCad.UI.VentanaRackCad
                 // All of them turn to the same side: two of one look are one path, where the ones that turn against each other would leave a hole.
                 var points = face.Points.Select(frame.At).ToArray();
                 if (Enumerable.Range(0, points.Length).Sum(at => points[at].X * points[(at + 1) % points.Length].Y - points[(at + 1) % points.Length].X * points[at].Y) < 0) Array.Reverse(points);
-                sheet.Figure(Opaque(LookOf(face.Kind)) with { Stroke = null, Rule = FillRule.Nonzero }, points, true);
+                sheet.Figure(Opaque(LookOf(face)) with { Stroke = null, Rule = FillRule.Nonzero }, points, true);
             }
 
             foreach (var shape in detail.Shapes.OrderBy(shape => shape.Kind == SteelColumnShapeKind.Hole ? 1 : 0))
@@ -156,8 +170,8 @@ namespace RackCad.UI.VentanaRackCad
                 var frame = Fit(Bounds2D.FromPoints(points), width, height, 12, 28, 12, 10);
                 foreach (var face in faces)
                 {
-                    sheet.Figure(face.Shade > 0 ? SteelBeamLooks.Shaded(LookOf(face.Kind), face.Shade) : Opaque(LookOf(face.Kind)), face.Points.Select(frame.At).ToArray(), true);
-                    foreach (var hole in face.Holes) sheet.Figure(SteelBeamLooks.Hole, hole.Select(frame.At).ToArray(), true);
+                    sheet.Figure(face.Shade > 0 ? SteelBeamLooks.Shaded(LookOf(face), face.Shade) : Opaque(LookOf(face)), face.Points.Select(frame.At).ToArray(), true);
+                    for (var at = 0; at < face.Holes.Count; at++) sheet.Figure(HoleLookOf(face.Mark == SteelColumnMark.None && at < face.HoleMarks.Count ? face.HoleMarks[at] : face.Mark), face.Holes[at].Select(frame.At).ToArray(), true);
                 }
             }
 

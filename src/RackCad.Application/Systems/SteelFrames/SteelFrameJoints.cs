@@ -1,31 +1,62 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.StructuralSections;
 using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.Systems.SteelColumns;
+using RackCad.Domain.Systems.SteelBeams;
 using RackCad.Domain.Systems.SteelColumns;
-using RackCad.Domain.Systems.SteelFrames;
 
 namespace RackCad.Application.Systems.SteelFrames
 {
-    /// <summary>The end plate of a joint: its two measures, how far from its top edge each row of holes is, and what the plate of its haunch takes of its height.</summary>
-    public sealed record SteelFramePlateShape(double Width, double Height, IReadOnlyList<double> Rows, double HaunchPlateTall);
+    /// <summary>The ways of joining a beam to a column RackCad can put on both pieces. A frame does not keep it: it is seen in what they have.</summary>
+    public enum SteelFrameJointKind
+    {
+        /// <summary>A plate at the end of the beam, with a gusset under it closed by another plate.</summary>
+        HaunchPlate = 0,
+
+        /// <summary>A plate at the end of the beam, past it.</summary>
+        EndPlate,
+
+        /// <summary>A plate over the beam and another under it, welded to the column, and one for its web.</summary>
+        FlangePlates,
+
+        /// <summary>The beam rests on an angle.</summary>
+        Seat,
+
+        /// <summary>The beam rests on a shelf of plate with gussets.</summary>
+        Bracket,
+
+        /// <summary>A plate welded to the column and bolted to the web of the beam.</summary>
+        ShearTab,
+
+        /// <summary>Angles on the web of the beam, which are pieces of it (D-25), bolted to the column.</summary>
+        WebAngles,
+
+        /// <summary>The beam goes over the column: a plate under the beam on the cap of the column.</summary>
+        OverPlates,
+
+        /// <summary>The beam goes over the column, bolted to its cap through its lower flange.</summary>
+        OverFlange,
+    }
 
     /// <summary>
-    /// I-88 (ADR-0087): the nine ways of joining the beam to a column, each with the measures of the approved sketch (D-55 to D-65): a start to be changed, not a calculation of the
-    /// connection. <see cref="Resolve"/> gives the ones that were not written, from the beam and the column.
+    /// I-88 (D-55 to D-65): the names of the ways of joining a frame, and what each one starts with at the tip of the beam. The measures are the ones of the approved sketch: a start to be
+    /// changed in the page of each piece, not a calculation of the connection.
     /// </summary>
     public static class SteelFrameJoints
     {
         private const double Hole = 0.8125; // for a bolt of 3/4"
 
-        /// <summary>The joints of the list, in its three groups.</summary>
-        public static IReadOnlyList<(string Name, IReadOnlyList<SteelFrameJointKind> Kinds)> Groups { get; } = new (string, IReadOnlyList<SteelFrameJointKind>)[]
+        /// <summary>The ways, in the groups of the list.</summary>
+        public static IReadOnlyList<(string Title, IReadOnlyList<SteelFrameJointKind> Kinds)> Groups { get; } = new (string, IReadOnlyList<SteelFrameJointKind>)[]
         {
             ("Al costado de la columna, rígidas", new[] { SteelFrameJointKind.HaunchPlate, SteelFrameJointKind.EndPlate, SteelFrameJointKind.FlangePlates }),
             ("Al costado, dejan girar a la viga", new[] { SteelFrameJointKind.Seat, SteelFrameJointKind.Bracket, SteelFrameJointKind.ShearTab, SteelFrameJointKind.WebAngles }),
             ("La viga pasa sobre la columna", new[] { SteelFrameJointKind.OverPlates, SteelFrameJointKind.OverFlange }),
         };
+
+        public static IReadOnlyList<SteelFrameJointKind> All { get; } = Groups.SelectMany(group => group.Kinds).ToArray();
 
         public static string LabelOf(SteelFrameJointKind kind) => kind switch
         {
@@ -40,174 +71,126 @@ namespace RackCad.Application.Systems.SteelFrames
             _ => "Encima, por su patín",
         };
 
-        /// <summary>What that joint is, in one line.</summary>
-        public static string AboutOf(SteelFrameJointKind kind) => kind switch
+        /// <summary>What each way is, in a line.</summary>
+        public static string HintOf(SteelFrameJointKind kind) => kind switch
         {
-            SteelFrameJointKind.HaunchPlate => "La placa va soldada a la viga y atornillada a la columna. El cartabón va abajo, cerrado con una placa.",
-            SteelFrameJointKind.EndPlate => "Va soldada a la viga y atornillada a la columna.",
-            SteelFrameJointKind.FlangePlates => "Tres placas soldadas a la columna. La viga entra entre ellas y se atornilla.",
-            SteelFrameJointKind.Seat => "La viga se apoya en el ángulo y se atornilla por su patín de abajo.",
-            SteelFrameJointKind.Bracket => "Una repisa de placa con cartabones. La viga se apoya y se atornilla por su patín de abajo.",
-            SteelFrameJointKind.ShearTab => "Una placa soldada a la columna y atornillada al alma de la viga.",
-            SteelFrameJointKind.WebAngles => "Van en el alma de la viga y se atornillan a la columna.",
-            SteelFrameJointKind.OverPlates => "La columna lleva una placa arriba y la viga otra abajo. Se atornillan una con otra.",
-            _ => "La columna lleva una placa arriba y la viga se atornilla a ella por los barrenos de su patín de abajo.",
+            SteelFrameJointKind.HaunchPlate => "La viga lleva la placa y el cartabón; la columna, sus barrenos y atiesadores.",
+            SteelFrameJointKind.EndPlate => "La viga lleva la placa, que sobresale arriba y abajo; la columna, sus barrenos y atiesadores.",
+            SteelFrameJointKind.FlangePlates => "La columna lleva una placa arriba de la viga, otra abajo y una para su alma; la viga, sus barrenos.",
+            SteelFrameJointKind.Seat => "La viga se apoya en un ángulo de la columna.",
+            SteelFrameJointKind.Bracket => "La viga se apoya en una ménsula de placa con cartabones.",
+            SteelFrameJointKind.ShearTab => "La columna lleva una placa que se atornilla al alma de la viga.",
+            SteelFrameJointKind.WebAngles => "La viga lleva dos ángulos en el alma; la columna, sus barrenos.",
+            SteelFrameJointKind.OverPlates => "La viga lleva una placa de apoyo y la columna una tapa; se atornillan una con otra, a los lados del patín.",
+            _ => "El patín de abajo de la viga se atornilla a la tapa de la columna.",
         };
 
-        /// <summary>A plate at the end of the beam, against the column.</summary>
-        public static bool IsEndPlate(SteelFrameJointKind kind) => kind is SteelFrameJointKind.HaunchPlate or SteelFrameJointKind.EndPlate;
-
-        /// <summary>The beam goes over the column.</summary>
-        public static bool IsOver(SteelFrameJointKind kind) => kind is SteelFrameJointKind.OverPlates or SteelFrameJointKind.OverFlange;
-
-        /// <summary>The joint pulls and pushes on the flange of the column, which takes stiffeners in front of it.</summary>
-        public static bool IsRigid(SteelFrameJointKind kind) => IsEndPlate(kind) || kind == SteelFrameJointKind.FlangePlates;
-
-        private static SteelFrameTab NewTab { get; } = new SteelFrameTab { Width = 4.5, Thickness = 0.375, HoleDiameter = Hole, Pitch = 3, FirstRow = 1.5, FromColumn = 3 };
-
-        /// <summary>A joint of that kind as the page starts it.</summary>
-        public static SteelFrameJoint New(SteelFrameJointKind kind) => kind switch
+        /// <summary>What the column has for that way at its side; null for the ones that go on the piece of the beam or over the column.</summary>
+        internal static SteelColumnArrivalKind? ReceiverOf(SteelFrameJointKind kind) => kind switch
         {
-            SteelFrameJointKind.HaunchPlate => new SteelFrameJoint
-            {
-                Kind = kind, Gap = 0.125, StiffenerThickness = 0.5,
-                EndPlate = new SteelFrameEndPlate { Thickness = 0.5, HoleDiameter = Hole, Gage = 5.5, Pitch = 3.5, Haunch = new SteelFrameHaunch(12, 6, 0.375, 0.5) },
-            },
-            SteelFrameJointKind.EndPlate => new SteelFrameJoint
-            {
-                Kind = kind, Gap = 0.125, StiffenerThickness = 0.5, EndPlate = new SteelFrameEndPlate { Above = 3, Below = 3, Thickness = 0.625, HoleDiameter = Hole, Gage = 5.5, Pitch = 3.5 },
-            },
-            SteelFrameJointKind.FlangePlates => new SteelFrameJoint
-            {
-                Kind = kind, Gap = 0.5, StiffenerThickness = 0.625, Tab = NewTab,
-                FlangePlates = new SteelFrameFlangePlates { Thickness = 0.625, Shim = 0.25, HoleDiameter = Hole, Rows = 3, Pitch = 3, FromColumn = 2.5 },
-            },
-            SteelFrameJointKind.Seat => new SteelFrameJoint
-            {
-                Kind = kind, Gap = 0.5, Seat = new SteelFrameSeat { SectionId = SteelColumnEditing.StartAngle, LongLegUp = true, HasTopAngle = true, HoleDiameter = Hole, FromColumn = 2.5 },
-            },
-            SteelFrameJointKind.Bracket => new SteelFrameJoint
-            {
-                Kind = kind, Gap = 0.5,
-                Bracket = new SteelFrameBracket { Reach = 10, Thickness = 0.5, Ribs = 2, RibHeight = 9, RibThickness = 0.5, HasTopAngle = true, HoleDiameter = Hole, FromColumn = 6 },
-            },
-            SteelFrameJointKind.ShearTab => new SteelFrameJoint { Kind = kind, Gap = 0.5, Tab = NewTab },
-            SteelFrameJointKind.WebAngles => new SteelFrameJoint
-            {
-                Kind = kind, Gap = 0.5,
-                Angles = new SteelFrameWebAngles { SectionId = SteelBeamEditing.StartAngle, LongLegOnWeb = true, AtBothSides = true, IsBolted = true, HoleDiameter = Hole, Pitch = 3, FirstRow = 1.25, WebGage = 2.25, OtherGage = 2.25 },
-            },
-            _ => new SteelFrameJoint
-            {
-                Kind = kind, StiffenerThickness = 0.5,
-                Over = new SteelFrameOver { Overhang = 6, CapThickness = 0.75, HoleDiameter = Hole, Bearing = kind == SteelFrameJointKind.OverPlates ? new SteelFrameBearingPlate(0.5) : null },
-            },
+            SteelFrameJointKind.FlangePlates => SteelColumnArrivalKind.FlangePlates, SteelFrameJointKind.Seat => SteelColumnArrivalKind.Seat, SteelFrameJointKind.Bracket => SteelColumnArrivalKind.Bracket,
+            SteelFrameJointKind.ShearTab => SteelColumnArrivalKind.ShearTab, _ => null,
         };
 
-        /// <summary>
-        /// Another kind of joint in the same place. Between the two of a beam that goes over the column, what was written of the cap, of its bolts and of the overhang stays; their gage
-        /// is another one: by the sides of the flange or through it.
-        /// </summary>
-        public static SteelFrameJoint WithKind(SteelFrameJoint joint, SteelFrameJointKind kind)
+        /// <summary>The way that joint is of; null when its pieces do not say one.</summary>
+        public static SteelFrameJointKind? KindOf(SteelFrameJoint joint) => joint.Beam switch
         {
-            if (joint?.Kind == kind) return joint;
-            var other = New(kind);
-            return joint?.Over is { } over && IsOver(kind) ? other with { StiffenerThickness = joint.StiffenerThickness, Over = over with { Gage = null, Bearing = other.Over.Bearing } } : other;
-        }
+            SteelFrameUnion.Face when joint.Frame.Beam.EndAt(joint.Side.IsRight).Kind == SteelBeamEndKind.WebAngles => SteelFrameJointKind.WebAngles,
+            SteelFrameUnion.Face => joint.Frame.Beam.Gussets.Any(gusset => gusset.IsRight == joint.Side.IsRight) ? SteelFrameJointKind.HaunchPlate : SteelFrameJointKind.EndPlate,
+            SteelFrameUnion.Flanges => SteelFrameJointKind.FlangePlates,
+            SteelFrameUnion.Rest => joint.Arrival?.Kind == SteelColumnArrivalKind.Bracket ? SteelFrameJointKind.Bracket : SteelFrameJointKind.Seat,
+            SteelFrameUnion.Web => SteelFrameJointKind.ShearTab,
+            SteelFrameUnion.Over => joint.Frame.Beam.PlateAt(joint.Side.IsRight) != null ? SteelFrameJointKind.OverPlates : SteelFrameJointKind.OverFlange,
+            _ => null,
+        };
 
-        // ------------------------------------------------------------------ the measures that were not written
+        /// <summary>That way keeps the beam from turning on the column.</summary>
+        internal static bool IsRigid(SteelFrameJointKind kind) => kind is SteelFrameJointKind.HaunchPlate or SteelFrameJointKind.EndPlate or SteelFrameJointKind.FlangePlates;
 
-        private static double Up(double value, double step) => Math.Ceiling(value / step - 1e-6) * step;
+        // ------------------------------------------------------------------ the starts of the beam
 
-        /// <summary>As wide as the beam and a little more, for what it rests on.</summary>
-        private static double WideFor(SteelBeamSection beam) => Math.Max(6, Math.Ceiling(beam.Width + 1.5));
-
-        private static int RowsFor(SteelBeamSection beam, double less) => Math.Max(2, Math.Min(7, 1 + (int)Math.Floor((beam.Height - 2 * beam.FlangeThickness - less) / 3)));
-
-        /// <summary>The wall of the column the beam comes to: of its flange, or of a tube.</summary>
-        internal static double WallOf(SteelColumnSection column) => column.Room(SteelColumnFace.Right).Thickness;
-
-        /// <summary>The joint with every measure: the ones written, and for the others what its beam and its column ask for. <paramref name="cap"/> is the one the column has of its own.</summary>
-        public static SteelFrameJoint Resolve(SteelFrameJoint joint, SteelColumnSection column, SteelBeamSection beam, SteelColumnCap cap)
+        /// <summary>What the tip of the beam starts with for a way that goes on it, at a column with that section turned to it; null for the others.</summary>
+        internal static SteelFrameBeamEnd StartOf(SteelFrameJointKind kind, SteelBeamSection beam, SteelColumnSection column) => kind switch
         {
-            var gage = SteelColumnEditing.GageOf(beam);
-            return joint with
+            SteelFrameJointKind.HaunchPlate => HaunchOf(beam, column),
+            SteelFrameJointKind.EndPlate => new SteelFrameBeamEnd(new SteelBeamEnd(SteelBeamEndKind.EndPlate, PlateOf(beam, column))),
+            SteelFrameJointKind.WebAngles => new SteelFrameBeamEnd(new SteelBeamEnd(SteelBeamEndKind.WebAngles, null, SteelBeamEditing.AnglesFor(beam))),
+            SteelFrameJointKind.OverPlates or SteelFrameJointKind.OverFlange => OverOf(kind == SteelFrameJointKind.OverPlates, beam, column),
+            _ => null,
+        };
+
+        // 5 1/2", or what leaves 1 1/4" to each edge of what the plate comes to.
+        private static double GageOf(SteelColumnSection column) => Math.Max(2.5, Math.Min(5.5, Math.Floor((column.Room(SteelColumnFace.Right).Width - 2.5) * 2 + 1e-9) / 2));
+
+        private static double WideOf(SteelBeamSection beam, double gage) => Math.Max(gage + 2.5, Math.Ceiling(beam.Width + 1 - 1e-9));
+
+        // Level with the top of the beam and past the gusset under it: rows between its flanges, and one more down there.
+        private static SteelFrameBeamEnd HaunchOf(SteelBeamSection beam, SteelColumnSection column)
+        {
+            const double Along = 12, Tall = 6, Closing = 0.5, Pitch = 3.5, First = 3, Edge = 1.5;
+            var slope = Closing * Math.Sqrt(Along * Along + Tall * Tall) / Along;
+            var height = Math.Round((beam.Height + Tall + slope + 3.75) * 8) / 8;
+            var rows = Math.Max(1, 1 + (int)Math.Floor((beam.Height - 2 * First) / Pitch + 1e-9));
+            var hasLower = height - Edge - (First + (rows - 1) * Pitch) >= 2.5;
+            var gage = GageOf(column);
+            return new SteelFrameBeamEnd(new SteelBeamEnd(SteelBeamEndKind.EndPlate, new SteelBeamPlate
             {
-                Tab = joint.Tab is not { } tab ? null : (tab.Rows ?? RowsFor(beam, 5)) is var rows ? tab with { Rows = rows, Height = tab.Height ?? 2 * tab.FirstRow + (rows - 1) * tab.Pitch } : null,
-                FlangePlates = joint.FlangePlates is not { } plates ? null : plates with { Width = plates.Width ?? Up(beam.Width + 0.5, 0.5), Gage = plates.Gage ?? gage },
-                Seat = joint.Seat is not { } seat ? null : seat with { Length = seat.Length ?? WideFor(beam), Gage = seat.Gage ?? gage },
-                Bracket = joint.Bracket is not { } bracket ? null : (bracket.Width ?? WideFor(beam)) is var width ? bracket with { Width = width, RibSpacing = bracket.RibSpacing ?? Math.Max(0, width - 1.5), Gage = bracket.Gage ?? gage } : null,
-                Angles = joint.Angles is not { } angles ? null
-                    : (angles.Rows ?? RowsFor(beam, 4)) is var count ? angles with { Rows = count, Height = angles.Height ?? 2 * angles.FirstRow + (count - 1) * angles.Pitch } : null,
-                Over = joint.Over is not { } over ? null : Resolve(over, column, beam, cap, gage),
+                Width = WideOf(beam, gage), Height = height, Thickness = 0.5, HeightMode = SteelBeamPlateHeight.BelowTop, Holes = new SteelBeamHoles(Hole, rows, 2, Pitch, gage, First, hasLower ? Edge : null),
+            }))
+            {
+                Gussets = new[] { new SteelBeamGusset { Ends = SteelBeamGussetEnds.Left, Place = SteelBeamGussetPlace.Below, Thickness = 0.375, Along = Along, Tall = Tall, Spacing = 4, Plate = new SteelBeamGussetPlate(Closing) } },
             };
         }
 
-        private static SteelFrameOver Resolve(SteelFrameOver over, SteelColumnSection column, SteelBeamSection beam, SteelColumnCap cap, double flangeGage)
+        // Three inches past the beam over and under it, with rows at one pitch that leave the flanges free for the nuts.
+        private static SteelBeamPlate PlateOf(SteelBeamSection beam, SteelColumnSection column)
         {
-            var bolts = over.Bolts ?? (column.IsTube ? SteelFrameBolts.Outside : SteelFrameBolts.Inside);
-            // Through the two plates only, the bolts go by the sides of the flange and, with some of them by its sides, of a tube.
-            var gage = over.Gage ?? (over.Bearing == null ? flangeGage : 2 * Up(Math.Max(beam.Width / 2, column.IsTube && bolts != SteelFrameBolts.Outside ? column.Deep / 2 : 0) + 1.5, 0.25));
-            var inner = over.InnerSpacing ?? Math.Max(3, Math.Floor(column.Width - 2 * WallOf(column) - 5));
-            var outer = over.OuterSpacing ?? Math.Ceiling(column.Width + 4);
-            var along = over.CapAlong ?? (bolts == SteelFrameBolts.Inside ? Math.Max(cap?.Width ?? 0, Math.Ceiling(column.Width + 1)) : outer + 3);
-            var across = over.CapAcross ?? Math.Max(Math.Max(cap?.Depth ?? 0, Math.Ceiling(column.Deep + 1)), gage + 3);
-            return over with
+            const double Past = 3, Edge = 1.5;
+            var span = beam.Height + 2 * (Past - Edge);
+            var gage = GageOf(column);
+            var isInWay = gage / 2 < beam.Width / 2 + Hole / 2 + SteelBeamRules.NutRoom;
+            var (rows, pitch) = Enumerable.Range(2, 18).Select(count => (Rows: count, Pitch: Math.Round(span / (count - 1) * 16) / 16)).Where(one => one.Pitch >= 2.5)
+                .OrderBy(one => isInWay && Hits(one.Rows, one.Pitch) ? 1 : 0).ThenBy(one => Math.Abs(one.Pitch - 3.5)).First();
+            return new SteelBeamPlate { Width = WideOf(beam, gage), Height = (rows - 1) * pitch + 2 * Edge, Thickness = 0.625, Holes = new SteelBeamHoles(Hole, rows, 2, pitch, gage) };
+
+            bool Hits(int count, double step)
             {
-                Bolts = bolts, Gage = gage, InnerSpacing = inner, OuterSpacing = outer, CapAlong = along, CapAcross = across,
-                Bearing = over.Bearing is not { } bearing ? null : bearing with { Along = bearing.Along ?? along, Across = bearing.Across ?? across },
+                var middle = beam.Height / 2 - beam.FlangeThickness / 2;
+                return Enumerable.Range(0, count).Select(row => (row - (count - 1) / 2.0) * step).Any(y => Math.Abs(Math.Abs(y) - middle) < beam.FlangeThickness / 2 + Hole / 2 + SteelBeamRules.NutRoom);
+            }
+        }
+
+        // Between the flanges of the column, or out of a tube, whose inside has no room for a nut; with its plate, at the sides of the flange of the beam (D-65).
+        private static SteelFrameBeamEnd OverOf(bool hasPlate, SteelBeamSection beam, SteelColumnSection column)
+        {
+            var along = column.IsTube ? Math.Ceiling(column.Width + 4 - 1e-9) : Math.Max(3, Math.Floor(column.Width - 2 * column.FlangeThickness - 5 + 1e-9));
+            var gage = hasPlate ? 2 * Math.Ceiling((beam.Width / 2 + 1.5) * 4 - 1e-6) / 4 : SteelColumnEditing.GageOf(beam);
+            var middle = column.Width / 2 + SteelFrameEditing.StartOverhang;
+            if (!hasPlate)
+                return new SteelFrameBeamEnd(SteelBeamEnd.Nothing) { Holes = new[] { FlangeGroup(Hole, 2, gage, 2, along, middle - along / 2) }, Stiffeners = StiffenersOver(beam, column, middle) };
+            var (height, width) = (Math.Max(along + 3, Math.Ceiling(column.Width + 1 - 1e-9)), Math.Max(gage + 3, Math.Ceiling(column.Deep + 1 - 1e-9)));
+            return new SteelFrameBeamEnd(new SteelBeamEnd(SteelBeamEndKind.BearingPlate, BearingOf(Hole, 2, along, 2, gage, height, width, middle))) { Stiffeners = StiffenersOver(beam, column, middle) };
+        }
+
+        /// <summary>A plate under the beam, with its holes around that place.</summary>
+        internal static SteelBeamPlate BearingOf(double hole, int along, double pitch, int across, double gage, double height, double width, double middle) => new SteelBeamPlate
+        {
+            Width = width, Height = height, Thickness = 0.5, FromEnd = Math.Max(0, middle - height / 2), Holes = new SteelBeamHoles(hole, along, across, pitch, gage),
+        };
+
+        /// <summary>Holes of the bottom flange: so many across it, and so many along the beam.</summary>
+        internal static SteelBeamHoleGroup FlangeGroup(double hole, int across, double gage, int along, double pitch, double at) => new SteelBeamHoleGroup
+        {
+            Place = SteelBeamHolePlace.BottomFlange, Diameter = hole, Rows = across, RowSpacing = gage, Columns = along, ColumnSpacing = pitch, At = at, Every = 24,
+        };
+
+        /// <summary>The stiffeners of a beam in front of the two flanges of the column under it, or of the two walls of a tube; none in a section that does not take them.</summary>
+        internal static IReadOnlyList<SteelBeamStiffener> StiffenersOver(SteelBeamSection beam, SteelColumnSection column, double axis) =>
+            !beam.TakesCopes || column.Room(SteelColumnFace.Right).Part is not (SteelBeamSectionPart.Flange or SteelBeamSectionPart.Wall) ? Array.Empty<SteelBeamStiffener>() : new[]
+            {
+                new SteelBeamStiffener { Count = 2, Spacing = Math.Round(column.Width - Wall(column), 4), At = Math.Round(axis - (column.Width - Wall(column)) / 2, 4), Thickness = 0.5, Clip = 0.75 },
             };
-        }
 
-        /// <summary>The holes of the cap of a beam that goes over the column, from the axis of the column: along the beam and across it.</summary>
-        public static IReadOnlyList<(double X, double Z)> CapHolesOf(SteelFrameOver over)
-        {
-            var spacings = new List<double>();
-            if (over.Bolts != SteelFrameBolts.Outside) spacings.Add(over.InnerSpacing.Value);
-            if (over.Bolts != SteelFrameBolts.Inside) spacings.Add(over.OuterSpacing.Value);
-            return spacings.SelectMany(spacing => Both.SelectMany(side => Both.Select(across => (side * spacing / 2, across * over.Gage.Value / 2)))).ToArray();
-        }
-
-        internal static readonly int[] Both = { -1, 1 };
-
-        /// <summary>
-        /// The end plate of the beam. Past the beam it has a row at 1 1/2" of its edge; the others start as close to the flange at the other side of it and go on by the pitch, and the last
-        /// one is by the lower flange or, with a haunch, at its foot.
-        /// </summary>
-        public static SteelFramePlateShape ShapeOf(SteelFrameEndPlate plate, SteelBeamSection beam)
-        {
-            const int Most = 40;
-            var (depth, flange) = (beam.Height, beam.FlangeThickness);
-            var slope = plate.Haunch is { } haunch && haunch.Along > 0 ? haunch.PlateThickness * Math.Sqrt(haunch.Along * haunch.Along + haunch.Tall * haunch.Tall) / haunch.Along : 0;
-            var height = plate.Haunch is { } under ? Math.Floor((plate.Above + depth + under.Tall + slope + 3.75) * 8 + 0.5 + 1e-9) / 8 : plate.Above + depth + plate.Below;
-            var rows = new List<double>();
-            var pitch = Math.Max(0.5, plate.Pitch);
-            var at = plate.Above + 3;
-            if (plate.Above >= 2.5)
-            {
-                rows.Add(1.5);
-                at = 2 * plate.Above + flange - 1.5;
-            }
-
-            double Last() => rows.Count == 0 ? -9 : rows[^1];
-            if (plate.Haunch != null)
-            {
-                for (; at <= plate.Above + depth - 3 + 1e-6 && rows.Count < Most; at += pitch) rows.Add(at);
-                rows.Add(height - 1.5);
-            }
-            else
-            {
-                var isPast = plate.Below >= 2.5;
-                var end = isPast ? height - 2 * plate.Below - flange + 1.5 : height - plate.Below - 3;
-                for (; at <= end - 2.5 + 1e-6 && rows.Count < Most; at += pitch) rows.Add(at);
-                if (end - Last() >= 2) rows.Add(end);
-                if (isPast) rows.Add(height - 1.5);
-            }
-
-            return new SteelFramePlateShape(Math.Max(plate.Gage + 2.5, Math.Ceiling(beam.Width + 1)), height, rows, slope);
-        }
-
-        /// <summary>How long the plates of the flanges are: a hole and a half past their last row.</summary>
-        public static double LengthOf(SteelFrameFlangePlates plates) => plates.FromColumn + (plates.Rows - 1) * plates.Pitch + 1.5;
+        private static double Wall(SteelColumnSection column) => column.Room(SteelColumnFace.Right).Thickness;
     }
 }

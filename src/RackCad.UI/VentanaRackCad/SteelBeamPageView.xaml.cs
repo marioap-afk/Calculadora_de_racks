@@ -42,6 +42,17 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (e.WidthChanged) Place();
             };
+            if (viewModel.IsPiece) BePiece();
+        }
+
+        // Inside the page «Marco rígido», what is of a loose one is not there, its errors are said by the frame, and that page is the one that scrolls.
+        private void BePiece()
+        {
+            foreach (var part in new UIElement[] { SteelBeamCrumbRow, SteelBeamTitleRow, SteelBeamIntro, SteelBeamCatalogNotice, SteelBeamHead, SteelBeamStatus, SteelBeamTemplatePanel, SteelBeamErrors }) part.Visibility = Visibility.Collapsed;
+            var inside = (FrameworkElement)SteelBeamScroll.Content;
+            SteelBeamScroll.Content = null;
+            inside.Margin = new Thickness(0);
+            Content = inside;
         }
 
         /// <summary>The pictures shown. What the tests read.</summary>
@@ -195,7 +206,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (e.Handled || (e.OriginalSource is DependencyObject source && !IsAncestorOf(source))) return;
             e.Handled = true;
-            SteelBeamScroll.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
+            (_viewModel.IsPiece ? (UIElement)this : SteelBeamScroll).RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
         }
 
         private void OnCellButtonClick(object sender, RoutedEventArgs e) => _viewModel.Contained(() => ((sender as FrameworkElement)?.DataContext as MezzanineButton)?.Press());

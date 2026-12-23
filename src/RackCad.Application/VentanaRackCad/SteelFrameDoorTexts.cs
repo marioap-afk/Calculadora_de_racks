@@ -81,6 +81,10 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>The frames whose height is short for what their template has now: they are drawn, and the page says what of.</summary>
         public static string LookAt(IReadOnlyList<string> names) => "Por sus medidas, revisa los avisos " + string.Join(", ", names.Select(OfNamed)) + ": ábrelo" + (names.Count == 1 ? string.Empty : "s") + " en la página.";
 
+        /// <summary>The frames that have a piece of a template that was saved: they keep the one they have (D-73).</summary>
+        public static string UsedBy(IReadOnlyList<string> names) => names.Count == 1 ? Capital(Named(names[0])) + " también la usa y sigue como estaba: al abrirlo, la página ofrece traer la de ahora."
+            : "También la usan " + string.Join(", ", names.Select(Named)) + ", que siguen como estaban: al abrirlos, la página ofrece traer la de ahora.";
+
         public static string Unread(IReadOnlyList<string> names) => "No se leyeron los datos " + string.Join(", ", names.Select(OfNamed)) + ": si " + (names.Count == 1 ? "sigue" : "siguen")
             + " esa plantilla, no " + (names.Count == 1 ? "cambió." : "cambiaron.");
 
@@ -112,6 +116,16 @@ namespace RackCad.Application.VentanaRackCad
             var hasOwn = !request.IsNew && plan.Frame != null;
             var others = plan.Racks.Count - (hasOwn ? 1 : 0);
             string Views(int count) => count + (count == 1 ? " vista" : " vistas");
+            if (request.SavesPieces)
+            {
+                string Of(string what, string name, int count, string one, string many) => what + " «" + name.Trim() + "»" + (count == 0 ? string.Empty : ", y AutoCAD volvió a dibujar " + count + " " + (count == 1 ? one : many));
+                return "Se guardó " + string.Join("; y ", new[]
+                {
+                    request.ColumnTemplate == null ? null : Of("la plantilla de columna", request.ColumnTemplate.Name, plan.Columns.Racks.Count, "columna que la sigue", "columnas que la siguen"),
+                    request.BeamTemplate == null ? null : Of("la plantilla de viga", request.BeamTemplate.Name, plan.Beams.Racks.Count, "viga que la sigue", "vigas que la siguen"),
+                }.Where(part => part != null)) + ".";
+            }
+
             switch (request.TemplateAction)
             {
                 case SteelFrameTemplateAction.Save:

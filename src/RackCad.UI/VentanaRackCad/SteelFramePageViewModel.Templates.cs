@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Systems.SteelBeams;
 using RackCad.Application.Systems.SteelColumns;
 using RackCad.Application.Systems.SteelFrames;
 using RackCad.Application.VentanaRackCad;
@@ -91,8 +92,6 @@ namespace RackCad.UI.VentanaRackCad
         private void ChooseTemplate(string id)
         {
             CloseQuestion();
-            if (id.Length > 0) StartAgain();
-
             Change(frame => Templates.FirstOrDefault(entry => SteelFrameTemplates.SameId(entry.Template.Id, id)) is { } entry ? SteelFrameTemplates.Follow(frame, entry.Template)
                 : id.Length == 0 ? SteelFrameTemplates.LetGo(frame) : frame);
         }
@@ -100,16 +99,14 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Volver a la plantilla»: the frame as its template is.</summary>
         public void BackToTemplate()
         {
-            if (FollowedTemplate is not { } entry) return;
-            StartAgain();
-            Change(frame => SteelFrameTemplates.Follow(frame, entry.Template));
+            if (FollowedTemplate is { } entry) Change(frame => SteelFrameTemplates.Follow(frame, entry.Template));
         }
 
         /// <summary>
         /// From «Plantillas de dibujo», which has just read them: a new frame with that template, or the one of the page when it already follows it. The reason when the page has
         /// something else to write, or null.
         /// </summary>
-        internal string StartFromTemplate(string id, IReadOnlyList<SteelFrameTemplateEntry> templates, SessionId session, IReadOnlyList<SteelColumnTemplate> columns, IReadOnlyList<SteelBeamTemplate> beams)
+        internal string StartFromTemplate(string id, IReadOnlyList<SteelFrameTemplateEntry> templates, SessionId session, IReadOnlyList<SteelColumnTemplateEntry> columns, IReadOnlyList<SteelBeamTemplateEntry> beams)
         {
             if (_catalog == null) ReadCatalog();
             if (!HasFrame) return CatalogNotice;
@@ -135,7 +132,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Actualizar plantilla»: the frame is not as its template, and can be it.</summary>
         public bool CanWriteTemplate => CanSaveTemplate && IsOffTemplate;
 
-        public string TemplateTip => TemplateRefusal ?? (IsValid ? "Guarda las columnas, la viga, las uniones y las bases de este marco con un nombre. El claro y la altura no: cada marco tiene los suyos." : FixFirstText);
+        public string TemplateTip => TemplateRefusal ?? (IsValid ? "Guarda las columnas y la viga de este marco con un nombre. El claro y la altura no: cada marco tiene los suyos." : FixFirstText);
 
         /// <summary>«Actualizar plantilla y sus 6 marcos».</summary>
         public string UpdateTemplateText
@@ -277,7 +274,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the read
 
-        private void TakeTemplates(IReadOnlyList<SteelFrameTemplateEntry> templates, SessionId? session, IReadOnlyList<SteelColumnTemplate> columns = null, IReadOnlyList<SteelBeamTemplate> beams = null)
+        private void TakeTemplates(IReadOnlyList<SteelFrameTemplateEntry> templates, SessionId? session, IReadOnlyList<SteelColumnTemplateEntry> columns = null, IReadOnlyList<SteelBeamTemplateEntry> beams = null)
         {
             (_templates, _templatesSession) = (templates, session);
             TakePieces(columns ?? (templates == null ? null : _columns), beams ?? (templates == null ? null : _beams));

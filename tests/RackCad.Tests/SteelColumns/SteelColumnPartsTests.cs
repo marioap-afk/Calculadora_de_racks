@@ -501,7 +501,7 @@ namespace RackCad.Tests
                 Case("Tapa: los barrenos 1 a 4 quedan dentro del tubo", column => SteelColumnTestKit.Bare(SteelColumnTestKit.Hss).With(content => content with { Cap = SteelColumnEditing.CapFor(null) with { Holes = new SteelColumnCapHoles(0.8125, 2, 2, 3, 3) } })),
                 Case("Tapa: los barrenos se enciman", Cap(cap => cap with { Holes = cap.Holes with { SpacingX = 0.5 } })),
                 Case("Tapa: los barrenos 1 a 4 quedan bajo el alma de la viga de encima.", Cap(cap => cap with { Holes = cap.Holes with { SpacingZ = 1 } })),
-                Case("Tapa: los barrenos 1 a 4 quedan fuera de la viga de encima.", Cap(cap => cap with { Holes = cap.Holes with { SpacingZ = 5 } })), // bf 5.53
+                Case("Tapa: los barrenos 1 a 4 quedan fuera de la viga de encima: solo si la viga trae su placa de apoyo.", Cap(cap => cap with { Holes = cap.Holes with { SpacingZ = 5 } })), // bf 5.53
                 Case("Viga 1: queda 2\" más arriba que la punta de la columna.", column => Stiffeners()(Arrival(0, one => one with { At = 242 })(column))),
                 Case("Viga 2: el ángulo de arriba no cabe", Arrival(1, one => one with { At = 237 })),
                 Case("Viga 1: lo que la recibe pasa de donde termina el perfil.", column => Stiffeners()(Arrival(0, one => one with { At = 239.5 })(column))),

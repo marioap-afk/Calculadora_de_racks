@@ -100,7 +100,7 @@ namespace RackCad.UI.VentanaRackCad
                     () => ChangeBeam(one => TemplateOf(one) is { } template ? SteelColumnEditing.WithNewest(one, template, _catalog) : one))).With(string.Empty, Whole));
             }
 
-            yield return new MezzanineNote("Con la altura de arriba de la viga salen las demás: el asiento, los barrenos y los atiesadores.");
+            yield return new MezzanineNote(() => (IsOfFrame ? "Es la viga del marco. " : string.Empty) + "Con la altura de arriba de la viga salen las demás: el asiento, los barrenos y los atiesadores.");
             yield return new MezzanineFields(MezzanineList.Of("Lo que lleva la columna para la viga", SteelColumnEditing.KindsFor(own, _catalog).Select(kind => (kind, NameOf(kind))), () => new[] { One().Kind }, kind =>
             {
                 // What it was before comes back when it is that again.
@@ -136,7 +136,10 @@ namespace RackCad.UI.VentanaRackCad
                     isRight => changeBeam(one => SteelColumnEditing.WithEnd(one, isRight, _catalog))).With("Llega con", Whole);
             yield return MezzanineList.Of("A dónde llega la viga", (SectionNow?.Rooms ?? Array.Empty<SteelColumnRoom>()).Select(room => (room.Face, char.ToUpperInvariant(room.Name[0]) + room.Name.Substring(1))), () => new[] { get().Face },
                 face => change(one => one with { Face = face })).With("Llega a", Whole);
-            foreach (var cell in HeightAt("Arriba de la viga, a", "Altura de la viga que llega", () => (get().From, get().At), (from, at) => change(one => one with { From = from, At = at }))) yield return cell;
+            var height = HeightAt("Arriba de la viga, a", "Altura de la viga que llega", () => (get().From, get().At), (from, at) => change(one => one with { From = from, At = at })).ToArray();
+            // From the top, it says how much the column goes on over the beam; from the bottom, it is where the frame has it.
+            if (IsOfFrame && own.From == SteelColumnFrom.Bottom) height[0] = new MezzanineText(() => Near(get().At) + ", la da el marco").With("Arriba de la viga, a", Half);
+            foreach (var cell in height) yield return cell;
         }
 
         // What the holes of the column come from.

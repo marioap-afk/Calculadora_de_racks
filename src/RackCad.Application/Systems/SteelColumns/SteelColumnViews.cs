@@ -37,6 +37,9 @@ namespace RackCad.Application.Systems.SteelColumns
     public sealed record SteelColumnShape(SteelColumnShapeKind Kind, IReadOnlyList<Point2D> Points, bool IsClosed, bool IsHidden, double Radius = 0)
     {
         public bool IsCircle => Radius > 0;
+
+        /// <summary>What a proposal does to its piece, for the page; in a drawing, nothing.</summary>
+        public SteelColumnMark Mark { get; init; }
     }
 
     /// <summary>A view of a column in inches, as the preview shows it and as AutoCAD draws it.</summary>
@@ -333,12 +336,16 @@ namespace RackCad.Application.Systems.SteelColumns
                     var (one, other) = (eye.OnPaper(middle), eye.OnPaper(middle + piece.Along));
                     var isEnd = Math.Abs(one.X - other.X) + Math.Abs(one.Y - other.Y) < Hair;
                     var near = Math.Max(eye.Near(middle), eye.Near(middle + piece.Along)) + (isEnd ? 0 : piece.Radius);
-                    if (isEnd) shapes.Add(new SteelColumnShape(kind, new[] { one }, true, IsCovered(one, near, covers), piece.Radius));
+                    if (isEnd) shapes.Add(new SteelColumnShape(kind, new[] { one }, true, IsCovered(one, near, covers), piece.Radius) { Mark = piece.Mark });
                     else shapes.AddRange(Cut(kind, new[] { new Point2D(one.X - piece.Radius, one.Y), new Point2D(one.X + piece.Radius, one.Y), new Point2D(one.X + piece.Radius, other.Y), new Point2D(one.X - piece.Radius, other.Y) }, true, _ => near, piece.Body, covers));
                     continue;
                 }
 
-                foreach (var face in own[piece]) shapes.AddRange(Cut(kind, face.Outline, true, face.Near, piece.Body, covers));
+                foreach (var face in own[piece])
+                {
+                    var cut = Cut(kind, face.Outline, true, face.Near, piece.Body, covers);
+                    shapes.AddRange(piece.Mark == SteelColumnMark.None ? cut : cut.Select(shape => shape with { Mark = piece.Mark }));
+                }
             }
 
             shapes.AddRange(DrillsOf(eye, pieces, covers));
@@ -363,7 +370,7 @@ namespace RackCad.Application.Systems.SteelColumns
                         var (halfWidth, halfHeight) = (drill.Width / 2, drill.Height / 2);
                         var over = covers.Where(cover => cover.MaxX > at.X - halfWidth && cover.MinX < at.X + halfWidth && cover.MaxY > at.Y - halfHeight && cover.MinY < at.Y + halfHeight).ToArray(); // the few that may
                         var isHidden = over.Length > 0 && InHole.Count(part => IsCovered(new Point2D(at.X + part.X * halfWidth, at.Y + part.Y * halfHeight), near, over)) * 2 > InHole.Length;
-                        yield return Math.Abs(drill.Height - drill.Width) > Hair ? Slot(at, drill.Width, drill.Height, isHidden) : new SteelColumnShape(SteelColumnShapeKind.Hole, new[] { at }, true, isHidden, drill.Width / 2);
+                        yield return Math.Abs(drill.Height - drill.Width) > Hair ? Slot(at, drill.Width, drill.Height, isHidden) with { Mark = drill.Mark } : new SteelColumnShape(SteelColumnShapeKind.Hole, new[] { at }, true, isHidden, drill.Width / 2) { Mark = drill.Mark };
                         continue;
                     }
 
@@ -371,7 +378,7 @@ namespace RackCad.Application.Systems.SteelColumns
                     var isUpright = Math.Abs(one.X - other.X) < Hair;
                     var half = (Math.Abs((isUpright ? eye.Right : eye.Up).Dot(drill.Wide)) > 0.5 ? drill.Width : drill.Height) / 2;
                     foreach (var side in new[] { -half, half })
-                        yield return new SteelColumnShape(SteelColumnShapeKind.Hole, isUpright ? new[] { new Point2D(one.X + side, one.Y), new Point2D(other.X + side, other.Y) } : new[] { new Point2D(one.X, one.Y + side), new Point2D(other.X, other.Y + side) }, false, true);
+                        yield return new SteelColumnShape(SteelColumnShapeKind.Hole, isUpright ? new[] { new Point2D(one.X + side, one.Y), new Point2D(other.X + side, other.Y) } : new[] { new Point2D(one.X, one.Y + side), new Point2D(other.X, other.Y + side) }, false, true) { Mark = drill.Mark };
                 }
         }
 

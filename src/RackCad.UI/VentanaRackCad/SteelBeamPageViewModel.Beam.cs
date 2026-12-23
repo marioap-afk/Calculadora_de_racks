@@ -82,14 +82,20 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>What «Deshacer» brings back: the beam and, where another one took its place, which one was opened and how it was written.</summary>
         private sealed record PastSteelBeam(SteelBeam Beam, bool WasTogether, bool WasReplaced = false, OpenedSteelBeam Opened = null, SteelBeam Clean = null, bool IsStale = false);
 
-        internal SteelBeamPageViewModel(ISteelBeamPageHost host, Func<StructuralSectionCatalog> loadCatalog)
+        internal SteelBeamPageViewModel(ISteelBeamPageHost host, Func<StructuralSectionCatalog> loadCatalog, Action<SteelBeamContent> owner = null)
         {
+            _owner = owner;
             _host = host ?? throw new ArgumentNullException(nameof(host));
             _loadCatalog = loadCatalog ?? throw new ArgumentNullException(nameof(loadCatalog));
             MezzanineButton Tab(SteelBeamTab tab, string text) => new MezzanineButton("Viga, pestaña " + text, () => text + (NoticesOf(tab).Count is var count && count > 0 ? " (" + count + (count == 1 ? " aviso)" : " avisos)") : string.Empty),
                 () => this.Tab = tab, isPressed: () => _tab == tab);
-            Tabs = new MezzanineButtons(Tab(SteelBeamTab.Beam, "Viga"), Tab(SteelBeamTab.Ends, "Extremos"), Tab(SteelBeamTab.Copes, "Despatinado"), Tab(SteelBeamTab.Stiffeners, "Atiesadores"),
-                Tab(SteelBeamTab.Gussets, "Cartabones"), Tab(SteelBeamTab.Holes, "Troqueles"), Tab(SteelBeamTab.Bom, "BOM"));
+            var tabs = new List<MezzanineButton>
+            {
+                Tab(SteelBeamTab.Beam, "Viga"), Tab(SteelBeamTab.Ends, "Extremos"), Tab(SteelBeamTab.Copes, "Despatinado"), Tab(SteelBeamTab.Stiffeners, "Atiesadores"), Tab(SteelBeamTab.Gussets, "Cartabones"),
+                Tab(SteelBeamTab.Holes, "Troqueles"),
+            };
+            if (!IsPiece) tabs.Add(Tab(SteelBeamTab.Bom, "BOM")); // the one of the frame has it
+            Tabs = new MezzanineButtons(tabs.ToArray());
             ViewChoices = SteelBeamViews.Kinds.Select(kind => new SteelBeamViewChoice(kind, false, RaiseDoor)).ToList();
             ViewsChanged();
         }
@@ -168,6 +174,12 @@ namespace RackCad.UI.VentanaRackCad
             if (!HasBeam) return;
             var changed = change(_beam);
             if (Equals(changed, _beam)) return;
+            if (IsPiece)
+            {
+                Tell(changed.Content);
+                return;
+            }
+
             Remember(new PastSteelBeam(_beam, _endsTogether));
             Show(changed);
         }

@@ -178,6 +178,139 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </DataTemplate>
+            <!-- A piece of the frame, or a question of a proposal. -->
+            <DataTemplate DataType="{x:Type local:SteelFrameCard}">
+                <Border BorderBrush="{DynamicResource ShellBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="9,5,6,6" Margin="0,3,12,6" AutomationProperties.Name="{Binding Title}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource ShellTextPrimaryBrush}" Margin="0,0,0,2" />
+                        <ItemsControl ItemsSource="{Binding Blocks}" Focusable="False" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SteelFrameFacts}">
+                <ItemsControl ItemsSource="{Binding Facts}" Focusable="False" Margin="0,2,0,4">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:SteelFrameFact}">
+                            <DockPanel Margin="0,1">
+                                <TextBlock DockPanel.Dock="Left" Width="82" Text="{Binding Label}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource ShellTextPrimaryBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource ShellStatusErrorBrush}" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DataTemplate>
+            <!-- Whether a joint agrees. -->
+            <DataTemplate DataType="{x:Type local:SteelFrameState}">
+                <Border BorderThickness="1" CornerRadius="6" Padding="9,6" Margin="0,3,12,6">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="#FFF6E5" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource ShellStatusWarningBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Fits}" Value="True">
+                                    <Setter Property="Background" Value="#EDF8F0" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ShellStatusSuccessBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Sign}" FontSize="15" FontWeight="Bold" Margin="0,0,9,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource ShellStatusWarningBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Fits}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource ShellStatusSuccessBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ContentPresenter DockPanel.Dock="Right" Content="{Binding Button}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                            <TextBlock Text="{Binding Why}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SteelFrameChoices}">
+                <ItemsControl ItemsSource="{Binding Choices}" Focusable="False" Margin="0,2,0,2">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:SteelFrameChoice}">
+                            <!-- Without a group of its own: which one is on is of the page, that tells each one. -->
+                            <RadioButton IsChecked="{Binding IsChosen}" IsEnabled="{Binding IsEnabled}" Margin="0,3" VerticalContentAlignment="Top" AutomationProperties.Name="{Binding Name}">
+                                <StackPanel>
+                                    <TextBlock TextWrapping="Wrap">
+                                        <Run Text="{Binding Header, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Extra, Mode=OneWay}" FontStyle="Italic" Foreground="{DynamicResource ShellStatusSuccessBrush}" />
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                </StackPanel>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DataTemplate>
+            <!-- What a piece has, or what a proposal changes of it: green what is added, red what is taken away. -->
+            <DataTemplate DataType="{x:Type local:SteelFrameLines}">
+                <ItemsControl ItemsSource="{Binding Lines}" Focusable="False" Margin="0,0,12,4">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:SteelFrameListLine}">
+                            <DockPanel Margin="0,1">
+                                <DockPanel.Style>
+                                    <Style TargetType="DockPanel">
+                                        <Setter Property="TextElement.Foreground" Value="{DynamicResource ShellTextPrimaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Added">
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource ShellStatusSuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Removed">
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource ShellStatusErrorBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Missing">
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource ShellStatusErrorBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DockPanel.Style>
+                                <TextBlock DockPanel.Dock="Left" Width="14" Text="{Binding Sign}" FontWeight="Bold" />
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SteelFrameDone}">
+                <Border Background="#EDF8F0" BorderBrush="{DynamicResource ShellStatusSuccessBrush}" BorderThickness="1" CornerRadius="6" Padding="9,6" Margin="0,3,12,6">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" AutomationProperties.LiveSetting="Polite" />
+                        <ContentPresenter Content="{Binding Undo}" HorizontalAlignment="Left" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SteelFrameAction}">
+                <Button Content="{Binding Button.Text}" Style="{StaticResource PrimaryButtonStyle}" Padding="14,6" Margin="0,4,12,6" HorizontalAlignment="Left" IsEnabled="{Binding Button.IsEnabled}"
+                        AutomationProperties.Name="{Binding Button.Name}" Click="OnActionClick" />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:SteelFrameNameBox}">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldBox}" Padding="5,3" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Problem}" />
+                    <TextBlock Text="{Binding Problem}" Style="{StaticResource UtError}" FontSize="11" />
+                </StackPanel>
+            </DataTemplate>
             <ItemsPanelTemplate x:Key="SbRow">
                 <StackPanel Orientation="Horizontal" />
             </ItemsPanelTemplate>
@@ -359,6 +492,7 @@
                             <RadioButton x:Name="SteelFrameTwoPoints" Content="{Binding TwoPointsText}" IsChecked="{Binding IsByTwoPoints}" Margin="0,2,18,2" />
                         </WrapPanel>
                         <TextBlock Text="{Binding InsertText}" Style="{StaticResource UtOptional}" Margin="0,4,0,0" />
+                        <TextBlock x:Name="SteelFrameOpenJoints" Text="{Binding OpenJointsText}" Style="{StaticResource UtOptional}" Margin="0,4,0,0" Foreground="{DynamicResource ShellStatusWarningBrush}" />
                         <WrapPanel Margin="0,8,0,0">
                             <Button x:Name="SteelFrameInsertButton" Content="Insertar en el dibujo" Style="{StaticResource PrimaryButtonStyle}" Padding="12,4" Margin="0,0,10,0" IsEnabled="{Binding CanInsert}"
                                     AutomationProperties.Name="Insertar en el dibujo las vistas marcadas del marco" Click="OnInsertClick" />
@@ -383,8 +517,28 @@
                     </StackPanel>
                 </Border>
 
-                <ContentControl x:Name="SteelFrameTabs" Focusable="False" Content="{Binding Tabs}" AutomationProperties.Name="Pestañas del marco" />
-                <Border Style="{StaticResource UtBanner}" Padding="14,8,14,12" Margin="0,2,0,0">
+                <ContentControl x:Name="SteelFrameTabs" Focusable="False" AutomationProperties.Name="Pestañas del marco" Visibility="{Binding HasTabs, Converter={StaticResource UtFlagToVisibility}}" />
+
+                <!-- A piece opened with its button: whose it is, and going back. -->
+                <Border x:Name="SteelFramePieceStrip" Style="{StaticResource UtBanner}" Padding="10,5" Margin="0,2,0,4" Visibility="{Binding IsPieceOpen, Converter={StaticResource UtFlagToVisibility}}"
+                        AutomationProperties.Name="Pieza del marco que está abierta">
+                    <WrapPanel>
+                        <Button x:Name="SteelFramePieceBack" Content="‹ Volver al marco" Style="{StaticResource PrimaryButtonStyle}" Padding="12,4" Margin="0,1,12,1" AutomationProperties.Name="Volver al marco" Click="OnPieceCloseClick" />
+                        <TextBlock x:Name="SteelFramePieceTitle" Text="{Binding PieceTitle}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,1,10,1" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        <TextBlock x:Name="SteelFramePieceText" Text="{Binding PieceText}" TextWrapping="Wrap" MaxWidth="460" VerticalAlignment="Center" Margin="0,1,10,1" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding CanBringPieceBack, Converter={StaticResource UtFlagToVisibility}}">
+                            <Button x:Name="SteelFramePieceTemplateBack" Content="Volver a la plantilla" Style="{StaticResource SbHead}" Padding="8,3" AutomationProperties.Name="La pieza abierta vuelve a su plantilla"
+                                    Click="OnPieceBackToTemplateClick" />
+                            <Button x:Name="SteelFramePieceTemplateUpdate" Content="Actualizar la plantilla" Style="{StaticResource SbHead}" Padding="8,3" IsEnabled="{Binding CanUpdatePieceTemplate}" ToolTip="{Binding PieceTemplateTip}"
+                                    AutomationProperties.Name="Actualizar la plantilla de la pieza abierta" Click="OnPieceUpdateTemplateClick" />
+                        </StackPanel>
+                    </WrapPanel>
+                </Border>
+
+                <!-- The page «Columna» or «Viga» of the piece shown, with its own tabs. -->
+                <ContentControl x:Name="SteelFramePieceHost" Focusable="False" Margin="0,2,0,0" Visibility="{Binding HasPiecePage, Converter={StaticResource UtFlagToVisibility}}" />
+
+                <Border x:Name="SteelFrameOwn" Style="{StaticResource UtBanner}" Padding="14,8,14,12" Margin="0,2,0,0">
                     <Grid x:Name="SteelFrameBody">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition x:Name="FieldsColumn" Width="352" />
@@ -399,6 +553,7 @@
                             <ItemsControl x:Name="SteelFrameBlocks" Focusable="False" />
                         </StackPanel>
                         <StackPanel x:Name="SteelFrameSide" Grid.Column="1">
+                            <ItemsControl x:Name="SteelFrameSideBlocks" Focusable="False" Margin="0,0,-12,0" />
                             <Border x:Name="SteelFrameNotices" Style="{StaticResource UtWarning}" Margin="0,4,0,6" Visibility="{Binding HasNotices, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Avisos de la pestaña del marco">
                                 <ItemsControl ItemsSource="{Binding Notices}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
@@ -409,6 +564,13 @@
                                 </ItemsControl>
                             </Border>
                             <TextBlock x:Name="SteelFrameNoNotices" Text="{Binding NoNoticesText}" Style="{StaticResource UtOptional}" Margin="0,4,0,6" />
+                            <WrapPanel x:Name="SteelFrameKey" Margin="0,0,0,6" Visibility="{Binding IsProposing, Converter={StaticResource UtFlagToVisibility}}" AutomationProperties.Name="Qué quiere decir cada color">
+                                <Border Width="13" Height="13" CornerRadius="2" Background="#2F9150" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                <TextBlock Text="lo que se agrega" Margin="0,0,16,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <Border Width="13" Height="13" CornerRadius="2" Background="#B23A32" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                <TextBlock Text="lo que se quita o se mueve" Margin="0,0,16,0" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                <TextBlock Text="Lo demás se queda como está." VerticalAlignment="Center" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                            </WrapPanel>
                             <StackPanel x:Name="SteelFramePictures" />
                         </StackPanel>
                     </Grid>
