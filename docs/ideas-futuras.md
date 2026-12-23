@@ -2665,6 +2665,18 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
   distintos adelante y atrás, la derecha usa el troquel (estructural) o el perfil (formado) general.
 - **La matriz no se separa por lado:** el Owner lo decidió («Con las frontales basta»). No volver a proponerlo.
 
+## I-91 — después del cierre (2026-12-22)
+
+Las cotas configurables del mezzanine están en `main`. Quedan para que el Owner decida si se acotan, y en qué nivel ([contrato](initiatives/I-91-cotas-mezzanine.md) §4.4):
+
+- la elevación de los niveles de carga de los racks, que cambia con el tipo de frente de cada celda o de cada línea;
+- las medidas de accesos, escaleras y aberturas;
+- los separadores;
+- la altura del barandal;
+- qué más acotar en las plantas en Detallado.
+
+C09, textos y solapes en Detallado, sigue en V en la matriz: el Owner aprobó el recorrido completo, pero no lo informó por separado.
+
 ## I-78 Lote 5 — lo que el mezzanine modulado deja para después (2026-12-18)
 
 - **Zonas con columnas HSS o vigas IPR.** El Owner las dejó fuera al aprobar el boceto («solo la zona de HSS/IPR no la desarrolles»). No se hacen sin su orden.
