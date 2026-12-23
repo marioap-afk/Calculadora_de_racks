@@ -121,25 +121,25 @@ en espera de su validación.
 
 ### 4.3 Enmienda (2026-12-22): el tercer lote, el marco rígido
 
-**Estado (2026-12-22): el enfoque no fue aceptado y el lote vuelve a boceto.** Rige [decisiones](../automation/decisions/I-88.md) §17: las piezas salen enteras de sus motores y el marco solo las une, revisa y propone.
-El Candidato `6ba654e2c` no se valida ni se integra; lo que sigue describe ese Candidato.
-
-El Owner mandó programar el marco sobre su tercer boceto: «Prográmalo» (decisión D-69). Se hace en la rama `feature/i88-l03-marco`, encima de la rama de la columna, que sigue en espera de su
-validación.
+El Owner mandó programar el marco sobre su tercer boceto y, al probarlo, no aceptó el enfoque: «la columna y la viga se deben de generar desde el motor que genera las columnas y las vigas, no directamente en marco
+rígido». El Candidato `6ba654e2c` no se valida ni se integra. Sobre el cuarto boceto contestó «Sí, prográmalo» ([decisiones](../automation/decisions/I-88.md) §17 y §18), y eso es lo que sigue. Se hace en la rama
+`feature/i88-l03-marco`, encima de la rama de la columna, que sigue en espera de su validación.
 
 **Este lote hace el marco rígido, dos columnas y una viga:**
 
 1. La página «Nuevo › Marco rígido»: el claro, de eje a eje o entre caras, y la altura, arriba de la viga o libre. El largo de la viga y el alto de cada columna salen solos, con su cuenta a la vista.
-2. Cada columna y la viga salen de una plantilla del dibujo o de un perfil del catálogo: columnas W, S o HSS y viga W o S. Las dos columnas empiezan iguales y se pueden hacer distintas.
-3. Nueve uniones, y cada lado puede llevar la suya: placa de extremo; placa de extremo con cartabón; placas en los patines; ángulo de asiento; ménsula; placa de cortante; ángulos en el alma; y la viga
-   sobre la columna, por su patín o placa con placa. Los barrenos se escriben una vez y valen para las dos piezas.
-4. La base de cada columna, la de su plantilla u otra solo para el marco, y cómo termina la columna arriba de la viga.
+2. Cada columna y la viga entran enteras, como las hacen sus páginas: de una plantilla del dibujo o hechas aquí. Con plantilla sale su resumen y un botón para abrirla; sin plantilla, los mismos campos de su
+   página, dentro del marco. Con cualquier perfil de los que toman esas páginas (D-96). Las dos columnas empiezan iguales y se pueden hacer distintas.
+3. La pestaña «Uniones» revisa que lo que trae la viga y lo que trae cada columna coincidan, barreno frente a barreno y con los atiesadores donde empuja la viga. Si no, dice qué falta, propone cómo arreglarlo y lo enseña antes y después. Nada cambia
+   hasta aplicarlo; el cambio queda solo en el marco, en una plantilla nueva o en la que sigue la pieza.
+4. Nueve uniones que puede poner en las dos piezas: placa de extremo; placa de extremo con cartabón; placas en los patines; ángulo de asiento; ménsula; placa de cortante; ángulos en el alma; y la viga
+   sobre la columna, por su patín o placa con placa. «Columna» aprende lo que le faltaba para ellas: placas en los patines, cartabones debajo de la tapa y ángulo de arriba de la ménsula.
 5. Las vistas frontal, lateral derecha y planta; insertar con un punto o con dos, reabrir, actualizar en su lugar con un solo «U», copiar, guardar en la biblioteca y la plantilla de marco del dibujo.
    Sale en la lista de racks y en el BOM, por columnas y viga, sin peso, sin anclas y sin tornillos.
 
-**Queda para lotes posteriores:** lo que puede esperar (D-61), los canales y los ángulos (D-71), marcos más complejos, y conectar la torre y el mezzanine.
+**Queda para lotes posteriores:** lo que puede esperar (D-61), marcos más complejos, y conectar la torre y el mezzanine.
 
-**No cambia** las páginas «Viga» y «Columna», salvo que avisan al marco cuando escriben una plantilla; ni el catálogo AISC, la torre o el mezzanine.
+**No cambia** la página «Viga», salvo que avisa al marco cuando escribe una plantilla; «Columna», aparte de lo del punto 4, tampoco; ni el catálogo AISC, la torre o el mezzanine.
 
 **Paridad de capacidades** (WORKFLOW §4). Lo que un sistema de `main` tiene y el marco no, igual que la viga y la columna: `RACKRENOMBRAR`, `RACKLAYOUT` y `RACKPROYECTAR` no lo toman y lo dicen; el
 panel «Insertar vista…» no marca las vistas que ya están en el dibujo ni ofrece «Solo las que faltan» (I-90, V10); las vistas van juntas desde un punto o dos, sin fila manual (V11); no hay variables ni

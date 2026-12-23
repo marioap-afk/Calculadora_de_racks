@@ -29,6 +29,8 @@ del dibujo.
    actualizarla escribe todas sus columnas en una sola transacción.
 8. **Las anclas y el grout se dibujan y no se cuentan** (D-43), y cada uno se puede quitar (D-66 y D-67): sin las anclas quedan a la vista sus barrenos redondos. El barreno y la rondana de cada ancla salen de la tabla 14-2 del manual de AISC, 15.ª edición, copiada en el
    código.
+9. **Lo que una columna trae para un marco es suyo** (D-85, 2026-12-22): las placas que toman los patines de la viga, los cartabones debajo de la tapa y el ángulo de arriba de la ménsula se escriben en la
+   columna, con su vista previa y su BOM, y el marco ([ADR-0087](0087-un-marco-rigido-es-un-rack-del-dibujo.md)) solo los lee. Una columna sin ellos se guarda igual que antes.
 
 ## Alternativas consideradas
 
