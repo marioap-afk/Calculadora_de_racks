@@ -1,112 +1,113 @@
 # I-88, lote 3: guía de la Owner Validation del marco rígido
 
-> **Superado el 2026-12-22, sin validar.** El Owner no aceptó el enfoque de este lote: la columna y la viga deben salir enteras de sus motores ([decisiones de I-88](../decisions/I-88.md) §17). El Candidato `6ba654e2c` no se
-> valida ni se integra. Lo que sigue queda como registro.
-
-- **Qué se prueba:** la página «Nuevo › Marco rígido». Son doce casos, los MR-01 a MR-12, unos 50 minutos.
+- **Qué se prueba:** la página «Nuevo › Marco rígido», hecha como en el cuarto boceto. Son doce casos, los MR-01 a MR-12, unos 50 minutos.
 - **Quién:** el Owner, en AutoCAD 2025. Los casos 1 a 11, en un dibujo nuevo en pulgadas. El 12, en una **copia** de un dibujo tuyo anterior.
 - **Orden:** haz los casos en este orden. Cada uno usa lo que dejó el anterior.
 - **Si algo falla:** anota el número del caso y el texto exacto que sale, y sigue con el siguiente.
-- **La viga y la columna:** este DLL trae también las páginas «Viga» y «Columna», iguales a las de sus guías ([I-88-ov-guide.md](I-88-ov-guide.md) y
-  [I-88-L02-ov-guide.md](I-88-L02-ov-guide.md)). Puedes validar las tres con este.
+- **La viga y la columna:** este DLL trae también las páginas «Viga» y «Columna», y sus guías ([I-88-ov-guide.md](I-88-ov-guide.md) y [I-88-L02-ov-guide.md](I-88-L02-ov-guide.md)) se pueden hacer con él. «Columna» tiene
+  tres cosas nuevas, que se prueban aquí en MR-07.
+- **Un marco del DLL anterior no se abre:** los que hayas dibujado al probar `D:\i88-l03-ov` eran de prueba y guardaban otra cosa. La página lo dice; bórralos y hazlos de nuevo.
 
 ## 1. Preparación
 
 1. Cierra AutoCAD del todo y ábrelo con un dibujo nuevo en pulgadas (`INSUNITS` = 1).
-2. `NETLOAD` y elige `D:\i88-l03-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`. Si pregunta, «Load Once».
-3. `RACKCAD`, y en «Nuevo» pulsa «Marco rígido». También la abre la orden `RACKMARCO`.
+2. `NETLOAD` y elige `D:\i88-l03-ov2\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`. Si pregunta, «Load Once».
+3. `RACKCAD`. La página se abre en «Nuevo», con «Marco rígido», o con la orden `RACKMARCO`.
 
 ## 2. Casos
 
-### MR-01. Un marco con sus tres vistas
+### MR-01. Tu columna y tu viga, enteras
 
-1. Sin cambiar nada, «Insertar vista…», deja las tres marcadas, «Insertar en el dibujo» y pica un punto.
+1. En «Columna» haz una columna W12X65 con dos cartabones en la base y guárdala como plantilla `C-2`. No le pongas nada para la viga.
+2. En «Viga», deja la W21X44 con su placa en los dos extremos, agrégale un cartabón en las dos puntas y guárdala como plantilla `V-1`.
+3. En «Marco rígido», en «Las columnas», elige `C-2`, y en «La viga», `V-1`.
 
-**Debe verse:** la frontal con el centro de la columna A, abajo de su placa base, en ese punto; la lateral a su derecha y la planta debajo. La página dice «Del dibujo» y el marco se llama
-«Marco 1». Sale en la lista de racks al pulsar «Volver a leer la lista».
+**Debe verse:** el marco dibuja tu columna con sus cartabones y tu viga con su placa, tal como las guardaste. De cada una sale un resumen y un botón para abrirla. Los campos de la columna y de la viga ya no
+salen aquí: el marco solo pide el claro y la altura. En «Para la viga» dice en rojo que la columna no trae nada. Los avisos de una pieza, como el de un cartabón más alto que su placa, son los mismos de su página.
 
-### MR-02. El claro y la altura, como los tengas
+### MR-02. La unión que falta, propuesta
 
-1. En «El claro» escribe `300` en «De eje a eje». Después cambia el perfil de la columna a W10X49.
-2. Escribe `280` en «Entre caras» y cambia el perfil a W12X65.
-3. En «La altura» escribe `120` en «Libre, abajo». Después escribe `150` en «Arriba de la viga».
+1. Arriba del dibujo dice que a la columna le falta su parte. Pulsa «Ver la propuesta».
+2. En «Uniones» mira «Lo que cambiaría» y los dibujos de antes y después. Regresa a «Marco» y vuelve a «Uniones»: nada cambió todavía.
+3. Deja «Solo en este marco» y pulsa «Aplicar la propuesta». Después «Deshacer», y aplícala otra vez.
 
-**Debe verse:** la casilla que escribes es la que se queda igual al cambiar de perfil; la otra sale sola y dice «sale sola». Las dos cuentas de abajo dan el largo de la viga y el alto de
-la columna, y las cotas del dibujo dicen lo mismo.
+**Debe verse:** la propuesta barrena el patín de la columna igual que la placa de la viga y le pone atiesadores. Lo nuevo sale en verde. Al aplicarla, los barrenos caen juntos y la pestaña ya no dice
+«por arreglar». La columna dice que tiene cambios solo de este marco, y tu plantilla `C-2` sigue igual.
 
-### MR-03. Las uniones de lado
+### MR-03. Insertar, y el claro y la altura
 
-1. En «Uniones» prueba, en «La unión es», las tres rígidas: placa de extremo, con cartabón y placas en los patines.
-2. En «Placa de extremo», cambia «Va» de «Extendida arriba y abajo» a «Al ras de la viga».
-3. En «Placas en los patines», cambia el ancho y después borra la casilla.
-4. Prueba las que dejan girar: ángulo de asiento, ménsula, placa de cortante y ángulos en el alma.
+1. «Insertar vista…», deja las tres marcadas, «Insertar en el dibujo» y pica un punto.
+2. En «El claro» escribe `280` en «Entre caras». En «La altura» escribe `120` en «Libre, abajo». Abre «Las cuentas».
+3. «Actualizar». Después escribe `U` en AutoCAD, y `REDO`.
 
-**Debe verse:** cada una de lado, de frente a la columna y en 3D, con sus medidas; qué lleva la viga y qué lleva la columna. Al borrar una casilla vuelve la medida propuesta. Con una unión que
-deja girar sale un aviso, y no impide insertar.
+**Debe verse:** la frontal con el centro de la columna A, abajo de su placa base, en el punto; la lateral a su derecha y la planta debajo. La casilla que escribes es la que manda y la otra dice «sale sola». Las
+cuentas dan el largo de la viga y el alto de la columna, y las cotas dicen lo mismo. Un solo `U` regresa las tres vistas.
 
 ### MR-04. La viga encima de la columna
 
-1. Elige «Encima, por su patín». Cambia el vuelo a `12` y mira «Lo que cambia solo». Después ponlo en `0`.
-2. Elige «Encima, placa con placa». Cambia el gramil de los barrenos a uno más chico.
-3. Marca «Cartabones debajo de la tapa».
+1. En «Viga» haz una W21X44 sin nada en sus dos extremos y guárdala como plantilla `V-2`.
+2. En «Marco rígido», «Marco nuevo», y elige `C-2` y `V-2`: ninguna trae la unión.
+3. En «Uniones», en «Ponerles la unión a las dos», elige «Encima, placa con placa» y aplícala. Pulsa «Deshacer» y aplica «Encima, por su patín».
 
-**Debe verse:** la viga crece con el vuelo y la columna baja lo que mide el peralte, y con placa, también la placa. Los tornillos pasan a los lados del patín de la viga, solo por las dos placas; con un
-gramil chico pasan también por el patín. Con el vuelo en 0, la viga termina a ras de la columna y sale un aviso, no un error. **Confirma si esto es lo que usas** (D-65).
+**Debe verse:** con placa, los tornillos van a los lados del patín de la viga, solo por la placa de la viga y la tapa de la columna. Por su patín, atraviesan el patín de abajo y la tapa. **Confirma si esto es lo que
+usas** (D-65).
 
-### MR-05. Un lado distinto del otro
+### MR-05. Barrenos que no caen juntos, y uniones distintas
 
-1. En «Marco» quita «Iguales: la misma columna, unión y base».
-2. En la columna B elige un HSS8X8X3/8 y la unión «Encima, placa con placa».
-3. Mira «Uniones» y «Bases», con A y con B. Después marca otra vez «Iguales» y pulsa «Deshacer».
+1. «Marco nuevo»: empieza sin plantillas y con las dos uniones bien. En la pestaña «Viga», «Extremos», cambia el paso de los barrenos de su placa y ve a «Uniones».
+2. Mira las dos propuestas: mover los barrenos de la columna o los de la viga. Aplica una.
+3. En la pestaña «Columna», «Vigas que recibe», cambia lo que recibe a la viga por una ménsula. Regresa a «Uniones».
 
-**Debe verse:** cada columna con lo suyo en la frontal, y sus dos cuentas aparte. «Iguales» copia lo de la A en la B, y «Deshacer» regresa la B como estaba. El tubo no lleva atiesadores y lo dice.
+**Debe verse:** primero dice qué no coincide, con las medidas de las dos, y el dibujo de los barrenos los enseña encimados. Después dice que cada pieza trae una unión distinta y ofrece dejar una de las
+dos. Nunca cambia nada antes de aplicar.
 
-### MR-06. Cómo termina la columna
+### MR-06. Los campos de la pieza, dentro del marco
 
-1. Con los dos lados iguales y la unión de placa de extremo con cartabón, en «Arriba de la viga» elige «Termina ahí, con una tapa».
-2. Cambia la unión a «Placas en los patines».
+1. En «Marco nuevo», abre la pestaña «Columna» y luego «Viga».
+2. Cambia el perfil de la columna y ponle una tapa. Regresa a «Marco» y pulsa «Deshacer» dos veces.
 
-**Debe verse:** primero una tapa que hace también de atiesador; después, la placa de arriba se alarga y es también la tapa.
+**Debe verse:** son las mismas pestañas y campos de las páginas «Columna» y «Viga». El alto y el largo no se escriben: los da el marco. Lo que cambias se ve en el marco al momento.
 
-### MR-07. La base
+### MR-07. Lo nuevo de «Columna»
 
-1. En «Bases» cambia el ancho y el fondo de la placa, y las anclas a «Entre los patines, junto al alma».
-2. Marca «Cartabones hacia la viga y atrás». Quita y pon «Grout debajo de la placa» y «Dibujar las anclas».
+1. En la página «Columna», en lo que recibe a la viga, prueba las placas en los patines y, en la ménsula, el ángulo de arriba. En la tapa, los cartabones de abajo.
 
-**Debe verse:** la placa desde arriba y de frente cambia con cada cosa, en las dos columnas.
+**Debe verse:** cada una con su vista previa y sus medidas, en las vistas del dibujo y en el BOM.
 
-### MR-08. Con plantillas tuyas
+### MR-08. Dónde queda el cambio
 
-1. En «Columna» haz una columna con cartabones y tapa y guárdala como plantilla `Poste M`. En «Viga», una viga con troqueles en el alma, y guárdala como `Trabe M`.
-2. En «Marco rígido», en «Marco», elige la columna `Poste M`, y en «Viga», `Trabe M`.
-3. En la página «Viga» cambia `Trabe M` y actualiza la plantilla. Regresa a «Marco rígido».
+1. En «Columna» haz una con la plantilla `C-2` e insértala en el dibujo. En «Marco rígido», «Marco nuevo», elige otra vez `C-2` y `V-1`, y en «Uniones» elige «En la plantilla «C-2»».
+2. Lee lo que dice de las otras piezas del dibujo y aplícala. Después `U` en AutoCAD, y «Deshacer» en la página.
+3. Repite con «En una plantilla nueva», con el nombre `C-2 barrenada`.
 
-**Debe verse:** el marco toma el perfil, la base y los cartabones de la columna, y los troqueles de la viga. Los extremos de la viga salen de la unión. Cuando la plantilla cambia, el marco lo dice y sigue
-con la de antes hasta que pulses «Traer la de ahora».
+**Debe verse:** al guardar en `C-2`, la columna suelta toma los barrenos y los atiesadores, y el primer marco se queda como estaba. Un solo `U` regresa la columna y la plantilla. Con la plantilla nueva, el
+marco sigue a `C-2 barrenada` y `C-2` no cambia.
 
-### MR-09. Actualizar, un solo «U» y el BOM
+### MR-09. Una plantilla que cambia después
 
-1. «Actualizar». Después escribe `U` en AutoCAD, y `REDO`.
-2. Mira la pestaña «BOM», y después el BOM del dibujo en la sección «BOM y lista de racks».
+1. En «Viga» cambia algo de `V-1` y actualiza la plantilla. Regresa al marco.
 
-**Debe verse:** las tres vistas se redibujan en su lugar y un solo `U` las regresa. El BOM lleva la columna, con cantidad 2 si las dos son iguales, y la viga, cada una con su perfil a su largo de corte y sus
-piezas. Sin peso, sin anclas y sin tornillos.
+2. En «Viga» cambia otra vez `V-1`: elige una W24X55 en vez de la W21X44, y actualízala. En el marco pulsa «Traer la de ahora» y mira «Uniones», con sus dos propuestas.
 
-### MR-10. Con dos puntos
+**Debe verse:** el marco dice que `V-1` cambió y sigue con la de antes. «Traer la de ahora» la trae, y la unión se revisa otra vez. Con la viga más alta los barrenos ya no caen juntos, y
+la página dice que la columna espera una W21X44 y llega una W24X55. Puedes mover los barrenos de la columna o los de la viga; de las dos formas, los atiesadores de la columna quedan frente a la viga nueva.
 
-1. «Marco nuevo». «Insertar vista…», deja solo «Planta» y elige la opción de dos puntos. Pica dos puntos del dibujo que no estén en la misma horizontal.
-2. En otro marco nuevo escribe el claro en «Entre caras» y repítelo.
+### MR-10. Dos columnas distintas
 
-**Debe verse:** la planta corre de un punto al otro, con la columna A a la izquierda. El claro queda como la distancia entre los dos puntos: entre ejes, o entre las caras de las columnas.
+1. Quita «Las dos columnas iguales». En la B elige «Sin plantilla: hacerla aquí» y, en su pestaña, el perfil HSS8X8X3/8. Mira «Uniones», con A y con B.
+2. Marca otra vez «Las dos columnas iguales» y pulsa «Deshacer».
 
-### MR-11. Plantilla de marco, copiar y biblioteca
+**Debe verse:** cada columna con lo suyo y su propia unión, que se revisan y se arreglan aparte. «Las dos columnas iguales» copia la A en la B, y «Deshacer» regresa la B como estaba.
 
-1. Abre «Marco 1» con `RACKEDITAR`. «Guardar como plantilla…», escribe `Marco tipo` y guarda.
-2. «Marco nuevo», en «Plantilla» elige `Marco tipo`, escribe otro claro e inserta su frontal.
-3. Cambia la unión y pulsa «Actualizar plantilla y su otro marco». Después `U` en AutoCAD.
-4. «Copiar como nuevo» e insértalo. «Guardar en biblioteca…», y ábrelo después desde la biblioteca.
+### MR-11. El BOM, dos puntos, plantilla de marco y biblioteca
 
-**Debe verse:** el nuevo sale igual que «Marco 1», con su propio claro. Al actualizar la plantilla cambian los dos; un solo `U` regresa los dos. La copia toma el siguiente nombre.
+1. Mira la pestaña «BOM» y después el BOM del dibujo, en «BOM y lista de racks».
+2. En «Insertar vista…» deja solo «Planta» y elige la opción de dos puntos. Pica dos puntos que no estén en la misma horizontal.
+3. «Guardar como plantilla…» con el nombre `Marco tipo`. En «Marco nuevo» elígela, escribe otro claro e inserta su frontal.
+4. «Copiar como nuevo» e insértalo. «Guardar en biblioteca…», y ábrelo después desde ahí. Inserta también un marco con una unión sin arreglar.
+
+**Debe verse:** el BOM lleva la columna, con cantidad 2 si son iguales, y la viga, cada una con las piezas que cuenta su propia página, sin peso, anclas ni tornillos. La planta corre de un punto al otro. El marco nuevo
+sale igual, con su propio claro. El que tiene la unión sin arreglar se inserta y lo avisa.
 
 ### MR-12. Un dibujo tuyo anterior
 
@@ -118,8 +119,6 @@ piezas. Sin peso, sin anclas y sin tornillos.
 ## 3. Lo que este lote no hace, a propósito
 
 - Marcos con más de dos columnas, vigas inclinadas ni entrepisos: los dejaste para después.
-- Columnas de canal o de ángulo, y vigas de canal, de ángulo o de tubo.
-- Patines soldados directo, ángulos o tes en los patines, la viga al alma de la columna y refuerzo del alma.
 - Peso, anclas y tornillos en el BOM, y cálculo estructural: los avisos dicen cuándo lo revisa quien calcula.
 - `RACKRENOMBRAR`, `RACKLAYOUT` y `RACKPROYECTAR` no toman un marco todavía, y lo dicen.
 
