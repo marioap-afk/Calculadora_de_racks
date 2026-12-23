@@ -26,8 +26,8 @@ freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
 ov_assignment_ref: docs/initiatives/I-92-cortes-equivalentes.md §5
-decision_refs: []
-evidence_ref:
+decision_refs: [docs/automation/decisions/I-92.md]
+evidence_ref: docs/automation/evidence/I-92-evidence.md
 automation_state_path:
 requires_ci: true
 requires_plugin_build: true
