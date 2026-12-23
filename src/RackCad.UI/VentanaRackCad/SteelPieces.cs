@@ -64,6 +64,7 @@ namespace RackCad.UI.VentanaRackCad
     {
         private readonly Action<SteelColumnContent> _owner; // null: the page on its own
         private int? _ofFrame; // which of its beams is the one of the frame
+        private string _frameBeam; // the section of the beam of the frame
         private bool _isTelling;
 
         internal static SteelColumnPageViewModel ForFrame(Func<StructuralSectionCatalog> loadCatalog, Action<Exception> showError, Action<SteelColumnContent> changed) =>
@@ -91,9 +92,16 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        /// <summary>The beam templates of the drawing, for the beams its other sides take.</summary>
-        internal void TakeFrameBeams(IReadOnlyList<SteelBeamTemplate> beams)
+        // The column may have been made for another beam than the one the frame has.
+        private string OfFrameText(SteelColumnArrival arrival) => arrival.Beam.SectionId == _frameBeam ? "Es la viga del marco. "
+            : "Aquí llega la viga del marco, que es " + NamedSection(_frameBeam) + "; la columna se hizo para una " + NamedSection(arrival.Beam.SectionId) + ". ";
+
+        private string NamedSection(string sectionId) => sectionId != null && _catalog != null && _catalog.TryGetById(sectionId, out var section) ? section.DisplayName : sectionId ?? string.Empty;
+
+        /// <summary>The beam templates of the drawing, for the beams its other sides take, and the section of the beam of the frame.</summary>
+        internal void TakeFrameBeams(IReadOnlyList<SteelBeamTemplate> beams, string frameBeam)
         {
+            _frameBeam = frameBeam;
             if (!ReferenceEquals(beams, _beams)) TakeBeams(beams);
         }
 

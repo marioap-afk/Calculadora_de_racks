@@ -39,8 +39,11 @@ namespace RackCad.Domain.Systems.SteelFrames
 
         public string ColumnTemplateName { get; init; }
 
+        /// <summary>What that template had when the column was taken from it, once the column was changed only for this frame; null while they are the same.</summary>
+        public SteelColumnContent ColumnAsTaken { get; init; }
+
         /// <summary>It came from that template and was changed only for this frame: a newer template does not replace it.</summary>
-        public bool IsColumnChanged { get; init; }
+        public bool IsColumnChanged => ColumnAsTaken != null;
 
         /// <summary>How much the column goes on over the top of the beam, when the column does not say it: one that says how far from its top the beam arrives says it.</summary>
         public double Above { get; init; }
@@ -62,8 +65,11 @@ namespace RackCad.Domain.Systems.SteelFrames
 
         public string BeamTemplateName { get; init; }
 
+        /// <summary>What that template had when the beam was taken from it, once the beam was changed only for this frame; null while they are the same.</summary>
+        public SteelBeamContent BeamAsTaken { get; init; }
+
         /// <summary>It came from that template and was changed only for this frame.</summary>
-        public bool IsBeamChanged { get; init; }
+        public bool IsBeamChanged => BeamAsTaken != null;
 
         public SteelFrameSide SideAt(bool isRight) => isRight ? Right : Left;
     }

@@ -47,6 +47,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             (_columns, _beams) = (columns, beams);
             _beamTemplates = beams?.Select(entry => entry.Template).ToArray();
+            if (columns == null && beams == null) (_destination, _newColumn, _newBeam) = (Destination.OnlyHere, null, null); // it was of the templates of another drawing
             Refresh();
         }
 
@@ -126,7 +127,7 @@ namespace RackCad.UI.VentanaRackCad
                     }
 
                     var side = _parts?.SideAt(IsRightOf(piece));
-                    _columnPage.TakeFrameBeams(_beamTemplates);
+                    _columnPage.TakeFrameBeams(_beamTemplates, Content.Beam.SectionId);
                     _columnPage.ShowPiece(side?.Own ?? new SteelColumn { Height = _frame.Height, Content = Content.SideAt(IsRightOf(piece)).Column }, side?.Arrival, isOther);
                 }
             }
@@ -163,14 +164,28 @@ namespace RackCad.UI.VentanaRackCad
 
         private bool IsInDrawing(SteelFramePiece piece) => piece == SteelFramePiece.Beam ? EntryOfBeam() != null : EntryOf(Content.SideAt(IsRightOf(piece))) != null;
 
-        /// <summary>What is changed there, of whom it is.</summary>
-        public string PieceText => _open is not { } piece ? string.Empty
-            : PieceTemplateName == null ? "Solo de este marco."
-            : IsPieceChanged ? "Con cambios solo de este marco: la plantilla no cambió."
-            : "Es la plantilla; lo que cambies aquí queda solo en este marco.";
+        // Its template was changed in the drawing after the frame took the piece from it.
+        private bool IsBehind(SteelFramePiece piece) => piece == SteelFramePiece.Beam ? SteelFrameEditing.IsBehind(Content, EntryOfBeam()?.Template)
+            : SteelFrameEditing.IsBehind(Content.SideAt(IsRightOf(piece)), EntryOf(Content.SideAt(IsRightOf(piece)))?.Template);
 
-        /// <summary>«Volver a la plantilla» of the piece that is opened.</summary>
-        public bool CanBringPieceBack => IsPieceChanged && IsInDrawing(_open.Value);
+        private int UsesOf(SteelFramePiece piece) => piece == SteelFramePiece.Beam ? EntryOfBeam()?.Beams.Count ?? 0 : EntryOf(Content.SideAt(IsRightOf(piece)))?.Columns.Count ?? 0;
+
+        /// <summary>What is changed there, of whom it is.</summary>
+        public string PieceText
+        {
+            get
+            {
+                if (_open is not { } piece) return string.Empty;
+                if (PieceTemplateName == null) return "Solo de este marco.";
+                if (IsPieceChanged) return IsBehind(piece) ? "Con cambios solo de este marco. La plantilla también cambió desde que se eligió." : "Con cambios solo de este marco: la plantilla no cambió.";
+                if (IsBehind(piece)) return "La plantilla cambió desde que se eligió: esta es la de antes, y lo que cambies aquí queda solo en este marco.";
+                var (uses, name) = (UsesOf(piece), piece == SteelFramePiece.Beam ? "viga" : "columna");
+                return "Es la plantilla" + (uses == 0 ? string.Empty : uses == 1 ? ", que también usa una " + name + " suelta" : ", que también usan " + uses + " " + name + "s sueltas") + "; lo que cambies aquí queda solo en este marco.";
+            }
+        }
+
+        /// <summary>«Volver a la plantilla» of the piece that is opened: it is not as its template is in the drawing now.</summary>
+        public bool CanBringPieceBack => _open is { } piece && IsInDrawing(piece) && (IsChanged(piece) || IsBehind(piece));
 
         public void BringPieceBack()
         {
@@ -178,9 +193,14 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>«Actualizar la plantilla» of the piece that is opened: it takes what this frame has, and the loose ones that follow it are redrawn.</summary>
-        public bool CanUpdatePieceTemplate => CanBringPieceBack && CanSavePieces;
+        public bool CanUpdatePieceTemplate => CanBringPieceBack && IsPieceChanged && !IsBehind(_open.Value) && CanSavePieces;
+
+        // Writing over it what was taken before would take away what it was given since, without a word.
+        private static string BehindText(string name) => "«" + name + "» cambió desde que se eligió, y guardar aquí borraría esos cambios: primero trae la de ahora.";
 
         public string PieceTemplateTip => PiecesRefusal ?? (!IsValid ? FixFirstText : _open is not { } piece ? string.Empty
+            : IsBehind(piece) ? BehindText(PieceTemplateName)
+            : !IsPieceChanged ? "Aquí no cambiaste nada de la plantilla."
             : "La plantilla «" + PieceTemplateName + "» toma lo que tiene aquí. " + (piece == SteelFramePiece.Beam ? UsesText(EntryOfBeam()) : UsesText(EntryOf(Content.SideAt(IsRightOf(piece))))) + " Los otros marcos se quedan como están.");
 
         public void UpdatePieceTemplate()
@@ -224,7 +244,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             if (_check != null) facts.Add(("Para la viga", _check.At(isRight).Column == SteelFrameUnion.None ? "No trae nada" : Capital(_check.At(isRight).OfColumnText), _check.At(isRight).Column == SteelFrameUnion.None));
-            return new SteelFrameCard(_isSame ? "Las columnas" : name, CardBlocks(piece, name, "Columna", list, side.ColumnTemplateId == null ? null : side.ColumnTemplateName, facts, entry != null && !entry.Template.Content.Equals(side.Column)));
+            return new SteelFrameCard(_isSame ? "Las columnas" : name, CardBlocks(piece, name, "Columna", list, side.ColumnTemplateId == null ? null : side.ColumnTemplateName, facts));
         }
 
         private MezzanineBlock BeamCard()
@@ -245,7 +265,7 @@ namespace RackCad.UI.VentanaRackCad
                 else facts.AddRange(new[] { Tip("En la punta A", _check.Left), Tip("En la punta B", _check.Right) });
             }
 
-            return new SteelFrameCard("La viga", CardBlocks(SteelFramePiece.Beam, "Viga", "Viga", list, Content.BeamTemplateId == null ? null : Content.BeamTemplateName, facts, entry != null && !entry.Template.Content.Equals(Content.Beam)));
+            return new SteelFrameCard("La viga", CardBlocks(SteelFramePiece.Beam, "Viga", "Viga", list, Content.BeamTemplateId == null ? null : Content.BeamTemplateName, facts));
         }
 
         // The templates of the drawing, and to make it here. The one the frame has and the drawing has not stays, and says it.
@@ -258,7 +278,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // The list of a piece and, when it follows a template, what it has; without one, where its fields are.
-        private IEnumerable<MezzanineBlock> CardBlocks(SteelFramePiece piece, string name, string page, MezzanineList list, string template, IReadOnlyList<(string, string, bool)> facts, bool isOther)
+        private IEnumerable<MezzanineBlock> CardBlocks(SteelFramePiece piece, string name, string page, MezzanineList list, string template, IReadOnlyList<(string, string, bool)> facts)
         {
             yield return new MezzanineFields(list.With(string.Empty, InCard));
             if (template != null)
@@ -266,10 +286,10 @@ namespace RackCad.UI.VentanaRackCad
                 yield return new SteelFrameFacts(facts);
                 if (IsChanged(piece))
                 {
-                    yield return new MezzanineNote("Con cambios solo de este marco: la plantilla «" + template + "» no cambió.");
+                    yield return new MezzanineNote(IsBehind(piece) ? "Con cambios solo de este marco. La plantilla «" + template + "» también cambió desde que se eligió." : "Con cambios solo de este marco: la plantilla «" + template + "» no cambió.");
                     if (IsInDrawing(piece)) yield return Buttons(new MezzanineButton(name + ": volver a la plantilla", "Volver a la plantilla", () => BringBack(piece)));
                 }
-                else if (isOther)
+                else if (IsBehind(piece))
                 {
                     yield return new MezzanineNote("La plantilla «" + template + "» cambió desde que se eligió: el marco sigue con la de antes.");
                     yield return Buttons(new MezzanineButton(name + ": traer la plantilla de ahora", "Traer la de ahora", () => BringBack(piece)));
@@ -329,8 +349,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private void SavePiece(SteelFramePiece piece)
         {
+            // Its box stays until the template is written: a name that was not used is not typed again.
             var name = _pieceName.Trim();
-            _naming = null;
             _doneWhenWritten = null;
             if (piece == SteelFramePiece.Beam) WritePieces(null, new SteelBeamTemplate(Guid.NewGuid().ToString(), name, Content.Beam));
             else WritePieces(new SteelColumnTemplate(Guid.NewGuid().ToString(), name, Content.SideAt(IsRightOf(piece)).Column), null);
@@ -358,11 +378,15 @@ namespace RackCad.UI.VentanaRackCad
                 return frame with { Content = content };
             }
 
+            // What the last proposal did is said while nothing else was done after it: the button beside it undoes the last thing.
+            var done = Equals(_frame, _applied) ? _doneWhenWritten : null;
+            (_doneWhenWritten, _applied, _naming) = (null, null, null);
+
             // A new frame that was not changed is still not. One of the drawing says another template there: it is to be written.
             if (!IsEditing && Equals(_frame, _clean)) _clean = Now(_clean);
+            SettlePast(Now, session: _templatesSession, isOnlyOfPage: true);
             Show(Now(_frame));
-            _done = _doneWhenWritten;
-            _doneWhenWritten = null;
+            _done = done;
             if (_done != null) Refresh();
         }
     }

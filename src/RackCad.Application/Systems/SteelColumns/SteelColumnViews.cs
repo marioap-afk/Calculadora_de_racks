@@ -214,8 +214,11 @@ namespace RackCad.Application.Systems.SteelColumns
         {
             var shapes = Solids(eye, pieces, cut.Select(outline => new Cover(outline, _ => 1e6, -1)).ToArray());
             bool IsLast(SteelColumnShape shape) => shape.IsHidden || shape.Kind == SteelColumnShapeKind.Profile;
-            var lines = new SteelColumnLines(shapes.Where(shape => !IsLast(shape)));
-            return shapes.Where(shape => !IsLast(shape)).Concat(shapes.Where(IsLast).OrderBy(shape => shape.IsHidden).SelectMany(lines.Rest).ToArray()).ToArray();
+            // Two columns one behind the other, or two plates one over the other, have lines in the same place.
+            var ofKind = new Dictionary<SteelColumnShapeKind, SteelColumnLines>();
+            var seen = shapes.Where(shape => !IsLast(shape)).SelectMany(shape => (ofKind.TryGetValue(shape.Kind, out var own) ? own : ofKind[shape.Kind] = new SteelColumnLines(Array.Empty<SteelColumnShape>())).Rest(shape)).ToArray();
+            var lines = new SteelColumnLines(seen);
+            return seen.Concat(shapes.Where(IsLast).OrderBy(shape => shape.IsHidden).SelectMany(lines.Rest).ToArray()).ToArray();
         }
 
         private static bool SameBox(SteelColumnPiece piece, SteelColumnBox box) => piece.Base[0].X == box.MinX && piece.Base[1].X == box.MaxX && piece.Base[0].Z == box.MinZ && piece.Base[2].Z == box.MaxZ;

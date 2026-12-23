@@ -117,14 +117,14 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string BeamTemplateName { get; set; }
 
-        /// <summary>Only written when it is.</summary>
+        /// <summary>Only written when the beam was changed for this frame: what its template had.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public bool? BeamChanged { get; set; }
+        public SteelBeamContentDocument BeamAsTaken { get; set; }
 
         internal static SteelFrameContentDocument FromDomain(SteelFrameContent one) => one == null ? null : new SteelFrameContentDocument
         {
             Left = SteelFrameSideDocument.FromDomain(one.Left), Right = SteelFrameSideDocument.FromDomain(one.Right), Beam = SteelBeamContentDocument.FromDomain(one.Beam),
-            BeamTemplateId = one.BeamTemplateId, BeamTemplateName = one.BeamTemplateName, BeamChanged = one.IsBeamChanged ? true : null,
+            BeamTemplateId = one.BeamTemplateId, BeamTemplateName = one.BeamTemplateName, BeamAsTaken = one.BeamAsTaken == null ? null : SteelBeamContentDocument.FromDomain(one.BeamAsTaken),
         };
 
         internal SteelFrameContent ToDomain(string where) => new SteelFrameContent
@@ -134,7 +134,7 @@ namespace RackCad.Application.Persistence
             Beam = SteelFrameDocument.Part(Beam, where + nameof(Beam)).ToDomain(where + nameof(Beam) + "."),
             BeamTemplateId = string.IsNullOrWhiteSpace(BeamTemplateId) ? null : BeamTemplateId.Trim(),
             BeamTemplateName = string.IsNullOrWhiteSpace(BeamTemplateId) ? null : BeamTemplateName,
-            IsBeamChanged = !string.IsNullOrWhiteSpace(BeamTemplateId) && BeamChanged == true,
+            BeamAsTaken = string.IsNullOrWhiteSpace(BeamTemplateId) ? null : BeamAsTaken?.ToDomain(where + nameof(BeamAsTaken) + "."),
         };
     }
 
@@ -149,15 +149,16 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string ColumnTemplateName { get; set; }
 
-        /// <summary>Only written when it is.</summary>
+        /// <summary>Only written when the column was changed for this frame: what its template had.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public bool? ColumnChanged { get; set; }
+        public SteelColumnContentDocument ColumnAsTaken { get; set; }
 
         public double? Above { get; set; }
 
         internal static SteelFrameSideDocument FromDomain(SteelFrameSide one) => one == null ? null : new SteelFrameSideDocument
         {
-            Column = SteelColumnContentDocument.FromDomain(one.Column), ColumnTemplateId = one.ColumnTemplateId, ColumnTemplateName = one.ColumnTemplateName, ColumnChanged = one.IsColumnChanged ? true : null, Above = one.Above,
+            Column = SteelColumnContentDocument.FromDomain(one.Column), ColumnTemplateId = one.ColumnTemplateId, ColumnTemplateName = one.ColumnTemplateName,
+            ColumnAsTaken = one.ColumnAsTaken == null ? null : SteelColumnContentDocument.FromDomain(one.ColumnAsTaken), Above = one.Above,
         };
 
         internal SteelFrameSide ToDomain(string where) => new SteelFrameSide
@@ -165,7 +166,7 @@ namespace RackCad.Application.Persistence
             Column = SteelFrameDocument.Part(Column, where + nameof(Column)).ToDomain(where + nameof(Column) + "."),
             ColumnTemplateId = string.IsNullOrWhiteSpace(ColumnTemplateId) ? null : ColumnTemplateId.Trim(),
             ColumnTemplateName = string.IsNullOrWhiteSpace(ColumnTemplateId) ? null : ColumnTemplateName,
-            IsColumnChanged = !string.IsNullOrWhiteSpace(ColumnTemplateId) && ColumnChanged == true,
+            ColumnAsTaken = string.IsNullOrWhiteSpace(ColumnTemplateId) ? null : ColumnAsTaken?.ToDomain(where + nameof(ColumnAsTaken) + "."),
             Above = SteelFrameDocument.Needed(Above, where + nameof(Above)),
         };
     }

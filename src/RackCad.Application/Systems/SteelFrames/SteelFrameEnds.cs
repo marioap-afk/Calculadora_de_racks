@@ -96,16 +96,41 @@ namespace RackCad.Application.Systems.SteelFrames
         {
             var kind = beam.EndAt(isRight).Kind;
             if (kind != SteelBeamEndKind.None) return kind == SteelBeamEndKind.BearingPlate ? SteelFrameUnion.Over : SteelFrameUnion.Face;
-            var top = JointOf(beam, isRight, SteelFramePlane.Top, MostAtSide).Count > 0;
-            var bottom = JointOf(beam, isRight, SteelFramePlane.Bottom, MostOver);
-            if (!top && bottom.Select(one => Math.Round(one.Place.Along, 3)).Distinct().Count() > 1) return SteelFrameUnion.Over;
-            var isNear = bottom.Count > 0 && bottom[0].Place.Along <= MostAtSide;
-            return isNear ? top ? SteelFrameUnion.Flanges : SteelFrameUnion.Rest : JointOf(beam, isRight, SteelFramePlane.Web, MostAtSide).Count > 0 ? SteelFrameUnion.Web : SteelFrameUnion.None;
+            var side = AtSideOf(beam, isRight);
+            return side != SteelFrameUnion.Flanges && JointOf(beam, isRight, SteelFramePlane.Bottom, MostOver).Select(one => Math.Round(one.Place.Along, 3)).Distinct().Count() > 1 ? SteelFrameUnion.Over : side;
         }
 
+        /// <summary>What the holes near its tip are for, if the beam comes to the side of the column. The ones of two plates on its flanges are one over the other; others are of something else.</summary>
+        internal static SteelFrameUnion AtSideOf(SteelBeamParts beam, bool isRight)
+        {
+            double? First(SteelFramePlane plane) => JointOf(beam, isRight, plane, MostAtSide).Select(one => (double?)one.Place.Along).FirstOrDefault();
+            if (First(SteelFramePlane.Bottom) is double bottom) return First(SteelFramePlane.Top) is double top && Math.Abs(top - bottom) < 1 ? SteelFrameUnion.Flanges : SteelFrameUnion.Rest;
+            return First(SteelFramePlane.Web) != null ? SteelFrameUnion.Web : SteelFrameUnion.None;
+        }
+
+        /// <summary>The planes of the beam where the holes of a joint are.</summary>
+        internal static IReadOnlyList<SteelFramePlane> PlanesOf(SteelFrameUnion union) => union switch
+        {
+            SteelFrameUnion.Rest or SteelFrameUnion.Over => new[] { SteelFramePlane.Bottom },
+            SteelFrameUnion.Web => new[] { SteelFramePlane.Web },
+            SteelFrameUnion.Flanges => OfBeam,
+            _ => Array.Empty<SteelFramePlane>(),
+        };
+
+        /// <summary>The planes a group of the beam makes its holes in.</summary>
+        internal static IReadOnlyList<SteelFramePlane> PlanesOf(SteelBeamHolePlace place) => place switch
+        {
+            SteelBeamHolePlace.Web => new[] { SteelFramePlane.Web },
+            SteelBeamHolePlace.TopFlange => new[] { SteelFramePlane.Top },
+            SteelBeamHolePlace.BottomFlange => new[] { SteelFramePlane.Bottom },
+            _ => new[] { SteelFramePlane.Bottom, SteelFramePlane.Top },
+        };
+
+        private static readonly SteelFramePlane[] OfBeam = { SteelFramePlane.Bottom, SteelFramePlane.Top, SteelFramePlane.Web };
+
         /// <summary>
-        /// The beam goes over the column: when it is made for that, unless its holes come to a seat or a bracket the column has for it; and, when it is made for nothing, when the column has no
-        /// place for it at its side and has holes on its cap.
+        /// The beam goes over the column: when it is made for that, unless its holes may be of something else, like what hangs from it, and the column has a place for it at its side and none
+        /// over it; and, when it is made for nothing, when the column has no place for it at its side and has holes on its cap.
         /// </summary>
         internal static bool IsOver(SteelBeamParts beam, SteelColumnContent column, bool isRight)
         {
@@ -113,8 +138,15 @@ namespace RackCad.Application.Systems.SteelFrames
             var arrival = SteelFrameParts.ArrivalOf(column) is int at ? column.Arrivals[at] : null;
             if (union == SteelFrameUnion.Over)
             {
-                var reach = beam.EndAt(isRight).Kind != SteelBeamEndKind.None ? 0 : arrival switch { { Seat: { } seat } => seat.FromColumn + 1.5, { Bracket: { } bracket } => bracket.Reach, _ => 0 };
-                return !(reach > 0 && JointOf(beam, isRight, SteelFramePlane.Bottom, MostOver)[0].Place.Along + SteelColumns.SteelColumnParts.BeamRoom <= reach);
+                if (arrival == null || column.Cap?.Holes != null || beam.EndAt(isRight).Kind != SteelBeamEndKind.None) return true;
+                var first = JointOf(beam, isRight, SteelFramePlane.Bottom, MostOver)[0].Place.Along;
+                return first <= MostAtSide && arrival switch
+                {
+                    { Seat: { } seat } => first + SteelColumns.SteelColumnParts.BeamRoom > seat.FromColumn + 1.5,
+                    { Bracket: { } bracket } => first + SteelColumns.SteelColumnParts.BeamRoom > bracket.Reach,
+                    { Tab: not null } => JointOf(beam, isRight, SteelFramePlane.Web, MostAtSide).Count == 0,
+                    _ => true,
+                };
             }
 
             if (arrival != null || column.Cap?.Holes is not { } holes) return false;
@@ -142,15 +174,15 @@ namespace RackCad.Application.Systems.SteelFrames
             return Equals(one.End, other.End) && one.Gussets.SequenceEqual(other.Gussets) && PlacesOf(false).SequenceEqual(PlacesOf(true)) && one.Stiffeners.SequenceEqual(other.Stiffeners);
 
             // The same holes may be written in another way.
-            IEnumerable<(SteelFramePlane, SteelFrameHole)> PlacesOf(bool isRight) => new[] { SteelFramePlane.Bottom, SteelFramePlane.Top, SteelFramePlane.Web }.SelectMany(plane =>
+            IEnumerable<(SteelFramePlane, SteelFrameHole)> PlacesOf(bool isRight) => OfBeam.SelectMany(plane =>
                 JointOf(beam, isRight, plane, isOver ? MostOver : MostAtSide).Select(one => (plane, new SteelFrameHole(Math.Round(one.Place.Along, 4), Math.Round(one.Place.Across, 4), one.Place.SizeAlong, one.Place.SizeAcross))));
         }
 
-        // The groups of the beam that are only of the joint of that end.
-        private static IReadOnlyList<int> GroupsOf(SteelBeamParts beam, bool isRight, bool isOver)
+        // The groups of the beam that are only of the joint of that end, on those planes.
+        private static IReadOnlyList<int> GroupsOf(SteelBeamParts beam, bool isRight, bool isOver, IReadOnlyList<SteelFramePlane> planes)
         {
             if (beam.EndAt(isRight).Kind != SteelBeamEndKind.None) return Array.Empty<int>(); // its plate, or its angles, are the joint
-            var places = new[] { SteelFramePlane.Bottom, SteelFramePlane.Top, SteelFramePlane.Web }.SelectMany(plane => JointOf(beam, isRight, plane, isOver ? MostOver : MostAtSide)).Select(one => one.Hole).ToArray();
+            var places = planes.SelectMany(plane => JointOf(beam, isRight, plane, isOver ? MostOver : MostAtSide)).Select(one => one.Hole).ToArray();
             var last = places.Select(hole => beam.FromFace(isRight, hole.X)).DefaultIfEmpty(0).Max() + 1e-6;
             return places.Select(hole => hole.Group).Distinct().Where(group => beam.GroupHoles.Where(hole => hole.Group == group).All(hole => beam.FromFace(isRight, hole.X) <= last)).ToArray();
         }
@@ -168,17 +200,19 @@ namespace RackCad.Application.Systems.SteelFrames
             return new SteelFrameBeamEnd(beam.EndAt(isRight))
             {
                 Gussets = content.Gussets.Where(gusset => IsAt(gusset, isRight)).Select(gusset => gusset with { Ends = SteelBeamGussetEnds.Left }).ToArray(),
-                Holes = GroupsOf(beam, isRight, isOver).Select(at => content.HoleGroups[at] with { From = SteelBeamFrom.LeftEnd, At = At(at) }).ToArray(),
+                Holes = GroupsOf(beam, isRight, isOver, OfBeam).Select(at => content.HoleGroups[at] with { From = SteelBeamFrom.LeftEnd, At = At(at) }).ToArray(),
                 Stiffeners = StiffenersOf(beam, isRight, isOver).Select(at => content.Stiffeners[at] with { From = SteelBeamFrom.LeftEnd, At = Math.Round(beam.Stiffeners.Where(one => one.Group == at).Min(one => beam.FromFace(isRight, one.X)), 6) }).ToArray(),
             };
 
             double At(int group) => Math.Round(beam.GroupHoles.Where(hole => hole.Group == group).Min(hole => beam.FromFace(isRight, hole.X)), 6);
         }
 
-        /// <summary>The beam with that at an end, instead of what it had there for its joint; its copes stay, and so does everything else it has.</summary>
-        internal static SteelBeamContent Put(SteelBeamParts beam, bool isRight, bool isOver, SteelFrameBeamEnd end)
+        /// <summary>
+        /// The beam with that at an end, instead of what it had there for its joint, whose holes were on those planes; its copes stay, and so does everything else it has.
+        /// </summary>
+        internal static SteelBeamContent Put(SteelBeamParts beam, bool isRight, bool isOver, SteelFrameBeamEnd end, IReadOnlyList<SteelFramePlane> planes)
         {
-            var (content, holes, stiffeners) = (beam.Beam.Content, GroupsOf(beam, isRight, isOver), StiffenersOf(beam, isRight, isOver));
+            var (content, holes, stiffeners) = (beam.Beam.Content, GroupsOf(beam, isRight, isOver, planes), StiffenersOf(beam, isRight, isOver));
             var (from, ends) = (isRight ? SteelBeamFrom.RightEnd : SteelBeamFrom.LeftEnd, isRight ? SteelBeamGussetEnds.Right : SteelBeamGussetEnds.Left);
             var had = beam.EndAt(isRight);
             var changed = had with { Kind = end.End.Kind, Plate = end.End.Plate, Angles = end.End.Angles };

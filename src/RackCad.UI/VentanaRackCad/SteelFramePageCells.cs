@@ -52,19 +52,22 @@ namespace RackCad.UI.VentanaRackCad
     public sealed class SteelFrameChoice : MezzanineCell
     {
         private readonly Func<bool> _isChosen;
+        private readonly Func<string> _text;
         private readonly Action _choose;
 
-        internal SteelFrameChoice(string group, string header, string text, Func<bool> isChosen, Action choose, string extra = "", bool isOn = true) : base(group + ": " + header + ". " + text, () => isOn)
-        {
-            (Group, Header, Text, Extra, _isChosen, _choose) = (group, header, text, extra, isChosen, choose);
-        }
+        internal SteelFrameChoice(string group, string header, string text, Func<bool> isChosen, Action choose, string extra = "") : base(group + ": " + header + ". " + text, null) =>
+            (Group, Header, _text, Extra, _isChosen, _choose) = (group, header, () => text, extra, isChosen, choose);
+
+        /// <summary>One that may not be chosen for a while, and says why.</summary>
+        internal SteelFrameChoice(string group, string header, Func<string> text, Func<bool> isChosen, Action choose, Func<bool> isOn) : base(group + ": " + header, isOn) =>
+            (Group, Header, _text, Extra, _isChosen, _choose) = (group, header, text, string.Empty, isChosen, choose);
 
         /// <summary>The ones of a group go off when another one goes on.</summary>
         public string Group { get; }
 
         public string Header { get; }
 
-        public string Text { get; }
+        public string Text => _text();
 
         /// <summary>«recomendada».</summary>
         public string Extra { get; }

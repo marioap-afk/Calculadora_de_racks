@@ -69,10 +69,18 @@ namespace RackCad.Application.Systems.SteelFrames
         private IEnumerable<SteelFrameFix> OfColumn()
         {
             if (Joint.State is SteelFrameJointState.BeamMissing or SteelFrameJointState.None) yield break;
+            if (Joint.State == SteelFrameJointState.StiffenersOff)
+            {
+                yield return ColumnFix("Mover los atiesadores de la columna", "Quedan frente a donde empuja la viga", Joint.Column, true);
+                yield break;
+            }
+
             if (Joint.State == SteelFrameJointState.HolesApart)
             {
                 var isLevel = Math.Abs(Joint.Drop) <= SteelFrameHole.Near;
-                var moved = ColumnFix("Mover los barrenos de la columna", isLevel ? "Quedan donde los trae la viga" : "Quedan donde los trae la viga, a su altura", Joint.Column, true);
+                var isBeside = Joint.Aside <= SteelFrameJoint.Beside;
+                var moved = isBeside ? ColumnFix("Mover los barrenos de la columna", isLevel ? "Quedan donde los trae la viga" : "Quedan donde los trae la viga, a su altura", Joint.Column, true)
+                    : ColumnFix("Mover la placa de cortante de la columna", "Queda contra el alma de la viga" + (Joint.Pairs.All(pair => pair.Fits) ? string.Empty : ", con los barrenos donde los trae la viga"), Joint.Column, true);
                 if (moved != null) yield return moved;
                 yield break;
             }
@@ -98,18 +106,19 @@ namespace RackCad.Application.Systems.SteelFrames
                     yield return ColumnFix(header, "Ponerle una placa de cortante", SteelFrameUnion.Web, false);
                     break;
                 case SteelFrameUnion.Over:
-                    yield return ColumnFix(header, Side.Side.Column.Cap == null ? "Ponerle una tapa con los barrenos de la viga" : "Cambiar su tapa por una con los barrenos de la viga", SteelFrameUnion.Over, false);
+                    var cap = ColumnFix(header, Side.Side.Column.Cap == null ? "Ponerle una tapa con los barrenos de la viga" : "Cambiar su tapa por una con los barrenos de la viga", SteelFrameUnion.Over, false);
+                    yield return cap != null && cap.Frame.Content.SideAt(_isRight).Column.Arrivals.Count < Side.Side.Column.Arrivals.Count ? cap with { Text = cap.Text + ", y quitarle lo que traía para una viga a su lado" } : cap;
                     break;
             }
         }
 
         private IEnumerable<SteelFrameFix> OfBeam()
         {
-            if (Joint.State is SteelFrameJointState.ColumnMissing or SteelFrameJointState.None) yield break;
+            if (Joint.State is SteelFrameJointState.ColumnMissing or SteelFrameJointState.StiffenersOff or SteelFrameJointState.None) yield break;
             if (Joint.State == SteelFrameJointState.HolesApart)
             {
                 // Whatever is done to the beam, what holds it stays where it was made to be.
-                if (Math.Abs(Joint.Drop) > SteelFrameHole.Near) yield break;
+                if (Math.Abs(Joint.Drop) > SteelFrameHole.Near || Joint.Aside > SteelFrameJoint.Beside) yield break;
                 var plate = Joint.Frame.Beam.PlateAt(_isRight);
                 var moved = BeamFix("Mover los barrenos de la viga", "Quedan donde los trae la columna", plate != null ? MovedEnd() : EndFor(false));
                 yield return moved ?? (plate == null ? null : BeamFix("Cambiar la placa de la viga", "Por la que espera la columna", EndFor(plate.Kind == SteelBeamEndKind.BearingPlate)));
@@ -163,7 +172,7 @@ namespace RackCad.Application.Systems.SteelFrames
 
         private SteelFrameFix ColumnFix(string header, string text, SteelFrameUnion union, bool isMoved, SteelColumnArrivalKind? rest = null)
         {
-            var frame = WithColumns(_frame, (column, side, atRightEnd) => ColumnFor(column, side, _check.Parts, union, isMoved, atRightEnd, rest));
+            var frame = WithColumns(_frame, _check.Parts, union, isMoved, rest);
             return frame == null ? null : new SteelFrameFix(header, text, frame, true, false);
         }
 
@@ -173,8 +182,13 @@ namespace RackCad.Application.Systems.SteelFrames
             foreach (var end in ends.Where(end => end != null))
             {
                 var tries = end.Gussets.Count > 0 && _check.Parts.Beam.Section.Height > PartsOf(Joint.Arrival?.Beam)?.Section.Height ? new[] { end, end with { Gussets = Array.Empty<SteelBeamGusset>() } } : new[] { end };
-                foreach (var one in tries)
-                    if (WithEnds(_frame, one) is { } frame && IsGood(frame)) return new SteelFrameFix(header, text, frame, false, true);
+                foreach (var frame in tries.SelectMany(one => WithEnds(_frame, one)))
+                {
+                    if (IsGood(frame)) return new SteelFrameFix(header, text, frame, false, true);
+                    // A beam that is not as deep as the one the column was made for pushes somewhere else.
+                    if (SteelFrameParts.Of(frame, _catalog) is { } parts && new SteelFrameCheck(parts).At(_isRight) is { State: SteelFrameJointState.StiffenersOff } joint && WithColumns(frame, parts, joint.Column, true, null) is { } both)
+                        return new SteelFrameFix(header, text + ", y mover los atiesadores de la columna", both, true, true);
+                }
             }
 
             return null;
@@ -189,14 +203,15 @@ namespace RackCad.Application.Systems.SteelFrames
                 var first = Each(_frame, (column, side) => WithArrival(column, side, _check.Parts, false, arrival => SteelColumnEditing.WithKind(arrival, receiver, _catalog), kind == SteelFrameJointKind.FlangePlates ? 0.625 : null));
                 if (first == null || SteelFrameParts.Of(first, _catalog) is not { } parts) return null;
                 var column = new SteelFrameJoint(parts, parts.SideAt(_isRight));
-                if (column.Arrival == null || EndOf(column, false) is not { } end || WithEnds(first, end) is not { } both) return null;
-                var last = WithColumns(both, (one, side, atRightEnd) => WithArrival(one, side, _check.Parts, atRightEnd, arrival => arrival with { Beam = both.Content.Beam, BeamTemplateId = null, BeamTemplateName = null }, null));
+                if (column.Arrival == null || EndOf(column, false) is not { } end) return null;
+                var last = WithEnds(first, end).Select(both => WithColumns(both, (one, side, atRightEnd) => WithArrival(one, side, _check.Parts, atRightEnd, arrival => arrival with { Beam = both.Content.Beam, BeamTemplateId = null, BeamTemplateName = null }, null)))
+                    .FirstOrDefault(one => one != null);
                 return last == null ? null : Both(last);
             }
 
             var turned = SteelColumnSection.Of(SteelColumnTurns.Turned(WithoutCap(Side.Side.Column), QuartersFor(Side.Side.Column, IsOver(kind))), _catalog);
-            if (turned == null || SteelFrameJoints.StartOf(kind, _check.Parts.Beam.Section, turned) is not { } start || WithEnds(_frame, start) is not { } beam || SteelFrameParts.Of(beam, _catalog) is not { } placed) return null;
-            var frame = WithColumns(beam, (column, side, atRightEnd) => ColumnFor(column, side, placed, IsOver(kind) ? SteelFrameUnion.Over : SteelFrameUnion.Face, false, atRightEnd, null));
+            if (turned == null || SteelFrameJoints.StartOf(kind, _check.Parts.Beam.Section, turned) is not { } start) return null;
+            var frame = WithEnds(_frame, start).Select(beam => SteelFrameParts.Of(beam, _catalog) is { } placed ? WithColumns(beam, placed, IsOver(kind) ? SteelFrameUnion.Over : SteelFrameUnion.Face, false, null) : null).FirstOrDefault(one => one != null);
             return frame == null ? null : Both(frame);
 
             // One of the two may be as it was: it had already what that joint asks of it.
@@ -216,7 +231,7 @@ namespace RackCad.Application.Systems.SteelFrames
             foreach (var isRight in Applied)
             {
                 if (make(frame.Content.SideAt(isRight).Column, _check.Parts.SideAt(isRight)) is not { } column) return null;
-                frame = SteelFrameEditing.With(frame, isRight, side => Changed(side, column));
+                frame = SteelFrameEditing.With(frame, isRight, side => SteelFrameEditing.WithOwnColumn(side, column));
             }
 
             return frame;
@@ -230,10 +245,15 @@ namespace RackCad.Application.Systems.SteelFrames
             return null;
         }
 
-        private static SteelFrameSide Changed(SteelFrameSide side, SteelColumnContent column) => side.Column == column ? side : side with { Column = column, IsColumnChanged = side.ColumnTemplateId != null };
+        // With a cap for a beam over it, what the column has for the beams that come across that one stays; unless it does not fit any more in a column that ends under the beam.
+        private SteelFrame WithColumns(SteelFrame frame, SteelFrameParts parts, SteelFrameUnion union, bool isMoved, SteelColumnArrivalKind? rest)
+        {
+            SteelFrame Made(bool isAlone) => WithColumns(frame, (column, side, atRightEnd) => ColumnFor(column, side, parts, union, isMoved, atRightEnd, rest, isAlone));
+            return Made(false) ?? (union == SteelFrameUnion.Over ? Made(true) : null);
+        }
 
         // The column with what the beam of that frame asks it for at that side; null when it cannot be told from its holes.
-        private SteelColumnContent ColumnFor(SteelColumnContent column, SteelFramePlacedSide side, SteelFrameParts parts, SteelFrameUnion union, bool isMoved, bool atRightEnd, SteelColumnArrivalKind? rest)
+        private SteelColumnContent ColumnFor(SteelColumnContent column, SteelFramePlacedSide side, SteelFrameParts parts, SteelFrameUnion union, bool isMoved, bool atRightEnd, SteelColumnArrivalKind? rest, bool isAlone)
         {
             var (beam, isRight) = (parts.Beam, side.IsRight);
             SteelFrameGrid Grid(SteelFramePlane plane) => SteelFrameGrid.Of(SteelFrameEnds.JointOf(beam, isRight, plane, SteelFrameEnds.MostAtSide).Select(one => one.Place).ToArray());
@@ -275,7 +295,7 @@ namespace RackCad.Application.Systems.SteelFrames
                         };
                     }, isMoved ? null : 0.625);
                 case SteelFrameUnion.Over:
-                    return CapFor(column, parts, isRight, isMoved);
+                    return CapFor(column, parts, isRight, isMoved, isAlone);
                 default:
                     return null;
             }
@@ -305,9 +325,12 @@ namespace RackCad.Application.Systems.SteelFrames
             var content = parts.Frame.Content;
             var face = QuartersFor(column, false) switch { 0 => SteelColumnFace.Right, 1 => SteelColumnFace.Front, 2 => SteelColumnFace.Left, _ => SteelColumnFace.Back };
             var had = at is int index ? column.Arrivals[index] : new SteelColumnArrival { Face = face, From = SteelColumnFrom.Bottom, At = Round(parts.Top) };
+            // The same beam goes on being the one of the template it said, or of none.
+            var isSame = had.Beam != null && had.Beam.Equals(content.Beam);
             var made = make(had with
             {
-                Beam = content.Beam, AtRightEnd = atRightEnd, BeamTemplateId = content.IsBeamChanged ? null : content.BeamTemplateId, BeamTemplateName = content.IsBeamChanged ? null : content.BeamTemplateName,
+                Beam = content.Beam, AtRightEnd = atRightEnd, BeamTemplateId = isSame ? had.BeamTemplateId : content.IsBeamChanged ? null : content.BeamTemplateId,
+                BeamTemplateName = isSame ? had.BeamTemplateName : content.IsBeamChanged ? null : content.BeamTemplateName,
             });
             if (made == null) return null;
             var own = at ?? column.Arrivals.Count;
@@ -324,15 +347,15 @@ namespace RackCad.Application.Systems.SteelFrames
             };
         }
 
-        // A cap with the holes of the beam over it, at least 1 1/2" past them and 1/2" past the column; what it had for a beam at its side goes.
-        private SteelColumnContent CapFor(SteelColumnContent column, SteelFrameParts parts, bool isRight, bool isMoved)
+        // A cap with the holes of the beam over it, at least 1 1/2" past them and 1/2" past the column; what it had for that beam at its side goes.
+        private SteelColumnContent CapFor(SteelColumnContent column, SteelFrameParts parts, bool isRight, bool isMoved, bool isAlone)
         {
             var beam = parts.Beam;
             var holes = beam.PlateAt(isRight) is { } plate ? plate.Holes.Select(hole => new SteelFrameHole(beam.FromFace(isRight, hole.X), hole.Z, plate.Plate.Holes.Diameter, plate.Plate.Holes.Diameter)).ToArray()
                 : SteelFrameEnds.JointOf(beam, isRight, SteelFramePlane.Bottom, SteelFrameEnds.MostOver).Select(one => one.Place).ToArray();
             if (SteelFrameGrid.Of(holes) is not { IsEven: true } grid) return null;
-            if (SteelFrameParts.ArrivalOf(column) is int at) column = SteelColumnEditing.WithoutArrival(column, at);
             var isDeep = (column.Cap is { Holes: not null, BeamSectionId: not null } had ? had.BeamRunsDeep ? 1 : 0 : QuartersFor(column, true)) % 2 == 1;
+            if (SteelFrameParts.ArrivalOf(column) is int at && (isAlone || SteelFrameParts.IsDeep(column.Arrivals[at].Face) == isDeep)) column = SteelColumnEditing.WithoutArrival(column, at);
             var section = SteelColumnSection.Of(column, _catalog);
             var (along, across) = (grid.Alongs[^1] - grid.Alongs[0], grid.Acrosses[^1] - grid.Acrosses[0]);
             var cap = column.Cap ?? new SteelColumnCap { Thickness = 0.75 };
@@ -353,17 +376,27 @@ namespace RackCad.Application.Systems.SteelFrames
 
         private SteelBeamParts PartsOf(SteelBeamContent beam) => beam == null ? null : SteelColumnEditing.PartsOf(beam, _catalog);
 
-        // The frame with that at the tips that are looked at.
-        private SteelFrame WithEnds(SteelFrame frame, SteelFrameBeamEnd end)
+        // The frame with that at the tips that are looked at, instead of the holes their joints had; and, when that is not the same, also instead of any other hole there where the new ones go.
+        private IEnumerable<SteelFrame> WithEnds(SteelFrame frame, SteelFrameBeamEnd end)
         {
-            var (beam, length) = (frame.Content.Beam, _check.Parts.Beam.Beam.Length);
-            foreach (var isRight in Applied)
-            {
-                if (SteelBeamParts.Of(new SteelBeam { Length = length, Content = beam }, _catalog) is not { } parts) return null;
-                beam = SteelFrameEnds.Put(parts, isRight, _check.Parts.SideAt(isRight).IsOver, end);
-            }
+            var before = frame.Content.Beam;
+            var goes = end.Holes.SelectMany(group => SteelFrameEnds.PlanesOf(group.Place)).Distinct().ToArray();
+            var only = With(Array.Empty<SteelFramePlane>());
+            if (only == null) yield break;
+            yield return frame with { Content = SteelFrameEditing.WithOwnBeam(frame.Content, only) };
+            if (goes.Length > 0 && before.HoleGroups.Count > 0 && With(goes) is { } wide && !wide.Equals(only)) yield return frame with { Content = SteelFrameEditing.WithOwnBeam(frame.Content, wide) };
 
-            return frame with { Content = frame.Content with { Beam = beam, IsBeamChanged = frame.Content.BeamTemplateId != null } };
+            SteelBeamContent With(IReadOnlyList<SteelFramePlane> also)
+            {
+                var beam = before;
+                foreach (var isRight in Applied)
+                {
+                    if (SteelBeamParts.Of(new SteelBeam { Length = _check.Parts.Beam.Beam.Length, Content = beam }, _catalog) is not { } parts) return null;
+                    beam = SteelFrameEnds.Put(parts, isRight, _check.Parts.SideAt(isRight).IsOver, end, SteelFrameEnds.PlanesOf(_check.At(isRight).Beam).Union(also).ToArray());
+                }
+
+                return beam;
+            }
         }
 
         private SteelFrameBeamEnd EndFor(bool hasPlate) => EndOf(Joint, hasPlate);

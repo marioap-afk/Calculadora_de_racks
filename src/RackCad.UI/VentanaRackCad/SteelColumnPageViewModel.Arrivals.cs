@@ -100,7 +100,7 @@ namespace RackCad.UI.VentanaRackCad
                     () => ChangeBeam(one => TemplateOf(one) is { } template ? SteelColumnEditing.WithNewest(one, template, _catalog) : one))).With(string.Empty, Whole));
             }
 
-            yield return new MezzanineNote(() => (IsOfFrame ? "Es la viga del marco. " : string.Empty) + "Con la altura de arriba de la viga salen las demás: el asiento, los barrenos y los atiesadores.");
+            yield return new MezzanineNote(() => (IsOfFrame ? OfFrameText(One()) : string.Empty) + "Con la altura de arriba de la viga salen las demás: el asiento, los barrenos y los atiesadores.");
             yield return new MezzanineFields(MezzanineList.Of("Lo que lleva la columna para la viga", SteelColumnEditing.KindsFor(own, _catalog).Select(kind => (kind, NameOf(kind))), () => new[] { One().Kind }, kind =>
             {
                 // What it was before comes back when it is that again.

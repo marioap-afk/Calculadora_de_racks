@@ -250,7 +250,7 @@ namespace RackCad.UI.VentanaRackCad
         internal void RequestStopped(string text)
         {
             _request = null;
-            if (text != null) _doneWhenWritten = null; // a write that was not started says why itself
+            if (text != null) (_doneWhenWritten, _applied) = (null, null); // a write that was not started says why itself
             if (text == null && _operation == SteelFrameOperation.Templates) RaiseDoor(); // what the page had to say stays
             else Say(text, failed: false);
         }
@@ -334,9 +334,10 @@ namespace RackCad.UI.VentanaRackCad
                 _areTemplatesStale |= answer.Message == SteelFrameDoorTexts.TemplateGone;
                 if (_doneWhenWritten != null)
                 {
-                    // The proposal was applied to the page before AutoCAD was asked for its templates.
-                    _doneWhenWritten = null;
-                    Say((answer.Message + " El cambio quedó solo en este marco.").Trim(), answer.Failed);
+                    // The proposal was applied to the page before AutoCAD was asked for its templates; what was undone meanwhile is not in it.
+                    var stays = _frame.Content.Equals(_applied?.Content);
+                    (_doneWhenWritten, _applied) = (null, null);
+                    Say((answer.Message + (stays ? " El cambio quedó solo en este marco." : string.Empty)).Trim(), answer.Failed);
                     return;
                 }
             }
@@ -454,7 +455,7 @@ namespace RackCad.UI.VentanaRackCad
         private void RaiseDoor()
         {
             foreach (var name in DoorProperties) OnPropertyChanged(name);
-            foreach (var cell in AllCells.Where(cell => cell is MezzanineButtons or MezzanineButton)) cell.Refresh(); // the ones that ask AutoCAD something are on, or not, with it
+            foreach (var cell in AllCells.Where(cell => cell is MezzanineButtons or MezzanineButton or SteelFrameChoice)) cell.Refresh(); // the ones that ask AutoCAD something are on, or not, with it
         }
     }
 }

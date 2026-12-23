@@ -307,6 +307,8 @@ namespace RackCad.Application.VentanaRackCad
             var register = drawing.Register;
             SteelColumnWritePlan columns = null;
             SteelBeamWritePlan beams = null;
+            if (request.ColumnTemplate is { } made && SteelFrameRules.ErrorOf(made.Content, catalog) is string ofColumn) return SteelFrameWritePlan.Refused("La plantilla de columna «" + made.Name + "» tiene errores: " + ofColumn);
+            if (request.BeamTemplate is { } other && SteelFrameRules.ErrorOf(other.Content, catalog) is string ofBeam) return SteelFrameWritePlan.Refused("La plantilla de viga «" + other.Name + "» tiene errores: " + ofBeam);
             if (request.ColumnTemplate is { } column)
             {
                 columns = SteelColumnDoorRules.PlanWrite(new SteelColumnWriteRequest(request.RequestId, request.Session, null, null, Array.Empty<SteelColumnViewKind>()) { TemplateAction = SteelColumnTemplateAction.Save, Template = column },

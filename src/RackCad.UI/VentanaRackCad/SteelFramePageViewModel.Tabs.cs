@@ -42,7 +42,7 @@ namespace RackCad.UI.VentanaRackCad
             SteelFrameCard card => "[" + card.Title + ":" + ShapeOf(card.Blocks) + "]",
             SteelFrameFacts facts => string.Join("/", facts.Facts),
             SteelFrameState state => state.Title + "/" + state.Why + "/" + state.Fits + "/" + state.Button?.Text,
-            SteelFrameChoices choices => string.Join("/", choices.Choices.Select(choice => choice.Name + choice.Extra + choice.IsEnabled)),
+            SteelFrameChoices choices => string.Join("/", choices.Choices.Select(choice => choice.Name + choice.Extra)),
             SteelFrameLines lines => string.Join("/", lines.Lines),
             SteelFrameDone done => done.Text,
             SteelFrameAction action => action.Button.Name,

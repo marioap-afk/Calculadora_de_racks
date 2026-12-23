@@ -67,6 +67,12 @@ namespace RackCad.Application.Systems.SteelFrames
             return errors;
         }
 
+        /// <summary>Why a column cannot be drawn whatever its height is; null when it can.</summary>
+        internal static string ErrorOf(SteelColumnContent column, StructuralSectionCatalog catalog) => SteelColumnRules.ErrorsOf(new SteelColumn { Height = SteelColumnRules.MostHeight, Content = column }, catalog).FirstOrDefault(error => !IsOfPlace(error));
+
+        /// <summary>The same of a beam, whatever its length is.</summary>
+        internal static string ErrorOf(SteelBeamContent beam, StructuralSectionCatalog catalog) => SteelBeamRules.ErrorsOf(new SteelBeam { Length = SteelBeamRules.MostLength, Content = beam }, catalog).FirstOrDefault();
+
         // The height of a column is of the frame: what depends on it is looked at with the one it has.
         private static bool IsOfPlace(string error) => error.Contains("queda fuera de la columna", StringComparison.Ordinal) || error.Contains("queda fuera del perfil", StringComparison.Ordinal);
 

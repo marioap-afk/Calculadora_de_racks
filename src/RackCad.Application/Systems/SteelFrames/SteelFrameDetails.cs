@@ -174,9 +174,9 @@ namespace RackCad.Application.Systems.SteelFrames
 
         // ------------------------------------------------------------------ what is not in the other
 
-        private static double Near(double value) => Math.Round(value * 20) / 20;
+        private static bool Near(double one, double other) => Math.Abs(one - other) <= SteelFramePieces.Still;
 
-        private static (double, double, double) Near(SteelPoint point) => (Near(point.X), Near(point.Y), Near(point.Z));
+        private static bool Near(SteelPoint one, SteelPoint other) => Near(one.X, other.X) && Near(one.Y, other.Y) && Near(one.Z, other.Z);
 
         // The pieces with a mark on the ones, and on the holes, the other frame does not have in the same place. The beam sets the height: with the clear height the whole joint goes up or down.
         private static IReadOnlyList<SteelColumnPiece> Marked(SteelFrameParts parts, SteelFramePlacedSide side, IReadOnlyList<SteelColumnPiece> pieces, SteelFrameParts other, SteelColumnMark mark)
@@ -184,16 +184,17 @@ namespace RackCad.Application.Systems.SteelFrames
             if (other == null || mark == SteelColumnMark.None) return pieces;
             var by = new SteelPoint(parts.SideAt(side.IsRight).Axis - other.SideAt(side.IsRight).Axis, parts.Top - other.Top, 0);
             var others = other.SideAt(side.IsRight).Pieces.Concat(other.BeamPieces).Select(piece => SteelFrameParts.Moved(piece, by)).ToArray();
-            string KeyOf(SteelColumnPiece piece)
+            (SteelColumnPieceKind Kind, SteelPoint From, SteelPoint To) RoomOf(SteelColumnPiece piece)
             {
                 var points = Points(piece).ToArray();
-                return piece.Kind + "|" + Near(new SteelPoint(points.Min(point => point.X), points.Min(point => point.Y), points.Min(point => point.Z))) + "|" + Near(new SteelPoint(points.Max(point => point.X), points.Max(point => point.Y), points.Max(point => point.Z)));
+                return (piece.Kind, new SteelPoint(points.Min(point => point.X), points.Min(point => point.Y), points.Min(point => point.Z)), new SteelPoint(points.Max(point => point.X), points.Max(point => point.Y), points.Max(point => point.Z)));
             }
 
-            var had = others.Where(piece => piece.Kind != SteelColumnPieceKind.Profile).Select(KeyOf).ToHashSet();
-            var drills = others.SelectMany(piece => piece.Drills).Select(drill => (Near(drill.Middle), Near(drill.Width))).ToHashSet();
-            return pieces.Select(piece => piece.Kind != SteelColumnPieceKind.Profile && !had.Contains(KeyOf(piece)) ? piece with { Mark = mark }
-                : piece.Drills.Count == 0 ? piece : piece with { Drills = piece.Drills.Select(drill => drills.Contains((Near(drill.Middle), Near(drill.Width))) ? drill : drill with { Mark = mark }).ToArray() }).ToArray();
+            var had = others.Where(piece => piece.Kind != SteelColumnPieceKind.Profile).Select(RoomOf).ToArray();
+            bool Had(SteelColumnPiece piece) { var room = RoomOf(piece); return had.Any(one => one.Kind == room.Kind && Near(one.From, room.From) && Near(one.To, room.To)); }
+            var drills = others.SelectMany(piece => piece.Drills).ToArray();
+            return pieces.Select(piece => piece.Kind != SteelColumnPieceKind.Profile && !Had(piece) ? piece with { Mark = mark }
+                : piece.Drills.Count == 0 ? piece : piece with { Drills = piece.Drills.Select(drill => drills.Any(one => Near(one.Middle, drill.Middle) && Near(one.Width, drill.Width)) ? drill : drill with { Mark = mark }).ToArray() }).ToArray();
         }
 
         // ------------------------------------------------------------------ the holes, and from over the joint

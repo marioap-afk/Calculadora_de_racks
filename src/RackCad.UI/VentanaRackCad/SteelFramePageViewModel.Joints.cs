@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Systems.SteelColumns;
 using RackCad.Application.Systems.SteelFrames;
 using RackCad.Domain.Systems.SteelBeams;
 using RackCad.Domain.Systems.SteelColumns;
+using RackCad.Domain.Systems.SteelFrames;
 using static RackCad.UI.VentanaRackCad.SteelColumnPageViewModel;
 
 namespace RackCad.UI.VentanaRackCad
@@ -30,6 +32,7 @@ namespace RackCad.UI.VentanaRackCad
         private string _newColumn; // the name for its new template; null while it is not written
         private string _newBeam;
         private string _done; // what the last proposal did
+        private SteelFrame _applied; // the frame as the last proposal left it, while AutoCAD writes its templates
         private (SteelFrameCheck Check, bool IsRight, SteelFrameJointKind? Kind, IReadOnlyList<SteelFrameFix> Fixes) _fixes;
         private (SteelFrameFix Fix, SteelFrameCheck Check) _after;
 
@@ -52,7 +55,9 @@ namespace RackCad.UI.VentanaRackCad
             return _fixes.Fixes;
         }
 
-        private SteelFrameFix FixNow => FixesNow() is { Count: > 0 } fixes ? fixes[Math.Min(_fix, fixes.Count - 1)] : null;
+        private int FixIndex => Math.Min(_fix, FixesNow().Count - 1);
+
+        private SteelFrameFix FixNow => FixesNow() is { Count: > 0 } fixes ? fixes[FixIndex] : null;
 
         /// <summary>The frame with the proposal chosen.</summary>
         private SteelFrameCheck AfterNow
@@ -89,7 +94,7 @@ namespace RackCad.UI.VentanaRackCad
             var (isBoth, isRight) = (_check.AreEqual, IsRightShown);
             if (isBoth) yield return new MezzanineNote("Las dos son iguales: se revisan y se arreglan juntas.");
             else
-                yield return new MezzanineFields(new MezzanineButtons(new[] { false, true }.Select(one => new MezzanineButton("Unión " + Letter(one), SideText(one) + (_check.At(one).Fits ? " ✓" : " !"), () =>
+                yield return new MezzanineFields(new MezzanineButtons(new[] { false, true }.Select(one => new MezzanineButton("Unión " + Letter(one) + (_check.At(one).Fits ? ", ya coincide" : ", por arreglar"), SideText(one) + (_check.At(one).Fits ? " ✓" : " !"), () =>
                 {
                     _isRight = one;
                     ForgetFix();
@@ -127,7 +132,7 @@ namespace RackCad.UI.VentanaRackCad
 
             var ways = new List<MezzanineBlock>
             {
-                new SteelFrameChoices(fixes.Select((one, at) => new SteelFrameChoice("Cómo se arregla", one.Header, one.Text + ".", () => ReferenceEquals(FixNow, one), () =>
+                new SteelFrameChoices(fixes.Select((one, at) => new SteelFrameChoice("Cómo se arregla", one.Header, one.Text + ".", () => FixIndex == at, () =>
                 {
                     _fix = at;
                     Refresh();
@@ -135,7 +140,7 @@ namespace RackCad.UI.VentanaRackCad
             };
             if (fix.Kind is { } kind)
             {
-                ways.Add(new MezzanineFields(MezzanineList.Of("Unión para las dos piezas", SteelFrameFixes.KindsFor(_check, isRight, _catalog).Select(one => (one, SteelFrameJoints.LabelOf(one))), () => new[] { kind }, one =>
+                ways.Add(new MezzanineFields(MezzanineList.Of("Unión para las dos piezas", SteelFrameFixes.KindsFor(_check, isRight, _catalog).Select(one => (one, KindText(one))), () => new[] { kind }, one =>
                 {
                     _kind = one;
                     Refresh();
@@ -160,6 +165,9 @@ namespace RackCad.UI.VentanaRackCad
             yield return new MezzanineNote("O ábrelas y arréglalo tú. Nada cambia hasta que aplicas.");
         }
 
+        // The ones that go over the column say it already.
+        private static string KindText(SteelFrameJointKind kind) => SteelFrameJoints.LabelOf(kind) + (SteelFrameJoints.Groups[0].Kinds.Contains(kind) ? " · rígida" : SteelFrameJoints.Groups[1].Kinds.Contains(kind) ? " · deja girar" : string.Empty);
+
         // ------------------------------------------------------------------ where the change stays
 
         // The templates of the pieces the proposal changes; only of the ones that follow one.
@@ -174,28 +182,43 @@ namespace RackCad.UI.VentanaRackCad
         private string TemplateNameOf(SteelFramePiece piece) => piece == SteelFramePiece.Beam ? Content.BeamTemplateName : Content.SideAt(IsRightOf(piece)).ColumnTemplateName;
 
         // Why the change cannot stay in the templates they follow, or in new ones.
-        private string DestinationRefusal(Destination destination, IReadOnlyList<SteelFramePiece> pieces) => destination == Destination.OnlyHere ? null
-            : PiecesRefusal ?? (destination == Destination.Templates && pieces.FirstOrDefault(piece => !IsInDrawing(piece), (SteelFramePiece)(-1)) is var gone && (int)gone >= 0 ? "La plantilla «" + TemplateNameOf(gone) + "» no está en el dibujo." : null);
+        private string DestinationRefusal(Destination destination, IReadOnlyList<SteelFramePiece> pieces)
+        {
+            if (destination == Destination.OnlyHere) return null;
+            if (PiecesRefusal is { } refusal) return refusal;
+            if (destination == Destination.NewTemplates) return null;
+            foreach (var piece in pieces)
+            {
+                if (!IsInDrawing(piece)) return "La plantilla «" + TemplateNameOf(piece) + "» no está en el dibujo.";
+                if (IsBehind(piece)) return BehindText(TemplateNameOf(piece));
+            }
 
-        private Destination DestinationNow(IReadOnlyList<SteelFramePiece> pieces) => pieces.Count == 0 || DestinationRefusal(_destination, pieces) != null ? Destination.OnlyHere : _destination;
+            return null;
+        }
+
+        // The one that was chosen, even while it cannot be: then nothing is applied, instead of leaving the change somewhere else without a word.
+        private Destination DestinationNow(IReadOnlyList<SteelFramePiece> pieces) => pieces.Count == 0 ? Destination.OnlyHere : _destination;
 
         private IEnumerable<MezzanineBlock> DestinationBlocks(SteelFrameFix fix, bool isRight)
         {
             var pieces = FollowersOf(fix, isRight);
             if (pieces.Count == 0) yield break;
             var (names, are) = (string.Join(" y ", pieces.Select(piece => "«" + TemplateNameOf(piece) + "»")), pieces.Count > 1);
-            SteelFrameChoice Choice(Destination one, string header, string text) => new SteelFrameChoice("Dónde queda el cambio", header, DestinationRefusal(one, pieces) ?? text, () => DestinationNow(pieces) == one, () =>
+            SteelFrameChoice Choice(Destination one, string header, string text) => new SteelFrameChoice("Dónde queda el cambio", header, () => DestinationRefusal(one, pieces) ?? text, () => DestinationNow(pieces) == one, () =>
             {
                 _destination = one;
                 Refresh();
-            }, isOn: DestinationRefusal(one, pieces) == null);
+            }, () => DestinationRefusal(one, pieces) == null);
             var carried = pieces.Any(IsChanged) ? " También lleva lo que ya habías cambiado en este marco." : string.Empty;
+            // The other column, when it is not the same one, does not take the fix of this one.
+            var other = !_check.AreEqual && pieces.Contains(ColumnPieceOf(isRight)) && SteelColumnTemplates.SameId(Content.SideAt(!isRight).ColumnTemplateId, Content.SideAt(isRight).ColumnTemplateId)
+                ? " La columna " + Letter(!isRight) + ", que también la sigue, se queda como está." : string.Empty;
             yield return new SteelFrameChoices(new[]
             {
                 Choice(Destination.OnlyHere, "Solo en este marco", (are ? "Las plantillas " : "La plantilla ") + names + (are ? " no cambian." : " no cambia.")),
                 Choice(Destination.NewTemplates, are ? "En plantillas nuevas" : "En una plantilla nueva", (are ? "Sirven" : "Sirve") + " para otros marcos." + carried),
                 Choice(Destination.Templates, (are ? "En las plantillas " : "En la plantilla ") + names, string.Join(" ", pieces.Select(piece => piece == SteelFramePiece.Beam ? UsesText(EntryOfBeam()) : UsesText(EntryOf(Content.SideAt(IsRightOf(piece))))).Distinct())
-                    + " Los otros marcos se quedan como están." + carried),
+                    + " Los otros marcos se quedan como están." + other + carried),
             });
             if (DestinationNow(pieces) != Destination.NewTemplates) yield break;
             yield return new MezzanineFields(pieces.Select(piece => piece == SteelFramePiece.Beam
@@ -215,6 +238,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (_check == null || FixNow is not { } fix) return false;
                 var pieces = FollowersOf(fix, IsRightShown);
+                if (DestinationRefusal(DestinationNow(pieces), pieces) != null) return false;
                 return DestinationNow(pieces) != Destination.NewTemplates
                     || (!(pieces.Contains(SteelFramePiece.Beam) && NameProblem(true, NewBeamName) != null) && !(pieces.Any(piece => piece != SteelFramePiece.Beam) && NameProblem(false, NewColumnName) != null));
             }
@@ -249,6 +273,7 @@ namespace RackCad.UI.VentanaRackCad
                 ? " Quedó guardado en " + (destination == Destination.NewTemplates ? saved.Length > 1 ? "las plantillas nuevas " : "la plantilla nueva " : saved.Length > 1 ? "las plantillas " : "la plantilla ") + string.Join(" y ", saved) + ". «Deshacer» regresa este marco; la plantilla se regresa con «U» en AutoCAD."
                 : pieces.Count > 0 ? " Solo en este marco: " + (pieces.Count > 1 ? "las plantillas no se tocaron." : "la plantilla no se tocó.") : string.Empty);
 
+            var chosen = (_fix, _kind, _destination, _newColumn, _newBeam);
             Change(_ => fix.Frame);
             if (saved.Length == 0)
             {
@@ -257,11 +282,13 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
-            _doneWhenWritten = said;
+            (_doneWhenWritten, _applied) = (said, _frame);
             if (WritePieces(column, beam) is not { } refusal) return;
-            // It was not asked: what the page had stays.
-            _doneWhenWritten = null;
+            // It was not asked: what the page had stays, with what was chosen and written of the proposal.
+            (_doneWhenWritten, _applied) = (null, null);
             Undo();
+            (_fix, _kind, _destination, _newColumn, _newBeam) = chosen;
+            Refresh();
             Say(refusal, failed: true);
         }
     }

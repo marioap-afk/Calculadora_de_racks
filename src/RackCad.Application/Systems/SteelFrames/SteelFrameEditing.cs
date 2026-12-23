@@ -50,14 +50,25 @@ namespace RackCad.Application.Systems.SteelFrames
 
         /// <summary>Another column in a side: a template of the drawing, as it is now, or one that is only of this frame.</summary>
         public static SteelFrameSide WithColumn(SteelFrameSide side, SteelColumnContent column, SteelColumnTemplate template) =>
-            side with { Column = column, ColumnTemplateId = template?.Id, ColumnTemplateName = template?.Name, IsColumnChanged = false };
+            side with { Column = column, ColumnTemplateId = template?.Id, ColumnTemplateName = template?.Name, ColumnAsTaken = null };
 
         /// <summary>Another beam: a template of the drawing, as it is now, or one that is only of this frame.</summary>
         public static SteelFrameContent WithBeam(SteelFrameContent content, SteelBeamContent beam, SteelBeamTemplate template) =>
-            content with { Beam = beam, BeamTemplateId = template?.Id, BeamTemplateName = template?.Name, IsBeamChanged = false };
+            content with { Beam = beam, BeamTemplateId = template?.Id, BeamTemplateName = template?.Name, BeamAsTaken = null };
 
-        /// <summary>The column of a side changed in its own page, only for this frame.</summary>
-        public static SteelFrameSide WithOwnColumn(SteelFrameSide side, SteelColumnContent column) => side.Column == column ? side : side with { Column = column, IsColumnChanged = side.ColumnTemplateId != null };
+        /// <summary>The column of a side changed only for this frame. As its template had it when it was taken, it is not changed.</summary>
+        public static SteelFrameSide WithOwnColumn(SteelFrameSide side, SteelColumnContent column)
+        {
+            if (side.Column == column) return side;
+            var taken = side.ColumnTemplateId == null ? null : side.ColumnAsTaken ?? side.Column;
+            return side with { Column = column, ColumnAsTaken = column.Equals(taken) ? null : taken };
+        }
+
+        /// <summary>That template is not what it was when the column of that side was taken from it.</summary>
+        public static bool IsBehind(SteelFrameSide side, SteelColumnTemplate template) => template != null && !template.Content.Equals(side.ColumnAsTaken ?? side.Column);
+
+        /// <summary>The same of the beam.</summary>
+        public static bool IsBehind(SteelFrameContent content, SteelBeamTemplate template) => template != null && !template.Content.Equals(content.BeamAsTaken ?? content.Beam);
 
         /// <summary>
         /// What the page of the column gives back of the one it was shown: what that column has for the beam of the frame goes where the frame puts it, and keeps the height it was made with,
@@ -74,7 +85,12 @@ namespace RackCad.Application.Systems.SteelFrames
             return changed with { Arrivals = ones };
         }
 
-        /// <summary>The beam changed in its own page, only for this frame.</summary>
-        public static SteelFrameContent WithOwnBeam(SteelFrameContent content, SteelBeamContent beam) => content.Beam == beam ? content : content with { Beam = beam, IsBeamChanged = content.BeamTemplateId != null };
+        /// <summary>The beam changed only for this frame.</summary>
+        public static SteelFrameContent WithOwnBeam(SteelFrameContent content, SteelBeamContent beam)
+        {
+            if (content.Beam == beam) return content;
+            var taken = content.BeamTemplateId == null ? null : content.BeamAsTaken ?? content.Beam;
+            return content with { Beam = beam, BeamAsTaken = beam.Equals(taken) ? null : taken };
+        }
     }
 }

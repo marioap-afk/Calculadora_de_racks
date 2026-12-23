@@ -26,6 +26,9 @@ namespace RackCad.Application.Systems.SteelFrames
         /// <summary>They are of the same way, and their holes are not in front of each other.</summary>
         HolesApart,
 
+        /// <summary>Hole in front of hole, but the stiffeners of the column are where another beam pushed.</summary>
+        StiffenersOff,
+
         /// <summary>None of the two has anything.</summary>
         None,
     }
@@ -70,6 +73,12 @@ namespace RackCad.Application.Systems.SteelFrames
         // A sixteenth between what holds the beam and the beam is nothing; more, and the column was made for another one.
         private const double Level = SteelFrameHole.Near + 1e-6;
 
+        /// <summary>What the beam may be moved to its side so its web is against its plate: a web is thicker than another one.</summary>
+        internal const double Beside = 0.25;
+
+        // Half an inch of a stiffener that is not in front of what pushes is still there.
+        private const double InFront = 0.5;
+
         internal SteelFrameJoint(SteelFrameParts parts, SteelFramePlacedSide side)
         {
             (Frame, Side) = (parts, side);
@@ -107,6 +116,12 @@ namespace RackCad.Application.Systems.SteelFrames
         /// <summary>What holds the beam is not at its bottom: how much lower it is, or higher when it is negative.</summary>
         public double Drop { get; private set; }
 
+        /// <summary>How far the plate of the column for the web of the beam is from it, at the side where it is: the web of a channel, or of an angle, is not in its middle.</summary>
+        public double Aside { get; private set; }
+
+        /// <summary>How far a stiffener of the column is from where the beam pushes: it has to be in front of its flange, or of the plate of its haunch (D-50).</summary>
+        public double StiffenerOff { get; private set; }
+
         /// <summary>What the column is made for, with the beam it was made for; null when it is made for none at its side.</summary>
         internal SteelColumnArrival Arrival => Side.Arrival is int at ? Side.Side.Column.Arrivals[at] : null;
 
@@ -128,11 +143,25 @@ namespace RackCad.Application.Systems.SteelFrames
         private SteelFrameUnion OfBeam()
         {
             bool Has(SteelFramePlane plane) => SteelFrameEnds.JointOf(Frame.Beam, Side.IsRight, plane, SteelFrameEnds.MostAtSide).Count > 0;
-            var union = SteelFrameEnds.UnionOf(Frame.Beam, Side.IsRight);
-            if (Side.IsOver) return union == SteelFrameUnion.None ? union : SteelFrameUnion.Over;
-            if (Frame.Beam.EndAt(Side.IsRight).Kind != SteelBeamEndKind.None) return union;
+            if (Side.IsOver) return SteelFrameEnds.UnionOf(Frame.Beam, Side.IsRight) == SteelFrameUnion.None ? SteelFrameUnion.None : SteelFrameUnion.Over;
+            if (Frame.Beam.EndAt(Side.IsRight).Kind != SteelBeamEndKind.None) return SteelFrameUnion.Face;
             // A beam may have more holes than the ones of its joint: the ones the column is made for go first.
-            return Column == SteelFrameUnion.Rest && Has(SteelFramePlane.Bottom) || Column == SteelFrameUnion.Web && Has(SteelFramePlane.Web) ? Column : union;
+            return Column switch
+            {
+                SteelFrameUnion.Rest => Has(SteelFramePlane.Bottom),
+                SteelFrameUnion.Web => Has(SteelFramePlane.Web),
+                _ => false,
+            } ? Column : SteelFrameEnds.AtSideOf(Frame.Beam, Side.IsRight);
+        }
+
+        // Against one of the two faces of the web; in a beam that lies down, or a tube, against its side.
+        private double AsideOf()
+        {
+            if (Side.Parts.Pieces.FirstOrDefault(piece => piece.Kind == SteelColumnPieceKind.Tab && piece.Of == Side.Arrival) is not { } tab) return 0;
+            var section = Frame.Beam.Section;
+            var webs = section.TakesStiffeners && !section.IsUpright ? section.Boxes : section.WebBoxes;
+            var (near, far) = (tab.Base.Min(point => point.Z) + Side.Shift, tab.Base.Max(point => point.Z) + Side.Shift);
+            return Math.Min(Math.Abs(near - webs.Max(web => web.MaxZ)), Math.Abs(far - webs.Min(web => web.MinZ)));
         }
 
         private SteelFrameJointState StateOf()
@@ -149,8 +178,14 @@ namespace RackCad.Application.Systems.SteelFrames
             if (Beam != Column) return SteelFrameJointState.Different;
             Pairs = PairsOf(Beam);
             if (Beam is SteelFrameUnion.Rest or SteelFrameUnion.Flanges) Drop = Frame.Bottom - Side.Placed.Bottom;
+            if (Beam is SteelFrameUnion.Web or SteelFrameUnion.Flanges) Aside = AsideOf();
             if (Beam == SteelFrameUnion.Face && Pairs[0].Column.Count == 0 && Pairs[0].Beam.Count > 0) return SteelFrameJointState.ColumnMissing;
-            if (Pairs.All(pair => pair.Fits) && Math.Abs(Drop) <= Level) return SteelFrameJointState.Fits;
+            if (Pairs.All(pair => pair.Fits) && Math.Abs(Drop) <= Level && Aside <= Beside)
+            {
+                StiffenerOff = StiffenerOffOf();
+                return StiffenerOff > InFront ? SteelFrameJointState.StiffenersOff : SteelFrameJointState.Fits;
+            }
+
             // The holes for some angles are not the ones for a plate that were moved.
             return Beam == SteelFrameUnion.Face && Arrival.Kind == SteelColumnArrivalKind.BeamAngles != (Frame.Beam.EndAt(Side.IsRight).Kind == SteelBeamEndKind.WebAngles) ? SteelFrameJointState.Different : SteelFrameJointState.HolesApart;
 
@@ -159,6 +194,14 @@ namespace RackCad.Application.Systems.SteelFrames
                 (Column, Pairs) = (union, new[] { pair });
                 return SteelFrameJointState.Fits;
             }
+        }
+
+        // The stiffeners of the column are where the beam it was made for pushes: the one that comes may be deeper, or have another haunch.
+        private double StiffenerOffOf()
+        {
+            if (Side.Placed is not { } placed || Side.Side.Column.Stiffeners.All(one => one.Arrival != Side.Arrival)) return 0;
+            var comes = placed with { Beam = Frame.Beam, Arrival = placed.Arrival with { AtRightEnd = Side.IsRight } };
+            return Math.Round(new[] { true, false }.Max(isAbove => Math.Abs(SteelColumnParts.PushOf(comes, isAbove) - SteelColumnParts.PushOf(placed, isAbove))), 6);
         }
 
         // ------------------------------------------------------------------ the holes
@@ -258,6 +301,7 @@ namespace RackCad.Application.Systems.SteelFrames
             SteelFrameJointState.BeamMissing => "A la viga le falta su parte",
             SteelFrameJointState.Different => "Cada pieza trae una unión distinta",
             SteelFrameJointState.HolesApart => "Los barrenos no caen juntos",
+            SteelFrameJointState.StiffenersOff => "Los atiesadores no quedan frente a la viga",
             _ => "Ninguna de las dos trae la unión",
         };
 
@@ -274,6 +318,7 @@ namespace RackCad.Application.Systems.SteelFrames
             SteelFrameJointState.BeamMissing => "La columna trae " + OfColumnText + ". La viga no trae nada en su punta.",
             SteelFrameJointState.Different => "La viga trae " + OfBeamText + ". La columna trae " + OfColumnText + ".",
             SteelFrameJointState.HolesApart => string.Join("; ", Gaps()) is var gaps ? SteelColumnSection.Capital(gaps) + "." + OtherBeamText : string.Empty,
+            SteelFrameJointState.StiffenersOff => "Los barrenos caen uno frente al otro, pero un atiesador de la columna queda a " + Inches(StiffenerOff) + " de donde empuja la viga." + OtherBeamText,
             _ => "Elige cómo se unen y RackCad propone lo que lleva cada una.",
         };
 
@@ -334,6 +379,7 @@ namespace RackCad.Application.Systems.SteelFrames
             var said = new List<string>();
             if (Math.Abs(Drop) > Level)
                 said.Add((Beam == SteelFrameUnion.Flanges ? "la placa de abajo" : Side.Placed.Arrival.Kind == SteelColumnArrivalKind.Seat ? "el asiento" : "la ménsula") + " queda " + Inches(Math.Abs(Drop)) + (Drop > 0 ? " abajo de la viga" : " adentro de la viga"));
+            if (Aside > Beside) said.Add("la placa de cortante queda a " + Inches(Aside) + " del alma de la viga");
             foreach (var pair in Pairs.Where(pair => !pair.Fits))
             {
                 var before = said.Count;

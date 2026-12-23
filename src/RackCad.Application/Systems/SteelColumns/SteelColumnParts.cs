@@ -260,7 +260,7 @@ namespace RackCad.Application.Systems.SteelColumns
 
         // In front of the flange of the beam; or, with a gusset closed by a plate, of that plate where it meets the end plate, which takes the push of the flange there. The plates of the
         // flanges take it themselves.
-        private static double PushOf(SteelColumnPlacedArrival arrival, bool isAbove)
+        internal static double PushOf(SteelColumnPlacedArrival arrival, bool isAbove)
         {
             if (arrival.Arrival.Kind == SteelColumnArrivalKind.FlangePlates && arrival.Arrival.FlangePlates is { } plates)
                 return isAbove ? arrival.Top + plates.Shim + plates.Thickness / 2 : arrival.Bottom - plates.Thickness / 2;

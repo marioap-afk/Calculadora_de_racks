@@ -200,7 +200,6 @@ namespace RackCad.UI.Tests
             Assert.Equal(("T2", "AISC-W-W18X50", false), (rig.Window.SteelFrame.Frame.TemplateId, rig.Window.SteelFrame.Frame.Content.Beam.SectionId, rig.Window.SteelFrame.IsEditing));
             MezzanineList List(string name) => rig.Window.SteelFrame.Blocks.SelectMany(block => block.Cells).OfType<MezzanineList>().Single(list => list.Name == name);
             Assert.Contains(List("Columna del marco").Options, option => option.Label == "C-1 · W12X65");
-            rig.Window.SteelFrame.Tab = SteelFramePageTab.Beam;
             Assert.Contains(List("Viga del marco").Options, option => option.Label == "V-1 · W21X44");
             Assert.False(rig.Window.SteelFrame.IsStale);
             // With a frame that is not in the drawing it does not take its place, and says it.

@@ -30,7 +30,7 @@ namespace RackCad.UI.Tests
     /// I-88 (ADR-0087): «Nuevo › Marco rígido» of the RackCad window: the page describes a rigid frame with its tabs and its pictures; what it asks AutoCAD is ONE request of the window; a frame
     /// of the drawing opens in it with «Editar aquí» or RACKEDITAR; and the templates of the drawing are taken and written from it.
     /// </summary>
-    public class RackCadSteelFramePageTests
+    public partial class RackCadSteelFramePageTests
     {
         private static readonly SessionId Session = new(7);
 
@@ -417,9 +417,9 @@ namespace RackCad.UI.Tests
                         for (var at = 0; at < page.Tabs.Buttons.Count; at++)
                         {
                             page.Tabs.Buttons[at].Press();
-                            foreach (var side in page.Tab == SteelFramePageTab.Joints && Cells(page).Any(cell => cell.Name == "Unión B") ? new[] { "Unión A", "Unión B" } : new[] { string.Empty })
+                            foreach (var side in page.Tab == SteelFramePageTab.Joints && Cells(page).Any(cell => cell.Name.StartsWith("Unión B,", StringComparison.Ordinal)) ? new[] { "Unión A,", "Unión B," } : new[] { string.Empty })
                             {
-                                if (side.Length > 0) Press(page, side);
+                                if (side.Length > 0) Press(page, Cells(page).Single(cell => cell.Name.StartsWith(side, StringComparison.Ordinal)).Name);
                                 var where = string.Join(", ", section, kind, isBoth, page.Tab, side);
                                 if (page.PieceShown != null)
                                 {
@@ -885,7 +885,7 @@ namespace RackCad.UI.Tests
             var (left, beam) = (page.Frame.Content.Left, page.Frame.Content.Beam);
             Press(page, "Aplicar la propuesta");
             Assert.Equal(("La unión B: coinciden", left, beam), (State(page), page.Frame.Content.Left, page.Frame.Content.Beam));
-            Press(page, "Unión A");
+            Press(page, "Unión A, ya coincide");
             Assert.Equal("La unión A: coinciden", State(page));
 
             Press(page, "Abrir la columna de la unión");

@@ -251,7 +251,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // What the drawing did to the frames it has is done to the ones «Deshacer» would bring back too: one that was as the drawing had it still is.
-        private void SettlePast(Func<SteelFrame, SteelFrame> settle, bool onlyTheOneShown = false, SessionId? session = null)
+        private void SettlePast(Func<SteelFrame, SteelFrame> settle, bool onlyTheOneShown = false, SessionId? session = null, bool isOnlyOfPage = false)
         {
             // The changes of a frame come before the mark that another one took its place, which says which one it was.
             var of = _opened;
@@ -265,7 +265,7 @@ namespace RackCad.UI.VentanaRackCad
                 }
 
                 if (session != null && of != null && of.Session != session) continue; // of another drawing
-                _past[at] = past with { Frame = settle(past.Frame), Clean = past.Clean == null ? null : settle(past.Clean) };
+                _past[at] = past with { Frame = settle(past.Frame), Clean = past.Clean == null || (isOnlyOfPage && past.Opened != null) ? past.Clean : settle(past.Clean) }; // the drawing does not have what is only of the page
             }
         }
 

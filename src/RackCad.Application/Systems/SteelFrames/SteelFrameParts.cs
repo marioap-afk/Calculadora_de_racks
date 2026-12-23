@@ -154,14 +154,10 @@ namespace RackCad.Application.Systems.SteelFrames
     /// </summary>
     public sealed class SteelFrameParts
     {
-        private SteelFrameParts(SteelFrame frame, StructuralSectionCatalog catalog, SteelBeamParts draft)
+        private SteelFrameParts(SteelFrame frame, StructuralSectionCatalog catalog, SteelFramePlacedSide left, SteelFramePlacedSide right)
         {
-            Frame = frame;
-            var content = frame.Content;
-            Left = new SteelFramePlacedSide(content.Left, false, SteelFrameEnds.IsOver(draft, content.Left.Column, false), draft, catalog);
-            Right = new SteelFramePlacedSide(content.Right, true, SteelFrameEnds.IsOver(draft, content.Right.Column, true), draft, catalog);
-            Right.Axis = frame.Span + (frame.SpanMode == SteelFrameSpanMode.Faces ? Left.Half + Right.Half : 0);
-            Beam = SteelBeamParts.Of(new SteelBeam { Length = Right.Tip - Left.Tip, Content = content.Beam }, catalog);
+            (Frame, Left, Right) = (frame, left, right);
+            Beam = SteelBeamParts.Of(new SteelBeam { Length = Right.Tip - Left.Tip, Content = frame.Content.Beam }, catalog);
 
             // What goes under the beam does not depend on how high it is: with the clear height, it is asked first.
             var isTop = frame.HeightMode == SteelFrameHeightMode.TopOfBeam;
@@ -185,20 +181,38 @@ namespace RackCad.Application.Systems.SteelFrames
         public static SteelFrameParts Of(SteelFrame frame, StructuralSectionCatalog catalog)
         {
             if (frame?.Content is not { Left.Column: not null, Right.Column: not null } content || SteelColumnSection.Of(content.Left.Column, catalog) == null || SteelColumnSection.Of(content.Right.Column, catalog) == null) return null;
-            // What the beam has at each end is as far from it whatever its length is.
-            return SteelBeamParts.Of(new SteelBeam { Length = Math.Max(SteelFrameRules.LeastSpan, frame.Span), Content = content.Beam }, catalog) is { } draft ? new SteelFrameParts(frame, catalog, draft) : null;
+            // Where the beam ends depends on what it has there, and which of its two halves a hole is in, on its length: it is tried as long as it may be, and then as long as it comes out.
+            var length = Math.Max(SteelFrameRules.LeastSpan, frame.Span) + 2 * MostPast;
+            for (var pass = 0; ; pass++)
+            {
+                if (SteelBeamParts.Of(new SteelBeam { Length = length, Content = content.Beam }, catalog) is not { } draft) return null;
+                var left = new SteelFramePlacedSide(content.Left, false, SteelFrameEnds.IsOver(draft, content.Left.Column, false), draft, catalog);
+                var right = new SteelFramePlacedSide(content.Right, true, SteelFrameEnds.IsOver(draft, content.Right.Column, true), draft, catalog);
+                right.Axis = frame.Span + (frame.SpanMode == SteelFrameSpanMode.Faces ? left.Half + right.Half : 0);
+                var needed = right.Tip - left.Tip;
+                if (pass == 2 || content.Beam.HoleGroups.Count == 0 || !(Math.Abs(needed - length) > 1e-6)) return new SteelFrameParts(frame, catalog, left, right);
+                length = Math.Max(1, needed);
+            }
         }
 
+        // What a beam goes past the face of the column under it, at most: the largest one of the catalog, and a little.
+        private const double MostPast = 60;
+
         /// <summary>
-        /// Which of the beams a column is made for is the one of the frame: of the ones at its right, or of all when there is none there, the highest. Null when it is made for none.
+        /// Which of the beams a column is made for is the one of the frame: of the ones at its right, or of all when there is none there, the highest. The ones that come across the beam its
+        /// cap is made for are of other beams. Null when it is made for none.
         /// </summary>
         internal static int? ArrivalOf(SteelColumnContent column)
         {
             var ones = column.Arrivals.Select((arrival, at) => (Arrival: arrival, At: at)).ToArray();
             var right = ones.Where(one => one.Arrival.Face == SteelColumnFace.Right).ToArray();
+            if (column.Cap is { Holes: not null, BeamSectionId: not null } cap) ones = ones.Where(one => IsDeep(one.Arrival.Face) == cap.BeamRunsDeep).ToArray();
             return (right.Length > 0 ? right : ones).OrderBy(one => one.Arrival.From == SteelColumnFrom.Top ? 0 : 1).ThenBy(one => one.Arrival.From == SteelColumnFrom.Top ? one.Arrival.At : -one.Arrival.At)
                 .Select(one => (int?)one.At).FirstOrDefault();
         }
+
+        /// <summary>A beam that comes to that side runs from the back of the column to its front.</summary>
+        internal static bool IsDeep(SteelColumnFace face) => face is SteelColumnFace.Front or SteelColumnFace.Back;
 
         /// <summary>
         /// How a column stands in the frame: with the side it has for a beam towards the one of the frame, or as its cap says that beam runs. One that says neither looks at it with a flange
@@ -208,7 +222,8 @@ namespace RackCad.Application.Systems.SteelFrames
         {
             if (!isOver && ArrivalOf(column) is int at)
                 return column.Arrivals[at].Face switch { SteelColumnFace.Right => 0, SteelColumnFace.Front => 1, SteelColumnFace.Left => 2, _ => 3 };
-            if (isOver && column.Cap is { Holes: not null, BeamSectionId: not null } cap) return cap.BeamRunsDeep ? 1 : 0;
+            if (column.Cap is { Holes: not null, BeamSectionId: not null } cap) return cap.BeamRunsDeep ? 1 : 0;
+            if (column.Arrivals.Any(one => one.Face == SteelColumnFace.Right)) return 0; // the beam that now goes over it came to that side
             return SteelColumnSection.Of(column, catalog) is { } section && (section.TakesStiffeners && section.Room(SteelColumnFace.Right).IsWeb || section.IsTube && section.Width < section.Deep - 1e-9) ? 1 : 0;
         }
 

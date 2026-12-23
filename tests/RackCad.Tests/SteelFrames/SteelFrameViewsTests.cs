@@ -99,10 +99,10 @@ namespace RackCad.Tests
                     Assert.All(view.Shapes, shape => Assert.True(shape.IsCircle ? shape.Points.Count == 1 : shape.Points.Count >= (shape.IsClosed ? 3 : 2), what));
                     Assert.All(view.Shapes.SelectMany(shape => shape.Points), point => Assert.True(double.IsFinite(point.X) && double.IsFinite(point.Y)));
                     // No visible line over another one of the same kind: the drawing would have it twice.
-                    foreach (var same in view.Shapes.Where(shape => !shape.IsHidden && !shape.IsCircle && shape.Kind != SteelColumnShapeKind.Anchor).GroupBy(shape => shape.Kind))
+                    foreach (var same in view.Shapes.Where(shape => !shape.IsHidden && !shape.IsCircle).GroupBy(shape => shape.Kind))
                     {
                         var keys = same.SelectMany(Sides).Select(side => new[] { side.One, side.Other }.Select(point => Round(point.X) + "," + Round(point.Y)).OrderBy(text => text, StringComparer.Ordinal).ToArray()).Select(ends => ends[0] + " " + ends[1]).ToArray();
-                        if (same.Key == SteelColumnShapeKind.Profile) Assert.True(keys.Length == keys.Distinct().Count(), what + ": " + keys.GroupBy(key => key).FirstOrDefault(one => one.Count() > 1)?.Key);
+                        Assert.True(keys.Length == keys.Distinct().Count(), what + ": " + keys.GroupBy(key => key).FirstOrDefault(one => one.Count() > 1)?.Key);
                     }
                 }
             }

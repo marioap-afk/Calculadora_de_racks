@@ -111,13 +111,23 @@ namespace RackCad.Application.Systems.SteelFrames
 
         // ------------------------------------------------------------------ what changes
 
+        /// <summary>What a piece may be from where it was and be said, and drawn, as one that did not move: some beams are three hundredths thicker than others.</summary>
+        internal const double Still = 1.0 / 16;
+
         /// <summary>What a column has in the frame after that it did not have before, and the other way around.</summary>
         public static SteelFrameChange ColumnChange(SteelFramePlacedSide before, SteelFramePlacedSide after)
         {
             var change = Change(ColumnTexts(before), ColumnTexts(after));
             // The stiffeners go where the beam pushes: they are the ones that may stay and change of height.
-            var had = before.OwnParts.Stiffeners.Select(one => Math.Round(one.Y, 2)).ToList();
-            var moved = after.OwnParts.Stiffeners.Count(one => !had.Remove(Math.Round(one.Y, 2)));
+            var had = before.OwnParts.Stiffeners.Select(one => one.Y).ToList();
+            bool Stays(double at)
+            {
+                var same = had.FindIndex(one => Math.Abs(one - at) <= Still);
+                if (same >= 0) had.RemoveAt(same);
+                return same >= 0;
+            }
+
+            var moved = after.OwnParts.Stiffeners.Count(one => !Stays(one.Y));
             var others = change.Added.Where(line => line.Text.StartsWith(SteelColumnBom.Stiffener, StringComparison.Ordinal)).Sum(line => line.Count);
             return moved > others ? change with { Moved = new[] { new SteelFrameLine(Many(moved - others, "atiesador cambia", "atiesadores cambian") + " de altura", 1) } } : change;
         }

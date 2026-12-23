@@ -58,8 +58,8 @@ namespace RackCad.Tests
             var frame = new SteelFrame { Name = "M-9", Span = 234.5, SpanMode = SteelFrameSpanMode.Faces, Height = 123.4, HeightMode = SteelFrameHeightMode.Clear, TemplateId = "T9", TemplateName = "Nueve", Content = content };
             var read = JsonSerializer.Deserialize<SteelFrameDocument>(JsonSerializer.Serialize(SteelFrameDocument.FromDomain(frame))).ToDomain();
             Assert.Equal(frame, read);
-            Assert.NotEqual(frame, frame with { Content = frame.Content with { Right = frame.Content.Right with { IsColumnChanged = false } } });
-            Assert.NotEqual(frame, frame with { Content = frame.Content with { IsBeamChanged = false } });
+            Assert.NotEqual(frame, frame with { Content = frame.Content with { Right = frame.Content.Right with { ColumnAsTaken = null } } });
+            Assert.NotEqual(frame, frame with { Content = frame.Content with { BeamAsTaken = null } });
         }
 
         // The frames of the first trial kept the joints in the frame, and not in its pieces: they are not read as one of these, and it is said.
