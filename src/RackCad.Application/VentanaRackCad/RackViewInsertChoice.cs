@@ -16,8 +16,12 @@ namespace RackCad.Application.VentanaRackCad
         Planta = 2,
     }
 
-    /// <summary>One view the panel offers: its label in the order (as «Insertar varias…» of the classic editor names it) and its address.</summary>
-    public sealed record RackViewInsertOption(string Label, RackViewAddress Address);
+    /// <summary>
+    /// One view the panel offers: its label in the order (as «Insertar varias…» of the classic editor names it) and its address. I-92 (V06):
+    /// <paramref name="DrawnSignature"/> is the fingerprint of what a lateral cut draws (<see cref="RackCutSignature"/>), or null when it is
+    /// not known; only cuts with the same non-null fingerprint are called equivalent.
+    /// </summary>
+    public sealed record RackViewInsertOption(string Label, RackViewAddress Address, string DrawnSignature = null);
 
     /// <summary>
     /// One row of «Orden de colocación»: the view, its label, whether the draft can still draw it, and its place among the views that are
@@ -172,6 +176,109 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>Some lateral cut (offered or gone) is in the order.</summary>
         public bool AnyCutMarked => _order.Any(IsIndexedCut);
+
+        // ------------------------------------------------------------------ I-92 (V06): the cuts that draw the same
+
+        private List<RackCutEquivalenceGroup> _cutGroups = new List<RackCutEquivalenceGroup>();
+
+        /// <summary>
+        /// The groups of offered lateral cuts that draw exactly the same (two or more cuts with the same fingerprint), in the natural order of
+        /// their first cut, lettered A, B, C… A cut with no fingerprint, or with one no other cut has, is in no group: it stays on its own.
+        /// They are worked out again every time the draft changes (<see cref="Follow"/>).
+        /// </summary>
+        public IReadOnlyList<RackCutEquivalenceGroup> CutGroups => _cutGroups;
+
+        /// <summary>Some offered cuts draw the same.</summary>
+        public bool HasEquivalentCuts => _cutGroups.Count > 0;
+
+        /// <summary>The group of the cut, or null when it draws unlike every other offered cut (or that could not be proved).</summary>
+        public RackCutEquivalenceGroup CutGroupOf(RackViewAddress address) => _cutGroups.FirstOrDefault(g => g.Members.Contains(address));
+
+        /// <summary>The offered lateral cuts, in their natural order.</summary>
+        public IReadOnlyList<RackViewAddress> OfferedCuts => _options.Select(o => o.Address).Where(IsIndexedCut).ToList();
+
+        /// <summary>The offered lateral cuts whose drawing could not be read (they are never grouped).</summary>
+        public IReadOnlyList<RackViewAddress> UnprovedCuts => _options.Where(o => IsIndexedCut(o.Address) && string.IsNullOrEmpty(o.DrawnSignature))
+            .Select(o => o.Address).ToList();
+
+        /// <summary>
+        /// «Solo los distintos» (I-92, V06): the cuts in the order become one of each group plus every cut that draws unlike the others.
+        /// <list type="bullet">
+        /// <item>A group with a cut already marked keeps it (the first of them in «Orden de colocación»), and its other marked cuts leave the
+        /// order; the other views keep their relative order.</item>
+        /// <item>A group with none marked adds its first cut at the end, in the natural order; with «Solo las que faltan», a group that already
+        /// has one of its cuts in the drawing adds nothing.</item>
+        /// <item>A cut in no group is marked as «Todos los postes» marks it (also «Solo las que faltan» holds back one the drawing has).</item>
+        /// </list>
+        /// Nothing else changes: the frontals, the plan, a gone cut and the place of the views already marked.
+        /// </summary>
+        public bool MarkDistinctCuts()
+        {
+            var (toMark, toUnmark) = DistinctPlan();
+            foreach (var address in toUnmark) Unmark(address);
+            foreach (var address in toMark) Mark(address);
+            return toMark.Count > 0 || toUnmark.Count > 0;
+        }
+
+        /// <summary>«Solo los distintos» would change the order.</summary>
+        public bool CanMarkDistinctCuts
+        {
+            get
+            {
+                var (toMark, toUnmark) = DistinctPlan();
+                return toMark.Count > 0 || toUnmark.Count > 0;
+            }
+        }
+
+        private (List<RackViewAddress> ToMark, List<RackViewAddress> ToUnmark) DistinctPlan()
+        {
+            var toMark = new List<RackViewAddress>();
+            var toUnmark = new List<RackViewAddress>();
+            var seen = new HashSet<RackViewAddress>();
+            foreach (var cut in OfferedCuts)
+            {
+                if (!seen.Add(cut)) continue;
+                var group = CutGroupOf(cut);
+                if (group == null)
+                {
+                    if (!IsMarked(cut) && !IsHeldBack(cut)) toMark.Add(cut);
+                    continue;
+                }
+
+                foreach (var member in group.Members) seen.Add(member);
+                var marked = group.Members.Where(IsMarked).OrderBy(IndexOf).ToList();
+                if (marked.Count > 0)
+                {
+                    toUnmark.AddRange(marked.Skip(1));
+                    continue;
+                }
+
+                if (_onlyMissing && group.Members.Any(IsInDrawing)) continue; // an equivalent cut is already drawn
+                var markable = group.Members.Where(m => !IsHeldBack(m)).Take(1).ToList();
+                toMark.AddRange(markable);
+            }
+
+            return (toMark, toUnmark);
+        }
+
+        private void GroupCuts()
+        {
+            _cutGroups = _options
+                .Where(o => IsIndexedCut(o.Address) && !string.IsNullOrEmpty(o.DrawnSignature))
+                .GroupBy(o => (o.Address.Variant.Kind, o.DrawnSignature))
+                .Where(g => g.Count() >= 2)
+                .Select(g => g.Select(o => o.Address).ToList()) // the options are already in their natural order
+                .Select((members, index) => new RackCutEquivalenceGroup(LetterOf(index), members))
+                .ToList();
+        }
+
+        // A, B, … Z, AA, AB…
+        private static string LetterOf(int index)
+        {
+            var text = string.Empty;
+            for (var n = index + 1; n > 0; n = (n - 1) / 26) text = (char)('A' + (n - 1) % 26) + text;
+            return text;
+        }
 
         // ------------------------------------------------------------------ I-90: groups, all and none, only the missing ones
 
@@ -379,6 +486,7 @@ namespace RackCad.Application.VentanaRackCad
                 .ToList();
             _options.Clear();
             _options.AddRange(offered);
+            GroupCuts(); // I-92: the groups follow the draft
         }
 
         private bool Swap(int index, int other)

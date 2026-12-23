@@ -184,20 +184,26 @@ public class StructuralCabeceraDrawingGuardTests
     private const string SelectivoEdit = "src/RackCad.Plugin/RackSelectivoCommands.cs";
     private const string SelectivoInsert = "src/RackCad.Plugin/RackSelectivoInsertIntegration.cs";
     private const string Variables = "src/RackCad.Plugin/ProjectVariableMutationExecutor.cs";
+    private const string SelectiveLateral = "src/RackCad.Application/Systems/Selective/SelectiveLateralBuilder.cs";
 
     [Fact]
     public void TheCutOfARackIsPlannedByTheBuilderOfTheSystemsAndDrawnByTheSharedWriter()
     {
         var lateral = Code(Lateral);
-        var plan = Body(lateral, "private HeaderRunPlan CortePlan(");
+        // I-92: the composition of the cut moved to Application (SelectiveLateralBuilder.CortePlan) so the panel
+        // compares the very plan this service draws. The service only delegates, and builds nothing itself.
+        var plan = Body(lateral, "private static HeaderRunPlan CortePlan(");
+        Assert.Contains("SelectiveLateralBuilder.CortePlan(cabecera, largueros, catalog, blockName)", plan);
+        Assert.DoesNotContain("BuildForSystem(", lateral);
 
-        InOrder(plan,
+        var shared = Code(SelectiveLateral);
+        var composed = Body(shared, "public static HeaderRunPlan CortePlan(RackFrameConfiguration cabecera,");
+        InOrder(composed,
             "LateralHeaderParametersFactory.FromConfiguration(cabecera)",
-            "Merge(builder.BuildForSystem(cabecera, parameters, catalog), largueros)",
-            "HeaderInstanceGrouper.Group(layout.Instances, blockName)");
-        Assert.DoesNotContain("builder.Build(", plan);
-        // The one place of the service that builds with the builder of the systems.
-        Assert.Single(Regex.Matches(lateral, Regex.Escape("BuildForSystem(")));
+            "new LateralHeaderLayoutBuilder().BuildForSystem(cabecera, parameters, catalog)",
+            "instances.AddRange(largueros)",
+            "HeaderInstanceGrouper.Group(instances, namePrefix)");
+        Assert.DoesNotContain(".Build(", composed);
 
         var redraw = Body(lateral, "public HeaderPlacementResult RedrawCorteInPlace(");
         Assert.Contains("ViewBlockDraw.RedrawInPlace(", redraw);

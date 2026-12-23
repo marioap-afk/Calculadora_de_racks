@@ -1,12 +1,14 @@
 # Project Handoff
 
-> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-22**.
+> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-23**.
 > La arquitectura se consulta en [ARCHITECTURE.md](ARCHITECTURE.md), el proceso en
 > [WORKFLOW.md](WORKFLOW.md), el plan en [ROADMAP.md](ROADMAP.md), los procedimientos en
 > [guias/](guias/) y la historia anterior en
 > [archivo/transicion-2026-07/handoff-historial-2026-07.md](archivo/transicion-2026-07/handoff-historial-2026-07.md).
 
 ## 1. Resumen y estado actual
+
+**2026-12-23 · I-92 integrada en el conjunto OV23.** El panel de vistas agrupa los cortes que se dibujan iguales y ofrece «Solo los distintos» en Selectivo, Dinámico, Push Back y Cantilever (V06). Entran con ella H213 (nombre repetido al recuperar una variable), H200 (buscar, filtrar y localizar en RACKRENOMBRAR), H179/H182 y H181 (Push Back genera una vez y compara más rápido), la prueba H119 y el verificador de paridad H226. [Evidencia y riesgos](automation/evidence/I-92-evidence.md).
 
 **2026-12-22 · I-91 integrada.** El mezzanine elige sus cotas en su pestaña: Ninguna, Mínimo, Estándar o Detallado, y en qué vistas (frontales, cortes y laterales, plantas). Estándar dibuja las de antes y es el valor de los dibujos anteriores. [Evidencia](automation/evidence/I-91-evidence.md).
 
@@ -2447,6 +2449,11 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-92 ni del conjunto OV23 (integrados el 2026-12-23)
+
+Los riesgos de H200 («Localizar» sin prueba en AutoCAD real), H179/H182, H181 y H119 están en la [evidencia](automation/evidence/I-92-evidence.md), «Riesgos residuales».
+Una rama que toque `docs/paridad/` debe pasar el verificador de H226, más estricto con la forma de los criterios.
 
 ### Sin trabajo activo de I-91 (integrada el 2026-12-22)
 

@@ -653,6 +653,29 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void I92SoloLosDistintosWritesOneStationWhenTheStationsDrawTheSame()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor();
+            editor.InsertView();
+            var panel = editor.InsertPanel!;
+            // RackViewBatchProducts.CantileverPlan draws the lateral of each station from the resolved line.
+            var line = editor.Draft.Computation.Line;
+            foreach (var option in editor.InsertOptions().Where(o => RackViewInsertChoice.IsIndexedCut(o.Address)))
+                Assert.Equal(RackCutSignature.Of(CantileverViewPlanBuilder.Build(line, CantileverViewKind.Lateral, editor.Draft.GeometryFactory,
+                    option.Address.Variant.Index, editor.Draft.Design.PlantaVisibility)), option.DrawnSignature);
+            var lateral = panel.Groups.Single(g => g.Group == RackCad.Application.VentanaRackCad.RackViewInsertGroup.Lateral);
+            Assert.Equal("Todas las estaciones", lateral.MarkAllLabel); // it stays
+            Assert.True(lateral.HasDistinctCuts, lateral.EquivalenceText);
+            Assert.Equal("Se dibujan iguales: A, estaciones 1 a 3.", lateral.EquivalenceText);
+
+            Assert.True(panel.MarkDistinctCuts());
+            panel.Insert();
+            var write = Assert.Single(rig.Door.CantileverWrites);
+            Assert.Equal(new[] { RackViewAddress.Station(0) }, write.InsertViews!.ToArray());
+        }
+
+        [Fact]
         public void InsertarVistaOffersTheStationsAndWritesTheDraftWithTheViews()
         {
             var rig = new Rig();

@@ -47,6 +47,9 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnUnmarkAllCutsClick(object sender, RoutedEventArgs e) => Contained(vm => vm.UnmarkAllCuts());
 
+        // I-92 (V06): «Solo los distintos».
+        private void OnMarkDistinctCutsClick(object sender, RoutedEventArgs e) => Contained(vm => vm.MarkDistinctCuts());
+
         // I-90: «Todas» / «Ninguna» of the panel and of a group (the group is the DataContext of its button).
         private void OnMarkAllViewsClick(object sender, RoutedEventArgs e) => Contained(vm => vm.MarkAllViews());
 

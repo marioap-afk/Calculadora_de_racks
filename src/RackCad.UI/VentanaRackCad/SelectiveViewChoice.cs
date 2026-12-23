@@ -19,9 +19,10 @@ namespace RackCad.UI.VentanaRackCad
     public static class SelectiveViewChoice
     {
         /// <summary>The views for this Selectivo: two frontals per fondo (left and right), a lateral per post with a cut, the plan.</summary>
+        /// <remarks>I-92 (V06): each lateral cut carries the fingerprint of the plan AutoCAD draws for it, so the panel groups the equal ones.</remarks>
         public static IReadOnlyList<RackViewInsertOption> Options(SelectiveRackSystem system, RackCatalog catalog)
-            => SelectiveDoorInsertion.ViewOptions(system, catalog)
-                .Select(option => new RackViewInsertOption(option.Label, option.Address))
-                .ToList();
+            => RackCutSignatures.Attach(SelectiveDoorInsertion.ViewOptions(system, catalog)
+                    .Select(option => new RackViewInsertOption(option.Label, option.Address)),
+                system == null ? null : RackCutSignatures.Selective(system, catalog));
     }
 }
