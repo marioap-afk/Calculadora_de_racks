@@ -92,7 +92,7 @@ sistema solo con evidencia. No integrar sin autorización del Owner.
 
 | Sistema | Estado del candidato |
 |---|---|
-| SEL | Agrupa los cortes iguales. Con «Numerar frentes» activado cada corte dibuja su número y no se agrupa (D-1, pendiente del Owner). |
+| SEL | Agrupa los cortes iguales. Con «Numerar frentes» activado, el número de cada poste no los separa (D-1, resuelta por el Owner): cada corte lo sigue dibujando. |
 | DIN | Agrupa los postes cuyo plan coincide; un rack escalonado no tiene grupos. |
 | PB1 | Igual que DIN; los fondos distintos separan los cortes. |
 | PB2 | Agrupa los cortes del rack compuesto que coinciden. |
@@ -101,7 +101,7 @@ sistema solo con evidencia. No integrar sin autorización del Owner.
 
 ## 7. Guía de validación en AutoCAD
 
-Con el DLL Debug del worktree de I-92 y [la guía de validación manual](../guias/validacion-manual-autocad.md). En un dibujo de prueba, no en uno
+Con el DLL Debug del candidato (la carpeta de validación la indica la evidencia) y [la guía de validación manual](../guias/validacion-manual-autocad.md). En un dibujo de prueba, no en uno
 del cliente.
 
 1. **Selectivo de 29 frentes, tres grupos.** Niveles por frente: 2,2,2,2,2, 4,4,4, 2,2,2, 3,3,3,3, 2,2, 4,4, 3,3,3, 2,2,2,2,2,2,2, todos con
@@ -114,7 +114,10 @@ del cliente.
    se mueven.
 5. **«Solo las que faltan».** Con un corte A ya en el dibujo, «Solo los distintos» no añade otro de A.
 6. **Cambio del borrador.** Con el panel abierto, cambiar los niveles de un frente: las letras cambian sin perder lo marcado.
-7. **Numerar frentes activado.** Los cortes del Selectivo no llevan letra y el botón no aparece (D-1).
+7. **Numerar frentes activado (D-1).** Repetir el paso 1 con «Numerar frentes» activado: las mismas tres letras y «Solo los distintos»
+   deja los postes 1, 6 y 12. Cada corte insertado lleva encima el número de SU poste (1, 6 y 12, no 1, 1 y 1). Marcar a mano el poste 26 y
+   el 20 antes de «Solo los distintos»: quedan 26, 20 y 12, y el 26 se dibuja con «26». Con «Numerar niveles» y el nombre del rack
+   activados, los números de nivel y el nombre siguen en cada corte. Frentes 4,4,3,3,4,4 numerados: el poste 4 sigue sin letra.
 8. **Dinámico y Push Back.** Uno de frentes iguales muestra letras; uno escalonado, no. En Push Back de dos sentidos comparar un corte A con
    otro A del dibujo.
 9. **Cantilever.** Tres estaciones iguales: «Se dibujan iguales: A, estaciones 1 a 3». «Solo los distintos» inserta solo la estación 1.
