@@ -135,7 +135,7 @@ namespace RackCad.Application.Systems.SteelFrames
         /// <summary>The column of a side as it stands in the frame, with a flange towards the beam and with the base of the frame.</summary>
         internal static SteelColumnContent ColumnOf(SteelFrameSide side, bool isRight, StructuralSectionCatalog catalog)
         {
-            if (SteelColumnSection.Of(side?.Column, catalog) is not { } section) return null;
+            if (side?.Column?.Rotation is not (0 or 90 or 180 or 270) || SteelColumnSection.Of(side.Column, catalog) is not { } section) return null;
             var column = SteelColumnTurns.Turned(side.Column, section.TakesStiffeners && section.Room(SteelColumnFace.Right).IsWeb || section.IsTube && section.Width < section.Deep - 1e-9 ? 1 : 0);
             if (side.Base is { } own) column = column with { Base = own.Plate, Gussets = own.Gusset == null ? Array.Empty<SteelColumnGusset>() : new[] { own.Gusset } };
             return SteelColumnTurns.Turned(column, isRight ? 2 : 0);
@@ -172,6 +172,9 @@ namespace RackCad.Application.Systems.SteelFrames
 
         /// <summary>What is left to go through, under the beam and its joints.</summary>
         public double Clear => Top - Beam.Section.Height - Under;
+
+        /// <summary>How much the cap of a beam that goes over its column goes down more than <see cref="Clear"/> says: it is only by the column, and the clear height is the one of the beam.</summary>
+        public double CapsUnder => Math.Max(0, Sides.Where(side => side.Joint.Over is { } over && over.CapAlong / 2 > side.Half + 1e-6).Select(side => BearingOf(side.Joint) + side.Joint.Over.CapThickness).DefaultIfEmpty(0).Max() - Under);
 
         /// <summary>Between the axes of its columns.</summary>
         public double SpanOfAxes => Right.Axis;

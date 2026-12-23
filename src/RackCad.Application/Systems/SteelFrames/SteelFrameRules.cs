@@ -64,6 +64,7 @@ namespace RackCad.Application.Systems.SteelFrames
             {
                 var (side, name) = (content.SideAt(isRight), isRight ? "B" : "A");
                 if (SteelColumnSection.Of(side.Column, catalog) is not { } section) errors.Add("Columna " + name + ": el perfil «" + side.Column.SectionId + "» no está en el catálogo, o no trae sus medidas: elige otro.");
+                else if (side.Column.Rotation is not (0 or 90 or 180 or 270)) errors.Add("Columna " + name + ": la posición del perfil no es una de las que se dibujan.");
                 else if (!TakesColumn(section.Definition)) errors.Add("Columna " + name + ": en un marco va un IPR (W), un S o un HSS, y esta es un " + SteelBeamRules.FamilyName(section.Definition.Family) + ". Elige otra.");
                 errors.AddRange(JointErrors(side.Joint, catalog).Select(error => "Unión " + name + ": " + error));
                 if (side.Top.Above is double above ? !Between(above, 0, SteelBeamRules.MostMeasure) : !Between(side.Top.CapThickness, 0.01, SteelBeamRules.MostThickness)) errors.Add("Columna " + name + ": arriba de la viga sigue de 0 a " + SteelBeamNumbers.Plain(SteelBeamRules.MostMeasure) + " in, o termina ahí con una tapa de 0.01 a " + SteelBeamNumbers.Plain(SteelBeamRules.MostThickness) + " in.");
@@ -82,10 +83,44 @@ namespace RackCad.Application.Systems.SteelFrames
             if (errors.Count > 0) return errors;
             foreach (var side in parts.Sides)
                 if (side.Joint.EndPlate?.Haunch is { } haunch && haunch.Along > parts.SpanOfFaces / 2 - 4) errors.Add("Unión " + side.Letter + ": el cartabón es más largo que media viga.");
-            errors.AddRange(SteelBeamRules.ErrorsOf(parts.Beam.Beam, catalog).Select(error => "Viga: " + Lower(error.Replace("Extremo izquierdo", "Unión A").Replace("Extremo derecho", "Unión B"))));
-            foreach (var side in parts.Sides)
-                errors.AddRange(SteelColumnRules.ErrorsOf(side.Parts.Column, catalog).Select(error => "Columna " + side.Letter + ": " + Lower(side.Arrival is int own ? error.Replace("Viga " + (own + 1) + ":", "Unión:") : error)));
+            errors.AddRange(BeamErrors(parts, catalog));
+            foreach (var side in parts.Sides) errors.AddRange(ColumnErrors(side, catalog));
             return errors;
+        }
+
+        // What a beam of its own page could not have, one of a frame can: a bearing plate or holes past its tip, which are drawn and get a notice. The measures of the holes of a joint are
+        // looked at in the joint, and its haunches against the span.
+        private static IEnumerable<string> BeamErrors(SteelFrameParts parts, StructuralSectionCatalog catalog)
+        {
+            var (beam, template) = (parts.Beam.Beam, parts.Frame.Content.Beam);
+            static SteelBeamEnd Inside(SteelBeamEnd end) => end.Kind == SteelBeamEndKind.BearingPlate ? end with { Plate = end.Plate with { FromEnd = Math.Max(0, end.Plate.FromEnd) } } : end;
+            var content = beam.Content with { HoleGroups = template.HoleGroups, Gussets = Array.Empty<SteelBeamGusset>(), Left = Inside(beam.Content.Left), Right = Inside(beam.Content.Right) };
+            foreach (var error in SteelBeamRules.ErrorsOf(beam with { Content = content }, catalog))
+            {
+                var named = error.Replace(SteelBeamRules.EndName(false), "Unión A").Replace(SteelBeamRules.EndName(true), "Unión B");
+                if (OwnOf(error, "Atiesadores", template.Stiffeners.Count) is { } own) named = "Unión " + (content.Stiffeners[own.At].From == SteelBeamFrom.RightEnd ? "B" : "A") + ": sus atiesadores en la viga: " + own.What;
+                yield return named.StartsWith("Unión ", StringComparison.Ordinal) ? named : "Viga: " + Lower(named);
+            }
+        }
+
+        // What the joint put on the column has no number the user knows: it is of the joint.
+        private static IEnumerable<string> ColumnErrors(SteelFramePlacedSide side, StructuralSectionCatalog catalog)
+        {
+            foreach (var error in SteelColumnRules.ErrorsOf(side.Parts.Column, catalog))
+            {
+                var ofJoint = side.Arrival is int arrival && OwnOf(error, "Viga", arrival) is { } beam ? beam.What
+                    : OwnOf(error, "Atiesadores", side.FirstStiffener) is { } stiffener ? stiffener.What == "alguno queda fuera del perfil."
+                        ? "la columna sigue muy poco arriba de la viga: no cabe su atiesador de arriba. Haz que siga más, o que termine ahí." : "sus atiesadores en la columna: " + stiffener.What
+                    : OwnOf(error, "Troqueles", side.FirstGroup) is { } holes ? "sus barrenos en la columna: " + holes.What : null;
+                yield return ofJoint != null ? "Unión " + side.Letter + ": " + ofJoint : "Columna " + side.Letter + ": " + Lower(error);
+            }
+        }
+
+        // «Troqueles 3: …», of one that is not of the template: which one, from 0, and what is wrong with it.
+        private static (int At, string What)? OwnOf(string error, string what, int first)
+        {
+            var colon = error.IndexOf(": ", StringComparison.Ordinal);
+            return colon > what.Length && error.StartsWith(what + " ", StringComparison.Ordinal) && int.TryParse(error.AsSpan(what.Length + 1, colon - what.Length - 1), out var number) && number > first ? (number - 1, error.Substring(colon + 2)) : null;
         }
 
         private static string Lower(string text) => text.Length > 1 && char.IsUpper(text[0]) && char.IsLower(text[1]) ? char.ToLowerInvariant(text[0]) + text.Substring(1) : text;
@@ -302,8 +337,8 @@ namespace RackCad.Application.Systems.SteelFrames
                 var group = content.HoleGroups[at];
                 notices.AddRange(Apart(SteelBeamRules.GroupNoticesOf(parts.Beam, at), parts.Beam.GroupClashes, at, template).Where(notice => notice != "se enciman con los de una unión.")
                     // One on the bearing plate of its own joint is where it has to be.
-                    .Where(notice => joint.Over == null || !notice.Contains("sobre la placa de apoyo", StringComparison.Ordinal))
-                    .Select(notice => "en " + (group.Place == SteelBeamHolePlace.Web ? "el alma" : "el patín") + " de la viga, " + (notice.StartsWith(Others, StringComparison.Ordinal) ? "los barrenos " + notice.Replace(Others, "se enciman con los troqueles del grupo ") : notice.Replace("troquel", "barreno"))));
+                    .Where(notice => joint.Over == null || !notice.Contains("sobre la placa de apoyo", StringComparison.Ordinal) && !notice.EndsWith("del largo del perfil.", StringComparison.Ordinal)) // the overhang says the second
+                    .Select(notice => "en " + (group.Place == SteelBeamHolePlace.Web ? "el alma" : "el patín") + " de la viga, " + (notice.StartsWith("se enciman", StringComparison.Ordinal) ? "los barrenos " + notice.Replace(Others, "se enciman con los troqueles del grupo ") : notice.Replace("troqueles", "barrenos").Replace("troquel", "barreno"))));
                 if (joint.Over == null && group.At < Edge * group.Diameter - 1e-6) notices.Add(group.Place == SteelBeamHolePlace.Web ? "En el alma, los barrenos quedan muy cerca de la punta de la viga." : "Los primeros barrenos quedan muy cerca de la punta de la viga.");
             }
         }
@@ -350,6 +385,7 @@ namespace RackCad.Application.Systems.SteelFrames
             {
                 if (IsByEdge(bearing.Along.Value, bearing.Across.Value)) notices.Add("Los barrenos quedan a menos de 1 1/2 diámetros de la orilla de la placa de apoyo.");
                 if (bearing.Along < Math.Min(over.CapAlong.Value, column.Width) - 1e-6) notices.Add("La placa de apoyo es más corta que el peralte de la columna: la viga no apoya sobre sus dos patines.");
+                if (bearing.Along / 2 > side.Half + over.Overhang + 1e-6) notices.Add("La placa de apoyo pasa de la punta de la viga: dale más vuelo, o hazla más corta.");
             }
 
             if (column.IsTube && side.CapHoles.Any(hole => Math.Abs(hole.X) - nut < column.Width / 2 && Math.Abs(hole.Z) - nut < column.Deep / 2)) notices.Add("La columna es un tubo: adentro no hay cómo apretar la tuerca. Ponlos afuera.");

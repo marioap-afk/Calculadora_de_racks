@@ -68,13 +68,13 @@ namespace RackCad.Application.Systems.SteelFrames
         /// <summary>The anchors of that base are between the flanges of the column, by its web.</summary>
         public static bool AreAnchorsInside(SteelColumnBasePlate plate, SteelColumnSection column) => plate.Width / 2 - plate.EdgeX < column.Width / 2;
 
-        /// <summary>The anchors at the other place: by the web, where no gusset of the flanges fits, or out of the flanges.</summary>
+        /// <summary>The anchors at the other place: by the web, where no gusset of the flanges fits, or out of the flanges, on a plate as wide as their washers need there.</summary>
         public static SteelFrameBase WithAnchors(SteelFrameBase own, SteelColumnSection column, bool isInside)
         {
             const double StartEdge = 2.5;
-            if (!isInside) return own with { Plate = own.Plate with { EdgeX = StartEdge, EdgeZ = StartEdge } };
             static double Eighth(double value) => Math.Round(value * 8) / 8;
             var washer = (SteelColumnAnchorSize.Of(own.Plate.AnchorDiameter)?.Washer ?? 2 * own.Plate.AnchorDiameter) / 2;
+            if (!isInside) return own with { Plate = own.Plate with { EdgeX = StartEdge, EdgeZ = StartEdge, Width = Math.Max(own.Plate.Width, Math.Ceiling(column.Width + 2 * (washer + 0.25 + StartEdge) - 1e-9)) } };
             return new SteelFrameBase(own.Plate with
             {
                 EdgeX = Eighth(own.Plate.Width / 2 - Math.Max(washer + 0.25, (column.Width / 2 - column.FlangeThickness) / 2)), EdgeZ = Eighth(own.Plate.Depth / 2 - column.WebThickness / 2 - washer - 1),

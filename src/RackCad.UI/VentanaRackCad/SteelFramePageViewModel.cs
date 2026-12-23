@@ -298,7 +298,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>
-        /// The write answered. Written: the frame of the drawing is the one that was sent, with what it has there (its name, the template it follows),
+        /// The write answered. Written: the frame of the drawing is the one that was sent, with what it has there (its name, its span between two points, the template it follows),
         /// and it is the one opened; what was changed meanwhile is still to write. Not written: the page keeps its changes and says why.
         /// </summary>
         internal void WriteAnswered(SteelFrameWritten answer, SessionId session)
@@ -315,9 +315,10 @@ namespace RackCad.UI.VentanaRackCad
                     var changed = !Equals(_frame, _sent);
                     _clean = answer.Frame;
                     // What the drawing gave it is not a change to undo.
-                    SettlePast(frame => frame.Name == _sent.Name ? frame with { Name = answer.Frame.Name } : frame, onlyTheOneShown: true);
+                    SteelFrame Settled(SteelFrame frame) => frame with { Name = frame.Name == _sent.Name ? answer.Frame.Name : frame.Name, Span = frame.Span == _sent.Span && frame.SpanMode == _sent.SpanMode ? answer.Frame.Span : frame.Span };
+                    SettlePast(Settled, onlyTheOneShown: true);
                     // What was changed while it was written stays, over what the drawing has.
-                    Show(!changed ? answer.Frame : _frame.Name == _sent.Name ? _frame with { Name = answer.Frame.Name } : _frame);
+                    Show(changed ? Settled(_frame) : answer.Frame);
                 }
                 else TemplateWritten();
 

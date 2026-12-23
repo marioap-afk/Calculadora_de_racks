@@ -787,6 +787,39 @@ namespace RackCad.UI.Tests
         // ------------------------------------------------------------------ the pictures
 
         // Whatever the frame has, what is drawn is on the sheet: no number that is not one, and nothing out of the whole.
+        // One angle, at the front of the beam: at the right of a column and at the left of the other.
+        [Fact]
+        public void TwoColumnsThatAreMirroredAreSaidApart()
+        {
+            var rig = new Rig();
+            var page = rig.Open();
+            page.Tab = SteelFramePageTab.Columns;
+            Assert.Contains("Las dos columnas son la misma pieza: la B es la A girada.", Notes(page));
+            var angle = SteelFrameJoints.New(SteelFrameJointKind.WebAngles);
+            rig.OpenFirst(With(Start, false, true, side => side with { Joint = angle with { Angles = angle.Angles with { AtBothSides = false } } }));
+            page.Tab = SteelFramePageTab.Columns;
+            const string Mirrored = "Las dos columnas son piezas distintas: una es el espejo de la otra, porque lo que recibe a la viga va de un solo lado.";
+            Assert.Contains(Mirrored, Notes(page));
+            page.Tab = SteelFramePageTab.Bom;
+            var titles = page.Blocks.OfType<MezzanineTitle>().Select(title => title.Text).ToList();
+            Assert.Equal(new[] { "La columna A: ", "La columna B: ", "La viga: " }, titles.Select(title => title.Substring(0, title.IndexOf(':') + 2)));
+            Assert.Contains(Mirrored, Notes(page));
+            page.ChangeContent(content => content with { Right = content.Right with { Joint = SteelFrameJoints.New(SteelFrameJointKind.Seat) } });
+            page.Tab = SteelFramePageTab.Columns;
+            Assert.Contains("Las dos columnas son piezas distintas.", Notes(page));
+        }
+
+        [Fact]
+        public void TheClearHeightSaysWhatTheCapGoesDown()
+        {
+            var rig = new Rig();
+            var page = rig.Open();
+            Assert.DoesNotContain(Notes(page), note => note.Contains("la tapa baja", StringComparison.Ordinal));
+            rig.OpenFirst(With(Start, false, true, side => side with { Joint = SteelFrameJoints.New(SteelFrameJointKind.OverPlates) }));
+            page.Tab = SteelFramePageTab.Frame;
+            Assert.Contains(Notes(page), note => note.EndsWith("Junto a la columna, la tapa baja 1 1/4\" más que la libre.", StringComparison.Ordinal));
+        }
+
         [Fact]
         public void EveryTabIsDrawnWhateverTheFrameHas()
         {
@@ -892,6 +925,34 @@ namespace RackCad.UI.Tests
 
             page.StopEditing();
             Assert.Equal((false, string.Empty), (page.IsEditing, page.NameText)); // a copy is another frame, with a name of its own
+        }
+
+        // Between two points the span is the one of the drawing: neither «Deshacer» nor a change made while AutoCAD asks brings back the one of the page.
+        [Fact]
+        public void TheSpanBetweenTwoPointsStays()
+        {
+            var rig = new Rig();
+            var page = rig.Open();
+            page.Tab = SteelFramePageTab.Bases;
+            Box(page, "Ancho de la placa base").Text = "24";
+            page.Insert();
+            Box(page, "Ancho de la placa base").Text = "25"; // while it asks
+            rig.Door.Written(new SteelFrameWritten(rig.Door.Writes[0].RequestId, true, false, "Se insertó.", "MAR-9", rig.Door.Writes[0].Frame with { Name = "Marco 3", Span = 300 }));
+            Assert.Equal((300.0, 25.0, "Marco 3", true), (page.Frame.Span, WidthOf(page), page.NameText, page.IsDirty));
+            page.Undo();
+            Assert.Equal((300.0, 24.0, false), (page.Frame.Span, WidthOf(page), page.IsDirty));
+            page.Undo();
+            Assert.Equal((300.0, 22.0, true), (page.Frame.Span, WidthOf(page), page.IsDirty));
+            page.UpdateDrawing();
+            Assert.Equal(300, rig.Door.Writes[1].Frame.Span);
+
+            // One written meanwhile is a change to write.
+            rig = new Rig();
+            page = rig.Open();
+            page.Insert();
+            page.Change(frame => frame with { Span = 200 });
+            rig.Door.Written(new SteelFrameWritten(rig.Door.Writes[0].RequestId, true, false, "Se insertó.", "MAR-9", rig.Door.Writes[0].Frame with { Span = 300 }));
+            Assert.Equal((200.0, true), (page.Frame.Span, page.IsDirty));
         }
 
         [Fact]

@@ -193,7 +193,7 @@ namespace RackCad.Application.Systems.SteelFrames
             if (plate.Haunch != null)
             {
                 for (; at <= plate.Above + depth - 3 + 1e-6 && rows.Count < Most; at += pitch) rows.Add(at);
-                if (height - 1.5 - Last() >= 2.5) rows.Add(height - 1.5);
+                rows.Add(height - 1.5);
             }
             else
             {

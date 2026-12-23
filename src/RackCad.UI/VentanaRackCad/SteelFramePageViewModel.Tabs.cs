@@ -290,7 +290,8 @@ namespace RackCad.UI.VentanaRackCad
                 Pair(label, name, () => HeightOf(mode), height => Change(frame => frame with { HeightMode = mode, Height = height }), () => _frame.HeightMode == mode, SteelColumnRules.MostHeight);
             yield return Title("La altura");
             yield return new MezzanineFields(Tall("Arriba de la viga", "Altura de arriba de la viga", SteelFrameHeightMode.TopOfBeam).Concat(Tall("Libre, abajo", "Altura libre abajo", SteelFrameHeightMode.Clear)).ToArray());
-            yield return new MezzanineNote(() => "Desde abajo de las placas base, como en «Columna»." + (_parts?.Under > 1e-6 ? " La libre ya cuenta lo que baja de la viga en la unión." : string.Empty));
+            yield return new MezzanineNote(() => "Desde abajo de las placas base, como en «Columna»." + (_parts?.Under > 1e-6 ? " La libre ya cuenta lo que baja de la viga en la unión." : string.Empty)
+                + (_parts?.CapsUnder > 1e-6 ? " Junto a la columna, la tapa baja " + Near(_parts.CapsUnder) + " más que la libre." : string.Empty));
             foreach (var block in TopBlocks()) yield return block;
 
             yield return Title("Las dos cuentas");
@@ -380,8 +381,12 @@ namespace RackCad.UI.VentanaRackCad
             yield return new MezzanineNote(() => Placed() is not { } side ? string.Empty : "Arriba: " + (side.IsCapExtended ? "su tapa es la misma placa de arriba de la unión"
                 : side.Cap is not { } cap ? "el perfil termina así, sin tapa" : "tapa de " + SteelBeamBom.TextOf(cap.Thickness, cap.Width, cap.Depth) + (side.Joint.Over != null ? ", con los barrenos de la viga" : string.Empty)) + ".");
             yield return new MezzanineNote(() => Placed() is not { } side ? string.Empty : "Para la viga:\n" + Listed(SteelFrameSums.PiecesOf(_parts, side).OfColumn, "Nada."));
-            yield return new MezzanineNote(() => HasErrors || _parts == null ? string.Empty : SteelFrameBom.Build(_parts).Components.Count == 2 ? "Las dos columnas son la misma pieza: la B es la A girada." : "Las dos columnas son piezas distintas.");
+            yield return new MezzanineNote(() => HasErrors || _parts == null ? string.Empty : SteelFrameBom.Build(_parts).Components.Count == 2 ? "Las dos columnas son la misma pieza: la B es la A girada." : TwoColumnsText);
         }
+
+        // Of two sides that say the same, one column is the mirror of the other: what is only in front of the beam is at the right of one and at the left of the other.
+        private string TwoColumnsText => _frame.Content is { } content && Equals(content.Left with { ColumnTemplateId = null, ColumnTemplateName = null }, content.Right with { ColumnTemplateId = null, ColumnTemplateName = null })
+            ? "Las dos columnas son piezas distintas: una es el espejo de la otra, porque lo que recibe a la viga va de un solo lado." : "Las dos columnas son piezas distintas.";
 
         private static string Listed(IReadOnlyList<string> pieces, string none) => pieces.Count == 0 ? none : string.Join("\n", pieces.Select(piece => "• " + char.ToUpperInvariant(piece[0]) + piece.Substring(1)));
 
@@ -503,15 +508,18 @@ namespace RackCad.UI.VentanaRackCad
                 yield break;
             }
 
-            foreach (var component in SteelFrameBom.Build(_parts).Components)
+            var components = SteelFrameBom.Build(_parts).Components;
+            for (var at = 0; at < components.Count; at++)
             {
-                yield return Title((component.Category == SteelBeamBom.Beam ? "La viga" : component.Quantity == 2 ? "Las dos columnas, " + component.Quantity + " iguales" : "Una columna") + ": " + component.Description);
+                var component = components[at];
+                yield return Title((component.Category == SteelBeamBom.Beam ? "La viga" : component.Quantity == 2 ? "Las dos columnas, " + component.Quantity + " iguales" : "La columna " + (at == 0 ? "A" : "B")) + ": " + component.Description);
                 yield return new MezzanineTable(new[] { ("Pieza", 620.0), ("Cantidad", 80), ("Largo de corte", 120) }, component.Pieces.Select(piece => new MezzanineTableRow(
                     new MezzanineText(piece.Length > 0 && piece.ProfileId.Length > 0 && (piece.Category == SteelColumnBom.Section || piece.Category == SteelBeamBom.Section) ? "Perfil " + piece.Description : piece.Description),
                     new MezzanineText(() => (piece.Quantity * component.Quantity).ToString(CultureInfo.InvariantCulture), isNumber: true),
                     new MezzanineText(() => piece.Length > 0 ? Near(piece.Length) : "—", isNumber: true))));
             }
 
+            if (components.Count > 2) yield return new MezzanineNote(TwoColumnsText);
             yield return new MezzanineNote("Sin peso. No se cuentan las anclas, los tornillos, las calzas, la soldadura ni el grout. Lo que va soldado o atornillado a la columna para recibir a la viga se cuenta en la columna; los ángulos en el alma y la placa de apoyo, en la viga.");
         }
     }

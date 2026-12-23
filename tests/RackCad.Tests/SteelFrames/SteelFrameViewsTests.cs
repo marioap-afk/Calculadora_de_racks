@@ -204,5 +204,26 @@ namespace RackCad.Tests
             for (var time = 0; time < 5; time++) Paint();
             Assert.InRange(clock.ElapsedMilliseconds / 5, 0, 1500);
         }
+
+        // Of a shape only what no line of another one covers is drawn, also when the lines go at a slant.
+        [Theory]
+        [InlineData(1, 0)]
+        [InlineData(0, 1)]
+        [InlineData(3, 4)]
+        [InlineData(-5, 12)]
+        public void OnlyWhatIsNotOverAnotherLineIsLeft(double x, double y)
+        {
+            Point2D At(double place) => new Point2D(7 + place * x, 2 + place * y);
+            SteelColumnShape Line(double from, double to) => new SteelColumnShape(SteelColumnShapeKind.Profile, new[] { At(from), At(to) }, false, false);
+            var lines = new SteelColumnLines(new[] { Line(2, 4), Line(6, 7) });
+            Assert.Empty(lines.Rest(Line(2.5, 3.5)));
+            var left = lines.Rest(Line(0, 10));
+            Assert.Equal(new[] { (0.0, 2.0), (4.0, 6.0), (7.0, 10.0) }, left.Select(one => (Place(one.Points[0]), Place(one.Points[^1]))).OrderBy(one => one.Item1));
+            Assert.Empty(lines.Rest(Line(10, 0))); // it is there from now on, also the other way
+            var beside = new SteelColumnShape(SteelColumnShapeKind.Profile, new[] { new Point2D(At(0).X - y, At(0).Y + x), new Point2D(At(3).X - y, At(3).Y + x) }, false, false);
+            Assert.Same(beside, Assert.Single(lines.Rest(beside)));
+
+            double Place(Point2D point) => Math.Round(Math.Abs(x) > 0 ? (point.X - 7) / x : (point.Y - 2) / y, 6);
+        }
     }
 }

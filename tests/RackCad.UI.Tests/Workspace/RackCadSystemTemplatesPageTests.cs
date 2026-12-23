@@ -203,8 +203,10 @@ namespace RackCad.UI.Tests
             rig.Window.SteelFrame.Tab = SteelFramePageTab.Beam;
             Assert.Contains(List("Viga del marco").Options, option => option.Label == "V-1 · W21X44");
             Assert.False(rig.Window.SteelFrame.IsStale);
-            page.OpenFrame("T1"); // with a frame that is not in the drawing it does not take its place, and says it
-            Assert.Equal("T2", rig.Window.SteelFrame.Frame.TemplateId);
+            // With a frame that is not in the drawing it does not take its place, and says it.
+            rig.Window.SteelFrame.Change(one => one with { Span = 177 });
+            page.OpenFrame("T1");
+            Assert.Equal(("T2", 177.0), (rig.Window.SteelFrame.Frame.TemplateId, rig.Window.SteelFrame.Frame.Span));
             Assert.StartsWith("No se abrió la plantilla. ", rig.Window.ActionMessage);
         }
 

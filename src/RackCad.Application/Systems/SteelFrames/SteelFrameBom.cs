@@ -24,8 +24,9 @@ namespace RackCad.Application.Systems.SteelFrames
         public static BillOfMaterials Build(SteelFrameParts parts)
         {
             var (left, right) = (ColumnOf(parts, parts.Left), ColumnOf(parts, parts.Right));
-            // The same piece turned around has the same mark.
-            var columns = left.ProfileId == right.ProfileId && Math.Abs(left.Length - right.Length) < 1e-6 ? new[] { left } : new[] { left, right };
+            // The same piece turned around has the same mark. The anchors are not of the piece, but its base plate says which ones it is for.
+            static double? AnchorOf(SteelFramePlacedSide side) => side.Parts.Column.Content.Base?.AnchorDiameter;
+            var columns = left.ProfileId == right.ProfileId && Math.Abs(left.Length - right.Length) < 1e-6 && AnchorOf(parts.Left) == AnchorOf(parts.Right) ? new[] { left } : new[] { left, right };
             if (columns.Length == 1) left.Quantity = 2;
             return new BillOfMaterials(columns.Append(BeamOf(parts)).ToArray());
         }
