@@ -109,8 +109,8 @@ namespace RackCad.Application.Systems.SteelFrames
             foreach (var error in SteelColumnRules.ErrorsOf(side.Parts.Column, catalog))
             {
                 var ofJoint = side.Arrival is int arrival && OwnOf(error, "Viga", arrival) is { } beam ? beam.What
-                    : OwnOf(error, "Atiesadores", side.FirstStiffener) is { } stiffener ? stiffener.What == "alguno queda fuera del perfil."
-                        ? "la columna sigue muy poco arriba de la viga: no cabe su atiesador de arriba. Haz que siga más, o que termine ahí." : "sus atiesadores en la columna: " + stiffener.What
+                    : OwnOf(error, "Atiesadores", side.FirstStiffener) is { } stiffener ? stiffener.What != "alguno queda fuera del perfil." ? "sus atiesadores en la columna: " + stiffener.What
+                        : stiffener.At > side.FirstStiffener ? "la columna sigue muy poco arriba de la viga: no cabe su atiesador de arriba. Haz que siga más, o que termine ahí." : "su atiesador de abajo no cabe en la columna: hazlo más delgado."
                     : OwnOf(error, "Troqueles", side.FirstGroup) is { } holes ? "sus barrenos en la columna: " + holes.What : null;
                 yield return ofJoint != null ? "Unión " + side.Letter + ": " + ofJoint : "Columna " + side.Letter + ": " + Lower(error);
             }
@@ -355,6 +355,7 @@ namespace RackCad.Application.Systems.SteelFrames
             if (shape.Rows.Zip(shape.Rows.Skip(1), (one, next) => next - one).Any(apart => apart < 2 * plate.HoleDiameter)) notices.Add("Los barrenos van muy juntos: sepáralos más.");
             if (parts.Top + plate.Above > side.Parts.ProfileEnd + 1e-6) notices.Add(side.Side.Top.GoesOn ? "La placa sube más que la columna: deja más columna arriba de la viga." : "La placa sube más que la columna: haz que la columna siga arriba de la viga, o baja la placa.");
             if (plate.Haunch is { } haunch && haunch.Tall > haunch.Along + 1e-6) notices.Add("El cartabón es más alto que largo: revisa sus medidas.");
+            if (plate.Haunch is { } flat && flat.Tall < flat.Along / 4 - 1e-6) notices.Add("El cartabón queda casi plano y su placa sale muy larga: revisa sus medidas.");
             var groups = Enumerable.Range(side.FirstGroup, side.Parts.Column.Content.HoleGroups.Count - side.FirstGroup).ToArray();
             var ofColumn = groups.SelectMany(at => SteelColumnRules.GroupNoticesOf(side.Parts, at)).ToArray();
             if (ofColumn.Any(notice => notice.Contains("junto a un atiesador", StringComparison.Ordinal))) notices.Add("Hay barrenos junto a un atiesador de la columna: no entra la tuerca.");

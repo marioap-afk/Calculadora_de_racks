@@ -237,6 +237,7 @@ namespace RackCad.Tests
             var start = SteelFrameEditing.Start(SteelFrameTestKit.Catalog);
             Assert.Empty(start.Errors());
             Assert.Empty(start.Notices());
+            Assert.Empty(start.Joint(joint => joint with { EndPlate = joint.EndPlate with { Gage = 9.5 } }).Notices()); // 1 1/4" from the edge, of holes of 13/16"
             Assert.Equal((240.0, 144.0, K.HaunchPlate), (start.Span, start.Height, start.Content.Left.Joint.Kind));
             Assert.Equal(start.Content.Left, start.Content.Right);
         }
@@ -291,6 +292,7 @@ namespace RackCad.Tests
             // What a joint puts on its pieces is of the joint: the user made no group of stiffeners.
             { "Unión A: la columna sigue muy poco arriba de la viga: no cabe su atiesador de arriba.", Sketch.Both(side => side with { Top = new SteelFrameTop(0) }) },
             { "Unión B: la columna sigue muy poco arriba de la viga: no cabe su atiesador de arriba.", SteelFrameTestKit.Sketch(K.FlangePlates).Side(true, side => side with { Joint = side.Joint with { FlangePlates = side.Joint.FlangePlates with { Shim = 12 } } }) },
+            { "Unión A: su atiesador de abajo no cabe en la columna: hazlo más delgado.", SteelFrameTestKit.Sketch(K.EndPlate).WithBeam(SteelFrameEditing.BeamOf("AISC-S-S3X5_7")).Both(side => side with { Top = new SteelFrameTop(null, 0.25), Joint = side.Joint with { StiffenerThickness = 6 } }) },
             { "Unión A: sus atiesadores en la viga: se enciman", With(K.OverPlates, joint => joint with { StiffenerThickness = 6 }, "AISC-W-W4X13") },
             { "Unión A: el asiento es muy corto para atornillarlo a la columna.", SteelFrameTestKit.Sketch(K.Seat).Joint(joint => joint with { Seat = joint.Seat with { IsBolted = true, Length = 3 } }) },
             { "Viga: las dos placas de apoyo se enciman", SteelFrameTestKit.Sketch(K.OverPlates).Joint(joint => joint with { Over = joint.Over with { Bearing = joint.Over.Bearing with { Along = 239 } } }) },
@@ -304,6 +306,49 @@ namespace RackCad.Tests
             if (expected.Contains("«»", StringComparison.Ordinal)) Assert.Equal("Al marco le faltan datos: elige sus columnas, su viga y sus uniones.", Assert.Single(errors));
             else Assert.True(errors.Count > 0 && errors[0].StartsWith(expected, StringComparison.Ordinal), string.Join(" | ", errors));
             Assert.Throws<InvalidOperationException>(() => SteelFrameBom.Build(frame, SteelFrameTestKit.Catalog));
+        }
+
+        // No measure of a joint goes by without being looked at: what is not one, or is out of every range, is an error of its joint and the frame is not made.
+        [Fact]
+        public void EveryMeasureOfAJointIsLookedAt()
+        {
+            static object Copy(object record) => record.GetType().GetMethod("<Clone>$").Invoke(record, null);
+            static bool IsMeasure(System.Reflection.PropertyInfo property) => property.CanWrite && (property.PropertyType == typeof(double) || property.PropertyType == typeof(double?));
+            var seen = 0;
+
+            // The joint with that value in one of its measures, at any depth.
+            IEnumerable<(string Name, object Changed)> Changes(object part, double value)
+            {
+                foreach (var property in part.GetType().GetProperties().Where(property => property.CanWrite))
+                    if (IsMeasure(property))
+                    {
+                        var copy = Copy(part);
+                        property.SetValue(copy, value);
+                        yield return (property.Name, copy);
+                    }
+                    else if (property.PropertyType.IsClass && property.PropertyType != typeof(string) && property.GetValue(part) is { } inner)
+                        foreach (var (name, changed) in Changes(inner, value))
+                        {
+                            var copy = Copy(part);
+                            property.SetValue(copy, changed);
+                            yield return (property.Name + "." + name, copy);
+                        }
+            }
+
+            foreach (var kind in SteelFrameTestKit.Kinds)
+                foreach (var value in new[] { double.NaN, double.PositiveInfinity, 1e6, -1 })
+                {
+                    var joint = SteelFrameJoints.New(kind);
+                    if (joint.Over != null) joint = joint with { Over = joint.Over with { CapGusset = new SteelFrameCapGusset(6, 0.5) } };
+                    foreach (var (name, changed) in Changes(joint, value))
+                    {
+                        seen++;
+                        var errors = SteelFrameTestKit.Sketch(kind).Side(false, side => side with { Joint = (SteelFrameJoint)changed }).Errors();
+                        Assert.True(errors.Count > 0 && errors.All(error => error.StartsWith("Unión A: ", StringComparison.Ordinal)), kind + " " + name + " " + value + ": " + string.Join(" | ", errors));
+                    }
+                }
+
+            Assert.True(seen > 200, seen.ToString());
         }
 
         private static SteelFrame With(K kind, Func<SteelFrameJoint, SteelFrameJoint> change = null, string column = null) => SteelFrameTestKit.Sketch(kind).Joint(change ?? (joint => joint))
@@ -327,6 +372,7 @@ namespace RackCad.Tests
             { "Uniones A y B: los barrenos van muy juntos: sepáralos más.", Sketch.Joint(joint => joint with { EndPlate = joint.EndPlate with { Pitch = 1 } }) },
             { "Uniones A y B: la placa sube más que la columna: deja más columna arriba de la viga.", With(K.EndPlate, joint => joint with { EndPlate = joint.EndPlate with { Above = 8 } }) },
             { "Uniones A y B: el cartabón es más alto que largo: revisa sus medidas.", Sketch.Joint(joint => joint with { EndPlate = joint.EndPlate with { Haunch = joint.EndPlate.Haunch with { Along = 5 } } }) },
+            { "Uniones A y B: el cartabón queda casi plano y su placa sale muy larga: revisa sus medidas.", Sketch.Joint(joint => joint with { EndPlate = joint.EndPlate with { Haunch = joint.EndPlate.Haunch with { Along = 12, Tall = 2.5 } } }) },
             { "Unión A: sin atiesadores en la columna: solo si quien calcula dice que su patín y su alma alcanzan.", Sketch.Side(false, side => side with { Joint = side.Joint with { StiffenerThickness = null } }) },
             { "Uniones A y B: las placas miden 14\" de ancho y el patín de la columna 12\".", With(K.FlangePlates, joint => joint with { FlangePlates = joint.FlangePlates with { Width = 14 } }) },
             { "Uniones A y B: los primeros barrenos quedan muy cerca de la punta de la viga.", With(K.FlangePlates, joint => joint with { FlangePlates = joint.FlangePlates with { FromColumn = 1 } }) },
@@ -347,6 +393,20 @@ namespace RackCad.Tests
             { "Uniones A y B: en el patín de la viga, 2 barrenos quedan fuera del largo del perfil.", With(K.Seat, joint => joint with { Seat = joint.Seat with { FromColumn = 0.25 } }) },
             { "Uniones A y B: en el patín de la viga, los barrenos se enciman: sepáralos más.", With(K.Seat, joint => joint with { Seat = joint.Seat with { Gage = 0.5 } }) },
             { "Uniones A y B: en el alma, los barrenos quedan muy cerca de la punta de la viga.", With(K.ShearTab, joint => joint with { Tab = joint.Tab with { FromColumn = 0.25 } }) },
+            { "Uniones A y B: los barrenos chocan con la columna: no entra la tuerca.", With(K.OverPlates, joint => joint with { Over = joint.Over with { Bolts = SteelFrameBolts.Outside, OuterSpacing = 13 } }) },
+            { "Uniones A y B: los barrenos quedan a menos de 1 1/2 diámetros de la orilla de la tapa.", With(K.OverPlates, joint => joint with { Over = joint.Over with { CapAcross = 10 } }) },
+            { "Uniones A y B: los barrenos quedan a menos de 1 1/2 diámetros de la orilla de la placa de apoyo.", With(K.OverPlates, joint => joint with { Over = joint.Over with { Bearing = joint.Over.Bearing with { Across = 10 } } }) },
+            { "Uniones A y B: los barrenos quedan fuera del patín de la viga.", With(K.OverFlange, joint => joint with { Over = joint.Over with { Gage = 8 } }) },
+            { "Uniones A y B: los barrenos quedan junto a un cartabón de la tapa: no entra la tuerca.", With(K.OverFlange, joint => joint with { Over = joint.Over with { Bolts = SteelFrameBolts.Outside, Gage = 1.25, CapAlong = 22, CapGusset = new SteelFrameCapGusset(6, 0.5) } }) },
+            { "Uniones A y B: los barrenos de los patines van muy juntos: sepáralos más.", With(K.FlangePlates, joint => joint with { FlangePlates = joint.FlangePlates with { Rows = 3, Pitch = 1 } }) },
+            { "Uniones A y B: los barrenos quedan a menos de 1 1/2 diámetros de la orilla de las placas.", With(K.FlangePlates, joint => joint with { FlangePlates = joint.FlangePlates with { Width = 5, Gage = 4 } }) },
+            { "Uniones A y B: la placa de arriba queda más alta que la columna: deja más columna arriba de la viga.", With(K.FlangePlates, joint => joint with { StiffenerThickness = null }).Both(side => side with { Top = new SteelFrameTop(0.25) }) },
+            { "Uniones A y B: hay barrenos pegados a un patín de la viga: no entra la tuerca.", With(K.EndPlate, joint => joint with { EndPlate = joint.EndPlate with { Above = 2.5, HoleDiameter = 2 } }) },
+            { "Uniones A y B: los barrenos quedan junto al alma de la viga: no entra la tuerca.", With(K.EndPlate, joint => joint with { EndPlate = joint.EndPlate with { Gage = 1.5 } }) },
+            { "Uniones A y B: la placa sube más que la columna: haz que la columna siga arriba de la viga, o baja la placa.", With(K.EndPlate).Both(side => side with { Top = new SteelFrameTop(null, 0.5) }) },
+            { "Uniones A y B: los atiesadores quedan muy juntos: no cabe la soldadura.", With(K.EndPlate).WithBeam(SteelFrameEditing.BeamOf("AISC-S-S3X5_7")) },
+            { "Uniones A y B: sus barrenos se enciman con los troqueles del grupo 1 de la columna.", With(K.EndPlate).Both(side => side with { Column = side.Column with { HoleGroups = new[] { new SteelColumnHoleGroup { Place = SteelColumnPlace.FirstAndSecond, Diameter = 1, Across = 2, Gage = 5.5, Rows = 30, Pitch = 4, At = 20 } } } }) },
+            { "Uniones A y B: los barrenos quedan a menos de 1 1/2 diámetros de la orilla del patín de la columna.", Sketch.Joint(joint => joint with { EndPlate = joint.EndPlate with { Gage = 9.6 } }) },
             { "Bases A y B: la columna no lleva placa base.", Sketch.Both(side => side with { Column = side.Column with { Base = null, Gussets = Array.Empty<SteelColumnGusset>() } }) },
         };
 
@@ -439,6 +499,8 @@ namespace RackCad.Tests
             var frame = SteelFrameTestKit.Sketch(K.FlangePlates);
             var (side, plates) = (frame.Parts().Left, frame.Parts().Left.Joint.FlangePlates);
             Assert.Equal(new[] { 144 - 20.7 - plates.Thickness / 2, 144 + plates.Shim + plates.Thickness / 2 }.Select(at => Math.Round(at, 9)), side.StiffenerHeights.Select(at => Math.Round(at, 9)));
+            var haunched = Sketch.Parts().Left; // in front of the plate that closes the haunch, at its foot
+            Assert.Equal(Math.Round(144 - 20.7 - haunched.Joint.EndPlate.Haunch.Tall - haunched.EndPlate.HaunchPlateTall / 2, 9), Math.Round(haunched.StiffenerHeights[0], 9));
             var end = SteelFrameTestKit.Sketch(K.EndPlate).Parts();
             Assert.Equal(new[] { 144 - 20.7 + end.Beam.Section.FlangeThickness / 2, 144 - end.Beam.Section.FlangeThickness / 2 }.Select(at => Math.Round(at, 9)), end.Left.StiffenerHeights.Select(at => Math.Round(at, 9)));
         }
@@ -483,6 +545,19 @@ namespace RackCad.Tests
             Assert.Single((frame with { Height = 23.9 }).Errors());
         }
 
+        // An end plate flush with the beam has all its rows between the flanges, 3" from the edges of the beam.
+        [Fact]
+        public void TheRowsOfAFlushPlateAreInsideTheBeam()
+        {
+            var parts = SteelFrameTestKit.Sketch(K.EndPlate).Joint(joint => joint with { EndPlate = joint.EndPlate with { Above = 0.5, Below = 0.5 } }).Parts();
+            var shape = parts.Left.EndPlate;
+            Assert.Equal((21.7, 3.5, 18.2), (Math.Round(shape.Height, 9), Math.Round(shape.Rows[0], 9), Math.Round(shape.Rows[^1], 9)));
+            Assert.All(shape.Rows.Zip(shape.Rows.Skip(1), (one, next) => next - one), apart => Assert.True(apart >= 2 - 1e-9));
+        }
+
+        [Fact]
+        public void AColumnOfFortyFeetHasNothingToSay() => Assert.DoesNotContain((Sketch with { Height = 474 }).Notices(), notice => notice.Contains("más de 40 ft", StringComparison.Ordinal));
+
         [Fact]
         public void AHaunchAsTallAsItIsLongHasNothingToSay() =>
             Assert.DoesNotContain(Sketch.Joint(joint => joint with { EndPlate = joint.EndPlate with { Haunch = joint.EndPlate.Haunch with { Along = 10, Tall = 10 } } }).Notices(), notice => notice.Contains("más alto que largo", StringComparison.Ordinal));
@@ -500,6 +575,8 @@ namespace RackCad.Tests
                     var plates = side.Joint.FlangePlates;
                     double Out(double from) => side.Face + side.Towards * from;
                     (double, double) Between(double one, double other) => (Math.Round(Math.Min(one, other), 6), Math.Round(Math.Max(one, other), 6));
+                    var under = side.Pieces.Single(piece => piece.Kind == SteelColumnPieceKind.Tab && piece.Drills.Count == 2 * plates.Rows && piece.Base[0].Y < 144);
+                    Assert.Equal((144 - 20.7 - plates.Thickness, plates.Thickness), (Math.Round(under.Base[0].Y, 6), Math.Round(under.Along.Y, 6))); // against the lower flange
                     var over = side.Pieces.Where(piece => (piece.Kind == (side.IsCapExtended ? SteelColumnPieceKind.Cap : SteelColumnPieceKind.Tab)) && piece.Base.All(point => point.Y >= 144)).ToArray();
                     Assert.Equal(top.GoesOn ? 1 : 2, over.Length);
                     Assert.Equal(Between(top.GoesOn ? Out(0) : Out(-side.Section.Width / 2 - side.Cap.Width / 2), Out(SteelFrameJoints.LengthOf(plates))), Along(over, point => point.X));
@@ -507,6 +584,8 @@ namespace RackCad.Tests
                     Assert.Equal(2 * plates.Rows, over.Sum(piece => piece.Drills.Count));
                     var shim = parts.BeamPieces.Single(piece => piece.Kind == SteelColumnPieceKind.Shim && piece.Of == (side.IsRight ? 1 : 0));
                     Assert.Equal(Between(Out(0.75), Out(SteelFrameJoints.LengthOf(plates))), Along(new[] { shim }, point => point.X)); // 1/4" from the end of the beam, that is 1/2" from the column
+                    var wide = Math.Min(plates.Width.Value, parts.Beam.Section.Width) / 2;
+                    Assert.Equal(Between(-wide, wide), Along(new[] { shim }, point => point.Z)); // on the flange, and under the plate
                 }
             }
         }
@@ -546,6 +625,10 @@ namespace RackCad.Tests
             var frame = With(K.OverPlates, joint => joint with { Over = over });
             Assert.DoesNotContain(frame.Notices(), notice => notice.Contains("cartabones", StringComparison.Ordinal));
             Assert.Equal(4.125, frame.Parts().Left.CapGussetAlong);
+
+            // One that already goes past the column at least 2 1/2" stays.
+            var wide = side.Side.Joint.Over with { CapAlong = side.Section.Width + 5 };
+            Assert.Equal(wide.CapAlong, SteelFrameEditing.WithCapGusset(wide, SteelFrameJoints.Resolve(side.Side.Joint with { Over = wide }, side.Section, frame.Parts().Beam.Section, side.Own.Cap), side.Section).CapAlong);
         }
 
         [Fact]
