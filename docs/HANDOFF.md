@@ -8,6 +8,13 @@
 
 ## 1. Resumen y estado actual
 
+**2026-12-23 · I-88 integrada: «Viga», «Columna» y «Marco rígido».** Tres páginas nuevas en «Nuevo», por orden del Owner («Integra las tres»). Son piezas sueltas con perfiles del catálogo AISC, con sus vistas, su BOM sin peso y sus plantillas:
+- **«Viga»:** placas o ángulos en los extremos, despatinado, atiesadores, cartabones y troqueles ([ADR-0085](adr/0085-la-viga-suelta-es-un-rack-del-dibujo.md));
+- **«Columna»:** placa base con anclas, tapa, cartabones, y lo que recibe a cada viga ([ADR-0086](adr/0086-la-columna-suelta-es-un-rack-del-dibujo.md));
+- **«Marco rígido»:** dos columnas y una viga que entran enteras de sus páginas o de sus plantillas; revisa sus uniones y propone el arreglo ([ADR-0087](adr/0087-un-marco-rigido-es-un-rack-del-dibujo.md)).
+
+La torre (I-79) y el mezzanine (I-78) todavía no las usan. [Evidencia](automation/evidence/I-88-L03-evidence.md).
+
 **2026-12-23 · I-92 integrada en el conjunto OV23.** El panel de vistas agrupa los cortes que se dibujan iguales y ofrece «Solo los distintos» en Selectivo, Dinámico, Push Back y Cantilever (V06). Entran con ella H213 (nombre repetido al recuperar una variable), H200 (buscar, filtrar y localizar en RACKRENOMBRAR), H179/H182 y H181 (Push Back genera una vez y compara más rápido), la prueba H119 y el verificador de paridad H226. [Evidencia y riesgos](automation/evidence/I-92-evidence.md).
 
 **2026-12-22 · I-91 integrada.** El mezzanine elige sus cotas en su pestaña: Ninguna, Mínimo, Estándar o Detallado, y en qué vistas (frontales, cortes y laterales, plantas). Estándar dibuja las de antes y es el valor de los dibujos anteriores. [Evidencia](automation/evidence/I-91-evidence.md).
@@ -1794,6 +1801,9 @@ parámetro sin default**: los tres heredados siguen siendo entradas obligatorias
 
 ## 2. Última validación real
 
+**I-88 (2026-12-23) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Listo, funciona bien al parecer» y, a la pregunta de si se integraban las tres páginas, que las daba por validadas, «Integra las tres». La hizo con el DLL de
+`87839f0a5`, sin detalle de los casos de las guías. El Candidato integrado es ese código con el `main` del día y dos pruebas de tiempo con más margen ([evidencia](automation/evidence/I-88-L03-evidence.md) §7).
+
 **I-78, Lote 5 (2026-12-20) — OWNER VALIDATION APROBADA.** El Owner, en el chat: «Listo, funciona bien la versión preliminar, aún le falta mucho pero está usable, integra en main». La hizo con el DLL que se le
 entregó, el del Candidato `c02652bc3` (SHA-256 `C5CCFEFE…80CAEFA7`), sin detalle de los 19 casos de la [guía](automation/decisions/I-78.md) §8.1. Lo aprobó
 como versión preliminar: lo que pida después va en otro lote ([decisiones](automation/decisions/I-78.md) §8.3).
@@ -2139,7 +2149,6 @@ al rodillo e inclinación en el lateral, alineación por calle en frontal y post
 persistencia, BOM ni el contrato de I-41. `origin/main` **no avanzó** desde la base `43181a3`, así que
 **no hubo rebase final** y la validación corresponde exactamente al contenido integrado.
 
-
 La última validación manual de comportamiento sigue siendo I-02 sobre `b0de31d`, después del rebase
 sobre `main`: el dueño cargó el DLL Debug del worktree en AutoCAD 2025 y confirmó el checklist
 completo del dinámico modular, incluidos vistas, seguridad, BOM, persistencia, round-trip, escenario
@@ -2449,6 +2458,12 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-88 (integrada el 2026-12-23)
+
+Lo que dejó fuera está en [ideas-futuras](ideas-futuras.md), «I-88 — después del cierre». Que la torre y el mezzanine tomen vigas y columnas de aquí espera la orden del Owner. **Para I-79 y las ramas que agreguen un sistema:** las clases 9, 10 y
+11 (`viga`, `columna`, `marco`) y los ADR-0085 a 0087 ya están en `main`; el siguiente ADR libre es el 0088. Las listas de órdenes, sobres, ayuda y tarjetas de «Nuevo» chocan en líneas añadidas: se juntan. La matriz de
+paridad tiene ahora doce columnas; si choca, se unen los `.psv` y se regenera.
 
 ### Sin trabajo activo de I-92 ni del conjunto OV23 (integrados el 2026-12-23)
 

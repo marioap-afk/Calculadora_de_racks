@@ -3,10 +3,10 @@ schema: rackcad-initiative/v2
 id: I-88
 title: Columnas y vigas — un módulo separado de las torres de picking que les da sus columnas y vigas
 type: feature
-status: claimed
+status: integrated
 workflow: V2
 conceptual_initiative: I-88
-delivery_unit: I-88-L03 (la página «Marco rígido»; las páginas «Viga», en feature/i88-columnas-y-vigas, y «Columna», en feature/i88-l02-columna, esperan su validación)
+delivery_unit: I-88-L03 (la página «Marco rígido», integrada con «Viga» y «Columna» el 2026-12-23)
 archetype: NEW ARCHITECTURE
 materiality: [M-02, M-06]
 branch: feature/i88-l03-marco
@@ -43,6 +43,9 @@ automation:
 # I-88 — Columnas y vigas
 
 ## 1. Identidad y agrupación
+
+**INTEGRADA** el 2026-12-23, por orden del Owner («Integra las tres»), con sus tres páginas: «Viga», «Columna» y «Marco rígido». El merge `--no-ff` y su CI están en el tag `integration/I-88`; las
+pruebas, en la [evidencia](../automation/evidence/I-88-L03-evidence.md) §7. Que la torre y el mezzanine tomen las piezas no está hecho ni ordenado: sería un lote nuevo.
 
 Una sola unidad de entrega: el boceto del módulo para el Owner y, con su respuesta, el primer lote. Se abre por orden directa del Owner (caso (d) de
 [WORKFLOW](../WORKFLOW.md) §2), con el proceso corto de los lotes que él pide (CD-L03-05): un documento de decisiones, pruebas automáticas, una revisión

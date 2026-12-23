@@ -7,7 +7,7 @@ AutoCAD, ni se cambió producto, pruebas o CI. No contiene la matriz sistema × 
 | Dato | Valor |
 |---|---|
 | Base de producción | `aa6b06bf0` (main, «Merge I-82 a I-87») |
-| Ramas no integradas leídas | I-79 L15 `a3ef02fbe` (torre de picking) · I-88 `da6f3ca6a` (página «Viga») |
+| Ramas no integradas leídas | I-79 L15 `a3ef02fbe` (torre de picking) · I-88 `da6f3ca6a` (página «Viga»; I-88 entera entra a main el 2026-12-23, ver [matriz](FEATURE-PARITY.md)) |
 | Relación con la base | `git merge-base` de las dos ramas con `aa6b06bf0` = `aa6b06bf0`: ambas parten de esta base |
 | Método | `git grep`, `git show <sha>:<ruta>`, `git diff --name-status`, lectura de ficheros; sin checkout de las ramas |
 | Checklist | [NEW-SYSTEM-CHECKLIST.md](NEW-SYSTEM-CHECKLIST.md) (73 criterios iniciales y 14 controles adicionales de la sección 7) |
@@ -56,7 +56,8 @@ Evidencia **[E]**:
   «la viga suelta es un rack del dibujo».
 - **[E]** Columna: no aparece ni en `aa6b06bf0` ni en `da6f3ca6a`. En I-88 «columna» solo figura en comentarios de los
   extremos de la viga (`da6f3ca6a:D/Systems/SteelBeams/SteelBeam.cs`, `SteelBeamEndKind`). **[P]** Hay que tratarla como sistema en
-  boceto. Su paridad no se puede auditar.
+  boceto. Su paridad no se puede auditar. **Actualización del 2026-12-23:** ya no. I-88 agrega `SteelColumn = 10` y
+  `SteelFrame = 11` (ADR-0086 y ADR-0087), y las tres piezas tienen su columna en la [matriz](FEATURE-PARITY.md).
 
 **Editor soportado.** La ventana RackCad (`U/VentanaRackCad/*`, puertas `A/VentanaRackCad/*Door.cs`, borradores
 `A/VentanaRackCad/*DraftEditor*.cs`) es el editor soportado. El clásico (`U/Systems/*/Rack*Window`, `U/RackFrames/RackFrameConfigurator*`)

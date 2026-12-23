@@ -1,6 +1,6 @@
 # ADR-0086: Una columna suelta es un rack del dibujo, y guarda la viga que recibe
 
-- **Estado:** propuesto. El producto lo pidió programar el Owner sobre un boceto el 2026-12-21 ([decisiones de I-88](../automation/decisions/I-88.md) §13)
+- **Estado:** propuesto; en `main` desde el 2026-12-23, con la página validada por el Owner. El producto lo pidió programar el Owner sobre un boceto el 2026-12-21 ([decisiones de I-88](../automation/decisions/I-88.md) §13)
 - **Fecha:** 2026-12-21
 - **Decisores:** Owner (pidió vigas y columnas sueltas en módulos separados y mandó programar la página); sesión de I-88 (redactó)
 - **Iniciativa relacionada:** I-88, rama `feature/i88-l02-columna`

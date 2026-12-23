@@ -1,6 +1,6 @@
 # ADR-0087: Un marco rígido es un rack del dibujo que une una columna y una viga hechas por sus motores
 
-- **Estado:** propuesto. El Owner mandó programarlo sobre su cuarto boceto el 2026-12-22 ([decisiones de I-88](../automation/decisions/I-88.md) §18)
+- **Estado:** propuesto; en `main` desde el 2026-12-23, con la página validada por el Owner. El Owner mandó programarlo sobre su cuarto boceto el 2026-12-22 ([decisiones de I-88](../automation/decisions/I-88.md) §18)
 - **Fecha:** 2026-12-22
 - **Decisores:** Owner (corrigió el enfoque y mandó programar); sesión de I-88 (redactó)
 - **Iniciativa relacionada:** I-88, rama `feature/i88-l03-marco`

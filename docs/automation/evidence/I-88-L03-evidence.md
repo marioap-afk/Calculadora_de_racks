@@ -1,6 +1,6 @@
 # Evidencia — I-88, lote 3 (página «Marco rígido»)
 
-Fecha: 2026-12-23. Workflow V2, con el proceso corto (CD-L03-05). La escribe la sesión que hizo el trabajo.
+Fecha: 2026-12-23. **Integrada ese día** con «Viga» y «Columna» (§7). Workflow V2, con el proceso corto (CD-L03-05). La escribe la sesión que hizo el trabajo.
 
 - **Unidad / iniciativa:** I-88-L03 / I-88. **Base:** la rama de la columna, `feature/i88-l02-columna`, en `dbd28e925`, con `main` `136e9edda` (I-90) unido en `09a6ad8e9`, sin conflictos.
 - **Contrato:** [I-88](../../initiatives/I-88-columnas-y-vigas.md) §4.3. **Decisión:** [ADR-0087](../../adr/0087-un-marco-rigido-es-un-rack-del-dibujo.md).
@@ -77,9 +77,9 @@ marcos y 17 658 propuestas, sin excepciones, sin piezas encimadas que antes no l
 | Rondas Architect y modo | 0. Revisiones independientes: 2 en el Candidato rechazado y 2 en este |
 | Gates totales / verificables | 4 en el contrato §8, con «Marco rígido» en lugar de «Viga»; se cerraron juntos en el Candidato |
 | Full locales | Sobre `d76db6713`: Core sin fallos y UI con uno, de una lista de plantillas que ganó dos renglones, corregido. Sobre el Candidato: UI completa y Core completa, con su tercera parte repetida (§2) |
-| Intentos de Candidato e invalidaciones | 2 del enfoque rechazado y 1 de este |
+| Intentos de Candidato e invalidaciones | 2 del enfoque rechazado, 1 de este y 3 de la integración, que solo le suman `main` y dos pruebas de tiempo |
 | Intentos de CI y rojos no leídos | 6 en verde, ninguno sin leer: 5 antes de la nueva orden y 1 sobre este Candidato |
-| Rondas del Owner | 4 sobre los bocetos y 1 rechazo; la validación, pendiente |
+| Rondas del Owner | 4 sobre los bocetos, 1 rechazo y 1 de validación, aprobada |
 | Desviaciones | Las de §5 |
 | Invalidaciones de Freeze | No aplica: no hay Freeze |
 | Hallazgos escapados después del merge | No aplica todavía |
@@ -87,7 +87,46 @@ marcos y 17 658 propuestas, sin excepciones, sin piezas encimadas que antes no l
 
 ## 7. Owner Validation e integración
 
-Pendientes. Las dos son del Owner. El marco va encima de la columna y de la viga: integrarlo integra las tres páginas, así que «Viga» y «Columna» se validan antes o a la vez, con este mismo DLL.
+### 7.1 La validación
+
+**APROBADA por el Owner el 2026-12-23, en el chat.** Con el DLL de `87839f0a5` contestó: «Listo, funciona bien al parecer». La sesión no lo tomó como validación y preguntó «¿Integro «Viga», «Columna» y «Marco rígido» en
+RackCad?», aclarando que un «sí» daba por validadas las tres páginas, dejaba los tornillos de D-65 como en el boceto y unía la rama con el `main` del día, repitiendo las pruebas. El Owner contestó:
+
+> «Integra las tres»
+
+Vale para MR-01 a MR-12, VG-01 a VG-12 y CL-01 a CL-12 en conjunto: no detalló ningún caso, y aquí no se le atribuye ninguno.
+
+### 7.2 El Candidato que se integra
+
+- `FINAL_CANDIDATE_SHA`: `e4e74e1340cd23ffcbde16424664ff06a90adc61`. Es `823265b8b` (el código validado, `87839f0a5`, y sus documentos) con el `main` del día y un cambio en dos pruebas de tiempo. `main` se unió dos veces, sin conflictos: `bde2fb8fd`
+  (I-91, las cotas del mezzanine) en `8929ac5ae`, y `8ae5965bf` (I-92 y el conjunto OV23, que entró mientras se probaba) en `f7bf2480a`. El código de las tres páginas es el que validó el Owner: `git diff` entre `87839f0a5` y el
+  Candidato no lista ninguno de sus archivos de `src/`.
+- **Dos pruebas de tiempo con más margen.** Miden el reloj, y con la computadora al límite fallaban sin que nada estuviera mal:
+  - `SteelBeamPlacedTests.ManyStiffenersAreLookedAtOnce` pedía menos de 10 s y con cuatro suites a la vez tardó 11.6 s (§2). Ahora pide menos de 30 s, y aun así falló una vez en la corrida final (abajo); sola tarda de 1 a 3 s.
+  - `SteelFrameViewsTests.ThePicturesAreReadyAtOnce` pedía 1.5 s de promedio y con cuatro suites y AutoCAD a la vez tardó 1.7 s. Ahora mide la más rápida de cinco y pide menos de 5 s; sola, las seis vueltas tardan 1 s.
+- **Los dos Candidatos anteriores de esta integración,** reemplazados sin cambiar el producto:
+  - `f865e2732`: CI en verde (`51353291756`), Core Full en local sin fallos (24 169 correctas) y 898 comprobaciones en AutoCAD sin pantalla. `main` avanzó antes de su cierre; su UI Full no se corrió.
+  - `f7bf2480a`: CI en verde (`51361068572`), UI Full en local sin fallos (4438 correctas) y Core Full con un solo fallo de 24 640, el de la segunda prueba de tiempo.
+- **CI de push:** ejecución `51367709441` sobre ese SHA, los seis trabajos en verde.
+- **Core Full en local**, `Category!=Legacy`, con árbol limpio, sobre ese SHA: 24 640 pruebas en tres partes a la vez: 24 236 correctas, 403 omitidas y 1 fallo, `ManyStiffenersAreLookedAtOnce`, que tardó 35.9 s contra un límite de 30 s. A la vez corrían la suite de ventanas y programas de otra sesión con Excel, y las partes tardaron entre 60 y 75 % más que en la corrida anterior. Repetida su clase completa sobre el mismo SHA, 49 de 49 correctas en 2 s. Quedan 24 237 correctas, 403 omitidas y ninguna sin resultado.
+- **UI Full en local**, `Category!=Legacy`, con árbol limpio, sobre ese SHA: 4472 pruebas. La corrida se cortó en 4457 (4424 correctas, 33 omitidas, 0 fallos): `--blame-hang` cerró el proceso tras 5 minutos sin avance en `CT_PBT1A_11` (Push Back). No se encontró la causa; esa prueba pasó en la corrida entera de `f7bf2480a`, con el mismo código de producto, y en la CI de este SHA. Se repitieron sus clases sobre el mismo SHA, 25 pruebas: 24 correctas, 1 omitida y 0 fallos, con las 15 que faltaban. Comparado por nombre con la corrida entera anterior, no falta ninguna: 4438 correctas y 34 omitidas.
+- **Build Debug** del Plugin y de la UI sobre ese SHA, en su propio worktree: 0 advertencias y 0 errores. DLL `D:\i88-int\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, SHA-256
+  `ed01124aeb8b3039fea844a50bf28da7afc50dbb082884e626e1da05ee45d7a0`, ProductVersion `1.0.0+e4e74e1340cd23ffcbde16424664ff06a90adc61`.
+- **En `accoreconsole` aislado, con ese DLL:** 898 comprobaciones, 0 fallos y AUDIT con 0 errores; las órdenes de verdad, 5 comprobaciones y 0 fallos.
+
+### 7.3 La integración
+
+- **Orden del Owner:** «Integra las tres» (chat, 2026-12-23).
+- **Cierre documental:** este commit. Frente al Candidato solo toca `docs/`, y se acredita con su propia CI (ADR-0083).
+- **Merge, CI de `main` y cobertura del Candidato:** en el tag anotado `integration/I-88`, uno solo para los tres lotes: comparten reclamo, contrato y merge. Se crea después de las dos compuertas.
+- **Desviaciones aceptadas**, además de las de §5 y las de los otros dos lotes:
+  - la validación del Owner es del DLL de `87839f0a5` y no se repitió sobre el Candidato que se integra, que solo le suma `main` y las dos pruebas de tiempo; se le dijo antes de que ordenara integrar;
+  - `main` se unió con un merge y no con un rebase, porque la rama ya estaba subida;
+  - **Core Full y UI Full se completaron por partes sobre el mismo SHA,** y no hubo una corrida entera sin fallos. Falló una prueba que mide el reloj y se cortó la suite de ventanas; se repitió solo eso, porque el Owner, antes de esa corrida, había pedido no
+    empezar las pruebas otra vez desde el principio. Cada prueba tiene un resultado correcto sobre ese SHA, y la CI las corrió todas sobre él sin fallos;
+  - la validación no detalla caso por caso;
+  - `docs/paridad/A.md`, `B.md` y `C.md` conservan el corte de la auditoría de I-89, donde la columna no existía. Lo vigente es la [matriz](../../FEATURE-PARITY.md).
+- **Paridad:** la [matriz](../../FEATURE-PARITY.md) tiene columna para las tres piezas. Lo que les falta está en [ideas-futuras](../../ideas-futuras.md), «I-88 — después del cierre».
 
 ## 8. El Candidato rechazado, `6ba654e2c`
 

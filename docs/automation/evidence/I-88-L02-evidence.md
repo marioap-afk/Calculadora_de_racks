@@ -131,4 +131,5 @@ pruebas. No hay código de RackCad en la traza y las corridas cuentan como corre
 
 ## 9. Owner Validation e integración
 
-Pendientes. Las dos son del Owner. La columna va encima de la viga: integrarla integra también la viga, así que «Viga» se valida antes o a la vez, con este mismo DLL.
+APROBADA e integrada el 2026-12-23, junto con «Viga» y «Marco rígido», por orden del Owner («Integra las tres»). El detalle, el Candidato que se integró y sus pruebas están en la
+[evidencia del marco](I-88-L03-evidence.md) §7.

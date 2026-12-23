@@ -1,6 +1,6 @@
 # ADR-0085: Una viga suelta es un rack del dibujo, y su plantilla vive en el registro de plantillas
 
-- **Estado:** propuesto. El producto lo aprobó el Owner sobre un boceto el 2026-12-21 ([decisiones de I-88](../automation/decisions/I-88.md) §10)
+- **Estado:** propuesto; en `main` desde el 2026-12-23, con la página validada por el Owner. El producto lo aprobó el Owner sobre un boceto el 2026-12-21 ([decisiones de I-88](../automation/decisions/I-88.md) §10)
 - **Fecha:** 2026-12-21
 - **Decisores:** Owner (pidió vigas y columnas sueltas en módulos separados, y pidió la plantilla); sesión de I-88 (redactó)
 - **Iniciativa relacionada:** I-88, rama `feature/i88-columnas-y-vigas`

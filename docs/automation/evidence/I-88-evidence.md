@@ -89,4 +89,5 @@ Para el lote de I-79 que tome sus vigas de este módulo (la torre no se tocó):
 
 ## 8. Owner Validation e integración
 
-Pendientes. Las dos son del Owner.
+APROBADA e integrada el 2026-12-23, junto con «Columna» y «Marco rígido», por orden del Owner («Integra las tres»). El detalle, el Candidato que se integró y sus pruebas están en la
+[evidencia del marco](I-88-L03-evidence.md) §7.
