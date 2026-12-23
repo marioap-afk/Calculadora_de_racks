@@ -236,10 +236,13 @@ namespace RackCad.Application.Systems.PushBack
             // The staged edit: a session without changes is one with nothing pending whose confirmed list is equivalent to
             // a fresh one over its baseline. Two sessions without changes are equal; if one has changes, both must be the
             // same edit.
+            // Both operands are pure reads of the two throwaway states, so the order only decides the cost: the same edit
+            // is the common answer (a copy, an untouched state) and costs one comparison, while proving both sessions
+            // unchanged opens a fresh session over each baseline (lote D, H181).
             var sessionA = a.ModuleSession;
             var sessionB = b.ModuleSession;
-            return (Unchanged(sessionA, a.WorkingBaseline) && Unchanged(sessionB, b.WorkingBaseline))
-                   || sessionA.SameEditAs(sessionB);
+            return sessionA.SameEditAs(sessionB)
+                   || (Unchanged(sessionA, a.WorkingBaseline) && Unchanged(sessionB, b.WorkingBaseline));
         }
 
         private static bool Unchanged(RackModuleEditSession session, PushBackSystem baseline)
@@ -252,6 +255,15 @@ namespace RackCad.Application.Systems.PushBack
 
         private static bool BaselineIntentEqual(PushBackSystem x, PushBackSystem y, RackFrameProjectStore store)
         {
+            // The SAME resolved baseline on both sides — always the case for a copy, which shares it by reference (decision
+            // D2) — is equal to itself: every step below is a deterministic read of that one object. The only value that is
+            // not equal to itself there is a NaN module length (the commit compares lengths with !=), so a baseline with one
+            // keeps the full comparison. This is identity of the object being read now, never a remembered result: an
+            // in-place change of the shared baseline is seen by both sides alike, exactly as in the full comparison. The one
+            // difference is a baseline whose cabeceras cannot be deep-copied (a named float, an unusable header): the full
+            // comparison threw on it and this returns true. That baseline breaks D2, since only a resolve produces one.
+            if (ReferenceEquals(x, y) && !HasNaNModuleLength(x)) return true;
+
             // The module intents, the per-line configurations and the derived-post heights a baseline already carries.
             if (!OpenOver(x).Commit().SameAs(OpenOver(y).Commit())) return false;
 
@@ -280,6 +292,18 @@ namespace RackCad.Application.Systems.PushBack
             }
 
             return true;
+        }
+
+        private static bool HasNaNModuleLength(PushBackSystem baseline)
+        {
+            var modules = baseline?.Structure?.Modules;
+            if (modules == null) return false;
+            foreach (var module in modules)
+            {
+                if (module != null && double.IsNaN(module.Length)) return true;
+            }
+
+            return false;
         }
 
         // ------------------------------------------------------------------------------------------ editable content
