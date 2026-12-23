@@ -25,7 +25,7 @@ public class RackCadShortcutTests
         // the reads of «Editar aquí» of the editors with that tab); its writes are not.
         // I-79 Lote 5 (D-37, D-43): RACKEDITAR on a picking tower opens it in the window, and the read of the tower runs inside that command.
         Assert.Equal(new[] { "RACKVARIABLESLEER", "RACKSELECTIVOABRIR", "RACKDINAMICOABRIR", "RACKPUSHBACKABRIR", "RACKCANTILEVERABRIR", "RACKCAMAABRIR",
-                "RACKCABECERAABRIR", "RACKTORREABRIR", "RACKMEZZANINEABRIR" }, // I-78 Lote 5: RACKEDITAR on a mezzanine opens it in the window, and its read runs inside that command
+                "RACKCABECERAABRIR", "RACKTORREABRIR", "RACKMEZZANINEABRIR", "RACKVIGAABRIR", "RACKCOLUMNAABRIR", "RACKMARCOABRIR" }, // I-78 Lote 5: RACKEDITAR on a mezzanine opens it in the window, and its read runs inside that command; I-88: and on a beam, a column or a frame
             RackCadShortcutRules.InlineReads);
         Assert.Equal("RACKSELECTIVOABRIR", RackCadShortcutRules.InlineReadOf("RACKSELECTIVOABRIR "));
         Assert.Equal("RACKVARIABLESLEER", RackCadShortcutRules.InlineReadOf(" rackvariablesleer "));

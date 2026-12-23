@@ -116,6 +116,9 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0082](0082-el-troquel-del-poste-elige-el-larguero-de-los-pisos-de-pasillo.md) | Los pasillos de la torre llevan piso, el troquel del poste elige sus largueros y cada cabecera puede tener su altura | aceptado |
 | [0083](0083-el-cierre-documental-se-acredita-con-su-ci.md) | El cierre documental se acredita con la CI de su propio SHA | aceptado |
 | [0084](0084-las-pruebas-del-editor-clasico-no-son-obligatorias.md) | Las pruebas del editor clásico no son obligatorias | aceptado |
+| [0085](0085-la-viga-suelta-es-un-rack-del-dibujo.md) | Una viga suelta es un rack del dibujo, y su plantilla vive en el registro de plantillas | propuesto |
+| [0086](0086-la-columna-suelta-es-un-rack-del-dibujo.md) | Una columna suelta es un rack del dibujo, y guarda la viga que recibe | propuesto |
+| [0087](0087-un-marco-rigido-es-un-rack-del-dibujo.md) | Un marco rígido es un rack del dibujo que une una columna y una viga hechas por sus motores | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,

@@ -3,6 +3,9 @@ using System;
 using System.Collections.Generic;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Shared;
+using RackCad.Application.Systems.SteelBeams;
+using RackCad.Application.Systems.SteelColumns;
+using RackCad.Application.Systems.SteelFrames;
 
 namespace RackCad.Application.Workspace
 {
@@ -125,8 +128,10 @@ namespace RackCad.Application.Workspace
         {
             var order = new List<string>();
             var byRack = new Dictionary<string, Accumulator>(StringComparer.OrdinalIgnoreCase);
+            var doubtful = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // I-90 (V10): an envelope of the rack that cannot be interpreted
             foreach (var fact in facts ?? Array.Empty<BrowserRackFact>())
             {
+                if (!fact.IsInterpretable && !string.IsNullOrWhiteSpace(fact.EnvelopeId)) doubtful.Add(fact.EnvelopeId!);
                 if (!fact.IsInterpretable || string.IsNullOrWhiteSpace(fact.EnvelopeId)) continue;
                 if (!byRack.TryGetValue(fact.EnvelopeId!, out var accumulator))
                 {
@@ -142,7 +147,10 @@ namespace RackCad.Application.Workspace
             foreach (var rackId in order)
             {
                 var accumulator = byRack[rackId];
-                entries.Add(new BrowserRackListEntry(rackId, accumulator.Name, accumulator.Kind, accumulator.SortedViews()));
+                entries.Add(new BrowserRackListEntry(rackId, accumulator.Name, accumulator.Kind, accumulator.SortedViews())
+                {
+                    ViewAddresses = doubtful.Contains(rackId) ? null : accumulator.Addresses(), // I-90 (V10)
+                });
             }
 
             return entries;
@@ -244,6 +252,7 @@ namespace RackCad.Application.Workspace
         private sealed class Accumulator
         {
             private readonly List<string> _views = new();
+            private readonly List<BrowserRackFact> _facts = new(); // I-90 (V10): every fact of the rack, for its addresses
 
             public string? Name { get; private set; }
 
@@ -255,6 +264,22 @@ namespace RackCad.Application.Workspace
                 if (Kind == null && !string.IsNullOrWhiteSpace(fact.Kind)) Kind = fact.Kind;
                 var view = ViewOf(fact);
                 if (view != null && !ContainsIgnoreCase(_views, view)) _views.Add(view);
+                _facts.Add(fact);
+            }
+
+            // I-90 (V10): the addresses of the views, each decoded with the Kind its own envelope persisted; null when a fact has no Kind,
+            // or another than the one of the rack (no Kind is lent from a sibling), or a view that does not give its address without doubt.
+            public IReadOnlyList<RackViewAddress>? Addresses()
+            {
+                if (Kind == null) return null;
+                var views = new List<(string View, int Section)>(_facts.Count);
+                foreach (var fact in _facts)
+                {
+                    if (!string.Equals(fact.Kind, Kind, StringComparison.OrdinalIgnoreCase)) return null;
+                    views.Add((fact.View!, fact.Section));
+                }
+
+                return RackCad.Application.VentanaRackCad.RackExistingViews.Of(Kind, views);
             }
 
             public string[] SortedViews()
@@ -271,7 +296,7 @@ namespace RackCad.Application.Workspace
         {
             var decoded = RackViewCodec.Decode(fact.Kind ?? string.Empty, fact.View!, fact.Section);
             if (decoded.HasAddress) return decoded.Address.Kind.ToString().ToLowerInvariant();
-            return string.IsNullOrWhiteSpace(fact.View) ? null : MezzanineViewWords.KindOf(fact.View, fact.Section) ?? fact.View; // I-78 L05
+            return string.IsNullOrWhiteSpace(fact.View) ? null : MezzanineViewWords.KindOf(fact.View, fact.Section) ?? SteelBeamViewWords.NameOf(fact.View) ?? SteelColumnViewWords.NameOf(fact.View) ?? SteelFrameViewWords.NameOf(fact.View) ?? fact.View; // I-78 L05; I-88
         }
 
         private static int CompareViews(string left, string right)

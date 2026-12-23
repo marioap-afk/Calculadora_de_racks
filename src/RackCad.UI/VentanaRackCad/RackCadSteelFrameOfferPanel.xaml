@@ -1,0 +1,23 @@
+<UserControl x:Class="RackCad.UI.VentanaRackCad.RackCadSteelFrameOfferPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.Name="Editar el marco aquí">
+    <!-- I-88: a frame of the list opens in the page «Marco rígido» of the window, which writes it in place. Its data
+         context is the view-model of the window (the page of the rack), as the other offers. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RackCad.UI;component/Themes/AppStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Border Padding="10,8" BorderThickness="1" CornerRadius="6" BorderBrush="{DynamicResource ShellBorderBrush}" Background="{DynamicResource ShellSurfaceBrush}">
+        <DockPanel>
+            <Button x:Name="EditSteelFrameHereButton" DockPanel.Dock="Right" Content="Editar aquí" Padding="12,4" Margin="8,0,0,0"
+                    Style="{StaticResource PrimaryButtonStyle}" AutomationProperties.Name="Editar el marco en la ventana"
+                    Click="OnEditSteelFrameHereClick" />
+            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource ShellTextPrimaryBrush}"
+                       Text="Es un marco rígido. «Editar aquí» lo abre en la página «Marco rígido», que lo vuelve a dibujar en su lugar con «Actualizar». RACKEDITAR también lo abre aquí." />
+        </DockPanel>
+    </Border>
+</UserControl>

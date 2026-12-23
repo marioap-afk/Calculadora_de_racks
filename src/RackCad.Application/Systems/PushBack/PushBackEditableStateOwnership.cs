@@ -157,6 +157,12 @@ namespace RackCad.Application.Systems.PushBack
                          "$.PickTower",
                          // I-78 Lote 5 (ADR-0077): the wrapper slot of a mezzanine; inactive in a Push Back project, and never present.
                          "$.Mezzanine",
+                         // I-88 (ADR-0085): the wrapper slot of a beam; the same.
+                         "$.SteelBeam",
+                         // And the one of a column (ADR-0086).
+                         "$.SteelColumn",
+                         // And the one of a frame (ADR-0087).
+                         "$.SteelFrame",
                      })
             {
                 rows.Add(new PushBackOwnershipRow(

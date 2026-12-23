@@ -708,8 +708,16 @@ namespace RackCad.Tests
             // las nueve de antes, la composicion del nombre logico de I-55 G16, el PREPARE puro de I-64 F4-T4A1 y la fuente editada de la vista
             // nueva de I-64 A-14 (B-1), la envoltura de cada vista de la torre de picking de I-79 Lote 4 (ADR-0073), el sobre renombrado de I-81 y la
             // envoltura de cada vista del mezzanine de I-78 Lote 5 (ADR-0077)
-            Assert.Equal(15, calls.Count);
+            // y la de cada vista de una viga de I-88 (ADR-0085)
+            // y la de cada vista de una columna (ADR-0086) y de un marco (ADR-0087)
+            Assert.Equal(18, calls.Count);
             Assert.Single(calls, call => call.Path == "src/RackCad.Application/Systems/PickTower/PickTowerDesign.cs"
+                                         && call.Member == "PayloadOf" && call.FirstArgument == "source");
+            Assert.Single(calls, call => call.Path == "src/RackCad.Application/Systems/SteelFrames/SteelFrameDesign.cs"
+                                         && call.Member == "PayloadOf" && call.FirstArgument == "source");
+            Assert.Single(calls, call => call.Path == "src/RackCad.Application/Systems/SteelColumns/SteelColumnDesign.cs"
+                                         && call.Member == "PayloadOf" && call.FirstArgument == "source");
+            Assert.Single(calls, call => call.Path == "src/RackCad.Application/Systems/SteelBeams/SteelBeamDesign.cs"
                                          && call.Member == "PayloadOf" && call.FirstArgument == "source");
             Assert.Single(calls, call => call.Path == "src/RackCad.Application/Renaming/RackRenameSnapshot.cs" && call.Member == "Renamed" && call.FirstArgument == "source");
             Assert.Single(calls, call => call.Path == "src/RackCad.Application/Systems/Mezzanine/MezzanineDesign.cs"

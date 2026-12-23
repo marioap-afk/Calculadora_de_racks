@@ -390,7 +390,7 @@ namespace RackCad.UI.Tests
             Fill(rig);
             rig.Window.ShowPage(RackCadWindowPage.Biblioteca);
 
-            Assert.Equal(new[] { "Todos los sistemas (4)", "Selectivo (1)", "Push Back (0)", "Dinámico (1)", "Cantilever (0)", "Cabecera (0)", "Cama (1)", "Larguero (1)" },
+            Assert.Equal(new[] { "Todos los sistemas (4)", "Selectivo (1)", "Push Back (0)", "Dinámico (1)", "Cantilever (0)", "Cabecera (0)", "Cama (1)", "Larguero (1)", "Viga (0)", "Columna (0)", "Marco rígido (0)" },
                 rig.Library.KindOptions.Select(o => o.Label).ToArray());
 
             rig.Library.SearchText = "DINÁMICO";
@@ -827,9 +827,9 @@ namespace RackCad.UI.Tests
 
             Assert.Equal(new[] { "Diseñar", "Editar y copiar", "Almacén (layout)", "Reportes", "Ayuda" }, help.Groups.Select(g => g.Name).ToArray());
             Assert.Equal(new[] { "RACKCAD", "RACKMENU", "RACKSELECTIVO", "RACKCABECERA", "QUICKCABECERA", "RACKSISTEMADINAMICO", "QUICKCAMA", "RACKCANTILEVER",
-                    "RACKPUSHBACK", "RACKSECCION", "RACKTORRE", "RACKMEZZANINE" }, // I-79: RACKTORRE, after RACKSECCION; I-78: RACKMEZZANINE, after it
+                    "RACKPUSHBACK", "RACKSECCION", "RACKTORRE", "RACKMEZZANINE", "RACKVIGA", "RACKCOLUMNA", "RACKMARCO" }, // I-79: RACKTORRE, after RACKSECCION; I-78: RACKMEZZANINE, after it; I-88: and RACKVIGA, RACKCOLUMNA and RACKMARCO
                 help.Groups[0].Rows.Select(r => r.Command).ToArray());
-            Assert.Equal("23 órdenes", help.CountText); // I-79 RACKTORRE, I-78 RACKMEZZANINE and I-81 RACKRENOMBRAR: 20 -> 23
+            Assert.Equal("26 órdenes", help.CountText); // I-79 RACKTORRE, I-78 RACKMEZZANINE and I-81 RACKRENOMBRAR: 20 -> 23; I-88 RACKVIGA, RACKCOLUMNA and RACKMARCO: 26
 
             var rows = RackCadHelpViewModel.AllRows.ToDictionary(r => r.Command);
             Assert.Equal("Ventana RackCad (no bloquea AutoCAD): secciones y lista de racks del dibujo.", rows["RACKCAD"].Summary);
@@ -884,15 +884,15 @@ namespace RackCad.UI.Tests
 
             help.SearchText = "rva";
             Assert.Equal(new[] { "RACKVARIABLES" }, help.Groups.SelectMany(g => g.Rows).Select(r => r.Command).ToArray());
-            Assert.Equal("Mostrando 1 de 23", help.CountText);
+            Assert.Equal("Mostrando 1 de 26", help.CountText);
 
             // «catalogo» finds «catálogo», and capitals do not count.
             help.SearchText = "catalogo aisc";
-            Assert.Equal(new[] { "RACKSECCION" }, help.Groups.SelectMany(g => g.Rows).Select(r => r.Command).ToArray());
+            Assert.Equal(new[] { "RACKSECCION", "RACKVIGA", "RACKCOLUMNA", "RACKMARCO" }, help.Groups.SelectMany(g => g.Rows).Select(r => r.Command).ToArray());
 
             help.SearchText = "zzz";
             Assert.True(help.NoMatch);
-            Assert.Equal("Mostrando 0 de 23", help.CountText);
+            Assert.Equal("Mostrando 0 de 26", help.CountText);
         }
 
         [Fact]

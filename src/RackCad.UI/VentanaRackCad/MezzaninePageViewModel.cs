@@ -24,7 +24,7 @@ namespace RackCad.UI.VentanaRackCad
         bool IsPresented(SessionId session);
 
         /// <summary>The write of a mezzanine: a new one with no <paramref name="rackId"/>.</summary>
-        string RequestMezzanineWrite(MezzanineRack rack, string rackId, IReadOnlyList<MezzanineViewKey> insert);
+        string RequestMezzanineWrite(MezzanineRack rack, string rackId, IReadOnlyList<MezzanineViewKey> insert, bool onlyMissing = false); // I-90: «Solo las que faltan»
 
         /// <summary>The read of the levels of the drawing.</summary>
         string RequestMezzanineLevels();
@@ -154,7 +154,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private void Write(IReadOnlyList<MezzanineViewKey> insert)
         {
-            var refusal = _host.RequestMezzanineWrite(_rack, OpenedRackId, insert);
+            var refusal = _host.RequestMezzanineWrite(_rack, OpenedRackId, insert, insert.Count > 0 && OnlyMissing);
             if (refusal != null) Say(refusal, failed: true);
         }
 
@@ -173,6 +173,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             _opened = null;
             _clean = null;
+            TakeDrawn(null); // I-90: a new one has nothing in the drawing
             RaiseDoor();
         }
 
@@ -253,6 +254,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _opened = new OpenedMezzanine(read.RackId, session, read.Name);
                 Load(read.Rack);
+                TakeDrawn(read.Drawn); // I-90 (V10)
             }
             else if (read.Reason != null)
             {
@@ -286,6 +288,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _opened = new OpenedMezzanine(answer.RackId, session, answer.RackName);
                 Written(_sent, answer.RackName);
+                TakeDrawn(answer.Drawn); // I-90 (V10)
                 if (_operation == MezzanineOperation.Insert) CloseViews();
             }
             else if (IsEditing) LetGoIfGone(answer.Message);

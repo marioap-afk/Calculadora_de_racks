@@ -137,6 +137,17 @@ namespace RackCad.UI.Tests
             return draft.Design;
         }
 
+        // I-90 (V10): «Solo las que faltan» of a Cantilever (frontal, stations, planta), from the envelopes of the drawing to the write of the door.
+        [Fact]
+        public void I90_OnlyTheMissingViewsOfACantileverGoFromTheDrawingToTheDoor()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor();
+            var missing = I90DrawingViewsLink.Run(rig.Summary, rig.Host, rig.Window, RackSystemKind.Cantilever, "CAN-1", RackEmbedDocument.KindCantilever,
+                () => { editor.InsertView(); return editor.InsertPanel!; });
+            Assert.Equal(missing, Assert.Single(rig.Door.CantileverWrites).InsertViews!.ToArray());
+        }
+
         private sealed class Rig
         {
             public Rig(IRackCadRackDoorPort? door = null)
@@ -639,6 +650,29 @@ namespace RackCad.UI.Tests
             Assert.Equal("Limpio", editor.StatusText);
             Assert.Empty(rig.Window.Drafts);
             Assert.Contains("Cantilever 3", rig.Window.ActionMessage);
+        }
+
+        [Fact]
+        public void I92SoloLosDistintosWritesOneStationWhenTheStationsDrawTheSame()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor();
+            editor.InsertView();
+            var panel = editor.InsertPanel!;
+            // RackViewBatchProducts.CantileverPlan draws the lateral of each station from the resolved line.
+            var line = editor.Draft.Computation.Line;
+            foreach (var option in editor.InsertOptions().Where(o => RackViewInsertChoice.IsIndexedCut(o.Address)))
+                Assert.Equal(RackCutSignature.Of(CantileverViewPlanBuilder.Build(line, CantileverViewKind.Lateral, editor.Draft.GeometryFactory,
+                    option.Address.Variant.Index, editor.Draft.Design.PlantaVisibility)), option.DrawnSignature);
+            var lateral = panel.Groups.Single(g => g.Group == RackCad.Application.VentanaRackCad.RackViewInsertGroup.Lateral);
+            Assert.Equal("Todas las estaciones", lateral.MarkAllLabel); // it stays
+            Assert.True(lateral.HasDistinctCuts, lateral.EquivalenceText);
+            Assert.Equal("Se dibujan iguales: A, estaciones 1 a 3.", lateral.EquivalenceText);
+
+            Assert.True(panel.MarkDistinctCuts());
+            panel.Insert();
+            var write = Assert.Single(rig.Door.CantileverWrites);
+            Assert.Equal(new[] { RackViewAddress.Station(0) }, write.InsertViews!.ToArray());
         }
 
         [Fact]

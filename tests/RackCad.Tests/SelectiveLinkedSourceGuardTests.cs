@@ -308,7 +308,7 @@ namespace RackCad.Tests
             Assert.Equal(new[] { "plan", "registry", "context" }, Assert.Single(Llamadas(command, @"\bSelectiveDoorInsertion\.WithMovedValue")).Skip(1));
 
             var menu = Assert.Single(Llamadas(Src.Code(Plugin + "RackMenuCommands.cs"), @"\bRackViewBatchProducts\.SelectiveNew"));
-            Assert.Equal(new[] { "selective.SealedDesignJson", "selective.Products" }, menu.Skip(5));
+            Assert.Equal(new[] { "selective.SealedDesignJson", "selective.Products", "row" }, menu.Skip(5));
         }
 
         // ------------------------------------------------------------------ G-8
@@ -386,7 +386,7 @@ namespace RackCad.Tests
                 var code = Src.Code(path);
                 var calls = Llamadas(code, @"\bRackSelectivoCommands\.(?:ApplySelectiveEdit|InsertSelectiveViews)").ToList();
                 Assert.Equal(writes, calls.Count);
-                Assert.All(calls, arguments => Assert.Equal("catalog", arguments[^1]));
+                Assert.All(calls, arguments => Assert.Equal("catalog", arguments[^1].StartsWith("RackCad.Plugin.Views.RackViewRowPlacer.For(", StringComparison.Ordinal) ? arguments[^2] : arguments[^1])); // I-90 (V11): the door also passes the placement
                 Assert.All(Llamadas(code, @"\bRackDoorRules\.PlanSelectiveApply"), arguments => Assert.Matches(@"^RackCommandSupport\.LinkedContext\(_?document, catalog\)$", arguments[^1]));
             }
         }

@@ -53,6 +53,7 @@ namespace RackCad.UI.VentanaRackCad
         // Failed), it comes back with what was chosen when the editor stops writing; once AutoCAD took the write (WriteHandedOver), it is gone.
         private RackViewInsertPanelViewModel _suspendedInsertPanel;
         private Func<IReadOnlyList<string>> _existingViewKinds;
+        private Func<IReadOnlyList<RackViewAddress>> _existingViewAddresses; // I-90 (V10)
         private Func<string> _otherRequestText;
         private Func<string> _otherDrawingText;
         private string _segmentHint = string.Empty;
@@ -90,6 +91,16 @@ namespace RackCad.UI.VentanaRackCad
         {
             get => _existingViewKinds;
             set { _existingViewKinds = value; RefreshInsertPanel(); }
+        }
+
+        /// <summary>
+        /// I-90 (V10): the views of this rack the drawing has, by address, when the list of the window can vouch for them (null otherwise);
+        /// «Solo las que faltan» of the panel is offered only with them. The window sets it.
+        /// </summary>
+        public Func<IReadOnlyList<RackViewAddress>> ExistingViewAddresses
+        {
+            get => _existingViewAddresses;
+            set { _existingViewAddresses = value; RefreshInsertPanel(); }
         }
 
         /// <summary>
@@ -229,7 +240,8 @@ namespace RackCad.UI.VentanaRackCad
             new RackViewInsertGroupTexts(
                 "Dos por fondo: el lado izquierdo (adelante) y el derecho (atrás).",
                 "Un corte por poste; puedes marcar varios.",
-                "Todo el rack."));
+                "Todo el rack."),
+            _existingViewAddresses?.Invoke());
 
         private void RaiseInsertPanel()
         {

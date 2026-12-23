@@ -66,6 +66,12 @@ namespace RackCad.UI.VentanaRackCad
                 else if (ask.Target == RackCadShortcutTarget.PickTowerRack) OpenPickTowerByShortcut(ask); // I-79 Lote 5: RACKEDITAR on a tower
                 else if (ask.Target == RackCadShortcutTarget.Mezzanine) ShowMezzanineByShortcut(ask); // I-78 L05: RACKMEZZANINE
                 else if (ask.Target == RackCadShortcutTarget.MezzanineRack) OpenMezzanineByShortcut(ask); // I-78 L05: RACKEDITAR on a mezzanine
+                else if (ask.Target == RackCadShortcutTarget.SteelBeam) OpenSteelBeamPage(); // I-88: RACKVIGA, as a click on its card
+                else if (ask.Target == RackCadShortcutTarget.SteelBeamRack) OpenSteelBeamByShortcut(ask); // I-88: RACKEDITAR on a beam
+                else if (ask.Target == RackCadShortcutTarget.SteelColumn) OpenSteelColumnPage(); // I-88: RACKCOLUMNA, as a click on its card
+                else if (ask.Target == RackCadShortcutTarget.SteelFrame) OpenSteelFramePage(); // I-88: RACKMARCO, as a click on its card
+                else if (ask.Target == RackCadShortcutTarget.SteelColumnRack) OpenSteelColumnByShortcut(ask); // I-88: RACKEDITAR on a column
+                else if (ask.Target == RackCadShortcutTarget.SteelFrameRack) OpenSteelFrameByShortcut(ask); // I-88: RACKEDITAR on a frame
                 else ShowVariablesByShortcut(ask);
             });
         }
@@ -83,6 +89,18 @@ namespace RackCad.UI.VentanaRackCad
                 else if (ask.Target == RackCadShortcutTarget.MezzanineRack)
                 {
                     SayMezzanineByShortcut(ask); // I-78 L05
+                }
+                else if (ask.Target == RackCadShortcutTarget.SteelBeamRack)
+                {
+                    SaySteelBeamByShortcut(ask); // I-88
+                }
+                else if (ask.Target == RackCadShortcutTarget.SteelColumnRack)
+                {
+                    SaySteelColumnByShortcut(ask); // I-88
+                }
+                else if (ask.Target == RackCadShortcutTarget.SteelFrameRack)
+                {
+                    SaySteelFrameByShortcut(ask); // I-88
                 }
                 else if (ask.Target == RackCadShortcutTarget.ProjectProperties)
                 {
@@ -168,6 +186,21 @@ namespace RackCad.UI.VentanaRackCad
             {
                 _propertiesAsked = null;
                 ask.Said = MezzanineDoorRules.NoPropertiesText;
+            }
+            else if (ShowSteelBeamOffer) // I-88: neither has a beam
+            {
+                _propertiesAsked = null;
+                ask.Said = SteelBeamDoorTexts.NoProperties;
+            }
+            else if (ShowSteelColumnOffer) // I-88: nor a column
+            {
+                _propertiesAsked = null;
+                ask.Said = SteelColumnDoorTexts.NoProperties;
+            }
+            else if (ShowSteelFrameOffer) // I-88: nor a frame
+            {
+                _propertiesAsked = null;
+                ask.Said = SteelFrameDoorTexts.NoProperties;
             }
             else
             {

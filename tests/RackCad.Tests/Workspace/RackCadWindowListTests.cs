@@ -591,6 +591,9 @@ public class RackCadWindowListTests
     [InlineData(RackCadClassicAction.Help, "RACKAYUDA ")]
     [InlineData(RackCadClassicAction.PickTower, "RACKTORRE ")] // I-79
     [InlineData(RackCadClassicAction.Mezzanine, "RACKMEZZANINE ")] // I-78
+    [InlineData(RackCadClassicAction.SteelBeam, "RACKVIGA ")] // I-88
+    [InlineData(RackCadClassicAction.SteelColumn, "RACKCOLUMNA ")] // I-88
+    [InlineData(RackCadClassicAction.SteelFrame, "RACKMARCO ")]
     public void EachClassicActionRunsItsCommand(RackCadClassicAction action, string text)
     {
         Assert.Equal(text, RackCadClassicCommands.TextOf(action));

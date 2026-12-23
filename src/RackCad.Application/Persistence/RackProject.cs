@@ -10,6 +10,9 @@ using RackCad.Domain.Systems.Larguero;
 using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.PushBack;
 using RackCad.Domain.Systems.Shared;
+using RackCad.Domain.Systems.SteelBeams;
+using RackCad.Domain.Systems.SteelColumns;
+using RackCad.Domain.Systems.SteelFrames;
 
 namespace RackCad.Application.Persistence
 {
@@ -60,6 +63,15 @@ namespace RackCad.Application.Persistence
 
         /// <summary>A modular mezzanine (I-78 Lote 5, ADR-0077); set when <see cref="Kind"/> is Mezzanine.</summary>
         public MezzanineRack Mezzanine { get; private set; }
+
+        /// <summary>A loose steel beam (I-88, ADR-0085); set when <see cref="Kind"/> is SteelBeam.</summary>
+        public SteelBeam SteelBeam { get; private set; }
+
+        /// <summary>A loose steel column (I-88, ADR-0086); set when <see cref="Kind"/> is SteelColumn.</summary>
+        public SteelColumn SteelColumn { get; private set; }
+
+        /// <summary>A rigid frame (I-88, ADR-0087); set when <see cref="Kind"/> is SteelFrame.</summary>
+        public SteelFrame SteelFrame { get; private set; }
 
         /// <summary>
         /// The persistence document this project was loaded from, kept so a re-save can carry forward JSON fields this
@@ -211,6 +223,24 @@ namespace RackCad.Application.Persistence
         public static RackProject ForMezzanine(MezzanineRack rack)
         {
             return new RackProject { Kind = RackSystemKind.Mezzanine, Mezzanine = rack };
+        }
+
+        /// <summary>A beam project (I-88, ADR-0085): the beam, the persisted intention; its pieces, views and BOM are computed from it.</summary>
+        public static RackProject ForSteelBeam(SteelBeam beam)
+        {
+            return new RackProject { Kind = RackSystemKind.SteelBeam, SteelBeam = beam };
+        }
+
+        /// <summary>A column project (I-88, ADR-0086): the column, the persisted intention; its pieces, views and BOM are computed from it.</summary>
+        public static RackProject ForSteelColumn(SteelColumn column)
+        {
+            return new RackProject { Kind = RackSystemKind.SteelColumn, SteelColumn = column };
+        }
+
+        /// <summary>A frame project (I-88, ADR-0087): the frame, the persisted intention; its pieces, views and BOM are computed from it.</summary>
+        public static RackProject ForSteelFrame(SteelFrame frame)
+        {
+            return new RackProject { Kind = RackSystemKind.SteelFrame, SteelFrame = frame };
         }
     }
 }

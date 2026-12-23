@@ -100,7 +100,27 @@ namespace RackCad.Plugin.Views
                         }
 
                         // I-78 L05: a mezzanine has views of its own, none of which is the projection of another. Set aside as those below.
-                        if (string.Equals(new RackEmbedStore().Deserialize(payload)?.Kind, RackEmbedDocument.KindMezzanine, StringComparison.OrdinalIgnoreCase))
+                        // I-88: a loose beam too.
+                        var ownViews = new RackEmbedStore().Deserialize(payload)?.Kind;
+                        if (string.Equals(ownViews, RackEmbedDocument.KindSteelBeam, StringComparison.OrdinalIgnoreCase))
+                        {
+                            setAside.Add("RackCad: una viga no se proyecta. Para dibujar otra de sus vistas usa RACKEDITAR y «Insertar vista…» en su pagina.");
+                            continue;
+                        }
+
+                        if (string.Equals(ownViews, RackEmbedDocument.KindSteelColumn, StringComparison.OrdinalIgnoreCase))
+                        {
+                            setAside.Add("RackCad: una columna no se proyecta. Para dibujar otra de sus vistas usa RACKEDITAR y «Insertar vista…» en su pagina.");
+                            continue;
+                        }
+
+                        if (string.Equals(ownViews, RackEmbedDocument.KindSteelFrame, StringComparison.OrdinalIgnoreCase))
+                        {
+                            setAside.Add("RackCad: un marco rigido no se proyecta. Para dibujar otra de sus vistas usa RACKEDITAR y «Insertar vista…» en su pagina.");
+                            continue;
+                        }
+
+                        if (string.Equals(ownViews, RackEmbedDocument.KindMezzanine, StringComparison.OrdinalIgnoreCase))
                         {
                             setAside.Add("RackCad: un mezzanine no se proyecta. Para dibujar otra de sus vistas usa RACKEDITAR y «Insertar vista…» en su pagina.");
                             continue;

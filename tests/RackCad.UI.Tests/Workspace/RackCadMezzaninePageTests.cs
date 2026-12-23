@@ -12,6 +12,7 @@ using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.Systems.Mezzanine;
+using RackCad.Domain.Systems.Shared;
 using RackCad.UI.VentanaRackCad;
 using RackCad.UI.Workspace;
 using Xunit;
@@ -247,6 +248,71 @@ namespace RackCad.UI.Tests
                 foreach (var list in Cells(page).OfType<MezzanineList>()) Assert.True(list.Options.Count > 0 && list.Options.All(option => option.Label.Length > 0), list.Name);
                 foreach (var box in Cells(page).OfType<MezzanineBox>()) Assert.Equal((string.Empty, string.Empty), (box.Problem, box.Hint));
             }
+        }
+
+        // I-91: «Cotas» of the tab «Mezzanine»: the level, with the words of the other systems, and the families of view that have them.
+        [Fact]
+        public void TheDimensionsAreChosenInTheMezzanineTabAndUndoBringsThemBack()
+        {
+            var page = new Rig().Page;
+            Assert.Equal(MezzanineTab.Mezzanine, page.Tab);
+            var before = page.Rack;
+            var level = List(page, "Cotas");
+            Assert.Equal(new[] { "Ninguna", "Mínimo", "Estándar", "Detallado" }, level.Options.Select(option => option.Label).ToArray());
+            Assert.Equal("Estándar", level.Selected?.Label);
+            var boxes = new[] { "Mostrar cotas en las frontales", "Mostrar cotas en los cortes y laterales", "Mostrar cotas en las plantas" };
+            Assert.Equal(new[] { "Frontales", "Cortes y laterales", "Plantas" }, boxes.Select(name => Check(page, name).Text).ToArray());
+            Assert.All(boxes, name => Assert.True(Check(page, name).IsChecked));
+            Assert.Contains(page.Blocks.OfType<MezzanineNote>(), note => note.Text.Text == MezzaninePageViewModel.DimensionsHint);
+
+            Choose(List(page, "Cotas"), "Detallado");
+            Assert.Equal((DimensionDetail.Detailed, (DimensionViewVisibility?)null, true), (page.Rack.Dimensions, page.Rack.DimensionViews, page.IsDirty));
+            Check(page, "Mostrar cotas en los cortes y laterales").IsChecked = false;
+            Assert.Equal(DimensionViewVisibility.Frontal | DimensionViewVisibility.Planta, page.Rack.DimensionViews);
+            Assert.Equal((false, true, true), (Check(page, boxes[1]).IsChecked, Check(page, boxes[0]).IsChecked, Check(page, boxes[2]).IsChecked));
+            Assert.Equal("Detallado", List(page, "Cotas").Selected?.Label);
+            Assert.NotNull(page.BuildPreview());
+
+            // The box on again is every family, as before: the mezzanine is saved without the field.
+            Check(page, "Mostrar cotas en los cortes y laterales").IsChecked = true;
+            Assert.Null(page.Rack.DimensionViews);
+            Assert.DoesNotContain("DimensionViews", MezzanineDesign.JsonOf(page.Rack));
+            Check(page, "Mostrar cotas en los cortes y laterales").IsChecked = false;
+
+            // Nothing but the dimensions changes: the same views are chosen and the same pieces counted.
+            Assert.Equal(before with { Dimensions = page.Rack.Dimensions, DimensionViews = page.Rack.DimensionViews }, page.Rack);
+
+            page.Undo();
+            page.Undo();
+            page.Undo();
+            page.Undo();
+            Assert.Same(before, page.Rack);
+            Assert.Equal((false, "Estándar"), (page.IsDirty, List(page, "Cotas").Selected?.Label));
+            Assert.All(boxes, name => Assert.True(Check(page, name).IsChecked));
+        }
+
+        // «Actualizar» hands the dimensions with the mezzanine, for every view of the drawing, and «Insertar vista…» gives them to the new ones.
+        [Fact]
+        public void UpdateAndInsertHandTheDimensionsOfThePage()
+        {
+            var rig = new Rig();
+            rig.OpenNorte();
+            var page = rig.Page;
+            Choose(List(page, "Cotas"), "Ninguna");
+            Check(page, "Mostrar cotas en las plantas").IsChecked = false;
+            page.UpdateDrawing();
+            var update = rig.Door.Writes.Last();
+            Assert.Equal(("MEZ-1", 0, DimensionDetail.None, (DimensionViewVisibility?)(DimensionViewVisibility.Frontal | DimensionViewVisibility.Lateral)),
+                (update.RackId, update.Insert.Count, update.Rack.Dimensions, update.Rack.DimensionViews));
+            rig.Door.Written(Done(update, "MEZ-1", "Norte"));
+            Assert.False(page.IsDirty);
+
+            Choose(List(page, "Cotas"), "Estándar");
+            page.IsViewsOpen = true;
+            page.ViewGroups[0].Views[0].IsChecked = true; // the general plan
+            page.Insert();
+            var insert = rig.Door.Writes.Last();
+            Assert.Equal((DimensionDetail.Standard, 1), (insert.Rack.Dimensions, insert.Insert.Count));
         }
 
         [Fact]

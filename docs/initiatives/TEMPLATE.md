@@ -83,6 +83,8 @@ contrato V1 sin estos campos significa `UNKNOWN`, no ausencia de evolucion.
 - Freeze delta: `<ruta o no aplica>`
 - A-n: `<rutas o ninguna>`
 - Decisiones del Owner: `<rutas o ninguna>`
+- Paridad de capacidades: `<no aplica, o: columna/fila revisada, componentes reutilizados, configurable/por defecto/por vista, diferidos con seguimiento>`
+  (solo si la unidad añade un sistema o una funcion transversal; regla en `WORKFLOW.md` §4, «Paridad de capacidades»)
 
 La semantica de Discovery, Architect, Freeze/A-n y conformidad vive en
 `docs/INITIATIVE_LIFECYCLE.md`.

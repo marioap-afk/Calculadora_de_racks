@@ -28,6 +28,9 @@ namespace RackCad.Application.Persistence
                 case RackSystemKind.Cama: return "Cama";
                 case RackSystemKind.PickTower: return "Torre";
                 case RackSystemKind.Mezzanine: return "Mezzanine";
+                case RackSystemKind.SteelBeam: return "Viga";
+                case RackSystemKind.SteelColumn: return "Columna";
+                case RackSystemKind.SteelFrame: return "Marco";
                 default: throw new ArgumentOutOfRangeException(nameof(kind), kind, "No es un rack logico con nombre automatico.");
             }
         }

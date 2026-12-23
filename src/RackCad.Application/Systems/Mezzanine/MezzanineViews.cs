@@ -11,6 +11,7 @@ using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Domain.Systems.Mezzanine;
 using RackCad.Domain.Systems.Selective;
+using RackCad.Domain.Systems.Shared;
 
 namespace RackCad.Application.Systems.Mezzanine
 {
@@ -114,6 +115,7 @@ namespace RackCad.Application.Systems.Mezzanine
         private const double BoxDepth = 36;
         private const double ArrowLength = 18;
         private const double ArrowHead = 5;
+        private const double ElevationStep = 24; // I-91: between the columns of the elevations of «Detallado»
 
         /// <summary>The views a new mezzanine is offered with: the plans of the ground and of every floor and a cut by its first cell with a front.</summary>
         public static IReadOnlyList<MezzanineViewKey> DefaultKeys(MezzanineRack rack)
@@ -137,6 +139,18 @@ namespace RackCad.Application.Systems.Mezzanine
                 if (rack.Lines[line].Id == id) return line;
             return -1;
         }
+
+        /// <summary>I-91 (ADR-0035): the family of dimensions of a kind of view: the fronts of the lines, the cuts and the sides, or the plans.</summary>
+        public static DimensionViewKind FamilyOf(MezzanineViewKind kind) => kind switch
+        {
+            MezzanineViewKind.Plan or MezzanineViewKind.LinePlan => DimensionViewKind.Planta,
+            MezzanineViewKind.Section or MezzanineViewKind.Lateral => DimensionViewKind.Lateral,
+            _ => DimensionViewKind.Frontal,
+        };
+
+        /// <summary>I-91: how many dimensions a kind of view draws: the level of the mezzanine where its family has them, and none where it does not.</summary>
+        public static DimensionDetail DetailOf(MezzanineRack rack, MezzanineViewKind kind) =>
+            DimensionViewPolicy.EffectiveDetail(rack?.Dimensions ?? DimensionDetail.Standard, rack?.DimensionViews, FamilyOf(kind));
 
         /// <summary>Whether the mezzanine has that view: the floor, a cell with fronts, or a line with fronts that can be seen that way.</summary>
         public static bool Has(MezzanineRack rack, MezzanineViewKey key)
@@ -293,7 +307,7 @@ namespace RackCad.Application.Systems.Mezzanine
         private static MezzanineView Plan(MezzanineAssembly assembly, MezzanineViewKey key)
         {
             var rack = assembly.Rack;
-            var sheet = new Sheet();
+            var sheet = new Sheet(DetailOf(rack, key.Kind));
             var floor = key.Number - 1;
             var keep = floor < 0 ? MezzanineParts.LoadsOf(0) : MezzanineParts.FloorAt(floor);
             for (var line = 0; line < rack.Lines.Count; line++)
@@ -324,13 +338,13 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var line = 0; line < rack.Lines.Count; line++)
             {
                 var top = assembly.LineYs[line];
-                if (IsMeasured(rack, line)) sheet.Measure(PlanView, right, -top, right, -(top + assembly.DepthOf(line)), maxX - right + 24);
-                if (line > 0) sheet.Measure(PlanView, right, -(assembly.LineYs[line - 1] + assembly.DepthOf(line - 1)), right, -top, maxX - right + 24);
+                if (IsMeasured(rack, line)) sheet.Measure(DimensionDetail.Standard, PlanView, right, -top, right, -(top + assembly.DepthOf(line)), maxX - right + 24);
+                if (line > 0) sheet.Measure(DimensionDetail.Standard, PlanView, right, -(assembly.LineYs[line - 1] + assembly.DepthOf(line - 1)), right, -top, maxX - right + 24);
             }
 
-            for (var cell = 0; cell < rack.CellCount; cell++) sheet.Measure(PlanView, assembly.PostXs[cell], -width, assembly.PostXs[cell + 1], -width, minY + width - 24);
-            sheet.Measure(PlanView, left, -width, right, -width, minY + width - 48);
-            sheet.Measure(PlanView, left, 0, left, -width, minX - left - 24);
+            for (var cell = 0; cell < rack.CellCount; cell++) sheet.Measure(DimensionDetail.Standard, PlanView, assembly.PostXs[cell], -width, assembly.PostXs[cell + 1], -width, minY + width - 24);
+            sheet.Measure(DimensionDetail.Minimal, PlanView, left, -width, right, -width, minY + width - sheet.Out(48, 24));
+            sheet.Measure(DimensionDetail.Minimal, PlanView, left, 0, left, -width, minX - left - 24);
             sheet.Text(NameOf(rack) + ": " + Lower(CaptionOf(rack, key)) + (floor >= 0 && MezzanineAreas.Of(assembly, floor) is var (racks, aisles) ? " · " + MezzanineAreas.Text(racks + aisles) : string.Empty),
                 PlanView, (left + right) / 2, maxY + 18, TitleHeight);
             return sheet.View(rack, key, minX - 48, minY - 72, maxX + 48, maxY + 36);
@@ -342,7 +356,7 @@ namespace RackCad.Application.Systems.Mezzanine
         private static MezzanineView LinePlan(MezzanineAssembly assembly, MezzanineViewKey key)
         {
             var rack = assembly.Rack;
-            var sheet = new Sheet();
+            var sheet = new Sheet(DetailOf(rack, key.Kind));
             var line = LineOf(rack, key.Number);
             AddLinePlan(sheet, assembly, line, MezzanineParts.LoadsOf(0), 0);
             AddPlanShelves(sheet, assembly, line, 0);
@@ -351,11 +365,11 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var cell = first; cell <= last; cell++)
             {
                 sheet.Text(SelectiveAnnotations.Num(cell + 1), PlanView, (assembly.PostXs[cell] + assembly.PostXs[cell + 1]) / 2, 12, TextHeight);
-                sheet.Measure(PlanView, assembly.PostXs[cell], -depth, assembly.PostXs[cell + 1], -depth, -24);
+                sheet.Measure(DimensionDetail.Standard, PlanView, assembly.PostXs[cell], -depth, assembly.PostXs[cell + 1], -depth, -24);
             }
 
-            sheet.Measure(PlanView, left, -depth, right, -depth, -48);
-            sheet.Measure(PlanView, left, 0, left, -depth, -24);
+            sheet.Measure(DimensionDetail.Minimal, PlanView, left, -depth, right, -depth, -sheet.Out(48, 24));
+            sheet.Measure(DimensionDetail.Minimal, PlanView, left, 0, left, -depth, -24);
             sheet.Text(NameOf(rack) + ": " + Lower(CaptionOf(rack, key)), PlanView, (left + right) / 2, 36, TitleHeight);
             return sheet.View(rack, key, left - 48, -depth - 72, right + 24, 54);
         }
@@ -680,7 +694,7 @@ namespace RackCad.Application.Systems.Mezzanine
         {
             const string view = SelectiveLateralBuilder.LateralView;
             var rack = assembly.Rack;
-            var sheet = new Sheet();
+            var sheet = new Sheet(DetailOf(rack, key.Kind));
             var cell = key.Number - 1;
             for (var line = 0; line < rack.Lines.Count; line++)
             {
@@ -693,37 +707,37 @@ namespace RackCad.Application.Systems.Mezzanine
 
             for (var line = 0; line < rack.Lines.Count; line++)
             {
-                if (IsMeasured(rack, line)) sheet.Measure(view, assembly.LineYs[line], 0, BackOf(assembly, line), 0, -30);
-                if (line > 0) sheet.Measure(view, BackOf(assembly, line - 1), 0, assembly.LineYs[line], 0, -30);
+                if (IsMeasured(rack, line)) sheet.Measure(DimensionDetail.Standard, view, assembly.LineYs[line], 0, BackOf(assembly, line), 0, -30);
+                if (line > 0) sheet.Measure(DimensionDetail.Standard, view, BackOf(assembly, line - 1), 0, assembly.LineYs[line], 0, -30);
             }
 
             if (rack.Net)
                 foreach (var x in new[] { -NetGap, assembly.Width + NetGap }) sheet.Line(MezzanineShapeKind.Net, x, 0, x, assembly.Height);
 
-            sheet.Measure(view, 0, 0, assembly.Width, 0, -54);
+            sheet.Measure(DimensionDetail.Minimal, view, 0, 0, assembly.Width, 0, -sheet.Out(54, 30));
             var left = rack.Aisles[0].Floors[cell].Any(one => one) ? -NextFloorWidth : 0;
             var top = AddFloorHeights(sheet, assembly, view, left);
             sheet.Text(NameOf(rack) + ": " + Lower(CaptionOf(rack, key)), view, assembly.Width / 2, top + 24, TitleHeight);
-            return sheet.View(rack, key, left - 130, -78, assembly.Width + NextFloorWidth + 12, top + 42);
+            return sheet.View(rack, key, left - 130 - ElevationsShift(sheet, assembly), -78, assembly.Width + NextFloorWidth + 12, top + 42);
         }
 
         private static MezzanineView Lateral(MezzanineAssembly assembly, MezzanineViewKey key)
         {
             const string view = SelectiveLateralBuilder.LateralView;
             var rack = assembly.Rack;
-            var sheet = new Sheet();
+            var sheet = new Sheet(DetailOf(rack, key.Kind));
             var line = LineOf(rack, key.Number);
             var cell = FullestCell(rack, line);
             AddCut(sheet, assembly, line, cell, 0);
             foreach (var field in assembly.Panels.Where(field => !field.InAisle && field.Index == line && field.Cell == cell))
                 AddPanels(sheet, assembly, view, field.Length, 0, new[] { (field.Start - assembly.LineYs[line], field.Top) });
             var depth = assembly.DepthOf(line);
-            sheet.Measure(view, 0, 0, depth, 0, -24);
+            sheet.Measure(DimensionDetail.Minimal, view, 0, 0, depth, 0, -24);
             var top = AddFloorHeights(sheet, assembly, view, 0);
             var title = NameOf(rack) + ": " + Lower(CaptionOf(rack, key)) + ", celda " + SelectiveAnnotations.Num(cell + 1);
             sheet.Text(title, view, depth / 2, top + 24, TitleHeight);
             var half = title.Length * TitleHeight / 2;
-            return sheet.View(rack, key, Math.Min(-130, depth / 2 - half), -48, Math.Max(depth + 24, depth / 2 + half), top + 42);
+            return sheet.View(rack, key, Math.Min(-130 - ElevationsShift(sheet, assembly), depth / 2 - half), -48, Math.Max(depth + 24, depth / 2 + half), top + 42);
         }
 
         /// <summary>The front the side of a line is drawn at: the first one with the most load levels.</summary>
@@ -829,7 +843,7 @@ namespace RackCad.Application.Systems.Mezzanine
         {
             const string view = SelectiveRackDefaults.View;
             var rack = assembly.Rack;
-            var sheet = new Sheet();
+            var sheet = new Sheet(DetailOf(rack, key.Kind));
             var line = LineOf(rack, key.Number);
             var back = key.Kind == MezzanineViewKind.FrontDown;
             foreach (var (first, last) in MezzanineRules.RunsOf(rack, line))
@@ -850,32 +864,39 @@ namespace RackCad.Application.Systems.Mezzanine
             for (var cell = from; cell <= to; cell++)
             {
                 sheet.Text(SelectiveAnnotations.Num(cell + 1), view, (assembly.PostXs[cell] + assembly.PostXs[cell + 1]) / 2, -12, TextHeight);
-                sheet.Measure(view, assembly.PostXs[cell], 0, assembly.PostXs[cell + 1], 0, -30);
+                sheet.Measure(DimensionDetail.Standard, view, assembly.PostXs[cell], 0, assembly.PostXs[cell + 1], 0, -30);
                 AddShelves(sheet, assembly, line, cell, assembly.PostXs[cell] + rack.PostPeralte / 2, assembly.PostXs[cell + 1] - rack.PostPeralte / 2);
             }
 
-            sheet.Measure(view, left, 0, right, 0, -54);
+            sheet.Measure(DimensionDetail.Minimal, view, left, 0, right, 0, -sheet.Out(54, 30));
             var top = AddFloorHeights(sheet, assembly, view, left);
             sheet.Text(NameOf(rack) + ": " + Lower(CaptionOf(rack, key)), view, (left + right) / 2, top + 24, TitleHeight);
-            return sheet.View(rack, key, left - 130, -78, right + 24, top + 42);
+            return sheet.View(rack, key, left - 130 - ElevationsShift(sheet, assembly), -78, right + 24, top + 42);
         }
 
-        // The name and the height of each floor at the left of an elevation, and the whole height; it gives back the top of the drawing.
+        // The name and the height of each floor at the left of an elevation, and the whole height; it gives back the top of the drawing. In «Detallado», each floor
+        // from the second has its elevation from the ground too, a column each, further out than the whole height: the one of the first is the first link of the chain.
         private static double AddFloorHeights(Sheet sheet, MezzanineAssembly assembly, string view, double left)
         {
             var below = 0.0;
+            var shift = ElevationsShift(sheet, assembly);
             for (var floor = 0; floor < assembly.Rack.FloorCount; floor++)
             {
                 var y = assembly.FloorY(floor);
-                sheet.Measure(view, left, below, left, y, -30);
-                sheet.Text("Piso " + SelectiveAnnotations.Num(floor + 1), view, left - 78, y, TextHeight);
+                sheet.Measure(DimensionDetail.Standard, view, left, below, left, y, -30);
+                sheet.Text("Piso " + SelectiveAnnotations.Num(floor + 1), view, left - 78 - shift, y, TextHeight);
+                if (floor > 0) sheet.Measure(DimensionDetail.Detailed, view, left, 0, left, y, -(54 + ElevationStep * floor));
                 below = y;
             }
 
             var top = assembly.Tallest + (sheet.Railing ? assembly.Rack.Railing.Rise : 0);
-            sheet.Measure(view, left, 0, left, assembly.Height, -54);
+            sheet.Measure(DimensionDetail.Minimal, view, left, 0, left, assembly.Height, -sheet.Out(54, 30));
             return top;
         }
+
+        // How much further out the names of the floors go: as far as the columns of the elevations.
+        private static double ElevationsShift(Sheet sheet, MezzanineAssembly assembly) =>
+            sheet.Detail == DimensionDetail.Detailed ? ElevationStep * Math.Max(0, assembly.Rack.FloorCount - 1) : 0;
 
         // ------------------------------------------------------------------ the pieces of a view
 
@@ -932,6 +953,12 @@ namespace RackCad.Application.Systems.Mezzanine
             private readonly List<(IReadOnlyList<HeaderBlockInstance> Pieces, List<HeaderPlacement> Places)> groups = new();
             private readonly Dictionary<string, int> known = new Dictionary<string, int>(StringComparer.Ordinal);
 
+            /// <param name="detail">How many dimensions the view draws (I-91).</param>
+            public Sheet(DimensionDetail detail) => Detail = detail;
+
+            /// <summary>I-91: how many dimensions the view draws; a dimension of a higher level is not drawn.</summary>
+            public DimensionDetail Detail { get; }
+
             public double MinX { get; private set; }
 
             public double MinY { get; private set; }
@@ -947,9 +974,13 @@ namespace RackCad.Application.Systems.Mezzanine
 
             public void Text(string text, string view, double x, double y, double height) => pieces.Add(SelectiveAnnotations.Label(text, view, new Point2D(x, y), height));
 
-            public void Measure(string view, double x1, double y1, double x2, double y2, double offset)
+            /// <summary>I-91: where a whole measure goes: out of the chain of «Estándar», or in its place in «Mínimo», which has no chain.</summary>
+            public double Out(double standard, double minimal) => Detail == DimensionDetail.Minimal ? minimal : standard;
+
+            /// <param name="least">The least level that draws it.</param>
+            public void Measure(DimensionDetail least, string view, double x1, double y1, double x2, double y2, double offset)
             {
-                if (Math.Abs(x2 - x1) + Math.Abs(y2 - y1) < 1e-6) return;
+                if (Detail < least || least == DimensionDetail.None || Math.Abs(x2 - x1) + Math.Abs(y2 - y1) < 1e-6) return;
                 pieces.Add(new HeaderBlockInstance
                 {
                     Role = HeaderBlockRole.Dimension,

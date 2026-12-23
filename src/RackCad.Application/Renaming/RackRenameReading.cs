@@ -143,6 +143,12 @@ namespace RackCad.Application.Renaming
             // RackViewCodec does not decode, and its blocks are named by MezzanineBlockNames. Until this command reads them it is refused, with the way.
             if (string.Equals(kinds[0], RackEmbedDocument.KindMezzanine, StringComparison.OrdinalIgnoreCase))
                 return Refused("Esta orden todavía no renombra un mezzanine: cámbiale el nombre en su página «Mezzanine» y pulsa «Actualizar».");
+            if (string.Equals(kinds[0], RackEmbedDocument.KindSteelBeam, StringComparison.OrdinalIgnoreCase)) // I-88: the same
+                return Refused("Esta orden todavía no renombra una viga: cámbiale el nombre en su página «Viga» y pulsa «Actualizar».");
+            if (string.Equals(kinds[0], RackEmbedDocument.KindSteelColumn, StringComparison.OrdinalIgnoreCase))
+                return Refused("Esta orden todavía no renombra una columna: cámbiale el nombre en su página «Columna» y pulsa «Actualizar».");
+            if (string.Equals(kinds[0], RackEmbedDocument.KindSteelFrame, StringComparison.OrdinalIgnoreCase))
+                return Refused("Esta orden todavía no renombra un marco rígido: cámbiale el nombre en su página «Marco rígido» y pulsa «Actualizar».");
 
             // I-79 Lote 12: the same for a picking tower, whose views are its own words too (PickTowerViewWords).
             if (string.Equals(kinds[0], RackEmbedDocument.KindPickTower, StringComparison.OrdinalIgnoreCase))

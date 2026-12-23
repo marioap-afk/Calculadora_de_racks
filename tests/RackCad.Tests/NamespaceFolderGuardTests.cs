@@ -38,9 +38,12 @@ namespace RackCad.Tests
         /// `PickTower` entra con I-79 (Lote 1) y tampoco es todavía un <c>RackSystemKind</c>: el corte de la torre es puro y no se guarda; su
         /// fila está en el contrato de I-79 (`docs/initiatives/I-79-torres-de-picking.md` §10).
         ///
-        /// `Mezzanine` entra con I-78 (Lote 5, ADR-0077) y sí es un <c>RackSystemKind</c>.</summary>
+        /// `Mezzanine` entra con I-78 (Lote 5, ADR-0077) y sí es un <c>RackSystemKind</c>.
+        ///
+        /// `SteelBeams` entra con I-88 (ADR-0085): la viga suelta, <c>RackSystemKind.SteelBeam</c>; y `SteelColumns` (ADR-0086), la
+        /// columna suelta, <c>RackSystemKind.SteelColumn</c>; y `SteelFrames` (ADR-0087), el marco rígido, <c>RackSystemKind.SteelFrame</c>.</summary>
         private static readonly string[] SystemBuckets =
-            { "Selective", "Dynamic", "PushBack", "FlowBed", "Larguero", "Cantilever", "PickTower", "Mezzanine", "Shared" };
+            { "Selective", "Dynamic", "PushBack", "FlowBed", "Larguero", "Cantilever", "PickTower", "Mezzanine", "SteelBeams", "SteelColumns", "SteelFrames", "Shared" };
 
         /// <summary>
         /// Los dos proyectos de prueba conservan UN namespace de ensamblado, como excepción explícita.

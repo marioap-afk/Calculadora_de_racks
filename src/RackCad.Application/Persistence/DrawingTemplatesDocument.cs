@@ -7,6 +7,9 @@ using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Selective;
 using RackCad.Domain.RackFrames;
 using RackCad.Domain.Systems.Selective;
+using RackCad.Domain.Systems.SteelBeams;
+using RackCad.Domain.Systems.SteelColumns;
+using RackCad.Domain.Systems.SteelFrames;
 using RackCad.Application.RackFrames;
 
 namespace RackCad.Application.Persistence
@@ -29,6 +32,20 @@ namespace RackCad.Application.Persistence
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<DrawingSystemTemplateDocument> Sistemas { get; set; }
+
+        /// <summary>
+        /// The templates of loose steel beams (I-88, ADR-0085). Not written while there are none; a build before them keeps them as one more thing it does not know.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<SteelBeamTemplateDocument> Vigas { get; set; }
+
+        /// <summary>The templates of loose steel columns (I-88, ADR-0086), as those of beams.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<SteelColumnTemplateDocument> Columnas { get; set; }
+
+        /// <summary>The templates of rigid frames (I-88, ADR-0087), the same.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<SteelFrameTemplateDocument> Marcos { get; set; }
 
         /// <summary>
         /// The variables and formulas of the templates (I-74 Lote 21, ADR-0066): by the id of the template, and by the token of the field. They are
@@ -56,8 +73,12 @@ namespace RackCad.Application.Persistence
         private readonly DrawingTemplatesDocument _document;
 
         private DrawingTemplatesRegister(DrawingTemplatesDocument document, IReadOnlyList<DrawingCabeceraTemplate> cabeceras, string json, string error,
-            IReadOnlyList<DrawingSystemTemplate> systems = null, IReadOnlyDictionary<string, TemplateLinks> links = null)
+            IReadOnlyList<DrawingSystemTemplate> systems = null, IReadOnlyDictionary<string, TemplateLinks> links = null, IReadOnlyList<SteelBeamTemplate> beams = null,
+            IReadOnlyList<SteelColumnTemplate> columns = null, IReadOnlyList<SteelFrameTemplate> frames = null)
         {
+            Beams = beams ?? Array.Empty<SteelBeamTemplate>();
+            Columns = columns ?? Array.Empty<SteelColumnTemplate>();
+            Frames = frames ?? Array.Empty<SteelFrameTemplate>();
             _document = document;
             Links = links ?? NoLinks;
             Cabeceras = cabeceras;
@@ -75,6 +96,15 @@ namespace RackCad.Application.Persistence
 
         /// <summary>The frente and level templates (I-76).</summary>
         public IReadOnlyList<DrawingSystemTemplate> Systems { get; }
+
+        /// <summary>The templates of loose steel beams (I-88).</summary>
+        public IReadOnlyList<SteelBeamTemplate> Beams { get; }
+
+        /// <summary>The templates of loose steel columns (I-88).</summary>
+        public IReadOnlyList<SteelColumnTemplate> Columns { get; }
+
+        /// <summary>The templates of rigid frames (I-88).</summary>
+        public IReadOnlyList<SteelFrameTemplate> Frames { get; }
 
         /// <summary>The links of the templates it has, by the id of the template (compared without case); only those with some (I-74 Lote 21).</summary>
         public IReadOnlyDictionary<string, TemplateLinks> Links { get; }
@@ -121,6 +151,35 @@ namespace RackCad.Application.Persistence
                     systems.Add(template);
                 }
 
+                var beams = new List<SteelBeamTemplate>();
+                foreach (var stored in document.Vigas ?? new List<SteelBeamTemplateDocument>())
+                {
+                    var template = stored?.ToDomain();
+                    if (template == null) return Unreadable("una plantilla de viga está incompleta.");
+                    if (beams.Any(one => string.Equals(one.Id, template.Id, StringComparison.OrdinalIgnoreCase))) return Unreadable("dos plantillas tienen el mismo identificador.");
+                    beams.Add(template);
+                }
+
+                var columns = new List<SteelColumnTemplate>();
+                foreach (var stored in document.Columnas ?? new List<SteelColumnTemplateDocument>())
+                {
+                    var template = stored?.ToDomain();
+                    if (template == null) return Unreadable("una plantilla de columna está incompleta.");
+                    if (columns.Any(one => string.Equals(one.Id, template.Id, StringComparison.OrdinalIgnoreCase))) return Unreadable("dos plantillas tienen el mismo identificador.");
+                    columns.Add(template);
+                }
+
+                var frames = new List<SteelFrameTemplate>();
+                foreach (var stored in document.Marcos ?? new List<SteelFrameTemplateDocument>())
+                {
+                    // The ones of the trial build are not read, and the others of the drawing do not have to pay for it: they stay as they are.
+                    if (IsOfTrial(stored)) continue;
+                    var template = stored?.ToDomain();
+                    if (template == null) return Unreadable("una plantilla de marco está incompleta.");
+                    if (frames.Any(one => string.Equals(one.Id, template.Id, StringComparison.OrdinalIgnoreCase))) return Unreadable("dos plantillas tienen el mismo identificador.");
+                    frames.Add(template);
+                }
+
                 // The links of a template that is no longer there (a build before them deleted it) are of nobody: the next write drops them.
                 var links = new Dictionary<string, TemplateLinks>(StringComparer.OrdinalIgnoreCase);
                 foreach (var pair in document.Vinculos ?? new Dictionary<string, Dictionary<string, SelectivePropertyValueDocument>>())
@@ -130,7 +189,7 @@ namespace RackCad.Application.Persistence
                     if (TemplateLinks.Of(pair.Value) is { IsEmpty: false } some) links[id] = some;
                 }
 
-                return new DrawingTemplatesRegister(document, templates, json, null, systems, links);
+                return new DrawingTemplatesRegister(document, templates, json, null, systems, links, beams, columns, frames);
             }
             catch (Exception ex) when (ex is JsonException || ex is InvalidOperationException || ex is NotSupportedException || ex is ArgumentException)
             {
@@ -159,10 +218,52 @@ namespace RackCad.Application.Persistence
             {
                 Cabeceras = formed.Select(DrawingCabeceraTemplateDocument.From).Where(t => t != null).ToList(),
                 Sistemas = sistemas.Count == 0 ? null : sistemas,
+                Vigas = _document.Vigas,
+                Columnas = _document.Columnas,
+                Marcos = _document.Marcos,
                 Vinculos = vinculos.Count == 0 ? null : vinculos,
                 Extensions = _document.Extensions,
             }, Options);
         }
+
+        /// <summary>The text that stores these templates of beams (I-88) and everything else it held, as it was.</summary>
+        public string WithBeams(IEnumerable<SteelBeamTemplate> beams)
+        {
+            if (!IsReadable) throw new InvalidOperationException(Error);
+            var vigas = beams.Select(beam => SteelBeamTemplateDocument.FromDomain(beam, _document.Vigas?.FirstOrDefault(one => string.Equals(one.Id?.Trim(), beam.Id, StringComparison.OrdinalIgnoreCase)))).ToList();
+            return WithLoose(vigas.Count == 0 ? null : vigas, _document.Columnas, _document.Marcos);
+        }
+
+        /// <summary>The same with these templates of columns.</summary>
+        public string WithColumns(IEnumerable<SteelColumnTemplate> columns)
+        {
+            if (!IsReadable) throw new InvalidOperationException(Error);
+            var columnas = columns.Select(column => SteelColumnTemplateDocument.FromDomain(column, _document.Columnas?.FirstOrDefault(one => string.Equals(one.Id?.Trim(), column.Id, StringComparison.OrdinalIgnoreCase)))).ToList();
+            return WithLoose(_document.Vigas, columnas.Count == 0 ? null : columnas, _document.Marcos);
+        }
+
+        /// <summary>The same with these templates of frames.</summary>
+        public string WithFrames(IEnumerable<SteelFrameTemplate> frames)
+        {
+            if (!IsReadable) throw new InvalidOperationException(Error);
+            var before = _document.Marcos ?? new List<SteelFrameTemplateDocument>();
+            var marcos = frames.Select(frame => SteelFrameTemplateDocument.FromDomain(frame, before.FirstOrDefault(one => !IsOfTrial(one) && string.Equals(one.Id?.Trim(), frame.Id, StringComparison.OrdinalIgnoreCase))))
+                .Concat(before.Where(IsOfTrial)).ToList();
+            return WithLoose(_document.Vigas, _document.Columnas, marcos.Count == 0 ? null : marcos);
+        }
+
+        private static bool IsOfTrial(SteelFrameTemplateDocument stored) => stored != null && SteelFrameDocument.IsOfTrial(stored.SchemaVersion);
+
+        private string WithLoose(List<SteelBeamTemplateDocument> vigas, List<SteelColumnTemplateDocument> columnas, List<SteelFrameTemplateDocument> marcos) => JsonSerializer.Serialize(new DrawingTemplatesDocument
+        {
+            Cabeceras = _document.Cabeceras,
+            Sistemas = _document.Sistemas,
+            Vigas = vigas,
+            Columnas = columnas,
+            Marcos = marcos,
+            Vinculos = _document.Vinculos,
+            Extensions = _document.Extensions,
+        }, Options);
 
         private static JsonSerializerOptions CreateOptions()
         {

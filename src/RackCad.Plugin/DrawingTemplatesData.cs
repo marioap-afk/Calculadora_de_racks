@@ -172,7 +172,7 @@ namespace RackCad.Plugin
                     if (envelope.DirectReferenceCount == 0) continue;
                     if (embed == null || string.IsNullOrEmpty(embed.Id)) continue;
                     var rack = new TemplateRackSource(embed.Id, embed.Name, embed.Design, embed.Kind);
-                    if (rack.RackKind == null && rack.Kind != RackEmbedDocument.KindMezzanine) continue; // I-76: a Selectivo, a Dinámico, a Push Back or a picking tower; I-78 L05: a mezzanine only says which ones it takes
+                    if (rack.RackKind == null && rack.Kind != RackEmbedDocument.KindMezzanine && rack.Kind != RackEmbedDocument.KindSteelBeam && rack.Kind != RackEmbedDocument.KindSteelColumn && rack.Kind != RackEmbedDocument.KindSteelFrame) continue; // I-76: a Selectivo, a Dinámico, a Push Back or a picking tower; I-78 L05: a mezzanine only says which ones it takes; I-88: so does a beam
                     if (seen.Add(embed.Id)) racks.Add(rack);
                 }
 

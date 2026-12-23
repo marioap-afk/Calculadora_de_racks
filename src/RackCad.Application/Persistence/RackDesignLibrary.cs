@@ -124,7 +124,10 @@ namespace RackCad.Application.Persistence
             // (DynamicDesign) deliberately fall back to the file name — their payload names are not consulted.
             var payloadName = project.Header?.Name
                 ?? project.SelectiveRack?.Name
-                ?? project.Larguero?.Name;
+                ?? project.Larguero?.Name
+                ?? project.SteelBeam?.Name // I-88
+                ?? project.SteelColumn?.Name
+                ?? project.SteelFrame?.Name;
             var name = !string.IsNullOrWhiteSpace(payloadName) ? payloadName.Trim() : fallback;
 
             return new RackDesignLibraryEntry(path, name, project.Kind, descriptor.LibraryLabel, File.GetLastWriteTimeUtc(path));

@@ -53,6 +53,12 @@ namespace RackCad.UI.VentanaRackCad
             page.ReadRequested += p => ReadTemplates(p, quiet: false);
             page.WriteRequested += WriteTemplates;
             page.OpenRackRequested += OpenRack;
+            page.OpenBeamRequested += (id, templates) => OpenSteelBeamTemplate(session, id, templates); // I-88
+            page.BeamText = content => SteelBeam.TextOf(content);
+            page.OpenColumnRequested += (id, snapshot) => OpenSteelColumnTemplate(session, id, snapshot); // I-88
+            page.ColumnText = content => SteelColumn.TextOf(content);
+            page.OpenFrameRequested += (id, snapshot) => OpenSteelFrameTemplate(session, id, snapshot);
+            page.FrameText = content => SteelFrame.TextOf(content);
             page.SetOtherRequestWaiting(_inFlight != null);
             _templatesPages[session] = page;
             return page;
@@ -143,6 +149,9 @@ namespace RackCad.UI.VentanaRackCad
                 {
                     RememberTemplates(request.Session, read.Snapshot.Templates.Select(t => t.Template).ToList());
                     RememberSystemTemplates(request.Session, read.Snapshot.Systems.Select(t => t.Template).ToList());
+                    SteelBeamTemplatesRead(request.Session, read.Snapshot); // I-88
+                    SteelColumnTemplatesRead(request.Session, read.Snapshot);
+                    SteelFrameTemplatesRead(request.Session, read.Snapshot);
                 }
                 OnPropertyChanged(nameof(HeaderText));
             });

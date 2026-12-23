@@ -344,6 +344,8 @@ namespace RackCad.UI.VentanaRackCad
         private bool _otherRequestWaiting;
         private string _message = string.Empty;
         private bool _messageIsError;
+        private string _twinSaid; // H213: the message of «No eliminar» about a repeated name, while shown; it goes when its clash ends
+        private VariableRowItem _twinOf; // H213: the variable that message is about
         private IReadOnlyList<string> _changes = Array.Empty<string>();
         private IReadOnlyList<VariablesConflictItem> _conflicts = Array.Empty<VariablesConflictItem>();
 
@@ -454,6 +456,20 @@ namespace RackCad.UI.VentanaRackCad
                     return ProjectVariablesBatch.List(refused.Select(e => NameOfRack(e.Key)))
                            + (problems == 1 ? " no admite" : " no admiten") + " este borrador: pulsa «Comprobar» para leer el motivo.";
                 if (problems == 1 && _templates.Reason != null) return _templates.Reason; // I-74 Lote 21: no field has it either
+                if (problems > 0 && RepeatedNames() is { Count: > 0 } repeated) // H213: which name, and how to end it
+                {
+                    // The repeated ones, and a formula that uses one of them: it cannot be bound while the name repeats, and is right again after.
+                    var keys = new HashSet<string>(repeated.SelectMany(group => group).Select(row => row.Key), StringComparer.OrdinalIgnoreCase);
+                    var users = new HashSet<string>(Rows.Where(row => !row.IsRemoved && ProjectVariableFormulaText.Keys(row.KeyForm).Any(keys.Contains))
+                        .Select(row => row.Key), StringComparer.OrdinalIgnoreCase);
+                    var others = problems - (_analysis?.Errors ?? Array.Empty<ProjectVariableDraftError>())
+                        .Count(e => e.Key != null && ((e.Field == ProjectVariableDraftField.Name && keys.Contains(e.Key))
+                                                      || (e.Field == ProjectVariableDraftField.Definition && users.Contains(e.Key))));
+                    return (repeated.Count == 1 ? "El nombre «" + repeated[0].First().DisplayName + "» está repetido: "
+                               : "Los nombres " + ProjectVariablesBatch.List(repeated.Select(group => "«" + group.First().DisplayName + "»")) + " están repetidos: ")
+                           + TwinWayOut + (others <= 0 ? string.Empty : others == 1 ? " Hay además 1 valor no válido." : " Hay además " + others + " valores no válidos.");
+                }
+
                 if (problems > 0) return problems == 1 ? "Hay 1 valor no válido." : "Hay " + problems + " valores no válidos.";
                 if (_conflicts.Count > 0)
                     return "Antes, escribe o descarta el borrador de " + ProjectVariablesBatch.List(_conflicts.Select(c => NameOfRack(c.RackId))) + ".";
@@ -562,12 +578,51 @@ namespace RackCad.UI.VentanaRackCad
             get
             {
                 if (_selected == null || !_selected.IsRemoved) return string.Empty;
-                if (_selected.Removal != ProjectVariableDraftRemoval.UnlinkAllAndDelete) return "Se eliminará al actualizar.";
-                var racks = UserNames(_selected);
-                return "Se eliminará al actualizar. Antes, " + ProjectVariablesBatch.List(racks)
-                       + (racks.Count == 1 ? " deja de seguirla y conserva " : " dejan de seguirla y conservan ") + KeptText(_selected.Key) + ".";
+                var text = "Se eliminará al actualizar.";
+                if (_selected.Removal == ProjectVariableDraftRemoval.UnlinkAllAndDelete)
+                {
+                    var racks = UserNames(_selected);
+                    text += " Antes, " + ProjectVariablesBatch.List(racks)
+                            + (racks.Count == 1 ? " deja de seguirla y conserva " : " dejan de seguirla y conservan ") + KeptText(_selected.Key) + ".";
+                }
+
+                // H213: said before «No eliminar», which brings it back as it is, next to the other one.
+                var twins = TwinsOf(_selected);
+                return twins.Count == 0 ? text
+                    : text + " Si pulsas «No eliminar», su nombre se repetirá con " + TwinWords(twins) + ": se conservan " + (twins.Count == 1 ? "las dos" : "todas")
+                      + " y, para escribir, " + TwinWayOut;
             }
         }
+
+        // H213: what ends two variables with one name. The page never chooses: the user renames or removes one of them.
+        private const string TwinWayOut = "cambia el nombre de una o elimina una antes de «Actualizar».";
+
+        /// <summary>
+        /// H213: the variables of the draft, not removed, whose name is the one of <paramref name="row"/>, as the batch compares names (VA-05):
+        /// trimmed and without case. A removed variable brought back with «No eliminar» next to one of these repeats its name.
+        /// </summary>
+        private IReadOnlyList<VariableRowItem> TwinsOf(VariableRowItem row)
+        {
+            var name = (row?.Name ?? string.Empty).Trim();
+            if (!CountsForRepeats(name)) return Array.Empty<VariableRowItem>();
+            return Rows.Where(other => !ReferenceEquals(other, row) && !other.IsRemoved
+                                       && string.Equals((other.Name ?? string.Empty).Trim(), name, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        }
+
+        // A name the batch checks for repeats: an empty one, or one with braces, has its own reason and is never «repeated» (VA-05).
+        private static bool CountsForRepeats(string name)
+            => !string.IsNullOrWhiteSpace(name) && name.IndexOf('{') < 0 && name.IndexOf('}') < 0;
+
+        // «Holgura estándar» (nueva, 12): each one with where it comes from and its definition, so the user tells them apart.
+        private string TwinWords(IReadOnlyList<VariableRowItem> twins)
+            => ProjectVariablesBatch.List(twins.Select(twin => "«" + twin.DisplayName + "» (" + (twin.IsNew ? "nueva" : "del dibujo") + ", "
+                                                               + (Shown(twin).Trim() is { Length: > 0 } shown ? shown : "—") + ")"));
+
+        // H213: the names more than one variable of the draft has, with the variables that have them, as the batch refuses them (VA-05).
+        private IReadOnlyList<IGrouping<string, VariableRowItem>> RepeatedNames()
+            => Rows.Where(row => !row.IsRemoved && CountsForRepeats(row.Name))
+                .GroupBy(row => row.Name.Trim(), StringComparer.CurrentCultureIgnoreCase)
+                .Where(group => group.Count() > 1).ToList();
 
         public bool IsSelectedRemoved => _selected != null && _selected.IsRemoved;
 
@@ -1234,6 +1289,13 @@ namespace RackCad.UI.VentanaRackCad
             if (!CanEdit || _selected == null || !_selected.IsRemoved) return;
             _selected.Removal = ProjectVariableDraftRemoval.None;
             Recompute();
+            // H213: both stay as they are, with their values and what follows them by identity; the batch marks the two names.
+            var twins = TwinsOf(_selected);
+            if (twins.Count == 0) return;
+            _twinSaid = "«" + _selected.DisplayName + "» ya no se eliminará, y su nombre se repite con " + TwinWords(twins) + ". Se conservan "
+                        + (twins.Count == 1 ? "las dos" : "todas") + ", con su valor y lo que las usa: " + TwinWayOut;
+            _twinOf = _selected;
+            Say(_twinSaid, true);
         }
 
         public void AskUnlink()
@@ -1352,6 +1414,15 @@ namespace RackCad.UI.VentanaRackCad
             ComputeConflicts();
             FillConsumers();
             Replan(); // I-84: the preview of an import follows the draft
+            // H213: the message of «No eliminar» goes when its own clash ends: its variable renamed, removed again or gone, or no twin left.
+            if (_twinSaid != null && (!ReferenceEquals(_message, _twinSaid) || _twinOf == null || !Rows.Contains(_twinOf) || _twinOf.IsRemoved
+                                      || TwinsOf(_twinOf).Count == 0))
+            {
+                if (ReferenceEquals(_message, _twinSaid)) Say(string.Empty, false);
+                _twinSaid = null;
+                _twinOf = null;
+            }
+
             RaiseAll();
         }
 

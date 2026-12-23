@@ -231,7 +231,7 @@ public class RackInsertedViewDesignTests
 
         var commands = WorkspaceHostSource.Code("src/RackCad.Plugin/RackDinamicoCommands.cs");
         var apply = WorkspaceHostSource.BodyOf(commands, @"internal\s+static\s+\(int\s+Redrawn,\s*int\s+Erased\)\s+ApplyDynamicEdit\s*\(");
-        Assert.Contains("RackViewBatchProducts.Dynamic(document, system, design, id, name, embed, project, authorized.AuthoredInput)", apply, StringComparison.Ordinal);
+        Assert.Contains("RackViewBatchProducts.Dynamic(document, system, design, id, name, embed, project, authorized.AuthoredInput, row)", apply, StringComparison.Ordinal);
         Assert.Equal(3, Regex.Matches(apply, @"BuildDynamicPayload\(design,\s*id,\s*name,").Count);
         var edit = WorkspaceHostSource.BodyOf(commands, @"internal\s+static\s+void\s+EditDynamic\s*\(");
         Assert.Contains("ApplyDynamicEdit(document, blockId, embed, project, window);", edit, StringComparison.Ordinal);

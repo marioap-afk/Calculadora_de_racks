@@ -22,6 +22,7 @@ namespace RackCad.UI.VentanaRackCad
         private Action<PushBackEditorViewModel, IReadOnlyList<RackViewAddress>> _insertViews;
         private Action<PushBackEditorViewModel, IReadOnlyList<RackViewAddress>> _insertNew;
         private Func<IReadOnlyList<string>> _existingViewKinds;
+        private Func<IReadOnlyList<RackViewAddress>> _existingViewAddresses; // I-90 (V10)
         private Func<string> _otherRequestText;
         private Func<string> _otherDrawingText;
 
@@ -102,6 +103,16 @@ namespace RackCad.UI.VentanaRackCad
             set { _existingViewKinds = value; RefreshInsertPanel(); }
         }
 
+        /// <summary>
+        /// I-90 (V10): the views of this rack the drawing has, by address, when the list of the window can vouch for them (null otherwise);
+        /// «Solo las que faltan» of the panel is offered only with them. The window sets it.
+        /// </summary>
+        public Func<IReadOnlyList<RackViewAddress>> ExistingViewAddresses
+        {
+            get => _existingViewAddresses;
+            set { _existingViewAddresses = value; RefreshInsertPanel(); }
+        }
+
         /// <summary>Why the door cannot take a write now (another request waits for AutoCAD), or empty; the window sets it.</summary>
         public Func<string> OtherRequestText
         {
@@ -149,7 +160,8 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             options.Add(new RackViewInsertOption("Planta", RackViewAddress.Whole(DimensionViewKind.Planta)));
-            return options;
+            // I-92 (V06): the plan of each corte of the computation is the one AutoCAD draws (PushBackSystemLateralBuilder.Cortes).
+            return RackCutSignatures.Attach(options, RackCutSignatures.OfCortes(_draft.Computation?.LateralCortes));
         }
 
         /// <summary>«Cancelar» of the panel: it closes and nothing is inserted.</summary>
@@ -236,7 +248,8 @@ namespace RackCad.UI.VentanaRackCad
                     ? "Los dos cortes de cada lado: entrada/salida (el extremo bajo, donde se carga) y posterior (el alto, el del tope)."
                     : "Los dos cortes: entrada/salida (el extremo bajo, donde se carga) y posterior (el alto, el del tope).",
                 "Un corte por poste: entre dos frentes en blanco no hay. Puedes marcar varios.",
-                "Todo el rack."));
+                "Todo el rack."),
+            _existingViewAddresses?.Invoke());
 
         private void RaiseInsertPanel()
         {

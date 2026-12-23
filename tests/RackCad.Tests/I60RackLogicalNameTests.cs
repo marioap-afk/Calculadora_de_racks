@@ -123,6 +123,9 @@ namespace RackCad.Tests
                 (RackSystemKind.Cama, "CamaKindHandler.cs"),
                 (RackSystemKind.PickTower, "PickTowerKindHandler.cs"), // I-79 Lote 4
                 (RackSystemKind.Mezzanine, "MezzanineKindHandler.cs"), // I-78 Lote 5
+                (RackSystemKind.SteelBeam, "SteelBeamKindHandler.cs"), // I-88
+                (RackSystemKind.SteelColumn, "SteelColumnKindHandler.cs"), // I-88
+                (RackSystemKind.SteelFrame, "SteelFrameKindHandler.cs"),
             })
             {
                 var source = File.ReadAllText(Path.Combine(Root(), "src", "RackCad.Plugin", "KindHandlers", handler));

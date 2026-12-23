@@ -48,7 +48,8 @@ namespace RackCad.Plugin
 
         internal static (int Redrawn, int Erased) Apply(
             Document document, ObjectId blockId, RackEmbedDocument embed, RackProject project, PushBackDesign design, PushBackSystem system,
-            string rackId, IReadOnlyList<RackViewAddress> insertViews)
+            string rackId, IReadOnlyList<RackViewAddress> insertViews,
+            RackCad.Plugin.Views.RackViewRowPlacer row = null) // I-90 (V11): the automatic placement of the window; null = the jig of every view
         {
             var editor = document.Editor;
             var updateOnly = insertViews == null || insertViews.Count == 0;
@@ -120,7 +121,7 @@ namespace RackCad.Plugin
             RackCad.Application.Views.Batch.RackViewBatchRequest batchRequest = null;
             if (!updateOnly)
             {
-                batchProducts = RackViewBatchProducts.PushBack(document, system, design, id, name, embed, project, authorized.AuthoredInput);
+                batchProducts = RackViewBatchProducts.PushBack(document, system, design, id, name, embed, project, authorized.AuthoredInput, row);
                 batchRequest = RackViewBatchProductSession<PushBackDesign, PushBackSystem,
                     RackCad.Application.Drawing.HeaderRunPlan>.Request(
                         RackCad.Application.Views.Preparation.RackProductSourceKind.ExistingRack,

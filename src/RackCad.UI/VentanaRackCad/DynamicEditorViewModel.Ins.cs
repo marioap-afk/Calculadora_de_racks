@@ -23,6 +23,7 @@ namespace RackCad.UI.VentanaRackCad
         // Failed), it comes back with what was chosen when the editor stops writing; once AutoCAD took the write (WriteHandedOver), it is gone.
         private RackViewInsertPanelViewModel _suspendedInsertPanel;
         private Func<IReadOnlyList<string>> _existingViewKinds;
+        private Func<IReadOnlyList<RackViewAddress>> _existingViewAddresses; // I-90 (V10)
         private Func<string> _otherRequestText;
         private Func<string> _otherDrawingText;
 
@@ -54,6 +55,16 @@ namespace RackCad.UI.VentanaRackCad
         {
             get => _existingViewKinds;
             set { _existingViewKinds = value; RefreshInsertPanel(); }
+        }
+
+        /// <summary>
+        /// I-90 (V10): the views of this rack the drawing has, by address, when the list of the window can vouch for them (null otherwise);
+        /// «Solo las que faltan» of the panel is offered only with them. The window sets it.
+        /// </summary>
+        public Func<IReadOnlyList<RackViewAddress>> ExistingViewAddresses
+        {
+            get => _existingViewAddresses;
+            set { _existingViewAddresses = value; RefreshInsertPanel(); }
         }
 
         /// <summary>Why the door of the window cannot take a write now (another request waits for AutoCAD), or empty; the window sets it.</summary>
@@ -93,8 +104,11 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>The views «Insertar vista…» offers now: the two frontal cuts, a lateral by post that has one, the plan.</summary>
+        /// <remarks>I-92 (V06): each lateral cut carries the fingerprint of the plan AutoCAD draws for it, so the panel groups the equal ones.</remarks>
         public IReadOnlyList<RackViewInsertOption> InsertOptions() =>
-            RackCadModalDialogs.DynamicViewOptions(_editor.System, _editor.Catalog).Select(o => new RackViewInsertOption(o.Label, o.Address)).ToList();
+            RackCutSignatures.Attach(
+                RackCadModalDialogs.DynamicViewOptions(_editor.System, _editor.Catalog).Select(o => new RackViewInsertOption(o.Label, o.Address)),
+                _editor.System == null ? null : RackCutSignatures.Dynamic(_editor.System, _editor.Catalog));
 
         private void OpenInsertPanel()
         {
@@ -179,7 +193,8 @@ namespace RackCad.UI.VentanaRackCad
             new RackViewInsertGroupTexts(
                 "Los dos cortes frontales.",
                 "Un corte por poste con frontera: entre dos frentes en blanco no hay (I-33). Puedes marcar varios.",
-                "Todo el rack."));
+                "Todo el rack."),
+            _existingViewAddresses?.Invoke());
 
         private void RaiseInsertPanel()
         {

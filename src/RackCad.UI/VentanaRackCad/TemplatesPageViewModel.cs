@@ -8,9 +8,15 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Selective;
+using RackCad.Application.Systems.SteelBeams;
+using RackCad.Application.Systems.SteelColumns;
+using RackCad.Application.Systems.SteelFrames;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.Domain.RackFrames;
+using RackCad.Domain.Systems.SteelBeams;
+using RackCad.Domain.Systems.SteelColumns;
+using RackCad.Domain.Systems.SteelFrames;
 
 namespace RackCad.UI.VentanaRackCad
 {
@@ -148,6 +154,63 @@ namespace RackCad.UI.VentanaRackCad
 
         public event Action<string> OpenRackRequested;
 
+        /// <summary>I-88: a beam template opens in the page «Viga», where it is changed.</summary>
+        public event Action<string, IReadOnlyList<SteelBeamTemplateEntry>> OpenBeamRequested;
+
+        /// <summary>I-88: what a beam template has, in one line; the window gives it, which has the catalog of sections.</summary>
+        internal Func<SteelBeamContent, string> BeamText { get; set; } = _ => string.Empty;
+
+        /// <summary>I-88: the beam templates of the drawing; the search applies to them too.</summary>
+        public IReadOnlyList<TemplateRowItem> BeamRows => (_snapshot?.Beams ?? Array.Empty<SteelBeamTemplateEntry>())
+            .Where(entry => Search.Trim() is var search && (search.Length == 0 || entry.Template.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)))
+            .Select(entry => new TemplateRowItem(entry.Template.Id, entry.Template.Name, BeamText(entry.Template.Content), char.ToUpperInvariant(entry.UsesText[0]) + entry.UsesText.Substring(1), "Al día", false)).ToList();
+
+        public string BeamEmptyText => !IsLoaded || BeamRows.Count > 0 ? string.Empty
+            : _snapshot.Beams.Count > 0 ? "Ninguna coincide con la búsqueda." : "Ninguna todavía. En «Nuevo» › «Viga», describe una y pulsa «Guardar como plantilla…».";
+
+        public void OpenBeam(string id)
+        {
+            if (id != null && _snapshot != null) OpenBeamRequested?.Invoke(id, _snapshot.Beams);
+        }
+
+        /// <summary>I-88: a column template opens in the page «Columna», where it is changed.</summary>
+        public event Action<string, DrawingTemplatesSnapshot> OpenColumnRequested;
+
+        /// <summary>I-88: what a column template has, in one line; the window gives it, which has the catalog of sections.</summary>
+        internal Func<SteelColumnContent, string> ColumnText { get; set; } = _ => string.Empty;
+
+        /// <summary>I-88: the column templates of the drawing; the search applies to them too.</summary>
+        public IReadOnlyList<TemplateRowItem> ColumnRows => (_snapshot?.Columns ?? Array.Empty<SteelColumnTemplateEntry>())
+            .Where(entry => Search.Trim() is var search && (search.Length == 0 || entry.Template.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)))
+            .Select(entry => new TemplateRowItem(entry.Template.Id, entry.Template.Name, ColumnText(entry.Template.Content), char.ToUpperInvariant(entry.UsesText[0]) + entry.UsesText.Substring(1), "Al día", false)).ToList();
+
+        public string ColumnEmptyText => !IsLoaded || ColumnRows.Count > 0 ? string.Empty
+            : _snapshot.Columns.Count > 0 ? "Ninguna coincide con la búsqueda." : "Ninguna todavía. En «Nuevo» › «Columna», describe una y pulsa «Guardar como plantilla…».";
+
+        public void OpenColumn(string id)
+        {
+            if (id != null && _snapshot != null) OpenColumnRequested?.Invoke(id, _snapshot); // the beams of the drawing go with it, for the ones the column receives
+        }
+
+        /// <summary>I-88: a frame template opens in the page «Marco rígido», where it is changed.</summary>
+        public event Action<string, DrawingTemplatesSnapshot> OpenFrameRequested;
+
+        /// <summary>I-88: what a frame template has, in one line; the window gives it, which has the catalog of sections.</summary>
+        internal Func<SteelFrameContent, string> FrameText { get; set; } = _ => string.Empty;
+
+        /// <summary>I-88: the frame templates of the drawing; the search applies to them too.</summary>
+        public IReadOnlyList<TemplateRowItem> FrameRows => (_snapshot?.Frames ?? Array.Empty<SteelFrameTemplateEntry>())
+            .Where(entry => Search.Trim() is var search && (search.Length == 0 || entry.Template.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)))
+            .Select(entry => new TemplateRowItem(entry.Template.Id, entry.Template.Name, FrameText(entry.Template.Content), char.ToUpperInvariant(entry.UsesText[0]) + entry.UsesText.Substring(1), "Al día", false)).ToList();
+
+        public string FrameEmptyText => !IsLoaded || FrameRows.Count > 0 ? string.Empty
+            : _snapshot.Frames.Count > 0 ? "Ninguna coincide con la búsqueda." : "Ninguna todavía. En «Nuevo» › «Marco rígido», describe uno y pulsa «Guardar como plantilla…».";
+
+        public void OpenFrame(string id)
+        {
+            if (id != null && _snapshot != null) OpenFrameRequested?.Invoke(id, _snapshot); // the columns and the beams of the drawing go with it, for the ones of the frame
+        }
+
         // ------------------------------------------------------------------ the state of the page
 
         public bool IsLoaded => _snapshot != null;
@@ -201,6 +264,12 @@ namespace RackCad.UI.VentanaRackCad
                 if (!SetProperty(ref _search, value ?? string.Empty)) return;
                 OnPropertyChanged(nameof(Rows));
                 OnPropertyChanged(nameof(EmptyText));
+                OnPropertyChanged(nameof(BeamRows)); // I-88
+                OnPropertyChanged(nameof(BeamEmptyText));
+                OnPropertyChanged(nameof(ColumnRows)); // I-88
+                OnPropertyChanged(nameof(ColumnEmptyText));
+                OnPropertyChanged(nameof(FrameRows));
+                OnPropertyChanged(nameof(FrameEmptyText));
                 _systems.RaiseAll();
             }
         }

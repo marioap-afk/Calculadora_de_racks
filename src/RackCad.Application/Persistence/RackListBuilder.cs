@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Shared;
+using RackCad.Application.Systems.SteelBeams;
+using RackCad.Application.Systems.SteelColumns;
+using RackCad.Application.Systems.SteelFrames;
 
 namespace RackCad.Application.Persistence
 {
@@ -93,6 +96,9 @@ namespace RackCad.Application.Persistence
                 case RackEmbedDocument.KindCantilever: return "Cantilever";
                 case RackEmbedDocument.KindPickTower: return "Torre de picking";
                 case RackEmbedDocument.KindMezzanine: return "Mezzanine";
+                case RackEmbedDocument.KindSteelBeam: return "Viga";
+                case RackEmbedDocument.KindSteelColumn: return "Columna";
+                case RackEmbedDocument.KindSteelFrame: return "Marco rígido";
                 default: return kind ?? string.Empty;
             }
         }
@@ -105,7 +111,7 @@ namespace RackCad.Application.Persistence
         private static (string Label, int Count) DescribeViews(IReadOnlyList<RackEmbedDocument> documents)
         {
             var viewGroups = documents
-                .GroupBy(document => MezzanineViewWords.KindOf(document.View, document.Section) ?? NormalizeView(document.View), StringComparer.OrdinalIgnoreCase)
+                .GroupBy(document => MezzanineViewWords.KindOf(document.View, document.Section) ?? SteelBeamViewWords.NameOf(document.View) ?? SteelColumnViewWords.NameOf(document.View) ?? SteelFrameViewWords.NameOf(document.View) ?? NormalizeView(document.View), StringComparer.OrdinalIgnoreCase)
                 .Select(views => (View: views.Key, Count: views.Select(document => (document.Section, Other: IsRightFrontal(document.View) || IsLowerFrontal(document))).Distinct().Count()))
                 .OrderBy(views => ViewOrder(views.View))
                 .ThenBy(views => views.View, StringComparer.OrdinalIgnoreCase)
