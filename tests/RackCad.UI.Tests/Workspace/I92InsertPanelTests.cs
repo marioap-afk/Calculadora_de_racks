@@ -175,9 +175,15 @@ namespace RackCad.UI.Tests
                     options.Single(o => o.Address.Equals(RackViewAddress.Post(cut.PostIndex))).DrawnSignature);
             Assert.True(new RackViewInsertChoice(RackSystemKind.SelectiveRack, options).HasEquivalentCuts);
 
-            design.NumberFronts = true; // each corte draws its own number: nothing is grouped
+            // I-92 D-1: each corte draws its own number, and that number does not tell the cortes apart: the same groups as without.
+            var plainGroups = new RackViewInsertChoice(RackSystemKind.SelectiveRack, options).CutGroups.Select(g => g.Members).ToList();
+            design.NumberFronts = true;
             var numbered = new RackCad.Application.Systems.Selective.SelectiveGeometryResolver().Resolve(design, catalog);
-            Assert.False(new RackViewInsertChoice(RackSystemKind.SelectiveRack, SelectiveViewChoice.Options(numbered, catalog)).HasEquivalentCuts);
+            var numberedChoice = new RackViewInsertChoice(RackSystemKind.SelectiveRack, SelectiveViewChoice.Options(numbered, catalog));
+            Assert.True(numberedChoice.HasEquivalentCuts);
+            Assert.Equal(plainGroups, numberedChoice.CutGroups.Select(g => g.Members).ToList());
+            Assert.All(new RackCad.Application.Systems.Selective.SelectiveLateralBuilder().Cortes(numbered, catalog),
+                cut => Assert.Equal((cut.PostIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), cut.FrontNumber!.Text));
         }
 
         [Fact]

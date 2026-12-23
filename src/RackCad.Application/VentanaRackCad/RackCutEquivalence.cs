@@ -32,7 +32,15 @@ namespace RackCad.Application.VentanaRackCad
     public static class RackCutSignature
     {
         /// <summary>The fingerprint of a header plan; null for no plan.</summary>
-        public static string Of(HeaderRunPlan plan)
+        public static string Of(HeaderRunPlan plan) => Of(plan, ownNumber: null);
+
+        /// <summary>
+        /// I-92 D-1: the fingerprint of a header plan that leaves out the TEXT of one label, <paramref name="ownNumber"/>, the very
+        /// instance a builder drew as the cut's own number (Selectivo «Numerar frentes»). That label still counts by everything else
+        /// (place, height, view); every other text, number or not, counts whole. The label is found by reference, never by how it
+        /// reads; a plan that does not hold it exactly once, loose, proves nothing (null).
+        /// </summary>
+        public static string Of(HeaderRunPlan plan, HeaderBlockInstance ownNumber)
         {
             if (plan == null) return null;
             var parts = new List<string>();
@@ -43,8 +51,15 @@ namespace RackCad.Application.VentanaRackCad
                     parts.Add("H[" + D(placement.InsertionX) + ";" + D(placement.InsertionY) + ";" + (placement.Mirrored ? "M" : "-") + "]{" + content + "}");
             }
 
+            var found = 0;
             foreach (var instance in plan.LooseInstances ?? Array.Empty<HeaderBlockInstance>())
-                parts.Add("L" + Of(instance));
+            {
+                var own = ownNumber != null && ReferenceEquals(instance, ownNumber);
+                if (own) found++;
+                parts.Add("L" + Of(instance, own));
+            }
+
+            if (ownNumber != null && found != 1) return null;
             parts.Sort(StringComparer.Ordinal);
             return "HRP\u001d" + string.Join("\u001d", parts);
         }
@@ -65,7 +80,9 @@ namespace RackCad.Application.VentanaRackCad
             return "CVP" + plan.View + "\u001d" + string.Join("\u001d", parts);
         }
 
-        private static string Of(HeaderBlockInstance instance)
+        private static string Of(HeaderBlockInstance instance) => Of(instance, ownNumber: false);
+
+        private static string Of(HeaderBlockInstance instance, bool ownNumber)
         {
             if (instance == null) return "null";
             var text = new StringBuilder();
@@ -73,13 +90,16 @@ namespace RackCad.Application.VentanaRackCad
                 .Append('|').Append(D(instance.Insertion.X)).Append(',').Append(D(instance.Insertion.Y))
                 .Append('|').Append(D(instance.ConnectionAnchor.X)).Append(',').Append(D(instance.ConnectionAnchor.Y))
                 .Append('|').Append(D(instance.RotationRadians)).Append('|').Append(instance.MirroredX ? 'X' : '-').Append(instance.MirroredY ? 'Y' : '-')
-                .Append('|').Append(T(instance.Text)).Append('|').Append(D(instance.TextHeight)).Append('|').Append(D(instance.DimensionOffset))
+                .Append('|').Append(ownNumber ? OwnNumber : T(instance.Text)).Append('|').Append(D(instance.TextHeight)).Append('|').Append(D(instance.DimensionOffset))
                 .Append('|').Append(T(instance.DimensionStyleName));
             // The drawer sets the parameters by name, case-insensitively: two spellings of one name are one parameter.
             foreach (var pair in instance.DynamicParameters.OrderBy(p => p.Key.ToUpperInvariant(), StringComparer.Ordinal))
                 text.Append('|').Append(T(pair.Key.ToUpperInvariant())).Append('=').Append(D(pair.Value));
             return text.ToString();
         }
+
+        // Stands for the text of the cut's own number: T never writes «#» (it writes «~» or a length), so no real text reads the same.
+        private const string OwnNumber = "#";
 
         // Free text goes with its length first, so no text can make two different instances read the same ("a|b" + "c" vs "a" + "b|c").
         private static string T(string value) => value == null ? "~" : value.Length.ToString(CultureInfo.InvariantCulture) + ":" + value;
@@ -94,10 +114,14 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public static class RackCutSignatures
     {
-        /// <summary>Selectivo: one per post with a corte, from <see cref="SelectiveLateralBuilder.CortePlan"/>.</summary>
+        /// <summary>
+        /// Selectivo: one per post with a corte, from <see cref="SelectiveLateralBuilder.CortePlan"/>. I-92 D-1 (Owner, 2026-12-22): the
+        /// post number each corte draws with «Numerar frentes» (<see cref="SelectiveCorte.FrontNumber"/>) does not tell two cortes apart;
+        /// everything else of the corte does.
+        /// </summary>
         public static IReadOnlyDictionary<RackViewAddress, string> Selective(SelectiveRackSystem system, RackCatalog catalog)
             => Safely(() => new SelectiveLateralBuilder().Cortes(system, catalog)
-                .ToDictionary(cut => RackViewAddress.Post(cut.PostIndex), cut => RackCutSignature.Of(SelectiveLateralBuilder.CortePlan(cut, catalog, null))));
+                .ToDictionary(cut => RackViewAddress.Post(cut.PostIndex), cut => RackCutSignature.Of(SelectiveLateralBuilder.CortePlan(cut, catalog, null), cut.FrontNumber)));
 
         /// <summary>Dinámico: one per post with a corte, from the plan of the corte.</summary>
         public static IReadOnlyDictionary<RackViewAddress, string> Dynamic(DynamicRackSystem system, RackCatalog catalog)

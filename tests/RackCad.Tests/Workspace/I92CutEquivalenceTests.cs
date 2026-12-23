@@ -344,15 +344,151 @@ public class I92CutEquivalenceTests
         AssertGroupsAreTheDrawnEquality(signatures, cuts.ToDictionary(c => RackViewAddress.Post(c.PostIndex), c => SelectiveLateralBuilder.CortePlan(c, Catalog, "x")), Drawn);
     }
 
-    [Fact]
-    public void SelectivoWithNumberedFrentesEachCutDrawsItsOwnNumberSoNoneIsGrouped()
+    // ------------------------------------------------------------------ I-92 D-1 (Owner, 2026-12-22): «Numerar frentes»
+    // The post number each corte draws with «Numerar frentes» does not tell two cortes apart. It is still drawn, each corte with its
+    // own; every other text (level numbers, the rack name), every cota and every piece still counts.
+
+    private static IReadOnlyDictionary<RackViewAddress, HeaderRunPlan> Plans(SelectiveRackSystem system)
+        => new SelectiveLateralBuilder().Cortes(system, Catalog).ToDictionary(c => RackViewAddress.Post(c.PostIndex), c => SelectiveLateralBuilder.CortePlan(c, Catalog, "x"));
+
+    // Independent oracle (it does not use SelectiveCorte.FrontNumber): what a numbered corte draws is what the same corte draws
+    // unnumbered plus ONE line, which this returns.
+    private static string OnlyOneLineMore(HeaderRunPlan numbered, HeaderRunPlan plain)
     {
-        // The corte draws the number of its post (NumberFronts): the drawings differ, and the panel does not hide it (decision D-1 of I-92).
-        var system = SelectiveOf(true, 4, 4, 4);
+        var extra = Drawn(numbered).ToList();
+        foreach (var line in Drawn(plain)) Assert.True(extra.Remove(line), "the numbered corte lost: " + line);
+        return Assert.Single(extra);
+    }
+
+    private static RackViewInsertChoice SelectiveChoice(SelectiveRackSystem system)
+        => new(RackSystemKind.SelectiveRack, RackCutSignatures.Attach(SelectiveDoorInsertion.ViewOptions(system, Catalog)
+            .Select(o => new RackViewInsertOption(o.Label, o.Address)), RackCutSignatures.Selective(system, Catalog)));
+
+    [Fact]
+    public void D1WithNumberedFrentesTheCutsGroupExactlyAsWithoutAndEachOneStillDrawsItsOwnNumber()
+    {
+        var numbered = SelectiveOf(true, ThreeKinds);
+        var plain = SelectiveOf(false, ThreeKinds);
+        Assert.True(numbered.NumberLevels && numbered.DrawRackName); // the other texts are on, and keep counting
+        var numberedPlans = Plans(numbered);
+        var plainPlans = Plans(plain);
+        Assert.Equal(30, numberedPlans.Count);
+        foreach (var (address, plan) in numberedPlans)
+        {
+            var own = OnlyOneLineMore(plan, plainPlans[address]);
+            Assert.StartsWith(HeaderBlockRole.Annotation + ";", own);
+            Assert.Contains(";False;" + (address.Variant.Index + 1).ToString(CultureInfo.InvariantCulture) + ";", own); // its own post number
+        }
+
+        var signatures = RackCutSignatures.Selective(numbered, Catalog);
+        Assert.Equal(30, signatures.Count);
+        Assert.All(signatures.Values, Assert.NotNull);
+        // The groups are the drawn equality of the cortes once their own numbers are set aside: the same three groups as without.
+        AssertGroupsAreTheDrawnEquality(signatures, plainPlans, Drawn);
+        var groups = GroupsOf(signatures);
+        Assert.Equal(GroupsOf(RackCutSignatures.Selective(plain, Catalog)), groups);
+        Assert.Equal(new[] { 1, 2, 3, 4, 5, 10, 11, 17, 24, 25, 26, 27, 28, 29, 30 }, groups[0]);
+        Assert.Equal(new[] { 6, 7, 8, 9, 18, 19, 20 }, groups[1]);
+        Assert.Equal(new[] { 12, 13, 14, 15, 16, 21, 22, 23 }, groups[2]);
+        // The label still counts by its place: a numbered corte never reads as the same corte unnumbered.
+        Assert.NotEqual(RackCutSignatures.Selective(plain, Catalog)[P(1)], signatures[P(1)]);
+
+        var choice = SelectiveChoice(numbered);
+        Assert.True(choice.MarkDistinctCuts());
+        Assert.Equal(new[] { P(1), P(6), P(12) }, choice.ToInsert);
+    }
+
+    [Fact]
+    public void D1ANumberedCutThatDrawsAnythingElseDifferentStaysAlone()
+    {
+        var system = SelectiveOf(true, 4, 4, 3, 3, 4, 4);
         var signatures = RackCutSignatures.Selective(system, Catalog);
-        Assert.Equal(4, signatures.Count);
-        Assert.Empty(GroupsOf(signatures));
-        Assert.Single(GroupsOf(RackCutSignatures.Selective(SelectiveOf(false, 4, 4, 4), Catalog)));
+        Assert.Equal(new[] { new[] { 1, 2, 3, 5, 6, 7 } }, GroupsOf(signatures).Select(g => g.ToArray()));
+        AssertGroupsAreTheDrawnEquality(signatures, Plans(SelectiveOf(false, 4, 4, 3, 3, 4, 4)), Drawn);
+        // Posts 2 and 3 carry the four levels of the taller frente, post 1 only two: numbered, exactly the drawn equality of the cortes.
+        var short2 = RackCutSignatures.Selective(SelectiveOf(true, 2, 4), Catalog);
+        AssertGroupsAreTheDrawnEquality(short2, Plans(SelectiveOf(false, 2, 4)), Drawn);
+        Assert.Equal(new[] { new[] { 2, 3 } }, GroupsOf(short2).Select(g => g.ToArray()));
+    }
+
+    [Fact]
+    public void D1TheRepresentativeTheUserChoseStaysAndIsDrawnWithItsOwnNumberUnderItsOwnAddress()
+    {
+        var system = SelectiveOf(true, ThreeKinds);
+        var choice = SelectiveChoice(system);
+        choice.Mark(P(26));
+        choice.Mark(P(20));
+        choice.Mark(P(7));
+        Assert.True(choice.MarkDistinctCuts());
+        // A keeps 26, B keeps 20 (the first of its marks in the order) and lets 7 go, C gets its first cut.
+        Assert.Equal(new[] { P(26), P(20), P(12) }, choice.ToInsert);
+
+        // The representative is drawn as itself: its own number, not the number of the first cut of its group.
+        var texts = Plans(system)[P(26)].Flatten().Instances.Where(i => i.Role == HeaderBlockRole.Annotation).Select(i => i.Text).ToList();
+        Assert.Contains("26", texts);
+        Assert.DoesNotContain("26", Plans(system)[P(1)].Flatten().Instances.Select(i => i.Text)); // the first of A draws its own, not this one
+        var own = new SelectiveLateralBuilder().Cortes(system, Catalog).Single(c => c.PostIndex == 25).FrontNumber;
+        Assert.NotNull(own);
+        Assert.Equal("26", own!.Text);
+        // Every cut keeps its own individual option.
+        choice.Mark(P(1));
+        Assert.Contains(P(1), choice.ToInsert);
+    }
+
+    [Fact]
+    public void D1WithOnlyMissingANumberedGroupWithACutInTheDrawingAddsNone()
+    {
+        var choice = SelectiveChoice(SelectiveOf(true, ThreeKinds));
+        choice.Know(new[] { P(3), P(19) }); // A and B already have a cut in the drawing
+        Assert.True(choice.SetOnlyMissing(true));
+        Assert.True(choice.MarkDistinctCuts());
+        Assert.Equal(new[] { P(12) }, choice.ToInsert);
+
+        Assert.True(choice.SetOnlyMissing(false));
+        Assert.True(choice.MarkDistinctCuts());
+        Assert.Equal(new[] { P(12), P(1), P(6) }, choice.ToInsert);
+    }
+
+    private static HeaderBlockInstance Text(string text, double y = 100.0, double height = 4.0)
+        => new() { Role = HeaderBlockRole.Annotation, View = "LATERAL", Text = text, TextHeight = height, Insertion = new Point2D(0.0, y), ConnectionAnchor = new Point2D(0.0, y) };
+
+    private static string? WithOwn(HeaderBlockInstance own, params HeaderBlockInstance[] others)
+        => RackCutSignature.Of(new HeaderRunPlan(new List<HeaderGroup>(), others.Prepend(own).ToList()), own);
+
+    [Fact]
+    public void D1OnlyTheTextOfThatVeryLabelIsLeftOutAndNoTextIsDroppedForLookingLikeANumber()
+    {
+        var reference = WithOwn(Text("7"), Text("3", 50.0));
+        Assert.NotNull(reference);
+        Assert.Equal(reference, WithOwn(Text("8"), Text("3", 50.0)));        // the own number: its text does not count
+        Assert.Equal(reference, WithOwn(Text("Rack A"), Text("3", 50.0)));   // whatever it reads
+        Assert.NotEqual(reference, WithOwn(Text("7", y: 101.0), Text("3", 50.0)));     // its place counts
+        Assert.NotEqual(reference, WithOwn(Text("7", height: 5.0), Text("3", 50.0)));  // its height counts
+        Assert.NotEqual(reference, WithOwn(Text("7"), Text("4", 50.0)));     // a level number is a text like any other
+        Assert.NotEqual(reference, WithOwn(Text("7"), Text("3", 50.0), Text("9", 60.0))); // one text more
+        // A text that reads like the own number, in the same place, is not it: it counts whole.
+        Assert.NotEqual(WithOwn(Text("7"), Text("7", 120.0)), WithOwn(Text("8"), Text("8", 120.0)));
+        Assert.Equal(WithOwn(Text("7"), Text("5", 120.0)), WithOwn(Text("8"), Text("5", 120.0)));
+        // The mark that stands for the own number is no text: a real «#» reads differently.
+        Assert.NotEqual(WithOwn(Text("7")), RackCutSignature.Of(new HeaderRunPlan(new List<HeaderGroup>(), new List<HeaderBlockInstance> { Text("#") })));
+    }
+
+    [Fact]
+    public void D1ALabelThatIsNotInThePlanExactlyOnceProvesNothingAndNoLabelIsTheOldFingerprint()
+    {
+        var own = Text("7");
+        var other = Text("7");
+        Assert.Null(RackCutSignature.Of(new HeaderRunPlan(new List<HeaderGroup>(), new List<HeaderBlockInstance> { other }), own)); // found by reference only
+        Assert.Null(RackCutSignature.Of(new HeaderRunPlan(new List<HeaderGroup>(), new List<HeaderBlockInstance> { own, own }), own));
+        var plan = new HeaderRunPlan(new List<HeaderGroup>(), new List<HeaderBlockInstance> { own, Text("3", 50.0) });
+        Assert.Equal(RackCutSignature.Of(plan), RackCutSignature.Of(plan, null));
+
+        // Unnumbered, the Selectivo has no label to leave out and its fingerprints are those of the whole plan.
+        var system = SelectiveOf(false, 4, 4, 3);
+        var cuts = new SelectiveLateralBuilder().Cortes(system, Catalog);
+        Assert.All(cuts, c => Assert.Null(c.FrontNumber));
+        var signatures = RackCutSignatures.Selective(system, Catalog);
+        Assert.All(cuts, c => Assert.Equal(RackCutSignature.Of(SelectiveLateralBuilder.CortePlan(c, Catalog, null)), signatures[RackViewAddress.Post(c.PostIndex)]));
     }
 
     [Fact]

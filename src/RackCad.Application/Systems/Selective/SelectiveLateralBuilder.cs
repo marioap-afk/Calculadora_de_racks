@@ -244,7 +244,7 @@ namespace RackCad.Application.Systems.Selective
                 }
 
                 // Annotations once, from the primary (anchor) fondo's levels + its height.
-                AddCorteAnnotations(extras, system, i, CollectLevels(fondoBays[first], i, presence, first), fondoBays[first], fondoFallback[first]);
+                var frontNumber = AddCorteAnnotations(extras, system, i, CollectLevels(fondoBays[first], i, presence, first), fondoBays[first], fondoFallback[first]);
 
                 // Cotas for this corte: the anchor-relative depths (X = depth axis) of the fondos with a cabecera here, the
                 // anchor fondo's larguero rows, and the corte's total height (the tallest of those fondos).
@@ -274,7 +274,7 @@ namespace RackCad.Application.Systems.Selective
 
                 SelectiveDimensions.AddLateralCorte(extras, system, LateralView, reachingFrontXs, reachingDepths, corteLevelYs, corteHeight);
 
-                cortes.Add(new SelectiveCorte(i, postXs[i], cabecera, extras));
+                cortes.Add(new SelectiveCorte(i, postXs[i], cabecera, extras, frontNumber));
             }
 
             return cortes;
@@ -742,8 +742,9 @@ namespace RackCad.Application.Systems.Selective
         }
 
         /// <summary>Lateral-corte text labels (when the toggles are on): a number per level on the left, the post
-        /// (frente) number and the rack name at the top of the corte.</summary>
-        private static void AddCorteAnnotations(ICollection<HeaderBlockInstance> result, SelectiveRackSystem system, int postIndex, IEnumerable<SelectiveLevel> levels, IList<SelectiveBay> primaryBays, double primaryFallback)
+        /// (frente) number and the rack name at the top of the corte. Returns the label of the post number it drew, or null
+        /// (I-92 D-1: the one text the comparison of equivalent cortes leaves out).</summary>
+        private static HeaderBlockInstance AddCorteAnnotations(ICollection<HeaderBlockInstance> result, SelectiveRackSystem system, int postIndex, IEnumerable<SelectiveLevel> levels, IList<SelectiveBay> primaryBays, double primaryFallback)
         {
             var h = SelectiveAnnotations.TextHeightFor(system.AnnotationScale);
             var gap = h + SelectiveAnnotations.Margin;
@@ -766,15 +767,19 @@ namespace RackCad.Application.Systems.Selective
 
             var height = SelectivePostGeometry.PostHeight(primaryBays, postIndex, primaryFallback);
 
+            HeaderBlockInstance frontNumber = null;
             if (system.NumberFronts)
             {
-                result.Add(SelectiveAnnotations.Label(SelectiveAnnotations.Num(postIndex + 1), LateralView, new Point2D(0.0, height + gap), h));
+                frontNumber = SelectiveAnnotations.Label(SelectiveAnnotations.Num(postIndex + 1), LateralView, new Point2D(0.0, height + gap), h);
+                result.Add(frontNumber);
             }
 
             if (system.DrawRackName && !string.IsNullOrWhiteSpace(system.Name))
             {
                 result.Add(SelectiveAnnotations.Label(system.Name.Trim(), LateralView, new Point2D(0.0, height + gap + h * 2.0), h * 1.5));
             }
+
+            return frontNumber;
         }
 
         private static HeaderBlockInstance MakeLarguero(SelectiveLevel level, string beamId, string block, double x, bool mirrored)
@@ -799,12 +804,13 @@ namespace RackCad.Application.Systems.Selective
     /// X, and the larguero sections that attach there (front + back per level).</summary>
     public sealed class SelectiveCorte
     {
-        public SelectiveCorte(int postIndex, double x, RackFrameConfiguration cabecera, IReadOnlyList<HeaderBlockInstance> largueros)
+        public SelectiveCorte(int postIndex, double x, RackFrameConfiguration cabecera, IReadOnlyList<HeaderBlockInstance> largueros, HeaderBlockInstance frontNumber = null)
         {
             PostIndex = postIndex;
             X = x;
             Cabecera = cabecera;
             Largueros = largueros ?? new List<HeaderBlockInstance>();
+            FrontNumber = frontNumber;
         }
 
         public int PostIndex { get; }
@@ -813,5 +819,11 @@ namespace RackCad.Application.Systems.Selective
 
         /// <summary>The lateral larguero sections that attach at this frame (front at X=0, back at X=fondo, per level).</summary>
         public IReadOnlyList<HeaderBlockInstance> Largueros { get; }
+
+        /// <summary>
+        /// I-92 D-1: the label of this corte's own post number («Numerar frentes»), the very instance inside <see cref="Largueros"/>,
+        /// or null when the option is off. It is drawn as it is; only the comparison of equivalent cortes leaves its text out.
+        /// </summary>
+        public HeaderBlockInstance FrontNumber { get; }
     }
 }
