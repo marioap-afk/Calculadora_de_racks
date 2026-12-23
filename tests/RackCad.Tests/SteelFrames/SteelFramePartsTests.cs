@@ -401,6 +401,7 @@ namespace RackCad.Tests
             { "Uniones A y B: los barrenos de los patines van muy juntos: sepáralos más.", With(K.FlangePlates, joint => joint with { FlangePlates = joint.FlangePlates with { Rows = 3, Pitch = 1 } }) },
             { "Uniones A y B: los barrenos quedan a menos de 1 1/2 diámetros de la orilla de las placas.", With(K.FlangePlates, joint => joint with { FlangePlates = joint.FlangePlates with { Width = 5, Gage = 4 } }) },
             { "Uniones A y B: la placa de arriba queda más alta que la columna: deja más columna arriba de la viga.", With(K.FlangePlates, joint => joint with { StiffenerThickness = null }).Both(side => side with { Top = new SteelFrameTop(0.25) }) },
+            { "Uniones A y B: hay barrenos pegados a un patín de la viga: no entra la tuerca.", With(K.EndPlate, joint => joint with { EndPlate = joint.EndPlate with { Above = 0.5, Below = 0.5 } }).WithBeam(SteelFrameEditing.BeamOf("AISC-W-W14X730")) }, // flush, and its first row on a flange of 4 7/8"
             { "Uniones A y B: hay barrenos pegados a un patín de la viga: no entra la tuerca.", With(K.EndPlate, joint => joint with { EndPlate = joint.EndPlate with { Above = 2.5, HoleDiameter = 2 } }) },
             { "Uniones A y B: los barrenos quedan junto al alma de la viga: no entra la tuerca.", With(K.EndPlate, joint => joint with { EndPlate = joint.EndPlate with { Gage = 1.5 } }) },
             { "Uniones A y B: la placa sube más que la columna: haz que la columna siga arriba de la viga, o baja la placa.", With(K.EndPlate).Both(side => side with { Top = new SteelFrameTop(null, 0.5) }) },
@@ -558,6 +559,20 @@ namespace RackCad.Tests
         [Fact]
         public void AColumnOfFortyFeetHasNothingToSay() => Assert.DoesNotContain((Sketch with { Height = 474 }).Notices(), notice => notice.Contains("más de 40 ft", StringComparison.Ordinal));
 
+        // The same beam has the same mark wherever its frame holds it: higher, or on columns of another depth.
+        [Fact]
+        public void TheMarkOfTheBeamIsOfTheBeamAndNotOfItsPlace()
+        {
+            foreach (var kind in SteelFrameTestKit.Kinds)
+            {
+                var frame = SteelFrameTestKit.Sketch(kind);
+                string MarkOf(SteelFrame one) => SteelFrameBom.Build(one, SteelFrameTestKit.Catalog).Components[^1].ProfileId;
+                Assert.StartsWith(frame.Parts().Beam.Section.Designation + "-", MarkOf(frame), StringComparison.Ordinal);
+                Assert.Equal(MarkOf(frame), MarkOf(frame with { Height = 180 }));
+                Assert.NotEqual(MarkOf(frame), MarkOf(frame with { Span = frame.Span + 12 }));
+            }
+        }
+
         [Fact]
         public void AHaunchAsTallAsItIsLongHasNothingToSay() =>
             Assert.DoesNotContain(Sketch.Joint(joint => joint with { EndPlate = joint.EndPlate with { Haunch = joint.EndPlate.Haunch with { Along = 10, Tall = 10 } } }).Notices(), notice => notice.Contains("más alto que largo", StringComparison.Ordinal));
@@ -588,6 +603,17 @@ namespace RackCad.Tests
                     Assert.Equal(Between(-wide, wide), Along(new[] { shim }, point => point.Z)); // on the flange, and under the plate
                 }
             }
+        }
+
+        // The shim starts past the end of the beam, however far the beam stays from its column.
+        [Fact]
+        public void TheShimStartsWhereTheBeamDoes()
+        {
+            var parts = SteelFrameTestKit.Sketch(K.FlangePlates).Joint(joint => joint with { Gap = 1.5 }).Parts();
+            var shims = parts.BeamPieces.Where(piece => piece.Kind == SteelColumnPieceKind.Shim).ToArray();
+            Assert.Equal(2, shims.Length);
+            foreach (var side in parts.Sides)
+                Assert.Contains(shims, shim => Math.Abs(shim.Base.Min(point => side.Towards * (point.X - side.Face)) - 1.75) < 1e-9);
         }
 
         // The cap that is offered covers the column and has a hole and a half past its bolts.
