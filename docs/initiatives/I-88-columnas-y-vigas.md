@@ -6,10 +6,10 @@ type: feature
 status: claimed
 workflow: V2
 conceptual_initiative: I-88
-delivery_unit: I-88-L02 (la página «Columna»; el primer lote, la página «Viga», espera su validación en feature/i88-columnas-y-vigas)
+delivery_unit: I-88-L03 (la página «Marco rígido»; las páginas «Viga», en feature/i88-columnas-y-vigas, y «Columna», en feature/i88-l02-columna, esperan su validación)
 archetype: NEW ARCHITECTURE
 materiality: [M-02, M-06]
-branch: feature/i88-l02-columna
+branch: feature/i88-l03-marco
 base_branch: main
 priority:
 size:
@@ -20,14 +20,14 @@ coordination_strategy: rama propia desde main aa6b06bf0; no cambia el código de
 context_packs: []
 consumes: [I-36 (catálogo de secciones estructurales AISC y su geometría), I-64 (ventana RackCad y su página «Perfil estructural»)]
 extends: []
-introduces: [Viga suelta como rack del dibujo, plantilla de viga del dibujo, columna suelta como rack del dibujo, plantilla de columna del dibujo]
+introduces: [Viga suelta como rack del dibujo, plantilla de viga del dibujo, columna suelta como rack del dibujo, plantilla de columna del dibujo, marco rígido como rack del dibujo, plantilla de marco del dibujo]
 discovery_ref: docs/initiatives/I-88-columnas-y-vigas.md §3
 freeze_ref:
 freeze_delta_ref:
-amendment_refs: [docs/initiatives/I-88-columnas-y-vigas.md §4.1, docs/initiatives/I-88-columnas-y-vigas.md §4.2]
+amendment_refs: [docs/initiatives/I-88-columnas-y-vigas.md §4.1, docs/initiatives/I-88-columnas-y-vigas.md §4.2, docs/initiatives/I-88-columnas-y-vigas.md §4.3]
 ov_assignment_ref: docs/initiatives/I-88-columnas-y-vigas.md §9
 decision_refs: [docs/automation/decisions/I-88.md]
-evidence_ref: docs/automation/evidence/I-88-L02-evidence.md
+evidence_ref: docs/automation/evidence/I-88-L03-evidence.md
 automation_state_path:
 requires_ci: true
 requires_plugin_build: true
@@ -115,17 +115,40 @@ en espera de su validación.
 5. Las vistas frontal, lateral derecha y planta; insertar, reabrir, actualizar en su lugar con un solo «U», copiar, guardar en la biblioteca y la plantilla de columna del dibujo. Sale en la
    lista de racks y en el BOM, sin peso, sin anclas y sin tornillos.
 
-**Queda para lotes posteriores:** el marco rígido, que está en boceto (decisiones D-55 a D-65); lo que puede esperar de la columna (D-42); y conectar la torre y el mezzanine.
+**Queda para lotes posteriores:** el marco rígido, que ya tiene el suyo (§4.3); lo que puede esperar de la columna (D-42); y conectar la torre y el mezzanine.
 
 **No cambia** la página «Viga», salvo que avisa a la página «Columna» cuando escribe una plantilla; ni el catálogo AISC, la torre o el mezzanine.
+
+### 4.3 Enmienda (2026-12-22): el tercer lote, el marco rígido
+
+El Owner mandó programar el marco sobre su tercer boceto: «Prográmalo» (decisión D-69). Se hace en la rama `feature/i88-l03-marco`, encima de la rama de la columna, que sigue en espera de su
+validación.
+
+**Este lote hace el marco rígido, dos columnas y una viga:**
+
+1. La página «Nuevo › Marco rígido»: el claro, de eje a eje o entre caras, y la altura, arriba de la viga o libre. El largo de la viga y el alto de cada columna salen solos, con su cuenta a la vista.
+2. Cada columna y la viga salen de una plantilla del dibujo o de un perfil del catálogo: columnas W, S o HSS y viga W o S. Las dos columnas empiezan iguales y se pueden hacer distintas.
+3. Nueve uniones, y cada lado puede llevar la suya: placa de extremo; placa de extremo con cartabón; placas en los patines; ángulo de asiento; ménsula; placa de cortante; ángulos en el alma; y la viga
+   sobre la columna, por su patín o placa con placa. Los barrenos se escriben una vez y valen para las dos piezas.
+4. La base de cada columna, la de su plantilla u otra solo para el marco, y cómo termina la columna arriba de la viga.
+5. Las vistas frontal, lateral derecha y planta; insertar con un punto o con dos, reabrir, actualizar en su lugar con un solo «U», copiar, guardar en la biblioteca y la plantilla de marco del dibujo.
+   Sale en la lista de racks y en el BOM, por columnas y viga, sin peso, sin anclas y sin tornillos.
+
+**Queda para lotes posteriores:** lo que puede esperar (D-61), los canales y los ángulos (D-71), marcos más complejos, y conectar la torre y el mezzanine.
+
+**No cambia** las páginas «Viga» y «Columna», salvo que avisan al marco cuando escriben una plantilla; ni el catálogo AISC, la torre o el mezzanine.
+
+**Paridad de capacidades** (WORKFLOW §4). Lo que un sistema de `main` tiene y el marco no, igual que la viga y la columna: `RACKRENOMBRAR`, `RACKLAYOUT` y `RACKPROYECTAR` no lo toman y lo dicen; el
+panel «Insertar vista…» no marca las vistas que ya están en el dibujo ni ofrece «Solo las que faltan» (I-90, V10); las vistas van juntas desde un punto o dos, sin fila manual (V11); no hay variables ni
+cotas automáticas en el dibujo. Los `.psv` se actualizan en el commit de cierre.
 
 ## 5. Fundaciones y evolución
 
 ```text
 Consumes: catálogo de secciones estructurales (I-36, ADR-0020 a ADR-0023); ventana RackCad (I-64)
 Extends:
-Extends (aditivo): registro de plantillas del dibujo (ADR-0061), con las plantillas de viga y de columna
-Introduces: la viga suelta como rack del dibujo (ADR-0085) y la columna suelta (ADR-0086)
+Extends (aditivo): registro de plantillas del dibujo (ADR-0061), con las plantillas de viga, de columna y de marco
+Introduces: la viga suelta como rack del dibujo (ADR-0085), la columna suelta (ADR-0086) y el marco rígido (ADR-0087)
 ```
 
 ## 6. Discovery, decisiones y Freeze
@@ -155,5 +178,5 @@ Introduces: la viga suelta como rack del dibujo (ADR-0085) y la columna suelta (
 
 ## 10. Evidencia y entrega
 
-- Evidencia por unidad: `docs/automation/evidence/I-88-evidence.md` (la viga) y `docs/automation/evidence/I-88-L02-evidence.md` (la columna)
+- Evidencia por unidad: `docs/automation/evidence/I-88-evidence.md` (la viga), `docs/automation/evidence/I-88-L02-evidence.md` (la columna) y `docs/automation/evidence/I-88-L03-evidence.md` (el marco rígido)
 - Tag esperado: `integration/I-88`
