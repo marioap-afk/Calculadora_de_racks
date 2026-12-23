@@ -4,7 +4,8 @@ Prueba positiva y negativa de verificar-paridad.ps1 sobre copias temporales de l
 
 .DESCRIPTION
 Copia FEATURE-PARITY.md, NEW-SYSTEM-CHECKLIST.md y paridad/*.psv a una carpeta temporal, aplica una
-alteracion por caso y comprueba el codigo de salida y la etiqueta del error. Nunca escribe en el
+alteracion por caso y comprueba el codigo de salida, la etiqueta del error y, si el caso lo fija, cuantos
+errores salen (un error no debe arrastrar otros). Nunca escribe en el
 repositorio. Borra la carpeta temporal al terminar. Sale con 0 si pasan todos los casos.
 
 .EXAMPLE
@@ -50,7 +51,8 @@ function Edit-ParityLine([string]$Docs, [string]$Relativa, [string]$Prefijo, [sc
         $lineas = $t.Replace("`r`n", "`n").Split("`n")
         $hecho = $false
         $nuevas = foreach ($l in $lineas) {
-            if (-not $hecho -and $l.StartsWith($Prefijo)) { $hecho = $true; & $Cambio $l } else { $l }
+            # Devolver $null borra la linea; antes dejaba una linea vacia, que era un segundo error.
+            if (-not $hecho -and $l.StartsWith($Prefijo)) { $hecho = $true; @(& $Cambio $l) | Where-Object { $null -ne $_ } } else { $l }
         }
         if (-not $hecho) { throw "No hay linea que empiece por '$Prefijo' en $Relativa" }
         (@($nuevas) -join "`r`n")
@@ -64,13 +66,17 @@ function Invoke-ParityVerifier([string]$Docs, [switch]$Escribir) {
     return [pscustomobject]@{ Codigo = $LASTEXITCODE; Salida = $salida }
 }
 
-function Test-ParityCase([string]$Nombre, [int]$Codigo, [string]$Etiqueta, [scriptblock]$Preparar, [switch]$Escribir) {
+function Test-ParityCase([string]$Nombre, [int]$Codigo, [string]$Etiqueta, [scriptblock]$Preparar, [switch]$Escribir,
+    [int]$Errores = -1) {
     $script:Total++
     $docs = New-ParityCopy $Nombre
     try {
         if ($null -ne $Preparar) { & $Preparar $docs }
         $r = Invoke-ParityVerifier $docs -Escribir:$Escribir
         $ok = ($r.Codigo -eq $Codigo) -and ($Etiqueta -eq '' -or $r.Salida.Contains($Etiqueta))
+        # El recuento se mira en las lineas ERROR, no en el resumen: asi tambien falla si el resumen miente.
+        $lineasError = @($r.Salida -split "`r?`n" | Where-Object { $_.StartsWith('ERROR [') }).Count
+        if ($Errores -ge 0 -and $lineasError -ne $Errores) { $ok = $false }
     }
     catch {
         $ok = $false
@@ -78,7 +84,8 @@ function Test-ParityCase([string]$Nombre, [int]$Codigo, [string]$Etiqueta, [scri
     }
     if ($ok) { Write-Output "PASS $Nombre" }
     else {
-        Write-Output "FAIL $Nombre (codigo $($r.Codigo), se esperaba $Codigo con '$Etiqueta')"
+        $esperados = if ($Errores -ge 0) { " y $Errores error(es)" } else { '' }
+        Write-Output "FAIL $Nombre (codigo $($r.Codigo), se esperaba $Codigo con '$Etiqueta'$esperados)"
         Write-Output ($r.Salida.TrimEnd() -split "`n" | ForEach-Object { "     $_" })
         $Fallos.Add($Nombre)
     }
@@ -111,7 +118,7 @@ try {
     # Omision y criterio nuevo sin clasificar.
     Test-ParityCase 'omision-fila-borrada' 1 '[OMISION] C05' {
         param($d) Edit-ParityLine $d 'paridad/A.psv' 'C05|' { param($l) $null }
-    }
+    } -Errores 1
     Test-ParityCase 'criterio-nuevo-sin-fila' 1 '[OMISION] C99' {
         param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C01 $Raya" { param($l) $l; "- [ ] C99 $Raya Criterio de prueba." }
     }
@@ -122,29 +129,109 @@ try {
         param($d) Edit-ParityLine $d 'paridad/A.psv' 'C01|' { param($l) $l; ('C99' + $l.Substring(3)) }
     }
     # Casillas con forma casi correcta: antes se ignoraban en silencio.
+    # Cada linea se anade tras C01 y debe dar un solo error FORMATO con el motivo indicado.
+    $Semiraya = [string][char]0x2013
     $casillas = [ordered]@{
-        'casilla-con-guion'      = '- [ ] C99 - Criterio con guion.'
-        'casilla-en-minuscula'   = "- [ ] c99 $Raya Criterio en minuscula."
-        'casilla-con-asterisco'  = "* [ ] C99 $Raya Criterio con otro marcador."
-        'casilla-con-tres-cifras' = "- [ ] C100 $Raya Criterio de tres cifras."
-        'casilla-con-dos-espacios' = "- [ ] C99  $Raya Criterio con dos espacios."
+        'casilla-con-guion'                 = @('- [ ] C99 - Criterio con guion.', "guion '-' en vez de raya")
+        'casilla-en-minuscula'              = @("- [ ] c99 $Raya Criterio en minuscula.", "ID 'c99'")
+        'casilla-con-asterisco'             = @("* [ ] C99 $Raya Criterio con otro marcador.", "marcador '*'")
+        'casilla-con-tres-cifras'           = @("- [ ] C100 $Raya Criterio de tres cifras.", "ID 'C100'")
+        'casilla-con-dos-espacios'          = @("- [ ] C99  $Raya Criterio con dos espacios.", 'un solo espacio entre el ID')
+        'casilla-con-separador-vertical'    = @('- [ ] C99 | Criterio con barra.', "separador vertical '|' en vez de raya")
+        'casilla-con-barra-y-raya-despues'  = @("- [ ] C99 | Criterio con barra $Raya y raya despues.", "separador vertical '|' en vez de raya")
+        'casilla-con-semiraya'              = @("- [ ] C99 $Semiraya Criterio con semiraya.", 'semiraya U+2013')
+        'casilla-con-dos-puntos'            = @('- [ ] C99: Criterio con dos puntos.', 'dos puntos en vez de raya')
+        'casilla-sin-espacio-tras-raya'     = @("- [ ] C99 ${Raya}Criterio pegado.", 'un solo espacio tras el separador')
+        'casilla-sin-texto'                 = @("- [ ] C99 $Raya   ", 'sin texto')
+        'casilla-sin-id'                    = @('- [ ] Casilla sin ID de criterio.', 'casilla sin un ID de criterio')
+        'casilla-en-lista-numerada'         = @("1. [ ] C99 $Raya Criterio en lista numerada.", 'casilla en una lista numerada')
+        'casilla-en-lista-con-parentesis'   = @("2) [x] C99 $Raya Criterio en lista numerada.", 'casilla en una lista numerada')
+        'casilla-sangrada'                  = @("  - [ ] C99 $Raya Criterio sangrado.", 'casilla sangrada')
+        'casilla-en-cita'                   = @("> - [ ] C99 $Raya Criterio citado.", 'casilla dentro de una cita')
+        'casilla-sin-guion'                 = @("[ ] C99 $Raya Criterio sin guion.", 'casilla sin guion delante')
+        'casilla-rara'                      = @("- [-] C99 $Raya Casilla con otro signo.", "casilla '[-]'")
+        'sin-casilla-en-lista-numerada'     = @("1. C99 $Raya Criterio escondido.", 'C99 parece un criterio sin casilla en una lista numerada')
+        'sin-casilla-en-lista-con-barra'    = @('3) C99 | Criterio escondido.', 'C99 parece un criterio sin casilla en una lista numerada')
+        'sin-casilla-en-vineta'             = @("- C99 $Raya Criterio escondido.", 'C99 parece un criterio sin casilla en una vineta')
+        'sin-casilla-en-linea-suelta'       = @("C99 $Raya Criterio escondido.", 'C99 parece un criterio sin casilla en una linea suelta')
+        'sin-casilla-en-titulo'             = @("#### C99 $Raya Criterio escondido.", 'C99 parece un criterio sin casilla en un titulo')
+        'sin-casilla-en-cita'               = @("> C99 $Raya Criterio escondido.", 'C99 parece un criterio sin casilla en una cita')
+        'sin-casilla-barra-pegada-al-texto' = @('1. C90 |texto oculto.', 'C90 parece un criterio sin casilla en una lista numerada')
+        'sin-casilla-semiraya-pegada'       = @("1. C90 ${Semiraya}texto oculto.", 'C90 parece un criterio sin casilla en una lista numerada')
+        'sin-casilla-guion-pegado'          = @('- C90 -texto oculto.', 'C90 parece un criterio sin casilla en una vineta')
+        'sin-casilla-con-dos-puntos'        = @('- C90: Criterio escondido.', 'C90 parece un criterio sin casilla en una vineta')
+        'casilla-pegada-al-id'              = @("- [ ]C90 $Raya Texto.", 'se espera un solo espacio tras la casilla')
+        'casilla-pegada-al-guion'           = @("-[ ] C90 $Raya Texto.", 'falta un espacio entre el guion y la casilla')
     }
     foreach ($nombre in $casillas.Keys) {
-        $script:LineaCasilla = $casillas[$nombre]
-        Test-ParityCase $nombre 1 '[FORMATO] NEW-SYSTEM-CHECKLIST.md' {
+        $script:LineaCasilla = $casillas[$nombre][0]
+        Test-ParityCase $nombre 1 $casillas[$nombre][1] {
             param($d) $linea = $script:LineaCasilla
             Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C01 $Raya" { param($l) $l; $linea }.GetNewClosure()
-        }
+        } -Errores 1
     }
-    Test-ParityCase 'barra-en-el-texto-del-criterio' 1 "contiene '|'" {
+
+    # Un criterio existente mal escrito da un solo error: su fila en A.psv no se cuenta tambien como huerfana.
+    Test-ParityCase 'criterio-existente-con-barra-sin-cascada' 1 "separador vertical '|' en vez de raya" {
+        param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C05 $Raya" { param($l) $l.Replace(" $Raya ", ' | ') }
+    } -Errores 1
+    Test-ParityCase 'criterio-existente-en-lista-numerada-sin-cascada' 1 'C05 parece un criterio sin casilla en una lista numerada' {
+        param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C05 $Raya" { param($l) '1. ' + $l.Substring(6) }
+    } -Errores 1
+    Test-ParityCase 'criterio-existente-sin-casilla-sin-cascada' 1 'C05 parece un criterio sin casilla en una vineta' {
+        param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C05 $Raya" { param($l) '- ' + $l.Substring(6) }
+    } -Errores 1
+    # Evitar la cascada no oculta errores independientes: una linea mal escrita que nombra C05 no tapa que
+    # su fila falte en A.psv, porque el criterio C05 valido sigue en el checklist.
+    Test-ParityCase 'mencion-mal-escrita-no-oculta-omision' 1 '[OMISION] C05' {
+        param($d)
+        Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C05 $Raya" { param($l) $l; "1. C05 $Raya Copia escondida." }
+        Edit-ParityLine $d 'paridad/A.psv' 'C05|' { param($l) $null }
+    } -Errores 2
+    Test-ParityCase 'varios-criterios-escondidos-uno-por-linea' 1 '[FORMATO]' {
+        param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] T10 $Raya" { param($l) $l; "1. T98 $Raya Uno."; "2. T99 | Dos." }
+    } -Errores 2
+
+    # Casos validos que se parecen a un criterio y no deben dar error.
+    Test-ParityCase 'positivo-texto-libre-parecido-a-criterio' 0 'Paridad OK' {
+        param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' '## Registro de resultados' { param($l)
+            '1. Abrir el dibujo de prueba.'
+            '2) Revisar C01 y C02 juntos.'
+            "- C01${Semiraya}C04 se prueban en bloque."
+            '- C01-C04 tambien en bloque.'
+            '| C05 | Fila de tabla | con barras |'
+            "Una frase con raya $Raya y un separador | en prosa."
+            '- Marcar [x] solo con evidencia.'
+            '- L15: revision estatica.'
+            'H226 - nota de cambio.'
+            '- x86: soporte.'
+            "- C01 $Semiraya C04: pasar de estandar."
+            "## C01${Raya}C04 cotas"
+            '  | C06 | Fila de tabla sangrada |'
+            ''
+            $l
+        }.GetNewClosure()
+    } -Errores 0
+    Test-ParityCase 'positivo-casillas-marcadas' 0 'Paridad OK' {
+        param($d)
+        Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C01 $Raya" { param($l) '- [x] ' + $l.Substring(6) }
+        Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] Q01 $Raya" { param($l) '- [X] ' + $l.Substring(6) }
+    } -Errores 0
+    Test-ParityCase 'positivo-barra-en-texto-de-control' 0 'Paridad OK' {
+        param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] X01 $Raya" { param($l) $l + ' | con barra, fuera de la matriz' }
+    } -Errores 0
+    Test-ParityCase 'positivo-raya-dentro-del-texto' 0 'regenerado' {
+        param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C01 $Raya" { param($l) $l + " $Raya con una raya interior" }
+    } -Escribir -Errores 0
+    Test-ParityCase 'barra-en-el-texto-del-criterio' 1 "contiene el separador vertical '|'" {
         param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C01 $Raya" { param($l) $l + ' | otra columna' }
-    }
+    } -Errores 1
 
     # Duplicados.
     Test-ParityCase 'duplicado-en-el-mismo-archivo' 1 '[DUPLICADO]' {
         param($d) Edit-ParityLine $d 'paridad/B.psv' 'U01|' { param($l) $l; $l }
     }
-    Test-ParityCase 'duplicado-en-otro-archivo' 1 '[DUPLICADO] C.psv' {
+    Test-ParityCase 'duplicado-en-otro-archivo' 1 '[DUPLICADO] C.psv' -Errores 1 -Preparar {
         param($d) $fila = @((Get-Content -LiteralPath (Join-Path $d 'paridad/A.psv') -Encoding UTF8) | Where-Object { $_.StartsWith('V01|') })[0]
         Edit-ParityLine $d 'paridad/C.psv' 'M01|' { param($l) $l; $fila }.GetNewClosure()
     }
@@ -153,7 +240,18 @@ try {
     }
     Test-ParityCase 'sistema-duplicado' 1 '[DUPLICADO] sistemas.psv' {
         param($d) Edit-ParityLine $d 'paridad/sistemas.psv' "$PrimerSistema|" { param($l) $l; $l }
-    }
+    } -Errores 1
+    Test-ParityCase 'linea-vacia-en-sistemas-no-oculta-filas' 1 '[ESTADO] A.psv' {
+        param($d)
+        Edit-ParityText $d 'paridad/sistemas.psv' { param($t) $t.TrimEnd() + "`r`n`r`n" }
+        Edit-ParityLine $d 'paridad/A.psv' 'C01|' { param($l) 'C01|Z' + $l.Substring(5) }
+    } -Errores 2
+    Test-ParityCase 'sistema-con-clave-invalida-avisa' 1 'AVISO No se revisan' {
+        param($d) Edit-ParityLine $d 'paridad/sistemas.psv' "$UltimoSistema|" { param($l) 'x' + $l }
+    } -Errores 1
+    Test-ParityCase 'sistemas-sin-filas' 1 'sistemas.psv no tiene ningun sistema' {
+        param($d) Edit-ParityText $d 'paridad/sistemas.psv' { param($t) $t.Replace("`r`n", "`n").Split("`n")[0] + "`r`n" }
+    } -Errores 1
 
     # Estados invalidos.
     Test-ParityCase 'estado-desconocido' 1 '[ESTADO] C.psv' {
@@ -173,6 +271,9 @@ try {
     Test-ParityCase 'columna-sin-sistema' 1 '[SISTEMA]' {
         param($d) Edit-ParityLine $d 'paridad/sistemas.psv' "$UltimoSistema|" { param($l) $null }
     }
+    Test-ParityCase 'linea-vacia-en-psv' 1 'linea vacia' {
+        param($d) Edit-ParityLine $d 'paridad/A.psv' 'C05|' { param($l) ''; $l }
+    } -Errores 1
 
     # Cierre y controles fuera de la matriz.
     Test-ParityCase 'control-x-en-la-matriz' 1 'X01 es de control' {
@@ -190,7 +291,22 @@ try {
     }
     Test-ParityCase 'campo-de-menos' 1 '[FORMATO]' {
         param($d) Edit-ParityLine $d 'paridad/C.psv' 'M04|' { param($l) $l.Substring(0, $l.LastIndexOf('|')) }
-    }
+    } -Errores 1
+    Test-ParityCase 'id-de-fila-en-minuscula' 1 "ID 'c05' no valido" {
+        param($d) Edit-ParityLine $d 'paridad/A.psv' 'C05|' { param($l) 'c' + $l.Substring(1) }
+    } -Errores 1
+    Test-ParityCase 'grupo-con-tipo-invalido-sin-cascada' 1 "tipo 'otro'" {
+        param($d) Edit-ParityLine $d 'paridad/grupos.psv' 'C|' { param($l) $p = $l.Split('|'); $p[1] = 'otro'; $p -join '|' }
+    } -Errores 1
+    Test-ParityCase 'grupos-ilegible-sin-cascada' 1 '[FORMATO] grupos.psv' {
+        param($d) Edit-ParityText $d 'paridad/grupos.psv' { param($t) '' }
+    } -Errores 1
+    Test-ParityCase 'checklist-ausente-sin-cascada' 1 '[FORMATO] No existe' {
+        param($d) Remove-Item -LiteralPath (Join-Path $d 'NEW-SYSTEM-CHECKLIST.md')
+    } -Errores 1
+    Test-ParityCase 'matriz-ausente' 1 '[FORMATO] No existe' {
+        param($d) Remove-Item -LiteralPath (Join-Path $d 'FEATURE-PARITY.md')
+    } -Errores 1
     Test-ParityCase 'nota-vacia' 1 '[FORMATO]' {
         param($d) Edit-ParityLine $d 'paridad/A.psv' 'C02|' { param($l) $p = $l.Split('|'); $p[$p.Length - 2] = ' '; $p -join '|' }
     }

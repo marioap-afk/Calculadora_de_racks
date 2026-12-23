@@ -5,7 +5,16 @@ Valida los datos de la matriz de paridad funcional y regenera sus tablas desde l
 .DESCRIPTION
 Fuentes de verdad, todas bajo docs/:
   NEW-SYSTEM-CHECKLIST.md   texto y orden de cada criterio (lineas "- [ ] C01 <raya U+2014> texto").
-                            Toda linea con casilla ("- [ ]", "* [x]"...) debe tener esa forma exacta, o es un error.
+                            Toda linea con casilla ("- [ ]", "* [x]", "1. [ ]"...) debe tener esa forma exacta, o es un
+                            error. Tambien lo es una linea que parece un criterio sin casilla: un ID seguido de raya,
+                            semiraya, guion, "|" o ":" al principio de una vineta, una lista numerada, un titulo, una
+                            cita o una linea suelta ("1. C01 <raya> texto", "- C01 | texto"). Las filas de tabla
+                            ("| C01 | ...") y los rangos ("C01-C04") no son criterios y se aceptan.
+
+Un error no arrastra otros: si una linea, una fila o un grupo ya fallo, sus consecuencias (criterio sin fila,
+fila sin criterio, grupo ausente) no se vuelven a contar. Si sistemas.psv pierde una clave (fila descartada,
+clave o nombre invalidos) no se revisan las filas, porque todas sus cabeceras fallarian por la misma causa; se
+avisa con una linea AVISO. Sin casilla, un ID con guion o dos puntos solo cuenta si es de un grupo conocido.
   paridad/grupos.psv        prefijo del criterio -> tipo (funcional, cierre, control), archivo de datos y titulo.
   paridad/sistemas.psv      columnas de la matriz, en orden.
   paridad/A.psv B.psv C.psv un estado por sistema, nota y evidencia de cada criterio funcional.
@@ -51,9 +60,24 @@ $Errores = New-Object 'System.Collections.Generic.List[string]'
 $CodigosEstado = @('F', 'P', 'V', 'S', 'N')
 $NombresEstado = @{ F = 'Falta'; P = 'Parcial'; V = 'Por verificar'; S = 'Soporte'; N = 'No aplica' }
 $Tipos = @('funcional', 'cierre', 'control')
+$Avisos = New-Object 'System.Collections.Generic.List[string]'
+# Identificadores de lineas ya rechazadas, por tipo: 'grupo' (grupos.psv), 'sistema' (sistemas.psv), 'criterio'
+# (checklist) y 'fila' (A/B/C.psv). Sirven para no informar en cascada de lo que se sigue de ese mismo error, sin
+# ocultar errores de otro tipo.
+$Rechazados = New-Object 'System.Collections.Generic.HashSet[string]'
+# Filas descartadas por tipo, aunque su primer campo este vacio.
+$Descartadas = @{}
 
 function Add-ParityError([string]$Codigo, [string]$Mensaje) {
     $Errores.Add("[$Codigo] $Mensaje")
+}
+
+function Add-ParityRejected([string]$Tipo, [string]$Id) {
+    if ($Id.Trim() -ne '') { [void]$Rechazados.Add($Tipo + ':' + $Id.Trim().ToUpperInvariant()) }
+}
+
+function Test-ParityRejected([string]$Tipo, [string]$Id) {
+    return $Rechazados.Contains($Tipo + ':' + $Id.Trim().ToUpperInvariant())
 }
 
 function Read-ParityLines([string]$Ruta) {
@@ -70,7 +94,7 @@ function Read-ParityLines([string]$Ruta) {
 }
 
 # Lee un .psv con cabecera fija. Devuelve filas { Linea; Campos } o $null si la cabecera no coincide.
-function Read-ParityTable([string]$Ruta, [string[]]$Cabecera, [string]$CodigoCabecera) {
+function Read-ParityTable([string]$Ruta, [string[]]$Cabecera, [string]$CodigoCabecera, [string]$TipoId) {
     $nombre = Split-Path -Leaf $Ruta
     $lineas = Read-ParityLines $Ruta
     $filas = New-Object 'System.Collections.Generic.List[object]'
@@ -97,6 +121,8 @@ function Read-ParityTable([string]$Ruta, [string[]]$Cabecera, [string]$CodigoCab
         }
         $campos = $lineas[$i].Split('|')
         if ($campos.Length -ne $Cabecera.Length) {
+            Add-ParityRejected $TipoId $campos[0]
+            $script:Descartadas[$TipoId] = 1 + $(if ($script:Descartadas.ContainsKey($TipoId)) { $script:Descartadas[$TipoId] } else { 0 })
             Add-ParityError 'FORMATO' "$nombre linea ${n}: $($campos.Length) campos, se esperaban $($Cabecera.Length)"
             continue
         }
@@ -109,18 +135,22 @@ $Paridad = Join-Path $Docs 'paridad'
 
 # 1. Grupos de criterios.
 $Grupos = [ordered]@{}
-$tabla = Read-ParityTable (Join-Path $Paridad 'grupos.psv') @('Prefijo', 'Tipo', 'Datos', 'Titulo') 'FORMATO'
-if ($null -ne $tabla) {
+$tabla = Read-ParityTable (Join-Path $Paridad 'grupos.psv') @('Prefijo', 'Tipo', 'Datos', 'Titulo') 'FORMATO' 'grupo'
+# Sin grupos legibles cada criterio fallaria por la misma causa: solo se revisa la forma del checklist.
+$GruposLegibles = ($null -ne $tabla)
+if ($GruposLegibles) {
     foreach ($f in $tabla) {
         $p, $t, $d, $ti = $f.Campos
         $donde = "grupos.psv linea $($f.Linea)"
-        if ($p -cnotmatch '^[A-Z]$') { Add-ParityError 'FORMATO' "${donde}: prefijo '$p' no es una letra mayuscula"; continue }
+        if ($p -cnotmatch '^[A-Z]$') { Add-ParityRejected 'grupo' $p; Add-ParityError 'FORMATO' "${donde}: prefijo '$p' no es una letra mayuscula"; continue }
         if ($Grupos.Contains($p)) { Add-ParityError 'DUPLICADO' "${donde}: prefijo $p repetido"; continue }
-        if ($Tipos -cnotcontains $t) { Add-ParityError 'FORMATO' "${donde}: tipo '$t' no es funcional, cierre ni control"; continue }
+        if ($Tipos -cnotcontains $t) { Add-ParityRejected 'grupo' $p; Add-ParityError 'FORMATO' "${donde}: tipo '$t' no es funcional, cierre ni control"; continue }
         if ($t -ceq 'funcional' -and ($d -cnotmatch '^[A-Z]$' -or $ti.Trim() -eq '')) {
+            Add-ParityRejected 'grupo' $p
             Add-ParityError 'FORMATO' "${donde}: un grupo funcional necesita archivo de datos (una letra) y titulo"; continue
         }
         if ($t -cne 'funcional' -and $d -ne '') {
+            Add-ParityRejected 'grupo' $p
             Add-ParityError 'FORMATO' "${donde}: el grupo $p ($t) no entra en la matriz y no lleva archivo de datos"; continue
         }
         $Grupos[$p] = [pscustomobject]@{ Prefijo = $p; Tipo = $t; Datos = $d; Titulo = $ti }
@@ -129,73 +159,178 @@ if ($null -ne $tabla) {
 
 # 2. Sistemas (columnas de la matriz).
 $Sistemas = New-Object 'System.Collections.Generic.List[object]'
-$tabla = Read-ParityTable (Join-Path $Paridad 'sistemas.psv') @('Clave', 'Sistema', 'Corte auditado') 'FORMATO'
+$erroresAntes = $Errores.Count
+$clavesPerdidas = 0
+$tabla = Read-ParityTable (Join-Path $Paridad 'sistemas.psv') @('Clave', 'Sistema', 'Corte auditado') 'FORMATO' 'sistema'
 if ($null -ne $tabla) {
     foreach ($f in $tabla) {
         $clave, $nombre, $corte = $f.Campos
         $donde = "sistemas.psv linea $($f.Linea)"
-        if ($clave -cnotmatch '^[A-Z][A-Z0-9]{1,3}$') { Add-ParityError 'FORMATO' "${donde}: clave '$clave' no valida"; continue }
+        if ($clave -cnotmatch '^[A-Z][A-Z0-9]{1,3}$') { $clavesPerdidas++; Add-ParityError 'FORMATO' "${donde}: clave '$clave' no valida"; continue }
         if (@($Sistemas | Where-Object { $_.Clave -ceq $clave }).Count -gt 0) { Add-ParityError 'DUPLICADO' "${donde}: sistema $clave repetido"; continue }
-        if ($nombre.Trim() -eq '' -or $corte.Trim() -eq '') { Add-ParityError 'FORMATO' "${donde}: falta el nombre o el corte auditado de $clave"; continue }
+        if ($nombre.Trim() -eq '' -or $corte.Trim() -eq '') { $clavesPerdidas++; Add-ParityError 'FORMATO' "${donde}: falta el nombre o el corte auditado de $clave"; continue }
         $Sistemas.Add([pscustomobject]@{ Clave = $clave; Nombre = $nombre; Corte = $corte })
     }
 }
 $Claves = [string[]]@($Sistemas | ForEach-Object { $_.Clave })
+if ($Errores.Count -eq $erroresAntes -and $Sistemas.Count -eq 0) { Add-ParityError 'FORMATO' 'sistemas.psv no tiene ningun sistema' }
+# Si se perdio una clave (tabla ilegible, fila descartada, clave o nombre invalidos), las cabeceras de todos los
+# .psv de datos fallarian por la misma causa y no se revisan. Una linea vacia o un sistema repetido no cambian
+# las claves: las filas se siguen revisando.
+if ($Descartadas.ContainsKey('sistema')) { $clavesPerdidas += $Descartadas['sistema'] }
+$SistemasValidos = ($null -ne $tabla) -and ($clavesPerdidas -eq 0) -and ($Sistemas.Count -gt 0)
 
 # 3. Criterios del checklist.
 $Criterios = New-Object 'System.Collections.Generic.List[object]'
 $PorId = @{}
+$Semiraya = [string][char]0x2013
+$FormaValida = "'- [ ] C01 $Raya texto' (guion y espacio al principio de la linea, casilla, una letra mayuscula y dos cifras, un espacio, raya U+2014, un espacio, texto)"
 $patron = '^- \[[ xX]\] ([A-Z][0-9]{2}) ' + $Raya + ' (.+)$'
-$lineas = Read-ParityLines (Join-Path $Docs 'NEW-SYSTEM-CHECKLIST.md')
+# Cualquier linea con casilla tras un marcador de lista (vineta, numero, cita, sangria).
+$patronCasilla = '^\s*(?:>\s*)*(?:[-*+]|[0-9]+[.)])\s*\[[^\]]?\]'
+# Lo que parece un criterio: marcador opcional, casilla opcional, un ID y un separador. No empieza por '|', asi
+# que una fila de tabla nunca encaja.
+$patronCasi = '^(?<pre>\s*(?:>\s*)*(?:#{1,6}\s+|[-*+]\s*|[0-9]+[.)]\s*)?)(?<caja>\[[^\]]?\]\s*)?' +
+    '(?<id>[A-Za-z][0-9]{2,3})(?![0-9A-Za-z])(?<a>\s*)(?<sep>' + $Raya + '|' + $Semiraya + '|-|\||:)(?<b>\s*)(?<texto>.*)$'
+
+# Explica por que una linea que no tiene la forma valida parece un criterio. Devuelve $null si no lo parece.
+function Get-NearCriterion([string]$Linea) {
+    $m = [regex]::Match($Linea, $patronCasi)
+    if ($m.Success -and $m.Groups['caja'].Value -eq '') {
+        $sepLibre = $m.Groups['sep'].Value
+        $pegado = ($m.Groups['a'].Value -eq '' -and $m.Groups['b'].Value -eq '' -and $m.Groups['texto'].Value -ne '')
+        # Sin casilla no es un criterio:
+        # - una palabra compuesta pegada a ambos lados ("A10:B", "C01-a"), salvo con la raya;
+        # - un rango, con o sin espacios ("C01-C04", "C01 - C04", "C01<raya>C04");
+        # - con guion o dos puntos, un ID que no tiene la forma de un criterio de un grupo conocido
+        #   ("H226 - nota", "- L15: revision", "- x86: soporte").
+        $rango = $m.Groups['texto'].Value -match '^[A-Za-z][0-9]{2,3}(?![0-9A-Za-z])'
+        $debil = ($sepLibre -ceq '-' -or $sepLibre -ceq ':') -and
+            ($m.Groups['id'].Value -cnotmatch '^[A-Z][0-9]{2}$' -or -not $Grupos.Contains($m.Groups['id'].Value.Substring(0, 1)))
+        if (($pegado -and $sepLibre -cne $Raya) -or $rango -or $debil) { $m = [System.Text.RegularExpressions.Match]::Empty }
+    }
+    $conCasilla = $Linea -match $patronCasilla
+    if (-not $m.Success -and -not $conCasilla) { return $null }
+    $problemas = New-Object 'System.Collections.Generic.List[string]'
+    if (-not $m.Success) {
+        $problemas.Add("casilla sin un ID de criterio seguido de raya U+2014")
+        return [pscustomobject]@{ Id = ''; Problemas = $problemas.ToArray() }
+    }
+    $id = $m.Groups['id'].Value
+    $pre = $m.Groups['pre'].Value
+    $caja = $m.Groups['caja'].Value
+    $sep = $m.Groups['sep'].Value
+    if ($caja -eq '') {
+        $lugar = if ($pre -match '[0-9]+[.)]') { 'en una lista numerada' }
+            elseif ($pre -match '#') { 'en un titulo' }
+            elseif ($pre -match '[-*+]') { 'en una vineta sin casilla' }
+            elseif ($pre -match '>') { 'en una cita' }
+            else { 'en una linea suelta' }
+        $problemas.Add("$id parece un criterio sin casilla $lugar")
+    }
+    else {
+        if ($pre -match '[0-9]+[.)]') { $problemas.Add('casilla en una lista numerada') }
+        elseif ($pre -match '>') { $problemas.Add('casilla dentro de una cita') }
+        elseif ($pre -match '^\s+') { $problemas.Add('casilla sangrada') }
+        elseif ($pre.Trim() -eq '') { $problemas.Add('casilla sin guion delante') }
+        elseif ($pre.Trim() -cne '-') { $problemas.Add("marcador '$($pre.Trim())' en vez de '-'") }
+        elseif ($pre -ceq '-') { $problemas.Add('falta un espacio entre el guion y la casilla') }
+        elseif ($pre -cne '- ') { $problemas.Add('se espera un solo espacio entre el guion y la casilla') }
+        $marca = $caja.TrimEnd()
+        if ($marca -cnotmatch '^\[[ xX]\]$') { $problemas.Add("casilla '$marca' en vez de '[ ]' o '[x]'") }
+        elseif ($caja -cne "$marca ") { $problemas.Add('se espera un solo espacio tras la casilla') }
+    }
+    if ($id -cnotmatch '^[A-Z][0-9]{2}$') { $problemas.Add("ID '$id' en vez de una letra mayuscula y dos cifras") }
+    if ($sep -ceq '|') { $problemas.Add("separador vertical '|' en vez de raya U+2014") }
+    elseif ($sep -ceq $Semiraya) { $problemas.Add('semiraya U+2013 en vez de raya U+2014') }
+    elseif ($sep -ceq '-') { $problemas.Add("guion '-' en vez de raya U+2014") }
+    elseif ($sep -ceq ':') { $problemas.Add("dos puntos en vez de raya U+2014") }
+    if ($m.Groups['a'].Value -cne ' ') { $problemas.Add('se espera un solo espacio entre el ID y el separador') }
+    if ($m.Groups['b'].Value -cne ' ' -and $m.Groups['texto'].Value -ne '') { $problemas.Add('se espera un solo espacio tras el separador') }
+    if ($m.Groups['texto'].Value.Trim() -eq '') { $problemas.Add('sin texto') }
+    if ($problemas.Count -eq 0) { $problemas.Add('forma no reconocida') }
+    return [pscustomobject]@{ Id = $id; Problemas = $problemas.ToArray() }
+}
+
+$RutaChecklist = Join-Path $Docs 'NEW-SYSTEM-CHECKLIST.md'
+$ChecklistLegible = Test-Path -LiteralPath $RutaChecklist -PathType Leaf
+$lineas = Read-ParityLines $RutaChecklist
+$erroresAntes = $Errores.Count
 for ($i = 0; $i -lt $lineas.Length; $i++) {
+    $donde = "NEW-SYSTEM-CHECKLIST.md linea $($i + 1)"
     if ($lineas[$i] -cnotmatch $patron) {
-        # Una casilla con forma casi correcta (guion en vez de raya, minuscula, otro marcador, ID de tres cifras)
-        # seria un criterio ignorado en silencio: se rechaza.
-        if ($lineas[$i] -match '^\s*[-*+]\s*\[[ xX]\]') {
-            Add-ParityError 'FORMATO' ("NEW-SYSTEM-CHECKLIST.md linea $($i + 1): casilla sin la forma '- [ ] C01 $Raya texto' " +
-                "(una letra mayuscula, dos cifras, un espacio, raya U+2014, un espacio)")
+        # Una casilla con forma casi correcta, o un criterio sin casilla, seria un criterio ignorado en silencio.
+        $casi = Get-NearCriterion $lineas[$i]
+        if ($null -ne $casi) {
+            Add-ParityRejected 'criterio' $casi.Id
+            Add-ParityError 'FORMATO' "${donde}: $($casi.Problemas -join '; '). Forma valida: $FormaValida"
         }
         continue
     }
     $id = $Matches[1]
     $texto = $Matches[2]
-    $donde = "NEW-SYSTEM-CHECKLIST.md linea $($i + 1)"
+    if ($texto.Trim() -eq '') { Add-ParityRejected 'criterio' $id; Add-ParityError 'FORMATO' "${donde}: $id sin texto. Forma valida: $FormaValida"; continue }
     if ($PorId.ContainsKey($id)) { Add-ParityError 'DUPLICADO' "${donde}: criterio $id repetido"; continue }
+    if (-not $GruposLegibles) { continue }
     $g = $id.Substring(0, 1)
     if (-not $Grupos.Contains($g)) {
-        Add-ParityError 'CRITERIO' "${donde}: $id no tiene grupo en grupos.psv (criterio nuevo sin clasificar)"; continue
+        Add-ParityRejected 'criterio' $id
+        # Si el grupo existe pero su linea fallo, ese error ya lo explica.
+        if (-not (Test-ParityRejected 'grupo' $g)) {
+            Add-ParityError 'CRITERIO' "${donde}: $id no tiene grupo en grupos.psv (criterio nuevo sin clasificar)"
+        }
+        continue
     }
     if ($Grupos[$g].Tipo -ceq 'funcional' -and $texto.Contains('|')) {
-        Add-ParityError 'FORMATO' "${donde}: el texto de $id contiene '|', que romperia la tabla generada"; continue
+        Add-ParityRejected 'criterio' $id
+        Add-ParityError 'FORMATO' ("${donde}: el texto de $id contiene el separador vertical '|', que romperia la tabla generada " +
+            "(la raya U+2014 si se admite dentro del texto)")
+        continue
     }
     $c = [pscustomobject]@{ Id = $id; Texto = $texto; Grupo = $Grupos[$g] }
     $PorId[$id] = $c
     $Criterios.Add($c)
 }
-if ($Criterios.Count -eq 0) { Add-ParityError 'FORMATO' ("NEW-SYSTEM-CHECKLIST.md no tiene criterios con la forma '- [ ] C01 $Raya texto'") }
+# Si el checklist no existe ya hay un error; si los grupos no se leyeron, los criterios no se clasifican.
+$ChecklistValido = $ChecklistLegible -and $GruposLegibles
+if ($ChecklistValido -and $Criterios.Count -eq 0 -and $Errores.Count -eq $erroresAntes) {
+    Add-ParityError 'FORMATO' ("NEW-SYSTEM-CHECKLIST.md no tiene criterios con la forma '- [ ] C01 $Raya texto'")
+}
 
 # 4. Filas de la matriz.
 $Filas = @{}
 $ArchivosIlegibles = New-Object 'System.Collections.Generic.List[string]'
 $cabecera = [string[]](@('ID') + $Claves + @('Nota', 'Evidencia'))
 $archivos = @($Grupos.Values | Where-Object { $_.Tipo -ceq 'funcional' } | ForEach-Object { $_.Datos } | Select-Object -Unique)
+if (-not $SistemasValidos -and $archivos.Count -gt 0) {
+    $Avisos.Add("No se revisan $(@($archivos | ForEach-Object { "$_.psv" }) -join ', ') hasta corregir sistemas.psv: sus cabeceras dependen de el.")
+}
 foreach ($a in $archivos) {
-    $tabla = Read-ParityTable (Join-Path $Paridad "$a.psv") $cabecera 'SISTEMA'
+    if (-not $SistemasValidos) { $ArchivosIlegibles.Add($a); continue }
+    $tabla = Read-ParityTable (Join-Path $Paridad "$a.psv") $cabecera 'SISTEMA' 'fila'
     if ($null -eq $tabla) { $ArchivosIlegibles.Add($a); continue }
     foreach ($f in $tabla) {
         $c = $f.Campos
         $id = $c[0]
         $donde = "$a.psv linea $($f.Linea)"
-        if ($id -cnotmatch '^[A-Z][0-9]{2}$') { Add-ParityError 'FORMATO' "${donde}: ID '$id' no valido"; continue }
+        if ($id -cnotmatch '^[A-Z][0-9]{2}$') { Add-ParityRejected 'fila' $id; Add-ParityError 'FORMATO' "${donde}: ID '$id' no valido"; continue }
         $g = $id.Substring(0, 1)
-        if (-not $Grupos.Contains($g)) { Add-ParityError 'CRITERIO' "${donde}: $id no tiene grupo en grupos.psv"; continue }
+        if (-not $Grupos.Contains($g)) {
+            Add-ParityRejected 'fila' $id
+            if (-not (Test-ParityRejected 'grupo' $g)) { Add-ParityError 'CRITERIO' "${donde}: $id no tiene grupo en grupos.psv" }
+            continue
+        }
         $grupo = $Grupos[$g]
         if ($grupo.Tipo -cne 'funcional') {
             Add-ParityError 'FUERA' "${donde}: $id es de $($grupo.Tipo); no entra en la matriz funcional ni en sus totales"; continue
         }
-        if ($grupo.Datos -cne $a) { Add-ParityError 'FORMATO' "${donde}: $id pertenece a $($grupo.Datos).psv" }
+        # El duplicado va antes que el archivo: una fila copiada en otro archivo es un solo error.
         if ($Filas.ContainsKey($id)) { Add-ParityError 'DUPLICADO' "${donde}: $id ya tiene fila en $($Filas[$id].Donde)"; continue }
-        if (-not $PorId.ContainsKey($id)) { Add-ParityError 'CRITERIO' "${donde}: $id no existe en NEW-SYSTEM-CHECKLIST.md" }
+        if ($grupo.Datos -cne $a) { Add-ParityError 'FORMATO' "${donde}: $id pertenece a $($grupo.Datos).psv" }
+        # Si la linea del criterio en el checklist ya fallo, ese error lo explica.
+        if ($ChecklistValido -and -not $PorId.ContainsKey($id) -and -not (Test-ParityRejected 'criterio' $id)) {
+            Add-ParityError 'CRITERIO' "${donde}: $id no existe en NEW-SYSTEM-CHECKLIST.md"
+        }
         $estados = @{}
         for ($k = 0; $k -lt $Claves.Length; $k++) {
             $v = $c[$k + 1]
@@ -216,6 +351,8 @@ foreach ($a in $archivos) {
 foreach ($c in $Criterios) {
     if ($c.Grupo.Tipo -cne 'funcional') { continue }
     if ($ArchivosIlegibles -ccontains $c.Grupo.Datos) { continue }
+    # Una fila rechazada por su forma ya tiene su error.
+    if (Test-ParityRejected 'fila' $c.Id) { continue }
     if (-not $Filas.ContainsKey($c.Id)) {
         Add-ParityError 'OMISION' "$($c.Id) esta en el checklist pero no tiene fila en $($c.Grupo.Datos).psv (sin clasificar)"
     }
@@ -287,6 +424,9 @@ function New-CriteriaSection {
 
 $RutaMatriz = Join-Path $Docs 'FEATURE-PARITY.md'
 $Cambiada = $false
+if ($Errores.Count -eq 0 -and -not (Test-Path -LiteralPath $RutaMatriz -PathType Leaf)) {
+    Add-ParityError 'FORMATO' "No existe $RutaMatriz"
+}
 if ($Errores.Count -eq 0) {
     $bruto = [IO.File]::ReadAllText($RutaMatriz, $Utf8)
     $salto = if ($bruto.Contains("`r`n")) { "`r`n" } else { "`n" }
@@ -331,6 +471,7 @@ if ($Errores.Count -eq 0) {
 
 if ($Errores.Count -gt 0) {
     foreach ($e in $Errores) { Write-Output "ERROR $e" }
+    foreach ($a in $Avisos) { Write-Output "AVISO $a" }
     Write-Output "Paridad: $($Errores.Count) error(es). No se escribio nada."
     exit 1
 }
