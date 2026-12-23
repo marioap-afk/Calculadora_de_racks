@@ -14,8 +14,56 @@
   - `9a2679a13`: revisión independiente.
 - [Contrato, implementación y guía de validación (§6 y §7)](../../initiatives/I-92-cortes-equivalentes.md).
 - [Decisiones y supuestos](../decisions/I-92.md): D-1 está resuelta en §4.
-- Estado: **candidato listo para la validación del Owner en AutoCAD. Sin integrar.** V06 no se marca entregada ni la iniciativa se cierra
-  hasta que se autorice la integración.
+- Estado: el Owner validó el candidato conjunto OV23, que contiene I-92, y ordenó integrarlo el 2026-12-23 (§ «Integración conjunta OV23»).
+
+## Integración conjunta OV23
+
+- **Rama** `codex/ov23-conjunto`, desde `main` `bde2fb8fd`. Seis merges `--no-ff` sin conflicto, ningún archivo tocado por dos lotes:
+
+  | Lote | Commit | Qué trae |
+  |---|---|---|
+  | I-92 | `eaeca2ea9` (código `9a2679a13`) | Cortes equivalentes en el panel común, con D-1 |
+  | H213 | `12d322ee6` | Variables: avisa y deja resolver el nombre repetido al recuperar una variable eliminada |
+  | H200 | `60d965a5e` (sobre `86759d456`) | RACKRENOMBRAR: buscar, «Solo con errores», contadores, «Siguiente error» y «Localizar» |
+  | H179/H182 | `97a83f312` | Push Back: el rack nuevo genera el BOM y los dibujos una sola vez |
+  | H119 | `e41766826` | Solo una prueba: el tope de 8 in cae en la rejilla del CPS |
+  | H181 | `c405aa1be` | Push Back: el comparador del estado editable no reabre la línea base compartida |
+
+- **Corrección del conjunto.** La CI [51325420316](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51325420316) de la
+  punta `db6a473e8` falló dos veces en UI parte 2, en `H200RenameWindowTests`: su oyente de errores de binding recogía los de otras clases
+  que corrían en el mismo hilo STA. `c3b99f0df` solo pone esa clase en una colección sin paralelismo, como `RealFocusWindowCollection`; la
+  aserción y el producto no cambian.
+- **FINAL_CANDIDATE_SHA `c3b99f0dfc1d9c70a1d538028f8722fcd7ae6969`.** Árbol limpio, con el candado de pruebas pesadas:
+
+  | Comprobación | Resultado |
+  |---|---|
+  | Core sin Legacy | 23 863 aprobadas, 0 fallidas, 403 omitidas |
+  | UI sin Legacy | 4 252 aprobadas, 0 fallidas, 34 omitidas |
+  | Debug de UI y de Plugin | 0 errores. ProductVersion de los cuatro ensamblados `1.0.0+c3b99f0df…` |
+  | CI de rama (push del SHA exacto) | [51331060492](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51331060492), seis trabajos aprobados |
+  | Revisión independiente de la combinación (Claude, solo lectura) | Sin hallazgos |
+
+- **H226** (`040f5c968`, verificador de paridad y su prueba, solo `docs/paridad/*.ps1`) entra encima en el merge local `6749438cb`.
+  CI [51251142082](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51251142082) de `040f5c968`: seis trabajos aprobados.
+  No cambia producto, así que no forma parte de lo validado en AutoCAD.
+- **Owner Validation.** El Owner probó en AutoCAD el DLL Debug de `c3b99f0df` y lo aprobó en conjunto el 2026-12-23: «Ya lo probé y funciona
+  bien todo». No se atribuyen resultados de pasos concretos de la guía.
+- **Orden de integración:** «integra el candidato conjunto en main junto con H226» (chat, 2026-12-23).
+- **Cierre documental:** este commit. Frente a `c3b99f0df` solo toca `docs/` y se acredita con su propia CI (ADR-0083). Paridad: V06 pasa a
+  S en SEL, DIN, PB1, PB2 y CAN; `verificar-paridad.ps1` y `probar-verificar-paridad.ps1` en verde sobre este árbol.
+- **Merge, CI de `main` y cobertura del Candidato:** en el tag anotado `integration/I-92`, que se crea después de las dos compuertas.
+- **Desviaciones aceptadas:** proceso corto (el contrato hace de Discovery y Freeze, sin conformidad READY aparte); un solo candidato y una
+  sola Owner Validation para seis lotes; H200, H213, H179/H182, H119 y H181 no son iniciativas y no tienen contrato ni tag propios.
+
+### Riesgos residuales
+
+- **I-92:** S-5 (cambio externo del catálogo con el editor abierto) y S-7 (el texto del panel no cambia con la numeración), más abajo.
+- **H200:** «Localizar» (zoom, resaltado entre transacciones, espacio papel, vista bloqueada y `U`) no tiene prueba automática en AutoCAD
+  real. El punto 3 de su revisión (resaltar referencias reasignadas) no se corrigió.
+- **H179/H182:** la divergencia entre los dos pases es teórica y el respaldo «no válido y no nulo» no tiene una prueba propia.
+- **H181:** una línea base cuyas cabeceras no se pueden copiar (viola D2) antes lanzaba y ahora compara como igual.
+- **H119:** la prueba es sintética: la rejilla y el punto están escritos a mano.
+- **Builds locales:** el aviso de entorno `missing config value GIT_CONFIG_VALUE_0` no viene del repo ni impide estampar el SHA.
 
 ## D-1: la numeración de los frentes
 
@@ -99,8 +147,8 @@ Respecto de `main`, I-92 solo añade su propia fila en `docs/ROADMAP.md`, que vi
   un cambio externo del catálogo con el editor abierto podría separar lo comparado de lo dibujado. Lo cubre el paso 11 de la guía.
 - **S-7.** El texto del panel no cambia con la numeración activada.
 - Mezzanine, Picking, Viga, Cabecera y Cama siguen fuera del alcance: I-91, I-79 e I-88, o vistas sin cortes indexados.
-- La validación en AutoCAD con la guía del §7 (el paso 7 cubre D-1) queda pendiente del Owner. Hasta entonces no se atribuye ningún
-  resultado en AutoCAD.
+- La guía del §7 (el paso 7 cubre D-1) se recorrió dentro de la Owner Validation global del candidato conjunto `c3b99f0df`; no se atribuye
+  el resultado de ningún paso concreto.
 
 ## Historia: candidato `94cf37a8c` (antes de D-1)
 

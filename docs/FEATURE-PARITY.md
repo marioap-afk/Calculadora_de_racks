@@ -19,11 +19,11 @@ Los totales orientan la revisión. No equivalen a porcentajes de calidad ni a un
 <!-- paridad:inicio resumen -->
 | Clave | Sistema | Falta | Parcial | Por verificar | Soporte | No aplica |
 |---|---|---:|---:|---:|---:|---:|
-| SEL | Selectivo | 3 | 20 | 1 | 42 | 2 |
-| DIN | Dinámico | 3 | 27 | 1 | 35 | 2 |
-| PB1 | Push Back de un sentido | 4 | 23 | 2 | 37 | 2 |
-| PB2 | Push Back de dos sentidos | 4 | 26 | 3 | 33 | 2 |
-| CAN | Cantilever | 12 | 27 | 1 | 21 | 7 |
+| SEL | Selectivo | 3 | 19 | 1 | 43 | 2 |
+| DIN | Dinámico | 3 | 26 | 1 | 36 | 2 |
+| PB1 | Push Back de un sentido | 4 | 22 | 2 | 38 | 2 |
+| PB2 | Push Back de dos sentidos | 4 | 25 | 3 | 34 | 2 |
+| CAN | Cantilever | 12 | 26 | 1 | 22 | 7 |
 | CAM | Cama de rodamiento | 12 | 25 | 1 | 13 | 17 |
 | CAB | Cabecera | 14 | 24 | 1 | 20 | 9 |
 | MEZ | Mezzanine modulado | 10 | 26 | 2 | 27 | 3 |
@@ -82,31 +82,31 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 ### Selectivo
 
 - **Falta**. M02, M03, T09.
-- **Parcial**. V06, V12, V13, V14, U02, U03, U04, U07, U08, U09, U10, P04, P09, M04, M08, T02, T05, T06, T08, T10.
+- **Parcial**. V12, V13, V14, U02, U03, U04, U07, U08, U09, U10, P04, P09, M04, M08, T02, T05, T06, T08, T10.
 - **Por verificar**. C09.
 
 ### Dinámico
 
 - **Falta**. M02, M03, T09.
-- **Parcial**. V06, V12, V13, V14, V15, U01, U02, U03, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, M04, M06, M08, T01, T02, T05, T06, T08, T10.
+- **Parcial**. V12, V13, V14, V15, U01, U02, U03, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, M04, M06, M08, T01, T02, T05, T06, T08, T10.
 - **Por verificar**. C09.
 
 ### Push Back de un sentido
 
 - **Falta**. M02, M03, M08, T09.
-- **Parcial**. V06, V12, V13, V14, V15, U02, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, M04, M06, T02, T05, T06, T08, T10.
+- **Parcial**. V12, V13, V14, V15, U02, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, M04, M06, T02, T05, T06, T08, T10.
 - **Por verificar**. C09, U03.
 
 ### Push Back de dos sentidos
 
 - **Falta**. M02, M03, M08, T09.
-- **Parcial**. V06, V12, V13, V14, V15, U02, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, P10, M04, M05, M06, M09, T02, T05, T06, T08, T10.
+- **Parcial**. V12, V13, V14, V15, U02, U04, U06, U07, U08, U09, U10, P04, P06, P07, P09, P10, M04, M05, M06, M09, T02, T05, T06, T08, T10.
 - **Por verificar**. C09, U03, P08.
 
 ### Cantilever
 
 - **Falta**. C01, C02, C03, C04, C05, C06, C07, C08, C10, P06, M02, M03.
-- **Parcial**. V06, V12, V13, V14, V15, U01, U02, U04, U05, U06, U07, U08, U09, U10, P04, P09, M04, M06, M07, M08, M10, T02, T05, T06, T08, T09, T10.
+- **Parcial**. V12, V13, V14, V15, U01, U02, U04, U05, U06, U07, U08, U09, U10, P04, P09, M04, M06, M07, M08, M10, T02, T05, T06, T08, T09, T10.
 - **Por verificar**. U03.
 
 ### Cama de rodamiento
@@ -189,7 +189,7 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 | V03 | Desactivar todos los grupos salvo uno y comprobar el resultado. | S | S | S | S | S | N | S | S | S | N | S |
 | V04 | Elegir una planta concreta por nivel cuando corresponda. | N | N | N | N | N | N | N | S | F | N | N |
 | V05 | Elegir solo una cara o lado. | S | S | S | S | N | N | N | S | F | N | S |
-| V06 | Elegir un corte concreto e identificar los frentes equivalentes. | P | P | P | P | P | N | N | S | P | N | N |
+| V06 | Elegir un corte concreto e identificar los frentes equivalentes. | S | S | S | S | S | N | N | S | P | N | N |
 | V07 | Incluir o excluir tablas y despieces independientemente de la geometría. | N | N | N | N | N | N | N | N | S | N | N |
 | V08 | No permitir una inserción vacía. Explicar por qué está deshabilitada. | S | S | S | S | S | N | S | S | S | N | S |
 | V09 | Añadir otra vista sin crear otro rack. | S | S | S | S | S | N | S | S | S | N | S |
@@ -208,7 +208,7 @@ Las claves remiten a la tabla de criterios. Los casos por verificar se mantienen
 | V03 | El panel permite seleccionar todas o ninguna globalmente y por grupo, además de las vistas individuales. MEZ añade Todas las plantas a sus marcadores. PIC mantiene la selección por grupo. | src/RackCad.Application/VentanaRackCad/RackViewInsertChoice.cs Toggle MarkAllCuts UnmarkAllCuts; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.Rack.cs ViewMarks; a3ef02fbe src/RackCad.Application/Systems/PickTower/PickTowerViews.cs PickTowerViewSet; docs/automation/evidence/I-90-evidence.md |
 | V04 | Solo MEZ y PIC tienen planta por nivel. MEZ ofrece la planta del piso 0 y de cada piso por separado. PIC solo ofrece el grupo Planta de cada nivel: no se puede pedir solo el nivel 2. Los demás sistemas tienen una sola planta (dirección Whole). | src/RackCad.Application/Views/Policy/RackViewExposure.cs Planta Whole; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.Rack.cs plans; a3ef02fbe src/RackCad.UI/VentanaRackCad/PickTowerPageView.xaml TowerIncludePlans |
 | V05 | SEL: lado izquierdo y derecho de cada fondo. DIN: salida y entrada. PB1: entrada o salida y posterior del lado A. PB2: las mismas del lado B. MEZ: cara de arriba y de abajo de cada línea. VIG: lateral izquierda y derecha. PIC: las frontales de A y B van juntas. CAN y CAB tienen una sola frontal o lateral. | src/RackCad.Application/VentanaRackCad/SelectiveDoorInsertion.cs ViewOptions; src/RackCad.UI/VentanaRackCad/RackCadModalDialogs.cs DynamicViewOptions; src/RackCad.UI/VentanaRackCad/PushBackEditorViewModel.Ins.cs InsertOptions IsTwoSided; a3ef02fbe src/RackCad.UI/VentanaRackCad/PickTowerPageView.xaml TowerIncludeFaces; da6f3ca6a src/RackCad.Application/Systems/SteelBeams/SteelBeamViews.cs SteelBeamViewKind |
-| V06 | Panel: se elige un corte concreto por poste o por estación, pero no se agrupan ni se señalan los postes de corte idéntico. MEZ: Solo los cortes distintos y el texto igual en la celda tal. PIC: identifica los grupos de frentes iguales con CutsText, pero no deja elegir un solo corte. | src/RackCad.Application/Systems/Selective/SelectiveLateralBuilder.cs Cortes; src/RackCad.Application/VentanaRackCad/RackViewInsertChoice.cs IsIndexedCut; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.Rack.cs CutText; a3ef02fbe src/RackCad.UI/VentanaRackCad/PickTowerPageViewModel.Tower.cs CutsText |
+| V06 | I-92: el panel agrupa los cortes que se dibujan iguales por la firma del plan que inserta el Plugin (letras A, B, C…), dice qué postes o estaciones coinciden y ofrece «Solo los distintos»; la elección individual no cambia. Un corte sin firma queda aparte. SEL: con «Numerar frentes», el número del propio poste no los separa (D-1). DIN y PB1: un rack escalonado o con fondos distintos no tiene grupos. CAN: agrupa solo con la línea resuelta; sin resolver, las ofrece una a una. Owner Validation global del candidato conjunto, sin pasos atribuidos. MEZ: Solo los cortes distintos y el texto igual en la celda tal. PIC: identifica los grupos de frentes iguales con CutsText, pero no deja elegir un solo corte. | src/RackCad.Application/VentanaRackCad/RackCutEquivalence.cs RackCutSignature RackCutSignatures; src/RackCad.Application/VentanaRackCad/RackViewInsertChoice.cs CutGroups MarkDistinctCuts; src/RackCad.Application/Systems/Selective/SelectiveLateralBuilder.cs CortePlan; tests I92CutEquivalenceTests I92InsertPanelTests; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.Rack.cs CutText; a3ef02fbe src/RackCad.UI/VentanaRackCad/PickTowerPageViewModel.Tower.cs CutsText |
 | V07 | Entre los perfiles revisados solo PIC (a3ef02fbe) inserta tablas en el dibujo: la de posiciones y la de piezas de la estructura, cada una en su grupo independiente. Los demás sacan el BOM por ventana o Excel, no como tabla del dibujo. | a3ef02fbe src/RackCad.Application/Systems/PickTower/PickTowerViews.cs PickTowerViewKind Positions Structure; src/RackCad.UI/RackBomWindow.xaml |
 | V08 | Panel: CanInsert exige una vista y ningún motivo de bloqueo, y el botón dice Elige al menos una vista. MEZ y VIG: CanInsert y NoViewsText. PIC: CanInsert, InsertReason y NoViewsText. CAM no tiene elección. | src/RackCad.UI/VentanaRackCad/RackViewInsertPanelViewModel.cs CanInsert Reason; src/RackCad.UI/VentanaRackCad/MezzaninePageViewModel.cs InsertRefusal; src/RackCad.Application/VentanaRackCad/MezzanineDoor.cs NoViewsText; a3ef02fbe src/RackCad.Application/VentanaRackCad/PickTowerDoor.cs RefusalOf; da6f3ca6a src/RackCad.UI/VentanaRackCad/SteelBeamPageViewModel.cs InsertRefusal |
 | V09 | La vista hermana se enlaza con el mismo GUID. CAM no la ofrece por decisión de producto: el lote rechaza FLOW_BED_BATCH_UNSUPPORTED. | src/RackCad.Application/Views/Insertion/RackSiblingInsertRun.cs; src/RackCad.Application/Views/Batch/RackViewBatchPlan.cs FLOW_BED_MULTI_VIEW_REJECTED; tests/RackCad.Tests/RackSiblingInsertRunTests.cs; src/RackCad.Application/VentanaRackCad/MezzanineDoor.cs MezzanineWriteRequest |

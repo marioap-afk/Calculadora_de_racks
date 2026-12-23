@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-92
 title: Cortes equivalentes en el panel común
 type: feature
-status: active
+status: integrated
 workflow: V2
 conceptual_initiative: I-92
 delivery_unit: I-92
@@ -45,6 +45,10 @@ automation:
 ## 1. Apertura
 
 Por orden del Owner, WORKFLOW §2 (d). Reclamo 6d75d8fe sobre 136e9edda. Una única entrega sobre el panel soportado.
+
+**INTEGRADO** el 2026-12-23 dentro del candidato conjunto OV23 `c3b99f0df`, por orden del Owner («integra el candidato conjunto en main junto
+con H226») después de su Owner Validation («Ya lo probé y funciona bien todo»). El merge `--no-ff` y su CI están en el tag `integration/I-92`.
+Las pruebas, la CI, el DLL y los riesgos están en la [evidencia](../automation/evidence/I-92-evidence.md).
 
 ## 2. Alcance
 
