@@ -15,8 +15,8 @@ priority:
 size: M
 depends_on: [I-78-L05, I-89, I-90]
 conflicts_with: [I-92]
-hot_files: [docs/ROADMAP.md, docs/FEATURE-PARITY.md, docs/paridad/A.psv, docs/paridad/B.psv]
-coordination_strategy: rama propia desde main 136e9edda. Solo archivos del mezzanine y sus pruebas; no toca el panel común, Picking, Viga, Marco ni el editor clásico. Con I-92 (Codex) comparte ROADMAP y la matriz de paridad; I-91 escribe las filas C y M10 del Mezzanine, e I-92 la fila V06. La fila de ROADMAP va junto a I-78-L05, lejos de la de I-92. La matriz se regenera desde los .psv al cierre. Antes de publicar el Candidato, comprobar con merge-tree contra la rama de I-92.
+hot_files: [docs/ROADMAP.md, docs/FEATURE-PARITY.md, docs/paridad/A.psv, docs/paridad/C.psv]
+coordination_strategy: rama propia desde main 136e9edda. Solo archivos del mezzanine y sus pruebas; no toca el panel común, Picking, Viga, Marco ni el editor clásico. Con I-92 (Codex) comparte ROADMAP y la matriz de paridad; I-91 escribe las filas C (A.psv) y M10 (C.psv) del Mezzanine, e I-92 la fila V06. La fila de ROADMAP va junto a I-78-L05, lejos de la de I-92. La matriz se regenera desde los .psv al cierre. Antes de publicar el Candidato, comprobar con merge-tree contra la rama de I-92.
 context_packs: [system-selective, ui-editors, persistence, autocad-plugin, delivery-validation]
 consumes: [DimensionDetail, DimensionViewVisibility, DimensionViewPolicy (I-50, ADR-0035)]
 extends: [MezzanineRack, MezzanineDocument, MezzanineViews, página Mezzanine de la ventana RackCad]
@@ -114,7 +114,8 @@ Fuentes:
    - un valor que esta versión no conoce deja el documento sin leer, como el resto del documento;
    - `DimensionViews` se lee tal cual, sin máscara.
 
-   Un mezzanine en Estándar y con todas las familias se guarda igual que antes de I-91. La versión sigue en 5.0: un build anterior conserva los
+   Un mezzanine en Estándar y con todas las familias se guarda igual que antes de I-91, también si se desmarcó una casilla y se volvió
+   a marcar: con las tres marcadas, `DimensionViews` vuelve a `null`. La versión sigue en 5.0: un build anterior conserva los
    campos como desconocidos y dibuja Estándar.
 3. **Niveles.** Cada nivel incluye al anterior.
 

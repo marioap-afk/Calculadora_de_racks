@@ -273,9 +273,17 @@ namespace RackCad.UI.Tests
             Assert.Equal("Detallado", List(page, "Cotas").Selected?.Label);
             Assert.NotNull(page.BuildPreview());
 
+            // The box on again is every family, as before: the mezzanine is saved without the field.
+            Check(page, "Mostrar cotas en los cortes y laterales").IsChecked = true;
+            Assert.Null(page.Rack.DimensionViews);
+            Assert.DoesNotContain("DimensionViews", MezzanineDesign.JsonOf(page.Rack));
+            Check(page, "Mostrar cotas en los cortes y laterales").IsChecked = false;
+
             // Nothing but the dimensions changes: the same views are chosen and the same pieces counted.
             Assert.Equal(before with { Dimensions = page.Rack.Dimensions, DimensionViews = page.Rack.DimensionViews }, page.Rack);
 
+            page.Undo();
+            page.Undo();
             page.Undo();
             page.Undo();
             Assert.Same(before, page.Rack);

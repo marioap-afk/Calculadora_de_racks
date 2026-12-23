@@ -70,15 +70,17 @@ namespace RackCad.Tests
 
         private static IReadOnlyList<string> Now() => ReferenceRacks().SelectMany(one => DimensionsOf(one.Name, one.Rack)).ToList();
 
-        // Run once, on the code of before, with RACKCAD_I91_WRITE_REFERENCE=1: it writes the reference instead of comparing with it.
+        // Run once, on the code of before, with RACKCAD_I91_WRITE_REFERENCE=1: it writes the reference and fails; then it compares with it.
         [Fact]
         public void TheDimensionsOfBeforeAreTheReference()
         {
             var now = Now();
             if (Environment.GetEnvironmentVariable("RACKCAD_I91_WRITE_REFERENCE") == "1")
             {
+                // Writing it is never a pass: the reference is the code of before, and it is compared in another run.
                 Directory.CreateDirectory(Path.GetDirectoryName(ReferencePath()));
                 File.WriteAllLines(ReferencePath(), now);
+                Assert.Fail("Se escribió la referencia: corre la prueba otra vez sin RACKCAD_I91_WRITE_REFERENCE.");
             }
 
             var reference = File.ReadAllLines(ReferencePath());
@@ -157,28 +159,41 @@ namespace RackCad.Tests
             }
         }
 
+        // A dimension of a view: its two points, how long it is, whether it is upright, and where its line goes.
+        private sealed record Measured(string Points, double Length, bool Upright, double Offset);
+
+        private static Dictionary<MezzanineViewKey, List<Measured>> MeasuresOf(MezzanineRack rack)
+        {
+            var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
+            return KeysOf(rack).ToDictionary(key => key, key => MezzanineViews.Build(assembly, key).Plan.Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Dimension)
+                .Select(piece => new Measured(string.Join("|", N(piece.Insertion.X), N(piece.Insertion.Y), N(piece.ConnectionAnchor.X), N(piece.ConnectionAnchor.Y)),
+                    Math.Round(Math.Abs(piece.ConnectionAnchor.X - piece.Insertion.X) + Math.Abs(piece.ConnectionAnchor.Y - piece.Insertion.Y), 4),
+                    Math.Abs(piece.ConnectionAnchor.X - piece.Insertion.X) < 1e-9, Math.Round(piece.DimensionOffset, 4))).ToList());
+        }
+
+        // «Mínimo» is, in each direction of a view, the longest measure of «Estándar» (its whole length, width, depth or height), on the line of «Estándar»
+        // nearest to the drawing on that side: where its chain went, or where it was when it had none.
         [Fact]
         public void MinimalDrawsOnlyTheWholeMeasuresNextToTheDrawing()
         {
-            var rack = MezzanineTestKit.Example();
-            var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
-            var minimal = At(rack, DimensionDetail.Minimal);
-            var built = new MezzanineAssembly(minimal, MezzanineTestKit.Catalog);
-            foreach (var key in KeysOf(rack))
+            foreach (var (_, rack) in ReferenceRacks())
             {
-                var dimensions = MezzanineViews.Build(built, key).Plan.Flatten().Instances.Where(piece => piece.Role == HeaderBlockRole.Dimension).ToList();
-                Assert.Equal(2, dimensions.Count);
-                var lengths = dimensions.Select(piece => Math.Round(Math.Abs(piece.ConnectionAnchor.X - piece.Insertion.X) + Math.Abs(piece.ConnectionAnchor.Y - piece.Insertion.Y), 4)).ToList();
-                var widths = key.Kind switch
+                var assembly = new MezzanineAssembly(rack, MezzanineTestKit.Catalog);
+                var standard = MeasuresOf(rack);
+                var minimal = MeasuresOf(At(rack, DimensionDetail.Minimal));
+                foreach (var key in standard.Keys)
                 {
-                    MezzanineViewKind.Plan => new[] { assembly.Width },
-                    MezzanineViewKind.Section => new[] { assembly.Width, assembly.Height },
-                    MezzanineViewKind.FrontUp or MezzanineViewKind.FrontDown => new[] { assembly.Height },
-                    _ => Array.Empty<double>(),
-                };
-                foreach (var width in widths) Assert.Contains(Math.Round(width, 4), lengths);
-                if (key.Kind != MezzanineViewKind.Plan && key.Kind != MezzanineViewKind.LinePlan)
-                    Assert.All(dimensions, piece => Assert.InRange(Math.Abs(piece.DimensionOffset), 24, 30));
+                    var expected = standard[key].GroupBy(one => one.Upright).Select(direction =>
+                    {
+                        var whole = direction.OrderByDescending(one => one.Length).First();
+                        var near = direction.Where(one => Math.Sign(one.Offset) == Math.Sign(whole.Offset)).OrderBy(one => Math.Abs(one.Offset)).First().Offset;
+                        return whole with { Offset = near };
+                    }).OrderBy(one => one.Upright).ToList();
+                    Assert.Equal(expected, minimal[key].OrderBy(one => one.Upright).ToList());
+                    if (key.Kind is MezzanineViewKind.Section or MezzanineViewKind.Lateral or MezzanineViewKind.FrontUp or MezzanineViewKind.FrontDown)
+                        Assert.Equal(Math.Round(assembly.Height, 4), minimal[key].Single(one => one.Upright).Length);
+                    if (key.Kind is MezzanineViewKind.Plan or MezzanineViewKind.Section) Assert.Contains(Math.Round(assembly.Width, 4), minimal[key].Select(one => one.Length));
+                }
             }
         }
 
@@ -203,6 +218,26 @@ namespace RackCad.Tests
                     var tops = added.Select(one => double.Parse(one.Split('|')[3], CultureInfo.InvariantCulture)).OrderBy(one => one).ToList();
                     Assert.Equal(Enumerable.Range(1, rack.FloorCount - 1).Select(floor => Math.Round(assembly.FloorY(floor), 4)), tops);
                     Assert.All(added, one => Assert.Equal("0", one.Split('|')[1]));
+                }
+            }
+        }
+
+        // Each elevation of «Detallado» has its own column, further out than the whole height: none is drawn over another.
+        [Fact]
+        public void InDetailedEachElevationHasItsOwnColumn()
+        {
+            foreach (var (_, rack) in ReferenceRacks())
+            {
+                var standard = MeasuresOf(rack);
+                var detailed = MeasuresOf(At(rack, DimensionDetail.Detailed));
+                foreach (var key in standard.Keys.Where(key => MezzanineViews.FamilyOf(key.Kind) != DimensionViewKind.Planta))
+                {
+                    var added = detailed[key].Where(one => !standard[key].Contains(one)).ToList();
+                    Assert.Equal(Enumerable.Range(1, rack.FloorCount - 1).Select(floor => -(54.0 + 24 * floor)), added.OrderBy(one => one.Length).Select(one => one.Offset));
+                    Assert.All(added, one => Assert.True(one.Upright));
+                    var whole = standard[key].Where(one => one.Upright).Min(one => one.Offset);
+                    Assert.All(added, one => Assert.True(one.Offset < whole, key + " " + one));
+                    Assert.Equal(detailed[key].Count, detailed[key].Select(one => (one.Points, one.Offset)).Distinct().Count());
                 }
             }
         }

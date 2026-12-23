@@ -179,10 +179,15 @@ namespace RackCad.UI.VentanaRackCad
         private static readonly (DimensionDetail Value, string Label)[] DimensionLevels =
             SelectiveChoiceOffers.DimensionLevels.Select(level => (Enum.Parse<DimensionDetail>(level.Text), level.Label)).ToArray();
 
-        // «Mostrar cotas en»: one box for each family of view (ADR-0035).
+        // «Mostrar cotas en»: one box for each family of view (ADR-0035). With the three on again it is every family, as a mezzanine that never changed them,
+        // and it is saved as one of before (I-91 §4.2).
         private MezzanineCheck DimensionsIn(DimensionViewKind kind, string where, string text) => new MezzanineCheck("Mostrar cotas en " + where, text,
             () => new[] { DimensionViewPolicy.Shows(_rack.DimensionViews, kind) },
-            shows => Change(rack => rack with { DimensionViews = DimensionViewPolicy.With(rack.DimensionViews, kind, shows) }));
+            shows => Change(rack => rack with { DimensionViews = AsSavedBefore(DimensionViewPolicy.With(rack.DimensionViews, kind, shows)) }));
+
+        private const DimensionViewVisibility EveryFamily = DimensionViewVisibility.Frontal | DimensionViewVisibility.Lateral | DimensionViewVisibility.Planta;
+
+        private static DimensionViewVisibility? AsSavedBefore(DimensionViewVisibility? views) => views == EveryFamily ? null : views;
 
         // How many fondos the rack of a line has.
         private int Fondos(int id) => MezzanineRules.RackOf(_rack, LineAt(id)) is var (first, last) ? last - first + 1 : 1;
