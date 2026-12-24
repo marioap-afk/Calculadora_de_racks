@@ -82,6 +82,25 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void TheTabTunelesReadsTheTemplatesTheWindowCouldNotRead()
+        {
+            var rig = new Rig();
+            var page = rig.New();
+            rig.Window.Refresh();
+            rig.Door.RefuseTemplates(); // the read after the variables could not be done
+            var reads = rig.Door.TemplatesReads.Count;
+
+            // Its tab asks for them without a word, once they are read it does not ask again.
+            page.SelectedTab = PickTowerPageViewModel.TunnelsTabIndex;
+            Assert.Equal(reads + 1, rig.Door.TemplatesReads.Count);
+            rig.Door.AnswerSteelTemplates(RackCadPickTowerPageTests.SteelFrames, RackCadPickTowerPageTests.SteelBeams);
+            Assert.Equal("Plantillas del dibujo: 3 de marcos rígidos y 2 de vigas.", page.SteelTemplatesText);
+            page.SelectedTab = 0;
+            page.SelectedTab = PickTowerPageViewModel.TunnelsTabIndex;
+            Assert.Equal(reads + 1, rig.Door.TemplatesReads.Count);
+        }
+
+        [Fact]
         public void UpdateAllDoesNotWriteATowerWithSteelWhoseTemplatesWereNotRead()
         {
             var rig = new Rig();

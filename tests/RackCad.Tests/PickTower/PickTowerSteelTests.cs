@@ -220,6 +220,15 @@ namespace RackCad.Tests
             var floor = PickTowerViews.Build(plans, new PickTowerViewKey(PickTowerViewKind.LevelPlan, 1));
             Assert.Contains(floor.Lines, line => line.Kind == PickTowerLineKind.SteelHidden);
             Assert.Contains(floor.Lines, line => line.Kind == PickTowerLineKind.Steel);
+
+            // In the plan, each column is cut over its base: the outline of its section where the frame placed it.
+            var central = plans.Steel.Elements.First(one => one.Kind == PickTowerSteelKind.Central);
+            var side = central.Frame.SideAt(false);
+            var outline = side.Section.Contour().First().ToList();
+            (double X, double Y) At(int i) => (central.OriginX + side.Axis + outline[i].X, central.OriginY - (outline[i].Y + side.Shift));
+            static bool Near((double X, double Y) one, double x, double y) => Math.Abs(one.X - x) < 1e-6 && Math.Abs(one.Y - y) < 1e-6;
+            Assert.Contains(PickTowerSteelViews.Plan(plans, 0), line => line.Kind == PickTowerLineKind.Steel
+                && (Near(At(0), line.X1, line.Y1) && Near(At(1), line.X2, line.Y2) || Near(At(1), line.X1, line.Y1) && Near(At(0), line.X2, line.Y2)));
         }
 
         [Fact]
@@ -347,6 +356,7 @@ namespace RackCad.Tests
             // Changing the steel of the third gives the ones before it the one they showed.
             var three = PickTowerEditing.WithCrossSteel(withoutSecond, 2, cross => cross with { Ties = 7 });
             Assert.Equal(new[] { 3, 3, 7 }, three.Steel.Cross.Select(cross => cross.Ties).ToArray());
+            Assert.All(three.Steel.Cross.Take(2), cross => Assert.Same(PickTowerSteelKit.Cross, cross.Frame));
             Assert.Equal(new PickTowerCrossSteel(), PickTowerEditing.WithCrossSteel(PickTowerSteelKit.Example(), 0, _ => null).Steel.Cross[0]);
         }
 

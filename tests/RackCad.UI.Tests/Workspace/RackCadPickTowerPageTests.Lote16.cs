@@ -95,6 +95,9 @@ namespace RackCad.UI.Tests
             Assert.Equal(1.25, page.Rack.Steel.Cross[0].Drop);
             Assert.Contains(page.SteelLines, line => line.StartsWith("Se dibujan y se cuentan ", System.StringComparison.Ordinal));
             Assert.Contains(page.SteelLines, line => line == "Túnel transversal 1: las vigas del túnel central y sus postes bajan 1.25\" en su marco de transferencia.");
+            // The review of the lot: the room left between the columns of the frames, from the prototype.
+            Assert.Contains(page.SteelLines, line => line == "Paso libre entre las columnas de los marcos del túnel central: 267.8\".");
+            Assert.Contains(page.SteelLines, line => line.StartsWith("Túnel transversal 1: paso libre entre las columnas de sus marcos, ", System.StringComparison.Ordinal));
 
             // Measured inside the frames, the width of the tunnel is computed and its box of «Rack» says so. Changing how it is measured does not move the tower: the width
             // between the columns starts as the one it has.

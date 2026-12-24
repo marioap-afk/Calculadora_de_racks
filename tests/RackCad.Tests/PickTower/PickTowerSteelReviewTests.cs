@@ -190,6 +190,120 @@ namespace RackCad.Tests
             Assert.DoesNotContain(plan.Issues, issue => issue.Text.Contains("orilla de la placa"));
         }
 
+        // The sensitivity check of the lot.
+        [Fact]
+        public void TheStiffenersUnderThePostsOfTheCentralTunnelAreAtBothSidesOfTheWeb()
+        {
+            var plan = PlanOf(Tower(StartedSteel()));
+            foreach (var kind in new[] { PickTowerSteelKind.Central, PickTowerSteelKind.Junction })
+            {
+                var beam = plan.Now(plan.Elements.First(one => one.Kind == kind)).Beam.Beam.Content;
+                Assert.NotEmpty(beam.Stiffeners);
+                Assert.All(beam.Stiffeners, stiffener => Assert.Equal(SteelBeamStiffenerSides.Both, stiffener.Sides));
+            }
+        }
+
+        [Fact]
+        public void AtTheWebOfATransferFrameTooShallowTheBeamOfTheCentralTunnelHitsItsBottomFlange()
+        {
+            var shallow = Tower(Steel() with { Cross = new[] { Steel().Cross[0] with { Transfer = PickTowerSteelKit.Cross } } });
+            Assert.Contains(PlanOf(shallow).Issues, issue => issue.IsError && issue.Text.Contains("con la viga al alma, la W21X44 del túnel central no cabe entre los patines de la W18X35 del marco de transferencia: choca con el de abajo."));
+            // Coped, it does not go between its flanges.
+            var coped = Tower(Steel(PickTowerTransferJoint.Coped) with { Cross = new[] { Steel(PickTowerTransferJoint.Coped).Cross[0] with { Transfer = PickTowerSteelKit.Cross } } });
+            Assert.DoesNotContain(PlanOf(coped).Issues, issue => issue.Text.Contains("choca con el de abajo"));
+        }
+
+        [Fact]
+        public void EachSideTakesTheTipOfItsOwnEndAndItsHolesWhereItsPlateIs()
+        {
+            // A tip whose ends are not the same: the beams arrive at the transfer frame of side B with its right end.
+            SteelBeamPlate Plate(double height, int rows, SteelBeamShift shift = SteelBeamShift.Centered) => SteelBeamTestKit.EndPlate(height) with
+            {
+                Holes = SteelBeamTestKit.Grid(rows) with { Pitch = 3, Gage = 3.5 }, Shift = shift, ShiftOffset = shift == SteelBeamShift.Centered ? 0 : 1,
+            };
+            PickTowerSteel With(SteelBeamPlate left, SteelBeamPlate right) => Steel() with
+            {
+                Cross = new[] { Steel().Cross[0] with { Ties = 0, Tip = new PickTowerBeamChoice("PUNTA-id", "PUNTA", PickTowerSteelKit.Tip.Content with { Left = new SteelBeamEnd(SteelBeamEndKind.EndPlate, left), Right = new SteelBeamEnd(SteelBeamEndKind.EndPlate, right) }) } },
+            };
+            var plan = PlanOf(Tower(With(Plate(12, 4), Plate(10, 3))));
+            Assert.DoesNotContain(plan.Issues, issue => issue.IsError);
+            var junction = plan.Now(plan.Elements.First(one => one.Kind == PickTowerSteelKind.Junction));
+            Assert.Equal(10, junction.Beam.Beam.Content.Right.Plate.Height);
+
+            // A plate moved to the front of the beam (towards line 0) moves its holes in the transfer frame towards line 0.
+            static double[] Holes(PickTowerSteelPlan plan) => plan.Now(plan.Elements.First(one => one.Kind == PickTowerSteelKind.Transfer && one.Cross == 0)).Beam.Beam.Content.HoleGroups
+                .Select(group => Math.Round(group.At, 3)).OrderBy(at => at).ToArray();
+            var centred = Holes(PlanOf(Tower(With(Plate(12, 4), Plate(12, 4)))));
+            var moved = Holes(PlanOf(Tower(With(Plate(12, 4), Plate(12, 4, SteelBeamShift.Front)))));
+            Assert.NotEmpty(centred);
+            Assert.Equal(centred.Select(at => Math.Round(at - 1, 3)), moved);
+        }
+
+        [Fact]
+        public void TheFrontsOfTwoTunnelsAcrossAreTwoCutsAndACopedJointDropsNothing()
+        {
+            // The second tunnel with other separators: its cut is not the one of the first.
+            var cross = Steel().Cross[0];
+            var rack = Tower(Steel() with { Cross = new[] { cross, cross with { Ties = 5 } } });
+            var first = PickTowerViews.CutsOf(rack).Single(fronts => fronts.Contains(11));
+            Assert.DoesNotContain(25, first);
+            Assert.Contains(25, PickTowerViews.CutsOf(rack).Single(fronts => fronts.Contains(25)));
+
+            // A tower read with a drop and its beams coped, before it is settled again: nothing goes lower.
+            var coped = Tower() with { Steel = Tower().Steel with { Cross = new[] { cross with { Joint = PickTowerTransferJoint.Coped, Drop = 1.25 } } } };
+            Assert.Equal(0, PickTowerLayout.Of(coped).DropAt(10));
+            Assert.Equal(1.25, PickTowerLayout.Of(Tower()).DropAt(10));
+        }
+
+        [Fact]
+        public void TheSeparatorsGoAtTheMiddleOfWhatTheWebsOfTheirTunnelShare()
+        {
+            var plan = PlanOf(Tower(StartedSteel()));
+            void Centred(PickTowerSteelElement[] beams, PickTowerSteelKind kind, int cross, (double High, double Low)? expected = null)
+            {
+                var high = beams.Min(one => one.BeamTop - one.Beam.Section.FlangeThickness);
+                var low = beams.Max(one => one.BeamTop - one.Beam.Section.Height + one.Beam.Section.FlangeThickness);
+                if (expected is { } both) Assert.Equal(both, (Math.Round(high, 3), Math.Round(low, 3)));
+                Assert.All(plan.Elements.Where(one => one.Kind == kind && one.Cross == cross), tie => Assert.Equal((high + low) / 2, tie.BeamTop - tie.Beam.Section.Height / 2, 6));
+            }
+
+            // In the central tunnel the beams that arrive at a transfer frame are 1.25 in lower: the webs share from 100.225 (over the bottom flange of the others) to 118.775
+            // (under the top flange of those).
+            Centred(plan.Elements.Where(one => one.Kind is PickTowerSteelKind.Central or PickTowerSteelKind.Junction).ToArray(), PickTowerSteelKind.CentralTie, -1, (118.775, 100.225));
+            Centred(plan.Elements.Where(one => one.Cross == 0 && one.Kind is PickTowerSteelKind.Cross or PickTowerSteelKind.Transfer).ToArray(), PickTowerSteelKind.CrossTie, 0);
+        }
+
+        [Fact]
+        public void TheSeparatorsOfATunnelAcrossGoAtEqualPartsBetweenTheColumnsOfItsTransferFrameWhenTheyAreWider()
+        {
+            var wide = new PickTowerFrameChoice("MT-24W-id", "MT-24W", SteelFrameTestKit.Of(SteelFrameEditing.ColumnOf("AISC-W-W14X90", PickTowerSteelKit.Sections), SteelFrameEditing.BeamOf(PickTowerSteelKit.W24))
+                .Joined(SteelFrameJointKind.EndPlate).Content);
+            var plan = PlanOf(Tower(Steel() with { Cross = new[] { Steel().Cross[0] with { Transfer = wide } } }));
+            Assert.DoesNotContain(plan.Issues, issue => issue.IsError);
+            var transfer = plan.Elements.First(one => one.Kind == PickTowerSteelKind.Transfer && one.Cross == 0);
+            Assert.True(transfer.Frame.Left.Half > plan.Elements.First(one => one.Kind == PickTowerSteelKind.Cross && one.Cross == 0).Frame.Left.Half);
+            var places = plan.Elements.Where(one => one.Kind == PickTowerSteelKind.CrossTie && one.Cross == 0 && one.Row == 0).Select(one => one.OriginY).OrderBy(y => y).ToList();
+            Assert.Equal(3, places.Count);
+            var edges = new[] { transfer.OriginY + transfer.Frame.Left.Inner }.Concat(places).Append(transfer.OriginY + transfer.Frame.Right.Inner).ToList();
+            var gaps = edges.Zip(edges.Skip(1), (one, next) => next - one).ToList();
+            Assert.All(gaps, gap => Assert.True(Math.Abs(gap - gaps[0]) < 1e-3, gap + " y " + gaps[0]));
+        }
+
+        [Fact]
+        public void AGussetOnlyAtTheEndOfTheLostColumnGoesWithIt()
+        {
+            var steel = StartedSteel();
+            var gusset = Assert.Single(steel.Frame.Content.Beam.Gussets);
+            var split = steel with
+            {
+                Frame = steel.Frame with { Content = steel.Frame.Content with { Beam = steel.Frame.Content.Beam with { Gussets = new[] { gusset with { Ends = SteelBeamGussetEnds.Left }, gusset with { Ends = SteelBeamGussetEnds.Right } } } } },
+            };
+            var plan = PlanOf(Tower(split));
+            var junction = plan.Now(plan.Elements.First(one => one.Kind == PickTowerSteelKind.Junction));
+            Assert.Equal(SteelBeamGussetEnds.Left, Assert.Single(junction.Beam.Beam.Content.Gussets).Ends);
+            Assert.Equal(2, plan.Now(plan.Elements.First(one => one.Kind == PickTowerSteelKind.Central)).Beam.Beam.Content.Gussets.Count);
+        }
+
         [Fact]
         public void TheCutOfEveryFrontOfATunnelShowsTheSameSeparators()
         {
