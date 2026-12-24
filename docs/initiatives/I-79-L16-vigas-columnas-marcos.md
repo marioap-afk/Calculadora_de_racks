@@ -97,4 +97,29 @@ El esquema guardado sigue en 2.0: el acero es opcional.
 
 ## 5. Resultado
 
-Pendiente.
+**READY FOR OWNER VALIDATION.** La Owner Validation y la integración en main son del Owner y siguen pendientes. El Lote 15 no cambia: su DLL sigue en
+`D:\i79-l15-ov` y espera su propia validación; este DLL lo contiene.
+
+- **Candidato:** `c0e4526eea9e52f74d1a9d4adf3965ddf5746cfe`, el código tras la revisión independiente, la sensibilidad y la CI.
+- **DLL Debug:** `D:\i79-l16-ov\src\RackCad.Plugin\bin\Debug\net8.0-windows\RackCad.Plugin.dll`, con SHA-256
+  `70472D7D68C5BAC908C230FAD2EAE05BF22A96D4751B31164EE5CE7647C42A02`. Está en un worktree separado, detached en el Candidato. Los DLL de los Lotes 7 a 15, los del mezzanine y los de I-88 no se tocaron.
+- **Guía:** [I-79-L16-ov-guide.md](../automation/evidence/I-79-L16-ov-guide.md), ocho casos, del OV-01 al OV-08.
+- **Decisiones:** D-169 a D-196 ([decisiones](../automation/decisions/I-79.md) §20), con las palabras del Owner; D-186 a D-196 son de la revisión.
+
+| Prueba | Resultado |
+|---|---|
+| Core de la torre, de I-88, de las variables y del BOM, en local | Correctas: 2,038 de 2,038 sobre el Candidato (filtro `PickTower`, `SteelFrame`, `SteelBeam`, `SteelColumn`, `LinkedPropert`, `Bom`) |
+| Páginas de la torre, en local | Correctas: 132 de 132 sobre el Candidato (`RackCadPickTowerLinksTests`, `RackCadPickTowerPageTests`) |
+| Core completa en local, sin las Legacy | Correcta sobre el Candidato: 24,522 correctas, 0 fallos y 403 omitidas (24,925) |
+| CI del Candidato (ejecución 51469662760) | Correcta: Core completa, 24,522 correctas, 0 fallos y 403 omitidas; ventanas, en dos partes, 4,577 correctas, 0 fallos y 34 omitidas |
+| CI anteriores | Correctas sobre `ae5c5f7f6` (51440990909) y `6e4b0ebab` (51454604389: Core completa, 24,515 correctas, 0 fallos y 403 omitidas; ventanas, en dos partes, 4,576 correctas, 0 fallos y 34 omitidas) |
+| Compilación Debug del DLL que se entrega | 0 errores y 0 advertencias, compilado desde cero en `D:\i79-l16-ov` |
+| Dibujo real: AutoCAD en modo consola, con una copia de la biblioteca de bloques del Owner y el DLL del Candidato | Correcto. Una torre sin acero dibuja, pieza por pieza, lo mismo que con el DLL del Lote 15: 12,047 piezas en 14 vistas, y el mismo BOM, 13,787 piezas. Una torre con marcos rígidos (al alma, con `PUNTA-21` de 12") y otra con vigas de orilla y vigas recortadas, con el marco de transferencia más bajo, insertan sus 16 vistas sin que falte ningún bloque, con el acero en `RACKCAD_TORRE_ACERO` (color 5) y `RACKCAD_TORRE_ACERO_OCULTAS` (color 8, con `RACKCAD_OCULTA`); su BOM lleva 47 «Marco rígido» y 132 «Separador de marco» (y 12 marcos y 35 «Viga» la segunda) en «Estructura». Una «Actualización» con el marco de transferencia de W27X84 subió la viga de los túneles de 26.55" a 29.6" y volvió a dibujar las 16 vistas. Insertar tardó 2.4 segundos sin acero y de 3.1 a 4.0 con acero; actualizar, 4.5 |
+| Sensibilidad | En dos worktrees aparte, uno a la vez en cada uno. Primera pasada, sobre `6e4b0ebab`, 70 errores en las medidas, el plan, los barrenos y atiesadores, las vistas, el BOM, el documento, las reglas, las plantillas, la página, la ventana y lo de la revisión: se detectan 56; 12 no se detectaban y 2 no compilaban. Todos tienen ahora su prueba (`c0e4526ee`). Segunda pasada, sobre el Candidato, esos 14: se detectan los 14. Con el código restaurado y compilado otra vez, las pruebas pasan (260 del motor y 132 de la ventana) |
+| Revisión independiente | Una lectura de un revisor que no escribió el código, sobre `ae5c5f7f6`: 0 bloqueantes, 5 mayores, 10 menores y 4 detalles. Todos resueltos en `6e4b0ebab` (D-186 a D-196), con sus pruebas. Al resolverlos se hallaron dos errores reales más, que también se corrigieron: los barrenos de los separadores a los dos lados de un marco no coincidían (D-187) y la viga que llega a la transferencia llevaba el cartabón de la columna que no tiene (D-188) |
+
+**Lo que el proceso corto omite:** las pruebas que abren ventanas corrieron completas solo en la CI, porque varias sesiones comparten esta computadora; aquí
+corrieron las de la página de la torre. La revisión fue una sola lectura.
+
+**Sin prueba de humo en la pantalla.** El dibujo y el BOM se comprobaron en AutoCAD sin ventana, y la página y la ventana, con sus pruebas. La Owner
+Validation es la primera vez que alguien usa dentro de AutoCAD la pestaña «Túneles».
