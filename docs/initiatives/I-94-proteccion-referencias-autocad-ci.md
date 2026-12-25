@@ -7,7 +7,7 @@ status: claimed
 workflow: V2
 conceptual_initiative: I-94
 delivery_unit: I-94 (una sola unidad)
-archetype: FOUNDATION EVOLUTION (propuesto; lo decide el Coordinator)
+archetype: FOUNDATION EVOLUTION
 materiality: [M-04, M-08]
 branch: fix/proteccion-referencias-autocad-ci
 base_branch: main
@@ -78,8 +78,9 @@ Introduces: —
 
 ## 6. Discovery, decisiones y Freeze
 
-- Discovery: medido, en la [evidencia](../automation/evidence/I-94-evidence.md); pendiente de la revisión del Coordinator
-- Diseño: [Proposal V1](I-94-proposal-v1.md), pendiente de la revisión del Architect; [paquete para otra sesión](I-94-architect-package-v1.md)
+- Discovery: aceptado por el Coordinator (INF-R1) con el arquetipo FOUNDATION EVOLUTION; [evidencia](../automation/evidence/I-94-evidence.md)
+- Diseño: [Proposal V2](I-94-proposal-v2.md), pendiente de la re-revisión del Architect (INF-R1); [paquete V2](I-94-architect-package-v2.md).
+  La [V1](I-94-proposal-v1.md) y su [paquete](I-94-architect-package-v1.md) se conservan: recibió CHANGES REQUIRED
 - Freeze: pendiente. Hasta entonces no se modifica la compilación
 - Decisiones: [decisions/I-94.md](../automation/decisions/I-94.md)
 - Paridad de capacidades: no aplica
@@ -91,7 +92,7 @@ el cierre.
 
 ## 8. Gates funcionales
 
-Propuesto: G1, la protección y sus normas ([Proposal V1](I-94-proposal-v1.md) §8). Lo fija el Freeze.
+Propuesto: G1, la protección y sus normas ([Proposal V2](I-94-proposal-v2.md) §8). Lo fija el Freeze.
 
 ## 9. Owner Validation
 
@@ -106,6 +107,7 @@ Evidencia en `docs/automation/evidence/I-94-evidence.md`; tag esperado `integrat
 ## 11. Criterios de aceptación
 
 - Fuera del trabajo autorizado, pedir la vía de paquetes falla con un mensaje propio, antes de la primera solicitud de NuGet por esos paquetes.
+- Si el arnés de la guarda falla, `build-plugin` falla sin haber llegado a restaurar los paquetes.
 - El modo predeterminado no los incorpora y sigue usando las DLL instaladas.
 - `build-plugin` sigue verde con los mismos controles, y los cuatro trabajos obligatorios también, sobre el SHA correspondiente.
 

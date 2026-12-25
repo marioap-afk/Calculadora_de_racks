@@ -5,12 +5,16 @@ Unit / Initiative: I-94 (una sola unidad)      Workflow: V2
 Claim-Id: 488d815a-317e-4aba-9cea-6dd521cb5015
 Reclamo: fc36f0314929628b917f5153d88e63709f713e2a, aceptado por el remoto (2026-12-25)
 Base: origin/main 2e47ceeccd203490d5af4d57b7bacbdb2660da67
-Estado: Discovery medido y Proposal V1 lista para revisión. Sin Freeze. La compilación del repositorio NO se ha modificado.
+Ronda 1: Proposal V1 en 22e8749a. INF-R1: Discovery ACEPTADO; Architect CHANGES REQUIRED (A-01, A-02, A-03)
+Ronda 2: Proposal V2, pendiente de la re-revisión de INF-R1
+Estado: sin Freeze. La compilación del repositorio NO se ha modificado
 ```
 
 - Contrato: [I-94](../../initiatives/I-94-proteccion-referencias-autocad-ci.md). Decisión del Owner: [decisions/I-94](../decisions/I-94.md).
-- Diseño: [Proposal V1](../../initiatives/I-94-proposal-v1.md). Paquete para el revisor:
-  [Architect V1](../../initiatives/I-94-architect-package-v1.md). Relevo para Windows: [relevo](I-94/relevo-windows.md).
+- Diseño: [Proposal V2](../../initiatives/I-94-proposal-v2.md); la [V1](../../initiatives/I-94-proposal-v1.md) se conserva. Paquete para el revisor:
+  [V2](../../initiatives/I-94-architect-package-v2.md). Relevo para Windows: [relevo](I-94/relevo-windows.md).
+- Las mediciones de §4 están hechas con el prototipo V2, salvo las que dicen «V1». La evidencia de la V1 completa está en este mismo archivo, en
+  `22e8749a`.
 - Marcas: `MEASURED` lo comprobó esta sesión; `RECONSTRUCTED` sale de registros; `INFERENCE` se deduce; `UNKNOWN` falta.
 
 ## 1. Resumen
@@ -20,7 +24,8 @@ Estado: Discovery medido y Proposal V1 lista para revisión. Sin Freeze. La comp
 2. Hay dos formas de usar los paquetes **sin pedir nada a la red**, y una comprobación centrada solo en la descarga no las vería: que ya estén en la
    carpeta de paquetes, o que una restauración anterior los dejara anotados en `project.assets.json`. En el segundo caso se usan incluso con la
    propiedad apagada.
-3. El prototipo rechaza las once entradas y los dos casos sin red, y no cambia el modo normal.
+3. El prototipo rechaza las once entradas y los dos casos sin red, y no cambia el modo normal. Solo responde de los paquetes de AutoCAD: las
+   solicitudes de otras dependencias se cuentan aparte.
 4. Falta comprobar en Windows y en el CI real. El prototipo solo se ha probado en un laboratorio Linux, sin red y sin material de Autodesk.
 
 ## 2. Discovery Core
@@ -32,8 +37,8 @@ Estado: Discovery medido y Proposal V1 lista para revisión. Sin Freeze. La comp
 | **DC-03** Persistencia | No hay DTO ni datos de dibujo. El único estado es de compilación: `obj/project.assets.json`, la carpeta de paquetes y la caché de NuGet |
 | **DC-04** Camino | `MEASURED`. Propiedad (línea de órdenes o variable de entorno) → evaluación → `PackageReference` → grafo → `RestoreTask` → carpeta de paquetes y `project.assets.json` → `ResolvePackageAssets` → compilador |
 | **DC-05** Consumidores | `MEASURED`. Fuera de documentos históricos, la propiedad solo aparece en el csproj y en el script. El script la activa en cuatro grupos de órdenes, **todos** con `RestorePackagesPath` bajo `RUNNER_TEMP`; el control negativo la pasa en `false`. Ningún otro proyecto declara el paquete. Los encargos y runbooks de I-64 pedían esa vía fuera del CI (`RECONSTRUCTED`): son registros y no se reescriben |
-| **DC-06** Pruebas | `MEASURED`. El script comprueba versiones, huellas, origen, metadatos, `CopyLocal` y bundle. **Hueco:** nada comprueba quién puede activar la vía. Pruebas Core que leen el csproj del Plugin: `ComputedParametersSummaryGuardTests`, `StructuralAnalysisComparisonToolTests` y `StructuralAnalysisPluginCommandGuard` |
-| **DC-07** Intersecciones | `MEASURED`. Compartidos: `docs/ROADMAP.md` y `AGENTS.md`. Las ramas recientes (I-79 L12 a L16, I-88, I-91) llevan estos archivos de compilación iguales que `main`; otras, copias más viejas. G01 no había publicado su rama en el último `fetch` |
+| **DC-06** Pruebas | `MEASURED`. El script comprueba versiones, huellas, origen, metadatos, `CopyLocal` y bundle. **Hueco:** nada comprueba quién puede activar la vía. Pruebas Core que leen el csproj del Plugin: `ComputedParametersSummaryGuardTests`, `StructuralAnalysisComparisonToolTests`, `StructuralAnalysisPluginCommandGuardTests` y `ConsolidatedBomXlsxDetailTests`, que solo admite `AutoCAD.NET` como paquete de los proyectos de `src/` |
+| **DC-07** Intersecciones | `MEASURED`. Compartidos: `docs/ROADMAP.md` y `AGENTS.md`. Las ramas recientes (I-79 L12 a L16, I-88, I-91) llevan estos archivos de compilación iguales que `main`; otras, copias más viejas. G01 publicó la suya como I-93: en `b49b7d8f` solo toca `docs/`, comparte con esta `docs/ROADMAP.md` y se fusiona sin conflicto (`git merge-tree`). Se repite en READY-04 |
 | **DC-08** Fundaciones | `MEASURED`. ADR-0003, ADR-0012 y la verificación de I-13 existen en la base y coinciden con el código, salvo lo de EXP-01 |
 | **DC-09** Materialidad | **M-04 activado:** algo que hoy funciona pasa a fallar, y de forma explícita. **M-08 activado:** añade una nota y una medida a un ADR aceptado. No activados: M-01 (ADR-0003 sigue siendo la autoridad; la guarda la aplica), M-02 (sin datos persistidos), M-03 (el modo normal no cambia), M-05 (el único consumidor vigente es el trabajo autorizado, que sigue igual), M-06 y M-07 (ni punto de extensión ni mecanismo general). **Arquetipo propuesto: FOUNDATION EVOLUTION**; lo decide el Coordinator |
 
@@ -50,11 +55,11 @@ Estado: Discovery medido y Proposal V1 lista para revisión. Sin Freeze. La comp
 
 | ID | Evaluación |
 |---|---|
-| **EXP-01** | **Activada.** (a) ADR-0003 dice que un incumplimiento revoca la excepción y el CI la seguía usando: lo resolvió el Owner al restablecerla ([decisión](../decisions/I-94.md) §1). (b) La fila «Solo se publica cobertura de tests» del ADR ya no describe el CI, que también publica diagnósticos de pruebas; y la cabecera de `ci.yml` dice que el Plugin queda fuera, aunque existe `build-plugin`. **Clase B propuesta:** ninguno de esos artefactos sale de `build-plugin` y nada de eso decide quién usa los paquetes. Falta la confirmación de Coordinator y Architect |
+| **EXP-01** | **Activada.** (a) **Clase A, cerrada por el Owner:** ADR-0003 dice que un incumplimiento revoca la excepción y el CI la seguía usando; el Owner la restableció ([decisión](../decisions/I-94.md) §1). (b) La fila «Solo se publica cobertura de tests» del ADR ya no describe el CI, que también publica diagnósticos de pruebas; y la cabecera de `ci.yml` dice que el Plugin queda fuera, aunque existe `build-plugin`. **Clase B, confirmada por INF-R1 en los dos roles:** ninguno de esos artefactos sale de `build-plugin` y nada de eso decide quién usa los paquetes |
 | **EXP-02** | No. La autoridad es ADR-0003 |
 | **EXP-03** | No. El estado de compilación está localizado (DC-03) |
 | **EXP-04** | No. El consumidor está a un salto: `build-plugin` → script → csproj |
-| **EXP-05** | No. Cada invariante propuesto tiene prueba y mutación |
+| **EXP-05** | No. Todos los invariantes se pueden probar. En la V1 faltaban pruebas concretas: tres condiciones que se podían quitar sin que el arnés lo notara (A-01) y la llamada al arnés (A-02). La V2 las añade, con otra más que encontró el barrido completo (§4.5, m22) |
 | **EXP-06** | **Activada y cerrada con el ensayo §4.3.** El uso a través de `project.assets.json` es silencioso: resuelve las DLL del paquete con la propiedad apagada |
 | **EXP-07** | No. Ninguna rama publicada cambia la autoridad ni los archivos de compilación |
 | **EXP-08** | **Activada.** Las copias que ya existan en una PC permiten usar los paquetes sin red. La guarda lo rechaza; retirarlas corresponde a la condición 2 del Owner |
@@ -70,37 +75,59 @@ vacías y no contienen nada de Autodesk. **No se ejecutó la vía real ni se sim
 se evaluó.
 
 SDK 8.0.428, el mismo que el CI, y PowerShell 7.6.10, sobre Linux con `EnableWindowsTargeting=true`. «Antes» es el árbol de la base y «después», el
-mismo con [el prototipo](I-94/prototipo-guarda.patch).
+mismo con [el prototipo V2](I-94/prototipo-v2.patch).
+
+**Otras dependencias (C-04).** Fuera de Windows, el SDK no trae `Microsoft.WindowsDesktop.App.Ref` y NuGet lo pide. Para que no ensuciara la cuenta,
+esta sesión lo bajó de nuget.org al preparar el laboratorio y lo puso dentro del SDK de pruebas. Sin él, la restauración normal pide **una** cosa,
+`microsoft.windowsdesktop.app.ref`, y ninguna de AutoCAD, tanto en la base como con el prototipo: es lo que midió INF-R1.
 
 ### 4.2 Entradas con la propiedad activada y sin contexto autorizado
 
-| Entrada | Antes | Después |
-|---|---|---|
-| `restore` del proyecto | pide `autocad.net` | `RACKCAD0301`, 0 solicitudes |
-| `restore` de la solución | pide `autocad.net` | `RACKCAD0301`, 0 solicitudes |
-| `build` del proyecto (restauración implícita) | pide `autocad.net` | `RACKCAD0301`, 0 solicitudes |
-| `build` de la solución | pide `autocad.net` | `RACKCAD0301`, 0 solicitudes |
-| `publish` | pide `autocad.net` | `RACKCAD0301`, 0 solicitudes |
-| Grafo estático, proyecto | pide `autocad.net` | `RACKCAD0301`, 0 solicitudes |
-| Grafo estático, solución | pide `autocad.net` | `RACKCAD0301`, 0 solicitudes |
-| Propiedad como variable de entorno | pide `autocad.net` | `RACKCAD0301`, 0 solicitudes |
-| `msbuild -t:Restore`, valor `TRUE` | pide `autocad.net` | `RACKCAD0301`, 0 solicitudes |
-| `build -graph` | pide `autocad.net` | `RACKCAD0301`, 0 solicitudes |
-| Solución con el filtro tolerante de NuGet | pide `autocad.net` | `RACKCAD0301`; 5 solicitudes de otros proyectos, **ninguna** de AutoCAD |
+Paquetes distintos solicitados al origen vacío. «Otros» son dependencias de los proyectos de pruebas: `coverlet.collector`,
+`documentformat.openxml`, `microsoft.net.test.sdk`, `xunit` y `xunit.runner.visualstudio`.
 
-El rechazo se distingue de la falta de red: «antes» el error es `NU1101`, posterior a la solicitud; «después» es `RACKCAD0301`, sin `NU1101` de
-AutoCAD y sin solicitud en el registro del origen.
+| Entrada | Antes: AutoCAD / otros | Después: AutoCAD / otros | Resultado después |
+|---|---|---|---|
+| `restore` del proyecto | 1 / 0 | 0 / 0 | `RACKCAD0301` |
+| `restore` de la solución | 1 / 5 | 0 / 0 | `RACKCAD0301` |
+| `build` del proyecto (restauración implícita) | 1 / 0 | 0 / 0 | `RACKCAD0301` |
+| `build` de la solución | 1 / 5 | 0 / 0 | `RACKCAD0301` |
+| `publish` | 1 / 0 | 0 / 0 | `RACKCAD0301` |
+| Grafo estático, proyecto | 1 / 0 | 0 / 0 | `RACKCAD0301` |
+| Grafo estático, solución | 1 / 5 | 0 / 0 | `RACKCAD0301` |
+| Propiedad como variable de entorno | 1 / 0 | 0 / 0 | `RACKCAD0301` |
+| `msbuild -t:Restore`, valor `TRUE` | 1 / 0 | 0 / 0 | `RACKCAD0301` |
+| `build -graph` | 1 / 0 | 0 / 0 | `RACKCAD0301` |
+| Solución con el filtro tolerante de NuGet | 1 / 5 | **0** / 5 | `RACKCAD0301` y `NU1101` de los otros |
+
+La última fila es la razón de decir «ningún paquete **de AutoCAD**»: con ese filtro (`RestoreUseSkipNonexistentTargets=false`) NuGet sigue con los
+demás proyectos. Sin el paquete de WindowsDesktop en el SDK son 0 de AutoCAD y 6 de otros, como contó INF-R1 (A-04).
+
+El rechazo se distingue de la falta de red: «antes» el error es `NU1101` de `AutoCAD.NET`, posterior a la solicitud; «después» es `RACKCAD0301`, sin
+`NU1101` de AutoCAD y sin solicitud suya en el registro del origen.
 
 ### 4.3 Sin red: paquetes que ya estaban
 
+Con una restauración anterior hecha con los paquetes sintéticos y, además, tres DLL sintéticas en una carpeta que hace de instalación de AutoCAD.
+Ninguna de estas órdenes hizo solicitudes.
+
 | Situación | Antes | Después |
 |---|---|---|
-| Paquetes ya en la carpeta de paquetes, propiedad activada | restaura y los usa, 0 solicitudes | `RACKCAD0301` |
-| Restauración previa con ellos, sin restaurar, propiedad **apagada** | **resuelve las tres DLL del paquete** | `RACKCAD0302` |
+| Paquetes ya en la carpeta de paquetes, propiedad activada | restaura y los usa | `RACKCAD0301` |
+| Restauración previa con ellos, propiedad **apagada** | **resuelve las tres DLL del paquete**, sin aviso | `RACKCAD0302` |
 | Restauración previa con ellos, propiedad activada | los usa | `RACKCAD0301` |
-| Restauración normal encima de la anterior | vuelve a las DLL de la carpeta indicada | igual |
+| `clean` | termina bien | `RACKCAD0302` |
+| `Compile` con las propiedades de la evaluación de diseño | termina bien | `RACKCAD0302` |
+| `build --no-restore`, sin compilar las dependencias | falla por otra causa: `CS0006`, faltan las DLL de los otros proyectos | `RACKCAD0302` |
+| `publish --no-build` | falla por otra causa: `MSB3030`, no había nada compilado | `RACKCAD0302` |
+| Restauración forzada sin la propiedad y `clean`, en la misma orden | termina bien | termina bien: el remedio funciona |
+| Restauración normal encima de la anterior (V1) | vuelve a las DLL de la carpeta indicada | igual |
+
+La evaluación de diseño se imitó con sus propiedades de MSBuild. Visual Studio no se ha probado (A-05).
 
 ### 4.4 Contextos
+
+Medido con la guarda de la V1 en órdenes completas de `restore`. Las condiciones no cambian en la V2, y el arnés (§4.5) las repite evaluadas.
 
 | Contexto, siempre con la propiedad activada | Resultado con el prototipo |
 |---|---|
@@ -114,32 +141,68 @@ AutoCAD y sin solicitud en el registro del origen.
 Los catorce rechazos dieron `RACKCAD0301` y 0 solicitudes.
 
 **Modo normal:** sin la propiedad, tres referencias a la carpeta de AutoCAD 2025 y ningún paquete; `restore` termina bien y sin solicitudes, antes y
-después.
+después, con el paquete de WindowsDesktop de §4.1. Repetido con la V2.
 
-### 4.5 El arnés detecta los fallos
+### 4.5 El arnés detecta los fallos (A-01)
 
-[El arnés](I-94/prototipo-test-autocad-package-guard.ps1) tiene 20 casos. Con el prototipo pasan los 20. Sobre la base fallan 16. Cada mutación de la
-guarda hace fallar al menos uno:
+El arnés V2 tiene 24 casos: los 20 de la V1, los tres que pidió INF-R1 y uno propio. Con la guarda pasan los 24. Sobre la base fallan 20; los cuatro
+que pasan describen algo que la base ya cumple: trabajo autorizado, modo normal, único proyecto y nombre del trabajo.
+
+[El ensayo de mutaciones](I-94/ensayo-mutaciones-v2.ps1) quita una protección cada vez, sobre copias, y se niega a correr si ve salida de red. Las 27
+ponen el arnés en rojo:
 
 | Mutación | Casos que fallan |
 |---|---|
-| m01 sin `InitialTargets` | 5 |
-| m02 la referencia vuelve a depender solo de la propiedad | 10 |
+| m01 sin `InitialTargets` | 5: las órdenes completas |
+| m02 la referencia vuelve a depender solo de la propiedad | 14: todos los contextos |
 | m03 `BeforeTargets="Restore"` | 3: solución, grafo estático y compilar sin restaurar |
-| m04 `BeforeTargets` en la compilación | 3: todas las restauraciones |
+| m04 `BeforeTargets="BeforeBuild"` | 3: todas las restauraciones |
 | m05 sin `GITHUB_JOB` | 6 |
-| m06 sin comprobar el workflow | 2 |
+| m06 sin comprobar el workflow | 3 |
 | m07 sin exigir runner alojado | 1 |
 | m08 sin sistema operativo | 1 |
-| m09 sin exigir la carpeta dentro del trabajo | 1 |
+| m09 sin exigir la carpeta dentro del trabajo | 2 |
 | m10 sin la comprobación de `project.assets.json` | 1 |
 | m11 versión flotante | 1 |
-| m12 la referencia se declara siempre | 11, con el modo normal |
+| m12 la referencia se declara siempre | 15, con el modo normal |
 | m13 otro proyecto declara el paquete | 1 |
 | m14 el trabajo `build-plugin` cambia de nombre visible | 1 |
+| **m15 sin `GITHUB_ACTIONS`** (A-01 a) | 1: «todo menos GITHUB_ACTIONS» |
+| **m16 sin normalizar la carpeta de paquetes** (A-01 b) | 1: «ruta que sale de la carpeta del trabajo con ..» |
+| **m17 sin `TreatAsLocalProperty`** (A-01 c) | 1: «propiedades internas forzadas» |
+| m18, m19 `TreatAsLocalProperty` sin una de las dos propiedades | 1 cada una: «propiedades internas forzadas» |
+| m20 carpeta del trabajo sin separador final | 1 |
+| m21 sin exigir que exista `RestorePackagesPath` | el arnés se detiene: el proyecto no se puede evaluar |
+| m22 sin exigir que exista `RUNNER_TEMP` | el arnés se detiene: el proyecto no se puede evaluar |
+| m23 sin `PrivateAssets`; m24 sin `ExcludeAssets` | 1 cada una: «trabajo autorizado» |
+| m25 otro proyecto declara el paquete con comillas simples (A-07) | 1 |
+| m26 la guarda avisa pero no falla | 5 |
+| m27 sin el contexto recibido en el mensaje (A-09) | 5 |
 
-El arnés no deja archivos en el árbol. Después de m01 a m11 cambió una frase del mensaje de `RACKCAD0301`: se repitieron los 20 casos,
-en verde, pero no esas once mutaciones.
+**Los 20 casos de la V1 no bastaban.** El arnés V1 se queda en verde, 20 de 20, con m15, con m16 y con m17: se reproduce lo que midió INF-R1.
+
+**Hallazgo propio, m22.** Al quitar las condiciones una por una apareció otra que el arnés no vigilaba. No abría nada, porque sin `RUNNER_TEMP` la
+evaluación falla cerrada, pero el diseño dice que se detecta la falta de cualquiera. La cubre el cuarto contexto nuevo, «todo menos RUNNER_TEMP».
+
+Precisiones: en el arnés, la base falla el caso de `project.assets.json` con un error de NuGet, porque el archivo sintético es mínimo; que la base
+usa los paquetes se midió en §4.3. Después de las mutaciones solo cambió un comentario del arnés; los 24 casos y el RED de la base se repitieron con el
+parche publicado. El arnés no deja archivos en el árbol.
+
+### 4.6 Un arnés en rojo detiene el trabajo antes de restaurar (A-02)
+
+[El ensayo de la llamada](I-94/ensayo-llamada-v2.ps1) ejecuta el `Invoke-AutoCADReferenceVerificationCore` del script propuesto con todas sus
+funciones de trabajo simuladas: solo anotan que las llamaron. El arnés es un sustituto que pasa o falla. Corre sin red y sin `dotnet` en el entorno:
+no puede restaurar nada.
+
+| Script | Arnés en rojo: ¿falla el trabajo? | ¿Llega a `Invoke-PositiveRestore`? | INV-08 |
+|---|---|---|---|
+| **El propuesto** | sí | **no** | **cumple** |
+| Llamada tardía, después de restaurar | sí | sí | detectada |
+| Error ignorado, con `try/catch` | no | sí | detectada |
+| Error ignorado, en un proceso aparte sin mirar su código | no | sí | detectada |
+| Llamada ausente | no | sí | detectada |
+
+Con el arnés en verde, el script propuesto hace las doce llamadas en su orden: los once controles de hoy y el arnés (INV-07).
 
 ## 5. Variables de GitHub
 
@@ -154,21 +217,26 @@ trabajo, no lo autentican**.
 |---|---|---|---|
 | `2e47ceec` | base, `main` | [51381612536](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51381612536) | todos los trabajos en `success` |
 | `5a3a1797f` | bootstrap, solo documentos | [51817353731](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51817353731) | los cuatro obligatorios en `success` |
+| `22e8749a` | Proposal V1, solo documentos | [51819442903](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51819442903) | los cuatro obligatorios en `success` |
 
-En las dos, `build-plugin` corrió **sin** la guarda: acreditan el punto de partida, no el cambio.
+En todas, `build-plugin` corrió **sin** la guarda: acreditan el punto de partida, no el cambio.
 
 ## 7. Lo declarado por otros
 
-R1 (§4.6), revisor independiente de los hechos, declara compilaciones de I-64 con estos paquetes en la PC de trabajo en noviembre, y otras en la
-nube en diciembre cuyo material, según quienes las hicieron, se borró. Esta sesión no lo ha comprobado y no necesita más para diseñar la guarda.
+- R1 (§4.6), revisor independiente de los hechos, declara compilaciones de I-64 con estos paquetes en la PC de trabajo en noviembre, y otras en la
+  nube en diciembre cuyo material, según quienes las hicieron, se borró. Esta sesión no lo ha comprobado y no necesita más para diseñar la guarda.
+- INF-R1 declara, sobre la guarda de la V1: 16 entradas rechazadas, 12 de ellas no listadas aquí; las cuatro clases Core de DC-06 en verde (155 de
+  155) sobre el árbol con la guarda; y las cuatro órdenes tipo del script admitidas al evaluarlas como trabajo autorizado. Esta sesión no las ha
+  repetido. Las pruebas Core necesitan paquetes de internet, y los ensayos de esta ronda van sin red.
 
 ## 8. Pendiente
 
 | Qué | Quién |
 |---|---|
-| Revisión del Discovery, materialidad y arquetipo (Coordinator) y revisión adversarial de la Proposal (Architect) | otra sesión |
-| Freeze, implementación y CI real de su SHA, con `build-plugin` pasando por la guarda | esta iniciativa, después |
-| Duración del arnés en el runner Windows (unos 10 s en el laboratorio) | CI |
-| Core Full, UI Full y Debug del Plugin con AutoCAD 2025 instalado | sesión local en Windows |
-| Inventario y retirada selectiva de los tres paquetes en la PC de trabajo | sesión local, con confirmación previa del Owner |
+| Re-revisión de la Proposal V2; solo INF-R1 puede cerrar A-01, A-02 y A-03 | INF-R1 |
+| Freeze, implementación y CI real de su SHA, con `build-plugin` pasando por la guarda y el arnés antes de restaurar | esta iniciativa, después |
+| Duración del arnés en el runner Windows (entre 15 y 25 s en el laboratorio) | CI |
+| Las cuatro clases Core de DC-06 sobre el código de G1 | CI y sesión local |
+| Core Full, UI Full y Debug del Plugin con AutoCAD 2025 instalado; Visual Studio | sesión local en Windows |
+| Inventario de los tres paquetes en la PC de trabajo, a cargo de INF-02. La retirada, solo con confirmación previa del Owner. Aquí no se da nada por hecho | INF-02 y Owner |
 | Conformidad, Candidato, orden de integración y tag | después |
