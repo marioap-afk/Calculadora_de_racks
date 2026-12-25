@@ -22,6 +22,8 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `e67a2da7bc9ce8111d99ef373015d3e834826d5a` | Evidencia de la tabla y dictamen de MG-R1, antes de A-1 | [51856373325](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51856373325) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `e3c8e8f85ada2f28a62a05a799265b67e12c71e6` | **Enmienda A-1** | [51856430928](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51856430928) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `f5f5ef29ce0d7d45fc2c5292d761aaad4a10abb5` | Cierre de G1 | [51857264905](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51857264905) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `63bb322a8b3c05c6fe4cdece0dfb10d0832adfc8` | Turno de G2 | [51860717951](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51860717951) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `e4b1eb15ab0433197016744f3f9a195197bd2931` | **G2: el código que compara el motor con la tabla, y sus pruebas** | [51863289405](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51863289405) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
@@ -231,7 +233,7 @@ El número de trazos no cambia: 2, 8, 8 y 16. Lo delatan «sobra» y «falta».
 
 ## 7. Errores del diseño §7.1
 
-Los 38 se dibujaron a partir de las medidas y se les aplicó la regla. Los 38 dan rojo en los casos que indica el diseño. **No se provocaron en el motor:** eso toca en G2, con la tabla ya versionada.
+Los 38 se dibujaron a partir de las medidas y se les aplicó la regla. Los 38 dan rojo en los casos que indica el diseño. **Aquí no se provocaron en el motor.** Eso se hizo en G2, con la tabla ya versionada: apartado 13.3.
 
 **E-19, cómo se calculó.** Cada línea larga de la isométrica sale de su esquina con x e y por 0.99, medidas desde el origen de la sección. Los perfiles de los extremos no cambian. Repetido el 2026-12-25: 0.0572 en el caso 1, 0.0438
 en el 2 y 0.0374 en los demás. MG-R1 no lo pudo reproducir porque el diseño no decía respecto a qué se corría.
@@ -255,7 +257,7 @@ No es la tabla ni la sustituye, y quien la escriba no debe ver esta sección.
 
 ## 9. Sin ejecutar
 
-El visor, el comparador y sus pruebas, que no existen. Los errores provocados en el motor. Windows, la suite de interfaz y la compilación local del Plugin. AutoCAD. La página en un navegador o en un teléfono. La limpieza de paquetes
+La página y sus pruebas, que son de G3. Windows, la suite de interfaz y la compilación local del Plugin. AutoCAD. La página en un navegador o en un teléfono. La limpieza de paquetes
 en la PC de trabajo no la hace ni la comprueba esta sesión (apartado 10). **Aprobación humana de geometría: ninguna.**
 
 ## 10. Las dos medidas de ADR-0003 que pide G4
@@ -394,3 +396,143 @@ G2 no ha empezado. Lo que pide está en el diseño §10. Esto es lo que hay que 
 - **Arcos en la Sección:** `extremo_de_la_pieza` nombra los dos extremos, porque ahí coinciden.
 - **Huella:** se calcula después de pasar los saltos a LF. En Windows, Git puede dejar otros bytes en disco.
 - **Si el motor y la tabla no coinciden,** G2 se para. A MG-T1 solo se le dan el caso, la vista y el papel (diseño §5.2).
+
+## 13. G2: el motor contra la tabla (2026-12-25)
+
+Código en el commit `e4b1eb15ab0433197016744f3f9a195197bd2931`. Todo lo de este apartado se ejecutó en Linux (Ubuntu 24.04, .NET 8.0.29) sobre ese código, salvo donde se diga otra cosa.
+
+### 13.1 Las 24 comparaciones y el control
+
+**Las 24 coinciden.** Ninguna repite línea: el largo repetido es 0 en todas. En cada papel, el motor entrega tantos trazos como la tabla. La diferencia que se enseña es 0.0000, menos en los contornos y perfiles con redondeos, donde va de 0.0009 a
+0.0010 porque el motor dibuja los arcos con rectas.
+
+**El tubo de control da lo previsto y nada más.** Difiere solo en el hueco, y nunca cuenta como aprobado:
+
+| Vista | Papel que difiere | Diferencia, in |
+|---|---|---|
+| Sección | Hueco | 0.0350 |
+| Longitudinal X y Longitudinal Y | Líneas largas del hueco | 0.0350 |
+| Isométrica | Perfil del extremo, hueco | 0.0349 |
+| Isométrica | Líneas largas del hueco | 0.0286 |
+
+### 13.2 Las obligaciones de G2 y su RED
+
+139 pruebas del visor, en verde. Cada obligación se vio fallar en una copia desechable, quitando lo que vigila:
+
+| Obligación | Qué se rompió | Pruebas que fallan |
+|---|---|---|
+| INV-02, la regla | Quitar la condición 1, la 2 o la 3 del diseño §5.3 | 2, 5 y 14 |
+|  | Aflojar una tolerancia: el punto a 1.3e-9, la cuerda a 0.0013, el largo repetido a 1e-3 | 4, 1 y 3 |
+|  | Admitir 0.1 in de hueco, de falta al final o de sobra al final | 1, 1 y 2 |
+|  | Medir lo repetido con la línea más corta de las dos (hallazgo 1 del apartado 13.4) | 1 |
+|  | Medir lo que repite un contorno en el papel, y no en la sección | 1 |
+|  | Enseñar la distancia con un error de 0.0005; admitir una coordenada que no es un número | 1 y 2 |
+| INV-03, los nombres | Nombrar cada esquina por la siguiente | 6, los seis casos |
+| INV-04, las esquinas del dibujo | Colocarlas con la isométrica en todas las vistas | 18, todas menos las seis isométricas |
+| INV-06, la distancia en 3D | Medirla sobre el dibujo | 1 |
+| INV-08, el control | Darle pared 0.5; además, no mirar sus huellas | 4 y 5 |
+| INV-08 e INV-09, las huellas | No mirar la huella de la pieza por la vía normal | 2, una de cada |
+| INV-09, tabla incompleta | Admitir un contorno que la tabla no marca como cerrado | 2 |
+| INV-15, fuera del producto | Darle un paquete al visor; referenciarlo desde el Plugin | 1 y 1 |
+| INV-16, un solo adaptador | Nombrar un tipo de RackCad en el comparador; sacar uno del adaptador | 1 y 1 |
+| INV-19, la tabla de A-1 | Cambiar una cifra del caso 3 | 1 |
+
+INV-01 se rompe con los 38 errores del apartado 13.3.
+
+### 13.3 Los 38 errores, provocados en el motor
+
+Se provocaron dentro de una copia desechable del motor, que no se publica, con el adaptador, la regla y la tabla de este commit. Sin error, las 24 coinciden. **Los 38 dan rojo, y en los mismos casos que anuncia el diseño §7.1.**
+
+- **Rojas:** cuántas de las 24 pruebas de INV-01 fallan con el error puesto.
+- **Condición:** la del diseño §5.3 que se incumple. 1, el motor dibuja algo que no está en la tabla; 2, falta algo; 3, sobra, se repite, se parte o no cierra.
+- **Separación:** de la menor a la mayor, en pulgadas, entre los dibujos en rojo. Un 0 es un dibujo que la distancia no distingue, o al que le falta un papel entero.
+- Los errores que se pueden poner en varios sitios (E-17 y de E-20 a E-25) se probaron en todos. «Rojas» cuenta uno de esos sitios.
+
+| ID | Error | Casos en rojo | Rojas | Condición | Separación | Largo repetido |
+|---|---|---|---|---|---|---|
+| E-01 | Espejo ignorado | 5, 6 | 6 | 1, 2, 3 | 1.8708 a 2 | — |
+| E-02 | Espejo sobre el otro eje de la sección | 5, 6 | 8 | 1, 2, 3 | 2 a 2.5 | — |
+| E-03 | Giro antes que espejo | 5, 6 | 8 | 1, 2, 3 | 2 a 2.5 | — |
+| E-04 | Giro en sentido contrario | 5, 6 | 8 | 1, 2, 3 | 2 a 2.5 | — |
+| E-05 | Espejo y giro después de la colocación | 6 | 4 | 1, 2, 3 | 0 a 43.6005; falta un papel | — |
+| E-06 | Origen de la colocación ignorado | 6 | 4 | 1, 2, 3 | 17.282 a 35.7771 | — |
+| E-07 | Ejes de la colocación traspuestos | 6 | 4 | 1, 2, 3 | 0 a 11.7047; falta un papel | 9.3897 |
+| E-08 | Largo en sentido contrario | Todos | 18 | 1, 2, 3 | 9.798 a 24 | 9.3897 |
+| E-09 | Origen en el centroide calculado, no en el declarado | 2, 3, 5, 6 | 15 | 1, 2, 3 | 0.0107 a 0.0795 | 9.3897 |
+| E-10 | Alto y ancho cambiados | Todos | 24 | 1, 2, 3 | 1.633 a 5.5902 | — |
+| E-11 | Pared de diseño en vez de la nominal | 4 | 4 | 1, 2, 3 | 0.0349 a 0.035 | — |
+| E-12 | Filete con radio k, sin restar el patín | 1, 2 | 8 | 1, 2, 3 | 0.2074 a 0.75 | — |
+| E-13 | Arcos cambiados por una recta | 1, 2, 4 | 6 | 1, 2, 3 | 0.1464 a 0.2929 | — |
+| E-14 | Hueco dibujado encima del contorno exterior | 4 | 4 | 1, 2, 3 | 0 a 0.5; falta un papel | — |
+| E-15 | Hueco ausente | 4 | 4 | 2, 3 | 0 a 0.001; falta un papel | — |
+| E-16 | Faltan todas las líneas largas del hueco | 4 | 3 | 2, 3 | 0 a 0.0009; falta un papel | — |
+| E-17 | Falta una sola línea larga, probada esquina por esquina | Todos | 6 | 2, 3 | 0.3536 a 1.4142 | — |
+| E-18 | Una línea larga de más | Todos | 18 | 1, 3 | 0 a 1.5 | 12 a 24 |
+| E-19 | En la isométrica, líneas largas sacadas de las esquinas un 1 % más cerca del origen de la sección (x e y por 0.99). Los perfiles de los extremos no cambian | Todos | 6 | 1, 2, 3 | 0.0374 a 0.0572 | 9.3938 |
+| E-20 | Línea repetida entera | Todos | 18 | 3 | 0 a 0.0009 | 9.798 a 24 |
+| E-21 | Línea repetida en una cuarta parte | Todos | 18 | 3 | 0 a 0.0009 | 2.4495 a 6 |
+| E-22 | Línea partida en dos | Todos | 18 | 3 | 0 a 0.0009 | — |
+| E-23 | Línea con un hueco de la mitad de su largo | Todos | 18 | 2, 3 | 0.1768 a 6 | — |
+| E-24 | Contorno cerrado entregado dos veces | Todos | 12 | 3 | 0 a 0.001 | 19.1416 a 42.1416 |
+| E-25 | Contorno entregado sin cerrar | Todos | 12 | 2, 3 | 0.0364 a 1 | — |
+| E-26 | Líneas largas del hueco con el papel de las exteriores | 4 | 3 | 1, 2, 3 | 0.4082 a 0.5; falta un papel | — |
+| E-27 | Isométrica un 1 % mayor | Todos | 6 | 1, 2, 3 | 0.1105 a 0.2291 | — |
+| E-28 | Isométrica 1.8 veces mayor | Todos | 6 | 1, 2, 3 | 8.8363 a 18.3245 | — |
+| E-29 | Longitudinal X un 1 % más alta | Todos | 6 | 1, 2, 3 | 0.03 a 0.18 | — |
+| E-30 | Longitudinal Y un 1 % más alta | Todos | 6 | 1, 2 | 0.02 a 0.2 | — |
+| E-31 | Sección reflejada de arriba abajo | 3, 5, 6 | 3 | 1, 2, 3 | 2 a 30 | — |
+| E-32 | Longitudinal X reflejada de arriba abajo | 3, 5, 6 | 3 | 1, 2, 3 | 2 a 30.2035 | — |
+| E-33 | Longitudinal Y reflejada de arriba abajo | 2, 3, 5, 6 | 4 | 1, 2 | 1.2 a 28 | — |
+| E-34 | Longitudinal X vista desde el otro lado | Todos | 6 | 1, 2, 3 | 12 a 62.2435 | — |
+| E-35 | Longitudinal Y vista desde el otro lado | Todos | 6 | 1, 2 | 12 a 62 | — |
+| E-36 | Isométrica vista desde (−1, 1, 1) | Todos | 6 | 1, 2, 3 | 2.1602 a 25.3509 | 9.3897 |
+| E-37 | Isométrica vista desde (−1, −1, 1) | 2, 3, 5, 6 | 4 | 1, 2, 3 | 1.096 a 26.4607 | — |
+| E-38 | Todas las vistas de cabeza | Todos | 16 | 1, 2, 3 | 1.2 a 30.2035 | — |
+
+Dos cosas que no salen igual que en el diseño, donde las cifras se calcularon en papel. Ninguna cambia qué casos se detectan:
+
+- **E-25 da de 0.0364 a 1, y el diseño decía de 0.020 a 0.5.** La cifra depende de qué lado del contorno queda abierto. En el motor es el último que entrega. Se midieron todos los lados posibles en los 24 dibujos: de 0.0175 a 3. Siempre da rojo.
+- **En E-07, E-08, E-09, E-19 y E-36, la isométrica del caso 6 repite además 9.39 in de línea.** Es el mismo síntoma del defecto conocido del motor ([Discovery](../../initiatives/I-93-discovery.md) EXP-08): depende del último decimal, y esos errores cambian el sitio o la vista de la pieza. Sin error provocado no aparece en ninguno de los 24.
+
+### 13.4 Revisión del comparador por otro lector
+
+Antes del commit, un agente lanzado por MG-04 leyó el diseño y el código sin conocer sus conclusiones, y buscó dibujos malos que la regla diera por buenos. No es una revisión de MG-R1 ni la sustituye.
+
+| Hallazgo | Qué se hizo |
+|---|---|
+| **1. Una línea que llega al final y vuelve sobre sí misma con una inclinación mínima se daba por buena.** Ejemplo: 0.2 in de vuelta con el extremo a 9.9e-10 in de la línea. El largo repetido salía 0 | **Corregido.** Lo repetido se mide ahora con la más larga de las dos líneas. El motor no entrega hoy nada así: las 24 comparaciones daban lo mismo antes y después |
+| 2. El lector admitía una tabla con los contornos sin marcar como cerrados | Corregido: aplica la regla 4 del diseño §3. Si a una tabla le quitan un trazo y le arreglan los recuentos, el lector no lo nota; lo detecta INV-19 por la huella |
+| 3. Siete cambios que aflojan la regla no hacían fallar ninguna prueba | Pruebas nuevas para cada uno (13.2) |
+| 4. Un extremo podía quedar a 1.4e-9 in de su línea, sumando lo que se desvía y lo que se pasa. El diseño dice 1e-9 | Corregido: cuentan juntos |
+
+Después de corregir se repitieron sus programas contra el código del commit:
+
+- 15 367 dibujos alterados a partir de los 24: ningún veredicto equivocado.
+- Cada línea abierta de los 24 dibujos, con una vuelta de 0.05, 0.1 o 0.2 in: 378 dibujos, rechazados todos. Antes de corregir se aceptaban 227.
+- El largo repetido, en los seis casos con ocho giros y espejos, coincide con otro cálculo independiente en los 376 papeles.
+- La distancia que se enseña, en 400 parejas de dibujos al azar, difiere de la fuerza bruta menos de 0.000004 in. El diseño permite 0.00001.
+
+### 13.5 Cierre de G2
+
+**G2 queda cerrado en el commit `e4b1eb15ab0433197016744f3f9a195197bd2931`.** Lo revisa la coordinadora, MG-04, contra el diseño §10 y [INITIATIVE_LIFECYCLE](../../INITIATIVE_LIFECYCLE.md) §7.
+
+| Lo que pide el diseño para G2 | Prueba |
+|---|---|
+| Adaptador, lector, comparador y control | En `tools/RackCad.StructuralSections.Visor/`. Solo `RackCadAdapter.cs` conoce los tipos de RackCad |
+| INV-01 a 04, 06, 08, 09, 15, 16 y 19, en verde | 139 pruebas (13.2) |
+| Los 38 errores, provocados | 13.3 |
+| Suite Core completa en Linux | 24 411 pruebas en verde, ninguna falla y 403 omitidas, ninguna de ellas del visor. Después del commit, sobre ese SHA, en una copia limpia |
+| CI del commit en verde | [51863289405](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51863289405), evento `push`, esta rama y ese SHA, al primer intento |
+| Motor y tabla sin tocar | El commit no cambia nada en `src/`, `assets/`, `deploy/`, `eng/`, `.github/`, `docs/adr/` ni `tabla/`. Las seis huellas siguen siendo las de A-1 (INV-19) |
+| Solo los archivos previstos | Nuevos, los del visor y su carpeta de pruebas. Existentes, `RackCad.sln` y `RackCad.Tests.csproj`, cada uno con su entrada |
+| Diseño y A-1 sin tocar | Blobs `c2d5167fe92aed0ffc65b22ad318f422993094c3` y `7304d852291c7065c9f3c422be010b92050ea066` |
+
+- **Hallazgos abiertos:** ninguno. **Desviaciones del diseño:** ninguna. Las dos diferencias de cifras de 13.3 no cambian qué se detecta.
+- **Motivos de parada:** ninguno. Ni línea repetida ni diferencia con la tabla.
+
+**Lo que no acredita:**
+
+- **Windows.** Las 24 comparaciones se piden ahora a una sesión local, y G3 no se cierra sin ellas.
+- La página, que es de G3. La suite de interfaz completa en local, la compilación del Plugin con AutoCAD instalado y la conformidad final de MG-R1, que son de G4.
+- **Aprobación humana de geometría: ninguna.** Que el motor coincida con la tabla no aprueba ninguna pieza.
+- Las dos medidas de ADR-0003 siguen pendientes (apartado 10).
