@@ -1,0 +1,3022 @@
+{
+  "tabla": "I-93 · G1 · tabla de referencia",
+  "forma": "I-93-G1-tabla/1",
+  "caso": 2,
+  "fuentes": {
+    "revision": "72f58b83d963d113d567067e024dc829473d58eb",
+    "documentos": [
+      "docs/initiatives/I-93-freeze.md, apartados 2, 3, 5 y 6 (blob c2d5167fe92aed0ffc65b22ad318f422993094c3)",
+      "docs/adr/0005-estrategia-de-unidades.md (blob eaf69610e2ded178975dcda9193e3e0931d83662)",
+      "docs/adr/0022-geometria-parametrica-de-secciones-estructurales.md (blob 00ebcf18960427bcdac49bb44166491c543bc6f5)"
+    ]
+  },
+  "unidades": "pulgadas (ADR-0005)",
+  "convenciones": {
+    "coordenadas_mundo": "Decimal exacto, en texto.",
+    "coordenadas_vista": "num: numerador exacto en texto; div: '1', '√2' o '√6'. La coordenada es num/div.",
+    "cuenta": "Cada valor lleva la cuenta que lo produce. Sección: desde las medidas. Mundo: desde la sección. Vista: desde el mundo de la esquina y la altura z que nombra el punto.",
+    "orden_de_los_puntos": "No importa por qué punto empieza un trazo ni en qué sentido va.",
+    "arcos": "Centro, radio y extremos en las (x, y) de la sección; extremo_de_la_pieza dice en qué z está el arco. Cada arco es de 90°, tangente a los dos lados que une.",
+    "papeles": [
+      "contorno",
+      "hueco",
+      "perfil del extremo",
+      "perfil del extremo del hueco",
+      "línea larga",
+      "línea larga del hueco"
+    ],
+    "coincide_con": "Otras esquinas del mismo contorno, a su altura z, que en esta vista caen en el mismo punto."
+  },
+  "pieza": {
+    "clave_huella": "CASO-2",
+    "huella": "d2c41f06ba6dfca51b475ccebc2e804eebfeaec9cdf79bff9e501f564600435c",
+    "nota_huella": "Copiada de I-93-freeze.md §6. El texto que la produce no está entre las fuentes de este encargo.",
+    "identificador": "PRUEBA-C-C_8X3",
+    "familia": "C",
+    "detalle": "Tabulated",
+    "largo": {
+      "valor": "18",
+      "cuenta": "Largo del caso 2 = 18"
+    },
+    "origen_transversal": "Centroide declarado",
+    "medidas": [
+      {
+        "nombre": "alto",
+        "valor": "8",
+        "descripcion": "Alto total, sobre Y"
+      },
+      {
+        "nombre": "patin",
+        "valor": "3",
+        "descripcion": "Patín, medido desde la espalda del alma, sobre X"
+      },
+      {
+        "nombre": "alma",
+        "valor": "0.25",
+        "descripcion": "Espesor del alma"
+      },
+      {
+        "nombre": "tp",
+        "valor": "0.5",
+        "descripcion": "Espesor del patín"
+      },
+      {
+        "nombre": "k",
+        "valor": "1",
+        "descripcion": "k de diseño, desde la cara exterior del patín"
+      },
+      {
+        "nombre": "cx",
+        "valor": "0.9",
+        "descripcion": "Centroide declarado: distancia desde la espalda del alma"
+      },
+      {
+        "nombre": "cy",
+        "valor": "4",
+        "descripcion": "Centroide declarado: media altura, alto/2, desde el borde de abajo"
+      }
+    ],
+    "medidas_derivadas": [
+      {
+        "nombre": "filete",
+        "valor": "0.5",
+        "cuenta": "k - tp = 1 - 0.5 = 0.5",
+        "descripcion": "Radio del filete (ADR-0022 §9)"
+      }
+    ],
+    "posicion": {
+      "espejo": false,
+      "giro_grados": 0,
+      "colocacion": null
+    },
+    "paso_a_mundo": {
+      "X": "x",
+      "Y": "y",
+      "Z": "z",
+      "deduccion": "Sin espejo, sin giro y sin colocación: (x, y, z) → (x, y, z).",
+      "explicacion": "Orden: espejo x → -x; giro antihorario; z a lo largo, en 0 y en el largo; colocación origen + x·ejeX + y·ejeY + z·ejeZ (I-93-freeze.md §2)."
+    }
+  },
+  "contornos_seccion": [
+    {
+      "contorno": "exterior",
+      "nombres": "E1…",
+      "sentido_en_postura_de_partida": "antihorario",
+      "orden": [
+        "E1",
+        "E2",
+        "E3",
+        "E4",
+        "E5",
+        "E6",
+        "E7",
+        "E8",
+        "E9",
+        "E10"
+      ],
+      "lados": [
+        {
+          "desde": "E1",
+          "hasta": "E2",
+          "tipo": "recta",
+          "arco": null
+        },
+        {
+          "desde": "E2",
+          "hasta": "E3",
+          "tipo": "recta",
+          "arco": null
+        },
+        {
+          "desde": "E3",
+          "hasta": "E4",
+          "tipo": "recta",
+          "arco": null
+        },
+        {
+          "desde": "E4",
+          "hasta": "E5",
+          "tipo": "arco",
+          "arco": {
+            "centro_seccion": {
+              "x": {
+                "valor": "-0.15",
+                "cuenta": "alma + (k - tp) - cx = 0.25 + (1 - 0.5) - 0.9 = -0.15"
+              },
+              "y": {
+                "valor": "-3",
+                "cuenta": "-alto/2 + k = -8/2 + 1 = -3"
+              }
+            },
+            "radio": {
+              "valor": "0.5",
+              "cuenta": "k - tp = 1 - 0.5 = 0.5"
+            },
+            "sentido_en_seccion": "horario",
+            "barrido_grados": "90"
+          }
+        },
+        {
+          "desde": "E5",
+          "hasta": "E6",
+          "tipo": "recta",
+          "arco": null
+        },
+        {
+          "desde": "E6",
+          "hasta": "E7",
+          "tipo": "arco",
+          "arco": {
+            "centro_seccion": {
+              "x": {
+                "valor": "-0.15",
+                "cuenta": "alma + (k - tp) - cx = 0.25 + (1 - 0.5) - 0.9 = -0.15"
+              },
+              "y": {
+                "valor": "3",
+                "cuenta": "alto/2 - k = 8/2 - 1 = 3"
+              }
+            },
+            "radio": {
+              "valor": "0.5",
+              "cuenta": "k - tp = 1 - 0.5 = 0.5"
+            },
+            "sentido_en_seccion": "horario",
+            "barrido_grados": "90"
+          }
+        },
+        {
+          "desde": "E7",
+          "hasta": "E8",
+          "tipo": "recta",
+          "arco": null
+        },
+        {
+          "desde": "E8",
+          "hasta": "E9",
+          "tipo": "recta",
+          "arco": null
+        },
+        {
+          "desde": "E9",
+          "hasta": "E10",
+          "tipo": "recta",
+          "arco": null
+        },
+        {
+          "desde": "E10",
+          "hasta": "E1",
+          "tipo": "recta",
+          "arco": null
+        }
+      ]
+    }
+  ],
+  "esquinas": [
+    {
+      "nombre": "E1",
+      "contorno": "exterior",
+      "seccion": {
+        "x": {
+          "valor": "-0.9",
+          "cuenta": "-cx = -0.9"
+        },
+        "y": {
+          "valor": "-4",
+          "cuenta": "-alto/2 = -8/2 = -4"
+        }
+      },
+      "mundo": {
+        "extremo_z_0": {
+          "z": "0",
+          "X": {
+            "valor": "-0.9",
+            "cuenta": "X = x = -0.9"
+          },
+          "Y": {
+            "valor": "-4",
+            "cuenta": "Y = y = -4"
+          },
+          "Z": {
+            "valor": "0",
+            "cuenta": "Z = z = 0"
+          }
+        },
+        "extremo_z_largo": {
+          "z": "18",
+          "X": {
+            "valor": "-0.9",
+            "cuenta": "X = x = -0.9"
+          },
+          "Y": {
+            "valor": "-4",
+            "cuenta": "Y = y = -4"
+          },
+          "Z": {
+            "valor": "18",
+            "cuenta": "Z = z = 18"
+          }
+        }
+      }
+    },
+    {
+      "nombre": "E2",
+      "contorno": "exterior",
+      "seccion": {
+        "x": {
+          "valor": "2.1",
+          "cuenta": "patin - cx = 3 - 0.9 = 2.1"
+        },
+        "y": {
+          "valor": "-4",
+          "cuenta": "-alto/2 = -8/2 = -4"
+        }
+      },
+      "mundo": {
+        "extremo_z_0": {
+          "z": "0",
+          "X": {
+            "valor": "2.1",
+            "cuenta": "X = x = 2.1"
+          },
+          "Y": {
+            "valor": "-4",
+            "cuenta": "Y = y = -4"
+          },
+          "Z": {
+            "valor": "0",
+            "cuenta": "Z = z = 0"
+          }
+        },
+        "extremo_z_largo": {
+          "z": "18",
+          "X": {
+            "valor": "2.1",
+            "cuenta": "X = x = 2.1"
+          },
+          "Y": {
+            "valor": "-4",
+            "cuenta": "Y = y = -4"
+          },
+          "Z": {
+            "valor": "18",
+            "cuenta": "Z = z = 18"
+          }
+        }
+      }
+    },
+    {
+      "nombre": "E3",
+      "contorno": "exterior",
+      "seccion": {
+        "x": {
+          "valor": "2.1",
+          "cuenta": "patin - cx = 3 - 0.9 = 2.1"
+        },
+        "y": {
+          "valor": "-3.5",
+          "cuenta": "-alto/2 + tp = -8/2 + 0.5 = -3.5"
+        }
+      },
+      "mundo": {
+        "extremo_z_0": {
+          "z": "0",
+          "X": {
+            "valor": "2.1",
+            "cuenta": "X = x = 2.1"
+          },
+          "Y": {
+            "valor": "-3.5",
+            "cuenta": "Y = y = -3.5"
+          },
+          "Z": {
+            "valor": "0",
+            "cuenta": "Z = z = 0"
+          }
+        },
+        "extremo_z_largo": {
+          "z": "18",
+          "X": {
+            "valor": "2.1",
+            "cuenta": "X = x = 2.1"
+          },
+          "Y": {
+            "valor": "-3.5",
+            "cuenta": "Y = y = -3.5"
+          },
+          "Z": {
+            "valor": "18",
+            "cuenta": "Z = z = 18"
+          }
+        }
+      }
+    },
+    {
+      "nombre": "E4",
+      "contorno": "exterior",
+      "seccion": {
+        "x": {
+          "valor": "-0.15",
+          "cuenta": "alma + (k - tp) - cx = 0.25 + (1 - 0.5) - 0.9 = -0.15"
+        },
+        "y": {
+          "valor": "-3.5",
+          "cuenta": "-alto/2 + tp = -8/2 + 0.5 = -3.5"
+        }
+      },
+      "mundo": {
+        "extremo_z_0": {
+          "z": "0",
+          "X": {
+            "valor": "-0.15",
+            "cuenta": "X = x = -0.15"
+          },
+          "Y": {
+            "valor": "-3.5",
+            "cuenta": "Y = y = -3.5"
+          },
+          "Z": {
+            "valor": "0",
+            "cuenta": "Z = z = 0"
+          }
+        },
+        "extremo_z_largo": {
+          "z": "18",
+          "X": {
+            "valor": "-0.15",
+            "cuenta": "X = x = -0.15"
+          },
+          "Y": {
+            "valor": "-3.5",
+            "cuenta": "Y = y = -3.5"
+          },
+          "Z": {
+            "valor": "18",
+            "cuenta": "Z = z = 18"
+          }
+        }
+      }
+    },
+    {
+      "nombre": "E5",
+      "contorno": "exterior",
+      "seccion": {
+        "x": {
+          "valor": "-0.65",
+          "cuenta": "alma - cx = 0.25 - 0.9 = -0.65"
+        },
+        "y": {
+          "valor": "-3",
+          "cuenta": "-alto/2 + k = -8/2 + 1 = -3"
+        }
+      },
+      "mundo": {
+        "extremo_z_0": {
+          "z": "0",
+          "X": {
+            "valor": "-0.65",
+            "cuenta": "X = x = -0.65"
+          },
+          "Y": {
+            "valor": "-3",
+            "cuenta": "Y = y = -3"
+          },
+          "Z": {
+            "valor": "0",
+            "cuenta": "Z = z = 0"
+          }
+        },
+        "extremo_z_largo": {
+          "z": "18",
+          "X": {
+            "valor": "-0.65",
+            "cuenta": "X = x = -0.65"
+          },
+          "Y": {
+            "valor": "-3",
+            "cuenta": "Y = y = -3"
+          },
+          "Z": {
+            "valor": "18",
+            "cuenta": "Z = z = 18"
+          }
+        }
+      }
+    },
+    {
+      "nombre": "E6",
+      "contorno": "exterior",
+      "seccion": {
+        "x": {
+          "valor": "-0.65",
+          "cuenta": "alma - cx = 0.25 - 0.9 = -0.65"
+        },
+        "y": {
+          "valor": "3",
+          "cuenta": "alto/2 - k = 8/2 - 1 = 3"
+        }
+      },
+      "mundo": {
+        "extremo_z_0": {
+          "z": "0",
+          "X": {
+            "valor": "-0.65",
+            "cuenta": "X = x = -0.65"
+          },
+          "Y": {
+            "valor": "3",
+            "cuenta": "Y = y = 3"
+          },
+          "Z": {
+            "valor": "0",
+            "cuenta": "Z = z = 0"
+          }
+        },
+        "extremo_z_largo": {
+          "z": "18",
+          "X": {
+            "valor": "-0.65",
+            "cuenta": "X = x = -0.65"
+          },
+          "Y": {
+            "valor": "3",
+            "cuenta": "Y = y = 3"
+          },
+          "Z": {
+            "valor": "18",
+            "cuenta": "Z = z = 18"
+          }
+        }
+      }
+    },
+    {
+      "nombre": "E7",
+      "contorno": "exterior",
+      "seccion": {
+        "x": {
+          "valor": "-0.15",
+          "cuenta": "alma + (k - tp) - cx = 0.25 + (1 - 0.5) - 0.9 = -0.15"
+        },
+        "y": {
+          "valor": "3.5",
+          "cuenta": "alto/2 - tp = 8/2 - 0.5 = 3.5"
+        }
+      },
+      "mundo": {
+        "extremo_z_0": {
+          "z": "0",
+          "X": {
+            "valor": "-0.15",
+            "cuenta": "X = x = -0.15"
+          },
+          "Y": {
+            "valor": "3.5",
+            "cuenta": "Y = y = 3.5"
+          },
+          "Z": {
+            "valor": "0",
+            "cuenta": "Z = z = 0"
+          }
+        },
+        "extremo_z_largo": {
+          "z": "18",
+          "X": {
+            "valor": "-0.15",
+            "cuenta": "X = x = -0.15"
+          },
+          "Y": {
+            "valor": "3.5",
+            "cuenta": "Y = y = 3.5"
+          },
+          "Z": {
+            "valor": "18",
+            "cuenta": "Z = z = 18"
+          }
+        }
+      }
+    },
+    {
+      "nombre": "E8",
+      "contorno": "exterior",
+      "seccion": {
+        "x": {
+          "valor": "2.1",
+          "cuenta": "patin - cx = 3 - 0.9 = 2.1"
+        },
+        "y": {
+          "valor": "3.5",
+          "cuenta": "alto/2 - tp = 8/2 - 0.5 = 3.5"
+        }
+      },
+      "mundo": {
+        "extremo_z_0": {
+          "z": "0",
+          "X": {
+            "valor": "2.1",
+            "cuenta": "X = x = 2.1"
+          },
+          "Y": {
+            "valor": "3.5",
+            "cuenta": "Y = y = 3.5"
+          },
+          "Z": {
+            "valor": "0",
+            "cuenta": "Z = z = 0"
+          }
+        },
+        "extremo_z_largo": {
+          "z": "18",
+          "X": {
+            "valor": "2.1",
+            "cuenta": "X = x = 2.1"
+          },
+          "Y": {
+            "valor": "3.5",
+            "cuenta": "Y = y = 3.5"
+          },
+          "Z": {
+            "valor": "18",
+            "cuenta": "Z = z = 18"
+          }
+        }
+      }
+    },
+    {
+      "nombre": "E9",
+      "contorno": "exterior",
+      "seccion": {
+        "x": {
+          "valor": "2.1",
+          "cuenta": "patin - cx = 3 - 0.9 = 2.1"
+        },
+        "y": {
+          "valor": "4",
+          "cuenta": "alto/2 = 8/2 = 4"
+        }
+      },
+      "mundo": {
+        "extremo_z_0": {
+          "z": "0",
+          "X": {
+            "valor": "2.1",
+            "cuenta": "X = x = 2.1"
+          },
+          "Y": {
+            "valor": "4",
+            "cuenta": "Y = y = 4"
+          },
+          "Z": {
+            "valor": "0",
+            "cuenta": "Z = z = 0"
+          }
+        },
+        "extremo_z_largo": {
+          "z": "18",
+          "X": {
+            "valor": "2.1",
+            "cuenta": "X = x = 2.1"
+          },
+          "Y": {
+            "valor": "4",
+            "cuenta": "Y = y = 4"
+          },
+          "Z": {
+            "valor": "18",
+            "cuenta": "Z = z = 18"
+          }
+        }
+      }
+    },
+    {
+      "nombre": "E10",
+      "contorno": "exterior",
+      "seccion": {
+        "x": {
+          "valor": "-0.9",
+          "cuenta": "-cx = -0.9"
+        },
+        "y": {
+          "valor": "4",
+          "cuenta": "alto/2 = 8/2 = 4"
+        }
+      },
+      "mundo": {
+        "extremo_z_0": {
+          "z": "0",
+          "X": {
+            "valor": "-0.9",
+            "cuenta": "X = x = -0.9"
+          },
+          "Y": {
+            "valor": "4",
+            "cuenta": "Y = y = 4"
+          },
+          "Z": {
+            "valor": "0",
+            "cuenta": "Z = z = 0"
+          }
+        },
+        "extremo_z_largo": {
+          "z": "18",
+          "X": {
+            "valor": "-0.9",
+            "cuenta": "X = x = -0.9"
+          },
+          "Y": {
+            "valor": "4",
+            "cuenta": "Y = y = 4"
+          },
+          "Z": {
+            "valor": "18",
+            "cuenta": "Z = z = 18"
+          }
+        }
+      }
+    }
+  ],
+  "vistas": [
+    {
+      "vista": "Sección",
+      "horizontal": "X",
+      "vertical": "Y",
+      "se_mira_desde": "+Z",
+      "h": {
+        "formula_numerador": "X",
+        "div": "1"
+      },
+      "v": {
+        "formula_numerador": "Y",
+        "div": "1"
+      },
+      "a_lo_largo_de_la_pieza": true,
+      "conteo_por_papel": {
+        "contorno": 1,
+        "hueco": 0,
+        "perfil del extremo": 0,
+        "perfil del extremo del hueco": 0,
+        "línea larga": 0,
+        "línea larga del hueco": 0
+      },
+      "total_trazos": 1,
+      "notas": [
+        "Se mira a lo largo de la pieza (regla 4): los dos extremos caen uno sobre otro; un solo contorno cerrado por contorno de la sección y ninguna línea larga."
+      ],
+      "trazos": [
+        {
+          "id": "C2-SEC-01",
+          "papel": "contorno",
+          "cerrado": true,
+          "origen": "Contorno exterior de la sección; z=0 y z=18 coinciden",
+          "esquinas_de_la_recta": [],
+          "puntos": [
+            {
+              "esquina": "E1",
+              "z": "0",
+              "coincide_con": [
+                "E1 z=18"
+              ],
+              "h": {
+                "num": "-0.9",
+                "div": "1",
+                "cuenta": "h = X = -0.9"
+              },
+              "v": {
+                "num": "-4",
+                "div": "1",
+                "cuenta": "v = Y = -4"
+              }
+            },
+            {
+              "esquina": "E2",
+              "z": "0",
+              "coincide_con": [
+                "E2 z=18"
+              ],
+              "h": {
+                "num": "2.1",
+                "div": "1",
+                "cuenta": "h = X = 2.1"
+              },
+              "v": {
+                "num": "-4",
+                "div": "1",
+                "cuenta": "v = Y = -4"
+              }
+            },
+            {
+              "esquina": "E3",
+              "z": "0",
+              "coincide_con": [
+                "E3 z=18"
+              ],
+              "h": {
+                "num": "2.1",
+                "div": "1",
+                "cuenta": "h = X = 2.1"
+              },
+              "v": {
+                "num": "-3.5",
+                "div": "1",
+                "cuenta": "v = Y = -3.5"
+              }
+            },
+            {
+              "esquina": "E4",
+              "z": "0",
+              "coincide_con": [
+                "E4 z=18"
+              ],
+              "h": {
+                "num": "-0.15",
+                "div": "1",
+                "cuenta": "h = X = -0.15"
+              },
+              "v": {
+                "num": "-3.5",
+                "div": "1",
+                "cuenta": "v = Y = -3.5"
+              }
+            },
+            {
+              "esquina": "E5",
+              "z": "0",
+              "coincide_con": [
+                "E5 z=18"
+              ],
+              "h": {
+                "num": "-0.65",
+                "div": "1",
+                "cuenta": "h = X = -0.65"
+              },
+              "v": {
+                "num": "-3",
+                "div": "1",
+                "cuenta": "v = Y = -3"
+              }
+            },
+            {
+              "esquina": "E6",
+              "z": "0",
+              "coincide_con": [
+                "E6 z=18"
+              ],
+              "h": {
+                "num": "-0.65",
+                "div": "1",
+                "cuenta": "h = X = -0.65"
+              },
+              "v": {
+                "num": "3",
+                "div": "1",
+                "cuenta": "v = Y = 3"
+              }
+            },
+            {
+              "esquina": "E7",
+              "z": "0",
+              "coincide_con": [
+                "E7 z=18"
+              ],
+              "h": {
+                "num": "-0.15",
+                "div": "1",
+                "cuenta": "h = X = -0.15"
+              },
+              "v": {
+                "num": "3.5",
+                "div": "1",
+                "cuenta": "v = Y = 3.5"
+              }
+            },
+            {
+              "esquina": "E8",
+              "z": "0",
+              "coincide_con": [
+                "E8 z=18"
+              ],
+              "h": {
+                "num": "2.1",
+                "div": "1",
+                "cuenta": "h = X = 2.1"
+              },
+              "v": {
+                "num": "3.5",
+                "div": "1",
+                "cuenta": "v = Y = 3.5"
+              }
+            },
+            {
+              "esquina": "E9",
+              "z": "0",
+              "coincide_con": [
+                "E9 z=18"
+              ],
+              "h": {
+                "num": "2.1",
+                "div": "1",
+                "cuenta": "h = X = 2.1"
+              },
+              "v": {
+                "num": "4",
+                "div": "1",
+                "cuenta": "v = Y = 4"
+              }
+            },
+            {
+              "esquina": "E10",
+              "z": "0",
+              "coincide_con": [
+                "E10 z=18"
+              ],
+              "h": {
+                "num": "-0.9",
+                "div": "1",
+                "cuenta": "h = X = -0.9"
+              },
+              "v": {
+                "num": "4",
+                "div": "1",
+                "cuenta": "v = Y = 4"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E1",
+              "hasta": "E2",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 1,
+              "hasta_punto": 2,
+              "desde": "E2",
+              "hasta": "E3",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 2,
+              "hasta_punto": 3,
+              "desde": "E3",
+              "hasta": "E4",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 3,
+              "hasta_punto": 4,
+              "desde": "E4",
+              "hasta": "E5",
+              "tipo": "arco",
+              "arco": {
+                "centro_seccion": {
+                  "x": {
+                    "valor": "-0.15",
+                    "cuenta": "alma + (k - tp) - cx = 0.25 + (1 - 0.5) - 0.9 = -0.15"
+                  },
+                  "y": {
+                    "valor": "-3",
+                    "cuenta": "-alto/2 + k = -8/2 + 1 = -3"
+                  }
+                },
+                "radio": {
+                  "valor": "0.5",
+                  "cuenta": "k - tp = 1 - 0.5 = 0.5"
+                },
+                "extremos_seccion": [
+                  {
+                    "esquina": "E4",
+                    "x": "-0.15",
+                    "y": "-3.5"
+                  },
+                  {
+                    "esquina": "E5",
+                    "x": "-0.65",
+                    "y": "-3"
+                  }
+                ],
+                "sentido_en_seccion": "horario",
+                "barrido_grados": "90",
+                "extremo_de_la_pieza": "z=0 y z=18 (coinciden en esta vista)",
+                "centro_en_vista": {
+                  "h": {
+                    "num": "-0.15",
+                    "div": "1",
+                    "cuenta": "h = X = -0.15"
+                  },
+                  "v": {
+                    "num": "-3",
+                    "div": "1",
+                    "cuenta": "v = Y = -3"
+                  },
+                  "nota": "Centro del círculo llevado a la vista con las mismas fórmulas: X = x = -0.15; Y = y = -3; Z = z = 0"
+                }
+              }
+            },
+            {
+              "desde_punto": 4,
+              "hasta_punto": 5,
+              "desde": "E5",
+              "hasta": "E6",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 5,
+              "hasta_punto": 6,
+              "desde": "E6",
+              "hasta": "E7",
+              "tipo": "arco",
+              "arco": {
+                "centro_seccion": {
+                  "x": {
+                    "valor": "-0.15",
+                    "cuenta": "alma + (k - tp) - cx = 0.25 + (1 - 0.5) - 0.9 = -0.15"
+                  },
+                  "y": {
+                    "valor": "3",
+                    "cuenta": "alto/2 - k = 8/2 - 1 = 3"
+                  }
+                },
+                "radio": {
+                  "valor": "0.5",
+                  "cuenta": "k - tp = 1 - 0.5 = 0.5"
+                },
+                "extremos_seccion": [
+                  {
+                    "esquina": "E6",
+                    "x": "-0.65",
+                    "y": "3"
+                  },
+                  {
+                    "esquina": "E7",
+                    "x": "-0.15",
+                    "y": "3.5"
+                  }
+                ],
+                "sentido_en_seccion": "horario",
+                "barrido_grados": "90",
+                "extremo_de_la_pieza": "z=0 y z=18 (coinciden en esta vista)",
+                "centro_en_vista": {
+                  "h": {
+                    "num": "-0.15",
+                    "div": "1",
+                    "cuenta": "h = X = -0.15"
+                  },
+                  "v": {
+                    "num": "3",
+                    "div": "1",
+                    "cuenta": "v = Y = 3"
+                  },
+                  "nota": "Centro del círculo llevado a la vista con las mismas fórmulas: X = x = -0.15; Y = y = 3; Z = z = 0"
+                }
+              }
+            },
+            {
+              "desde_punto": 6,
+              "hasta_punto": 7,
+              "desde": "E7",
+              "hasta": "E8",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 7,
+              "hasta_punto": 8,
+              "desde": "E8",
+              "hasta": "E9",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 8,
+              "hasta_punto": 9,
+              "desde": "E9",
+              "hasta": "E10",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 9,
+              "hasta_punto": 0,
+              "desde": "E10",
+              "hasta": "E1",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vista": "Longitudinal X",
+      "horizontal": "Z",
+      "vertical": "Y",
+      "se_mira_desde": "-X",
+      "h": {
+        "formula_numerador": "Z",
+        "div": "1"
+      },
+      "v": {
+        "formula_numerador": "Y",
+        "div": "1"
+      },
+      "a_lo_largo_de_la_pieza": false,
+      "conteo_por_papel": {
+        "contorno": 0,
+        "hueco": 0,
+        "perfil del extremo": 2,
+        "perfil del extremo del hueco": 0,
+        "línea larga": 6,
+        "línea larga del hueco": 0
+      },
+      "total_trazos": 8,
+      "notas": [],
+      "trazos": [
+        {
+          "id": "C2-LX-01",
+          "papel": "perfil del extremo",
+          "cerrado": false,
+          "origen": "Extremo z=0, contorno exterior, visto de canto (regla 3)",
+          "esquinas_de_la_recta": [],
+          "puntos": [
+            {
+              "esquina": "E1",
+              "z": "0",
+              "coincide_con": [
+                "E2 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "-4",
+                "div": "1",
+                "cuenta": "v = Y = -4"
+              }
+            },
+            {
+              "esquina": "E9",
+              "z": "0",
+              "coincide_con": [
+                "E10 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "4",
+                "div": "1",
+                "cuenta": "v = Y = 4"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E1 z=0",
+              "hasta": "E9 z=0",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LX-02",
+          "papel": "perfil del extremo",
+          "cerrado": false,
+          "origen": "Extremo z=18, contorno exterior, visto de canto (regla 3)",
+          "esquinas_de_la_recta": [],
+          "puntos": [
+            {
+              "esquina": "E1",
+              "z": "18",
+              "coincide_con": [
+                "E2 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "-4",
+                "div": "1",
+                "cuenta": "v = Y = -4"
+              }
+            },
+            {
+              "esquina": "E9",
+              "z": "18",
+              "coincide_con": [
+                "E10 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "4",
+                "div": "1",
+                "cuenta": "v = Y = 4"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E1 z=18",
+              "hasta": "E9 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LX-03",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Líneas largas de E9, E10: caen sobre la misma recta y se tocan o se solapan; una sola (regla 1)",
+          "esquinas_de_la_recta": [
+            "E9",
+            "E10"
+          ],
+          "puntos": [
+            {
+              "esquina": "E10",
+              "z": "0",
+              "coincide_con": [
+                "E9 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "4",
+                "div": "1",
+                "cuenta": "v = Y = 4"
+              }
+            },
+            {
+              "esquina": "E10",
+              "z": "18",
+              "coincide_con": [
+                "E9 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "4",
+                "div": "1",
+                "cuenta": "v = Y = 4"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E10 z=0",
+              "hasta": "E10 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LX-04",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Líneas largas de E7, E8: caen sobre la misma recta y se tocan o se solapan; una sola (regla 1)",
+          "esquinas_de_la_recta": [
+            "E7",
+            "E8"
+          ],
+          "puntos": [
+            {
+              "esquina": "E7",
+              "z": "0",
+              "coincide_con": [
+                "E8 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "3.5",
+                "div": "1",
+                "cuenta": "v = Y = 3.5"
+              }
+            },
+            {
+              "esquina": "E7",
+              "z": "18",
+              "coincide_con": [
+                "E8 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "3.5",
+                "div": "1",
+                "cuenta": "v = Y = 3.5"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E7 z=0",
+              "hasta": "E7 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LX-05",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Línea larga de E6",
+          "esquinas_de_la_recta": [
+            "E6"
+          ],
+          "puntos": [
+            {
+              "esquina": "E6",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "3",
+                "div": "1",
+                "cuenta": "v = Y = 3"
+              }
+            },
+            {
+              "esquina": "E6",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "3",
+                "div": "1",
+                "cuenta": "v = Y = 3"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E6 z=0",
+              "hasta": "E6 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LX-06",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Línea larga de E5",
+          "esquinas_de_la_recta": [
+            "E5"
+          ],
+          "puntos": [
+            {
+              "esquina": "E5",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "-3",
+                "div": "1",
+                "cuenta": "v = Y = -3"
+              }
+            },
+            {
+              "esquina": "E5",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "-3",
+                "div": "1",
+                "cuenta": "v = Y = -3"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E5 z=0",
+              "hasta": "E5 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LX-07",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Líneas largas de E3, E4: caen sobre la misma recta y se tocan o se solapan; una sola (regla 1)",
+          "esquinas_de_la_recta": [
+            "E3",
+            "E4"
+          ],
+          "puntos": [
+            {
+              "esquina": "E3",
+              "z": "0",
+              "coincide_con": [
+                "E4 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "-3.5",
+                "div": "1",
+                "cuenta": "v = Y = -3.5"
+              }
+            },
+            {
+              "esquina": "E3",
+              "z": "18",
+              "coincide_con": [
+                "E4 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "-3.5",
+                "div": "1",
+                "cuenta": "v = Y = -3.5"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E3 z=0",
+              "hasta": "E3 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LX-08",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Líneas largas de E1, E2: caen sobre la misma recta y se tocan o se solapan; una sola (regla 1)",
+          "esquinas_de_la_recta": [
+            "E1",
+            "E2"
+          ],
+          "puntos": [
+            {
+              "esquina": "E1",
+              "z": "0",
+              "coincide_con": [
+                "E2 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "-4",
+                "div": "1",
+                "cuenta": "v = Y = -4"
+              }
+            },
+            {
+              "esquina": "E1",
+              "z": "18",
+              "coincide_con": [
+                "E2 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "-4",
+                "div": "1",
+                "cuenta": "v = Y = -4"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E1 z=0",
+              "hasta": "E1 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vista": "Longitudinal Y",
+      "horizontal": "Z",
+      "vertical": "X",
+      "se_mira_desde": "+Y",
+      "h": {
+        "formula_numerador": "Z",
+        "div": "1"
+      },
+      "v": {
+        "formula_numerador": "X",
+        "div": "1"
+      },
+      "a_lo_largo_de_la_pieza": false,
+      "conteo_por_papel": {
+        "contorno": 0,
+        "hueco": 0,
+        "perfil del extremo": 2,
+        "perfil del extremo del hueco": 0,
+        "línea larga": 4,
+        "línea larga del hueco": 0
+      },
+      "total_trazos": 6,
+      "notas": [],
+      "trazos": [
+        {
+          "id": "C2-LY-01",
+          "papel": "perfil del extremo",
+          "cerrado": false,
+          "origen": "Extremo z=0, contorno exterior, visto de canto (regla 3)",
+          "esquinas_de_la_recta": [],
+          "puntos": [
+            {
+              "esquina": "E1",
+              "z": "0",
+              "coincide_con": [
+                "E10 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "-0.9",
+                "div": "1",
+                "cuenta": "v = X = -0.9"
+              }
+            },
+            {
+              "esquina": "E2",
+              "z": "0",
+              "coincide_con": [
+                "E3 z=0",
+                "E8 z=0",
+                "E9 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "2.1",
+                "div": "1",
+                "cuenta": "v = X = 2.1"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E1 z=0",
+              "hasta": "E2 z=0",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LY-02",
+          "papel": "perfil del extremo",
+          "cerrado": false,
+          "origen": "Extremo z=18, contorno exterior, visto de canto (regla 3)",
+          "esquinas_de_la_recta": [],
+          "puntos": [
+            {
+              "esquina": "E1",
+              "z": "18",
+              "coincide_con": [
+                "E10 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "-0.9",
+                "div": "1",
+                "cuenta": "v = X = -0.9"
+              }
+            },
+            {
+              "esquina": "E2",
+              "z": "18",
+              "coincide_con": [
+                "E3 z=18",
+                "E8 z=18",
+                "E9 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "2.1",
+                "div": "1",
+                "cuenta": "v = X = 2.1"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E1 z=18",
+              "hasta": "E2 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LY-03",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Líneas largas de E2, E3, E8, E9: caen sobre la misma recta y se tocan o se solapan; una sola (regla 1)",
+          "esquinas_de_la_recta": [
+            "E2",
+            "E3",
+            "E8",
+            "E9"
+          ],
+          "puntos": [
+            {
+              "esquina": "E2",
+              "z": "0",
+              "coincide_con": [
+                "E3 z=0",
+                "E8 z=0",
+                "E9 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "2.1",
+                "div": "1",
+                "cuenta": "v = X = 2.1"
+              }
+            },
+            {
+              "esquina": "E2",
+              "z": "18",
+              "coincide_con": [
+                "E3 z=18",
+                "E8 z=18",
+                "E9 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "2.1",
+                "div": "1",
+                "cuenta": "v = X = 2.1"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E2 z=0",
+              "hasta": "E2 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LY-04",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Líneas largas de E4, E7: caen sobre la misma recta y se tocan o se solapan; una sola (regla 1)",
+          "esquinas_de_la_recta": [
+            "E4",
+            "E7"
+          ],
+          "puntos": [
+            {
+              "esquina": "E4",
+              "z": "0",
+              "coincide_con": [
+                "E7 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "-0.15",
+                "div": "1",
+                "cuenta": "v = X = -0.15"
+              }
+            },
+            {
+              "esquina": "E4",
+              "z": "18",
+              "coincide_con": [
+                "E7 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "-0.15",
+                "div": "1",
+                "cuenta": "v = X = -0.15"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E4 z=0",
+              "hasta": "E4 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LY-05",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Líneas largas de E5, E6: caen sobre la misma recta y se tocan o se solapan; una sola (regla 1)",
+          "esquinas_de_la_recta": [
+            "E5",
+            "E6"
+          ],
+          "puntos": [
+            {
+              "esquina": "E5",
+              "z": "0",
+              "coincide_con": [
+                "E6 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "-0.65",
+                "div": "1",
+                "cuenta": "v = X = -0.65"
+              }
+            },
+            {
+              "esquina": "E5",
+              "z": "18",
+              "coincide_con": [
+                "E6 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "-0.65",
+                "div": "1",
+                "cuenta": "v = X = -0.65"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E5 z=0",
+              "hasta": "E5 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-LY-06",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Líneas largas de E1, E10: caen sobre la misma recta y se tocan o se solapan; una sola (regla 1)",
+          "esquinas_de_la_recta": [
+            "E1",
+            "E10"
+          ],
+          "puntos": [
+            {
+              "esquina": "E1",
+              "z": "0",
+              "coincide_con": [
+                "E10 z=0"
+              ],
+              "h": {
+                "num": "0",
+                "div": "1",
+                "cuenta": "h = Z = 0"
+              },
+              "v": {
+                "num": "-0.9",
+                "div": "1",
+                "cuenta": "v = X = -0.9"
+              }
+            },
+            {
+              "esquina": "E1",
+              "z": "18",
+              "coincide_con": [
+                "E10 z=18"
+              ],
+              "h": {
+                "num": "18",
+                "div": "1",
+                "cuenta": "h = Z = 18"
+              },
+              "v": {
+                "num": "-0.9",
+                "div": "1",
+                "cuenta": "v = X = -0.9"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E1 z=0",
+              "hasta": "E1 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vista": "Isométrica",
+      "horizontal": "(Y - X)/√2",
+      "vertical": "(2Z - X - Y)/√6",
+      "se_mira_desde": "(1, 1, 1)",
+      "h": {
+        "formula_numerador": "Y - X",
+        "div": "√2"
+      },
+      "v": {
+        "formula_numerador": "2·Z - X - Y",
+        "div": "√6"
+      },
+      "a_lo_largo_de_la_pieza": false,
+      "conteo_por_papel": {
+        "contorno": 0,
+        "hueco": 0,
+        "perfil del extremo": 2,
+        "perfil del extremo del hueco": 0,
+        "línea larga": 9,
+        "línea larga del hueco": 0
+      },
+      "total_trazos": 11,
+      "notas": [],
+      "trazos": [
+        {
+          "id": "C2-ISO-01",
+          "papel": "perfil del extremo",
+          "cerrado": true,
+          "origen": "Extremo z=0, contorno exterior",
+          "esquinas_de_la_recta": [],
+          "puntos": [
+            {
+              "esquina": "E1",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "-3.1",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-4) - (-0.9) = -3.1"
+              },
+              "v": {
+                "num": "4.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.9) - (-4) = 4.9"
+              }
+            },
+            {
+              "esquina": "E2",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "-6.1",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-4) - 2.1 = -6.1"
+              },
+              "v": {
+                "num": "1.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - 2.1 - (-4) = 1.9"
+              }
+            },
+            {
+              "esquina": "E3",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "-5.6",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3.5) - 2.1 = -5.6"
+              },
+              "v": {
+                "num": "1.4",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - 2.1 - (-3.5) = 1.4"
+              }
+            },
+            {
+              "esquina": "E4",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "-3.35",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3.5) - (-0.15) = -3.35"
+              },
+              "v": {
+                "num": "3.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.15) - (-3.5) = 3.65"
+              }
+            },
+            {
+              "esquina": "E5",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "-2.35",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3) - (-0.65) = -2.35"
+              },
+              "v": {
+                "num": "3.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.65) - (-3) = 3.65"
+              }
+            },
+            {
+              "esquina": "E6",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "3.65",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 3 - (-0.65) = 3.65"
+              },
+              "v": {
+                "num": "-2.35",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.65) - 3 = -2.35"
+              }
+            },
+            {
+              "esquina": "E7",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "3.65",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 3.5 - (-0.15) = 3.65"
+              },
+              "v": {
+                "num": "-3.35",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.15) - 3.5 = -3.35"
+              }
+            },
+            {
+              "esquina": "E8",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "1.4",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 3.5 - 2.1 = 1.4"
+              },
+              "v": {
+                "num": "-5.6",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - 2.1 - 3.5 = -5.6"
+              }
+            },
+            {
+              "esquina": "E9",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "1.9",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 4 - 2.1 = 1.9"
+              },
+              "v": {
+                "num": "-6.1",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - 2.1 - 4 = -6.1"
+              }
+            },
+            {
+              "esquina": "E10",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "4.9",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 4 - (-0.9) = 4.9"
+              },
+              "v": {
+                "num": "-3.1",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.9) - 4 = -3.1"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E1",
+              "hasta": "E2",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 1,
+              "hasta_punto": 2,
+              "desde": "E2",
+              "hasta": "E3",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 2,
+              "hasta_punto": 3,
+              "desde": "E3",
+              "hasta": "E4",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 3,
+              "hasta_punto": 4,
+              "desde": "E4",
+              "hasta": "E5",
+              "tipo": "arco",
+              "arco": {
+                "centro_seccion": {
+                  "x": {
+                    "valor": "-0.15",
+                    "cuenta": "alma + (k - tp) - cx = 0.25 + (1 - 0.5) - 0.9 = -0.15"
+                  },
+                  "y": {
+                    "valor": "-3",
+                    "cuenta": "-alto/2 + k = -8/2 + 1 = -3"
+                  }
+                },
+                "radio": {
+                  "valor": "0.5",
+                  "cuenta": "k - tp = 1 - 0.5 = 0.5"
+                },
+                "extremos_seccion": [
+                  {
+                    "esquina": "E4",
+                    "x": "-0.15",
+                    "y": "-3.5"
+                  },
+                  {
+                    "esquina": "E5",
+                    "x": "-0.65",
+                    "y": "-3"
+                  }
+                ],
+                "sentido_en_seccion": "horario",
+                "barrido_grados": "90",
+                "extremo_de_la_pieza": "z=0",
+                "centro_en_vista": {
+                  "h": {
+                    "num": "-2.85",
+                    "div": "√2",
+                    "cuenta": "h·√2 = Y - X = (-3) - (-0.15) = -2.85"
+                  },
+                  "v": {
+                    "num": "3.15",
+                    "div": "√6",
+                    "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.15) - (-3) = 3.15"
+                  },
+                  "nota": "Centro del círculo llevado a la vista con las mismas fórmulas: X = x = -0.15; Y = y = -3; Z = z = 0"
+                }
+              }
+            },
+            {
+              "desde_punto": 4,
+              "hasta_punto": 5,
+              "desde": "E5",
+              "hasta": "E6",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 5,
+              "hasta_punto": 6,
+              "desde": "E6",
+              "hasta": "E7",
+              "tipo": "arco",
+              "arco": {
+                "centro_seccion": {
+                  "x": {
+                    "valor": "-0.15",
+                    "cuenta": "alma + (k - tp) - cx = 0.25 + (1 - 0.5) - 0.9 = -0.15"
+                  },
+                  "y": {
+                    "valor": "3",
+                    "cuenta": "alto/2 - k = 8/2 - 1 = 3"
+                  }
+                },
+                "radio": {
+                  "valor": "0.5",
+                  "cuenta": "k - tp = 1 - 0.5 = 0.5"
+                },
+                "extremos_seccion": [
+                  {
+                    "esquina": "E6",
+                    "x": "-0.65",
+                    "y": "3"
+                  },
+                  {
+                    "esquina": "E7",
+                    "x": "-0.15",
+                    "y": "3.5"
+                  }
+                ],
+                "sentido_en_seccion": "horario",
+                "barrido_grados": "90",
+                "extremo_de_la_pieza": "z=0",
+                "centro_en_vista": {
+                  "h": {
+                    "num": "3.15",
+                    "div": "√2",
+                    "cuenta": "h·√2 = Y - X = 3 - (-0.15) = 3.15"
+                  },
+                  "v": {
+                    "num": "-2.85",
+                    "div": "√6",
+                    "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.15) - 3 = -2.85"
+                  },
+                  "nota": "Centro del círculo llevado a la vista con las mismas fórmulas: X = x = -0.15; Y = y = 3; Z = z = 0"
+                }
+              }
+            },
+            {
+              "desde_punto": 6,
+              "hasta_punto": 7,
+              "desde": "E7",
+              "hasta": "E8",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 7,
+              "hasta_punto": 8,
+              "desde": "E8",
+              "hasta": "E9",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 8,
+              "hasta_punto": 9,
+              "desde": "E9",
+              "hasta": "E10",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 9,
+              "hasta_punto": 0,
+              "desde": "E10",
+              "hasta": "E1",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-ISO-02",
+          "papel": "perfil del extremo",
+          "cerrado": true,
+          "origen": "Extremo z=18, contorno exterior",
+          "esquinas_de_la_recta": [],
+          "puntos": [
+            {
+              "esquina": "E1",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "-3.1",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-4) - (-0.9) = -3.1"
+              },
+              "v": {
+                "num": "40.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.9) - (-4) = 40.9"
+              }
+            },
+            {
+              "esquina": "E2",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "-6.1",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-4) - 2.1 = -6.1"
+              },
+              "v": {
+                "num": "37.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - 2.1 - (-4) = 37.9"
+              }
+            },
+            {
+              "esquina": "E3",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "-5.6",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3.5) - 2.1 = -5.6"
+              },
+              "v": {
+                "num": "37.4",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - 2.1 - (-3.5) = 37.4"
+              }
+            },
+            {
+              "esquina": "E4",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "-3.35",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3.5) - (-0.15) = -3.35"
+              },
+              "v": {
+                "num": "39.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.15) - (-3.5) = 39.65"
+              }
+            },
+            {
+              "esquina": "E5",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "-2.35",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3) - (-0.65) = -2.35"
+              },
+              "v": {
+                "num": "39.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.65) - (-3) = 39.65"
+              }
+            },
+            {
+              "esquina": "E6",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "3.65",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 3 - (-0.65) = 3.65"
+              },
+              "v": {
+                "num": "33.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.65) - 3 = 33.65"
+              }
+            },
+            {
+              "esquina": "E7",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "3.65",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 3.5 - (-0.15) = 3.65"
+              },
+              "v": {
+                "num": "32.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.15) - 3.5 = 32.65"
+              }
+            },
+            {
+              "esquina": "E8",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "1.4",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 3.5 - 2.1 = 1.4"
+              },
+              "v": {
+                "num": "30.4",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - 2.1 - 3.5 = 30.4"
+              }
+            },
+            {
+              "esquina": "E9",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "1.9",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 4 - 2.1 = 1.9"
+              },
+              "v": {
+                "num": "29.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - 2.1 - 4 = 29.9"
+              }
+            },
+            {
+              "esquina": "E10",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "4.9",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 4 - (-0.9) = 4.9"
+              },
+              "v": {
+                "num": "32.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.9) - 4 = 32.9"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E1",
+              "hasta": "E2",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 1,
+              "hasta_punto": 2,
+              "desde": "E2",
+              "hasta": "E3",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 2,
+              "hasta_punto": 3,
+              "desde": "E3",
+              "hasta": "E4",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 3,
+              "hasta_punto": 4,
+              "desde": "E4",
+              "hasta": "E5",
+              "tipo": "arco",
+              "arco": {
+                "centro_seccion": {
+                  "x": {
+                    "valor": "-0.15",
+                    "cuenta": "alma + (k - tp) - cx = 0.25 + (1 - 0.5) - 0.9 = -0.15"
+                  },
+                  "y": {
+                    "valor": "-3",
+                    "cuenta": "-alto/2 + k = -8/2 + 1 = -3"
+                  }
+                },
+                "radio": {
+                  "valor": "0.5",
+                  "cuenta": "k - tp = 1 - 0.5 = 0.5"
+                },
+                "extremos_seccion": [
+                  {
+                    "esquina": "E4",
+                    "x": "-0.15",
+                    "y": "-3.5"
+                  },
+                  {
+                    "esquina": "E5",
+                    "x": "-0.65",
+                    "y": "-3"
+                  }
+                ],
+                "sentido_en_seccion": "horario",
+                "barrido_grados": "90",
+                "extremo_de_la_pieza": "z=18",
+                "centro_en_vista": {
+                  "h": {
+                    "num": "-2.85",
+                    "div": "√2",
+                    "cuenta": "h·√2 = Y - X = (-3) - (-0.15) = -2.85"
+                  },
+                  "v": {
+                    "num": "39.15",
+                    "div": "√6",
+                    "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.15) - (-3) = 39.15"
+                  },
+                  "nota": "Centro del círculo llevado a la vista con las mismas fórmulas: X = x = -0.15; Y = y = -3; Z = z = 18"
+                }
+              }
+            },
+            {
+              "desde_punto": 4,
+              "hasta_punto": 5,
+              "desde": "E5",
+              "hasta": "E6",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 5,
+              "hasta_punto": 6,
+              "desde": "E6",
+              "hasta": "E7",
+              "tipo": "arco",
+              "arco": {
+                "centro_seccion": {
+                  "x": {
+                    "valor": "-0.15",
+                    "cuenta": "alma + (k - tp) - cx = 0.25 + (1 - 0.5) - 0.9 = -0.15"
+                  },
+                  "y": {
+                    "valor": "3",
+                    "cuenta": "alto/2 - k = 8/2 - 1 = 3"
+                  }
+                },
+                "radio": {
+                  "valor": "0.5",
+                  "cuenta": "k - tp = 1 - 0.5 = 0.5"
+                },
+                "extremos_seccion": [
+                  {
+                    "esquina": "E6",
+                    "x": "-0.65",
+                    "y": "3"
+                  },
+                  {
+                    "esquina": "E7",
+                    "x": "-0.15",
+                    "y": "3.5"
+                  }
+                ],
+                "sentido_en_seccion": "horario",
+                "barrido_grados": "90",
+                "extremo_de_la_pieza": "z=18",
+                "centro_en_vista": {
+                  "h": {
+                    "num": "3.15",
+                    "div": "√2",
+                    "cuenta": "h·√2 = Y - X = 3 - (-0.15) = 3.15"
+                  },
+                  "v": {
+                    "num": "33.15",
+                    "div": "√6",
+                    "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.15) - 3 = 33.15"
+                  },
+                  "nota": "Centro del círculo llevado a la vista con las mismas fórmulas: X = x = -0.15; Y = y = 3; Z = z = 18"
+                }
+              }
+            },
+            {
+              "desde_punto": 6,
+              "hasta_punto": 7,
+              "desde": "E7",
+              "hasta": "E8",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 7,
+              "hasta_punto": 8,
+              "desde": "E8",
+              "hasta": "E9",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 8,
+              "hasta_punto": 9,
+              "desde": "E9",
+              "hasta": "E10",
+              "tipo": "recta",
+              "arco": null
+            },
+            {
+              "desde_punto": 9,
+              "hasta_punto": 0,
+              "desde": "E10",
+              "hasta": "E1",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-ISO-03",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Línea larga de E2",
+          "esquinas_de_la_recta": [
+            "E2"
+          ],
+          "puntos": [
+            {
+              "esquina": "E2",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "-6.1",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-4) - 2.1 = -6.1"
+              },
+              "v": {
+                "num": "1.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - 2.1 - (-4) = 1.9"
+              }
+            },
+            {
+              "esquina": "E2",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "-6.1",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-4) - 2.1 = -6.1"
+              },
+              "v": {
+                "num": "37.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - 2.1 - (-4) = 37.9"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E2 z=0",
+              "hasta": "E2 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-ISO-04",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Línea larga de E3",
+          "esquinas_de_la_recta": [
+            "E3"
+          ],
+          "puntos": [
+            {
+              "esquina": "E3",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "-5.6",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3.5) - 2.1 = -5.6"
+              },
+              "v": {
+                "num": "1.4",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - 2.1 - (-3.5) = 1.4"
+              }
+            },
+            {
+              "esquina": "E3",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "-5.6",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3.5) - 2.1 = -5.6"
+              },
+              "v": {
+                "num": "37.4",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - 2.1 - (-3.5) = 37.4"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E3 z=0",
+              "hasta": "E3 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-ISO-05",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Línea larga de E4",
+          "esquinas_de_la_recta": [
+            "E4"
+          ],
+          "puntos": [
+            {
+              "esquina": "E4",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "-3.35",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3.5) - (-0.15) = -3.35"
+              },
+              "v": {
+                "num": "3.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.15) - (-3.5) = 3.65"
+              }
+            },
+            {
+              "esquina": "E4",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "-3.35",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3.5) - (-0.15) = -3.35"
+              },
+              "v": {
+                "num": "39.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.15) - (-3.5) = 39.65"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E4 z=0",
+              "hasta": "E4 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-ISO-06",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Línea larga de E1",
+          "esquinas_de_la_recta": [
+            "E1"
+          ],
+          "puntos": [
+            {
+              "esquina": "E1",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "-3.1",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-4) - (-0.9) = -3.1"
+              },
+              "v": {
+                "num": "4.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.9) - (-4) = 4.9"
+              }
+            },
+            {
+              "esquina": "E1",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "-3.1",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-4) - (-0.9) = -3.1"
+              },
+              "v": {
+                "num": "40.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.9) - (-4) = 40.9"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E1 z=0",
+              "hasta": "E1 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-ISO-07",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Línea larga de E5",
+          "esquinas_de_la_recta": [
+            "E5"
+          ],
+          "puntos": [
+            {
+              "esquina": "E5",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "-2.35",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3) - (-0.65) = -2.35"
+              },
+              "v": {
+                "num": "3.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.65) - (-3) = 3.65"
+              }
+            },
+            {
+              "esquina": "E5",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "-2.35",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = (-3) - (-0.65) = -2.35"
+              },
+              "v": {
+                "num": "39.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.65) - (-3) = 39.65"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E5 z=0",
+              "hasta": "E5 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-ISO-08",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Línea larga de E8",
+          "esquinas_de_la_recta": [
+            "E8"
+          ],
+          "puntos": [
+            {
+              "esquina": "E8",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "1.4",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 3.5 - 2.1 = 1.4"
+              },
+              "v": {
+                "num": "-5.6",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - 2.1 - 3.5 = -5.6"
+              }
+            },
+            {
+              "esquina": "E8",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "1.4",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 3.5 - 2.1 = 1.4"
+              },
+              "v": {
+                "num": "30.4",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - 2.1 - 3.5 = 30.4"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E8 z=0",
+              "hasta": "E8 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-ISO-09",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Línea larga de E9",
+          "esquinas_de_la_recta": [
+            "E9"
+          ],
+          "puntos": [
+            {
+              "esquina": "E9",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "1.9",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 4 - 2.1 = 1.9"
+              },
+              "v": {
+                "num": "-6.1",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - 2.1 - 4 = -6.1"
+              }
+            },
+            {
+              "esquina": "E9",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "1.9",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 4 - 2.1 = 1.9"
+              },
+              "v": {
+                "num": "29.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - 2.1 - 4 = 29.9"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E9 z=0",
+              "hasta": "E9 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-ISO-10",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Líneas largas de E6, E7: caen sobre la misma recta y se tocan o se solapan; una sola (regla 1)",
+          "esquinas_de_la_recta": [
+            "E6",
+            "E7"
+          ],
+          "puntos": [
+            {
+              "esquina": "E7",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "3.65",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 3.5 - (-0.15) = 3.65"
+              },
+              "v": {
+                "num": "-3.35",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.15) - 3.5 = -3.35"
+              }
+            },
+            {
+              "esquina": "E6",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "3.65",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 3 - (-0.65) = 3.65"
+              },
+              "v": {
+                "num": "33.65",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.65) - 3 = 33.65"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E7 z=0",
+              "hasta": "E6 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        },
+        {
+          "id": "C2-ISO-11",
+          "papel": "línea larga",
+          "cerrado": false,
+          "origen": "Línea larga de E10",
+          "esquinas_de_la_recta": [
+            "E10"
+          ],
+          "puntos": [
+            {
+              "esquina": "E10",
+              "z": "0",
+              "coincide_con": [],
+              "h": {
+                "num": "4.9",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 4 - (-0.9) = 4.9"
+              },
+              "v": {
+                "num": "-3.1",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·0 - (-0.9) - 4 = -3.1"
+              }
+            },
+            {
+              "esquina": "E10",
+              "z": "18",
+              "coincide_con": [],
+              "h": {
+                "num": "4.9",
+                "div": "√2",
+                "cuenta": "h·√2 = Y - X = 4 - (-0.9) = 4.9"
+              },
+              "v": {
+                "num": "32.9",
+                "div": "√6",
+                "cuenta": "v·√6 = 2·Z - X - Y = 2·18 - (-0.9) - 4 = 32.9"
+              }
+            }
+          ],
+          "lados": [
+            {
+              "desde_punto": 0,
+              "hasta_punto": 1,
+              "desde": "E10 z=0",
+              "hasta": "E10 z=18",
+              "tipo": "recta",
+              "arco": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
