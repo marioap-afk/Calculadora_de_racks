@@ -6,7 +6,8 @@ Revisión: [I-93-coordinator-review.md](I-93-coordinator-review.md).
 
 > **Para la sesión que escriba la tabla:** no uses este documento. Tus fuentes son las del diseño §5.2.
 
-**Actualizado el 2026-12-25,** tras el dictamen de MG-R1 sobre la primera redacción del diseño. Cambian EXP-01, EXP-08, el tipo en DC-09 y la primera pregunta abierta. Lo demás no se volvió a investigar.
+**Actualizado el 2026-12-25,** tras el dictamen de MG-R1 sobre la primera redacción del diseño. Cambian EXP-01, EXP-08, el tipo en DC-09 y la primera pregunta abierta. Lo demás no se volvió a investigar. Ese mismo día, con el
+acuerdo de MG-R1 sobre la segunda, se cierra EXP-01.
 
 Cada afirmación lleva su clase. `MEASURED`: observado ejecutando el código de la base sin modificarlo, o leyendo el código o el remoto en esta sesión.
 `RECONSTRUCTED`: deducido de documentos, o declarado por otra sesión. `INFERENCE`: conclusión razonada. `UNKNOWN`: no se sabe.
@@ -145,7 +146,7 @@ Hay dos desacuerdos entre ADR y código. Se tratan en EXP-01.
 
 | ID | Resultado | Motivo |
 |---|---|---|
-| **EXP-01** | **Abierta. C-1, cerrada. C-2, a la espera de MG-R1** | Dos contradicciones entre ADR y código. Detalle abajo |
+| **EXP-01** | **Abierta y cerrada.** C-1 y C-2, clase B | Dos contradicciones entre ADR y código. Detalle abajo |
 | EXP-02 | No se activa | Cada regla tiene un dueño (DC-02) |
 | EXP-03 | No se activa | No hay datos guardados que localizar (DC-03) |
 | EXP-04 | No se activa | Hay consumidores a más de un salto (Cantilever), pero el lote no cambia ningún contrato |
@@ -175,7 +176,8 @@ Hay dos desacuerdos entre ADR y código. Se tratan en EXP-01.
   en el otro según cómo se escriba la dirección. Lo señaló MG-R1 (F-01 y F-02).
 - **En la segunda redacción, ninguna prueba ni veredicto depende de qué dibujos la tienen** (`INFERENCE`, del texto del [diseño](I-93-freeze.md)). INV-14 compara los ejes de cámara, no los trazos. INV-18 comprueba el
   aviso contra el largo repetido de cada dibujo, sin lista ni número fijo. La línea repetida solo se ve como información.
-- **Propuesta: clase B, solo con el origen (8, 16, 32).** MG-R1 no la ratificó sobre la primera redacción. Decide sobre esta. Mientras tanto no hay acuerdo ni Freeze.
+- **Clase B, con condiciones.** MG-R1 no la ratificó sobre la primera redacción y sí sobre la segunda, el 2026-12-25 ([dictamen](I-93-architect-review-v2.md) §1.3). Vale solo con el caso 6 en (8, 16, 32) y sin excepciones en la
+  comparación. Si la línea aparece en uno de los 24 dibujos con tabla, en Linux o en Windows, deja de valer y el lote se detiene.
 
 ### EXP-08 — Dónde se ve la línea repetida en el visor
 

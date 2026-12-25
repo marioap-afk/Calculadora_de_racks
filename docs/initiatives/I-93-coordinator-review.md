@@ -2,8 +2,8 @@
 
 - **Quién:** MG-04, Coordinator de I-93. `SAME-SESSION ROLE`: la misma sesión investigó y revisa. Revisor igual a autor: **sí**. No sustituye la revisión de MG-R1.
 - **Qué:** [I-93-discovery.md](I-93-discovery.md), DC-01 a DC-09 y las nueve expansiones, sobre la base `2e47ceeccd203490d5af4d57b7bacbdb2660da67`.
-- **Fecha:** 2026-12-25. Actualizada el mismo día, tras el dictamen de MG-R1 sobre la primera redacción del diseño.
-- **Resultado:** Discovery completo. C-1 es de clase B, ratificada por MG-R1. **C-2 espera su ratificación:** hasta tenerla no hay acuerdo ni Freeze.
+- **Fecha:** 2026-12-25. Actualizada el mismo día, tras cada uno de los dos dictámenes de MG-R1 sobre el diseño.
+- **Resultado:** Discovery completo. C-1 y C-2 son de clase B, ratificadas por MG-R1; C-2, con condiciones. Sin EXP-01 de clase A abierta.
 
 > **Para la sesión que escriba la tabla:** no uses este documento. Tus fuentes son las del diseño §5.2.
 
@@ -25,7 +25,7 @@
 
 | ID | Disparador | Pregunta | Área | Criterio de salida | Estado |
 |---|---|---|---|---|---|
-| EXP-01 | Dos ADR aceptados contradicen al código | ¿Usa el lote algo de lo contradicho? | Constructor del ángulo y unión de líneas | Clase A o B, con evidencia | C-1, cerrada como B. C-2, propuesta como B; decide MG-R1 |
+| EXP-01 | Dos ADR aceptados contradicen al código | ¿Usa el lote algo de lo contradicho? | Constructor del ángulo y unión de líneas | Clase A o B, con evidencia | Cerrada. C-1 y C-2, clase B, ratificadas por MG-R1 |
 | EXP-08 | El visor enseña un defecto que ya existía | ¿En qué dibujos de la página aparece? | Los dibujos que la página puede enseñar | En qué piezas aparece y cómo se dice | Cerrada. La página no usa una lista: el aviso sale del largo repetido |
 | EXP-09 | M-08 en duda | ¿El visor contradice ADR-0023 §6 o la decisión 23 de I-36D? | Esas dos normas y el permiso del Owner | M-08 activado o no | Cerrada |
 
@@ -41,7 +41,8 @@ Es la confirmación por escrito que piden la observación L1-5 y el apartado 5.1
 **C-1, punta del ángulo: clase B. Confirmada, y ratificada por MG-R1 el 2026-12-25.** Los casos 3, 5 y 6 piden `Simplified`. Con ese nivel el motor no calcula el filete ni la punta y devuelve seis esquinas vivas
 (`AngleSectionGeometryBuilder.cs:85-108`, `:150`). Lo vi en su salida: seis esquinas y ningún aviso de punta. El catálogo queda fuera. Ninguna pieza del lote pasa por la regla contradicha.
 
-**C-2, línea repetida: mantengo la clase B, solo con el caso 6 en el origen (8, 16, 32). MG-R1 no la ratificó sobre la primera redacción, y tenía razón.** Falta que decida sobre la segunda.
+**C-2, línea repetida: mantengo la clase B, solo con el caso 6 en el origen (8, 16, 32). MG-R1 no la ratificó sobre la primera redacción, y tenía razón.** Ratificó la segunda el 2026-12-25, con ese origen y sin excepciones en la
+comparación. Si la línea aparece en uno de los 24 dibujos con tabla, en Linux o en Windows, el lote se detiene.
 
 | Dibujos | Qué hace el motor | ¿Depende algo del lote? |
 |---|---|---|

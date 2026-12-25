@@ -14,6 +14,7 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `70c685d83ed86ae87a684ed984b64c704198765d` | Primera redacción del diseño, revisada por MG-R1: `CHANGES REQUIRED` | [51822721384](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51822721384) | Los cuatro trabajos obligatorios, en verde |
 | `b49b7d8fb99f390fd20b6c1509a8dadb46cca04e` | Paquete v1 | [51823594484](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51823594484) | En verde al segundo intento. En el primero falló una prueba de interfaz, `H200RenameWindowTests.ALineIsLookedAtAgainWhenItChangesAndTheTakenOutWithAReasonStay`. El commit solo cambia documentos. Se repitió una vez lo fallido |
 | `b3b6d9e8c45ec5331ccb005b1d362bb29407105e` | Segunda redacción del diseño, la que se somete a MG-R1 | [51830068143](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51830068143) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `9a49e99689946905064f89c2d2b17efecbf098ab` | Paquete v2. El diseño no cambia | [51830970586](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51830970586) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
@@ -239,4 +240,16 @@ No es la tabla ni la sustituye, y quien la escriba no debe ver esta sección.
 ## 9. Sin ejecutar
 
 El visor, la tabla, el comparador y sus pruebas, que no existen. Los errores provocados en el motor. Windows, la suite de interfaz y la compilación local del Plugin. AutoCAD. La página en un navegador o en un teléfono. La limpieza de paquetes
-en la PC de trabajo. **Aprobación humana de geometría: ninguna.**
+en la PC de trabajo no la hace ni la comprueba esta sesión (apartado 10). **Aprobación humana de geometría: ninguna.**
+
+## 10. Las dos medidas de ADR-0003 que pide G4
+
+Estado al 2026-12-25. **Ninguna está cumplida y G4 sigue abierto.**
+
+| Medida | Estado | Qué falta |
+|---|---|---|
+| Protección I-94, lista para integrar | Pendiente, en su propia rama | Que INF-01 la termine |
+| Inventario de la PC de trabajo y retirada de lo que confirme el Owner | **Declarado por INF-02:** retiró las nueve entradas que confirmó el Owner, que son los tres paquetes extraídos y sus seis entradas de la caché de descargas, y repitió el inventario. De 24 registros quedan 15, que según INF-02 no son copias de esos tres paquetes | Una evidencia publicada y suficiente que se pueda enlazar desde aquí |
+
+- **De dónde sale.** De un resumen de INF-02 que el Owner entregó a MG-04 (SHA-256 `9aaa9fa866bd4e81edd8d0491f19c606f8a2a50deb356e2d6547cfe575b42ba5`). No está publicado. MG-04 no lo ha comprobado ni puede hacerlo desde la nube.
+- **Límites.** El propio resumen declara zonas sin revisar, las mismas antes y después. No permite afirmar que el equipo esté limpio.
