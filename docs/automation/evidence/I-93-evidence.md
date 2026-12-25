@@ -19,6 +19,8 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `72f58b83d963d113d567067e024dc829473d58eb` | **Freeze** | [51841606019](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51841606019) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `7f03bd451b334f0a83931c9eee6dbf3baea0b19b` | Contrato y evidencia, con la identidad del Freeze. De aquí partió la tabla | [51842473911](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51842473911) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `3e9a68f4bedca8b893a844a671c8af7abd0d3bd0` | **La tabla**, publicada por MG-T1. Solo toca `tabla/` | [51854124257](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51854124257) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `e67a2da7bc9ce8111d99ef373015d3e834826d5a` | Evidencia de la tabla y dictamen de MG-R1, antes de A-1 | [51856373325](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51856373325) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `e3c8e8f85ada2f28a62a05a799265b67e12c71e6` | **Enmienda A-1** | [51856430928](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51856430928) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
@@ -336,7 +338,7 @@ sus resultados, para estas cuentas.
 | Copia limpia | Dos copias nuevas desde el remoto, una con `core.autocrlf=false` y otra con `true`. Mismos blobs y mismas huellas al pasar los saltos a LF. **Con `true`, el archivo en disco tiene otra huella:** hay que convertir antes de calcularla |
 | Huellas de pieza | Las seis de la tabla son las del diseño §6. Las siete se rehicieron desde los textos del apartado 5 |
 | Forma | JSON válido, UTF-8 sin BOM, saltos LF y sin claves repetidas. Los mismos campos en los seis; lo que una pieza no tiene va nulo o vacío |
-| Cuentas | Las 1607 escritas, evaluadas con fracciones exactas: todos sus pasos dan el valor anotado. Son seis más que las de MG-R1; el largo de cada caso es una cuenta, y son seis, pero no consta que esa sea la diferencia |
+| Cuentas | Las 1607 escritas, evaluadas con fracciones exactas: todos sus pasos dan el valor anotado. Las seis que no estaban en el dictamen de MG-R1 son las del largo de cada caso (11.6) |
 | Dibujos | Los 24 deducidos otra vez desde los apartados 2, 3 y 5 del diseño, iguales: papel, cierre, puntos y número. 147 trazos: 11 en Sección, 35 en Longitudinal X, 37 en Longitudinal Y y 64 en Isométrica |
 | Arcos | Centro, radio, extremos, sentido, 90° y tangencia a sus dos lados, correctos |
 | ¿El cálculo ve los errores? | Diez copias alteradas a propósito, las diez detectadas: coordenada, cuenta, divisor, papel, cierre, orden de puntos, sentido de un arco, línea de más, línea de menos y línea corrida 1e-7 |
@@ -349,3 +351,45 @@ El programa es desechable, está fuera del repositorio y no llama a RackCad. **N
 - Lo que leyó MG-T1 es lo que declara. Desde aquí no se puede comprobar.
 - Nadie ha comparado todavía estos archivos con el motor. Eso es G2.
 - **Aprobación humana de geometría: ninguna.**
+
+### 11.6 Aclaración de MG-R1 (T-05 y E-1)
+
+Llegó después del dictamen, por el mismo relevo. Es sobre el commit `3e9a68f4bedca8b893a844a671c8af7abd0d3bd0` y los mismos seis blobs. El dictamen sigue igual: `TABLA CONFORME`. Copia literal:
+
+```text
+T-05: 1607 cuentas escritas, todas conformes. MG-R1 evaluó 1601 en su dictamen y las seis del largo en esta aclaración.
+E-1: facilitó a MG-T1 los tres trailers después de la verificación, sin aportar resultados.
+```
+
+- **T-05.** El primer comprobador de MG-R1 miraba el valor del largo, pero no el texto de su cuenta. MG-R1 revisó las seis contra el diseño §2, con la z del extremo de todas las esquinas, y repitió el comprobador: 10069 comprobaciones y 0 fallos, con las
+  seis nuevas aparte. Lo declara MG-R1, en solo lectura y sin consultar el motor.
+- **E-1.** La frase se refiere a quien hizo el relevo. MG-R1 da E-1 por cerrada con esa declaración. No ha comprobado el relevo por su cuenta.
+
+## 12. Cierre de G1 (2026-12-25)
+
+**G1 queda cerrado con la enmienda A-1, en el commit `e3c8e8f85ada2f28a62a05a799265b67e12c71e6`.** Lo revisa la coordinadora, MG-04, contra el diseño §10 y [INITIATIVE_LIFECYCLE](../../INITIATIVE_LIFECYCLE.md) §7.
+
+| Lo que pide el diseño para G1 | Prueba |
+|---|---|
+| Los seis archivos, versionados por la sesión designada | Commit `3e9a68f4bedca8b893a844a671c8af7abd0d3bd0`, de MG-T1. Siguen igual en el commit de A-1 |
+| Sin comparador en la rama | En `tools/RackCad.StructuralSections.Visor/` solo están los seis JSON. La rama no cambia ningún archivo de código, de proyecto ni de prueba |
+| Dictamen de MG-R1 sobre ese SHA | `TABLA CONFORME` (11.3) |
+| Enmienda A-1 como la fija el apartado 6 | [I-93-A-1.md](../../initiatives/I-93-A-1.md), blob `7304d852291c7065c9f3c422be010b92050ea066`. Los seis blobs y las seis huellas se comprobaron en dos copias nuevas del remoto, con y sin conversión de saltos de línea |
+| CI del commit en verde | [51856430928](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51856430928), evento `push`, esta rama y ese SHA |
+| Diseño congelado sin tocar | Blob `c2d5167fe92aed0ffc65b22ad318f422993094c3` |
+
+- **Orden de los commits:** diseño congelado `72f58b83`, tabla `3e9a68f4`, evidencia `e67a2da7`, A-1 `e3c8e8f8`. La tabla y sus huellas quedan antes que cualquier línea del adaptador o del comparador.
+- **RED→GREEN:** no aplica. G1 solo añade datos, sin comportamiento nuevo. INV-19, la prueba que vigila las huellas, es de G2.
+- **Hallazgos:** ninguno abierto. Desviaciones del diseño: ninguna.
+- **Lo que no acredita:** que el motor coincida con la tabla.
+
+### 12.1 Punto de partida de G2
+
+G2 no ha empezado. Lo que pide está en el diseño §10. Esto es lo que hay que saber de los archivos para leerlos:
+
+- **Puntos de un lado:** se usan `desde_punto` y `hasta_punto`, que cuentan desde 0. Los textos `desde` y `hasta` son para leer: en los contornos dicen «E1» y en las líneas abiertas, «E1 z=0».
+- **Cifras:** van como texto, con punto decimal. En las vistas, `num` y `div`, que es `1`, `√2` o `√6`.
+- **Nulos y vacíos:** `arco` en los lados rectos, `colocacion` en los casos 1 a 5 y `medidas_derivadas` en los ángulos.
+- **Arcos en la Sección:** `extremo_de_la_pieza` nombra los dos extremos, porque ahí coinciden.
+- **Huella:** se calcula después de pasar los saltos a LF. En Windows, Git puede dejar otros bytes en disco.
+- **Si el motor y la tabla no coinciden,** G2 se para. A MG-T1 solo se le dan el caso, la vista y el papel (diseño §5.2).

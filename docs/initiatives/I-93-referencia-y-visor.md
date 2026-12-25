@@ -117,11 +117,18 @@ Antes del cierre hacen falta las dos medidas de ADR-0003, que no hace esta inici
 
 El inventario por sí solo no cumple la segunda. Las dos siguen pendientes: estado en la [evidencia](../automation/evidence/I-93-evidence.md) §10.
 
-**Turno de la rama.** Mientras la tenga quien escribe la tabla, solo publica esa sesión, y solo en `tabla/`. MG-04 no publica hasta que el Owner le devuelva la rama.
+**Turno de la rama.** Lo tiene MG-04 desde que se aceptó la tabla. Si hubiera que cambiarla, el turno volvería a quien la escribió, y solo para `tabla/`.
 
 ## 8. Gates funcionales
 
-Los fija el [Freeze](I-93-freeze.md) §10. Ahora toca G1, la tabla: la escribe la sesión que abra el Owner, y MG-R1 la revisa. Hasta que A-1 esté versionada no se programa el adaptador ni el comparador.
+Los fija el [Freeze](I-93-freeze.md) §10.
+
+| Gate | Estado |
+|---|---|
+| G1. La tabla | Cerrado: tabla conforme para MG-R1 y [A-1](I-93-A-1.md) versionada. [Evidencia](../automation/evidence/I-93-evidence.md) §12 |
+| G2. Motor contra tabla | Sin empezar |
+| G3. La página | Sin empezar |
+| G4. Cierre | Sin empezar. Pendientes las dos medidas de ADR-0003 (apartado 7) |
 
 Para G3 hay una mejora opcional guardada, N-01, fuera del acuerdo ([decisión](../automation/decisions/I-93.md) §8).
 
