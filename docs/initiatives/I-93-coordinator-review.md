@@ -2,8 +2,10 @@
 
 - **Quién:** MG-04, Coordinator de I-93. `SAME-SESSION ROLE`: la misma sesión investigó y revisa. Revisor igual a autor: **sí**. No sustituye la revisión de MG-R1.
 - **Qué:** [I-93-discovery.md](I-93-discovery.md), DC-01 a DC-09 y las nueve expansiones, sobre la base `2e47ceeccd203490d5af4d57b7bacbdb2660da67`.
-- **Fecha:** 2026-12-25.
-- **Resultado:** Discovery completo. Ninguna contradicción de clase A abierta. Se puede diseñar.
+- **Fecha:** 2026-12-25. Actualizada el mismo día, tras el dictamen de MG-R1 sobre la primera redacción del diseño.
+- **Resultado:** Discovery completo. C-1 es de clase B, ratificada por MG-R1. **C-2 espera su ratificación:** hasta tenerla no hay acuerdo ni Freeze.
+
+> **Para la sesión que escriba la tabla:** no uses este documento. Tus fuentes son las del diseño §5.2.
 
 ## 1. DC-01 a DC-09
 
@@ -23,8 +25,8 @@
 
 | ID | Disparador | Pregunta | Área | Criterio de salida | Estado |
 |---|---|---|---|---|---|
-| EXP-01 | Dos ADR aceptados contradicen al código | ¿Usa el lote algo de lo contradicho? | Constructor del ángulo y unión de líneas | Clase A o B, con evidencia | Cerrada |
-| EXP-08 | El visor enseña un defecto que ya existía | ¿En qué dibujos de la página aparece? | Los dibujos que la página puede enseñar | Lista cerrada y cómo se dice | Cerrada |
+| EXP-01 | Dos ADR aceptados contradicen al código | ¿Usa el lote algo de lo contradicho? | Constructor del ángulo y unión de líneas | Clase A o B, con evidencia | C-1, cerrada como B. C-2, propuesta como B; decide MG-R1 |
+| EXP-08 | El visor enseña un defecto que ya existía | ¿En qué dibujos de la página aparece? | Los dibujos que la página puede enseñar | En qué piezas aparece y cómo se dice | Cerrada. La página no usa una lista: el aviso sale del largo repetido |
 | EXP-09 | M-08 en duda | ¿El visor contradice ADR-0023 §6 o la decisión 23 de I-36D? | Esas dos normas y el permiso del Owner | M-08 activado o no | Cerrada |
 
 **Negativos.** Se aceptan los de EXP-02 a EXP-07 con su motivo.
@@ -36,25 +38,33 @@ usa sus dibujos. La duda se anota para quien corrija el motor. EXP-05 tampoco: l
 
 Es la confirmación por escrito que piden la observación L1-5 y el apartado 5.1 de la segunda revisión de MG-R1.
 
-**C-1, punta del ángulo: clase B. Confirmada.** Los casos 3, 5 y 6 piden `Simplified`. Con ese nivel el motor no calcula el filete ni la punta y devuelve seis esquinas vivas
+**C-1, punta del ángulo: clase B. Confirmada, y ratificada por MG-R1 el 2026-12-25.** Los casos 3, 5 y 6 piden `Simplified`. Con ese nivel el motor no calcula el filete ni la punta y devuelve seis esquinas vivas
 (`AngleSectionGeometryBuilder.cs:85-108`, `:150`). Lo vi en su salida: seis esquinas y ningún aviso de punta. El catálogo queda fuera. Ninguna pieza del lote pasa por la regla contradicha.
 
-**C-2, línea repetida: clase B. Confirmada, solo con el caso 6 en el origen (8, 16, 32).** En los 24 dibujos que se comparan con la tabla, el motor entrega 147 trazos de 147, sin largo repetido.
-La única pareja de esquinas que comparte recta sale idéntica, y el resultado aguanta pequeñas variaciones del último decimal. Ningún veredicto del lote depende de ella.
+**C-2, línea repetida: mantengo la clase B, solo con el caso 6 en el origen (8, 16, 32). MG-R1 no la ratificó sobre la primera redacción, y tenía razón.** Falta que decida sobre la segunda.
 
-Lo que pesé antes de decidir, porque la duda cuenta como clase A:
+| Dibujos | Qué hace el motor | ¿Depende algo del lote? |
+|---|---|---|
+| Los 24 con tabla | 147 trazos de 147, sin largo repetido. La única pareja de esquinas que comparte recta sale idéntica, y aguanta pequeñas variaciones del último decimal | No. Si la línea reaparece, da rojo, esta clasificación deja de valer y se para |
+| Los 312 sin tabla | Repite línea en unos pocos, todos del caso 6. Cuáles son depende del último decimal | **Antes sí:** INV-14 pedía que el paso de 45° fuera igual a la isométrica. **Ahora no:** compara ejes de cámara, y el aviso sale del largo repetido de cada dibujo |
 
-- **La página sí enseña la línea repetida** en cuatro dibujos sin tabla. No cambia lo que se ve ni decide nada: la página muestra el largo repetido y dice que es un defecto conocido.
-- **El origen no lo garantiza por diseño.** Por eso la comparación no lleva excepciones. Si la línea reaparece en uno de los 24 dibujos, en Linux o en Windows, da rojo, esta clasificación deja de
-  valer y el trabajo se detiene.
-- **El defecto sigue en el motor.** Está anotado en [ideas futuras](../ideas-futuras.md), con el origen anterior como caso para reproducirlo. No se corrige aquí.
+Lo que pesé, porque la duda cuenta como clase A:
 
-MG-R1 confirmó la clase B de las dos en su segunda revisión, la segunda con esta misma condición. Falta que lo ratifique sobre este Discovery.
+- **La página sí enseña la línea repetida.** Es información: el largo y el aviso de defecto conocido. Ningún veredicto, prueba ni cuenta de la portada cambia según qué dibujos la tengan (INV-14 e INV-18).
+- **El origen no lo garantiza por diseño.** Por eso la comparación no lleva excepciones, y se repite en Windows antes de cerrar G3.
+- **El defecto sigue en el motor.** Está en [ideas futuras](../ideas-futuras.md), con el origen anterior como caso para reproducirlo. No se corrige aquí.
+
+**Lo que se me pasó en la primera revisión**
+
+- Escribí que ningún veredicto dependía de la línea repetida sin contrastarlo con INV-14.
+- Di «cuatro dibujos» como lista cerrada. Los medí con una fórmula de la dirección distinta de la que escribe el diseño. Con la del diseño, el motor da tres, los mismos que calculó MG-R1 (Discovery, EXP-08).
+- No vi que faltaba la regla de la vista a lo largo de la pieza (F-03) ni que G4 pedía menos de lo que decidió el Owner (F-04).
+- Tampoco vi, ni lo señaló MG-R1, que el diseño §2 no decía hacia dónde va el alto del W y del tubo. Salió al dar las fuentes permitidas a un lector nuevo ([evidencia](../automation/evidence/I-93-evidence.md) §8).
 
 ## 4. Agrupación y tipo
 
 - **Agrupación.** Una iniciativa y una unidad. El lote da un resultado que el Owner aprueba por sí solo, se revierte por separado y sirve aunque los lotes 2 y 3 no se hagan.
-- **Tipo: EXTENSION.** Sube si aparece la necesidad de cambiar `src/`, un ADR o un contrato.
+- **Tipo: EXTENSION,** ratificado por MG-R1. Sube si aparece la necesidad de cambiar `src/`, un ADR o un contrato.
 - **Autoridad:** el alcance, los verbos, el permiso del visor y las prohibiciones salen de la [decisión del Owner](../automation/decisions/I-93.md). Esta revisión no los amplía.
 
 ## 5. Propuestas de MG-R1 que me tocaba revisar

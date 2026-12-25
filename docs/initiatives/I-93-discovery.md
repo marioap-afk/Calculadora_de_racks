@@ -4,6 +4,10 @@ Unit: `I-93`. Workflow: V2. Discovery completo de unidad única (DC-01..DC-09 y 
 `origin/main` al reclamar y al cerrar este documento. Contrato: [I-93](I-93-referencia-y-visor.md). Decisiones: [decisions/I-93.md](../automation/decisions/I-93.md).
 Revisión: [I-93-coordinator-review.md](I-93-coordinator-review.md).
 
+> **Para la sesión que escriba la tabla:** no uses este documento. Tus fuentes son las del diseño §5.2.
+
+**Actualizado el 2026-12-25,** tras el dictamen de MG-R1 sobre la primera redacción del diseño. Cambian EXP-01, EXP-08, el tipo en DC-09 y la primera pregunta abierta. Lo demás no se volvió a investigar.
+
 Cada afirmación lleva su clase. `MEASURED`: observado ejecutando el código de la base sin modificarlo, o leyendo el código o el remoto en esta sesión.
 `RECONSTRUCTED`: deducido de documentos, o declarado por otra sesión. `INFERENCE`: conclusión razonada. `UNKNOWN`: no se sabe.
 
@@ -135,13 +139,13 @@ Hay dos desacuerdos entre ADR y código. Se tratan en EXP-01.
 | M-07 | No activado | Es una herramienta con un fin, no un mecanismo general |
 | M-08 | No activado | Un visor aparte rozaba ADR-0023 §6 y la decisión 23 de I-36D. El permiso escrito del Owner lo resuelve sin cambiar ningún ADR. La punta del ángulo queda fuera |
 
-**Tipo propuesto: EXTENSION.** Consume una fundación integrada y no activa ningún disparador. Si el diseño necesitara cambiar `src/`, habría que volver a decidir.
+**Tipo: EXTENSION,** ratificado por MG-R1 el 2026-12-25. Consume una fundación integrada y no activa ningún disparador. Si el diseño necesitara cambiar `src/`, habría que volver a decidir.
 
 ## Expansiones
 
 | ID | Resultado | Motivo |
 |---|---|---|
-| **EXP-01** | **Abierta y cerrada** | Dos contradicciones entre ADR y código. Detalle abajo |
+| **EXP-01** | **Abierta. C-1, cerrada. C-2, a la espera de MG-R1** | Dos contradicciones entre ADR y código. Detalle abajo |
 | EXP-02 | No se activa | Cada regla tiene un dueño (DC-02) |
 | EXP-03 | No se activa | No hay datos guardados que localizar (DC-03) |
 | EXP-04 | No se activa | Hay consumidores a más de un salto (Cantilever), pero el lote no cambia ningún contrato |
@@ -159,31 +163,42 @@ Hay dos desacuerdos entre ADR y código. Se tratan en EXP-01.
   `Tabulated`, redondea la punta con un radio que no es ninguna de las dos cosas (`AngleSectionGeometryBuilder.cs:105-108` y `:181`). `MEASURED`.
 - Los tres ángulos del lote piden `Simplified`. Con ese nivel el filete vale 0 y se usa `BuildSharp`; `ToeRadius` no se llama. `MEASURED`: seis esquinas y sin aviso de punta.
 - El catálogo queda fuera, así que ninguna otra pieza del lote pasa por esa regla.
-- **Propuesta: clase B.**
+- **Clase B.** La confirmó la coordinadora y la ratificó MG-R1 el 2026-12-25.
 
-**C-2. Línea repetida.** Pregunta: con el caso 6 movido, ¿pasa la comparación por la línea que el motor repite?
+**C-2. Línea repetida.** Pregunta: con el caso 6 movido, ¿depende algo del lote de la línea que el motor repite?
 
 - ADR-0022 §15.b dice que el motor une dos líneas de la misma recta, también en la isométrica. El código ordena las rectas por su valor exacto y solo compara cada una con la primera del
   grupo en curso (`SectionProjectionCanonicalizer.cs:185-211`). Si dos rectas iguales difieren en el último decimal, otra puede quedar en medio y no se unen. `MEASURED`.
-- En los 24 dibujos que se comparan con la tabla no aparece. `MEASURED`.
-- Ningún resultado del lote depende de ella. Si aparece en uno de esos 24 dibujos, la regla da rojo y el trabajo se detiene.
-- **Propuesta: clase B, solo con el origen (8, 16, 32).**
+- **En los 24 dibujos con tabla no aparece.** `MEASURED`. Si aparece en uno, la regla da rojo y el trabajo se detiene.
+- **En los 312 sin tabla sí aparece,** en unos pocos del caso 6 (EXP-08). `MEASURED`.
+- **La primera redacción decía aquí que ningún resultado del lote dependía de ella, y no era cierto.** INV-14 pedía que el paso de 45° fuera igual a la isométrica, y el motor repite la línea en uno y no
+  en el otro según cómo se escriba la dirección. Lo señaló MG-R1 (F-01 y F-02).
+- **En la segunda redacción, ninguna prueba ni veredicto depende de qué dibujos la tienen** (`INFERENCE`, del texto del [diseño](I-93-freeze.md)). INV-14 compara los ejes de cámara, no los trazos. INV-18 comprueba el
+  aviso contra el largo repetido de cada dibujo, sin lista ni número fijo. La línea repetida solo se ve como información.
+- **Propuesta: clase B, solo con el origen (8, 16, 32).** MG-R1 no la ratificó sobre la primera redacción. Decide sobre esta. Mientras tanto no hay acuerdo ni Freeze.
 
 ### EXP-08 — Dónde se ve la línea repetida en el visor
 
-Área: los dibujos que la página puede enseñar. Criterio de salida: saber en cuáles aparece y decidir cómo se dice.
+Área: los dibujos que la página puede enseñar. Criterio de salida: saber en qué piezas aparece y decidir cómo se dice.
 
-`MEASURED`: se recorrieron 1 344 dibujos (seis casos, cuatro giros, espejo sí o no, cuatro vistas y 24 pasos de cámara). Solo el caso 6 repite líneas, en 15. Con el alcance del
-[diseño](I-93-freeze.md) §3, que da la vuelta de cámara solo en la posición declarada, quedan **cuatro de 336**: la isométrica del caso 6 sin espejo con giro 0° y 180° (9.3897 in cada una), y
-los pasos de 45° y 180° de la vuelta (9.3897 y 4.0705 in). Ninguno tiene tabla.
+`MEASURED`, en el motor y en Linux: de 1 344 dibujos (seis casos, cuatro giros, espejo sí o no, cuatro vistas y 24 pasos de cámara) solo repite líneas el caso 6, en 15. La página enseña 336 de ellos, con la vuelta de
+cámara solo en la posición declarada. **Cuántos de esos 336 repiten depende de cómo se escriba la misma dirección de cámara,** aunque los ejes solo cambien en el último decimal:
 
-El dibujo se ve igual, porque la línea cae encima de sí misma. La página enseña el largo repetido y dice que es un defecto conocido del motor. No se tapa ni se limpia.
+| Cómo se escribe la dirección del paso | De quién es | Dibujos con línea repetida |
+|---|---|---|
+| Como la fija el [diseño](I-93-freeze.md) §3 | Motor, `MEASURED` | **Tres:** la isométrica sin espejo a 0° y a 180°, y el paso de 135°. 9.3897 in cada uno |
+| Con la inclinación sacada de un arcotangente | Motor, `MEASURED` | **Cuatro:** las dos isométricas, y los pasos de 45° (9.3897 in) y 180° (4.0705 in) |
+| Cálculo de MG-R1 que imita el motor | Declarado por MG-R1, `RECONSTRUCTED` | **Tres,** los mismos de la primera fila |
+
+La primera redacción decía «cuatro de 336». Era una medida del motor, pero con la segunda forma, que no es la que el diseño escribe. Ninguno de estos dibujos tiene tabla. En Windows no se ha medido.
+
+El dibujo se ve igual, porque la línea cae encima de sí misma. La página enseña el largo repetido y, si pasa de 1e-7 in, dice que es un defecto conocido del motor. No se tapa ni se limpia.
 
 ## Preguntas abiertas
 
 | Pregunta | Clase | Quién la cierra |
 |---|---|---|
-| ¿Salen los mismos trazos en Windows? | UNKNOWN | La suite Core, al cerrar el lote en Windows |
+| ¿Salen los mismos trazos en Windows? | UNKNOWN | Las 24 comparaciones en Windows, antes de cerrar G3, y la suite Core al cerrar el lote |
 | ¿Repite Cantilever alguna línea? | UNKNOWN | Fuera del lote. Anotado en [ideas futuras](../ideas-futuras.md) |
 | ¿Dan rojo los errores de la lista dentro del motor? | UNKNOWN | Después del Freeze, en una copia desechable. Hoy la diferencia está calculada, no provocada |
 

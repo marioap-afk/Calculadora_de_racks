@@ -7,7 +7,7 @@ status: claimed
 workflow: V2
 conceptual_initiative: I-93
 delivery_unit: I-93 (una sola unidad)
-archetype: EXTENSION (confirmado por la coordinadora; falta la revisión del Architect)
+archetype: EXTENSION (confirmado por la coordinadora y ratificado por MG-R1 el 2026-12-25)
 materiality: []
 branch: architecture/g01-referencia-y-visor
 base_branch: main
@@ -98,6 +98,7 @@ Introduces: —
 - Discovery: [I-93-discovery.md](I-93-discovery.md)
 - Revisión de la coordinadora: [I-93-coordinator-review.md](I-93-coordinator-review.md)
 - Diseño: [I-93-freeze.md](I-93-freeze.md), `Frozen: NO`. Hasta que MG-R1 lo acuerde y se congele no se escribe código ni la tabla
+- Futuro del motor: [I-93-evolucion-motor.md](I-93-evolucion-motor.md), informativo y fuera del Freeze
 - A-n: ninguna
 - Decisiones del Owner: [decisions/I-93.md](../automation/decisions/I-93.md)
 - Paridad de capacidades: no aplica; no añade un sistema ni una función transversal del producto
@@ -107,8 +108,13 @@ Introduces: —
 Depende de I-36A, I-36B e I-36D, integradas. Archivos existentes que se editan: `docs/ROADMAP.md`, `docs/ideas-futuras.md`,
 `RackCad.sln` y `tests/RackCad.Tests/RackCad.Tests.csproj`. En todos se añade solo lo propio. `docs/HANDOFF.md` no se toca hasta el cierre.
 
-Antes del cierre hacen falta dos cosas que no hace esta iniciativa: la protección de ADR-0003 lista para integrar (I-94) y el inventario de paquetes de la PC de
-trabajo, documentado por una sesión local.
+Antes del cierre hacen falta las dos medidas de ADR-0003, que no hace esta iniciativa:
+
+- la protección I-94, lista para integrar;
+- en la PC de trabajo, una sesión local (INF-02) hace el inventario, avisa al Owner antes de borrar, retira solo las copias que confirme y documenta el resultado, copia por
+  copia. La evidencia de I-93 enlaza ese resultado. Una sesión en la nube no puede darlo por hecho.
+
+El inventario por sí solo no cumple la segunda. El 2026-12-25 INF-02 solo hace el inventario y no hay ninguna retirada autorizada.
 
 ## 8. Gates funcionales
 

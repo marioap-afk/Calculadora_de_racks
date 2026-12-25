@@ -8,7 +8,8 @@ Contrato: [I-93-referencia-y-visor.md](I-93-referencia-y-visor.md). Decisiones: 
 Revisión de la coordinadora: [I-93-coordinator-review.md](I-93-coordinator-review.md). Cifras de comprobación: [evidencia](../automation/evidence/I-93-evidence.md).
 
 Hasta el Freeze no se escribe código ni la tabla. Una vez congelado es inmutable: todo cambio posterior es una enmienda `A-n` en el registro de decisiones.
-Las secciones 1 a 10 son las que se congelan. La 11 es informativa: habla del futuro y no obliga a nada en este lote.
+Segunda redacción. Responde al dictamen de MG-R1 del 2026-12-25 sobre la primera (commit `70c685d83ed86ae87a684ed984b64c704198765d`, blob `5d715b492d8875334b56377380ef5ddb0dc3a3f5`).
+El futuro del motor está en [I-93-evolucion-motor.md](I-93-evolucion-motor.md): es informativo y no forma parte de este diseño.
 
 ## 1. Autoridad
 
@@ -34,16 +35,17 @@ catálogo y con un identificador que empieza por `PRUEBA`.
 | Caso | Identificador | Medidas | Detalle | Largo | Posición |
 |---|---|---|---|---|---|
 | **1. Perfil W** | `PRUEBA-W-W_10X6` | Alto 10, patín 6, alma 0.5, espesor de patín 0.75, k de diseño 1.25 | `Tabulated` | 24 | Sin mover. Origen por simetría |
-| **2. Canal** | `PRUEBA-C-C_8X3` | Alto 8, patín 3, alma 0.25, espesor de patín 0.5, k de diseño 1. Centroide declarado a 0.9 de la espalda del alma | `Tabulated` | 18 | Sin mover |
+| **2. Canal** | `PRUEBA-C-C_8X3` | Alto 8, patín 3, alma 0.25, espesor de patín 0.5, k de diseño 1. Centroide declarado a 0.9 de la espalda del alma y a media altura | `Tabulated` | 18 | Sin mover |
 | **3. Ángulo** | `PRUEBA-L-L_6X4` | Ala corta 4, ala larga 6, espesor 0.5, k de diseño 1. Centroide declarado en (1, 2) desde el talón | `Simplified` | 12 | Sin mover |
 | **4. Tubo** | `PRUEBA-HSS-RECT-HSS_8X4` | Alto 8, ancho 4, partes planas de 6 y 2, pared nominal 0.5, pared de diseño 0.465 | `Tabulated` | 24 | Sin mover. Origen por simetría |
 | **5. Ángulo espejado y girado** | La del caso 3 | Las del caso 3 | `Simplified` | 12 | Espejo y giro de 90° |
 | **6. Ángulo colocado** | La del caso 3 | Las del caso 3 | `Simplified` | 12 | Espejo, giro de 90° y colocación: origen **(8, 16, 32)**; eje X de la pieza hacia +Y, eje Y hacia +Z y largo hacia +X |
 
-- **Postura de partida.** Canal: espalda del alma hacia −X y patines hacia +X. Ángulo: talón abajo a la izquierda, ala corta hacia +X y larga hacia +Y.
-- **Redondeos.** Filete de W y canal: k menos el espesor del patín, o sea 0.5 en los dos. Tubo: radio exterior (8 − 6)/2 = 1, e interior 1 − 0.5 = 0.5, con la pared nominal (ADR-0022 §9 y §12). La
+- **Postura de partida.** En W, canal y tubo, el alto va sobre Y y el ancho sobre X. Canal: espalda del alma hacia −X y patines hacia +X. Ángulo: talón abajo a la izquierda, ala corta hacia +X y larga hacia +Y.
+- **Medidas.** Alto, ancho, patín y alas son totales y exteriores: el patín del canal se mide desde la espalda del alma, y cada ala del ángulo desde el talón.
+- **Redondeos.** Cada uno es un arco de 90°, tangente a las dos caras que une. Filete de W y canal: k menos el espesor del patín, o sea 0.5 en los dos. Tubo: radio exterior (8 − 6)/2 = 1, e interior 1 − 0.5 = 0.5, con la pared nominal (ADR-0022 §9 y §12). La
   punta del patín del canal sale viva, sin redondear, y no se representa la inclinación del patín.
-- **Ángulo.** Seis esquinas vivas. La punta redondeada queda fuera (C-1 del Discovery).
+- **Ángulo.** Seis esquinas vivas. Con `Simplified` no lleva filete, aunque se dé su k. La punta redondeada queda fuera (C-1 del Discovery).
 
 **Orden de las operaciones,** el mismo que usa el motor: espejo `x → −x`; giro antihorario; posición `z` a lo largo, en 0 y en el largo; colocación `origen + x·ejeX + y·ejeY + z·ejeZ`.
 
@@ -60,7 +62,7 @@ se mide en 3D. Este último no aparece en la página.
 
 ### Nombres de las esquinas
 
-`E` es el contorno exterior, en sentido antihorario. `H` es el hueco, en sentido horario. Donde hay redondeo no hay vértice: se nombran los dos puntos donde empieza y acaba el arco.
+`E` es el contorno exterior, en sentido antihorario en la postura de partida. `H` es el hueco, en sentido horario. Donde hay redondeo no hay vértice: se nombran los dos puntos donde empieza y acaba el arco.
 
 - **W, canal y ángulo:** E1 es la esquina de abajo a la izquierda de la postura de partida. En el ángulo, el talón.
 - **Tubo:** E1 y H1 son el extremo izquierdo de la parte plana de abajo.
@@ -78,14 +80,17 @@ X, Y y Z son las del mundo, ya con espejo, giro y colocación. La página dice e
 | Longitudinal Y | Z | X | +Y |
 | Isométrica | (Y − X)/√2 | (2Z − X − Y)/√6 | (1, 1, 1) |
 
-**Qué se dibuja** (ADR-0022 §13 a §15.b): proyección ortográfica, sin ocultar líneas. Los contornos de los dos extremos y las líneas largas, con el hueco aparte. ADR-0022 no detalla tres cosas, y la
-tabla las necesita. Este diseño las fija así, que es como dibuja hoy el motor:
+**Qué se dibuja** (ADR-0022 §13 a §15.b): proyección ortográfica, sin ocultar líneas. Los contornos de los dos extremos y las líneas largas, con el hueco aparte. ADR-0022 no detalla cuatro cosas, y la
+tabla las necesita. Este diseño las fija así, que es como dibuja hoy el motor. No cambian el ADR: lo concretan para estas piezas, y la tabla las sigue tal cual.
 
-1. Hay una línea larga por cada esquina con nombre, también en los arranques de arco. Las que caen sobre la misma recta y se tocan o se solapan son una sola.
-2. Si una línea del hueco cae sobre una exterior, se dibuja solo la exterior.
-3. Un contorno visto de canto es una sola recta, abierta, del punto más bajo al más alto. Si es el del hueco y cae sobre el exterior, se aplica la regla 2.
+1. Hay una línea larga por cada punto con nombre de la sección, también en los dos de cada arco. Las del mismo papel que caen sobre la misma recta y se tocan o se solapan son una sola, de una punta a la otra del conjunto.
+2. Si una línea del hueco, larga o de canto, cae entera sobre una exterior, se dibuja solo la exterior.
+3. Un contorno visto de canto es una sola recta, abierta, de una punta a la otra de lo que ocupa, también si queda horizontal. Si es el del hueco y cae sobre el exterior, se aplica la regla 2.
+4. Si se mira a lo largo de la pieza (Sección en los casos 1 a 5, Longitudinal X en el 6), los dos extremos caen uno sobre otro. Se dibuja un solo contorno cerrado, con papel «contorno», y el del hueco con papel
+   «hueco». No hay líneas largas. En las demás vistas, cada extremo lleva papel «perfil del extremo» o «perfil del extremo del hueco»: cerrado en la isométrica y abierto de
+   canto. En estas piezas, el perfil del extremo del hueco solo queda en la isométrica, por las reglas 2 y 3.
 
-**Giro y espejo.** Cada caso se puede ver girado 0, 90, 180 o 270° y con o sin espejo, en las cuatro vistas. Son valores absolutos: el caso 5 es la posición «espejo sí, 90°».
+**Giro y espejo.** Cada caso se puede ver girado 0, 90, 180 o 270° y con o sin espejo, en las cuatro vistas. Son valores absolutos: la posición propia del caso 5 es «espejo sí, 90°».
 
 **Vuelta de cámara de 15°.** Solo en la posición propia de cada caso.
 
@@ -93,10 +98,15 @@ tabla las necesita. Este diseño las fija así, que es como dibuja hoy el motor:
 - **Inclinación:** la de la isométrica, 35.2644° sobre el plano XY (seno 1/√3).
 - **Pasos:** 24. El paso k mira desde el ángulo a = k · 15°, contado desde +X hacia +Y. La dirección es (cos a · √(2/3), sen a · √(2/3), 1/√3) y la vertical de la imagen es +Z. Es una vista ortográfica, por
   `SectionViewpoint.Custom`.
-- **Control:** el paso 3 (45°) mira desde (1, 1, 1) y tiene que coincidir con la isométrica.
+- **Control:** el paso 3 (45°) usa los mismos tres ejes de cámara que la isométrica, con 1e-9 de tolerancia. No se comparan sus trazos: en el caso 6 el motor puede repetir una línea en uno y no en el otro.
 
-**Dónde hay tabla:** solo en los seis casos, en su posición y en las cuatro vistas. En cualquier otra posición o paso de cámara, la página dice «sin tabla, solo inspección», enseña el largo repetido
-y no da veredicto. En cuatro de esos dibujos, todos del caso 6, el motor repite una línea (EXP-08 del Discovery): la página lo dice como defecto conocido del motor.
+**Dónde hay tabla:** solo en los seis casos, en su posición y en las cuatro vistas. Son 24 dibujos, los únicos con veredicto. Ninguna otra posición lo lleva, aunque repita uno de esos 24. La página tiene 336: por cada caso, 32 de giro, espejo y vista, y 24 de la vuelta. El
+control va aparte (apartado 6).
+
+**Los otros 312** dicen «sin tabla, solo inspección», enseñan su largo repetido y no dan veredicto. El largo repetido es el del apartado 5.3, que para eso no necesita la tabla. Si pasa de 1e-7 in, y solo entonces, la
+página avisa de un defecto conocido del motor (EXP-08 del Discovery). El aviso sale del número de cada dibujo, nunca de una lista.
+
+En el motor, en Linux y el 2026-12-25, eran tres, todos del caso 6. No es un número fijo: con otra fórmula para la misma dirección de cámara salen cuatro, y en otro equipo puede cambiar.
 
 ## 4. Comportamiento observable
 
@@ -107,7 +117,7 @@ Un solo archivo HTML, sin conexión, que se abre con doble clic.
 | Pieza | Elige uno de los seis casos o el control |
 | Giro y Espejo | Cambian la posición de la pieza |
 | Cámara | Elige una de las cuatro vistas o un paso de la vuelta. No mueve la pieza |
-| Líneas | Enciende o apaga cada papel: contorno, hueco, extremos, líneas largas y líneas largas del hueco |
+| Líneas | Enciende o apaga cada uno de los seis papeles del apartado 5.1 |
 | Tabla | Superpone la tabla y lista las diferencias |
 | Medir | Se eligen dos esquinas por su nombre. Da la distancia real en 3D y sus coordenadas. En las cuatro vistas de la posición propia, también la distancia en el dibujo |
 | Ampliar y desplazar | Solo cambian el encuadre. Las coordenadas no se tocan |
@@ -120,7 +130,7 @@ La distancia real y la del dibujo llevan rótulos distintos. En un redondeo se m
   fecha ni hora,** para que dos generaciones den el mismo archivo.
 - **Nivel de detalle** junto a cada pieza. En los ángulos: «Esta página usa `Simplified`, con esquinas vivas. RackCad abre los ángulos en `Tabulated`, con curvas. Sus radios no se prueban aquí.»
 - **Avisos del motor,** con una nota: están escritos para secciones de AISC, y estas son inventadas. En el canal añade que la punta dibujada es viva, aunque el aviso hable de una redondeada.
-- **El veredicto** de cada vista con tabla, y las diferencias.
+- **El veredicto** de cada vista con tabla, y las diferencias. La portada cuenta esas 24 comparaciones y ninguna más.
 
 **Qué no lleva:** rutas, nombres de usuario o de equipo, direcciones de internet, recursos externos, pesos ni datos de clientes.
 
@@ -141,19 +151,26 @@ El HTML se escribe entero o no se escribe. No se cambia ningún fallo del produc
 
 ### 5.1 Cómo es la tabla
 
-- **Un archivo por caso.** Lleva la huella de su pieza, sus esquinas y los trazos de sus cuatro vistas. Cada trazo dice su papel, si es cerrado y sus puntos en orden.
+- **Un archivo por caso,** de `caso-1.json` a `caso-6.json`, en `tools/RackCad.StructuralSections.Visor/tabla/`. Lleva la huella de su pieza, sus esquinas y los trazos de sus cuatro vistas. Cada trazo dice su papel, si es cerrado y sus puntos en orden. No importa por qué punto empieza ni en qué sentido va.
+- **Los seis archivos tienen la misma forma.** Los nombres de los campos los elige quien escribe la tabla.
 - **Coordenadas del mundo:** decimal exacto. **Coordenadas de cada vista:** numerador exacto y divisor, que es 1, √2 o √6. Así no se pierde precisión al escribirlas.
-- **Arcos:** centro, radio, extremos y en qué extremo de la pieza están.
+- **Arcos:** centro, radio y extremos, en las (x, y) de la sección. En la isométrica, también en qué extremo de la pieza están.
 - **Cada coordenada lleva la cuenta que la produce,** desde las medidas del apartado 2.
 - **Papeles con nombre propio,** no los de RackCad: contorno, hueco, perfil del extremo, perfil del extremo del hueco, línea larga y línea larga del hueco. El adaptador los traduce.
 
 ### 5.2 Por qué es independiente
 
-1. La escribe la sesión que designa el Owner, distinta de MG-04 y de MG-R1, con los apartados 2, 3, 5 y 6 y los ADR. No usa la salida del motor, el código de la geometría, la evidencia de esta iniciativa,
-   la propuesta G01 ni ninguna otra tabla.
-2. Queda versionada antes que el comparador. Lo demuestra el orden de los commits.
-3. La revisa MG-R1, que deduce otra vez los ejes desde las normas y comprueba cada cuenta. No la corrige: devuelve observaciones.
-4. Después solo cambia con otra revisión de MG-R1.
+1. **Quién.** La escribe la sesión que designa el Owner, distinta de MG-04 y de MG-R1. Empieza en una conversación nueva, no como agente de otra sesión, que heredaría sus mensajes. MG-04 no la
+   escribe ni la corrige.
+2. **De dónde calcula.** Solo de los apartados 2, 3, 5 y 6 de este diseño, de ADR-0005 y de ADR-0022. Su encargo los lleva copiados, con commit y blob, para que no tenga que abrir nada más. MG-04 no
+   añade aclaraciones propias sobre la geometría. De AGENTS y WORKFLOW toma cómo se trabaja, no cifras.
+3. **Qué no puede leer.** El código de la geometría, sus pruebas y su salida. Los demás apartados de este diseño. El Discovery, la revisión de la coordinadora, la evidencia, los paquetes y la entrada de ideas futuras de I-93.
+   Los dictámenes de MG-R1, la propuesta G01 y cualquier otra tabla. Varios traen cifras del motor o ya comparadas con él.
+4. **Dudas.** Van a MG-R1 por medio del Owner. Se responden con el texto de la norma o del diseño, nunca con cifras. Si falta una regla, hace falta una enmienda.
+5. **Qué entrega.** Commits que solo tocan `tabla/`, y la lista de lo que leyó, que MG-04 copia en la evidencia. Si leyó algo prohibido lo dice, y MG-R1 decide si la tabla vale o la escribe otra sesión.
+6. **Orden.** La tabla queda versionada antes que el adaptador y el comparador. Lo demuestra el orden de los commits.
+7. **Revisión.** MG-R1 deduce otra vez los ejes desde las normas y comprueba cada cuenta. No la corrige: devuelve observaciones a quien la escribió.
+8. **Si después no coincide con el motor,** quien la escribió solo recibe el caso, la vista y el papel que debe repasar, nunca las coordenadas del motor. Cambiarla pide otra revisión de MG-R1 y otra enmienda.
 
 ### 5.3 La regla
 
@@ -175,7 +192,7 @@ condiciones:
 | Arcos en la isométrica | Se deshace la proyección en el plano de ese extremo y se compara con el círculo, con las mismas tolerancias. Las fórmulas se fijan aquí, no se toman del motor. Para un punto (h, v) de la vista en el extremo z: `w = v − 2z/√6`; `x = −(√2·h + √6·w)/2`; `y = (√2·h − √6·w)/2`. Solo hacen falta en los casos 1, 2 y 4, que no están colocados |
 | Qué tramo es de arco | El que cae sobre un lado de la tabla que es un arco |
 | Dibujar la tabla encima | .NET traza sus arcos con esas mismas fórmulas, a menos de 0.00001 in. No entra en el veredicto |
-| Largo repetido de un contorno | Se mide en el plano de la sección; en un arco, ángulo por radio. En las líneas, sobre el dibujo |
+| Cómo se mide el largo repetido | En un contorno con tabla, en el plano de la sección; en un arco, ángulo por radio. En las líneas, y en todo dibujo sin tabla, sobre los trazos que entrega el motor |
 | De dónde salen las tolerancias | 1e-9 es `GeometryTolerance.Length`; 0.001, la tolerancia de cuerda del motor; 1e-7, la que usa para unir líneas |
 
 **La diferencia que se enseña** es la mayor distancia de un punto de un dibujo al trazo más cercano del mismo papel en el otro, medida a lo largo de los trazos y en los dos sentidos. Se calcula en .NET, con un error
@@ -192,6 +209,14 @@ máximo de 0.00001 in, y se escribe con cuatro decimales.
 
 **Huella de la tabla.** SHA-256 de cada archivo, con los saltos de línea convertidos a LF, porque Git puede cambiarlos en Windows.
 
+**Enmienda A-1.** Fija las seis huellas de la tabla. Se versiona después del dictamen de MG-R1 sobre la tabla y antes de programar el adaptador o el comparador. No cambia nada más. Lleva:
+
+- por cada archivo: caso, ruta, blob y huella;
+- el commit que contiene los seis, y el dictamen de MG-R1 sobre ese commit;
+- los campos de [INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §6: Freeze aplicable, `Applies-to: I-93`, cláusula anterior y texto exacto que añade, motivo, M-01 a M-08, evidencia y autoridades.
+
+Una prueba exige que los seis archivos tengan esas huellas (INV-19).
+
 | Pieza | Huella |
 |---|---|
 | `CASO-1` | `aecfd8bf07d74e7ccf650c1d8a2b02c431702ade16a5db4ab220d394d3c8865c` |
@@ -206,19 +231,19 @@ Comparar una pieza con una tabla que declara otra huella **se rechaza siempre, s
 
 **El control** es una sola pareja: la pieza `CONTROL-1` y la tabla del caso 4. `CONTROL-1` es el tubo del caso 4 con la pared nominal en 0.465 (`PRUEBA-HSS-RECT-HSS_8X4_CONTROL`), solo en su posición y en las cuatro vistas.
 
-- Sus dos huellas quedan escritas. La de la pieza es la de arriba. La de la tabla del caso 4 no puede existir todavía: se anota en la enmienda A-1 cuando MG-R1 apruebe la tabla, y antes de programar el comparador.
+- Sus dos huellas quedan escritas. La de la pieza es la de arriba. La de la tabla del caso 4 no puede existir todavía: es una de las seis de la enmienda A-1.
 - Lleva siempre el rótulo **«Control: tiene que dar diferencias»**. Nunca cuenta como comparación aprobada ni entra en la suma de la portada.
-- Falla si no da estas diferencias, con ±0.0001 in, y ninguna más:
+- Falla si no da estas diferencias, con ±0.0001 in, o si otro papel incumple la regla del apartado 5.3:
 
 | Vista | Papel | Diferencia |
 |---|---|---|
 | Sección | Hueco | 0.0350 |
 | Longitudinal X y Longitudinal Y | Líneas largas del hueco | 0.0350 |
 | Isométrica | Líneas largas del hueco | 0.0286 |
-| Isométrica | Contorno del hueco, en sus redondeos | 0.0349 |
+| Isométrica | Perfil del extremo del hueco, en sus redondeos | 0.0349 |
 
 - Las esquinas con nombre del hueco se separan 0.0350 en la Sección y 0.0286 en la isométrica.
-- El contorno exterior y sus líneas largas coinciden, y el número de trazos no cambia.
+- El contorno exterior y sus líneas largas cumplen la regla, y el número de trazos no cambia. Como en cualquier contorno con redondeos, su cifra llega a 0.0010.
 - Una prueba pide la misma pareja por la vía normal, y se rechaza.
 
 ## 7. Errores que la prueba tiene que detectar
@@ -240,7 +265,7 @@ medidas y aplicándole la regla del apartado 5. Están en pulgadas. «Papel» qu
 | E-08 | Largo en sentido contrario | Todos | De 9.798 a 24 |
 | E-09 | Origen en el centroide calculado, no en el declarado | 2, 3, 5 y 6 | Caso 2, 0.0795 e isométrica 0.0649. Ángulos, de 0.0107 a 0.0186 |
 | E-10 | Alto y ancho cambiados | Todos | De 1.633 a 5.59 |
-| E-11 | Pared de diseño en vez de la nominal | 4 | 0.0350; isométrica, 0.0349 en el hueco y 0.0286 en sus líneas largas |
+| E-11 | Pared de diseño en vez de la nominal | 4 | 0.0350; isométrica, 0.0349 en el perfil del extremo del hueco y 0.0286 en sus líneas largas |
 | E-12 | Filete con radio k, sin restar el patín | 1 y 2 | Sección: 0.311 y 0.207. Longitudinales: 0.75 y 0.5. Isométrica: 0.612 y 0.408 |
 | E-13 | Arcos cambiados por una recta | 1, 2 y 4 | 0.146 con radio 0.5; 0.293 con radio 1 |
 | E-14 | Hueco dibujado encima del contorno exterior | 4 | 0.5, y papel |
@@ -248,7 +273,7 @@ medidas y aplicándole la regla del apartado 5. Están en pulgadas. «Papel» qu
 | E-16 | Faltan todas las líneas largas del hueco | 4 | Papel |
 | E-17 | Falta una sola línea larga, probada esquina por esquina | Todos, en la isométrica; además, dos esquinas del canal en Longitudinal X | De 0.354 a 1.414 |
 | E-18 | Una línea larga de más | Todos | De 0.25 a 1.5; donde cae sobre otra, largo repetido de 12 a 24 |
-| E-19 | Líneas largas corridas un 1 % en la isométrica | Todos | De 0.037 a 0.057 |
+| E-19 | En la isométrica, líneas largas sacadas de las esquinas un 1 % más cerca del origen de la sección (x e y por 0.99). Los perfiles de los extremos no cambian | Todos | De 0.037 a 0.057 |
 | E-20 | Línea repetida entera | Todos | 0. Largo repetido, de 9.798 a 24 |
 | E-21 | Línea repetida en una cuarta parte | Todos | 0. Largo repetido, de 2.4495 a 6 |
 | E-22 | Línea partida en dos | Todos | 0. Solo cambia el número de trazos |
@@ -289,6 +314,8 @@ medidas y aplicándole la regla del apartado 5. Están en pulgadas. «Papel» qu
 | P-09 | Falta la procedencia, el nivel de detalle o un aviso | Prueba de contenido |
 | P-10 | Se cuela una ruta, un nombre del equipo o una dirección de internet | Prueba de privacidad |
 | P-11 | La página lleva cuentas de geometría | Guarda de la página |
+| P-12 | Un dibujo sin tabla lleva veredicto, por ejemplo una posición girada, o la portada cuenta más de 24 comparaciones | Recorrido de los 336 dibujos |
+| P-13 | El aviso de defecto conocido sale de una lista fija de dibujos, y no del largo repetido | Recorrido de los 336 dibujos y dibujo sintético |
 
 ## 8. Obligaciones: invariante → prueba
 
@@ -298,7 +325,7 @@ Todas en `tests/RackCad.Tests`, que el CI ya ejecuta en Linux y la suite Core en
 |---|---|---|---|
 | INV-01 | El motor coincide con la tabla en los seis casos y las cuatro vistas | Las 24 comparaciones con la regla del apartado 5 | Cada E de 7.1, provocado en una copia desechable, falla en todos los casos que dice su fila |
 | INV-02 | El comparador ve lo que la distancia no ve | Trazos sintéticos: repetido entero y en parte, partido, con hueco, contorno doble, sin cerrar, papel cambiado o ausente, y arco por recta | Quitar cada una de las tres condiciones deja pasar alguno |
-| INV-03 | Cada esquina conserva su nombre (prueba 1) | La coordenada del motor para cada nombre es la de la tabla | Cambiar el orden del contorno |
+| INV-03 | Cada esquina conserva su nombre (prueba 1) | La coordenada del motor para cada nombre es la de la tabla | Cambiar el orden en que el adaptador reparte los nombres |
 | INV-04 | La esquina que se mide está en el dibujo (prueba 2) | En las cuatro vistas, cada esquina proyectada cae donde toca: sobre el contorno si se ve de frente, sobre el perfil de su extremo en la isométrica, y sobre el extremo de una línea si se ve de canto | Proyectar las esquinas con otra vista |
 | INV-05 | La página enseña el dibujo del motor (prueba 3) | Se leen del HTML las curvas de todas las vistas y posiciones: mismos puntos con la vertical invertida, mismo papel, mismo cierre y mismo número | P-01 a P-04 |
 | INV-06 | La distancia real es la de 3D (prueba 4) | En el tubo de 4 × 4, de (−2, −2, 0) a (2, 2, 4) da 6.9282, aunque en la isométrica coincidan | P-06, que daría 0 |
@@ -309,10 +336,13 @@ Todas en `tests/RackCad.Tests`, que el CI ya ejecuta en Linux y la suite Core en
 | INV-11 | La página no lleva datos ajenos | Se buscan rutas, usuario, equipo y direcciones de internet en el HTML generado | P-10 |
 | INV-12 | El idioma del equipo no cambia nada | Se genera en dos culturas y se compara el archivo | P-05 |
 | INV-13 | Dos generaciones en el mismo equipo dan el mismo archivo | Igualdad exacta | Escribir la hora |
-| INV-14 | La vuelta de cámara es la del apartado 3 | 24 direcciones, el paso 3 igual a la isométrica, el rótulo «sin tabla» y el largo repetido | Cambiar el eje o la inclinación |
+| INV-14 | La vuelta de cámara es la del apartado 3 | Las 24 direcciones. Y los tres ejes de cámara del paso 3 (horizontal, vertical y dirección de la vista), iguales a los de la isométrica con 1e-9. No compara trazos | Cambiar el eje, el sentido o la inclinación |
 | INV-15 | El visor queda fuera del producto | Guarda: `net8.0`, sin paquetes, solo depende de Application, está en la solución y en las pruebas, ni `src/` ni `deploy/` lo nombran, y nada de `src/` lee la tabla | Añadir un paquete o una referencia desde el Plugin |
 | INV-16 | Solo el adaptador conoce RackCad | Guarda: ningún otro archivo del visor nombra `RackCad.Application` ni `RackCad.Domain` | Usar un tipo de RackCad en el comparador |
 | INV-17 | Una diferencia nunca pasa desapercibida | Con una pieza que no coincide con su tabla: «No coincide» en la vista y en la portada, y el programa termina con error | Que la portada diga «Coincide» |
+| INV-18 | Solo hay veredicto donde hay tabla | Se recorren los 336 dibujos. Los 24 con tabla dan veredicto y la portada cuenta 24. Los 312 sin tabla dicen «sin tabla, solo inspección», enseñan el largo repetido calculado y no dan veredicto. En ellos, el aviso de defecto conocido sale siempre que ese largo pasa de 1e-7 in, y solo entonces. Con un dibujo sintético sin tabla: por encima del límite sale, por debajo no. La prueba no fija cuántos lo llevan | P-12: dar veredicto a una posición girada. P-13: sacar el aviso de una lista fija |
+| INV-19 | La tabla es la que revisó MG-R1 | Los seis archivos tienen las huellas de la enmienda vigente (A-1), escritas en la prueba | Cambiar una cifra de un archivo de la tabla |
+| INV-20 | Un fallo se dice y no deja una página a medias | Una pieza que el motor rechaza: no hay página, y el programa dice cuál. Git no disponible: la página se genera y lo dice. Un fallo a mitad de la escritura: no queda un HTML nuevo incompleto ni se estropea el anterior | Seguir sin la pieza rechazada; callar que falta Git; escribir directamente sobre el archivo final |
 
 Ninguna prueba lleva límite de tiempo.
 
@@ -326,15 +356,15 @@ Una página, un doble clic, sin conexión y sin AutoCAD. Si un punto falla, no s
 | OV-02 | Caso 5, Sección | Se juntan arriba a la derecha y la larga va hacia la izquierda |
 | OV-03 | Caso 3, Isométrica: medir de E2 en z = 0 a E6 en z = 12 | 14.0000 in reales y 11.4310 en el dibujo |
 | OV-04 | La misma medida en los casos 5 y 6 | 14.0000 in reales y 12.7541 en el dibujo |
-| OV-05 | Caso 4: apagar y encender el hueco | Desaparecen y vuelven solo sus líneas |
+| OV-05 | Caso 4: apagar y encender los papeles del hueco | Desaparecen y vuelven solo sus líneas |
 | OV-06 | Encender la tabla en los seis casos y las cuatro vistas | «Coincide» en las 24. Diferencia 0.0000, salvo en los contornos con redondeos (casos 1, 2 y 4, Sección e Isométrica), que dan 0.0010 como mucho |
-| OV-07 | Control | El rótulo «Control: tiene que dar diferencias». Señala 0.0350 en Sección y longitudinales; en la isométrica, 0.0286 en las líneas largas y 0.0349 en el hueco |
-| OV-08 | Una posición o un paso de cámara fuera de los seis casos | «Sin tabla, solo inspección» |
+| OV-07 | Control | El rótulo «Control: tiene que dar diferencias». Señala 0.0350 en Sección y longitudinales; en la isométrica, 0.0286 en las líneas largas del hueco y 0.0349 en el perfil de su extremo |
+| OV-08 | Una posición o un paso de cámara fuera de los seis casos | «Sin tabla, solo inspección», el largo repetido y ningún veredicto |
 | OV-09 | Leer la procedencia y los avisos | SHA, huellas, detalle de la pieza y, en los ángulos, que RackCad los abre con curvas |
 
 OV-03 se comprueba a mano: de (3, −2, 0) a (−1, 4, 12) hay −4, 6 y 12, y √(16 + 36 + 144) = 14.
 
-El Owner aprueba una página concreta. Su SHA-256 se anota en la evidencia. La integración es otro permiso.
+El Owner aprueba una página concreta, generada desde el SHA del Candidato y sin cambios sin confirmar. Su SHA-256 se anota en la evidencia. La integración es otro permiso.
 
 ## 10. Pasos, alcance y no-objetivos
 
@@ -342,10 +372,18 @@ Cada paso cierra con su resultado observado, el CI de su propio commit en verde 
 
 | Paso | Resultado verificable |
 |---|---|
-| **G1. La tabla** | Los seis archivos versionados por la sesión designada, sin comparador en la rama. Dictamen de MG-R1 sobre ese SHA. Enmienda A-1 con las seis huellas de la tabla, incluida la del control |
-| **G2. Motor contra tabla** | Adaptador, lector, comparador y control. INV-01 a INV-04, INV-06, INV-08, INV-09, INV-15 e INV-16 en verde. Los 38 errores de 7.1 provocados en una copia desechable, con el resultado de cada uno en la evidencia. Suite Core completa en Linux |
-| **G3. La página** | Exportador, HTML y guía. INV-05, INV-07, INV-10 a INV-14 e INV-17 en verde. Los 11 errores de 7.2 provocados. La página se abre sin conexión. Suite Core completa en Linux |
-| **G4. Cierre** | READY-01 a READY-09 de [INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md), con merge donde piden rebase, por excepción del Owner. En este orden: las dos medidas de ADR-0003 (protección I-94 lista para integrar e inventario de la PC de trabajo, documentado); merge de `origin/main`; CI verde sobre el SHA exacto; conformidad de MG-R1 y de la coordinadora sobre ese SHA; en Windows, suites Core y UI completas y compilación de la interfaz y del Plugin con las DLL de AutoCAD 2025 instaladas; aprobación de la página con su SHA-256. Después, y por separado, la orden de integrar |
+| **G1. La tabla** | Los seis archivos versionados por la sesión designada, sin comparador en la rama. Dictamen de MG-R1 sobre ese SHA. Enmienda A-1, como la fija el apartado 6 |
+| **G2. Motor contra tabla** | Adaptador, lector, comparador y control. INV-01 a INV-04, INV-06, INV-08, INV-09, INV-15, INV-16 e INV-19 en verde. Los 38 errores de 7.1 provocados en una copia desechable, con el resultado de cada uno en la evidencia. Suite Core completa en Linux |
+| **G3. La página** | Exportador, HTML y guía. INV-05, INV-07, INV-10 a INV-14, INV-17, INV-18 e INV-20 en verde. Los 13 errores de 7.2 provocados. La página se abre sin conexión. Suite Core completa en Linux. Y, sobre el resultado de G2, las 24 comparaciones de INV-01 en Windows, en una sesión local: se piden al acabar G2 y G3 no se cierra sin ellas |
+| **G4. Cierre** | READY-01 a READY-09 de [INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md), con merge donde piden rebase, por excepción del Owner. En este orden: las dos medidas de ADR-0003, detalladas abajo; merge de `origin/main`; CI verde sobre el SHA exacto; conformidad de MG-R1 y de la coordinadora sobre ese SHA; en Windows, suites Core y UI completas y compilación de la interfaz y del Plugin con las DLL de AutoCAD 2025 instaladas; aprobación de la página con su SHA-256. Después, y por separado, la orden de integrar |
+
+**Las dos medidas de ADR-0003 que pide G4** ([decisión](../automation/decisions/I-93.md) §1, puntos 2 y 3):
+
+1. La protección I-94, lista para integrar.
+2. En la PC de trabajo, una sesión local hace el inventario, avisa al Owner antes de borrar, retira solo las copias que confirme y documenta el resultado, copia por copia. La evidencia de I-93 enlaza ese resultado. Una sesión en la
+   nube no puede darlo por hecho.
+
+El inventario por sí solo no cumple la segunda.
 
 **Quién hace qué**
 
@@ -355,6 +393,8 @@ Cada paso cierra con su resultado observado, el CI de su propio commit en verde 
 | Archivos de la tabla | La sesión que abra el Owner después del Freeze. Solo escribe en `tabla/` |
 | Revisión del diseño, de la tabla y conformidad final | MG-R1 |
 | Cierre en Windows | Una sesión local con AutoCAD 2025 |
+| Protección de ADR-0003 (I-94) | INF-01, en su propia rama |
+| Inventario de la PC de trabajo y retirada de lo que confirme el Owner | INF-02, sesión local |
 | Aprobar la página e integrar | El Owner |
 
 **Archivos.** Nuevos: el proyecto del visor con su tabla, su carpeta de pruebas, una guía en `docs/guias/` y los documentos de I-93. Existentes que se editan: `RackCad.sln`, `tests/RackCad.Tests/RackCad.Tests.csproj`,
@@ -370,112 +410,3 @@ BOM, cotizador, RAM Elements y RACKSECCION. Giro libre, sólidos y líneas ocult
 **Paquetes de AutoCAD.** Fuera del trabajo «Build Plugin without AutoCAD» del CI no se usa `UseAutoCADNuGetReferences=true` para obtener los paquetes ni para compilar el Plugin, tampoco en la nube. Vale para todo encargo que salga de este diseño.
 
 **Cuándo se para.** Si reaparece una línea repetida en uno de los 24 dibujos. Si el motor y la tabla difieren y el error no es de la tabla. Si hace falta tocar un archivo fuera de la lista, un ADR o una excepción.
-
-## 11. Evolución futura (informativa, no se congela)
-
-El Owner quiere que el motor geométrico llegue a ser una biblioteca independiente de AutoCAD, WPF, Windows y Excel ([decisión](../automation/decisions/I-93.md) §2). Esta sección dice qué falta y qué cuida este lote para no estorbar. **No hay ninguna
-decisión de esa arquitectura que sea imprescindible tomar ahora.** Las del lote 2 las toma el Owner antes de registrarlo.
-
-### 11.1 Qué se puede hacer ya, y dónde
-
-| Dónde | Qué |
-|---|---|
-| **Linux, hoy** | Todo el cálculo de `RackCad.Domain` y `RackCad.Application`: geometría, sistemas, BOM y la suite Core. Con este lote, también ver y medir seis piezas en una página |
-| **Linux, pero solo a través de `RackCad.Application`** | El motor geométrico. Está en dos carpetas. En la general, solo un archivo conoce a RackCad; en la de secciones, ocho reciben la definición de la sección del catálogo. No se puede usar sin arrastrar todo Application |
-| **Windows** | La interfaz WPF, sus pruebas y la compilación local del Plugin |
-| **AutoCAD 2025** | Dibujar, los comandos y probar el paquete instalado |
-
-### 11.2 Qué podría estorbar, y cómo lo evita este lote
-
-| Riesgo | Qué se hace |
-|---|---|
-| Que el visor quede atado a los tipos de RackCad | Un solo archivo adaptador los conoce (INV-16). Con una biblioteca, solo cambia ese archivo |
-| Que la tabla hable el idioma del motor | Papeles y esquinas con nombre propio. La tabla sirve igual para otro motor |
-| Que nazca una segunda cuenta | El visor no calcula geometría, y el comparador solo mide |
-| Que las pruebas no se puedan llevar a otro proyecto | Van en su carpeta. Las del comparador y la tabla no usan tipos de RackCad |
-| Que la página pida un programa instalado | Un solo archivo, sin servicios, pensado también para pantalla táctil y ancho de teléfono. Se probará en Chromium. En un teléfono real no se ha probado, y publicarla en internet no está autorizado |
-
-### 11.3 Hacia dónde apuntan las dependencias
-
-Cada flecha va de quien usa a quien es usado. El núcleo no conoce a nadie.
-
-```text
-  visor de revisión        adaptador de AutoCAD
-          │                        │
-          └───────────┬────────────┘
-                      ▼
-               representaciones
-     (vistas, cámara, papeles, dibujo neutral)
-                      │
-                      ▼
-  generadores ─► piezas resueltas ◄─ ─ cotizador, RAM Elements
-  de sistemas         │                (posibles, sin diseñar)
-                      ▼
-               núcleo geométrico
-  (puntos, contornos, marcos, transformaciones)
-```
-
-Las representaciones y los generadores también usan el núcleo directamente. Los generadores no conocen las representaciones, y ni el núcleo ni las piezas conocen AutoCAD, WPF, Windows ni Excel. Hoy todo lo que está bajo el visor y el adaptador vive junto en `RackCad.Application`.
-
-### 11.4 Lote 2: las dos formas de separar el núcleo
-
-- **A. Mismas fuentes, compiladas dos veces:** dentro de `RackCad.Application` y, aparte, en un proyecto suelto.
-- **B. Biblioteca .NET independiente,** que `RackCad.Application` referencia. Es la quinta DLL.
-
-| Criterio | A | B |
-|---|---|---|
-| Independencia comprobable | Sí, si el CI compila el proyecto suelto | Sí. El compilador impide que conozca a RackCad |
-| Simplicidad | Nada nuevo que instalar, pero dos copias compiladas de lo mismo | Una sola copia. Una DLL más |
-| Identidad de los tipos | Dos tipos `Contorno` distintos con el mismo nombre | Uno solo |
-| Usar la biblioteca y RackCad a la vez | **No compila.** Lo comprobé: error CS0433 | Sí |
-| Pruebas y CI en Linux | Sí. Las pruebas de la copia suelta no prueban la que se instala | Sí. Se prueba la misma DLL que se instala |
-| Compatibilidad con lo guardado | Igual | Igual. Ningún documento guarda estos tipos |
-| Instalación | No cambia | Cambian seis listas de archivos y hay que instalar y probar en AutoCAD. Un paquete sin esa DLL pasa hoy las verificaciones |
-| Normas | ADR nuevo | ADR nuevo, revisar ADR-0003 (su paquete «de cuatro DLL»), ADR-0012 y [ARCHITECTURE](../ARCHITECTURE.md) |
-| Mantenimiento | Cada cambio se compila y prueba dos veces | Un proyecto con su versión y su contrato |
-| Marcha atrás | Revertir | Revertir y reinstalar el paquete de cuatro |
-| Ensayado | La parte de cuatro DLL (MG-01). El proyecto suelto, no | El cálculo: 48 528 y 1 120 dibujos idénticos en Linux. En AutoCAD, no |
-
-**Recomendación: B.** Cambia lo que decía la propuesta G01 v2, y el motivo es la dirección del Owner. A era mejor mientras nadie más usara el motor. Si lo van a usar el visor, los sistemas, el cotizador o RAM Elements, A falla
-justo ahí: un programa no puede usar a la vez el motor suelto y RackCad. B cuesta más una sola vez, en la instalación.
-
-**Qué falta demostrar antes de elegir B:** que AutoCAD 2025 carga el paquete de cinco DLL; que la verificación detecta si falta una, sacando la lista de las referencias reales; que se puede instalar el de cuatro, el de cinco y
-otra vez el de cuatro; y que ninguna rama abierta queda rota. **Si la carga en AutoCAD falla,** queda A.
-
-### 11.5 Reparto futuro entre sesiones
-
-| Módulo | Contrato común | Depende de | Punto de reunión |
-|---|---|---|---|
-| Núcleo geométrico | Contornos, marcos, transformaciones y tolerancias | Nada | La tabla y la comparación de dibujos antes y después |
-| Piezas resueltas | Identidad, sección, largo y colocación | Núcleo | Lista de piezas de un sistema de prueba |
-| Cada sistema (Selectivo, Cantilever…) | Entrada del diseño → piezas | Piezas y núcleo | Sus dibujos y BOM de referencia |
-| Representaciones | Piezas → curvas con papel | Piezas y núcleo | La tabla |
-| Visor | Curvas → página | Representaciones | La aprobación del Owner |
-| Adaptador de AutoCAD | Curvas → entidades | Representaciones | Instalación y prueba en AutoCAD |
-
-Un responsable por módulo y por contrato. Un contrato cambia primero, en su propia entrega, y los demás lo reciben después. Así dos sesiones no escriben el mismo archivo.
-
-### 11.6 Qué prueba haría falta para cada cambio
-
-Propuesta para discutir. **Hoy no cambia nada:** cada gate y cada Candidato pasan todo lo que piden [AGENTS](../../AGENTS.md) y [WORKFLOW](../WORKFLOW.md).
-
-| Prueba | Cuándo la pediría |
-|---|---|
-| Rápida del módulo | En cada cambio del módulo |
-| De compatibilidad entre módulos | Al cambiar un contrato o consolidar entregas |
-| Suite Core completa | Al consolidar, y en todo Candidato |
-| WPF | Si cambia la interfaz o un contrato que usa, y en todo Candidato |
-| Compilar el Plugin | Si cambia el adaptador o un contrato que usa, y en todo Candidato |
-| AutoCAD real | Si cambia el dibujo, un comando o el paquete |
-
-**Al consolidar varias entregas:** comparación de dibujos y BOM antes y después, la tabla en verde, suites completas sobre el SHA unido y la lista de DLL del paquete. **Qué normas habría que revisar:** AGENTS (Core completa en cada gate), WORKFLOW (cuatro
-trabajos obligatorios del CI en cada push), ADR-0006, ADR-0012, ARCHITECTURE y el propio CI. Cada una, con decisión del Owner.
-
-### 11.7 Cómo medir si se gana tiempo
-
-- **Tiempo transcurrido:** de la primera publicación de una rama a su integración, y duración de cada trabajo del CI, leídos de GitHub.
-- **Corridas repetidas:** cuántas veces corre una suite completa sobre un cambio que no toca su módulo, y cuántas se repiten sin cambiar código.
-- **Fallos detectados:** en qué prueba apareció cada uno, y cuáles escaparon hasta AutoCAD o el Owner. Es el control: si los escapes suben, el ahorro no vale.
-
-**Medido hoy,** en tres corridas del CI: la suite Core tarda de 335 a 394 s; la de interfaz, en dos partes, de 206 a 348 s cada una; la interfaz, de 69 a 93 s; y el Plugin, de 99 a 159 s. Corren a la vez. **No hay ninguna medida de lo que ahorraría separar módulos,** y
-aquí no se estima.

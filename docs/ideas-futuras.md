@@ -2857,7 +2857,7 @@ Comprobar la rueda sobre la vista previa de Perfil estructural con la paleta baj
 
 ## I-93 — defectos ajenos vistos al preparar el visor (2026-12-25)
 
-Ninguno se corrige en I-93. Ninguno está ordenado. Detalle en su [Discovery](initiatives/I-93-discovery.md) y su [evidencia](automation/evidence/I-93-evidence.md).
+Ninguno se corrige en I-93. Ninguno está ordenado. La sesión que escriba la tabla no debe leer esta sección. Detalle en su [Discovery](initiatives/I-93-discovery.md) y su [evidencia](automation/evidence/I-93-evidence.md).
 
 - **El motor puede dibujar dos veces parte de una línea en piezas colocadas.**
   - **Cómo reproducirlo:** ángulo de 6 × 4 × 0.5, largo 12, `Simplified`, con espejo y giro de 90°, origen (10, 20, 30) y ejes X → +Y, Y → +Z, largo → +X. La isométrica entrega 6 líneas largas donde hay 5, con 9.3897 in repetidas.
@@ -2869,3 +2869,6 @@ Ninguno se corrige en I-93. Ninguno está ordenado. Detalle en su [Discovery](in
 - **El aviso del canal habla de una punta redondeada y se dibuja viva** (`SG_TOE_ROUNDING_NOT_PUBLISHED`, texto compartido con el ángulo en `SectionGeometrySupport`).
 - **Los comentarios de cámara se contradicen.** `SectionViewpoint` dice que la dirección es desde dónde se mira. `CantileverViewPlanBuilder.Viewpoint` escribe «mirando hacia +Y» y pasa +Y. Uno de los dos está al revés. Hay que verlo en AutoCAD antes de
   tocar nada.
+- **Una prueba de interfaz sigue fallando a veces en el CI.** `H200RenameWindowTests.ALineIsLookedAtAgainWhenItChangesAndTheTakenOutWithAReasonStay` falló en la corrida
+  [51823594484](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51823594484), sobre un commit que solo cambia documentos, y pasó al repetirla. Es el mismo mensaje que ya se corrigió en I-92 con
+  `c3b99f0df`: errores de binding de otras ventanas. Falta averiguar por qué todavía los recoge.

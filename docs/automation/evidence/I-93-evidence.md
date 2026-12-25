@@ -2,7 +2,7 @@
 
 Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../initiatives/I-93-referencia-y-visor.md). Diseño: [I-93-freeze.md](../../initiatives/I-93-freeze.md).
 
-> **Para la sesión que escriba la tabla:** no uses este documento. Contiene coordenadas y recuentos que ya se compararon con el motor. Tus fuentes son los apartados 2, 3, 5 y 6 del diseño y los ADR que cita.
+> **Para la sesión que escriba la tabla:** no uses este documento. Contiene coordenadas y recuentos que ya se compararon con el motor. Tus fuentes son las del diseño §5.2.
 
 ## 1. Publicaciones y CI
 
@@ -11,7 +11,8 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `908d54127c9134eb99783a21d1e2f857f09d15f4` | Reclamo del ID | [51820179962](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51820179962) | Los cuatro trabajos obligatorios, en verde |
 | `71c8d4059eed53cb7c8951964be326be5a632301` | Contrato, decisión y fila del ROADMAP | [51820382691](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51820382691) | Los cuatro trabajos obligatorios, en verde |
 | `d2ab5e93668c7348893863fe486dfab41cc0961e` | Discovery, revisión de la coordinadora y primera redacción del diseño | [51822611940](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51822611940) | Los cuatro trabajos obligatorios, en verde |
-| `70c685d83ed86ae87a684ed984b64c704198765d` | **Diseño que revisa MG-R1** | [51822721384](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51822721384) | Los cuatro trabajos obligatorios, en verde |
+| `70c685d83ed86ae87a684ed984b64c704198765d` | Primera redacción del diseño, revisada por MG-R1: `CHANGES REQUIRED` | [51822721384](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51822721384) | Los cuatro trabajos obligatorios, en verde |
+| `b49b7d8fb99f390fd20b6c1509a8dadb46cca04e` | Paquete v1 | [51823594484](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51823594484) | En verde al segundo intento. En el primero falló una prueba de interfaz, `H200RenameWindowTests.ALineIsLookedAtAgainWhenItChangesAndTheTakenOutWithAReasonStay`. El commit solo cambia documentos. Se repitió una vez lo fallido |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
@@ -61,18 +62,37 @@ A mano, para E2 en z = 0: la esquina (3, −2) pasa a (−3, −2) con el espejo
 | 5 | 6 × 4; 1 | 12 × 4; 2 y 3 | 12 × 6; 2 y 3 | 7.0711 × 12.4516; 2 y 5 |
 | 6 | 12 × 6; 2 y 3 | 4 × 6; 1 | 4 × 12; 2 y 3 | 12.7279 × 10.6145; 2 y 5 |
 
+**Papeles y rectas de canto,** con el motor, para las cuatro reglas del diseño §3 (medido al preparar la segunda redacción)
+
+| Vista | Qué entrega el motor |
+|---|---|
+| A lo largo: Sección en 1 a 5, Longitudinal X en 6 | Un contorno cerrado, con papel de contorno. En el tubo, además el hueco, cerrado y con papel de hueco. Ninguna línea larga |
+| De canto: Longitudinal X en 1 a 5, Longitudinal Y en todos, Sección en 6 | Dos rectas abiertas con papel de perfil del extremo. En el tubo, ninguna del hueco: caen sobre las exteriores |
+| Isométrica | Dos perfiles cerrados. En el tubo, además dos del extremo del hueco |
+| Longitudinal Y del caso 6 | Rectas de canto horizontales: de (29, 8) a (33, 8) y de (29, 20) a (33, 20) |
+
 ## 4. Todos los dibujos de la página
 
-336 dibujos: por caso, cuatro giros con y sin espejo en las cuatro vistas, y 24 pasos de cámara en su posición. Solo cuatro repiten línea, todos del caso 6 y sin tabla:
+336 dibujos: por caso, cuatro giros con y sin espejo en las cuatro vistas, y 24 pasos de cámara en su posición. Los 24 con tabla no repiten línea. De los 312 sin tabla repiten unos pocos, todos del caso 6.
 
-| Posición | Cámara | Largo repetido |
+**Medido en el motor, en Linux.** El resultado cambia según cómo se escriba la misma dirección de cámara, con a = k · 15°:
+
+| Dirección del paso k | Repiten | Cuáles |
 |---|---|---|
-| Sin espejo, 0° | Isométrica | 9.3897 |
-| Sin espejo, 180° | Isométrica | 9.3897 |
-| La suya | Paso de 45° | 9.3897 |
-| La suya | Paso de 180° | 4.0705 |
+| **(cos a · √(2/3), sen a · √(2/3), 1/√3), la del diseño §3** | **3** | Isométrica sin espejo a 0° y a 180°, y paso de 135°. 9.3897 in cada uno |
+| Con la inclinación e = arcotangente de 1/√2: (cos a · cos e, sen a · cos e, sen e) | 4 | Las dos isométricas y el paso de 45°, 9.3897; y el paso de 180°, 4.0705 |
+| (√2 · cos a, √2 · sen a, 1) | 4 | Los mismos que la anterior |
+| (cos a, sen a, 1/√2) | 3 | Las dos isométricas y el paso de 45°, 9.3897 |
 
-Los cinco casos sin colocar y el control no repiten ninguna. El paso de 45° mira en la misma dirección que la isométrica, que sale bien: la diferencia está en el último decimal.
+- **Corrección.** La primera redacción daba «cuatro» con la segunda fila, que no es la dirección que escribe el diseño.
+- **Ejes de cámara.** En las cuatro formas, los tres ejes del paso de 45° difieren de los de la isométrica en 1.1e-16 como mucho. Con 1e-9 de tolerancia, INV-14 pasa.
+- **Conjunto mayor.** Con la vuelta en todas las posiciones son 1 344 dibujos. Con las dos primeras formas repiten 15, pero no los mismos 15.
+- El control no repite ninguna línea.
+
+**Declarado por MG-R1, en un cálculo suyo que imita el motor.** También 15 de 1 344, y tres en la página: los mismos que da el motor con la dirección del diseño. Probó la dirección de 45° escrita de seis maneras, y en cuatro
+aparece la línea repetida. No es una ejecución del motor.
+
+**Windows:** sin medir.
 
 ## 5. Textos de las huellas
 
@@ -187,7 +207,7 @@ Pared nominal 0.465 contra las cuentas del caso 4, con el motor:
 | Sección | Hueco | 0.0350 |
 | Longitudinales | Líneas largas del hueco | 0.0350 |
 | Isométrica | Líneas largas del hueco | 0.0286 |
-| Isométrica | Contorno del hueco | 0.0349 |
+| Isométrica | Perfil del extremo del hueco | 0.0349 |
 
 El número de trazos no cambia: 2, 8, 8 y 16. Lo delatan «sobra» y «falta».
 
@@ -195,9 +215,27 @@ El número de trazos no cambia: 2, 8, 8 y 16. Lo delatan «sobra» y «falta».
 
 Los 38 se dibujaron a partir de las medidas y se les aplicó la regla. Los 38 dan rojo en los casos que indica el diseño. **No se provocaron en el motor:** eso toca en G2, con la tabla ya versionada.
 
+**E-19, cómo se calculó.** Cada línea larga de la isométrica sale de su esquina con x e y por 0.99, medidas desde el origen de la sección. Los perfiles de los extremos no cambian. Repetido el 2026-12-25: 0.0572 en el caso 1, 0.0438
+en el 2 y 0.0374 en los demás. MG-R1 no lo pudo reproducir porque el diseño no decía respecto a qué se corría.
+
 La lista de quince errores de MG-03 se leyó completa en el registro de su sesión. El que faltaba por identificar es «Longitudinal Y un 1 % más alta».
 
-## 8. Sin ejecutar
+## 8. ¿Basta el texto para escribir la tabla?
+
+Prueba del 2026-12-25 para F-03. Un lector nuevo, un agente que lanzó MG-04, recibió solo los apartados 2, 3, 5 y 6 del diseño, ADR-0005 y ADR-0022, en una carpeta aparte. Tenía prohibido el repositorio y no sabía el resultado.
+
+| Paso | Resultado |
+|---|---|
+| Deducir los 24 dibujos con la primera versión de las reglas nuevas | Papeles, cierre, recuentos (11, 35, 37 y 64), rectas de canto y esquinas del caso 6, iguales a los del motor |
+| Decir qué tuvo que suponer | Hacia dónde va el alto del W y del tubo, la altura del origen del canal, si patín y alas son medidas totales, y qué arco es cada redondeo. También señaló textos ambiguos |
+| Corregir el diseño y volver a preguntarle | Sus 14 puntos, cerrados. Sin nada más que suponer para coordenadas, papeles, cierre y arcos. Cuatro retoques más, ya hechos |
+
+El motor confirma lo que ahora dice el texto: W de −3 a 3 en X y de −5 a 5 en Y; canal de −0.9 a 2.1 y de −4 a 4; ángulo de −1 a 3 y de −2 a 4; tubo de −2 a 2 y de −4 a 4.
+
+**Límites.** No es una revisión independiente: lo lanzó MG-04. Al arrancar heredó el mensaje del Owner, que adelanta en palabras parte de las reglas 3 y 4, sin coordenadas ni recuentos. En la segunda pasada ya no era un lector nuevo.
+No es la tabla ni la sustituye, y quien la escriba no debe ver esta sección.
+
+## 9. Sin ejecutar
 
 El visor, la tabla, el comparador y sus pruebas, que no existen. Los errores provocados en el motor. Windows, la suite de interfaz y la compilación local del Plugin. AutoCAD. La página en un navegador o en un teléfono. La limpieza de paquetes
 en la PC de trabajo. **Aprobación humana de geometría: ninguna.**
