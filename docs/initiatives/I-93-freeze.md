@@ -1,19 +1,20 @@
 # I-93 — Diseño: tabla de referencia y visor local de seis secciones inventadas
 
 Frozen: NO
+Estado: espera la revisión de MG-R1.
 
 Unit: `I-93`. Workflow: V2. Archetype: EXTENSION. Rama `architecture/g01-referencia-y-visor`, base `2e47ceeccd203490d5af4d57b7bacbdb2660da67`.
 Contrato: [I-93-referencia-y-visor.md](I-93-referencia-y-visor.md). Decisiones: [decisions/I-93.md](../automation/decisions/I-93.md). Discovery: [I-93-discovery.md](I-93-discovery.md).
 Revisión de la coordinadora: [I-93-coordinator-review.md](I-93-coordinator-review.md). Cifras de comprobación: [evidencia](../automation/evidence/I-93-evidence.md).
 
-Espera la revisión de MG-R1. Hasta el Freeze no se escribe código ni la tabla. Una vez congelado es inmutable: todo cambio posterior es una enmienda `A-n` en el registro de decisiones.
+Hasta el Freeze no se escribe código ni la tabla. Una vez congelado es inmutable: todo cambio posterior es una enmienda `A-n` en el registro de decisiones.
 Las secciones 1 a 10 son las que se congelan. La 11 es informativa: habla del futuro y no obliga a nada en este lote.
 
 ## 1. Autoridad
 
 - **El dibujo lo calcula RackCad.** `RackCad.Application` da contornos, posiciones y dibujos, como manda ADR-0022 §7. El visor llama a sus funciones públicas y no repite ninguna cuenta.
 - **La tabla es una referencia escrita aparte.** Sale de las medidas y de las normas, no del motor. Es un dato de prueba: nada de `src/` la lee.
-- **El comparador solo mide.** Dice cuánto se separan dos dibujos. No produce ni corrige geometría.
+- **El comparador solo mide.** Dice cuánto se separan el dibujo del motor y la tabla. No produce ni corrige el dibujo del motor. Lo único que traza es la tabla, para poder superponerla.
 - **El navegador no calcula geometría.** Elige entre dibujos ya hechos, enciende o apaga líneas, amplía, desplaza y enseña medidas ya calculadas.
 - **No nace otro inspector.** Es una herramienta de `tools/`, fuera del producto y del paquete, con permiso escrito del Owner (ADR-0023 §6 y decisión 23 de I-36D).
 
@@ -172,13 +173,15 @@ condiciones:
 | Asunto | Cómo queda |
 |---|---|
 | Arcos en la isométrica | Se deshace la proyección en el plano de ese extremo y se compara con el círculo, con las mismas tolerancias. Las fórmulas se fijan aquí, no se toman del motor. Para un punto (h, v) de la vista en el extremo z: `w = v − 2z/√6`; `x = −(√2·h + √6·w)/2`; `y = (√2·h − √6·w)/2`. Solo hacen falta en los casos 1, 2 y 4, que no están colocados |
+| Qué tramo es de arco | El que cae sobre un lado de la tabla que es un arco |
+| Dibujar la tabla encima | .NET traza sus arcos con esas mismas fórmulas, a menos de 0.00001 in. No entra en el veredicto |
 | Largo repetido de un contorno | Se mide en el plano de la sección; en un arco, ángulo por radio. En las líneas, sobre el dibujo |
 | De dónde salen las tolerancias | 1e-9 es `GeometryTolerance.Length`; 0.001, la tolerancia de cuerda del motor; 1e-7, la que usa para unir líneas |
 
 **La diferencia que se enseña** es la mayor distancia de un punto de un dibujo al trazo más cercano del mismo papel en el otro, medida a lo largo de los trazos y en los dos sentidos. Se calcula en .NET, con un error
 máximo de 0.00001 in, y se escribe con cuatro decimales.
 
-- Van dos cifras: la de los tramos rectos y la de los arcos. Un dibujo correcto con redondeos da 0.0000 en los rectos y hasta 0.0010 en los arcos, porque el motor dibuja cada arco con tramos rectos. La página lo explica.
+- Va una cifra por papel. **Un contorno con redondeos da hasta 0.0010 sin que haya error,** porque el motor dibuja cada arco con tramos rectos. Todo lo demás da 0.0000. La página lo explica.
 - Si a uno de los dos le falta un papel, la página dice cuál y no da distancia.
 - **El veredicto sale de la regla, no de esa cifra.** Una línea repetida da diferencia 0 y, aun así, no coincide.
 
@@ -211,9 +214,11 @@ Comparar una pieza con una tabla que declara otra huella **se rechaza siempre, s
 |---|---|---|
 | Sección | Hueco | 0.0350 |
 | Longitudinal X y Longitudinal Y | Líneas largas del hueco | 0.0350 |
-| Isométrica | Esquinas con nombre y líneas largas del hueco | 0.0286 |
-| Isométrica | Contorno del hueco | 0.0349 |
+| Isométrica | Líneas largas del hueco | 0.0286 |
+| Isométrica | Contorno del hueco, en sus redondeos | 0.0349 |
 
+- Las esquinas con nombre del hueco se separan 0.0350 en la Sección y 0.0286 en la isométrica.
+- El contorno exterior y sus líneas largas coinciden, y el número de trazos no cambia.
 - Una prueba pide la misma pareja por la vía normal, y se rechaza.
 
 ## 7. Errores que la prueba tiene que detectar
@@ -264,7 +269,7 @@ medidas y aplicándole la regla del apartado 5. Están en pulgadas. «Papel» qu
 | E-37 | Isométrica vista desde (−1, −1, 1) | 2, 3, 5 y 6 | De 1.096 a 26.46 |
 | E-38 | Todas las vistas de cabeza | Todos | De 1.2 a 30.2 |
 
-- En E-20, E-21, E-22 y E-24, «0» es la separación de los tramos rectos. La distancia no los ve; los delatan el número de trazos y el largo repetido.
+- En E-20, E-21, E-22 y E-24 la distancia no ve nada: da lo mismo que un dibujo correcto. Los delatan el número de trazos y el largo repetido.
 - E-02, E-03 y E-04 dan el mismo dibujo en los casos 5 y 6. La prueba detecta los tres, pero no dice cuál de ellos es.
 - **Los quince errores de MG-03 están aquí:** E-01, E-02, E-03, E-11, E-13, E-16, E-17, E-18, E-19, E-27, E-29, E-30, E-31, E-32 y E-36.
 - **Qué no cubre:** el ángulo redondeado, la familia S, el catálogo y las vigas, columnas y marcos de I-88, que dibujan con otro código.
@@ -291,7 +296,7 @@ Todas en `tests/RackCad.Tests`, que el CI ya ejecuta en Linux y la suite Core en
 
 | ID | Invariante | Prueba | RED esperado |
 |---|---|---|---|
-| INV-01 | El motor coincide con la tabla en los seis casos y las cuatro vistas | Las 24 comparaciones con la regla del apartado 5 | Cada E de 7.1, provocado en una copia desechable, falla en los casos previstos |
+| INV-01 | El motor coincide con la tabla en los seis casos y las cuatro vistas | Las 24 comparaciones con la regla del apartado 5 | Cada E de 7.1, provocado en una copia desechable, falla en todos los casos que dice su fila |
 | INV-02 | El comparador ve lo que la distancia no ve | Trazos sintéticos: repetido entero y en parte, partido, con hueco, contorno doble, sin cerrar, papel cambiado o ausente, y arco por recta | Quitar cada una de las tres condiciones deja pasar alguno |
 | INV-03 | Cada esquina conserva su nombre (prueba 1) | La coordenada del motor para cada nombre es la de la tabla | Cambiar el orden del contorno |
 | INV-04 | La esquina que se mide está en el dibujo (prueba 2) | En las cuatro vistas, cada esquina proyectada cae donde toca: sobre el contorno si se ve de frente, sobre el perfil de su extremo en la isométrica, y sobre el extremo de una línea si se ve de canto | Proyectar las esquinas con otra vista |
@@ -322,7 +327,7 @@ Una página, un doble clic, sin conexión y sin AutoCAD. Si un punto falla, no s
 | OV-03 | Caso 3, Isométrica: medir de E2 en z = 0 a E6 en z = 12 | 14.0000 in reales y 11.4310 en el dibujo |
 | OV-04 | La misma medida en los casos 5 y 6 | 14.0000 in reales y 12.7541 en el dibujo |
 | OV-05 | Caso 4: apagar y encender el hueco | Desaparecen y vuelven solo sus líneas |
-| OV-06 | Encender la tabla en los seis casos y las cuatro vistas | «Coincide» en las 24. Tramos rectos, 0.0000; arcos, 0.0010 como mucho |
+| OV-06 | Encender la tabla en los seis casos y las cuatro vistas | «Coincide» en las 24. Diferencia 0.0000, salvo en los contornos con redondeos (casos 1, 2 y 4, Sección e Isométrica), que dan 0.0010 como mucho |
 | OV-07 | Control | El rótulo «Control: tiene que dar diferencias». Señala 0.0350 en Sección y longitudinales; en la isométrica, 0.0286 en las líneas largas y 0.0349 en el hueco |
 | OV-08 | Una posición o un paso de cámara fuera de los seis casos | «Sin tabla, solo inspección» |
 | OV-09 | Leer la procedencia y los avisos | SHA, huellas, detalle de la pieza y, en los ángulos, que RackCad los abre con curvas |
@@ -340,7 +345,7 @@ Cada paso cierra con su resultado observado, el CI de su propio commit en verde 
 | **G1. La tabla** | Los seis archivos versionados por la sesión designada, sin comparador en la rama. Dictamen de MG-R1 sobre ese SHA. Enmienda A-1 con las seis huellas de la tabla, incluida la del control |
 | **G2. Motor contra tabla** | Adaptador, lector, comparador y control. INV-01 a INV-04, INV-06, INV-08, INV-09, INV-15 e INV-16 en verde. Los 38 errores de 7.1 provocados en una copia desechable, con el resultado de cada uno en la evidencia. Suite Core completa en Linux |
 | **G3. La página** | Exportador, HTML y guía. INV-05, INV-07, INV-10 a INV-14 e INV-17 en verde. Los 11 errores de 7.2 provocados. La página se abre sin conexión. Suite Core completa en Linux |
-| **G4. Cierre** | En este orden: las dos medidas de ADR-0003 (protección I-94 lista para integrar e inventario de la PC de trabajo, documentado); merge de `origin/main`; CI verde sobre el SHA exacto; conformidad de MG-R1 y de la coordinadora sobre ese SHA; en Windows, suites Core y UI completas y compilación de la interfaz y del Plugin con las DLL de AutoCAD 2025 instaladas; aprobación de la página con su SHA-256. Después, y por separado, la orden de integrar |
+| **G4. Cierre** | READY-01 a READY-09 de [INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md), con merge donde piden rebase, por excepción del Owner. En este orden: las dos medidas de ADR-0003 (protección I-94 lista para integrar e inventario de la PC de trabajo, documentado); merge de `origin/main`; CI verde sobre el SHA exacto; conformidad de MG-R1 y de la coordinadora sobre ese SHA; en Windows, suites Core y UI completas y compilación de la interfaz y del Plugin con las DLL de AutoCAD 2025 instaladas; aprobación de la página con su SHA-256. Después, y por separado, la orden de integrar |
 
 **Quién hace qué**
 
