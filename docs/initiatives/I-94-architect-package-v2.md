@@ -76,8 +76,11 @@ Hallazgo propio: el arnés tampoco vigilaba la condición de que exista `RUNNER_
 
 ## 5. Cómo repetir los ensayos
 
-Solo en un entorno desechable, sin red, sin paquetes de AutoCAD, sin cachés compartidas y sin un origen real. No simules el trabajo autorizado para
-restaurar. Si no puedes garantizarlo, revisa en estático y dilo.
+**Prohibición expresa.** Fuera del trabajo «Build Plugin without AutoCAD» del CI no se usa `UseAutoCADNuGetReferences=true` para obtener los paquetes
+ni para compilar el Plugin, tampoco en sesiones en la nube.
+
+Los ensayos de rechazo no obtienen ni usan esos paquetes y solo se hacen en un entorno desechable, sin red, sin paquetes de AutoCAD, sin cachés
+compartidas y sin un origen real. No simules el trabajo autorizado para restaurar. Si no puedes garantizarlo, revisa en estático y dilo.
 
 1. Aplica `prototipo-v2.patch` a una copia desechable de la base.
 2. Arnés: `pwsh -NoProfile -File eng/ci/test-autocad-package-guard.ps1`, dentro de la copia. Sobre la base sin guarda tiene que fallar.
