@@ -10,8 +10,10 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 |---|---|---|---|
 | `908d54127c9134eb99783a21d1e2f857f09d15f4` | Reclamo del ID | [51820179962](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51820179962) | Los cuatro trabajos obligatorios, en verde |
 | `71c8d4059eed53cb7c8951964be326be5a632301` | Contrato, decisión y fila del ROADMAP | [51820382691](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51820382691) | Los cuatro trabajos obligatorios, en verde |
+| `d2ab5e93668c7348893863fe486dfab41cc0961e` | Discovery, revisión de la coordinadora y primera redacción del diseño | [51822611940](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51822611940) | Los cuatro trabajos obligatorios, en verde |
+| `70c685d83ed86ae87a684ed984b64c704198765d` | **Diseño que revisa MG-R1** | [51822721384](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51822721384) | Los cuatro trabajos obligatorios, en verde |
 
-La corrida del Discovery y del diseño se anota en la siguiente publicación: un commit no puede llevar su propio resultado.
+La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
 ## 2. Cómo se midió
 
