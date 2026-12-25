@@ -19,13 +19,13 @@ hot_files: [docs/ROADMAP.md, AGENTS.md]
 coordination_strategy: rama y worktree propios desde main, en paralelo con G01 e I-79; no se tocan sus ramas ni sus archivos; en docs/ROADMAP.md solo se añade la fila propia
 context_packs: [delivery-validation, autocad-plugin, documentation-governance]
 consumes: [ADR-0003 y su decisión I-29, ADR-0012, el trabajo build-plugin y eng/ci/verify-autocad-references.ps1 (I-13)]
-extends: [la aplicación técnica de ADR-0003 (propuesto)]
+extends: [la aplicación técnica de ADR-0003]
 introduces: []
 discovery_ref: docs/automation/evidence/I-94-evidence.md
-freeze_ref:
+freeze_ref: docs/initiatives/I-94-proposal-v3.md
 freeze_delta_ref:
 amendment_refs: []
-ov_assignment_ref:
+ov_assignment_ref: docs/initiatives/I-94-proposal-v3.md
 decision_refs: [docs/automation/decisions/I-94.md]
 evidence_ref: docs/automation/evidence/I-94-evidence.md
 automation_state_path:
@@ -72,17 +72,18 @@ proyectos de pruebas, la geometría de G01, la limpieza de la PC de trabajo y la
 
 ```text
 Consumes: ADR-0003 (decisión I-29), ADR-0012, build-plugin y verify-autocad-references.ps1 (I-13)
-Extends: la aplicación técnica de ADR-0003, con una guarda (propuesto)
+Extends: la aplicación técnica de ADR-0003, con una guarda
 Introduces: —
 ```
 
 ## 6. Discovery, decisiones y Freeze
 
 - Discovery: aceptado por el Coordinator (INF-R1) con el arquetipo FOUNDATION EVOLUTION; [evidencia](../automation/evidence/I-94-evidence.md)
-- Diseño: [Proposal V3](I-94-proposal-v3.md), pendiente de la re-revisión del Architect (INF-R1); [paquete V3](I-94-architect-package-v3.md).
-  La [V1](I-94-proposal-v1.md), la [V2](I-94-proposal-v2.md) y sus paquetes ([V1](I-94-architect-package-v1.md),
-  [V2](I-94-architect-package-v2.md)) se conservan: las dos recibieron CHANGES REQUIRED
-- Freeze: pendiente. Hasta entonces no se modifica la compilación
+- Diseño: [Proposal V3](I-94-proposal-v3.md), `Frozen: YES`. No se edita: un cambio pide una enmienda A-n
+- Acuerdo: [dictamen de INF-R1](../automation/evidence/I-94/INF-R1-dictamen-v3.md), `AGREED`
+- A-n: ninguna
+- Historial: la [V1](I-94-proposal-v1.md) y la [V2](I-94-proposal-v2.md) recibieron CHANGES REQUIRED. Paquetes de revisión:
+  [V1](I-94-architect-package-v1.md), [V2](I-94-architect-package-v2.md) y [V3](I-94-architect-package-v3.md)
 - Decisiones: [decisions/I-94.md](../automation/decisions/I-94.md)
 - Paridad de capacidades: no aplica
 
@@ -93,7 +94,7 @@ el cierre.
 
 ## 8. Gates funcionales
 
-Propuesto: G1, la protección y sus normas ([Proposal V3](I-94-proposal-v3.md) §8). Lo fija el Freeze.
+Uno: **G1, la protección y sus normas** ([Freeze](I-94-proposal-v3.md) §8).
 
 ## 9. Owner Validation
 

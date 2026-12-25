@@ -8,7 +8,9 @@ Base: origin/main 2e47ceeccd203490d5af4d57b7bacbdb2660da67
 Ronda 1: Proposal V1 en 22e8749a. INF-R1: Discovery ACEPTADO; Architect CHANGES REQUIRED (A-01, A-02, A-03)
 Ronda 2: Proposal V2 en 81a24e19. INF-R1: A-01, A-02 y A-03 CERRADOS; CHANGES REQUIRED por A-10 y A-11
 Ronda 3: Proposal V3 en a82c091e, blob 041d10b8. INF-R1: AGREED; A-10 y A-11 CERRADOS; A-13 y A-14, OPTIONAL
-Estado: diseño acordado, sin Freeze todavía. La compilación del repositorio NO se ha modificado
+Freeze: 7df99c2e1fe873098c2c791a278620afd1836a52
+        ruta docs/initiatives/I-94-proposal-v3.md, blob 3b632ed20a0d647b974c425677db240b813479d1
+Estado: congelado. G1, sin aplicar todavía
 ```
 
 - Contrato: [I-94](../../initiatives/I-94-proteccion-referencias-autocad-ci.md). Decisión del Owner: [decisions/I-94](../decisions/I-94.md).
