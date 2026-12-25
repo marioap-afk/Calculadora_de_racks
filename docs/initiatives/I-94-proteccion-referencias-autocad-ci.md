@@ -79,8 +79,9 @@ Introduces: —
 ## 6. Discovery, decisiones y Freeze
 
 - Discovery: aceptado por el Coordinator (INF-R1) con el arquetipo FOUNDATION EVOLUTION; [evidencia](../automation/evidence/I-94-evidence.md)
-- Diseño: [Proposal V2](I-94-proposal-v2.md), pendiente de la re-revisión del Architect (INF-R1); [paquete V2](I-94-architect-package-v2.md).
-  La [V1](I-94-proposal-v1.md) y su [paquete](I-94-architect-package-v1.md) se conservan: recibió CHANGES REQUIRED
+- Diseño: [Proposal V3](I-94-proposal-v3.md), pendiente de la re-revisión del Architect (INF-R1); [paquete V3](I-94-architect-package-v3.md).
+  La [V1](I-94-proposal-v1.md), la [V2](I-94-proposal-v2.md) y sus paquetes ([V1](I-94-architect-package-v1.md),
+  [V2](I-94-architect-package-v2.md)) se conservan: las dos recibieron CHANGES REQUIRED
 - Freeze: pendiente. Hasta entonces no se modifica la compilación
 - Decisiones: [decisions/I-94.md](../automation/decisions/I-94.md)
 - Paridad de capacidades: no aplica
@@ -92,7 +93,7 @@ el cierre.
 
 ## 8. Gates funcionales
 
-Propuesto: G1, la protección y sus normas ([Proposal V2](I-94-proposal-v2.md) §8). Lo fija el Freeze.
+Propuesto: G1, la protección y sus normas ([Proposal V3](I-94-proposal-v3.md) §8). Lo fija el Freeze.
 
 ## 9. Owner Validation
 
