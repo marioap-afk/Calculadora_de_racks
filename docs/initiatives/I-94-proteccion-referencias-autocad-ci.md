@@ -1,0 +1,117 @@
+---
+schema: rackcad-initiative/v2
+id: I-94
+title: Protección de ADR-0003 — los paquetes de AutoCAD solo en el trabajo autorizado del CI
+type: fix
+status: claimed
+workflow: V2
+conceptual_initiative: I-94
+delivery_unit: I-94 (una sola unidad)
+archetype: por decidir en Discovery
+materiality: []
+branch: fix/proteccion-referencias-autocad-ci
+base_branch: main
+priority:
+size: S
+depends_on: [I-13, I-29]
+conflicts_with: []
+hot_files: [docs/ROADMAP.md, AGENTS.md]
+coordination_strategy: rama y worktree propios desde main, en paralelo con G01 e I-79; no se tocan sus ramas ni sus archivos; en docs/ROADMAP.md solo se añade la fila propia
+context_packs: [delivery-validation, autocad-plugin, documentation-governance]
+consumes: [ADR-0003 y su decisión I-29, ADR-0012, el trabajo build-plugin y eng/ci/verify-autocad-references.ps1 (I-13)]
+extends: []
+introduces: []
+discovery_ref: docs/automation/evidence/I-94-evidence.md
+freeze_ref:
+freeze_delta_ref:
+amendment_refs: []
+ov_assignment_ref:
+decision_refs: [docs/automation/decisions/I-94.md]
+evidence_ref: docs/automation/evidence/I-94-evidence.md
+automation_state_path:
+requires_ci: true
+requires_plugin_build: true
+requires_autocad: false
+requires_owner_decision: true
+requires_owner_validation: false
+automation:
+  enabled: false
+  auto_merge: false
+  max_attempts: 3
+---
+
+# I-94 — Protección de ADR-0003: los paquetes de AutoCAD solo en el trabajo autorizado del CI
+
+## 1. Identidad y agrupación
+
+Una iniciativa y una sola unidad de entrega, de infraestructura de compilación. Abierta por autorización expresa del Owner sin fila previa (caso (d)
+de [WORKFLOW](../WORKFLOW.md) §2): [decisión](../automation/decisions/I-94.md) §1. Es independiente de G01.
+
+## 2. Objetivo
+
+Que una orden de restauración o de compilación no pueda descargar ni usar `AutoCAD.NET`, `AutoCAD.NET.Core` ni `AutoCAD.NET.Model` fuera del trabajo
+«Build Plugin without AutoCAD» del CI, y que falle de forma explícita antes de pedirlos.
+
+## 3. Problema
+
+`UseAutoCADNuGetReferences=true` activa la vía de paquetes en cualquier máquina. La norma escrita no lo impidió: ADR-0003 se incumplió
+([decisión](../automation/decisions/I-94.md) §1).
+
+## 4. Alcance y no-objetivos
+
+Alcance: la guarda preventiva, sus pruebas, `AGENTS.md`, `docs/guias/despliegue.md` y una nota fechada al final de ADR-0003.
+
+**Prohibición vigente, también para esta iniciativa y para todo encargo que salga de ella:** fuera del trabajo `build-plugin` del CI no se usa
+`UseAutoCADNuGetReferences=true` para obtener los paquetes ni para compilar el Plugin, tampoco en sesiones en la nube. Fuera del CI, el Plugin se
+compila con las DLL de AutoCAD 2025 instaladas en Windows.
+
+Fuera de alcance: ampliar la excepción, cambiar versiones, origen, aislamiento o las catorce restricciones, la lógica del producto, `RackCad.sln`, los
+proyectos de pruebas, la geometría de G01, la limpieza de la PC de trabajo y la cuestión jurídica.
+
+## 5. Fundaciones y evolución
+
+```text
+Consumes: ADR-0003 (decisión I-29), ADR-0012, build-plugin y verify-autocad-references.ps1 (I-13)
+Extends: —
+Introduces: —
+```
+
+## 6. Discovery, decisiones y Freeze
+
+- Discovery: pendiente, en la [evidencia](../automation/evidence/I-94-evidence.md)
+- Freeze: pendiente
+- Decisiones: [decisions/I-94.md](../automation/decisions/I-94.md)
+- Paridad de capacidades: no aplica
+
+## 7. Dependencias, archivos calientes y coordinación
+
+Depende de I-13 e I-29, integradas. `docs/ROADMAP.md` y `AGENTS.md` son compartidos: aquí solo se añade lo propio. `docs/HANDOFF.md` no se toca hasta
+el cierre.
+
+## 8. Gates funcionales
+
+Los fija el Freeze.
+
+## 9. Owner Validation
+
+- Requiere AutoCAD: no; no cambia el dibujo ni el DLL.
+- Requiere Owner Validation: no por comportamiento de dibujo. La compilación local con AutoCAD 2025 instalado la comprueba una sesión en Windows.
+
+## 10. Evidencia y entrega
+
+Evidencia en `docs/automation/evidence/I-94-evidence.md`; tag esperado `integration/I-94`. La integración a `main` es solo por orden expresa del Owner.
+
+## 11. Criterios de aceptación
+
+- Fuera del trabajo autorizado, pedir la vía de paquetes falla con un mensaje propio, antes de la primera solicitud de NuGet por esos paquetes.
+- El modo predeterminado no los incorpora y sigue usando las DLL instaladas.
+- `build-plugin` sigue verde con los mismos controles, y los cuatro trabajos obligatorios también, sobre el SHA correspondiente.
+
+## 12. Condiciones para detenerse
+
+Una revisión obligatoria de otra sesión; un diseño que necesite ampliar la excepción u otro cambio material; un cambio de `main` que afecte al trabajo
+autorizado; o no poder garantizar el aislamiento de una prueba.
+
+## 13. Hallazgos fuera de alcance
+
+Ninguno todavía.
