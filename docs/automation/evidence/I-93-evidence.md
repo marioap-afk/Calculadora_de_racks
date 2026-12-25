@@ -13,6 +13,7 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `d2ab5e93668c7348893863fe486dfab41cc0961e` | Discovery, revisión de la coordinadora y primera redacción del diseño | [51822611940](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51822611940) | Los cuatro trabajos obligatorios, en verde |
 | `70c685d83ed86ae87a684ed984b64c704198765d` | Primera redacción del diseño, revisada por MG-R1: `CHANGES REQUIRED` | [51822721384](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51822721384) | Los cuatro trabajos obligatorios, en verde |
 | `b49b7d8fb99f390fd20b6c1509a8dadb46cca04e` | Paquete v1 | [51823594484](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51823594484) | En verde al segundo intento. En el primero falló una prueba de interfaz, `H200RenameWindowTests.ALineIsLookedAtAgainWhenItChangesAndTheTakenOutWithAReasonStay`. El commit solo cambia documentos. Se repitió una vez lo fallido |
+| `b3b6d9e8c45ec5331ccb005b1d362bb29407105e` | Segunda redacción del diseño, la que se somete a MG-R1 | [51830068143](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51830068143) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
