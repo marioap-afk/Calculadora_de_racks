@@ -17,6 +17,8 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `9a49e99689946905064f89c2d2b17efecbf098ab` | Paquete v2. El diseño no cambia | [51830970586](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51830970586) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `04813fd9ff3967c4cc71caa4268f252f4083897f` | Dictamen `AGREED` de MG-R1. El diseño no cambia | [51841588040](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51841588040) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `72f58b83d963d113d567067e024dc829473d58eb` | **Freeze** | [51841606019](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51841606019) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `7f03bd451b334f0a83931c9eee6dbf3baea0b19b` | Contrato y evidencia, con la identidad del Freeze. De aquí partió la tabla | [51842473911](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51842473911) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `3e9a68f4bedca8b893a844a671c8af7abd0d3bd0` | **La tabla**, publicada por MG-T1. Solo toca `tabla/` | [51854124257](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51854124257) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
@@ -250,7 +252,7 @@ No es la tabla ni la sustituye, y quien la escriba no debe ver esta sección.
 
 ## 9. Sin ejecutar
 
-El visor, la tabla, el comparador y sus pruebas, que no existen. Los errores provocados en el motor. Windows, la suite de interfaz y la compilación local del Plugin. AutoCAD. La página en un navegador o en un teléfono. La limpieza de paquetes
+El visor, el comparador y sus pruebas, que no existen. Los errores provocados en el motor. Windows, la suite de interfaz y la compilación local del Plugin. AutoCAD. La página en un navegador o en un teléfono. La limpieza de paquetes
 en la PC de trabajo no la hace ni la comprueba esta sesión (apartado 10). **Aprobación humana de geometría: ninguna.**
 
 ## 10. Las dos medidas de ADR-0003 que pide G4
@@ -264,3 +266,86 @@ Estado al 2026-12-25. **Ninguna está cumplida y G4 sigue abierto.**
 
 - **De dónde sale.** De un resumen de INF-02 que el Owner entregó a MG-04 (SHA-256 `9aaa9fa866bd4e81edd8d0491f19c606f8a2a50deb356e2d6547cfe575b42ba5`). No está publicado. MG-04 no lo ha comprobado ni puede hacerlo desde la nube.
 - **Límites.** El propio resumen declara zonas sin revisar, las mismas antes y después. No permite afirmar que el equipo esté limpio.
+
+## 11. La tabla: entrega, dudas, dictamen y comprobación (2026-12-25)
+
+MG-T1 es la sesión que escribió la tabla. MG-R1 la revisó. MG-04 no la ha editado.
+
+### 11.1 Entrega de MG-T1, copia literal
+
+```text
+I-93 · G1 · TABLA ENTREGADA Y RAMA DEVUELTA
+Revisión de partida: 7f03bd451b334f0a83931c9eee6dbf3baea0b19b
+Último commit, con los seis archivos: 3e9a68f4bedca8b893a844a671c8af7abd0d3bd0 (publicado; el remoto refs/heads/architecture/g01-referencia-y-visor apunta a él)
+Archivos y blob de cada uno:
+  tools/RackCad.StructuralSections.Visor/tabla/caso-1.json  1ec61494d334c4b62d077b6a1946f678abb213c6
+  tools/RackCad.StructuralSections.Visor/tabla/caso-2.json  126776ccf7a3a9080bed3df7c928ae92a454ac5d
+  tools/RackCad.StructuralSections.Visor/tabla/caso-3.json  38bebd1aa415db92b0d2f51b3b2ad5eb921d3336
+  tools/RackCad.StructuralSections.Visor/tabla/caso-4.json  bd6117ecfb6bdefec42c14438bbf329674054057
+  tools/RackCad.StructuralSections.Visor/tabla/caso-5.json  6e42d2aa6b9be991a61b4de491a7138dbcafcf6c
+  tools/RackCad.StructuralSections.Visor/tabla/caso-6.json  5c08ff1c949556ba02dd6105f4938abbc8fa6359
+Archivos que había en mi copia de trabajo: al empezar, solo .git. Al terminar, solo esos seis archivos en tabla/; status --short vacío.
+Todo lo que leí: el encargo MG-04-I-93-G1-encargo-tabla.md (partes A y B), con la huella SHA-256 comprobada; .git/HEAD y la ref de la rama, para confirmar la revisión de partida; la salida de las órdenes git autorizadas; partes de mis propios caso-4.json y caso-6.json para revisarlos; mis dos programas. Nada más del repositorio, ni otras ramas, ni historial, ni pruebas, ni CI.
+Contexto sobre I-93 que me llegó sin pedirlo: ninguno. Los mensajes del coordinador solo trajeron logística y permisos, sin geometría ni cifras.
+¿Leí algo prohibido? Qué y cuándo: no.
+Dudas enviadas y respuestas recibidas, completas: ninguna. Tomé tres decisiones de lectura, avisadas a MG-R1: (1) desde H1, el sentido horario recorre primero el arco; (2) la regla 1 funde las líneas largas que caen sobre la misma recta y se tocan o se solapan, también en la isométrica; (3) la regla 2 compara cada línea abierta del hueco con cualquier línea exterior abierta.
+Programas propios usados para las cuentas: gen_tabla.py (cálculo con fracciones exactas y escritura de los JSON) y verif_tabla.py (verificación aparte, con las coordenadas de sección escritas a mano y las fórmulas de vista reescritas; resultado: 0 fallos). Los dos son desechables, están fuera del repositorio y no usan RackCad.
+Lo que no pude hacer o comprobar: no he visto yo el autor del commit, que comprobó el coordinador; no probé el verificador con un archivo alterado a propósito, aunque detectó y ayudó a corregir dos diferencias de forma reales; la validez JSON la comprobé antes del commit y los archivos no han cambiado desde entonces; la primera orden de shell la denegaron los permisos, y la verificación de la huella se hizo después con la orden autorizada. Los campos de forma variable son nulos o listas vacías: colocación, arco en las rectas y medidas derivadas del ángulo.
+Devuelvo la rama. No publicaré nada más hasta que el Owner me devuelva el turno.
+```
+
+### 11.2 Dudas y aclaraciones
+
+**Las tres decisiones de lectura.** MG-T1 no pidió respuesta: las tomó y avisó a MG-R1. Son las numeradas (1), (2) y (3) de la entrega. MG-R1 contesta que las tres siguen el texto y que no hace falta enmienda. El cálculo de MG-04 (11.4)
+llega a lo mismo.
+
+**E-1.** El texto de la pregunta de MG-R1 no ha llegado a MG-04. Por la respuesta, trata de dónde salieron los tres identificadores del commit de la tabla, que el encargo no daba. Responde quien hizo el relevo. Copia literal:
+
+```text
+La doy yo, el coordinador que hizo el relevo. Fui yo quien facilitó a MG-T1 Initiative-Id: I-93, Unit: I-93 y Claim-Id: 3d68be9c-91de-467e-9879-0f89576cdaad. Los tomé del mensaje del commit de partida 7f03bd451b334f0a83931c9eee6dbf3baea0b19b y se los di expresamente como datos logísticos en el turno para hacer el commit, después de que terminó de calcular y verificar la tabla. No envié el mensaje de aquel commit, el historial, datos geométricos o resultados del programa. MG-T1 no tuvo que leer otra fuente. He contrastado los tres identificadores con mi instrucción a MG-T1. El revisor dijo expresamente que bastaba la declaración del coordinador si fue él quien los facilitó.
+```
+
+MG-04 comprobó que el commit `7f03bd45` lleva esos tres identificadores en su mensaje, y que el de la tabla repite los mismos. La respuesta no declara ninguna lectura prohibida, así que se cumple la condición de MG-R1 para versionar A-1.
+
+### 11.3 Dictamen de MG-R1: `TABLA CONFORME`
+
+MG-04 ha recibido el bloque de relevo, el apartado 7 del dictamen `MG-R1-revision-tabla-G1.md`, fechado el 2026-12-25 a las 22:08 UTC. El documento completo no está en el repositorio ni lo ha visto MG-04. Copia literal:
+
+```text
+MG-R1 → MG-04 | I-93 | G1 | TABLA CONFORME
+Commit 3e9a68f4bedca8b893a844a671c8af7abd0d3bd0, padre 7f03bd451b334f0a83931c9eee6dbf3baea0b19b
+Freeze 72f58b83d963d113d567067e024dc829473d58eb, blob c2d5167fe92aed0ffc65b22ad318f422993094c3
+24 dibujos y 147 trazos conformes. Sin discrepancias.
+Las tres decisiones de MG-T1 siguen el texto. No hace falta enmienda por ellas.
+TURNO: empieza cuando el Owner te entregue la rama, desde el commit de arriba. Solo para A-1.
+A-1: usa los blobs y las huellas del apartado 5 de este dictamen. No cambia nada más.
+ANTES DE VERSIONAR A-1: copia en la evidencia la lista de lecturas de MG-T1 y la respuesta a E-1.
+Si esa respuesta revela una lectura prohibida, para y devuélvelo a MG-R1.
+DESPUÉS DE A-1, no antes: adaptador y comparador. desde_punto y hasta_punto cuentan desde 0.
+```
+
+**Declarado además por quien hizo el relevo:** MG-R1 verificó R-01 a R-05 y T-01 a T-09, con 1601 cuentas evaluadas una a una. R-04 descansa en lo que declara MG-T1 y en E-1. MG-R1 había leído el motor en sesiones anteriores, pero no lo abrió, ni
+sus resultados, para estas cuentas.
+
+### 11.4 Comprobación de MG-04
+
+| Qué | Resultado |
+|---|---|
+| Rama, padre y contenido | Un solo commit sobre `7f03bd45`. Añade los seis archivos y nada más. No hay adaptador ni comparador en la rama |
+| Blobs y huellas | Los seis blobs de la entrega y las seis huellas comunicadas en el relevo, iguales a los calculados en Git |
+| Copia limpia | Dos copias nuevas desde el remoto, una con `core.autocrlf=false` y otra con `true`. Mismos blobs y mismas huellas al pasar los saltos a LF. **Con `true`, el archivo en disco tiene otra huella:** hay que convertir antes de calcularla |
+| Huellas de pieza | Las seis de la tabla son las del diseño §6. Las siete se rehicieron desde los textos del apartado 5 |
+| Forma | JSON válido, UTF-8 sin BOM, saltos LF y sin claves repetidas. Los mismos campos en los seis; lo que una pieza no tiene va nulo o vacío |
+| Cuentas | Las 1607 escritas, evaluadas con fracciones exactas: todos sus pasos dan el valor anotado. Son seis más que las de MG-R1; el largo de cada caso es una cuenta, y son seis, pero no consta que esa sea la diferencia |
+| Dibujos | Los 24 deducidos otra vez desde los apartados 2, 3 y 5 del diseño, iguales: papel, cierre, puntos y número. 147 trazos: 11 en Sección, 35 en Longitudinal X, 37 en Longitudinal Y y 64 en Isométrica |
+| Arcos | Centro, radio, extremos, sentido, 90° y tangencia a sus dos lados, correctos |
+| ¿El cálculo ve los errores? | Diez copias alteradas a propósito, las diez detectadas: coordenada, cuenta, divisor, papel, cierre, orden de puntos, sentido de un arco, línea de más, línea de menos y línea corrida 1e-7 |
+| Privacidad | Sin correos, rutas ni nombres de personas |
+
+El programa es desechable, está fuera del repositorio y no llama a RackCad. **No es el comparador y no compara la tabla con el motor.** Tampoco es otra revisión independiente: MG-04 ya había visto la salida del motor. La independiente es la de MG-R1.
+
+### 11.5 Límites
+
+- Lo que leyó MG-T1 es lo que declara. Desde aquí no se puede comprobar.
+- Nadie ha comparado todavía estos archivos con el motor. Eso es G2.
+- **Aprobación humana de geometría: ninguna.**
