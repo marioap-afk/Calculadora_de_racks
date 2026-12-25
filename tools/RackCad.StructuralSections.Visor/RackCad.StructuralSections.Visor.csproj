@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- I-93: tabla de referencia y visor local de seis secciones inventadas. NO es codigo de producto y NO
+       entra al bundle: ni src/ ni deploy/ lo nombran, y AssembleAutoloaderBundle copia explicitamente los
+       CUATRO DLL de RackCad.
+
+       Referencia RackCad.Application porque el dibujo lo calcula RackCad (ADR-0022 §7): aqui no hay una
+       segunda geometria. Solo RackCadAdapter.cs conoce esos tipos; el resto del proyecto trabaja con datos
+       neutrales. La carpeta tabla/ es un dato de prueba escrito aparte y nada de src/ la lee.
+
+       Cero NuGet (ADR-0012): solo la BCL. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>RackCad.StructuralSections.Visor</RootNamespace>
+    <AssemblyName>RackCad.StructuralSections.Visor</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <!-- Las pruebas del visor viven en tests/RackCad.Tests, que corre en el job de CI existente. -->
+    <RollForward>LatestMajor</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RackCad.Application\RackCad.Application.csproj" />
+  </ItemGroup>
+</Project>
