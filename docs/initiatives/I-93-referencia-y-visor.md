@@ -24,7 +24,7 @@ introduces: []
 discovery_ref: docs/initiatives/I-93-discovery.md
 freeze_ref: docs/initiatives/I-93-freeze.md
 freeze_delta_ref:
-amendment_refs: []
+amendment_refs: [docs/initiatives/I-93-A-1.md]
 ov_assignment_ref: docs/initiatives/I-93-freeze.md
 decision_refs: [docs/automation/decisions/I-93.md]
 evidence_ref: docs/automation/evidence/I-93-evidence.md
@@ -100,7 +100,7 @@ Introduces: —
 - Diseño: [I-93-freeze.md](I-93-freeze.md), `Frozen: YES`. No se edita: un cambio pide una enmienda A-n
 - Acuerdo: [dictamen de MG-R1](I-93-architect-review-v2.md), `AGREED`
 - Futuro del motor: [I-93-evolucion-motor.md](I-93-evolucion-motor.md), informativo y fuera del Freeze
-- A-n: ninguna todavía. A-1 fijará las huellas de la tabla
+- A-n: [A-1](I-93-A-1.md), las seis huellas de la tabla
 - Decisiones del Owner: [decisions/I-93.md](../automation/decisions/I-93.md)
 - Paridad de capacidades: no aplica; no añade un sistema ni una función transversal del producto
 
