@@ -2854,3 +2854,18 @@ Fuera de esta propuesta: el cálculo estructural y las cargas (diferidos por el 
 ## I-87 · Pendiente en AutoCAD, 2026-12-21
 
 Comprobar la rueda sobre la vista previa de Perfil estructural con la paleta baja, primero con foco en un campo y luego en el dibujo. Comparar anchos estrecho y amplio. En las pruebas WPF la página ya se desplaza. La entrega hace visible la respuesta de inserción y deja abierta la reproducción del problema de la rueda en AutoCAD.
+
+## I-93 — defectos ajenos vistos al preparar el visor (2026-12-25)
+
+Ninguno se corrige en I-93. Ninguno está ordenado. Detalle en su [Discovery](initiatives/I-93-discovery.md) y su [evidencia](automation/evidence/I-93-evidence.md).
+
+- **El motor puede dibujar dos veces parte de una línea en piezas colocadas.**
+  - **Cómo reproducirlo:** ángulo de 6 × 4 × 0.5, largo 12, `Simplified`, con espejo y giro de 90°, origen (10, 20, 30) y ejes X → +Y, Y → +Z, largo → +X. La isométrica entrega 6 líneas largas donde hay 5, con 9.3897 in repetidas.
+    Con el origen (8, 16, 32) no pasa. De 1 728 orígenes probados, 807 lo hacen.
+  - **Por qué:** `SectionProjectionCanonicalizer.GroupByLine` ordena las rectas por su valor exacto. Si dos iguales difieren en el último decimal, otra queda en medio y no se unen. Su comentario dice que eso no puede pasar.
+  - **Qué contradice:** ADR-0022 §15.b. En pantalla se ve igual. En AutoCAD serían dos líneas encimadas.
+  - **Qué haría falta:** agrupar por cercanía y añadir ese caso como prueba. Antes, medir si le pasa a Cantilever, que coloca sus piezas: no se ha mirado.
+- **La punta redondeada del ángulo contradice dos ADR.** Con `Tabulated`, el motor redondea la punta con un radio derivado que ADR-0022 §11 y ADR-0023 §4 no admiten. Falta que el Owner decida la regla.
+- **El aviso del canal habla de una punta redondeada y se dibuja viva** (`SG_TOE_ROUNDING_NOT_PUBLISHED`, texto compartido con el ángulo en `SectionGeometrySupport`).
+- **Los comentarios de cámara se contradicen.** `SectionViewpoint` dice que la dirección es desde dónde se mira. `CantileverViewPlanBuilder.Viewpoint` escribe «mirando hacia +Y» y pasa +Y. Uno de los dos está al revés. Hay que verlo en AutoCAD antes de
+  tocar nada.
