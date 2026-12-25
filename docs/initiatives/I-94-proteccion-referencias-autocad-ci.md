@@ -7,8 +7,8 @@ status: claimed
 workflow: V2
 conceptual_initiative: I-94
 delivery_unit: I-94 (una sola unidad)
-archetype: por decidir en Discovery
-materiality: []
+archetype: FOUNDATION EVOLUTION (propuesto; lo decide el Coordinator)
+materiality: [M-04, M-08]
 branch: fix/proteccion-referencias-autocad-ci
 base_branch: main
 priority:
@@ -19,7 +19,7 @@ hot_files: [docs/ROADMAP.md, AGENTS.md]
 coordination_strategy: rama y worktree propios desde main, en paralelo con G01 e I-79; no se tocan sus ramas ni sus archivos; en docs/ROADMAP.md solo se añade la fila propia
 context_packs: [delivery-validation, autocad-plugin, documentation-governance]
 consumes: [ADR-0003 y su decisión I-29, ADR-0012, el trabajo build-plugin y eng/ci/verify-autocad-references.ps1 (I-13)]
-extends: []
+extends: [la aplicación técnica de ADR-0003 (propuesto)]
 introduces: []
 discovery_ref: docs/automation/evidence/I-94-evidence.md
 freeze_ref:
@@ -72,14 +72,15 @@ proyectos de pruebas, la geometría de G01, la limpieza de la PC de trabajo y la
 
 ```text
 Consumes: ADR-0003 (decisión I-29), ADR-0012, build-plugin y verify-autocad-references.ps1 (I-13)
-Extends: —
+Extends: la aplicación técnica de ADR-0003, con una guarda (propuesto)
 Introduces: —
 ```
 
 ## 6. Discovery, decisiones y Freeze
 
-- Discovery: pendiente, en la [evidencia](../automation/evidence/I-94-evidence.md)
-- Freeze: pendiente
+- Discovery: medido, en la [evidencia](../automation/evidence/I-94-evidence.md); pendiente de la revisión del Coordinator
+- Diseño: [Proposal V1](I-94-proposal-v1.md), pendiente de la revisión del Architect; [paquete para otra sesión](I-94-architect-package-v1.md)
+- Freeze: pendiente. Hasta entonces no se modifica la compilación
 - Decisiones: [decisions/I-94.md](../automation/decisions/I-94.md)
 - Paridad de capacidades: no aplica
 
@@ -90,12 +91,13 @@ el cierre.
 
 ## 8. Gates funcionales
 
-Los fija el Freeze.
+Propuesto: G1, la protección y sus normas ([Proposal V1](I-94-proposal-v1.md) §8). Lo fija el Freeze.
 
 ## 9. Owner Validation
 
 - Requiere AutoCAD: no; no cambia el dibujo ni el DLL.
-- Requiere Owner Validation: no por comportamiento de dibujo. La compilación local con AutoCAD 2025 instalado la comprueba una sesión en Windows.
+- Requiere Owner Validation: no por comportamiento de dibujo. La compilación local con AutoCAD 2025 instalado y el inventario de
+  paquetes de la PC de trabajo los hace una sesión en Windows: [relevo](../automation/evidence/I-94/relevo-windows.md).
 
 ## 10. Evidencia y entrega
 
@@ -114,4 +116,5 @@ autorizado; o no poder garantizar el aislamiento de una prueba.
 
 ## 13. Hallazgos fuera de alcance
 
-Ninguno todavía.
+- La fila «Solo se publica cobertura de tests» de ADR-0003 y la cabecera de `ci.yml` ya no describen el CI. No afectan a la guarda y no se corrigen aquí.
+- La PC de trabajo puede conservar copias de los paquetes: condición 2 de la [decisión](../automation/decisions/I-94.md).
