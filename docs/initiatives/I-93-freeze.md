@@ -1,7 +1,7 @@
 # I-93 — Diseño: tabla de referencia y visor local de seis secciones inventadas
 
-Frozen: NO
-Estado: espera la revisión de MG-R1.
+Frozen: YES
+Estado: acordado con MG-R1 sobre el commit b3b6d9e8c45ec5331ccb005b1d362bb29407105e, blob 729f74b0b80f15e9176f0be8f0d5604c54bb536e.
 
 Unit: `I-93`. Workflow: V2. Archetype: EXTENSION. Rama `architecture/g01-referencia-y-visor`, base `2e47ceeccd203490d5af4d57b7bacbdb2660da67`.
 Contrato: [I-93-referencia-y-visor.md](I-93-referencia-y-visor.md). Decisiones: [decisions/I-93.md](../automation/decisions/I-93.md). Discovery: [I-93-discovery.md](I-93-discovery.md).
