@@ -15,8 +15,19 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `b49b7d8fb99f390fd20b6c1509a8dadb46cca04e` | Paquete v1 | [51823594484](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51823594484) | En verde al segundo intento. En el primero falló una prueba de interfaz, `H200RenameWindowTests.ALineIsLookedAtAgainWhenItChangesAndTheTakenOutWithAReasonStay`. El commit solo cambia documentos. Se repitió una vez lo fallido |
 | `b3b6d9e8c45ec5331ccb005b1d362bb29407105e` | Segunda redacción del diseño, la que se somete a MG-R1 | [51830068143](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51830068143) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `9a49e99689946905064f89c2d2b17efecbf098ab` | Paquete v2. El diseño no cambia | [51830970586](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51830970586) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `04813fd9ff3967c4cc71caa4268f252f4083897f` | Dictamen `AGREED` de MG-R1. El diseño no cambia | [51841588040](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51841588040) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `72f58b83d963d113d567067e024dc829473d58eb` | **Freeze** | [51841606019](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51841606019) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
+
+**Identidad del Freeze**
+
+| | |
+|---|---|
+| Versión acordada | Commit `b3b6d9e8c45ec5331ccb005b1d362bb29407105e`, blob `729f74b0b80f15e9176f0be8f0d5604c54bb536e` |
+| Commit de Freeze | `72f58b83d963d113d567067e024dc829473d58eb`. Solo toca ese archivo |
+| Blob congelado de `docs/initiatives/I-93-freeze.md` | `c2d5167fe92aed0ffc65b22ad318f422993094c3` |
+| Diferencia con la versión acordada | Dos líneas, la 3 (`Frozen`) y la 4 (`Estado`), con el texto del §6 del dictamen |
 
 ## 2. Cómo se midió
 

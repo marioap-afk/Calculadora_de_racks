@@ -81,7 +81,7 @@ Fuera de alcance:
 `UseAutoCADNuGetReferences=true` para obtener los paquetes ni para compilar el Plugin, tampoco en sesiones en la nube. Fuera del CI, el Plugin se compila con
 las DLL de AutoCAD 2025 instaladas en Windows.
 
-La autoridad del alcance será el [Freeze](I-93-freeze.md) cuando se acuerde.
+La autoridad del alcance es el [Freeze](I-93-freeze.md).
 
 ## 5. Fundaciones y evolución
 
@@ -97,9 +97,10 @@ Introduces: —
 
 - Discovery: [I-93-discovery.md](I-93-discovery.md)
 - Revisión de la coordinadora: [I-93-coordinator-review.md](I-93-coordinator-review.md)
-- Diseño: [I-93-freeze.md](I-93-freeze.md), `Frozen: NO`. Hasta que MG-R1 lo acuerde y se congele no se escribe código ni la tabla
+- Diseño: [I-93-freeze.md](I-93-freeze.md), `Frozen: YES`. No se edita: un cambio pide una enmienda A-n
+- Acuerdo: [dictamen de MG-R1](I-93-architect-review-v2.md), `AGREED`
 - Futuro del motor: [I-93-evolucion-motor.md](I-93-evolucion-motor.md), informativo y fuera del Freeze
-- A-n: ninguna
+- A-n: ninguna todavía. A-1 fijará las huellas de la tabla
 - Decisiones del Owner: [decisions/I-93.md](../automation/decisions/I-93.md)
 - Paridad de capacidades: no aplica; no añade un sistema ni una función transversal del producto
 
@@ -114,11 +115,15 @@ Antes del cierre hacen falta las dos medidas de ADR-0003, que no hace esta inici
 - en la PC de trabajo, una sesión local (INF-02) hace el inventario, avisa al Owner antes de borrar, retira solo las copias que confirme y documenta el resultado, copia por
   copia. La evidencia de I-93 enlaza ese resultado. Una sesión en la nube no puede darlo por hecho.
 
-El inventario por sí solo no cumple la segunda. El 2026-12-25 INF-02 solo hace el inventario y no hay ninguna retirada autorizada.
+El inventario por sí solo no cumple la segunda. Las dos siguen pendientes: estado en la [evidencia](../automation/evidence/I-93-evidence.md) §10.
+
+**Turno de la rama.** Mientras la tenga quien escribe la tabla, solo publica esa sesión, y solo en `tabla/`. MG-04 no publica hasta que el Owner le devuelva la rama.
 
 ## 8. Gates funcionales
 
-Los fija el [Freeze](I-93-freeze.md). Antes de él no hay gates de código.
+Los fija el [Freeze](I-93-freeze.md) §10. Ahora toca G1, la tabla: la escribe la sesión que abra el Owner, y MG-R1 la revisa. Hasta que A-1 esté versionada no se programa el adaptador ni el comparador.
+
+Para G3 hay una mejora opcional guardada, N-01, fuera del acuerdo ([decisión](../automation/decisions/I-93.md) §8).
 
 ## 9. Owner Validation
 
