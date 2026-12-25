@@ -94,7 +94,8 @@ el cierre.
 
 ## 8. Gates funcionales
 
-Uno: **G1, la protección y sus normas** ([Freeze](I-94-proposal-v3.md) §8).
+Uno: **G1, la protección y sus normas** ([Freeze](I-94-proposal-v3.md) §8). Implementado y con CI leído; **no está cerrado**: faltan la validación en
+Windows con AutoCAD 2025 y la revisión de INF-R1. [Paquete de revisión](I-94-g1-review-package.md), [evidencia](../automation/evidence/I-94-evidence.md) §9.
 
 ## 9. Owner Validation
 

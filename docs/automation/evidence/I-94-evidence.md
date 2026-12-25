@@ -10,15 +10,17 @@ Ronda 2: Proposal V2 en 81a24e19. INF-R1: A-01, A-02 y A-03 CERRADOS; CHANGES RE
 Ronda 3: Proposal V3 en a82c091e, blob 041d10b8. INF-R1: AGREED; A-10 y A-11 CERRADOS; A-13 y A-14, OPTIONAL
 Freeze: 7df99c2e1fe873098c2c791a278620afd1836a52
         ruta docs/initiatives/I-94-proposal-v3.md, blob 3b632ed20a0d647b974c425677db240b813479d1
-Estado: congelado. G1, sin aplicar todavía
+G1: d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1
+Estado: G1 implementado, con CI verde y leído (§9). G1 NO está cerrado: falta Windows con AutoCAD 2025 y la revisión de INF-R1
 ```
 
 - Contrato: [I-94](../../initiatives/I-94-proteccion-referencias-autocad-ci.md). Decisión del Owner: [decisions/I-94](../decisions/I-94.md).
 - Diseño: [Proposal V3](../../initiatives/I-94-proposal-v3.md); la [V2](../../initiatives/I-94-proposal-v2.md) y la
-  [V1](../../initiatives/I-94-proposal-v1.md) se conservan. Paquete para el revisor: [V3](../../initiatives/I-94-architect-package-v3.md). Relevo para
+  [V1](../../initiatives/I-94-proposal-v1.md) se conservan. Paquetes para el revisor: [V3](../../initiatives/I-94-architect-package-v3.md) y [G1](../../initiatives/I-94-g1-review-package.md). Relevo para
   Windows: [relevo](I-94/relevo-windows.md). Acuerdo: [dictamen de INF-R1](I-94/INF-R1-dictamen-v3.md).
 - Las mediciones de §4.2 a §4.4 son del prototipo V2, salvo las que dicen «V1». Siguen valiendo: el csproj con la guarda es idéntico en la V3. Las de
   §4.5 a §4.7 son del prototipo V3. Las evidencias de la V1 y la V2 completas están en este mismo archivo, en `22e8749a` y `81a24e19`.
+- §1 a §4 describen el Discovery y los prototipos, antes de implementar. Lo que acredita la implementación está en §9.
 - Marcas: `MEASURED` lo comprobó esta sesión; `RECONSTRUCTED` sale de registros; `INFERENCE` se deduce; `UNKNOWN` falta.
 
 ## 1. Resumen
@@ -290,8 +292,10 @@ trabajo, no lo autentican**.
 | `fbacba19` | Proposal V2, documentos y laboratorio | [51831156329](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51831156329) | los cuatro obligatorios en `success` |
 | `81a24e19` | paquete V2 corregido, solo documentos | [51831270624](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51831270624) | los cuatro obligatorios en `success` |
 | `a82c091e` | Proposal V3, documentos y laboratorio | [51843554191](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51843554191) | los cuatro obligatorios en `success` |
+| `7820aa87` | dictamen y Freeze, solo documentos | [51855809821](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51855809821) | los cuatro obligatorios en `success` |
+| **`d17a6eea`** | **G1, la implementación** | [51857255347](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51857255347) | **los cuatro obligatorios en `success`, con la guarda** |
 
-En todas, `build-plugin` corrió **sin** la guarda: acreditan el punto de partida, no el cambio.
+En todas menos la última, `build-plugin` corrió **sin** la guarda: acreditan el punto de partida, no el cambio. La lectura de la última está en §9.3.
 
 ## 7. Lo declarado por otros
 
@@ -310,9 +314,73 @@ En todas, `build-plugin` corrió **sin** la guarda: acreditan el punto de partid
 
 | Qué | Quién |
 |---|---|
-| Freeze, implementación con A-13, laboratorio completo con `docs/` y CI real de su SHA, con `build-plugin` pasando por la guarda y el arnés antes de restaurar | esta iniciativa, después |
-| Duración del arnés en el runner Windows (unos 17 s en el laboratorio) | CI |
-| Las cuatro clases Core de DC-06 sobre el código de G1 | CI y sesión local |
+| Revisión de G1: diff contra el Freeze, hallazgos y desviaciones | INF-R1 |
 | Core Full, UI Full y Debug del Plugin con AutoCAD 2025 instalado; Visual Studio | sesión local en Windows |
 | Inventario de los tres paquetes en la PC de trabajo, a cargo de INF-02. La retirada, solo con confirmación previa del Owner. Aquí no se da nada por hecho | INF-02 y Owner |
 | Conformidad, Candidato, orden de integración y tag | después |
+
+## 9. G1: la implementación
+
+Commit `d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`. Todo lo de esta sección es de ese SHA.
+
+### 9.1 Qué se aplicó, frente a lo acordado
+
+`MEASURED`, comparando archivos:
+
+| Archivo | Frente al Freeze |
+|---|---|
+| `src/RackCad.Plugin/RackCad.Plugin.csproj` | idéntico, byte a byte, al prototipo V3 que revisó INF-R1 |
+| `eng/ci/verify-autocad-references.ps1` | idéntico, byte a byte, al prototipo V3 |
+| `eng/ci/test-autocad-package-guard.ps1` | el del prototipo V3 con **un cambio, A-13**: en los casos de fuera de Actions no puede aparecer «contexto recibido». Siguen siendo 27 casos |
+| `AGENTS.md`, `docs/guias/despliegue.md` y ADR-0003 | los textos de la Proposal §9, a la letra. En la guía, además, el ejemplo de ruta pasa de 2026 a 2025, como dice §9. El texto anterior del ADR queda intacto |
+
+Sin cambios: `.github/`, `RackCad.sln`, `tests/`, `NuGet.Config`, `Directory.Build.*` y `global.json`.
+
+### 9.2 Laboratorio sobre ese SHA, con el árbol completo
+
+`MEASURED`. Copias sacadas del commit con `git archive`, **con `docs/`** y todos los archivos de la raíz. Aislamiento comprobado al empezar: solo la
+interfaz *loopback*, sin salida ni DNS, sin variables de GitHub ni proxy, y carpetas de NuGet nuevas y vacías. SDK 8.0.428 y PowerShell 7.6.10.
+Espacio: 40 GB libres al empezar y 26 al terminar las mutaciones; ninguna copia falló.
+
+| Ensayo | Resultado |
+|---|---|
+| Arnés | 27 de 27; no deja archivos en el árbol |
+| El mismo arnés sobre la base | 23 fallos y 4 aciertos, como en §4.5 |
+| [Mutaciones](I-94/ensayo-mutaciones-g1.ps1) | **30 de 30 detectadas**. De m01 a m29, los mismos recuentos que en §4.5 |
+| **m30: el contexto recibido, también fuera de Actions** (A-13) | 2 casos en rojo. El arnés del prototipo V3, sobre esa misma copia, da 27 de 27: no la veía |
+| [Ensayo de la llamada](I-94/ensayo-llamada-v3.ps1), dos partes | igual que §4.6: el script cumple INV-08 y las copias defectuosas quedan detectadas |
+
+`Invoke-PositiveRestore` estuvo siempre simulada. El contexto autorizado solo se evaluó.
+
+**Las cuatro clases Core que leen el csproj:** 155 de 155 (2, 13, 28 y 112 pruebas). Con red para xUnit, en una copia aparte, sin la propiedad y con 0
+paquetes de AutoCAD en la carpeta y en la caché.
+
+### 9.3 El CI de ese SHA
+
+[Corrida 51857255347](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51857255347), evento `push`, sobre `d17a6eea`. Los cuatro trabajos
+obligatorios, en `success`. Core: 24237 pasan, 403 omitidas, 0 fallan. UI: 254 y 4184 pasan, 1 y 33 omitidas, 0 fallan. Son los mismos recuentos que en la corrida del Freeze, `7820aa87`.
+
+**Log de `build-plugin`, leído** ([trabajo 160324242554](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51857255347/job/160324242554)):
+
+| Hora UTC | Qué |
+|---|---|
+| 22:29:08.287 | control negativo de siempre: sin AutoCAD ni paquetes, el compilador falla |
+| 22:29:08.338 a 22:29:28.983 | **el arnés: 27 casos en verde.** Hasta aquí, ninguna línea del log nombra `AutoCAD.NET` ni un error `NU1xxx` |
+| 22:29:32.003 | la restauración con paquetes, dos veces, con el grafo fijado sin cambios |
+| 22:29:34 a 22:30:23 | los controles de siempre |
+
+- **El arnés tarda 20,6 s** en el runner de Windows.
+- Los resultados de los controles de siempre son los mismos, línea por línea, que en la corrida sin guarda `7820aa87`: 13 referencias, ninguna copiada a la
+  salida, bundle con 170 comprobaciones, su arnés con 14 casos y ninguna DLL de Autodesk en las salidas.
+- Los artefactos de la corrida son los cuatro diagnósticos de pruebas de siempre. Ninguno sale de `build-plugin`.
+
+### 9.4 Qué acredita y qué no
+
+| Acreditado sobre `d17a6eea` | Sin acreditar |
+|---|---|
+| La guarda rechaza la vía en el laboratorio y en el runner de Windows, con órdenes completas y un origen vacío | Que rechace en una PC de trabajo: ahí no se prueba, por decisión del diseño |
+| El trabajo autorizado sigue verde, con la guarda y el arnés antes de restaurar | Un arnés en rojo en el CI real: solo se ha ensayado en el laboratorio, con la restauración simulada |
+| El modo normal no declara paquetes | Que compile con AutoCAD 2025 instalado, y Visual Studio |
+| Core y UI en verde en el CI | Core Full, UI Full y Debug en Windows sobre este SHA (Proposal §8, punto 4) |
+
+Por eso **G1 no está cerrado**. Tampoco hay conformidad, Candidato ni orden de integración.
