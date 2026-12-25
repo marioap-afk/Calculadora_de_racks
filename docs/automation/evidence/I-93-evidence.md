@@ -21,6 +21,7 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `3e9a68f4bedca8b893a844a671c8af7abd0d3bd0` | **La tabla**, publicada por MG-T1. Solo toca `tabla/` | [51854124257](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51854124257) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `e67a2da7bc9ce8111d99ef373015d3e834826d5a` | Evidencia de la tabla y dictamen de MG-R1, antes de A-1 | [51856373325](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51856373325) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `e3c8e8f85ada2f28a62a05a799265b67e12c71e6` | **Enmienda A-1** | [51856430928](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51856430928) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `f5f5ef29ce0d7d45fc2c5292d761aaad4a10abb5` | Cierre de G1 | [51857264905](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51857264905) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
