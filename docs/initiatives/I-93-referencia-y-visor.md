@@ -7,7 +7,7 @@ status: claimed
 workflow: V2
 conceptual_initiative: I-93
 delivery_unit: I-93 (una sola unidad)
-archetype: EXTENSION (propuesto; lo confirma la revisión de la coordinadora y puede elevarlo el Architect)
+archetype: EXTENSION (confirmado por la coordinadora; falta la revisión del Architect)
 materiality: []
 branch: architecture/g01-referencia-y-visor
 base_branch: main
@@ -96,14 +96,15 @@ Introduces: —
 ## 6. Discovery, decisiones y Freeze
 
 - Discovery: [I-93-discovery.md](I-93-discovery.md)
-- Freeze: [I-93-freeze.md](I-93-freeze.md), pendiente. Hasta que se acuerde no se escribe código ni la tabla
+- Revisión de la coordinadora: [I-93-coordinator-review.md](I-93-coordinator-review.md)
+- Diseño: [I-93-freeze.md](I-93-freeze.md), `Frozen: NO`. Hasta que MG-R1 lo acuerde y se congele no se escribe código ni la tabla
 - A-n: ninguna
 - Decisiones del Owner: [decisions/I-93.md](../automation/decisions/I-93.md)
 - Paridad de capacidades: no aplica; no añade un sistema ni una función transversal del producto
 
 ## 7. Dependencias, archivos calientes y coordinación
 
-Depende de I-36A, I-36B e I-36D, integradas. Archivos compartidos con otras ramas: `docs/ROADMAP.md`, `docs/initiatives/README.md`, `docs/ideas-futuras.md`,
+Depende de I-36A, I-36B e I-36D, integradas. Archivos existentes que se editan: `docs/ROADMAP.md`, `docs/ideas-futuras.md`,
 `RackCad.sln` y `tests/RackCad.Tests/RackCad.Tests.csproj`. En todos se añade solo lo propio. `docs/HANDOFF.md` no se toca hasta el cierre.
 
 Antes del cierre hacen falta dos cosas que no hace esta iniciativa: la protección de ADR-0003 lista para integrar (I-94) y el inventario de paquetes de la PC de
