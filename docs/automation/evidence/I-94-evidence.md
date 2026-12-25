@@ -7,14 +7,14 @@ Reclamo: fc36f0314929628b917f5153d88e63709f713e2a, aceptado por el remoto (2026-
 Base: origin/main 2e47ceeccd203490d5af4d57b7bacbdb2660da67
 Ronda 1: Proposal V1 en 22e8749a. INF-R1: Discovery ACEPTADO; Architect CHANGES REQUIRED (A-01, A-02, A-03)
 Ronda 2: Proposal V2 en 81a24e19. INF-R1: A-01, A-02 y A-03 CERRADOS; CHANGES REQUIRED por A-10 y A-11
-Ronda 3: Proposal V3, pendiente de la re-revisión de INF-R1
-Estado: sin Freeze. La compilación del repositorio NO se ha modificado
+Ronda 3: Proposal V3 en a82c091e, blob 041d10b8. INF-R1: AGREED; A-10 y A-11 CERRADOS; A-13 y A-14, OPTIONAL
+Estado: diseño acordado, sin Freeze todavía. La compilación del repositorio NO se ha modificado
 ```
 
 - Contrato: [I-94](../../initiatives/I-94-proteccion-referencias-autocad-ci.md). Decisión del Owner: [decisions/I-94](../decisions/I-94.md).
 - Diseño: [Proposal V3](../../initiatives/I-94-proposal-v3.md); la [V2](../../initiatives/I-94-proposal-v2.md) y la
   [V1](../../initiatives/I-94-proposal-v1.md) se conservan. Paquete para el revisor: [V3](../../initiatives/I-94-architect-package-v3.md). Relevo para
-  Windows: [relevo](I-94/relevo-windows.md).
+  Windows: [relevo](I-94/relevo-windows.md). Acuerdo: [dictamen de INF-R1](I-94/INF-R1-dictamen-v3.md).
 - Las mediciones de §4.2 a §4.4 son del prototipo V2, salvo las que dicen «V1». Siguen valiendo: el csproj con la guarda es idéntico en la V3. Las de
   §4.5 a §4.7 son del prototipo V3. Las evidencias de la V1 y la V2 completas están en este mismo archivo, en `22e8749a` y `81a24e19`.
 - Marcas: `MEASURED` lo comprobó esta sesión; `RECONSTRUCTED` sale de registros; `INFERENCE` se deduce; `UNKNOWN` falta.
@@ -251,6 +251,26 @@ La diferencia de m04 viene de ese paquete. Sin él, `build` con restauración im
 pone en rojo. Repetido aquí **sin** el paquete: m04 da 4 casos con el arnés V2, como a INF-R1, y 5 con el V3. El arnés V3 da lo mismo en los dos
 entornos: 27 de 27 con la guarda y 23 fallos sobre la base.
 
+### 4.8 Corrección: las copias del laboratorio no llevaban `docs/`
+
+Hasta aquí esta evidencia no lo decía, y es un límite. **Todas las copias de §4 eran del código sin `docs/`**, y sin los archivos sueltos de la raíz
+(`AGENTS.md`, `CLAUDE.md`, `README.md`, `.editorconfig`, `.gitattributes` y `.gitignore`). Se quitaron para ahorrar espacio y no se anotó.
+
+**Por qué importa.** El caso «solo el Plugin declara el paquete» recorre el árbol entero buscando proyectos, y en `docs/` hay cinco `.csproj` de sondeos
+antiguos. Ese caso no se había probado con ellos.
+
+**Qué se midió después** (`MEASURED`, 2026-12-25), con el mismo aislamiento, sobre el árbol completo de `a82c091e` con el prototipo V3 aplicado:
+
+| Ensayo, con `docs/` | Resultado |
+|---|---|
+| Arnés con la guarda | 27 de 27 |
+| Arnés sobre la base | 23 fallos, los mismos |
+| m13, m25, m28 y m29 | las cuatro detectadas |
+
+Ninguno de los cinco proyectos declara `AutoCAD.NET`. Las otras 25 mutaciones y el ensayo de la llamada no se repitieron entonces con `docs/`: se repiten
+sobre el código de G1. INF-R1 declara un límite parecido: de m18 a m29 las repitió sin `docs/`, por falta de espacio; de m01 a m17 corrieron con el
+árbol completo.
+
 ## 5. Variables de GitHub
 
 `MEASURED` el 2026-12-25 en la [página de variables](https://github.com/github/docs/blob/main/content/actions/reference/workflows-and-actions/variables.md) de la documentación de GitHub:
@@ -267,6 +287,7 @@ trabajo, no lo autentican**.
 | `22e8749a` | Proposal V1, solo documentos | [51819442903](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51819442903) | los cuatro obligatorios en `success` |
 | `fbacba19` | Proposal V2, documentos y laboratorio | [51831156329](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51831156329) | los cuatro obligatorios en `success` |
 | `81a24e19` | paquete V2 corregido, solo documentos | [51831270624](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51831270624) | los cuatro obligatorios en `success` |
+| `a82c091e` | Proposal V3, documentos y laboratorio | [51843554191](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51843554191) | los cuatro obligatorios en `success` |
 
 En todas, `build-plugin` corrió **sin** la guarda: acreditan el punto de partida, no el cambio.
 
@@ -279,13 +300,15 @@ En todas, `build-plugin` corrió **sin** la guarda: acreditan el punto de partid
   repetido. Las pruebas Core necesitan paquetes de internet, y los ensayos de esta ronda van sin red.
 - INF-R1 declara, sobre el prototipo V2: 27 mutaciones detectadas; las 16 entradas rechazadas, con 0 solicitudes; las cuatro clases Core otra vez en
   verde, 155 de 155; y la unión del script con el arnés real en ocho árboles. Esta sesión ha repetido esa unión con el V3 (§4.6), no lo demás.
+- INF-R1 declara, sobre el prototipo V3 ([dictamen](I-94/INF-R1-dictamen-v3.md) §7): 27 de 27 con la guarda y 23 fallos sobre la base; las 29
+  mutaciones detectadas, con el límite de §4.8; el ensayo de la llamada, repetido también con arneses que terminan en `exit 1` y en `return`; y cuatro
+  mutaciones suyas, de las que el arnés no ve una: es A-13.
 
 ## 8. Pendiente
 
 | Qué | Quién |
 |---|---|
-| Re-revisión de la Proposal V3; solo INF-R1 puede cerrar A-10 y A-11 | INF-R1 |
-| Freeze, implementación y CI real de su SHA, con `build-plugin` pasando por la guarda y el arnés antes de restaurar | esta iniciativa, después |
+| Freeze, implementación con A-13, laboratorio completo con `docs/` y CI real de su SHA, con `build-plugin` pasando por la guarda y el arnés antes de restaurar | esta iniciativa, después |
 | Duración del arnés en el runner Windows (unos 17 s en el laboratorio) | CI |
 | Las cuatro clases Core de DC-06 sobre el código de G1 | CI y sesión local |
 | Core Full, UI Full y Debug del Plugin con AutoCAD 2025 instalado; Visual Studio | sesión local en Windows |
