@@ -1,8 +1,8 @@
 # I-94 — Proposal V3: los paquetes de AutoCAD solo en el trabajo autorizado del CI
 
-Frozen: NO
+Frozen: YES
 
-Unidad: `I-94`. Workflow: V2. Arquetipo propuesto: FOUNDATION EVOLUTION (M-04, M-08). Base: `2e47ceec`.
+Unidad: `I-94`. Workflow: V2. Arquetipo: FOUNDATION EVOLUTION (M-04, M-08). Base: `2e47ceec`.
 Autoridad: [decisión del Owner](../automation/decisions/I-94.md) y [ADR-0003](../adr/0003-referencias-autocad-para-ci.md).
 Discovery y mediciones: [evidencia](../automation/evidence/I-94-evidence.md). Prototipo, **no aplicado al repositorio**:
 [parche](../automation/evidence/I-94/prototipo-v3.patch), con la guarda, el arnés y su llamada. Ensayos de laboratorio:
