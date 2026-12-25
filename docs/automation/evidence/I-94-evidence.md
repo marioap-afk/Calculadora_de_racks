@@ -11,7 +11,8 @@ Ronda 3: Proposal V3 en a82c091e, blob 041d10b8. INF-R1: AGREED; A-10 y A-11 CER
 Freeze: 7df99c2e1fe873098c2c791a278620afd1836a52
         ruta docs/initiatives/I-94-proposal-v3.md, blob 3b632ed20a0d647b974c425677db240b813479d1
 G1: d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1
-Estado: G1 implementado, con CI verde y leído (§9). G1 NO está cerrado: falta Windows con AutoCAD 2025 y la revisión de INF-R1
+Revisión de G1: INF-R1, sobre ese commit. Diff conforme al Freeze; ningún REQUIRED abierto (§9.5)
+Estado: G1 implementado, con CI verde y leído, y revisado. G1 NO está cerrado: falta Windows con AutoCAD 2025, pendiente de orden del Owner
 ```
 
 - Contrato: [I-94](../../initiatives/I-94-proteccion-referencias-autocad-ci.md). Decisión del Owner: [decisions/I-94](../decisions/I-94.md).
@@ -294,8 +295,10 @@ trabajo, no lo autentican**.
 | `a82c091e` | Proposal V3, documentos y laboratorio | [51843554191](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51843554191) | los cuatro obligatorios en `success` |
 | `7820aa87` | dictamen y Freeze, solo documentos | [51855809821](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51855809821) | los cuatro obligatorios en `success` |
 | **`d17a6eea`** | **G1, la implementación** | [51857255347](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51857255347) | **los cuatro obligatorios en `success`, con la guarda** |
+| `e337f61f` | evidencia y paquete de G1, solo documentos | [51858110050](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51858110050) | los cuatro obligatorios en `success`, con la guarda |
 
-En todas menos la última, `build-plugin` corrió **sin** la guarda: acreditan el punto de partida, no el cambio. La lectura de la última está en §9.3.
+Hasta `7820aa87`, `build-plugin` corrió **sin** la guarda: esas corridas acreditan el punto de partida, no el cambio. La que acredita G1 es la de
+`d17a6eea`, leída en §9.3; un commit posterior solo se acredita a sí mismo.
 
 ## 7. Lo declarado por otros
 
@@ -314,8 +317,7 @@ En todas menos la última, `build-plugin` corrió **sin** la guarda: acreditan e
 
 | Qué | Quién |
 |---|---|
-| Revisión de G1: diff contra el Freeze, hallazgos y desviaciones | INF-R1 |
-| Core Full, UI Full y Debug del Plugin con AutoCAD 2025 instalado; Visual Studio | sesión local en Windows |
+| Core Full, UI Full y Debug de UI y Plugin con AutoCAD 2025 instalado, sobre `d17a6eea`: [relevo, parte B](I-94/relevo-windows.md) | sesión local en Windows, **con orden previa del Owner** |
 | Inventario de los tres paquetes en la PC de trabajo, a cargo de INF-02. La retirada, solo con confirmación previa del Owner. Aquí no se da nada por hecho | INF-02 y Owner |
 | Conformidad, Candidato, orden de integración y tag | después |
 
@@ -365,9 +367,21 @@ obligatorios, en `success`. Core: 24237 pasan, 403 omitidas, 0 fallan. UI: 254 y
 | Hora UTC | Qué |
 |---|---|
 | 22:29:08.287 | control negativo de siempre: sin AutoCAD ni paquetes, el compilador falla |
-| 22:29:08.338 a 22:29:28.983 | **el arnés: 27 casos en verde.** Hasta aquí, ninguna línea del log nombra `AutoCAD.NET` ni un error `NU1xxx` |
+| 22:29:08.338 a 22:29:28.983 | **el arnés: 27 casos en verde** |
 | 22:29:32.003 | la restauración con paquetes, dos veces, con el grafo fijado sin cambios |
 | 22:29:34 a 22:30:23 | los controles de siempre |
+
+**Que nadie pidió los paquetes antes de esa restauración no lo prueba el log** (corrección de A-15, §9.5). El script y el arnés guardan la salida de
+`dotnet` y solo la enseñan cuando algo falla, así que su silencio no dice nada; la versión anterior de esta sección lo daba como prueba. Lo sostienen dos
+comprobaciones del código, que detienen el trabajo si fallan. Las dos primeras filas de la tabla se escriben después de pasarlas:
+
+- **Control negativo** (`Assert-NegativeControl`). Restaura y compila con la propiedad apagada y nuget.org como origen, y exige que la carpeta de
+  paquetes del trabajo siga con 0 archivos.
+- **Arnés** (`Assert-Rejected`). En sus nueve órdenes completas exige el error propio de la guarda, ningún `NU11xx` sobre AutoCAD y 0 archivos en su
+  carpeta de paquetes. El único origen de las que restauran es una carpeta local vacía. Los otros 18 casos no restauran: evalúan el proyecto o leen
+  archivos.
+
+El CI no cuenta las solicitudes de red. Ese recuento solo se hizo en el laboratorio (§4.2), con este mismo csproj.
 
 - **El arnés tarda 20,6 s** en el runner de Windows.
 - Los resultados de los controles de siempre son los mismos, línea por línea, que en la corrida sin guarda `7820aa87`: 13 referencias, ninguna copiada a la
@@ -384,3 +398,24 @@ obligatorios, en `success`. Core: 24237 pasan, 403 omitidas, 0 fallan. UI: 254 y
 | Core y UI en verde en el CI | Core Full, UI Full y Debug en Windows sobre este SHA (Proposal §8, punto 4) |
 
 Por eso **G1 no está cerrado**. Tampoco hay conformidad, Candidato ni orden de integración.
+
+### 9.5 Revisión de G1 por INF-R1
+
+**Declarado por INF-R1**, la misma sesión que acordó el diseño, y trasladado el 2026-12-25 por el orquestador, que dice haberlo verificado en la sesión
+de INF-R1. Aquí se registra el veredicto. Esta sesión no ha recibido el informe completo y no se atribuye las comprobaciones de nadie.
+
+Objeto: `d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`, contra el Freeze `7df99c2e1fe873098c2c791a278620afd1836a52`, blob
+`3b632ed20a0d647b974c425677db240b813479d1`. Paquete: [G1](../../initiatives/I-94-g1-review-package.md) en
+`e337f61f34b8f667433d95becee687354cf8ca2d`, blob `d0b37fee5dbbd849b0b7d68f6e64666f7229504d`.
+
+| Rol | Veredicto |
+|---|---|
+| Coordinator | El diff es conforme al Freeze. A-13 en el arnés es una diferencia `NON-MATERIAL`, sin enmienda |
+| Architect | A-10 y A-11, cerrados en el código real. A-13, cerrado. A-14, registrado. Ningún `REQUIRED` abierto |
+
+**Nuevo, A-15, `OPTIONAL`, documental:** «En la evidencia §9.3, el silencio del log no prueba que no se pidieran los paquetes, porque el script y el
+arnés capturan la salida de dotnet. Apóyalo en el control negativo y en la comprobación del arnés.» Atendido en §9.3, después de comprobar en el código
+de `d17a6eea` las dos capturas y las dos comprobaciones. No cambia código ni diseño.
+
+**Lo que no es:** ni la conformidad final (READY-06) ni el cierre del gate. INF-R1 deja pendientes, con orden aparte del Owner, Core Full, UI Full y
+Debug de UI y Plugin en Windows con AutoCAD 2025 sobre `d17a6eea`.
