@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-94
 title: Protección de ADR-0003 — los paquetes de AutoCAD solo en el trabajo autorizado del CI
 type: fix
-status: claimed
+status: integrated
 workflow: V2
 conceptual_initiative: I-94
 delivery_unit: I-94 (una sola unidad)
@@ -41,6 +41,9 @@ automation:
 ---
 
 # I-94 — Protección de ADR-0003: los paquetes de AutoCAD solo en el trabajo autorizado del CI
+
+**INTEGRADA** el 2026-12-26, por orden del Owner ([decisión](../automation/decisions/I-94.md) §14). El merge, su CI y la cobertura están en el tag
+`integration/I-94`; lo demás, en la [evidencia](../automation/evidence/I-94-evidence.md) §9.11.
 
 ## 1. Identidad y agrupación
 
@@ -108,7 +111,7 @@ el cierre.
 Uno: **G1, la protección y sus normas** ([Freeze](I-94-proposal-v3.md) §8). **Cerrado:** `GATE PASS` del Coordinator, con una
 excepción de orden que el Owner aceptó solo para este gate ([decisión](../automation/decisions/I-94.md) §10). El Owner aceptó también
 que el commit de Freeze no lleve su tráiler ([decisión](../automation/decisions/I-94.md) §12). La conformidad final
-está emitida y el Candidato, declarado y sin integrar ([decisión](../automation/decisions/I-94.md) §13). Falta la orden de integración.
+está emitida y el Candidato, declarado ([decisión](../automation/decisions/I-94.md) §13) e integrado (§14).
 [Paquete de revisión](I-94-g1-review-package.md), [evidencia](../automation/evidence/I-94-evidence.md) §9.
 
 ## 9. Owner Validation
@@ -119,7 +122,8 @@ está emitida y el Candidato, declarado y sin integrar ([decisión](../automatio
 
 ## 10. Evidencia y entrega
 
-Evidencia en `docs/automation/evidence/I-94-evidence.md`; tag esperado `integration/I-94`. La integración a `main` es solo por orden expresa del Owner.
+Evidencia en `docs/automation/evidence/I-94-evidence.md`; tag `integration/I-94`. La integración a `main` exigía la orden expresa del Owner,
+dada el 2026-12-26.
 
 ## 11. Criterios de aceptación
 
@@ -136,4 +140,5 @@ autorizado; o no poder garantizar el aislamiento de una prueba.
 ## 13. Hallazgos fuera de alcance
 
 - La fila «Solo se publica cobertura de tests» de ADR-0003 y la cabecera de `ci.yml` ya no describen el CI. No afectan a la guarda y no se corrigen aquí.
-- La PC de trabajo puede conservar copias de los paquetes: condición 2 de la [decisión](../automation/decisions/I-94.md).
+- La PC de trabajo puede conservar copias de los paquetes: condición 2 de la [decisión](../automation/decisions/I-94.md). Sigue abierta.
+- El resto, en [ideas-futuras](../ideas-futuras.md), «I-94 — después del cierre».

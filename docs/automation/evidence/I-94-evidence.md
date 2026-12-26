@@ -16,7 +16,8 @@ Windows con AutoCAD 2025: INF-01B, sesión local, 2026-12-25, sobre ese commit. 
 Cierre de G1: GATE PASS del Coordinator (INF-R1), con la excepción de orden que aceptó el Owner solo para G1 y ese commit (§9.7)
 Conformidad final: INF-R1, CONFORMING como Architect y como Coordinator, sobre ese commit (§9.10)
 FINAL_CANDIDATE_SHA: d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1, declarado el 2026-12-26 por orden del Owner (decisions §13, §9.10)
-Estado: Candidato declarado. Sin cierre documental, sin orden de integración y sin integrar
+Estado: integrada el 2026-12-26 por orden del Owner (decisions §14, §9.11)
+Tag: integration/I-94, con el merge, su CI y la cobertura
 ```
 
 - Contrato: [I-94](../../initiatives/I-94-proteccion-referencias-autocad-ci.md). Decisión del Owner: [decisions/I-94](../decisions/I-94.md).
@@ -306,6 +307,7 @@ trabajo, no lo autentican**.
 | `73823b9b` | decisiones sobre la propuesta y el inventario, solo documentos | [51883024430](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51883024430) | los cuatro obligatorios en `success`, con la guarda |
 | `b061f2fd` | decisión sobre la línea `Freeze:`, solo documentos | [51884945973](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51884945973) | los cuatro obligatorios en `success`, con la guarda |
 | `a92a751f` | por qué no aplica una entrada de FOUNDATIONS, solo documentos | [51889045932](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51889045932) | los cuatro obligatorios en `success`, con la guarda |
+| `8c9d8e83` | registro del Candidato, solo documentos | [51903844334](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51903844334) | los cuatro obligatorios en `success`, con la guarda |
 
 Hasta `7820aa87`, `build-plugin` corrió **sin** la guarda: esas corridas acreditan el punto de partida, no el cambio. La que acredita G1 es la de
 `d17a6eea`, leída en §9.3; un commit posterior solo se acredita a sí mismo.
@@ -327,9 +329,9 @@ Hasta `7820aa87`, `build-plugin` corrió **sin** la guarda: esas corridas acredi
 
 | Qué | Quién |
 |---|---|
-| Orden de integración | Owner |
 | Inventario de los tres paquetes en la PC de trabajo, a cargo de INF-02. La retirada, solo con confirmación previa del Owner. Aquí no se da nada por hecho | INF-02 y Owner |
-| Cierre documental, merge, CI posterior, cobertura y tag: detalle en §9.10 | sesión de integración, con esa orden |
+| Merge, CI de `main` con cobertura, cobertura del Candidato y tag: van después de este cierre y quedan en el tag (§9.11) | sesión de integración |
+| Borrar la rama y los worktrees | Owner, con orden aparte |
 
 ## 9. G1: la implementación
 
@@ -407,7 +409,7 @@ El CI no cuenta las solicitudes de red. Ese recuento solo se hizo en el laborato
 | El modo normal no declara paquetes, y compila con AutoCAD 2025 instalado (§9.6) | Visual Studio; el Freeze no lo pide |
 | Core y UI en verde en el CI. En Windows, Core Full, UI Full y Debug de UI y Plugin (§9.6) | Lo mismo sobre cualquier otro commit |
 
-G1 se cerró después, con lo que recoge §9.7. La conformidad final y el Candidato están en §9.10. No hay orden de integración.
+G1 se cerró después, con lo que recoge §9.7. La conformidad final y el Candidato están en §9.10; la integración, en §9.11.
 
 ### 9.5 Revisión de G1 por INF-R1
 
@@ -610,4 +612,38 @@ Tampoco es el cierre documental: no toca `docs/HANDOFF.md` ni el estado de la in
 
 **Qué falta.** La orden expresa del Owner para integrar. Con ella, según [WORKFLOW](../../WORKFLOW.md) §4.5 y §11.5: cierre documental con su CI, `fetch` antes del
 merge, merge, CI de `main` con cobertura, comprobación de la cobertura del Candidato y tag. La cobertura del Candidato no se ha pedido. Si `main` avanza
-antes, `d17a6eea` deja de valer y se repiten READY, la conformidad y las pruebas sobre el SHA nuevo.
+antes, `d17a6eea` deja de valer y se repiten READY, la conformidad y las pruebas sobre el SHA nuevo. *Después de escribir esto* llegó la orden: §9.11.
+
+### 9.11 Cierre e integración
+
+- **Orden:** «Integra», el 2026-12-26 ([decisión](../decisions/I-94.md) §14).
+- **Candidato que se integra:** `d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`. Al preparar el cierre, a las 05:56 UTC, `origin/main` seguía en `2e47ceec`, su base:
+  no hubo nada que incorporar y ninguna evidencia quedó invalidada.
+- **Cierre documental:** este commit. Frente al Candidato solo toca `docs/` y se acredita con su propia CI ([ADR-0083](../../adr/0083-el-cierre-documental-se-acredita-con-su-ci.md)).
+- **Merge, CI de `main` con cobertura y cobertura del Candidato:** en el tag anotado `integration/I-94`, que se crea después de comprobarlas.
+- **Inventario de la PC de trabajo:** sigue abierto. Esta integración no lo cierra ni lo da por hecho.
+
+**Desviaciones declaradas:**
+
+- la evidencia local de G1 se hizo después del push y del CI; la aceptó el Owner, solo para ese gate (decisión §10);
+- el commit de Freeze no lleva su línea `Freeze:`; la aceptó el Owner, solo para I-94 (decisión §12);
+- el Candidato se registró antes del cierre, por orden del Owner (decisión §13);
+- la integración se hace desde una sesión en la nube y no en la PC del Owner, como prevé [WORKFLOW](../../WORKFLOW.md) §4.5. La razón de esa regla es la compilación del
+  Plugin con AutoCAD 2025, que INF-01B ya hizo sobre este mismo SHA (§9.6). El Owner dio la orden en esta sesión; esta diferencia no se le preguntó aparte.
+
+## 10. Métricas (INITIATIVE_LIFECYCLE §11)
+
+| Métrica | Valor |
+|---|---|
+| Arquetipo inicial / final y disparadores | FOUNDATION EVOLUTION / FOUNDATION EVOLUTION; M-04 y M-08 |
+| Rondas de Discovery y EXP | 1, aceptada en la primera revisión. EXP-01 (b), en clase B |
+| Rondas Architect y modo | 3 sobre el diseño: dos CHANGES REQUIRED y AGREED. Otra sesión, la misma en todas, que ejerció también de Coordinator |
+| Gates totales / verificables | 1 / 1 |
+| Full locales | 1 de Core y 1 de UI, sobre el Candidato, en Windows. Ninguna repetida |
+| Intentos de Candidato e invalidaciones | 1 / 0. READY se recorrió dos veces: la primera se detuvo antes de READY-06 |
+| Intentos de CI y rojos no leídos | 16 corridas de `push`, del reclamo al registro del Candidato, todas en verde y al primer intento |
+| Rondas del Owner | De producto, ninguna: no aplica. De política, las de [decisions/I-94](../decisions/I-94.md) |
+| Desviaciones | Las de §9.11 |
+| Invalidaciones de Freeze | 0; ninguna enmienda |
+| Hallazgos escapados después del merge | No aplica todavía |
+| Duración activa del Owner | UNKNOWN (no declarada) |

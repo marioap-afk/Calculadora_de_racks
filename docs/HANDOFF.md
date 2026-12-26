@@ -1,12 +1,14 @@
 # Project Handoff
 
-> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-23**.
+> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-26**.
 > La arquitectura se consulta en [ARCHITECTURE.md](ARCHITECTURE.md), el proceso en
 > [WORKFLOW.md](WORKFLOW.md), el plan en [ROADMAP.md](ROADMAP.md), los procedimientos en
 > [guias/](guias/) y la historia anterior en
 > [archivo/transicion-2026-07/handoff-historial-2026-07.md](archivo/transicion-2026-07/handoff-historial-2026-07.md).
 
 ## 1. Resumen y estado actual
+
+**2026-12-26 · I-94 integrada: los paquetes de AutoCAD, solo en el CI.** Usar `UseAutoCADNuGetReferences=true` fuera del trabajo «Build Plugin without AutoCAD» falla con `RACKCAD0301` antes de que NuGet pida nada. Si quedan restos de una restauración anterior, falla con `RACKCAD0302`. Compilar el Plugin en Windows con AutoCAD 2025 instalado sigue igual, y el producto no cambia. [Guía de despliegue](guias/despliegue.md), [ADR-0003](adr/0003-referencias-autocad-para-ci.md) y [evidencia](automation/evidence/I-94-evidence.md).
 
 **2026-12-23 · I-88 integrada: «Viga», «Columna» y «Marco rígido».** Tres páginas nuevas en «Nuevo», por orden del Owner («Integra las tres»). Son piezas sueltas con perfiles del catálogo AISC, con sus vistas, su BOM sin peso y sus plantillas:
 - **«Viga»:** placas o ángulos en los extremos, despatinado, atiesadores, cartabones y troqueles ([ADR-0085](adr/0085-la-viga-suelta-es-un-rack-del-dibujo.md));
@@ -2458,6 +2460,12 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de I-94 (integrada el 2026-12-26)
+
+**Para las demás ramas:** la guarda llega al incorporar `main`; hasta entonces solo rige la prohibición de `AGENTS.md`. Los contratos y encargos nuevos tienen que incluirla. Sin AutoCAD, se publica la rama y el Plugin lo compila el CI.
+Sigue abierto, y esta integración no lo cierra, el inventario de esos paquetes en la PC de trabajo: tiene que resolverse antes del cierre del lote 1 ([decisión](automation/decisions/I-94.md) §1 y §11). Lo que quedó fuera está en
+[ideas-futuras](ideas-futuras.md), «I-94 — después del cierre».
 
 ### Sin trabajo activo de I-88 (integrada el 2026-12-23)
 
