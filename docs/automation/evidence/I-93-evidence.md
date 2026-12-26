@@ -28,6 +28,7 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `b42fe8561e76c432e1887c4918b2018ba98b07e3` | Turno de G3 | [51875832653](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51875832653) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `3913f66ee4436eb8aab9b5dff338d7a4fdc602ad` | **G3: la página, sus pruebas y su guía** | [51880142679](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51880142679) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `ff73de214f0db95275dd0f4ab50e6d25c7dd5572` | Evidencia de G3 en la nube | [51880742524](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51880742524) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `295055af1ac835ce05fcd0e5f31138953d237b07` | Cierre de G3 | [51884422503](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51884422503) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
@@ -266,15 +267,15 @@ La limpieza de paquetes en la PC de trabajo no la hace ni la comprueba esta sesi
 
 ## 10. Las dos medidas de ADR-0003 que pide G4
 
-Estado al 2026-12-25. **Ninguna está cumplida y G4 sigue abierto.**
+Estado al 2026-12-26. **Las dos están cumplidas.** Sustituye al estado del día anterior.
 
-| Medida | Estado | Qué falta |
+| Medida | Estado | Referencia |
 |---|---|---|
-| Protección I-94, lista para integrar | Pendiente, en su propia rama | Que INF-01 la termine |
-| Inventario de la PC de trabajo y retirada de lo que confirme el Owner | **Declarado por INF-02:** retiró las nueve entradas que confirmó el Owner, que son los tres paquetes extraídos y sus seis entradas de la caché de descargas, y repitió el inventario. De 24 registros quedan 15, que según INF-02 no son copias de esos tres paquetes | Una evidencia publicada y suficiente que se pueda enlazar desde aquí |
+| Protección I-94, lista para integrar | Cumplida, y ya integrada en `main` | `3a401de9a5dc304ce89dc8b28e2f76c79e0238d9`, y el [apartado 17](#17-qué-trae-main-y-la-excepción-de-adr-0003-2026-12-26) |
+| Inventario de la PC de trabajo y retirada de lo que confirme el Owner | Cumplida para las nueve entradas confirmadas, según el cotejo hecho en ese equipo | [Constancia, apartado 16](#16-constancia-de-la-retirada-selectiva-2026-12-26) |
 
-- **De dónde sale.** De un resumen de INF-02 que el Owner entregó a MG-04 (SHA-256 `9aaa9fa866bd4e81edd8d0491f19c606f8a2a50deb356e2d6547cfe575b42ba5`). No está publicado. MG-04 no lo ha comprobado ni puede hacerlo desde la nube.
-- **Límites.** El propio resumen declara zonas sin revisar, las mismas antes y después. No permite afirmar que el equipo esté limpio.
+- **La primera la comprobó MG-04** en el repositorio.
+- **La segunda no.** MG-04 trabaja en la nube y no tiene acceso a ese equipo ni a su registro.
 
 ## 11. La tabla: entrega, dudas, dictamen y comprobación (2026-12-25)
 
@@ -728,3 +729,45 @@ Las huellas de la tabla se comprobaron aparte.
 - Otros navegadores y un teléfono de verdad (14.5).
 - **Aprobación humana de geometría: ninguna.**
 - **G4 no ha empezado.** No hay Candidato ni conformidad final de MG-R1, y las dos medidas de ADR-0003 siguen pendientes (apartado 10).
+
+## 16. Constancia de la retirada selectiva (2026-12-26)
+
+Resultado de la segunda medida del [apartado 10](#10-las-dos-medidas-de-adr-0003-que-pide-g4).
+
+> **INF-02 · Verificación de retirada selectiva.** El 26 de diciembre de 2026, el supervisor local contrastó el registro con las listas anterior y posterior, entrada por entrada. La cabecera del registro consigna la confirmación previa del responsable para las nueve entradas, antes de los asientos de retirada. Las nueve figuraban antes y estaban ausentes después. El registro no muestra retiradas adicionales. El cotejo se limita a esas entradas y no certifica una limpieza completa del equipo.
+
+| Qué se afirma | De dónde sale |
+|---|---|
+| La confirmación previa para las nueve entradas y que no hay otras retiradas | Lo que consta en el registro. El cotejo no fue más allá del registro para comprobar la confirmación |
+| Que las nueve estaban antes y no después | El cotejo del registro con las dos listas, en el propio equipo. Última lectura: 06:09:30 UTC |
+| Que este texto está publicado y enlazado | MG-04, en el repositorio |
+
+**MG-04 no ha visto el registro ni las listas** y no ha hecho ninguna comprobación en Windows para esta medida. El registro y las listas no se publican.
+
+## 17. Qué trae `main` y la excepción de ADR-0003 (2026-12-26)
+
+Comprobado en el repositorio antes de llevar `main` a la rama.
+
+| Qué | Resultado |
+|---|---|
+| `main` | `3a401de9a5dc304ce89dc8b28e2f76c79e0238d9`, merge de I-94. Padres: `2e47ceeccd203490d5af4d57b7bacbdb2660da67`, que es la base de esta rama, y `b92fcc38b096af42816ac7da6a3338039d967561`, el cierre de I-94. Su contenido es el de ese cierre |
+| CI de `main` | [51906804495](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51906804495), evento `push`, todos los trabajos en verde al primer intento |
+| Motor de secciones, pruebas y `RackCad.sln` | `main` no los cambia |
+| Trabajo «Build Plugin without AutoCAD» | `.github/`, las versiones y el lock no cambian. Cambian `RackCad.Plugin.csproj`, con la guarda, y `eng/ci/verify-autocad-references.ps1`, que llama a su arnés, `eng/ci/test-autocad-package-guard.ps1`, que es nuevo |
+
+**Motivo de parada del [contrato](../../initiatives/I-93-referencia-y-visor.md) §12.** El contrato manda detenerse si `main` cambia el trabajo autorizado de ADR-0003, y I-94 lo cambia. Se ha mirado y no impide seguir:
+
+- es la protección que la [decisión](../decisions/I-93.md) §1 autorizó y que el diseño §10 pide antes de este merge;
+- la nota del 2026-12-25 de [ADR-0003](../../adr/0003-referencias-autocad-para-ci.md) cubre la guarda, su arnés y su llamada, y ningún otro cambio. No hay otro en esos archivos;
+- I-93 no toca `src/`, `assets/`, `deploy/`, `eng/`, `.github/` ni ningún ADR. El visor no declara paquetes y queda fuera del paquete de instalación.
+
+**Cruces con I-94**
+
+| Archivo | Qué se hace |
+|---|---|
+| `docs/ROADMAP.md` | Se conservan las filas de las dos iniciativas. La de I-93 no cambia hasta su cierre |
+| `docs/ideas-futuras.md` | Se conservan las secciones de las dos |
+| `docs/HANDOFF.md` | Entra como está en `main`. Dice que el inventario sigue abierto: es de antes de la constancia del apartado 16 y se pone al día en el cierre de I-93 |
+| Los demás que cambia I-94 | Entran como están en `main`, sin editarlos |
+
+**Falta por acreditar:** la guarda y el visor juntos. Hasta ahora el CI los ha probado por separado. Lo acredita la corrida del commit de merge, que no puede llevar su propio resultado: se anota en la publicación siguiente. Este registro y ese merge van en un solo envío, y la corrida es la de la punta.

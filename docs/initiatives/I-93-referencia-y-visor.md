@@ -115,7 +115,8 @@ Antes del cierre hacen falta las dos medidas de ADR-0003, que no hace esta inici
 - en la PC de trabajo, una sesión local (INF-02) hace el inventario, avisa al Owner antes de borrar, retira solo las copias que confirme y documenta el resultado, copia por
   copia. La evidencia de I-93 enlaza ese resultado. Una sesión en la nube no puede darlo por hecho.
 
-El inventario por sí solo no cumple la segunda. Las dos siguen pendientes: estado en la [evidencia](../automation/evidence/I-93-evidence.md) §10.
+El inventario por sí solo no cumple la segunda. Las dos están cumplidas: estado en la [evidencia](../automation/evidence/I-93-evidence.md) §10 y
+[constancia de la retirada](../automation/evidence/I-93-evidence.md#16-constancia-de-la-retirada-selectiva-2026-12-26) en su §16.
 
 **Turno de la rama.** Lo tiene MG-04 desde que se aceptó la tabla. Si hubiera que cambiarla, el turno volvería a quien la escribió, y solo para `tabla/`.
 
@@ -128,7 +129,7 @@ Los fija el [Freeze](I-93-freeze.md) §10.
 | G1. La tabla | Cerrado: tabla conforme para MG-R1 y [A-1](I-93-A-1.md) versionada. [Evidencia](../automation/evidence/I-93-evidence.md) §12 |
 | G2. Motor contra tabla | Cerrado: las 24 comparaciones coinciden en Linux y los 38 errores provocados dan rojo. [Evidencia](../automation/evidence/I-93-evidence.md) §13 |
 | G3. La página | Cerrado: página, [guía](../guias/visor-secciones.md) y pruebas, y las 24 comparaciones coinciden también en Windows. [Evidencia](../automation/evidence/I-93-evidence.md) §14 y §15 |
-| G4. Cierre | Sin empezar. Pendientes las dos medidas de ADR-0003 (apartado 7) |
+| G4. Cierre | Abierto, hasta la revisión independiente ([decisión](../automation/decisions/I-93.md) §14). Cumplidas las dos medidas de ADR-0003 (apartado 7). No hay Candidato |
 
 La mejora opcional N-01 queda fuera de G3 ([decisión](../automation/decisions/I-93.md) §8 y §12).
 
