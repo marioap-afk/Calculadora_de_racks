@@ -23,6 +23,11 @@ autoriza incluir paquetes o DLL Autodesk en outputs, artifacts o bundle. La inst
 siguen requiriendo AutoCAD; cualquier cambio de versiones, fuente, runner, audiencia o finalidad
 exige nueva revisión.
 
+Fuera de ese trabajo del CI está prohibido usar `UseAutoCADNuGetReferences=true`, también en sesiones en la nube. Para compilar el Plugin hace falta
+Windows con AutoCAD 2025 instalado y la orden de §2, sin esa propiedad. Si aparece `RACKCAD0301`, quita la propiedad o la variable de entorno del
+mismo nombre. Si aparece `RACKCAD0302`, quedan restos de una restauración antigua, y también detienen `clean`, `publish --no-build` y Visual Studio:
+restaura otra vez el Plugin sin la propiedad, con `dotnet restore src\RackCad.Plugin\RackCad.Plugin.csproj --force`.
+
 ---
 
 ## 2. Qué copiar
@@ -68,7 +73,7 @@ dotnet build src\RackCad.Plugin\RackCad.Plugin.csproj -c Release
 Si AutoCAD 2025 no está en la ruta por defecto, pásala al compilar:
 
 ```powershell
-dotnet build src\RackCad.Plugin\RackCad.Plugin.csproj -c Release -p:AutoCADInstallDir="C:\Program Files\Autodesk\AutoCAD 2026"
+dotnet build src\RackCad.Plugin\RackCad.Plugin.csproj -c Release -p:AutoCADInstallDir="D:\Autodesk\AutoCAD 2025"
 ```
 
 ---

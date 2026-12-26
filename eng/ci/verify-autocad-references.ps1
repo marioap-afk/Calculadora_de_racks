@@ -664,6 +664,13 @@ function Assert-BundleContract {
     Write-Host "Outputs: no Autodesk DLLs or ZIPs; bundle has exactly four RackCad DLLs; fail-closed verification and verifier harness passed."
 }
 
+# ADR-0003 guard (I-94): the harness THROWS when a case fails, so a broken guard stops the job before the packages are
+# requested. Do not catch it, and do not call it after Invoke-PositiveRestore. Do not check LASTEXITCODE instead: the
+# harness leaves there the code of the last order it saw rejected, also when everything passes.
+function Assert-PackageGuard {
+    & (Join-Path $PSScriptRoot "test-autocad-package-guard.ps1") -RepositoryRoot $RepositoryRoot
+}
+
 function Invoke-AutoCADReferenceVerificationCore {
     $previousLocation = Get-Location
     try {
@@ -672,6 +679,7 @@ function Invoke-AutoCADReferenceVerificationCore {
         Assert-EmptyPackageCache $NuGetPackages
         Assert-NuGetConfiguration
         Assert-NegativeControl
+        Assert-PackageGuard
         $lock = Invoke-PositiveRestore
         $libraryPacks = Assert-RestoreAssets
         $inventory = Get-PackageInventory $lock $libraryPacks
