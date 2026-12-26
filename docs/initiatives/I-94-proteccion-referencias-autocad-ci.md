@@ -107,7 +107,8 @@ el cierre.
 
 Uno: **G1, la protección y sus normas** ([Freeze](I-94-proposal-v3.md) §8). **Cerrado:** `GATE PASS` del Coordinator, con una
 excepción de orden que el Owner aceptó solo para este gate ([decisión](../automation/decisions/I-94.md) §10). El Owner aceptó también
-que el commit de Freeze no lleve su tráiler ([decisión](../automation/decisions/I-94.md) §12). Faltan la conformidad final y el Candidato.
+que el commit de Freeze no lleve su tráiler ([decisión](../automation/decisions/I-94.md) §12). La conformidad final
+está emitida y el Candidato, declarado y sin integrar ([decisión](../automation/decisions/I-94.md) §13). Falta la orden de integración.
 [Paquete de revisión](I-94-g1-review-package.md), [evidencia](../automation/evidence/I-94-evidence.md) §9.
 
 ## 9. Owner Validation

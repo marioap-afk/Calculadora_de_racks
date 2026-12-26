@@ -14,9 +14,9 @@ G1: d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1
 Revisión de G1: INF-R1, sobre ese commit. Diff conforme al Freeze; ningún REQUIRED abierto (§9.5)
 Windows con AutoCAD 2025: INF-01B, sesión local, 2026-12-25, sobre ese commit. Freeze §8, punto 4, en verde (§9.6)
 Cierre de G1: GATE PASS del Coordinator (INF-R1), con la excepción de orden que aceptó el Owner solo para G1 y ese commit (§9.7)
-Propuesta para Candidato: d17a6eea, con las condiciones del Owner (decisions §11)
-Estado: G1 cerrado. READY reiniciado en READY-02 tras la parada de INF-R1 antes de READY-06; READY-04 y READY-05, después de publicar esto (§9.8).
-        Sin conformidad final ni Candidato
+Conformidad final: INF-R1, CONFORMING como Architect y como Coordinator, sobre ese commit (§9.10)
+FINAL_CANDIDATE_SHA: d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1, declarado el 2026-12-26 por orden del Owner (decisions §13, §9.10)
+Estado: Candidato declarado. Sin cierre documental, sin orden de integración y sin integrar
 ```
 
 - Contrato: [I-94](../../initiatives/I-94-proteccion-referencias-autocad-ci.md). Decisión del Owner: [decisions/I-94](../decisions/I-94.md).
@@ -305,6 +305,7 @@ trabajo, no lo autentican**.
 | `87aa74af` | cierre de G1, solo documentos | [51879190200](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51879190200) | los cuatro obligatorios en `success`, con la guarda |
 | `73823b9b` | decisiones sobre la propuesta y el inventario, solo documentos | [51883024430](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51883024430) | los cuatro obligatorios en `success`, con la guarda |
 | `b061f2fd` | decisión sobre la línea `Freeze:`, solo documentos | [51884945973](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51884945973) | los cuatro obligatorios en `success`, con la guarda |
+| `a92a751f` | por qué no aplica una entrada de FOUNDATIONS, solo documentos | [51889045932](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51889045932) | los cuatro obligatorios en `success`, con la guarda |
 
 Hasta `7820aa87`, `build-plugin` corrió **sin** la guarda: esas corridas acreditan el punto de partida, no el cambio. La que acredita G1 es la de
 `d17a6eea`, leída en §9.3; un commit posterior solo se acredita a sí mismo.
@@ -326,10 +327,9 @@ Hasta `7820aa87`, `build-plugin` corrió **sin** la guarda: esas corridas acredi
 
 | Qué | Quién |
 |---|---|
-| Conformidad final, READY-06 | INF-R1, cuando lo coordine el orquestador |
-| Al declarar el Candidato: volver a leer en Windows el SDK, el HEAD y el estado del árbol (§9.9) | orquestador o sesión local |
+| Orden de integración | Owner |
 | Inventario de los tres paquetes en la PC de trabajo, a cargo de INF-02. La retirada, solo con confirmación previa del Owner. Aquí no se da nada por hecho | INF-02 y Owner |
-| Candidato, cobertura, cierre documental, orden de integración y tag: detalle en §9.8 | después |
+| Cierre documental, merge, CI posterior, cobertura y tag: detalle en §9.10 | sesión de integración, con esa orden |
 
 ## 9. G1: la implementación
 
@@ -407,7 +407,7 @@ El CI no cuenta las solicitudes de red. Ese recuento solo se hizo en el laborato
 | El modo normal no declara paquetes, y compila con AutoCAD 2025 instalado (§9.6) | Visual Studio; el Freeze no lo pide |
 | Core y UI en verde en el CI. En Windows, Core Full, UI Full y Debug de UI y Plugin (§9.6) | Lo mismo sobre cualquier otro commit |
 
-G1 se cerró después, con lo que recoge §9.7. No hay conformidad final, Candidato ni orden de integración: §9.8.
+G1 se cerró después, con lo que recoge §9.7. La conformidad final y el Candidato están en §9.10. No hay orden de integración.
 
 ### 9.5 Revisión de G1 por INF-R1
 
@@ -522,6 +522,8 @@ El Owner decidió proponer `d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`, con condi
 READY-06 a READY-09, la declaración del Candidato con su bloque ([guía manual](../../guias/validacion-manual-autocad.md) §7.1), su cobertura, el cierre
 documental, el merge, el CI posterior y el tag. Nada de eso está autorizado.
 
+*Después de escribir esto:* READY terminó y el Owner ordenó declarar el Candidato y registrarlo ya, sin esperar al cierre. Está en §9.10.
+
 **Primera ronda de READY, conservada.** El 2026-12-26, sobre la punta `b061f2fd`: READY-04 a las 02:36:51 UTC, con `origin/main` en la base y nada que fusionar,
 y READY-05 a las 02:36:53. INF-R1 se detuvo antes de READY-06, sin veredicto y sin `REQUIRED` nuevo, según traslada el orquestador. Pidió la entrada de
 FOUNDATIONS o la razón de que no aplique, y el detalle de READY-04 y READY-05. Atender lo primero crea este commit, así que READY vuelve a READY-02. El
@@ -551,7 +553,61 @@ Contra `AGENTS.md`, «Reutilización de evidencia», y las condiciones del Owner
 
 **Al declarar el Candidato hay que volver a leerlo.** `AGENTS.md` no fija el momento, pero la condición se juzga al reutilizar, y el Owner la
 aceptó en esos términos: «si la revisión, el entorno y el alcance siguen coincidiendo». Basta leer el SDK, el HEAD y el estado del árbol en esa copia. Si el SDK cambió,
-hay que repetir las pruebas locales.
+hay que repetir las pruebas locales. Se volvió a leer el 2026-12-26, sin cambios: §9.10.
 
 Los commits posteriores a `d17a6eea` tocan solo `docs/`, y cada uno tiene su propio CI en verde (§6). Eso los acredita a ellos: no añade evidencia a
 `d17a6eea`.
+
+### 9.10 READY-02 a READY-09 y declaración del Candidato
+
+**`FINAL_CANDIDATE_SHA = d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`**, declarado el 2026-12-26 por orden expresa del Owner y sin integrar
+([decisión](../decisions/I-94.md) §13).
+
+**Segunda ronda de READY**, con los documentos en `a92a751f0ce8a375b7a9a7bdf5835908247b227a`. READY-01 no cambia respecto de §9.8. Horas UTC del 2026-12-26.
+
+| Requisito | Hora | Resultado | Quién lo acredita y con qué |
+|---|---|---|---|
+| READY-02 y READY-03 | 03:21:18 | se cumplen | Esta sesión, `MEASURED`. Decisiones y razón de FOUNDATIONS versionadas; ningún `REQUIRED` abierto |
+| READY-04 | 03:21:18 | se cumple | Esta sesión, `MEASURED`. `origin/main` en `2e47ceec`, ancestro de `d17a6eea`: nada que fusionar |
+| READY-05 | 03:21:19 | se cumple | Esta sesión, `MEASURED`. CI de `push` de ese commit (§9.3) y laboratorio (§9.2) |
+| READY-06 | 04:42:59, al publicarse | `CONFORMING` en las dos funciones | Declarado por INF-R1 en un [comentario público](https://github.com/marioap-afk/Calculadora_de_racks/issues/4#issuecomment-8084777944). Una misma sesión ejerce de Architect y de Coordinator, y no es la que implementó. Que lo emitió INF-R1 lo confirma el orquestador; esta sesión no ha recibido el informe completo |
+| READY-07 | 05:24:46 a 05:24:50 | se cumple | Observado por el supervisor de INF-01B en la copia de Windows, en solo lectura: HEAD separado en `d17a6eea`, árbol `6eb165ea4ca1afc87a77c5387e08cb3ba27cd0f4`, índice idéntico al árbol y ningún cambio, archivo sin seguir, conflicto ni operación pendiente. Esta sesión comprobó que ese árbol es el del commit publicado |
+| READY-08 | 05:26 | se cumple | Esta sesión, `MEASURED`. El [Freeze](../../initiatives/I-94-proposal-v3.md) §8 dice que Owner Validation no aplica, y el diff lo confirma: fuera de `docs/` cambian `AGENTS.md`, dos scripts de `eng/ci` y el csproj del Plugin, sin C#, XAML, bloques ni catálogos. Ningún escenario retirado |
+| READY-09 | 05:26 | se cumple, con la decisión §12 | Esta sesión, `MEASURED`. Acuerdo y Freeze solo difieren en las líneas 3 y 5; mismo blob en `d17a6eea` y en `a92a751f`; ninguna enmienda ni fuente V1 congelada que consumir. La línea `Freeze:` sigue faltando: lo cubre la [decisión](../decisions/I-94.md) §12, solo para I-94 |
+
+**Bloque del Candidato** ([guía manual](../../guias/validacion-manual-autocad.md) §7.1):
+
+```text
+Candidate SHA:        d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1
+Arbol limpio:         SI
+SDK resuelto:         8.0.423
+Core Full local:      PASS
+UI Full local:        PASS
+Debug UI build:       PASS
+Debug Plugin build:   PASS
+CI exact SHA:         GREEN (run 51857255347, job ui-tests success)
+Owner validation:     not required
+```
+
+**De dónde sale cada línea:**
+
+| Línea | Procedencia |
+|---|---|
+| Árbol limpio, Core Full, UI Full y los dos Debug | Ejecutado y declarado por INF-01B en Windows, con AutoCAD 2025, el 2026-12-25 (§9.6). **No se repitieron** ni los ha ejecutado esta sesión |
+| SDK resuelto | 8.0.423 en aquella ejecución. El supervisor de INF-01B lo volvió a leer en la misma copia el 2026-12-26 a las 05:30:17 UTC, con `dotnet --version`: el mismo |
+| CI | `MEASURED`: `push`, esta rama, ese `head_sha`, primer intento, los cuatro trabajos obligatorios en `success` |
+| Owner validation | READY-08 |
+
+**Reutilización de las pruebas de Windows.** Se cumple lo que pide §9.9: mismo SHA, misma clase y alcance, propósito aceptado por el Owner (decisión §11), árbol
+limpio al producirlas y mismo SDK resuelto al declarar. No consta ningún invalidador de `AGENTS.md`. Las lecturas de la copia son del supervisor: esta sesión no
+tiene acceso a ella.
+
+**Comprobado por esta sesión al declarar**, a las 05:34 UTC, `MEASURED`: `origin/main` sigue en `2e47ceec` y la rama en `a92a751f`; la base es ancestro de
+`d17a6eea`; el Freeze conserva su blob; los commits posteriores a `d17a6eea` solo tocan `docs/`; y el CI y el comentario de INF-R1 no han cambiado.
+
+**Qué es el commit de este registro.** Solo documentos, posterior al Candidato. No lo cambia, no lo sustituye ni hereda su evidencia: se acredita con su propio CI.
+Tampoco es el cierre documental: no toca `docs/HANDOFF.md` ni el estado de la iniciativa en `docs/ROADMAP.md`.
+
+**Qué falta.** La orden expresa del Owner para integrar. Con ella, según [WORKFLOW](../../WORKFLOW.md) §4.5 y §11.5: cierre documental con su CI, `fetch` antes del
+merge, merge, CI de `main` con cobertura, comprobación de la cobertura del Candidato y tag. La cobertura del Candidato no se ha pedido. Si `main` avanza
+antes, `d17a6eea` deja de valer y se repiten READY, la conformidad y las pruebas sobre el SHA nuevo.
