@@ -76,6 +76,17 @@ Extends: la aplicación técnica de ADR-0003, con una guarda
 Introduces: —
 ```
 
+**Entrada de FOUNDATIONS ([lifecycle](../INITIATIVE_LIFECYCLE.md) §4.1): no aplica.** Ni se redacta aquí ni se publica en el cierre, por estas razones:
+
+- **No hay entrada que cambiar.** `Extends` no nombra ninguna: dice que I-94 refuerza cómo se aplica ADR-0003. En [FOUNDATIONS](../FOUNDATIONS.md) no hay
+  entradas de ADR-0003, de ADR-0012 ni de la verificación de referencias de I-13.
+- **Una entrada nueva no sería elegible.** El registro pide un punto de extensión declarado o un consumidor ajeno a la iniciativa que la introdujo. La guarda
+  no ofrece extensión: su contexto autorizado es cerrado, y ampliarlo exige revisar ADR-0003. Tampoco hay otro consumidor: vive en el Plugin, y el script que
+  llama a su arnés solo lo ejecuta `build-plugin`. Por eso el Discovery aceptado no activa M-05, M-06 ni M-07.
+- **El arquetipo no lo cambia.** Es FOUNDATION EVOLUTION por M-04 y M-08: cambia qué falla y añade una nota a un ADR aceptado, no una entrada del registro.
+
+La regla vive en ADR-0003, `AGENTS.md` y la guía de despliegue. Si otra iniciativa abre un punto de extensión, le tocará a ella redactar la entrada.
+
 ## 6. Discovery, decisiones y Freeze
 
 - Discovery: aceptado por el Coordinator (INF-R1) con el arquetipo FOUNDATION EVOLUTION; [evidencia](../automation/evidence/I-94-evidence.md)

@@ -15,7 +15,7 @@ Revisión de G1: INF-R1, sobre ese commit. Diff conforme al Freeze; ningún REQU
 Windows con AutoCAD 2025: INF-01B, sesión local, 2026-12-25, sobre ese commit. Freeze §8, punto 4, en verde (§9.6)
 Cierre de G1: GATE PASS del Coordinator (INF-R1), con la excepción de orden que aceptó el Owner solo para G1 y ese commit (§9.7)
 Propuesta para Candidato: d17a6eea, con las condiciones del Owner (decisions §11)
-Estado: G1 cerrado. READY-01 a READY-03 cumplidos con este registro; READY-04 y READY-05 se comprueban después de publicarlo (§9.8).
+Estado: G1 cerrado. READY reiniciado en READY-02 tras la parada de INF-R1 antes de READY-06; READY-04 y READY-05, después de publicar esto (§9.8).
         Sin conformidad final ni Candidato
 ```
 
@@ -304,6 +304,7 @@ trabajo, no lo autentican**.
 | `5db983a9` | evidencia de Windows, solo documentos | [51875952316](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51875952316) | los cuatro obligatorios en `success`, con la guarda |
 | `87aa74af` | cierre de G1, solo documentos | [51879190200](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51879190200) | los cuatro obligatorios en `success`, con la guarda |
 | `73823b9b` | decisiones sobre la propuesta y el inventario, solo documentos | [51883024430](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51883024430) | los cuatro obligatorios en `success`, con la guarda |
+| `b061f2fd` | decisión sobre la línea `Freeze:`, solo documentos | [51884945973](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51884945973) | los cuatro obligatorios en `success`, con la guarda |
 
 Hasta `7820aa87`, `build-plugin` corrió **sin** la guarda: esas corridas acreditan el punto de partida, no el cambio. La que acredita G1 es la de
 `d17a6eea`, leída en §9.3; un commit posterior solo se acredita a sí mismo.
@@ -497,7 +498,7 @@ El Owner decidió proponer `d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`, con condi
 | Requisito | Estado | Base |
 |---|---|---|
 | READY-01, alcance completo | se cumple | Un solo gate, cerrado. Nada diferido y ninguna enmienda |
-| READY-02, gates cerrados; decisiones y documentos versionados | se cumple con este registro | Documentos de producto, en `d17a6eea`. Las decisiones posteriores están en la rama, como aceptó el Owner |
+| READY-02, gates cerrados; decisiones y documentos versionados | se cumple con este registro | Documentos de producto, en `d17a6eea`. Las decisiones posteriores están en la rama, como aceptó el Owner. Entrada de FOUNDATIONS: no aplica, con su razón en el [contrato](../../initiatives/I-94-proteccion-referencias-autocad-ci.md) §5 |
 | READY-03, sin `REQUIRED` ni decisión pendiente | se cumple con este registro | Ningún `REQUIRED` abierto. El tráiler del Freeze, resuelto por el Owner ([decisión](../decisions/I-94.md) §12) |
 | READY-04, sincronizar con `main` | después de publicar este registro | Dato previo: `origin/main` sigue en `2e47ceec`, la base, y es ancestro de `d17a6eea`. No haría falta fusionar |
 | READY-05, pruebas focales y CI propio | después de READY-04 | Dato previo: CI de `push` en verde (§9.3) y laboratorio sobre ese mismo commit (§9.2) |
@@ -520,6 +521,11 @@ El Owner decidió proponer `d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`, con condi
 (Proposal V4 de I-56, P-12). Una decisión nueva obliga a otro commit y a volver a READY-02: se perdería `d17a6eea` y habría que repetir Windows. Siguen
 READY-06 a READY-09, la declaración del Candidato con su bloque ([guía manual](../../guias/validacion-manual-autocad.md) §7.1), su cobertura, el cierre
 documental, el merge, el CI posterior y el tag. Nada de eso está autorizado.
+
+**Primera ronda de READY, conservada.** El 2026-12-26, sobre la punta `b061f2fd`: READY-04 a las 02:36:51 UTC, con `origin/main` en la base y nada que fusionar,
+y READY-05 a las 02:36:53. INF-R1 se detuvo antes de READY-06, sin veredicto y sin `REQUIRED` nuevo, según traslada el orquestador. Pidió la entrada de
+FOUNDATIONS o la razón de que no aplique, y el detalle de READY-04 y READY-05. Atender lo primero crea este commit, así que READY vuelve a READY-02. El
+objeto sigue siendo `d17a6eea`.
 
 **Cruces con otras ramas**, el 2026-12-26: ninguna rama remota sin integrar toca el csproj del Plugin, `eng/ci`, `.github`, `AGENTS.md`, ADR-0003, la
 guía de despliegue ni la configuración de compilación. Solo coinciden en `docs/ROADMAP.md`, que se resuelve al integrar. Si otra se integra antes, `main`
