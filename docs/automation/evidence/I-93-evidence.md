@@ -24,6 +24,7 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `f5f5ef29ce0d7d45fc2c5292d761aaad4a10abb5` | Cierre de G1 | [51857264905](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51857264905) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `63bb322a8b3c05c6fe4cdece0dfb10d0832adfc8` | Turno de G2 | [51860717951](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51860717951) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `e4b1eb15ab0433197016744f3f9a195197bd2931` | **G2: el código que compara el motor con la tabla, y sus pruebas** | [51863289405](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51863289405) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `9b7b80f48996942a31fea33242f112e89bdd1bcb` | Evidencia y cierre de G2 | [51864678466](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51864678466) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
