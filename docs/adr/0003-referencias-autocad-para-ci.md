@@ -169,3 +169,17 @@ auditada; no amplía el alcance material del ADR ni autoriza cambios futuros sin
 - CI #50 (experimento E2) y CI #54/#55 (promocion limpia y gate documental).
 - `.github/workflows/ci.yml`, `eng/ci/verify-autocad-references.ps1` y
   `src/RackCad.Plugin/RackCad.Plugin.csproj`.
+
+## Notas posteriores
+
+- **2026-12-25 — Revision extraordinaria: opcion A, por decision del Owner.** «Revisó R1, sesión independiente de los hechos.» La excepcion se
+  restablece desde esa fecha, aunque los incumplimientos anteriores o los cambios desde el 2026-07-20 la hubieran revocado. Se limita al trabajo `Build
+  Plugin without AutoCAD` de GitHub Actions tal como estaba en `2e47ceeccd203490d5af4d57b7bacbdb2660da67` y a las copias anteriores equivalentes en
+  ramas abiertas, con las mismas versiones y las catorce restricciones. El Owner acepta internamente las corridas anteriores del CI; los usos fuera de
+  ese trabajo quedan registrados como incumplimientos. Medidas: (1) prohibicion expresa de esa via fuera de ese trabajo, en `AGENTS.md`, en la guia de
+  despliegue y en los contratos y encargos nuevos; (2) inventario y retirada selectiva de copias en la PC de trabajo, con confirmacion previa del
+  Owner, que tienen que quedar documentados antes del cierre del lote 1 y que esta nota no da por hechos; (3) una guarda que rechaza la via antes de
+  pedir los paquetes, con su arnes (I-94). La revision cubre esa guarda, su arnes y su llamada desde `verify-autocad-references.ps1`, y ningun otro
+  cambio. Sobre esa proteccion, el Owner decidio: «La excepción sigue vigente al incorporarla.» En el rollback, la guarda sale con el bloque
+  `PackageReference` y el arnes con `verify-autocad-references.ps1`. No resuelve la cuestion juridica ni afirma que Autodesk haya dado autorizacion
+  expresa. Se conserva la revision ordinaria del 2027-07-20. Decision: [I-94](../automation/decisions/I-94.md).

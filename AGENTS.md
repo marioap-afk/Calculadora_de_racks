@@ -142,6 +142,12 @@ a mano por esta razon). La unica excepcion es la referencia condicional compile-
 paquetes; cualquier cambio material exige nueva revision. Fuera de esa excepcion, solo el proyecto
 de tests usa paquetes (xunit, Test SDK). No agregar dependencias sin acuerdo explicito del usuario.
 
+**Los paquetes de AutoCAD solo los usa el CI.** Fuera del trabajo `Build Plugin without AutoCAD` esta prohibido usar
+`UseAutoCADNuGetReferences=true` para obtenerlos o para compilar el Plugin, tambien en sesiones en la nube. Fuera de ese trabajo, el Plugin se
+compila en Windows con las DLL de AutoCAD 2025 instaladas (§Comandos canonicos); sin AutoCAD, publica la rama y lo compila el CI. El proyecto
+rechaza esa via antes de pedir o usar ningun paquete de AutoCAD (`RACKCAD0301`, `RACKCAD0302`): no rodees la guarda ni consigas los paquetes de otra
+forma. Todos los contratos y encargos nuevos incluyen expresamente esta prohibicion.
+
 ## Pruebas — definicion de terminado
 
 **Autoridad y vigencia.** Esta seccion gobierna clases de prueba/evidencia, composicion Full,

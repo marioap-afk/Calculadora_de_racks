@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="RackCadGuardAutoCADPackages" TreatAsLocalProperty="_RackCadAutoCADPackagesJob;_RackCadWorkflowFile">
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
@@ -8,9 +8,26 @@
     <AutoCADInstallDir Condition="'$(AutoCADInstallDir)' == ''">C:\Program Files\Autodesk\AutoCAD 2025</AutoCADInstallDir>
     <UseAutoCADNuGetReferences Condition="'$(UseAutoCADNuGetReferences)' == ''">false</UseAutoCADNuGetReferences>
   </PropertyGroup>
+  <!-- ADR-0003 guard (I-94). The AutoCAD packages may be restored and used by ONE job only: "Build Plugin without
+       AutoCAD" (id build-plugin) of this repository's ci.yml, on a GitHub-hosted Windows runner, with the package
+       folder isolated under RUNNER_TEMP. The runner sets these variables; CI=true or GITHUB_ACTIONS=true alone
+       authorize nothing. They identify the job, they do not authenticate it: forging all of them is a deliberate
+       bypass that this guard cannot stop. -->
+  <PropertyGroup>
+    <_RackCadWorkflowFile>$(GITHUB_WORKFLOW_REF.Split(`@`)[0])</_RackCadWorkflowFile>
+    <_RackCadAutoCADPackagesJob>false</_RackCadAutoCADPackagesJob>
+    <_RackCadAutoCADPackagesJob Condition="'$(GITHUB_ACTIONS)' == 'true'
+                                           and '$(_RackCadWorkflowFile)' == 'marioap-afk/Calculadora_de_racks/.github/workflows/ci.yml'
+                                           and '$(GITHUB_JOB)' == 'build-plugin'
+                                           and '$(RUNNER_ENVIRONMENT)' == 'github-hosted'
+                                           and '$(RUNNER_OS)' == 'Windows'
+                                           and '$(RUNNER_TEMP)' != ''
+                                           and '$(RestorePackagesPath)' != ''
+                                           and $([MSBuild]::NormalizePath(`$(RestorePackagesPath)`).StartsWith($([MSBuild]::NormalizeDirectory(`$(RUNNER_TEMP)`))))">true</_RackCadAutoCADPackagesJob>
+  </PropertyGroup>
   <!-- Compile-only references for CI. AutoCAD remains required at runtime; Autodesk runtime
        assets are excluded and its DLLs must not be redistributed. -->
-  <ItemGroup Condition="'$(UseAutoCADNuGetReferences)' == 'true'">
+  <ItemGroup Condition="'$(UseAutoCADNuGetReferences)' == 'true' and '$(_RackCadAutoCADPackagesJob)' == 'true'">
     <PackageReference Include="AutoCAD.NET"
                       Version="[25.0.1]"
                       PrivateAssets="all"
@@ -44,6 +61,28 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <!-- ADR-0003 guard, part 1. InitialTargets runs it before any other target of this project, Restore and its inner
+       targets included, so an unauthorized request fails before NuGet asks for any AutoCAD package. The
+       PackageReference above is not declared in that case either. Inside Actions it also prints what it saw. -->
+  <Target Name="RackCadGuardAutoCADPackages">
+    <Message Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(UseAutoCADNuGetReferences)' == 'true' and '$(_RackCadAutoCADPackagesJob)' != 'true'"
+             Importance="high"
+             Text="ADR-0003, contexto recibido: workflow='$(_RackCadWorkflowFile)', GITHUB_JOB='$(GITHUB_JOB)', RUNNER_ENVIRONMENT='$(RUNNER_ENVIRONMENT)', RUNNER_OS='$(RUNNER_OS)'. Si los cuatro son los de build-plugin, falta que RestorePackagesPath este dentro de RUNNER_TEMP." />
+    <Error Condition="'$(UseAutoCADNuGetReferences)' == 'true' and '$(_RackCadAutoCADPackagesJob)' != 'true'"
+           Code="RACKCAD0301"
+           Text="ADR-0003: UseAutoCADNuGetReferences=true solo se permite en el trabajo 'Build Plugin without AutoCAD' del CI. No se ha pedido ningun paquete de AutoCAD. Quita esa propiedad, o la variable de entorno del mismo nombre: en Windows con AutoCAD 2025 instalado, compila con 'dotnet build src/RackCad.Plugin/RackCad.Plugin.csproj -c Debug'. Sin AutoCAD, tambien en la nube, el Plugin lo compila el CI al publicar la rama. No consigas esos paquetes por otra via." />
+  </Target>
+
+  <!-- ADR-0003 guard, part 2. An earlier restore can leave the packages in project.assets.json, and a build without
+       restore would compile against them even with the property off. A plain restore repairs the file. -->
+  <Target Name="RackCadGuardAutoCADAssets"
+          BeforeTargets="ResolvePackageAssets"
+          Condition="'$(_RackCadAutoCADPackagesJob)' != 'true' and Exists('$(ProjectAssetsFile)')">
+    <Error Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([System.IO.File]::ReadAllText('$(ProjectAssetsFile)')), '(?i)&quot;AutoCAD\.NET(\.[a-z]+)?[&quot;/]'))"
+           Code="RACKCAD0302"
+           Text="ADR-0003: una restauracion anterior dejo los paquetes de AutoCAD en project.assets.json, y solo se permiten en el CI. Restaura sin UseAutoCADNuGetReferences y vuelve a compilar: 'dotnet restore src/RackCad.Plugin/RackCad.Plugin.csproj --force'." />
+  </Target>
 
   <!-- Assemble the AutoCAD Autoloader bundle from the PUBLISH output. The canonical, reproducible
        flow is `dotnet publish` (deploy\build-bundle.ps1 wraps it; deploy\verify-bundle.ps1 checks it);

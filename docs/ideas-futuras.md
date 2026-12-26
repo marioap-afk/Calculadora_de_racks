@@ -2665,6 +2665,16 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
   distintos adelante y atrás, la derecha usa el troquel (estructural) o el perfil (formado) general.
 - **La matriz no se separa por lado:** el Owner lo decidió («Con las frontales basta»). No volver a proponerlo.
 
+## I-94 — después del cierre (2026-12-26)
+
+La guarda de los paquetes de AutoCAD está en `main`. Nada de esto está ordenado:
+
+- **La cabecera de `ci.yml` dice que el Plugin queda fuera del CI,** y el trabajo `build-plugin` lo compila. Es un comentario de antes de I-13: puede hacer creer que publicar la rama no comprueba el Plugin.
+- **La fila «Cero artifacts Autodesk» de ADR-0003** dice que solo se publica cobertura de tests, y ya no describe el CI.
+- **Las plantillas de contratos y encargos** (`TEMPLATE.md` y `PROMPT_TEMPLATES.md`) no traen la prohibición que `AGENTS.md` pide incluir en los nuevos.
+- **La guía de validación manual** no nombra `RACKCAD0301` ni `RACKCAD0302`; la de despliegue sí.
+- **La guarda no mira qué versión de AutoCAD hay en `AutoCADInstallDir`.** Una ruta a otra versión no da un error propio.
+
 ## I-88 — después del cierre (2026-12-23)
 
 «Viga», «Columna» y «Marco rígido» están en `main`. Nada de esto está ordenado:
