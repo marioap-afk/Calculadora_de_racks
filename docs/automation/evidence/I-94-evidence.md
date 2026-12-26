@@ -15,7 +15,8 @@ Revisión de G1: INF-R1, sobre ese commit. Diff conforme al Freeze; ningún REQU
 Windows con AutoCAD 2025: INF-01B, sesión local, 2026-12-25, sobre ese commit. Freeze §8, punto 4, en verde (§9.6)
 Cierre de G1: GATE PASS del Coordinator (INF-R1), con la excepción de orden que aceptó el Owner solo para G1 y ese commit (§9.7)
 Propuesta para Candidato: d17a6eea, con las condiciones del Owner (decisions §11)
-Estado: G1 cerrado. Detenido en READY-03: el commit de Freeze no lleva su tráiler y le toca al Owner (§9.8). Sin conformidad final ni Candidato
+Estado: G1 cerrado. READY-01 a READY-03 cumplidos con este registro; READY-04 y READY-05 se comprueban después de publicarlo (§9.8).
+        Sin conformidad final ni Candidato
 ```
 
 - Contrato: [I-94](../../initiatives/I-94-proteccion-referencias-autocad-ci.md). Decisión del Owner: [decisions/I-94](../decisions/I-94.md).
@@ -302,6 +303,7 @@ trabajo, no lo autentican**.
 | `32c2177f` | revisión de G1, A-15 y relevo de Windows, solo documentos | [51861033925](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51861033925) | los cuatro obligatorios en `success`, con la guarda |
 | `5db983a9` | evidencia de Windows, solo documentos | [51875952316](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51875952316) | los cuatro obligatorios en `success`, con la guarda |
 | `87aa74af` | cierre de G1, solo documentos | [51879190200](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51879190200) | los cuatro obligatorios en `success`, con la guarda |
+| `73823b9b` | decisiones sobre la propuesta y el inventario, solo documentos | [51883024430](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51883024430) | los cuatro obligatorios en `success`, con la guarda |
 
 Hasta `7820aa87`, `build-plugin` corrió **sin** la guarda: esas corridas acreditan el punto de partida, no el cambio. La que acredita G1 es la de
 `d17a6eea`, leída en §9.3; un commit posterior solo se acredita a sí mismo.
@@ -323,10 +325,10 @@ Hasta `7820aa87`, `build-plugin` corrió **sin** la guarda: esas corridas acredi
 
 | Qué | Quién |
 |---|---|
-| **Decidir sobre el tráiler que falta en el commit de Freeze, antes de READY-04 (§9.8)** | Owner |
-| Antes de declarar el Candidato: confirmar en Windows que el SDK sigue siendo 8.0.423 y que el árbol estaba limpio al empezar (§9.9) | sesión local |
+| Conformidad final, READY-06 | INF-R1, cuando lo coordine el orquestador |
+| Al declarar el Candidato: volver a leer en Windows el SDK, el HEAD y el estado del árbol (§9.9) | orquestador o sesión local |
 | Inventario de los tres paquetes en la PC de trabajo, a cargo de INF-02. La retirada, solo con confirmación previa del Owner. Aquí no se da nada por hecho | INF-02 y Owner |
-| READY, conformidad final, Candidato, orden de integración y tag: detalle en §9.8 | después |
+| Candidato, cobertura, cierre documental, orden de integración y tag: detalle en §9.8 | después |
 
 ## 9. G1: la implementación
 
@@ -487,21 +489,21 @@ Candidato.
 **Las tres condiciones del veredicto**, comprobadas al registrarlo: la aceptación queda en ese §10; `git diff --name-only d17a6eea` hasta este registro no
 lista nada fuera de `docs/`; e INF-R1 no deja ningún `REQUIRED`. READY-06 no está concedido.
 
-### 9.8 READY: dónde se detiene
+### 9.8 READY-01 a READY-05
 
 El Owner decidió proponer `d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`, con condiciones, y que el inventario no frena la revisión final
-([decisión](../decisions/I-94.md) §11). READY se satisface en orden, y **se detiene en READY-03**. Lectura de esta sesión:
+([decisión](../decisions/I-94.md) §11). READY se satisface en orden. Lectura de esta sesión:
 
 | Requisito | Estado | Base |
 |---|---|---|
 | READY-01, alcance completo | se cumple | Un solo gate, cerrado. Nada diferido y ninguna enmienda |
 | READY-02, gates cerrados; decisiones y documentos versionados | se cumple con este registro | Documentos de producto, en `d17a6eea`. Las decisiones posteriores están en la rama, como aceptó el Owner |
-| **READY-03, sin `REQUIRED` ni decisión pendiente** | **no se cumple** | Ningún `REQUIRED` abierto. Falta una decisión del Owner: el tráiler del Freeze |
-| READY-04, sincronizar con `main` | no realizado | Dato previo: `origin/main` sigue en `2e47ceec`, la base, y es ancestro de `d17a6eea`. No haría falta fusionar |
-| READY-05, pruebas focales y CI propio | no realizado | Dato previo: CI de `push` en verde (§9.3) y laboratorio sobre ese mismo commit (§9.2) |
+| READY-03, sin `REQUIRED` ni decisión pendiente | se cumple con este registro | Ningún `REQUIRED` abierto. El tráiler del Freeze, resuelto por el Owner ([decisión](../decisions/I-94.md) §12) |
+| READY-04, sincronizar con `main` | después de publicar este registro | Dato previo: `origin/main` sigue en `2e47ceec`, la base, y es ancestro de `d17a6eea`. No haría falta fusionar |
+| READY-05, pruebas focales y CI propio | después de READY-04 | Dato previo: CI de `push` en verde (§9.3) y laboratorio sobre ese mismo commit (§9.2) |
 
-**El tráiler que falta.** El commit de Freeze, `7df99c2e1fe873098c2c791a278620afd1836a52`, tenía que llevar la línea
-`Freeze: I-94 docs/initiatives/I-94-proposal-v3.md`, y no la lleva. Fue un descuido de esta sesión al congelar, y no lo detectó hasta ahora.
+**El tráiler que falta, aceptado por el Owner.** El commit de Freeze, `7df99c2e1fe873098c2c791a278620afd1836a52`, tenía que llevar la línea
+`Freeze: I-94 docs/initiatives/I-94-proposal-v3.md`, y no la lleva. Fue un descuido de esta sesión al congelar, y lo detectó al preparar READY.
 
 - **Qué lo exige.** El [lifecycle](../../INITIATIVE_LIFECYCLE.md) §6 manda verificar «la identidad y trailers exactos» en READY-09, y la
   [Proposal V4 de I-56](../../initiatives/I-56-proposal-v4.md), P-09, cuenta su ausencia como fallo de READY-09.
@@ -510,14 +512,14 @@ El Owner decidió proponer `d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`, con condi
 - **Lo que sí identifica el Freeze**, comprobado: acuerdo sobre `a82c091ed65608d63267ad3e98216475f0249b7e`, blob
   `041d10b851fbdaaf6b43e7848ef55e63e67bff36`; congelado, blob `3b632ed20a0d647b974c425677db240b813479d1`. Entre los dos cambian solo las líneas 3 y 5, las del
   acuerdo. Ese commit no toca nada más y nadie ha tocado el archivo después.
-- **Quién decide.** En I-81 faltó lo mismo: los revisores lo marcaron `REQUIRED` y lo aceptó el Owner, solo para I-81 y sin que sirva de
-  precedente ([decisión](../decisions/I-81.md) §21). Aquí hace falta la suya.
-- **Por qué ahora.** Después de READY-04, una decisión nueva obliga a otro commit y a volver a READY-02. Se perdería `d17a6eea` y habría que repetir Windows.
+- **Quién lo resolvió.** El Owner, solo para I-94 y solo esta omisión ([decisión](../decisions/I-94.md) §12). La de I-81, por el mismo motivo, no servía
+  de precedente ([decisión](../decisions/I-81.md) §21).
+- **Qué sigue en pie.** READY-09 se comprueba en su turno, con todo lo demás: acuerdo, diff permitido, unicidad e inmutabilidad.
 
-**Después de esa decisión**: registrarla, completar READY-03, y hacer READY-04 y READY-05. Desde READY-04 no hay commits intermedios: esos resultados y
-la conformidad van en el informe, y pasan a este archivo en el cierre (Proposal V4 de I-56, P-12). Siguen READY-06 a READY-09, la declaración del
-Candidato con su bloque ([guía manual](../../guias/validacion-manual-autocad.md) §7.1), su cobertura, el cierre documental, el merge, el CI posterior y el
-tag. Nada de eso está autorizado.
+**Desde READY-04 no hay commits intermedios.** Sus resultados, los de READY-05 y la conformidad van en el informe, y pasan a este archivo en el cierre
+(Proposal V4 de I-56, P-12). Una decisión nueva obliga a otro commit y a volver a READY-02: se perdería `d17a6eea` y habría que repetir Windows. Siguen
+READY-06 a READY-09, la declaración del Candidato con su bloque ([guía manual](../../guias/validacion-manual-autocad.md) §7.1), su cobertura, el cierre
+documental, el merge, el CI posterior y el tag. Nada de eso está autorizado.
 
 **Cruces con otras ramas**, el 2026-12-26: ninguna rama remota sin integrar toca el csproj del Plugin, `eng/ci`, `.github`, `AGENTS.md`, ADR-0003, la
 guía de despliegue ni la configuración de compilación. Solo coinciden en `docs/ROADMAP.md`, que se resuelve al integrar. Si otra se integra antes, `main`
@@ -534,10 +536,16 @@ Contra `AGENTS.md`, «Reutilización de evidencia», y las condiciones del Owner
 | Mismo alcance | Sí: las dos suites completas, `Category!=Legacy`, que es la definición de Full |
 | Mismo propósito | Lo cubre el Owner. INF-01B la limitó al punto 4 del Freeze §8, y la decisión §11 acepta reutilizarla |
 | Orden: commit, árbol limpio, ejecución, registro | Sí. Para el Candidato no se pide que sea antes del push, así que **la excepción de G1 ni hace falta ni se extiende aquí** |
-| Árbol limpio | Al terminar, declarado. **Al empezar no consta:** el relevo B.3 lo exige, y el resumen recibido no lo menciona |
-| Mismo SDK resuelto | Entonces, 8.0.423, declarado. **Que siga siéndolo no se puede comprobar desde la nube**, y hay que confirmarlo al declarar el Candidato |
+| Árbol limpio | Sí, al empezar y al terminar, declarado. Lo del principio lo acredita el registro previo a las pruebas, que leyó el orquestador |
+| Mismo SDK resuelto | Sí, declarado: 8.0.423 antes de las pruebas y otra vez el 2026-12-25 a las 20:33, hora local |
 
-Los dos puntos en negrita se responden leyendo, sin repetir pruebas. No afectan a READY-04 ni a READY-05. Si alguno falla, hay que repetir las pruebas.
+**Comprobado por el orquestador** en la copia de Windows de INF-01B, según declara; esta sesión no ha visto esos registros. El previo a las pruebas da SDK
+8.0.423, HEAD `d17a6eea` y árbol limpio. En la segunda lectura, con el ejecutable de usuario, siguen el mismo SDK, el mismo HEAD, el árbol
+`6eb165ea4ca1afc87a77c5387e08cb3ba27cd0f4` y ninguna diferencia. No fue otra ejecución de las suites.
+
+**Al declarar el Candidato hay que volver a leerlo.** `AGENTS.md` no fija el momento, pero la condición se juzga al reutilizar, y el Owner la
+aceptó en esos términos: «si la revisión, el entorno y el alcance siguen coincidiendo». Basta leer el SDK, el HEAD y el estado del árbol en esa copia. Si el SDK cambió,
+hay que repetir las pruebas locales.
 
 Los commits posteriores a `d17a6eea` tocan solo `docs/`, y cada uno tiene su propio CI en verde (§6). Eso los acredita a ellos: no añade evidencia a
 `d17a6eea`.
