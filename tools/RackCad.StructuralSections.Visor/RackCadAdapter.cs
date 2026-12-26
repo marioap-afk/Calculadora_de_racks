@@ -30,21 +30,54 @@ namespace RackCad.StructuralSections.Visor
                 throw new ArgumentNullException(nameof(spec));
             }
 
-            var input = EngineInput.From(spec);
-            var geometry = StructuralSectionGeometryFactory.Build(input.Section, input.Detail);
-            var instance = PrismaticSectionInstance.Create(
-                input.Section.SectionId, input.Length, input.Frame, input.RotationDegrees, input.Mirrored);
-            var text = input.FingerprintText(spec.Key);
+            return OrSayWhich(spec, () =>
+            {
+                var input = EngineInput.From(spec);
+                var geometry = StructuralSectionGeometryFactory.Build(input.Section, input.Detail);
+                var instance = input.Instance();
+                var text = input.FingerprintText(spec.Key);
 
-            return new DrawnPiece(
-                spec.Key,
-                input.Section.SectionId.Value,
-                input.Length,
-                text,
-                Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant(),
-                Corners(geometry, instance),
-                VisorNames.AllViews.ToDictionary(view => view, view => Strokes(geometry, instance, input.Detail, view)));
+                return new DrawnPiece(
+                    spec.Key,
+                    input.Section.SectionId.Value,
+                    input.Length,
+                    text,
+                    Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant(),
+                    geometry.RequestedDetail.ToString(),
+                    geometry.Diagnostics.Select(one => new EngineNotice(one.Code, one.Message)).ToArray(),
+                    Corners(geometry, instance),
+                    VisorNames.AllViews.ToDictionary(view => view, view => Strokes(geometry, instance, input.Detail, Viewpoint(view))));
+            });
         }
+
+        /// <summary>The 24 steps of the turn of the camera round a piece that does not move.</summary>
+        public static IReadOnlyList<TurnDrawing> Turn(PieceSpec spec)
+        {
+            if (spec == null)
+            {
+                throw new ArgumentNullException(nameof(spec));
+            }
+
+            return OrSayWhich(spec, () =>
+            {
+                var input = EngineInput.From(spec);
+                var geometry = StructuralSectionGeometryFactory.Build(input.Section, input.Detail);
+                var instance = input.Instance();
+                var corners = CornersInTheWorld(geometry, instance).ToArray();
+
+                return Enumerable.Range(0, CameraTurn.Steps)
+                    .Select(step => (Step: step, Viewpoint: Viewpoint(step)))
+                    .Select(one => new TurnDrawing(
+                        one.Step,
+                        Strokes(geometry, instance, input.Detail, one.Viewpoint),
+                        corners.Select(corner => (Neutral(one.Viewpoint.Project(corner.Start)), Neutral(one.Viewpoint.Project(corner.End)))).ToArray()))
+                    .ToArray();
+            });
+        }
+
+        public static CameraAxes Camera(DrawingView view) => Neutral(Viewpoint(view).Camera);
+
+        public static CameraAxes TurnCamera(int step) => Neutral(Viewpoint(step).Camera);
 
         /// <summary>The distance in the world, measured by RackCad in 3D and never on a drawing.</summary>
         public static double RealDistance(WorldPoint a, WorldPoint b) =>
@@ -54,11 +87,24 @@ namespace RackCad.StructuralSections.Visor
         public static double DrawingDistance(DrawingPoint a, DrawingPoint b) =>
             Vector2D.Between(new Point2D(a.H, a.V), new Point2D(b.H, b.V)).Length;
 
+        /// <summary>The engine rejects a piece with an exception of its own, which does not always say which piece it was.</summary>
+        private static T OrSayWhich<T>(PieceSpec spec, Func<T> draw)
+        {
+            try
+            {
+                return draw();
+            }
+            catch (Exception error) when (!(error is VisorException))
+            {
+                throw new VisorException("El motor rechaza la pieza " + spec.Key + ": " + error.Message, error);
+            }
+        }
+
         private static IReadOnlyList<DrawnStroke> Strokes(
-            StructuralSectionGeometry geometry, PrismaticSectionInstance instance, SectionDetailLevel detail, DrawingView view)
+            StructuralSectionGeometry geometry, PrismaticSectionInstance instance, SectionDetailLevel detail, SectionViewpoint viewpoint)
         {
             var plan = StructuralSectionPlanBuilder.Build(
-                geometry, instance, new SectionRepresentationOptions { Viewpoint = Viewpoint(view), Detail = detail });
+                geometry, instance, new SectionRepresentationOptions { Viewpoint = viewpoint, Detail = detail });
 
             return plan.Curves
                 .Select(curve => new DrawnStroke(Role(curve.Role), curve.IsClosed, curve.Points.Select(Neutral)))
@@ -69,36 +115,46 @@ namespace RackCad.StructuralSections.Visor
         /// The corners in the order the engine walks each contour: E1 is where the outer one starts and H1 where the hole starts.
         /// Where there is a rounding the engine has no vertex, so the two ends of the arc get a name each.
         /// </summary>
-        private static IReadOnlyList<DrawnCorner> Corners(StructuralSectionGeometry geometry, PrismaticSectionInstance instance)
+        private static IReadOnlyList<DrawnCorner> Corners(StructuralSectionGeometry geometry, PrismaticSectionInstance instance) =>
+            CornersInTheWorld(geometry, instance)
+                .Select(corner => new DrawnCorner(
+                    (corner.IsHole ? "H" : "E") + corner.Number.ToString(CultureInfo.InvariantCulture),
+                    corner.IsHole,
+                    corner.IsArcEnd,
+                    Neutral(corner.Section),
+                    Neutral(corner.Start),
+                    Neutral(corner.End),
+                    VisorNames.AllViews.ToDictionary(
+                        view => view,
+                        view => (Neutral(Viewpoint(view).Project(corner.Start)), Neutral(Viewpoint(view).Project(corner.End))))))
+                .ToArray();
+
+        private static IEnumerable<(int Number, bool IsHole, bool IsArcEnd, Point2D Section, Point3D Start, Point3D End)> CornersInTheWorld(
+            StructuralSectionGeometry geometry, PrismaticSectionInstance instance)
         {
-            var corners = new List<DrawnCorner>();
             var posture = instance.SectionTransform();
-            var contours = geometry.AllContours().ToArray();
+            var isHole = false;
 
-            for (var contour = 0; contour < contours.Length; contour++)
+            foreach (var contour in geometry.AllContours())
             {
-                var number = 0;
+                var segments = contour.Segments;
 
-                foreach (var point in contours[contour].Segments.Select(segment => segment.Start))
+                for (var i = 0; i < segments.Count; i++)
                 {
-                    number++;
+                    var point = segments[i].Start;
                     var oriented = posture.Apply(point);
-                    var start = instance.Frame.ToWorld(oriented, 0.0);
-                    var end = instance.Frame.ToWorld(oriented, instance.Length);
 
-                    corners.Add(new DrawnCorner(
-                        (contour == 0 ? "E" : "H") + number.ToString(CultureInfo.InvariantCulture),
-                        contour > 0,
-                        Neutral(point),
-                        Neutral(start),
-                        Neutral(end),
-                        VisorNames.AllViews.ToDictionary(
-                            view => view,
-                            view => (Neutral(Viewpoint(view).Project(start)), Neutral(Viewpoint(view).Project(end))))));
+                    yield return (
+                        i + 1,
+                        isHole,
+                        segments[i].IsArc || segments[(i + segments.Count - 1) % segments.Count].IsArc,
+                        point,
+                        instance.Frame.ToWorld(oriented, 0.0),
+                        instance.Frame.ToWorld(oriented, instance.Length));
                 }
-            }
 
-            return corners;
+                isHole = true;
+            }
         }
 
         private static SectionViewpoint Viewpoint(DrawingView view)
@@ -112,6 +168,9 @@ namespace RackCad.StructuralSections.Visor
                 default: throw new ArgumentOutOfRangeException(nameof(view), view, "Vista desconocida.");
             }
         }
+
+        private static SectionViewpoint Viewpoint(int step) =>
+            SectionViewpoint.Custom(Axis(CameraTurn.From(step)), Axis(CameraTurn.Up));
 
         private static StrokeRole Role(SectionCurveRole role)
         {
@@ -130,6 +189,11 @@ namespace RackCad.StructuralSections.Visor
         private static DrawingPoint Neutral(Point2D point) => new DrawingPoint(point.X, point.Y);
 
         private static WorldPoint Neutral(Point3D point) => new WorldPoint(point.X, point.Y, point.Z);
+
+        private static WorldPoint Neutral(Vector3D vector) => new WorldPoint(vector.X, vector.Y, vector.Z);
+
+        private static CameraAxes Neutral(LocalFrame3D camera) =>
+            new CameraAxes(Neutral(camera.AxisX), Neutral(camera.AxisY), Neutral(camera.AxisZ));
 
         private static Point3D Point(WorldPoint point) => new Point3D(point.X, point.Y, point.Z);
 
@@ -181,6 +245,9 @@ namespace RackCad.StructuralSections.Visor
                         Point(spec.Placement.Origin), Axis(spec.Placement.AxisX), Axis(spec.Placement.AxisY), Axis(spec.Placement.AxisZ))
                 };
             }
+
+            public PrismaticSectionInstance Instance() =>
+                PrismaticSectionInstance.Create(Section.SectionId, Length, Frame, RotationDegrees, Mirrored);
 
             /// <summary>One <c>key=value</c> line per datum, in the order fixed by the design (§6), with LF line ends.</summary>
             public string FingerprintText(string key)

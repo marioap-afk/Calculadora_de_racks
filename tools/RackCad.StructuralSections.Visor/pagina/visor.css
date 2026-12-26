@@ -1,0 +1,130 @@
+html {
+  --tinta: #17212b;
+  --suave: #5a6672;
+  --papel: #ffffff;
+  --fondo: #eef1f4;
+  --raya: #cfd6dd;
+  --hueco: #0b63b0;
+  --halo: #f3a712;
+  --bien: #1b6e40;
+  --bien-fondo: #e4f3ea;
+  --mal: #a61b1b;
+  --mal-fondo: #fbe9e7;
+  color-scheme: light;
+  font: 15px/1.45 system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  color: var(--tinta);
+  background: var(--fondo);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { max-width: 1320px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.1rem; margin: 0 0 4px; }
+h3 { font-size: .95rem; margin: 14px 0 4px; }
+p { margin: 0 0 8px; }
+code, pre, td { font-variant-numeric: tabular-nums; }
+code, pre { font-family: ui-monospace, Consolas, "Liberation Mono", monospace; font-size: .86em; }
+code { overflow-wrap: anywhere; }
+pre { margin: 6px 0 0; white-space: pre-wrap; }
+ul { margin: 0 0 8px; padding-left: 20px; }
+.nota { color: var(--suave); font-size: .86rem; }
+
+#portada, #elegir, #dibujos, #herramientas, #piezas, #procedencia {
+  background: var(--papel);
+  border: 1px solid var(--raya);
+  border-radius: 6px;
+  padding: 16px;
+}
+#portada { margin-bottom: 12px; }
+#procedencia { margin-top: 12px; }
+.desliza { overflow-x: auto; }
+
+/* Resultados */
+#resultado, #control, #codigo, .veredicto { padding: 7px 11px; border-radius: 4px; border-left: 4px solid var(--suave); background: var(--fondo); }
+#resultado { font-size: 1.15rem; }
+#resultado.bien, #control.bien, .veredicto.bien { border-color: var(--bien); background: var(--bien-fondo); }
+#resultado.mal, #control.mal, #codigo.mal, .veredicto.mal { border-color: var(--mal); background: var(--mal-fondo); }
+.veredicto { font-weight: 600; margin: 12px 0 8px; }
+.veredicto.control { border-color: var(--halo); }
+ul.mal { color: var(--mal); }
+.defecto { border-left: 4px solid var(--halo); padding: 7px 11px; background: #fff6e2; }
+
+/* Tablas */
+table { border-collapse: collapse; font-size: .9rem; margin: 8px 0; }
+caption { text-align: left; color: var(--suave); padding-bottom: 4px; }
+th, td { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid var(--raya); vertical-align: top; }
+thead th { color: var(--suave); font-weight: 600; }
+tbody th { font-weight: 500; }
+tr.incumple td, tr.incumple th { color: var(--mal); font-weight: 600; }
+#comparaciones { width: 100%; }
+#comparaciones td { padding: 3px 6px 3px 0; }
+#comparaciones button { width: 100%; }
+#huellas code { font-size: .78rem; }
+#huellas td { white-space: nowrap; }
+#huellas td code { overflow-wrap: normal; }
+
+/* Controles */
+button, select { font: inherit; color: inherit; background: var(--papel); border: 1px solid #98a4b0; border-radius: 4px; padding: 5px 9px; min-height: 34px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { background: var(--fondo); }
+button:disabled, select:disabled { opacity: .45; cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #6ea8dc; outline-offset: 1px; }
+#comparaciones button.bien { background: var(--bien-fondo); border-color: #9cc9ae; color: var(--bien); }
+#comparaciones button.mal { background: var(--mal-fondo); border-color: var(--mal); color: var(--mal); font-weight: 700; }
+#comparaciones button[aria-current="true"] { box-shadow: 0 0 0 2px var(--tinta); }
+form label { display: block; margin-bottom: 8px; font-size: .9rem; }
+form select { display: block; width: 100%; margin-top: 2px; }
+form > button { width: 100%; margin-bottom: 8px; }
+.botones { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+fieldset { border: 0; border-top: 1px solid var(--raya); margin: 0 0 6px; padding: 6px 0; }
+fieldset:first-child { border-top: 0; }
+legend { font-weight: 600; padding: 0 8px 0 0; }
+input[type="checkbox"] { width: 16px; height: 16px; vertical-align: -3px; }
+#medir dl, #piezas dl, #procedencia dl { margin: 6px 0; }
+dt { color: var(--suave); font-size: .84rem; }
+dd { margin: 0 0 6px; font-variant-numeric: tabular-nums; }
+#real, #en-dibujo { font-size: 1.1rem; font-weight: 600; }
+
+/* Muestra de cada línea junto a su casilla */
+form i { display: inline-block; width: 24px; margin: 0 6px 0 3px; vertical-align: middle; border-top: 2.5px solid var(--tinta); }
+form i.larga { border-top-width: 1.2px; }
+form i.hueco, form i.perfil-hueco { border-color: var(--hueco); }
+form i.larga-hueco { border-color: var(--hueco); border-top-width: 1.2px; }
+form i.tabla { border-top: 8px solid var(--halo); opacity: .6; }
+
+/* Disposición */
+#visor { display: grid; gap: 12px; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); grid-template-areas: "elegir dibujos" "herramientas dibujos" "herramientas piezas"; grid-template-rows: auto auto 1fr; }
+#visor > noscript { grid-column: 1 / -1; }
+#elegir { grid-area: elegir; }
+#dibujos { grid-area: dibujos; }
+#herramientas { grid-area: herramientas; align-self: start; }
+#piezas { grid-area: piezas; }
+
+/* El dibujo */
+article svg { display: block; width: 100%; height: clamp(300px, 62vh, 680px); background: var(--papel); border: 1px solid var(--raya); border-radius: 4px; cursor: grab; }
+article svg.ampliado { touch-action: none; }
+article svg:active { cursor: grabbing; }
+#almacen { display: none; }
+.desde { color: var(--suave); }
+polyline, polygon { fill: none; stroke: var(--tinta); stroke-width: 2.2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.larga, .larga-hueco { stroke-width: 1.2px; }
+.motor .hueco, .motor .perfil-hueco, .motor .larga-hueco { stroke: var(--hueco); }
+.tabla polyline, .tabla polygon { stroke: var(--halo); stroke-width: 8px; stroke-opacity: .55; }
+article .tabla, .diferencias { display: none; }
+.con-tabla article .tabla { display: inline; }
+.con-tabla .diferencias { display: block; }
+.sin-contorno article .contorno, .sin-hueco article .hueco, .sin-perfil article .perfil, .sin-perfil-hueco article .perfil-hueco,
+.sin-larga article .larga, .sin-larga-hueco article .larga-hueco { display: none; }
+
+/* Las dos esquinas elegidas */
+#marcas line { stroke: #c2185b; stroke-width: 1.5px; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+#marcas .punto { stroke-width: 9px; stroke-dasharray: none; stroke-linecap: round; }
+#marcas text { fill: #c2185b; font-weight: 600; paint-order: stroke; stroke: var(--papel); stroke-width: 4px; vector-effect: non-scaling-stroke; }
+
+@media (max-width: 860px) {
+  #visor { grid-template-columns: minmax(0, 1fr); grid-template-areas: "elegir" "dibujos" "herramientas" "piezas"; grid-template-rows: none; }
+  #comparaciones th, #comparaciones td { padding-right: 4px; }
+  #comparaciones button { padding: 5px 6px; }
+  article svg { height: 58vh; }
+}

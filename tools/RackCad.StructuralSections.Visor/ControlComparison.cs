@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace RackCad.StructuralSections.Visor
@@ -36,11 +35,18 @@ namespace RackCad.StructuralSections.Visor
             (DrawingView.Isometric, StrokeRole.EndProfileHole, 0.0349)
         };
 
-        private ControlComparison(IReadOnlyList<ViewComparison> views, IReadOnlyList<string> problems)
+        private ControlComparison(DrawnPiece piece, ReferenceTable table, IReadOnlyList<ViewComparison> views)
         {
+            Piece = piece;
+            Table = table;
             Views = views;
-            Problems = problems;
+            Problems = views.SelectMany(view => view.Roles.SelectMany(role => ProblemsOf(view.View, role))).ToArray();
         }
+
+        public DrawnPiece Piece { get; }
+
+        /// <summary>The table the control borrows: it is not the one of its piece.</summary>
+        public ReferenceTable Table { get; }
 
         public IReadOnlyList<ViewComparison> Views { get; }
 
@@ -60,9 +66,11 @@ namespace RackCad.StructuralSections.Visor
                     ". Recibió la pieza " + piece.Fingerprint + " y la tabla " + table.FileFingerprint + ".");
             }
 
-            var views = ReferenceComparison.Views(piece, table);
-            return new ControlComparison(views, views.SelectMany(view => view.Roles.SelectMany(role => ProblemsOf(view.View, role))).ToArray());
+            return new ControlComparison(piece, table, ReferenceComparison.Views(piece, table));
         }
+
+        /// <summary>This control with other results, so that the tests can see what is said when it does not do its job.</summary>
+        internal ControlComparison With(IReadOnlyList<ViewComparison> views) => new ControlComparison(Piece, Table, views);
 
         private static IEnumerable<string> ProblemsOf(DrawingView view, RoleComparison role)
         {
@@ -95,6 +103,6 @@ namespace RackCad.StructuralSections.Visor
             return problems;
         }
 
-        private static string Inches(double value) => value.ToString("0.0000", CultureInfo.InvariantCulture) + " in";
+        private static string Inches(double value) => VisorNumbers.Inches(value) + " in";
     }
 }

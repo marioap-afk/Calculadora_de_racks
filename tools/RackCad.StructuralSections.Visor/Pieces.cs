@@ -44,6 +44,9 @@ namespace RackCad.StructuralSections.Visor
     {
         public string Key { get; init; }
 
+        /// <summary>What the page calls it.</summary>
+        public string Title { get; init; }
+
         public PieceFamily Family { get; init; }
 
         public string Designation { get; init; }
@@ -102,20 +105,20 @@ namespace RackCad.StructuralSections.Visor
         {
             new PieceSpec
             {
-                Key = "CASO-1", Family = PieceFamily.W, Designation = "W_10X6", Detail = PieceDetail.Tabulated,
+                Key = "CASO-1", Title = "Caso 1 · Perfil W", Family = PieceFamily.W, Designation = "W_10X6", Detail = PieceDetail.Tabulated,
                 Height = 10, Width = 6, Thickness = 0.5, FlangeThickness = 0.75, KDesign = 1.25, Length = 24
             },
             new PieceSpec
             {
-                Key = "CASO-2", Family = PieceFamily.Channel, Designation = "C_8X3", Detail = PieceDetail.Tabulated,
+                Key = "CASO-2", Title = "Caso 2 · Canal", Family = PieceFamily.Channel, Designation = "C_8X3", Detail = PieceDetail.Tabulated,
                 Height = 8, Width = 3, Thickness = 0.25, FlangeThickness = 0.5, KDesign = 1, CentroidX = 0.9, Length = 18
             },
-            Angle with { Key = "CASO-3" },
-            Tube with { Key = "CASO-4" },
-            Angle with { Key = "CASO-5", Mirrored = true, RotationDegrees = 90 },
+            Angle with { Key = "CASO-3", Title = "Caso 3 · Ángulo" },
+            Tube with { Key = "CASO-4", Title = "Caso 4 · Tubo" },
+            Angle with { Key = "CASO-5", Title = "Caso 5 · Ángulo espejado y girado", Mirrored = true, RotationDegrees = 90 },
             Angle with
             {
-                Key = "CASO-6", Mirrored = true, RotationDegrees = 90,
+                Key = "CASO-6", Title = "Caso 6 · Ángulo colocado", Mirrored = true, RotationDegrees = 90,
                 Placement = new PiecePlacement(
                     new WorldPoint(8, 16, 32), new WorldPoint(0, 1, 0), new WorldPoint(0, 0, 1), new WorldPoint(1, 0, 0))
             }
@@ -123,7 +126,7 @@ namespace RackCad.StructuralSections.Visor
 
         /// <summary>The tube of case 4 with its nominal wall set to 0.465. It exists to be compared with a table that is not its own.</summary>
         public static PieceSpec Control { get; } =
-            Tube with { Key = "CONTROL-1", Designation = "HSS_8X4_CONTROL", Thickness = 0.465 };
+            Tube with { Key = "CONTROL-1", Title = "Control · Tubo de pared 0.465", Designation = "HSS_8X4_CONTROL", Thickness = 0.465 };
 
         /// <summary>Sharp 4 × 4 tube, only for tests: two of its corners coincide in the isometric and are 6.9282 in apart in 3D.</summary>
         public static PieceSpec SharpTube { get; } = new PieceSpec

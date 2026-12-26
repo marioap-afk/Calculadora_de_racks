@@ -27,19 +27,10 @@ namespace RackCad.StructuralSections.Visor
 
         private static IEnumerable<Piece> PiecesOf(ReferenceSide side)
         {
-            if (side.Arc == null)
-            {
-                yield return new Piece(side.From, side.To);
-                yield break;
-            }
-
-            var sweep = Math.Abs(side.Arc.Sweep);
-            var steps = Math.Max(1, (int)Math.Ceiling(sweep / (2.0 * Math.Acos(1.0 - Math.Min(1.0, ArcError / side.Arc.Radius)))));
             var previous = side.From;
 
-            for (var i = 1; i <= steps; i++)
+            foreach (var next in side.Trace(ArcError))
             {
-                var next = i == steps ? side.To : side.Arc.At(sweep * i / steps);
                 yield return new Piece(previous, next);
                 previous = next;
             }

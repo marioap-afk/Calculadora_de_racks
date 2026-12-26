@@ -42,13 +42,21 @@ namespace RackCad.StructuralSections.Visor
         public int Matching => Cases.Sum(one => one.Views.Count(view => view.Matches));
 
         /// <summary>Reads the six tables, draws the pieces and compares them. Without all six tables there is no result.</summary>
-        public static ReferenceComparison Run(string tableDirectory)
+        public static ReferenceComparison Run(string tableDirectory) => Run(tableDirectory, Pieces.Cases, Pieces.Control);
+
+        /// <summary>The same with other pieces. One that is not the one its table declares is rejected all the same.</summary>
+        public static ReferenceComparison Run(string tableDirectory, IReadOnlyList<PieceSpec> cases, PieceSpec control)
         {
             var tables = ReferenceTableReader.ReadAll(tableDirectory);
 
+            if (cases == null || cases.Count != tables.Count)
+            {
+                throw new VisorException("Hace falta una pieza por cada tabla.");
+            }
+
             return new ReferenceComparison(
-                Pieces.Cases.Zip(tables, (piece, table) => Compare(RackCadAdapter.Draw(piece), table)).ToArray(),
-                ControlComparison.Run(RackCadAdapter.Draw(Pieces.Control), tables[ControlComparison.TableCase - 1]));
+                cases.Zip(tables, (piece, table) => Compare(RackCadAdapter.Draw(piece), table)).ToArray(),
+                ControlComparison.Run(RackCadAdapter.Draw(control), tables[ControlComparison.TableCase - 1]));
         }
 
         /// <summary>Compares a piece with a table. A piece that is not the one the table declares is ALWAYS rejected here.</summary>

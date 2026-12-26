@@ -172,7 +172,7 @@ namespace RackCad.StructuralSections.Visor
             if (Math.Abs(repeated) > RepeatedLengthTolerance)
             {
                 breaches.Add(new RuleBreach(RuleCondition.NothingRepeatedOrSplit,
-                    "hay " + repeated.ToString("0.0000", CultureInfo.InvariantCulture) + " in de largo repetido"));
+                    "hay " + VisorNumbers.RepeatedInches(repeated) + " in de largo repetido"));
             }
 
             if (isContour)

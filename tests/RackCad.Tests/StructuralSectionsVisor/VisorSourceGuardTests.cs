@@ -117,6 +117,25 @@ namespace RackCad.Tests
                 member => SignatureTypes(member).SelectMany(Unfold).Any(IsOfTheProduct));
         }
 
+        // ================================================================ INV-20
+
+        /// <summary>A page is written whole or not at all because everything that is written goes through <see cref="PageFile"/>.</summary>
+        [Fact]
+        public void INV20_SOLO_UN_ARCHIVO_DEL_VISOR_SABE_ESCRIBIR()
+        {
+            var sources = Directory.GetFiles(Path.Combine(RepoRoot, "tools", ProjectName), "*.cs", SearchOption.AllDirectories)
+                .Where(IsVersioned)
+                .ToArray();
+
+            Assert.Equal("PageFile.cs", Path.GetFileName(Assert.Single(sources, file => WritesFiles(File.ReadAllText(file)))));
+
+            Assert.True(WritesFiles("File.WriteAllBytes(path, page);"));
+            Assert.True(WritesFiles("System.IO.File . Create(path)"));
+            Assert.True(WritesFiles("using (var s = new StreamWriter(path)) { }"));
+            Assert.True(WritesFiles("new FileInfo(path).Open(FileMode.Create)"));
+            Assert.False(WritesFiles("PageFile.Write(path, stream => stream.Write(File.ReadAllBytes(table)));"));
+        }
+
         // ================================================================ the guards
 
         private static IReadOnlyList<string> ProjectProblems(string project)
@@ -149,6 +168,9 @@ namespace RackCad.Tests
 
         private static bool NamesRackCad(string text) => Regex.IsMatch(text,
             @"RackCad\s*\.\s*(Application|Domain)\b|(?<!\w)(Application|Domain)\s*\.\s*[A-Z]|\busing\s+(Application|Domain)\s*;");
+
+        private static bool WritesFiles(string text) => Regex.IsMatch(text,
+            @"\bFile\s*\.\s*(Write|Append|Create|Open|Copy|Move|Replace|Delete)|\b(FileStream|StreamWriter|FileInfo|BinaryWriter)\b");
 
         private static bool IsPrivate(MemberInfo member) => member switch
         {

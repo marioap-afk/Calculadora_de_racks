@@ -10,6 +10,7 @@
        Cero NuGet (ADR-0012): solo la BCL. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
     <RootNamespace>RackCad.StructuralSections.Visor</RootNamespace>
     <AssemblyName>RackCad.StructuralSections.Visor</AssemblyName>
     <IsPackable>false</IsPackable>
@@ -19,5 +20,15 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\RackCad.Application\RackCad.Application.csproj" />
+  </ItemGroup>
+
+  <!-- El aspecto y los controles de la pagina. Van dentro del ejecutable y acaban dentro del HTML. -->
+  <ItemGroup>
+    <EmbeddedResource Include="pagina\visor.css" LogicalName="visor.css" />
+    <EmbeddedResource Include="pagina\visor.js" LogicalName="visor.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RackCad.Tests" />
   </ItemGroup>
 </Project>

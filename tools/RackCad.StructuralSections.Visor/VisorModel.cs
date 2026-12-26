@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace RackCad.StructuralSections.Visor
@@ -67,6 +68,24 @@ namespace RackCad.StructuralSections.Visor
             role = index < 0 ? default : (StrokeRole)index;
             return index >= 0;
         }
+    }
+
+    /// <summary>How a length is written, the same in every language.</summary>
+    public static class VisorNumbers
+    {
+        /// <summary>Four decimals. Zero has no sign.</summary>
+        public static string Inches(double value)
+        {
+            var text = value.ToString("0.0000", CultureInfo.InvariantCulture);
+            return text == "-0.0000" ? "0.0000" : text;
+        }
+
+        /// <summary>Four decimals too, unless they would hide a length that is over the limit.</summary>
+        public static string RepeatedInches(double value) =>
+            Math.Abs(value) > ComparisonRule.RepeatedLengthTolerance && Math.Abs(value) < 0.0001 ? Short(value) : Inches(value);
+
+        /// <summary>As many decimals as it needs, up to ten.</summary>
+        public static string Short(double value) => value.ToString("0.##########", CultureInfo.InvariantCulture);
     }
 
     /// <summary>A point of a drawing, in inches: horizontal and vertical.</summary>
@@ -145,6 +164,7 @@ namespace RackCad.StructuralSections.Visor
         public DrawnCorner(
             string name,
             bool isHole,
+            bool isArcEnd,
             DrawingPoint section,
             WorldPoint start,
             WorldPoint end,
@@ -152,6 +172,7 @@ namespace RackCad.StructuralSections.Visor
         {
             Name = name;
             IsHole = isHole;
+            IsArcEnd = isArcEnd;
             Section = section;
             Start = start;
             End = end;
@@ -162,6 +183,9 @@ namespace RackCad.StructuralSections.Visor
         public string Name { get; }
 
         public bool IsHole { get; }
+
+        /// <summary>Where a rounding starts or ends: there is no vertex here, only the end of an arc.</summary>
+        public bool IsArcEnd { get; }
 
         /// <summary>(x, y) in the section, in the starting posture.</summary>
         public DrawingPoint Section { get; }
@@ -175,6 +199,54 @@ namespace RackCad.StructuralSections.Visor
         public (DrawingPoint Start, DrawingPoint End) In(DrawingView view) => _projected[view];
     }
 
+    /// <summary>Something the engine says about a piece, with its own words.</summary>
+    public sealed class EngineNotice
+    {
+        public EngineNotice(string code, string message)
+        {
+            Code = code;
+            Message = message;
+        }
+
+        public string Code { get; }
+
+        public string Message { get; }
+    }
+
+    /// <summary>The three axes of a camera, in the world: where the picture goes right, where it goes up, and where it is looked at from.</summary>
+    public sealed class CameraAxes
+    {
+        public CameraAxes(WorldPoint right, WorldPoint up, WorldPoint from)
+        {
+            Right = right;
+            Up = up;
+            From = from;
+        }
+
+        public WorldPoint Right { get; }
+
+        public WorldPoint Up { get; }
+
+        public WorldPoint From { get; }
+    }
+
+    /// <summary>One step of the turn of the camera: what the engine draws and where it puts each corner, in the order of the piece.</summary>
+    public sealed class TurnDrawing
+    {
+        public TurnDrawing(int step, IReadOnlyList<DrawnStroke> strokes, IReadOnlyList<(DrawingPoint Start, DrawingPoint End)> corners)
+        {
+            Step = step;
+            Strokes = strokes;
+            Corners = corners;
+        }
+
+        public int Step { get; }
+
+        public IReadOnlyList<DrawnStroke> Strokes { get; }
+
+        public IReadOnlyList<(DrawingPoint Start, DrawingPoint End)> Corners { get; }
+    }
+
     /// <summary>A piece as the engine draws it, already without any type of the engine.</summary>
     public sealed class DrawnPiece
     {
@@ -186,6 +258,8 @@ namespace RackCad.StructuralSections.Visor
             double length,
             string fingerprintText,
             string fingerprint,
+            string detail,
+            IReadOnlyList<EngineNotice> notices,
             IReadOnlyList<DrawnCorner> corners,
             IReadOnlyDictionary<DrawingView, IReadOnlyList<DrawnStroke>> drawings)
         {
@@ -194,6 +268,8 @@ namespace RackCad.StructuralSections.Visor
             Length = length;
             FingerprintText = fingerprintText;
             Fingerprint = fingerprint;
+            Detail = detail;
+            Notices = notices;
             Corners = corners;
             _drawings = drawings;
         }
@@ -208,6 +284,11 @@ namespace RackCad.StructuralSections.Visor
         public string FingerprintText { get; }
 
         public string Fingerprint { get; }
+
+        /// <summary>The level of detail the engine was asked for, with the name the engine gives it.</summary>
+        public string Detail { get; }
+
+        public IReadOnlyList<EngineNotice> Notices { get; }
 
         public IReadOnlyList<DrawnCorner> Corners { get; }
 

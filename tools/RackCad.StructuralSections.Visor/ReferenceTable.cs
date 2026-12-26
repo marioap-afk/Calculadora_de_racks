@@ -97,6 +97,26 @@ namespace RackCad.StructuralSections.Visor
 
         /// <summary>How long the side is on the piece and not on the drawing, which foreshortens it.</summary>
         public double SectionLength { get; }
+
+        /// <summary>
+        /// The points that draw the side after its first one. An arc is drawn with straight pieces that never get further from it than
+        /// <paramref name="error"/>, in inches.
+        /// </summary>
+        public IEnumerable<DrawingPoint> Trace(double error)
+        {
+            if (Arc != null)
+            {
+                var sweep = Math.Abs(Arc.Sweep);
+                var steps = Math.Max(1, (int)Math.Ceiling(sweep / (2.0 * Math.Acos(1.0 - Math.Min(1.0, error / Arc.Radius)))));
+
+                for (var i = 1; i < steps; i++)
+                {
+                    yield return Arc.At(sweep * i / steps);
+                }
+            }
+
+            yield return To;
+        }
     }
 
     /// <summary>A line or a contour of the table.</summary>
