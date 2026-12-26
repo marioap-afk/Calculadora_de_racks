@@ -94,9 +94,9 @@ el cierre.
 
 ## 8. Gates funcionales
 
-Uno: **G1, la protección y sus normas** ([Freeze](I-94-proposal-v3.md) §8). Implementado, con CI leído, revisado por INF-R1 sin `REQUIRED`
-abiertos y validado en Windows con AutoCAD 2025 por una sesión local. **Falta que el Coordinator confirme el cierre**; después, READY, conformidad final
-y Candidato. [Paquete de revisión](I-94-g1-review-package.md), [evidencia](../automation/evidence/I-94-evidence.md) §9.
+Uno: **G1, la protección y sus normas** ([Freeze](I-94-proposal-v3.md) §8). **Cerrado:** `GATE PASS` del Coordinator, con una
+excepción de orden que el Owner aceptó solo para este gate ([decisión](../automation/decisions/I-94.md) §10). Faltan READY, la conformidad final y el
+Candidato. [Paquete de revisión](I-94-g1-review-package.md), [evidencia](../automation/evidence/I-94-evidence.md) §9.
 
 ## 9. Owner Validation
 
