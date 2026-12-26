@@ -25,6 +25,8 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `63bb322a8b3c05c6fe4cdece0dfb10d0832adfc8` | Turno de G2 | [51860717951](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51860717951) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `e4b1eb15ab0433197016744f3f9a195197bd2931` | **G2: el código que compara el motor con la tabla, y sus pruebas** | [51863289405](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51863289405) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `9b7b80f48996942a31fea33242f112e89bdd1bcb` | Evidencia y cierre de G2 | [51864678466](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51864678466) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `b42fe8561e76c432e1887c4918b2018ba98b07e3` | Turno de G3 | [51875832653](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51875832653) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `3913f66ee4436eb8aab9b5dff338d7a4fdc602ad` | **G3: la página, sus pruebas y su guía** | [51880142679](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51880142679) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
@@ -258,8 +260,8 @@ No es la tabla ni la sustituye, y quien la escriba no debe ver esta sección.
 
 ## 9. Sin ejecutar
 
-La página y sus pruebas, que son de G3. Windows, la suite de interfaz y la compilación local del Plugin. AutoCAD. La página en un navegador o en un teléfono. La limpieza de paquetes
-en la PC de trabajo no la hace ni la comprueba esta sesión (apartado 10). **Aprobación humana de geometría: ninguna.**
+Windows, tanto las 24 comparaciones como la página. La suite de interfaz y la compilación del Plugin en un equipo con AutoCAD. AutoCAD. La página en otro navegador que no sea Chromium en Linux, o en un teléfono de verdad.
+La limpieza de paquetes en la PC de trabajo no la hace ni la comprueba esta sesión (apartado 10). **Aprobación humana de geometría: ninguna.**
 
 ## 10. Las dos medidas de ADR-0003 que pide G4
 
@@ -537,3 +539,118 @@ Después de corregir se repitieron sus programas contra el código del commit:
 - La página, que es de G3. La suite de interfaz completa en local, la compilación del Plugin con AutoCAD instalado y la conformidad final de MG-R1, que son de G4.
 - **Aprobación humana de geometría: ninguna.** Que el motor coincida con la tabla no aprueba ninguna pieza.
 - Las dos medidas de ADR-0003 siguen pendientes (apartado 10).
+
+## 14. G3: la página, hecha en la nube y abierta (2026-12-26)
+
+**G3 no está cerrado.** El diseño §10 pide además las 24 comparaciones en Windows sobre el resultado de G2. Se coordinan aparte y no hay resultado. Este apartado acredita solo la parte que se hace en la nube.
+
+Código en el commit `3913f66ee4436eb8aab9b5dff338d7a4fdc602ad`. Todo se ejecutó en Linux (Ubuntu 24.04.5, .NET 8.0.29).
+
+### 14.1 Qué hay
+
+- El programa `tools/RackCad.StructuralSections.Visor`, que compara, escribe la página y dice cómo ha ido. Su [guía](../../guias/visor-secciones.md).
+- La página: 336 dibujos de los seis casos, 24 con resultado y 312 «Sin tabla, solo inspección», y los 4 del control, que no cuentan.
+- 80 pruebas nuevas. Con las 139 de G2, 219.
+
+**La página no está en el repositorio.** Se entrega al Owner fuera de él y se puede volver a generar.
+
+| | |
+|---|---|
+| Archivo | `visor-secciones.html`, 2 148 364 bytes |
+| SHA-256 | `b845f5fe6ed43215e15ee71e8f7656af897f35812655805cd118155eb414ebcd` |
+| Código | `3913f66ee4436eb8aab9b5dff338d7a4fdc602ad`, en una copia limpia. La página dice que no había cambios sin confirmar |
+| Repetida | Desde otra copia, recién clonada de GitHub, en el mismo equipo: la misma huella |
+| Resultado | 24 de 24. El control da las diferencias previstas. El programa termina con 0 |
+| Para qué sirve | Para que el Owner la vea ya. La que se apruebe en G4 saldrá del commit que se vaya a integrar |
+
+### 14.2 Las obligaciones de G3 y los 13 errores de la página
+
+Las 219 pruebas pasan. Después se provocaron 59 errores, uno cada vez, en copias desechables: 36 son formas de los 13 del diseño §7.2 y 23 rompen lo que vigila cada obligación. **Los 59 hacen fallar alguna prueba.** Sin error, no falla ninguna.
+
+| ID | Qué se rompió | Pruebas que fallan |
+|---|---|---|
+| P-01 | Vertical sin invertir | 14 |
+| P-02 | Un papel cambiado; un papel perdido | 4 y 65 |
+| P-03 | Contorno sin la marca de cerrado; línea con ella | 8 y 8 |
+| P-04 | Falta una curva; sobra una | 10 y 11 |
+| P-05 | Coma decimal en las curvas; en las medidas | 2 y 2 |
+| P-06 | La distancia real, tomada en el dibujo; en el adaptador, sin la altura | 9 y 10 |
+| P-07 | Los nombres de las esquinas al revés; corridos uno | 9 y 16 |
+| P-08 | El control, por la vía normal; contado como aprobado; con un resultado en vez de su rótulo | 2, 13 y 1 |
+| P-09 | Falta el SHA, los cambios sin confirmar, la huella de la tabla, el sistema, una tolerancia, el nivel de detalle, un aviso del motor, la nota del canal o el lado desde el que se mira | 1 en cada uno |
+| P-10 | Se cuela el usuario, el equipo, una ruta o una dirección de internet | 1, 1, 1 y 66 |
+| P-11 | Una raíz, una suma de cuadrados o un giro en la página | 1 en cada uno |
+| P-12 | Un resultado donde no hay tabla; «Coincide» donde no hay tabla; la portada cuenta 28 | 4, 5 y 7 |
+| P-13 | El aviso del defecto sale de una lista fija | 4 |
+
+| Obligación | Qué se rompió además | Pruebas que fallan |
+|---|---|---|
+| INV-10, la procedencia | Perdonar un archivo sin confirmar que no es la página | 1 |
+| INV-13, dos veces lo mismo | Escribir la hora; solo el día; contar la página anterior como un cambio del código | 3, 1 y 1 |
+| INV-14, la vuelta de cámara | Otro eje, el sentido contrario u otra inclinación | 7, 8 y 8 |
+|  | Que cada paso enseñe el siguiente; que lo hagan solo las líneas | 6 y 6 |
+| INV-17, lo que no coincide | La portada o la vista dicen «Coincide»; el programa termina sin error; se calla que el control falla | 1, 2, 1 y 1 |
+| INV-18, el aviso | Que salga siempre, que salga solo por encima de 0.001 in o que un largo repetido corto se enseñe como 0 | 3, 1 y 1 |
+|  | Medir lo repetido sin separar papeles | 1 |
+| INV-20, los fallos | Seguir sin la pieza rechazada; no decir cuál es; callar que falta Git | 1, 1 y 2 |
+|  | Escribir encima del archivo final, en el escritor o en el programa; dejar el borrador | 2, 1 y 2 |
+
+INV-05, INV-07, INV-11 e INV-12 se rompen con P-01 a P-04, P-11, P-10 y P-05.
+
+### 14.3 La página en un navegador, sin conexión
+
+Con Chromium 159 en Linux, sin red y con la página del 14.1. **Probarla en un navegador no es una aprobación humana.**
+
+| Comprobación | Resultado |
+|---|---|
+| Peticiones al abrirla | Una, el propio archivo. Ningún error |
+| Los 340 dibujos, elegidos uno a uno con los controles | Sale siempre el pedido, y solo ese |
+| OV-01 y OV-02, la forma de los casos 3 y 5 | La descrita en el diseño §9 |
+| OV-03 y OV-04, medir de E2 a E6 | 14.0000 in reales. En el dibujo, 11.4310 en el caso 3 y 12.7541 en los casos 5 y 6 |
+| OV-05, los papeles del hueco | Se van y vuelven solo sus líneas |
+| OV-06, la tabla encima | «Coincide» en las 24. Diferencia 0.0000, y 0.0010 como mucho donde hay redondeos |
+| OV-07, el control | Su rótulo, 0.0350 en tres vistas, y 0.0286 y 0.0349 en la isométrica |
+| OV-08, fuera de los seis casos | «Sin tabla, solo inspección», el largo repetido y ningún resultado |
+| OV-09, procedencia y avisos | Están |
+| Ampliar, desplazar y encuadrar | Cambia el encuadre y no las coordenadas |
+| Con el tamaño de un teléfono, simulado | Se lee. La tabla de la portada se desliza a los lados |
+
+**El aviso del defecto conocido** sale en 3 de los 312 dibujos sin tabla, los tres del caso 6: las isométricas con giro 0° y 180° sin espejo, y el paso 9 de la vuelta. Cada uno repite 9.3897 in. Depende del último decimal, así que en Windows pueden ser otros. En los 24 con tabla no hay ninguno.
+
+### 14.4 Revisión por otro lector
+
+Antes del commit, un agente lanzado por MG-04 leyó el diseño y el código. No es una revisión de MG-R1 ni la sustituye. No encontró datos equivocados.
+
+| Hallazgo | Qué se hizo |
+|---|---|
+| **1. Al volver a la página o recuperar una pestaña cerrada, el navegador rellenaba los controles por su cuenta.** Podían decir «Caso 5» con el dibujo del caso 1 delante | **Corregido.** Reproducido en Chromium volviendo con «Atrás». Ahora se empieza siempre igual |
+| 2. Ninguna prueba unía cada paso de la vuelta con su cámara | Prueba nueva, que proyecta las esquinas por su cuenta |
+| 3. Una página escrita dentro del repositorio contaba como cambio sin confirmar en la siguiente | Corregido, solo para ese archivo |
+| 4. Ninguna prueba comprobaba que el programa escribe con el escritor que no deja nada a medias | Prueba nueva |
+| 5. Si fallaba volver a leer la página ya escrita, el programa decía que no había página | Corregido: ya no la vuelve a leer |
+| 6. Un largo repetido muy corto se explicaba como 0.0000 | Corregido. Solo cambia el texto, no la regla de G2 |
+| 7. Un programa compilado con cambios que luego se quitan, y ejecutado sin compilar otra vez, diría que el código es el del commit | **No se detecta.** La guía pide no hacerlo. La página del 14.1 se compiló en una copia limpia |
+
+### 14.5 Estado
+
+| Lo que pide el diseño para G3 | Estado |
+|---|---|
+| Exportador, HTML y guía | Hecho |
+| INV-05, INV-07, INV-10 a INV-14, INV-17, INV-18 e INV-20, en verde | Hecho (14.2) |
+| Los 13 errores de 7.2, provocados | Hecho (14.2) |
+| La página se abre sin conexión | Hecho, en Chromium (14.3) |
+| Suite Core completa en Linux | Hecho: 24 491 pruebas en verde, ninguna falla y 403 omitidas, ninguna de ellas del visor. Después del commit, sobre ese SHA, en una copia limpia |
+| CI del commit en verde | Hecho: [51880142679](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51880142679), evento `push`, esta rama y ese SHA, al primer intento |
+| Motor, tabla, diseño y A-1 sin tocar | Nada cambia en `src/`, `assets/`, `deploy/`, `eng/`, `.github/`, `docs/adr/` ni `tabla/`. El diseño y A-1 conservan sus blobs |
+| **Las 24 comparaciones de INV-01 en Windows** | **Falta.** Se coordinan aparte |
+
+- **Motivos de parada:** ninguno. Ni diferencia con la tabla ni línea repetida en los 24.
+- **Desviaciones del diseño:** ninguna.
+
+**Lo que no acredita:**
+
+- **Windows**, ni en las comparaciones ni en la página.
+- **Otros navegadores.** No se han probado Edge, Chrome para Windows, Firefox, Safari ni un teléfono de verdad.
+- **El código de la página en las pruebas automáticas.** La suite comprueba lo que la página lleva escrito. Que los controles funcionen se comprobó en el navegador (14.3), y no se repite en cada CI.
+- La mejora opcional N-01, que queda fuera de G3.
+- **Aprobación humana de geometría: ninguna.**
