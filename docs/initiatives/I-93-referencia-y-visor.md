@@ -127,7 +127,7 @@ Los fija el [Freeze](I-93-freeze.md) §10.
 |---|---|
 | G1. La tabla | Cerrado: tabla conforme para MG-R1 y [A-1](I-93-A-1.md) versionada. [Evidencia](../automation/evidence/I-93-evidence.md) §12 |
 | G2. Motor contra tabla | Cerrado: las 24 comparaciones coinciden en Linux y los 38 errores provocados dan rojo. [Evidencia](../automation/evidence/I-93-evidence.md) §13 |
-| G3. La página | **Abierto.** La parte de la nube está hecha: página, [guía](../guias/visor-secciones.md) y pruebas. [Evidencia](../automation/evidence/I-93-evidence.md) §14. Faltan las 24 comparaciones en Windows, que se coordinan aparte |
+| G3. La página | Cerrado: página, [guía](../guias/visor-secciones.md) y pruebas, y las 24 comparaciones coinciden también en Windows. [Evidencia](../automation/evidence/I-93-evidence.md) §14 y §15 |
 | G4. Cierre | Sin empezar. Pendientes las dos medidas de ADR-0003 (apartado 7) |
 
 La mejora opcional N-01 queda fuera de G3 ([decisión](../automation/decisions/I-93.md) §8 y §12).

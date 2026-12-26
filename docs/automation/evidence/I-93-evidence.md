@@ -27,6 +27,7 @@ Registro de lo comprobado, con su fecha y su versión. Contrato: [I-93](../../in
 | `9b7b80f48996942a31fea33242f112e89bdd1bcb` | Evidencia y cierre de G2 | [51864678466](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51864678466) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `b42fe8561e76c432e1887c4918b2018ba98b07e3` | Turno de G3 | [51875832653](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51875832653) | Los cuatro trabajos obligatorios, en verde al primer intento |
 | `3913f66ee4436eb8aab9b5dff338d7a4fdc602ad` | **G3: la página, sus pruebas y su guía** | [51880142679](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51880142679) | Los cuatro trabajos obligatorios, en verde al primer intento |
+| `ff73de214f0db95275dd0f4ab50e6d25c7dd5572` | Evidencia de G3 en la nube | [51880742524](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51880742524) | Los cuatro trabajos obligatorios, en verde al primer intento |
 
 La corrida de cada publicación se anota en la siguiente: un commit no puede llevar su propio resultado.
 
@@ -260,7 +261,7 @@ No es la tabla ni la sustituye, y quien la escriba no debe ver esta sección.
 
 ## 9. Sin ejecutar
 
-Windows, tanto las 24 comparaciones como la página. La suite de interfaz y la compilación del Plugin en un equipo con AutoCAD. AutoCAD. La página en otro navegador que no sea Chromium en Linux, o en un teléfono de verdad.
+En Windows, todo menos las 24 comparaciones de INV-01 (apartado 15): la página, el control, INV-19 y las suites completas. La suite de interfaz y la compilación del Plugin en un equipo con AutoCAD. AutoCAD. La página en otro navegador que no sea Chromium en Linux, o en un teléfono de verdad.
 La limpieza de paquetes en la PC de trabajo no la hace ni la comprueba esta sesión (apartado 10). **Aprobación humana de geometría: ninguna.**
 
 ## 10. Las dos medidas de ADR-0003 que pide G4
@@ -540,9 +541,9 @@ Después de corregir se repitieron sus programas contra el código del commit:
 - **Aprobación humana de geometría: ninguna.** Que el motor coincida con la tabla no aprueba ninguna pieza.
 - Las dos medidas de ADR-0003 siguen pendientes (apartado 10).
 
-## 14. G3: la página, hecha en la nube y abierta (2026-12-26)
+## 14. G3: la página, hecha en la nube (2026-12-26)
 
-**G3 no está cerrado.** El diseño §10 pide además las 24 comparaciones en Windows sobre el resultado de G2. Se coordinan aparte y no hay resultado. Este apartado acredita solo la parte que se hace en la nube.
+**Este apartado acredita solo la parte que se hace en la nube.** Se escribió con G3 abierto, a falta de las 24 comparaciones en Windows. El resultado de Windows y el cierre están en el apartado 15.
 
 Código en el commit `3913f66ee4436eb8aab9b5dff338d7a4fdc602ad`. Todo se ejecutó en Linux (Ubuntu 24.04.5, .NET 8.0.29).
 
@@ -642,15 +643,88 @@ Antes del commit, un agente lanzado por MG-04 leyó el diseño y el código. No 
 | Suite Core completa en Linux | Hecho: 24 491 pruebas en verde, ninguna falla y 403 omitidas, ninguna de ellas del visor. Después del commit, sobre ese SHA, en una copia limpia |
 | CI del commit en verde | Hecho: [51880142679](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51880142679), evento `push`, esta rama y ese SHA, al primer intento |
 | Motor, tabla, diseño y A-1 sin tocar | Nada cambia en `src/`, `assets/`, `deploy/`, `eng/`, `.github/`, `docs/adr/` ni `tabla/`. El diseño y A-1 conservan sus blobs |
-| **Las 24 comparaciones de INV-01 en Windows** | **Falta.** Se coordinan aparte |
+| Las 24 comparaciones de INV-01 en Windows | Faltaban al escribir este apartado. Hechas después (15) |
 
 - **Motivos de parada:** ninguno. Ni diferencia con la tabla ni línea repetida en los 24.
 - **Desviaciones del diseño:** ninguna.
 
 **Lo que no acredita:**
 
-- **Windows**, ni en las comparaciones ni en la página.
+- **Windows.** Las 24 comparaciones se acreditan en el apartado 15. La página no se ha abierto allí.
 - **Otros navegadores.** No se han probado Edge, Chrome para Windows, Firefox, Safari ni un teléfono de verdad.
 - **El código de la página en las pruebas automáticas.** La suite comprueba lo que la página lleva escrito. Que los controles funcionen se comprobó en el navegador (14.3), y no se repite en cada CI.
 - La mejora opcional N-01, que queda fuera de G3.
 - **Aprobación humana de geometría: ninguna.**
+
+## 15. Windows y cierre de G3 (2026-12-26)
+
+### 15.1 Las 24 comparaciones en Windows
+
+Las ejecutó una sola vez MG-W1, una sesión local, con autorización expresa del Owner del 2026-12-25 para esas 24 comparaciones aisladas. **MG-04 no las ejecutó ni ha visto el archivo de resultados.** Recibió el resultado por el Owner, contrastado antes por el
+orquestador con el informe y con los resultados de cada prueba. Lo que sigue es ese resultado, sin los datos del equipo.
+
+| | |
+|---|---|
+| Código | G2, `e4b1eb15ab0433197016744f3f9a195197bd2931`, árbol `2a2ac3bd96ee7b34ebcf0397dbd19c026fa533ba`. Limpio antes y después |
+| Diseño, A-1 y tabla | Los blobs `c2d5167fe92aed0ffc65b22ad318f422993094c3` y `7304d852291c7065c9f3c422be010b92050ea066`, y las seis huellas de la tabla, con los saltos de línea pasados a LF |
+| Entorno | Windows 11 de 64 bits, SDK 8.0.423, .NET 8.0.29, configuración Debug. Los cuatro ensamblados de RackCad que revisó MG-W1 llevan el SHA de G2 |
+| Compilación | Solo `RackCad.Tests`: ningún error y 92 avisos de los analizadores de xUnit. 18 paquetes de nuget.org, ninguno de Autodesk |
+| Filtro | `FullyQualifiedName~RackCad.Tests.VisorReferenceTests.INV01_EL_MOTOR_COINCIDE_CON_LA_TABLA` |
+| **Resultado** | **24 seleccionadas, 24 ejecutadas y 24 en verde.** Ninguna falla ni se omite. Cada caso con cada vista, una vez |
+| Trazos | 147 del motor y 147 de la tabla, con la misma cuenta en los 47 papeles |
+| Largo repetido | 0.0000 en todos |
+
+Mayor diferencia que se enseña, en pulgadas:
+
+| Caso | Sección | Longitudinal X | Longitudinal Y | Isométrica |
+|---|---|---|---|---|
+| 1 y 2 | 0.0009 | 0.0000 | 0.0000 | 0.0009 |
+| 3, 5 y 6 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| 4 | 0.0010 | 0.0000 | 0.0000 | 0.0009 |
+
+Ocho papeles dan 0.0009 o 0.0010, los ocho con redondeos, que el motor dibuja con tramos rectos. Los otros 39 dan 0.0000.
+
+### 15.2 Qué comprobó MG-04
+
+Repitió las mismas 24 pruebas en Linux, en una copia limpia de ese mismo commit y con el mismo filtro:
+
+| Dato | Windows, recibido | Linux, medido por MG-04 |
+|---|---|---|
+| Commit y árbol | Los de arriba | Los mismos |
+| Pruebas | 24 en verde de 24 | 24 en verde de 24 |
+| Trazos del motor y de la tabla | 147 y 147 | 147 y 147 |
+| Papeles, y los que dan 0.0009 o 0.0010 | 47 y 8 | 47 y 8 |
+| Mayor diferencia en cada caso y vista | La tabla de arriba | La misma en las 24 |
+| Paquetes y avisos al compilar | 18 y 92 | 18 y 92 |
+
+**No hay ninguna discrepancia.** La condición de MG-R1 sobre la línea repetida ([decisión](../decisions/I-93.md) §8) se cumple también en Windows.
+
+**Diferencia con el encargo.** El que escribió MG-04 al cerrar G2 pedía 38 pruebas: estas 24, las dos que las resumen, el control (INV-08) y la tabla de A-1 (INV-19). Se autorizaron y se ejecutaron las 24, que son las que pide el diseño §10 para cerrar G3.
+Las huellas de la tabla se comprobaron aparte.
+
+**Es el código de G2, como pide el diseño.** Desde entonces no cambian el motor, la tabla ni la regla de comparación, salvo el texto de un mensaje. Sí se amplió el adaptador para la página y se reordenó el cálculo de la distancia que se enseña, que no decide el resultado. Eso se ha probado solo en Linux. La suite Core completa en Windows, sobre el código final, es de G4.
+
+### 15.3 Cierre de G3
+
+**G3 queda cerrado, con el código del commit `3913f66ee4436eb8aab9b5dff338d7a4fdc602ad`.** Lo revisa la coordinadora, MG-04, contra el diseño §10 y [INITIATIVE_LIFECYCLE](../../INITIATIVE_LIFECYCLE.md) §7.
+
+| Lo que pide el diseño para G3 | Prueba |
+|---|---|
+| Exportador, HTML y guía | 14.1 |
+| INV-05, INV-07, INV-10 a INV-14, INV-17, INV-18 e INV-20, en verde y vistas fallar | 14.2 |
+| Los 13 errores de 7.2, provocados | 14.2 |
+| La página se abre sin conexión | 14.3, en Chromium |
+| Suite Core completa en Linux | 24 491 en verde y ninguna falla, sobre `3913f66e` y sobre `ff73de21` |
+| CI de los commits, en verde | [51880142679](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51880142679) y [51880742524](https://github.com/marioap-afk/calculadora_de_racks/actions/runs/51880742524), evento `push`, esta rama y esos SHA, al primer intento |
+| **Las 24 comparaciones de INV-01 en Windows, sobre G2** | 15.1 y 15.2 |
+
+- **Hallazgos abiertos:** ninguno impide el cierre. El 7 del apartado 14.4 sigue siendo un límite conocido, y la guía lo avisa.
+- **Desviaciones del diseño:** ninguna. **Motivos de parada:** ninguno.
+- **El commit de cierre solo cambia documentos.** La página entregada es la del 14.1, con la misma huella, y sigue fuera del repositorio.
+
+**Lo que no acredita:**
+
+- En Windows: la página, el control, INV-19, los 312 dibujos sin tabla, la suite Core completa, la de interfaz, el Plugin, Excel y AutoCAD.
+- Otros navegadores y un teléfono de verdad (14.5).
+- **Aprobación humana de geometría: ninguna.**
+- **G4 no ha empezado.** No hay Candidato ni conformidad final de MG-R1, y las dos medidas de ADR-0003 siguen pendientes (apartado 10).
