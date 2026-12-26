@@ -3,7 +3,7 @@
 Para la PC de trabajo, con AutoCAD 2025 instalado. La sesión en la nube no puede hacer nada de esto ni darlo por hecho.
 
 **Este documento no autoriza nada: cada parte necesita su propia orden del Owner.** La A, el inventario, va aparte, a cargo de INF-02. La B, la
-validación de G1, está **pendiente de orden** y se lee sola, sin la A.
+validación de G1, **ya se ejecutó** el 2026-12-25, con orden del Owner: [resultado](../I-94-evidence.md) §9.6. Repetirla pide una orden nueva.
 
 **Límites de las dos partes.** No abras ni ejecutes AutoCAD. No uses `UseAutoCADNuGetReferences=true`, ni siquiera para probar el
 rechazo: ese ensayo corre en el CI. No ejecutes ahí `test-autocad-package-guard.ps1` ni `verify-autocad-references.ps1`. No toques el checkout del Owner
@@ -39,13 +39,13 @@ cambió ningún archivo. En Windows no se ha probado.
 
 | Qué | Valor |
 |---|---|
-| **Orden del Owner** | **PENDIENTE.** Sin ella no se empieza |
+| **Orden del Owner** | **Dada y ejecutada** el 2026-12-25 por INF-01B ([decisión](../../decisions/I-94.md) §9). Para repetirla hace falta otra |
 | Repositorio y rama | `marioap-afk/Calculadora_de_racks`, público; `fix/proteccion-referencias-autocad-ci` |
 | **Commit que se valida** | `d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`, árbol `6eb165ea4ca1afc87a77c5387e08cb3ba27cd0f4` |
 | Freeze | `7df99c2e1fe873098c2c791a278620afd1836a52`, `docs/initiatives/I-94-proposal-v3.md`, blob `3b632ed20a0d647b974c425677db240b813479d1` |
 | CI de ese commit | [51857255347](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51857255347), los cuatro trabajos obligatorios en `success` |
 | Revisión de ese commit | INF-R1: diff conforme al Freeze, ningún `REQUIRED` abierto ([evidencia](../I-94-evidence.md) §9.5) |
-| Qué falta | El punto 4 del Freeze §8: Core Full, UI Full y Debug de UI y Plugin en Windows, con AutoCAD 2025 instalado |
+| Qué comprueba | El punto 4 del Freeze §8: Core Full, UI Full y Debug de UI y Plugin en Windows, con AutoCAD 2025 instalado |
 
 Se valida ese commit, no la punta de la rama: los posteriores solo cambian documentos. Dentro de `d17a6eea` hay una versión anterior de este relevo; vale
 esta.
@@ -153,7 +153,7 @@ que nombran el proyecto del Plugin, y anótalo.
    ```
 
 Estos comandos se ensayaron en la nube, en Linux y sin la propiedad, con tres DLL vacías en lugar de las de AutoCAD: B.3, el Debug de UI, los puntos 2
-y 5, el 3 sobre el DLL de UI y las opciones del 4 con una sola clase de pruebas. **En Windows no se ha ejecutado ninguno.**
+y 5, el 3 sobre el DLL de UI y las opciones del 4 con una sola clase de pruebas. En Windows los ejecutó INF-01B.
 
 ### B.5 Cuándo parar
 

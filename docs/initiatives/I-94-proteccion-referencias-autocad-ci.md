@@ -94,16 +94,15 @@ el cierre.
 
 ## 8. Gates funcionales
 
-Uno: **G1, la protección y sus normas** ([Freeze](I-94-proposal-v3.md) §8). Implementado, con CI leído y revisado por INF-R1, sin `REQUIRED`
-abiertos. **No está cerrado:** falta la validación en Windows con AutoCAD 2025, pendiente de una orden del Owner
-([relevo, parte B](../automation/evidence/I-94/relevo-windows.md)). [Paquete de revisión](I-94-g1-review-package.md),
-[evidencia](../automation/evidence/I-94-evidence.md) §9.
+Uno: **G1, la protección y sus normas** ([Freeze](I-94-proposal-v3.md) §8). Implementado, con CI leído, revisado por INF-R1 sin `REQUIRED`
+abiertos y validado en Windows con AutoCAD 2025 por una sesión local. **Falta que el Coordinator confirme el cierre**; después, READY, conformidad final
+y Candidato. [Paquete de revisión](I-94-g1-review-package.md), [evidencia](../automation/evidence/I-94-evidence.md) §9.
 
 ## 9. Owner Validation
 
 - Requiere AutoCAD: no; no cambia el dibujo ni el DLL.
-- Requiere Owner Validation: no por comportamiento de dibujo. La compilación local con AutoCAD 2025 instalado y el inventario de
-  paquetes de la PC de trabajo los hace una sesión en Windows: [relevo](../automation/evidence/I-94/relevo-windows.md).
+- Requiere Owner Validation: no por comportamiento de dibujo. La compilación local con AutoCAD 2025 instalado, ya hecha, y el inventario
+  de paquetes de la PC de trabajo, aún abierto, son de una sesión en Windows: [relevo](../automation/evidence/I-94/relevo-windows.md).
 
 ## 10. Evidencia y entrega
 

@@ -12,7 +12,8 @@ Freeze: 7df99c2e1fe873098c2c791a278620afd1836a52
         ruta docs/initiatives/I-94-proposal-v3.md, blob 3b632ed20a0d647b974c425677db240b813479d1
 G1: d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1
 Revisión de G1: INF-R1, sobre ese commit. Diff conforme al Freeze; ningún REQUIRED abierto (§9.5)
-Estado: G1 implementado, con CI verde y leído, y revisado. G1 NO está cerrado: falta Windows con AutoCAD 2025, pendiente de orden del Owner
+Windows con AutoCAD 2025: INF-01B, sesión local, 2026-12-25, sobre ese commit. Freeze §8, punto 4, en verde (§9.6)
+Estado: G1 con sus evidencias completas; falta que el Coordinator confirme el cierre. Sin READY, conformidad final ni Candidato (§9.7)
 ```
 
 - Contrato: [I-94](../../initiatives/I-94-proteccion-referencias-autocad-ci.md). Decisión del Owner: [decisions/I-94](../decisions/I-94.md).
@@ -296,6 +297,7 @@ trabajo, no lo autentican**.
 | `7820aa87` | dictamen y Freeze, solo documentos | [51855809821](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51855809821) | los cuatro obligatorios en `success` |
 | **`d17a6eea`** | **G1, la implementación** | [51857255347](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51857255347) | **los cuatro obligatorios en `success`, con la guarda** |
 | `e337f61f` | evidencia y paquete de G1, solo documentos | [51858110050](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51858110050) | los cuatro obligatorios en `success`, con la guarda |
+| `32c2177f` | revisión de G1, A-15 y relevo de Windows, solo documentos | [51861033925](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/51861033925) | los cuatro obligatorios en `success`, con la guarda |
 
 Hasta `7820aa87`, `build-plugin` corrió **sin** la guarda: esas corridas acreditan el punto de partida, no el cambio. La que acredita G1 es la de
 `d17a6eea`, leída en §9.3; un commit posterior solo se acredita a sí mismo.
@@ -317,9 +319,9 @@ Hasta `7820aa87`, `build-plugin` corrió **sin** la guarda: esas corridas acredi
 
 | Qué | Quién |
 |---|---|
-| Core Full, UI Full y Debug de UI y Plugin con AutoCAD 2025 instalado, sobre `d17a6eea`: [relevo, parte B](I-94/relevo-windows.md) | sesión local en Windows, **con orden previa del Owner** |
+| Confirmar el cierre de G1, con la evidencia de Windows (§9.6) y la lectura de §9.7 | INF-R1, como Coordinator |
 | Inventario de los tres paquetes en la PC de trabajo, a cargo de INF-02. La retirada, solo con confirmación previa del Owner. Aquí no se da nada por hecho | INF-02 y Owner |
-| Conformidad, Candidato, orden de integración y tag | después |
+| READY, conformidad final, Candidato, orden de integración y tag: detalle en §9.7 | después |
 
 ## 9. G1: la implementación
 
@@ -394,10 +396,10 @@ El CI no cuenta las solicitudes de red. Ese recuento solo se hizo en el laborato
 |---|---|
 | La guarda rechaza la vía en el laboratorio y en el runner de Windows, con órdenes completas y un origen vacío | Que rechace en una PC de trabajo: ahí no se prueba, por decisión del diseño |
 | El trabajo autorizado sigue verde, con la guarda y el arnés antes de restaurar | Un arnés en rojo en el CI real: solo se ha ensayado en el laboratorio, con la restauración simulada |
-| El modo normal no declara paquetes | Que compile con AutoCAD 2025 instalado, y Visual Studio |
-| Core y UI en verde en el CI | Core Full, UI Full y Debug en Windows sobre este SHA (Proposal §8, punto 4) |
+| El modo normal no declara paquetes, y compila con AutoCAD 2025 instalado (§9.6) | Visual Studio; el Freeze no lo pide |
+| Core y UI en verde en el CI. En Windows, Core Full, UI Full y Debug de UI y Plugin (§9.6) | Lo mismo sobre cualquier otro commit |
 
-Por eso **G1 no está cerrado**. Tampoco hay conformidad, Candidato ni orden de integración.
+Nadie ha declarado cerrado G1, y no hay conformidad, Candidato ni orden de integración: §9.7.
 
 ### 9.5 Revisión de G1 por INF-R1
 
@@ -418,4 +420,71 @@ arnés capturan la salida de dotnet. Apóyalo en el control negativo y en la com
 de `d17a6eea` las dos capturas y las dos comprobaciones. No cambia código ni diseño.
 
 **Lo que no es:** ni la conformidad final (READY-06) ni el cierre del gate. INF-R1 deja pendientes, con orden aparte del Owner, Core Full, UI Full y
-Debug de UI y Plugin en Windows con AutoCAD 2025 sobre `d17a6eea`.
+Debug de UI y Plugin en Windows con AutoCAD 2025 sobre `d17a6eea`. Se hicieron después: §9.6.
+
+### 9.6 Windows con AutoCAD 2025: Freeze §8, punto 4
+
+**Ejecutado por INF-01B**, sesión local en Windows, el 2026-12-25, con autorización del Owner de ese día ([decisión](../decisions/I-94.md) §9) y según el
+[relevo, parte B](I-94/relevo-windows.md). Lo trasladó el orquestador en resumen. **La sesión en la nube no ejecutó nada de esto** ni ha visto los
+registros, que se conservan privados.
+
+| Qué | Declarado por INF-01B |
+|---|---|
+| Objeto | HEAD separado en `d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1`, árbol `6eb165ea4ca1afc87a77c5387e08cb3ba27cd0f4`, blob del Freeze `3b632ed20a0d647b974c425677db240b813479d1` |
+| Entorno | Windows 11 Pro 10.0.26300. SDK 8.0.423, ya instalado y seleccionado solo en los procesos de prueba; runtime 8.0.29 x64 |
+| Aislamiento | Copia aparte, tres carpetas de NuGet propias y ninguna variable vetada |
+| Debug de UI y de Plugin | 0 errores y 0 avisos en los dos |
+| Referencias | Solo `AcCoreMgd.dll`, `AcDbMgd.dll` y `AcMgd.dll`, de la instalación local de AutoCAD 2025, en su ubicación predeterminada |
+| Versión del DLL | `1.0.0+d17a6eeae154c99d1b9ecceae5efc59f3bdd78b1` |
+| **Core Full** | 24640 seleccionadas: 24237 pasan, **0 fallan**, 403 omitidas |
+| **UI Full** | 4472 seleccionadas: 4438 pasan, **0 fallan**, 34 omitidas |
+| Avisos al compilar las pruebas | De analizadores xUnit: 92 en Core y 21 en UI |
+| Al terminar | Sin paquetes ni DLL de Autodesk en la copia (`False`, `0`, `0`), mismo SHA y árbol limpio. Sin `RACKCAD0301` ni `RACKCAD0302` |
+| No ejecutado, por alcance | AutoCAD, NETLOAD, Excel, inventario, arnés y script de referencias, ensayos de I-94 y pruebas Legacy. No publicó nada |
+
+**Contrastado por el orquestador**, según declara: identificadores, los dos informes de resultados prueba por prueba, referencias, DLL y ausencia de
+paquetes y binarios indebidos. De las omitidas comparó los totales, no los nombres.
+
+**Contrastado por esta sesión**, desde la nube y sobre el commit y su CI (`MEASURED`):
+
+- Commit, árbol y blob son los del repositorio, y la devolución trae todo lo que pide el relevo, B.6.
+- Los totales de Core y de UI son los mismos que en el CI de ese commit (§9.3).
+- **Las omitidas no dependen de la máquina.** En ese commit son atributos `Skip` fijos: 403 en Core y 48 en UI, de las que 14 son Legacy y quedan
+  fuera. Dan justo 403 y 34, así que son las mismas pruebas aunque no se cotejaran los nombres.
+- Los 92 y 21 avisos xUnit son los que da también el CI de ese commit. G1 no toca `tests/`.
+- El SDK cumple `global.json`. No es el del CI, 8.0.428: son evidencias de clases distintas y ninguna sustituye a la otra.
+
+**Qué acredita.** El punto 4 del Freeze §8 y la parte de INV-05 que faltaba, la compilación local: con AutoCAD 2025 instalado, el modo normal compila con
+sus tres DLL, sin paquetes y sin que la guarda estorbe. Solo sobre `d17a6eea`. No prueba el rechazo en una PC, que por diseño no se ensaya ahí, ni el
+comportamiento dentro de AutoCAD.
+
+### 9.7 Qué falta para la conformidad final y el Candidato
+
+Lectura de esta sesión. No declara cerrado el gate ni READY.
+
+**Cierre de G1** ([lifecycle](../../INITIATIVE_LIFECYCLE.md) §7):
+
+| Condición | Estado |
+|---|---|
+| 1 a 3: resultado observado, RED→GREEN y evidencia en verde | §9.2, §9.3 y §9.6 |
+| 4: CI propio, leído y en verde | §9.3 |
+| 5: el Coordinator revisó el diff contra el Freeze | §9.5 |
+| 6: orden de commit, árbol limpio, evidencia local, push y CI | La evidencia local es posterior al commit y con el árbol limpio, pero también **posterior al push y al CI**: el Freeze §8 la deja para Windows, sobre el commit publicado. Que ese orden vale lo tiene que confirmar el Coordinator |
+| 7: evidencia nueva tras cada rebase | No ha habido rebase ni merge |
+
+**Qué commit puede ser el Candidato.** No está decidido. `d17a6eea` puede proponerse: se publicó solo, desde él la rama solo cambia `docs/` y
+`origin/main` sigue en la base. En ese caso `AGENTS.md`, «Reutilización de evidencia», permite no repetir Windows mientras coincidan commit, clase,
+alcance y SDK. Si `main` avanza antes o cambia algo fuera de `docs/`, el Candidato es otro commit y se repite todo, Windows incluido.
+
+| Requisito | Estado | Quién |
+|---|---|---|
+| READY-01 a READY-03: alcance, gates y decisiones cerrados; sin `REQUIRED` | Pendiente del cierre de G1. Hoy no hay enmiendas ni `REQUIRED` abiertos | Coordinator |
+| READY-04: sincronizar con `main`, por merge | Hoy no hay nada que fusionar; se comprueba al llegar | esta sesión |
+| READY-05: CI propio del commit resultante | Lo tiene `d17a6eea`; otro commit necesita el suyo | esta sesión |
+| **READY-06: conformidad final** | No pedida | INF-R1, Architect y Coordinator |
+| READY-07 a READY-09: árbol, matriz OV e identidad del Freeze | Por comprobar. OV no aplica, según el Freeze §8 | esta sesión y el revisor |
+| Declarar `FINAL_CANDIDATE_SHA`, con el bloque de la [guía manual](../../guias/validacion-manual-autocad.md) §7.1 | No declarado. Va después de READY-01 a READY-09 | con orden expresa; esta sesión no lo declara por su cuenta |
+| Cobertura del Candidato | No lanzada; la pide el tag de integración | con permiso, después del Candidato |
+| Cierre documental, merge, CI posterior y tag | No autorizados | orden expresa del Owner |
+
+El inventario de la PC de trabajo, la parte A, sigue abierto. Es la condición 2 del Owner para cerrar el lote 1 y no se resuelve aquí.
