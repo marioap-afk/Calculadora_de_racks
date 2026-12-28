@@ -271,6 +271,11 @@ pero es una copia opcional y puede quedar atrasada. Los campos siguen estas regl
 - `completed` significa que el trabajo de la iniciativa termino en su rama; no significa integrada.
   La integracion sigue siendo manual.
 
+`eng/automation/initiative-state.ps1` ayuda a reanudar con este archivo. `resume` comprueba contra Git la rama, el remoto, el arbol y
+`last_evidence_commit`, valida la forma minima y el vocabulario, y muestra un veredicto (`CONTINUE`, `WAIT`, `DONE` o `STOP`) con la accion
+siguiente; `check` solo valida; `update` reescribe los campos indicados y `last_evidence_commit` al terminar una tarea. Sus veredictos son
+informativos: no autorizan nada que este plan o `docs/WORKFLOW.md` no autoricen, y Git prevalece.
+
 El archivo es estado transitorio canonico para reanudar, no una fuente superior a la realidad. Git y
 los resultados verificables prevalecen cuando lo contradicen: `main`, ramas, commits y checks
 disponibles se inspeccionan antes de actuar. AutoCAD debe identificar el commit/DLL validado y el

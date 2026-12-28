@@ -18,7 +18,11 @@ no duplica estado, arquitectura ni proceso.
 git status
 git log --oneline -10
 dotnet test tests/RackCad.Tests/RackCad.Tests.csproj --filter "Category!=Legacy"   # suite Core; la de ventanas y las Legacy: AGENTS.md
+pwsh eng/automation/initiative-state.ps1 resume
 ```
+
+En el worktree de una iniciativa, `resume` muestra su estado versionado y su siguiente paso comprobados contra Git; el resultado es informativo y no
+sustituye a WORKFLOW.
 
 Para una validación de dibujo, usa el DLL Debug del worktree correspondiente y sigue
 [docs/guias/validacion-manual-autocad.md](docs/guias/validacion-manual-autocad.md). Push de una rama
