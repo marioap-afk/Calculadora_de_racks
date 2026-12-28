@@ -4,11 +4,11 @@ automation_state:
   branch: architecture/portabilidad-coordinador-principal
   claim_id: 5b661a17-8c18-4183-8554-3866059cba2b
   current_phase: E1
-  state: review-ready
-  gate: owner-decision
+  state: waiting
+  gate: owner-validation
   attempts: 0
-  next_action: "Coordinator: decidir el GATE PASS de E1 con la evidencia de decisiones §113-§114 e I-62-R1/E1/, incluido PF-2; después, el Owner autoriza o no la rama de entrega desde main (§109.5)"
-  last_evidence_commit: 63ea85ec428626d163d608bf0517c47af4bbe5b8
+  next_action: "Owner: ejecutar OV-I62-E1 sobre el Candidato de la rama de entrega architecture/i62-e1-estado-reanudable; E1 tiene GATE PASS desde el 2026-12-27 e integrar necesita otra orden"
+  last_evidence_commit: a08afecc17ee69ed95c7a85508dad47e788a35b4
 execution_context:
   mode: manual
   automation_enabled: false
