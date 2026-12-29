@@ -54,6 +54,18 @@ dejaba el registro legible:
   motivo existía desde `08c41a27a`; para comprobar que lo exigen se quitó temporalmente el rechazo de cada puerta, y las tres fallaron.
 - **GREEN**, Core, filtro `Template|SteelBeamDoor|SteelColumnDoor|SteelFrameDoor` sin Legacy: 518 correctas, 0 fallos, 0 omitidas.
 
+**Tercera parte, la copia de un rack como origen de un mezzanine.** Caso anterior a H264, señalado en la revisión de `91daedcf1`:
+`MezzanineSources.OfDrawing` ofrecía la copia de un rack aunque su identificador fuera el de una plantilla que no se lee. Ahora no la
+ofrece, con el mismo criterio que los demás selectores (`IsUnread`). El rack conserva su copia, su frente se sigue ofreciendo como frente
+y el registro no cambia. Con el árbol sucio sobre `91daedcf1`:
+
+- **RED**, `DrawingTemplatesUnreadEntryTests` sin el arreglo: 23 seleccionadas, 2 fallan, 21 pasan. Fallan los dos casos de
+  `AMezzanineIsNotOfferedTheCopyOfARack` (Sistemas y Cabeceras), porque se ofrecía la copia.
+- **GREEN**, Core, filtro `Template|SteelBeam|SteelColumn|SteelFrame|Mezzanine` sin Legacy, en dos partes sin pruebas comunes: 808 y 232
+  correctas, 1040 en total, 0 fallos, 0 omitidas.
+- **Límites conocidos:** un mezzanine que ya seguía a esa plantilla conserva sus niveles, pero la página dice que su origen ya no está en
+  el dibujo. Si el registro completo no se puede leer, las copias de los racks se siguen ofreciendo, como antes.
+
 ## 4. Validación exacta: pendiente
 
 Sobre el SHA que se declare Candidato, con el árbol limpio y con turno de máquina: Core Full, UI Full, builds, CI de la rama, cobertura y
@@ -68,15 +80,17 @@ Informativa, no cambia ninguna decisión. Ningún ADR se editó; aplicarla la de
 
 **ADR-0061, en una sección nueva «Notas posteriores»:**
 
-> **Una plantilla del registro que no se puede leer no impide usar las demás (H264).** Se nombra con su motivo, no se ofrece ni se
-> modifica, y toda escritura del registro la conserva con el texto que tenía. Su identificador queda reservado: la copia que lleve un rack
-> no la sustituye. Dos plantillas con el mismo identificador siguen bloqueando el registro completo, se puedan leer o no.
+> **Una plantilla del registro que no se puede leer no impide usar las demás (H264).** Se nombra con su motivo y no se modifica: no se
+> ofrece a otros racks ni aparece en la página; el rack que ya la usa conserva su copia. Toda escritura del registro la conserva con el
+> texto que tenía. Su identificador queda reservado: la copia de un rack no la sustituye, tampoco como origen de un mezzanine. Dos
+> plantillas con el mismo identificador siguen bloqueando el registro completo, se puedan leer o no.
 
 **ADR-0066, en una sección nueva «Notas posteriores»:**
 
 > **Los vínculos de una plantilla que no se puede leer se conservan con ella (H264).** Mientras siga así, no se elimina una variable que
-> esos vínculos nombren. Si cambia una variable, RackCad avisa que esa plantilla no toma el valor nuevo si la sigue; las demás sí lo toman.
-> Los vínculos que no se pueden leer siguen dejando el registro completo sin leer (§8).
+> esos vínculos nombren. Cambiar una variable sí se permite, con aviso de que esa plantilla no toma el valor nuevo si la sigue; las demás
+> sí lo toman. **Es una excepción al punto 5** («lleva consigo la plantilla y sus racks, o no cambia nada»). Los vínculos que no se pueden
+> leer siguen dejando el registro completo sin leer (punto 8).
 
 ## 6. Lo que no lleva un arreglo puntual
 

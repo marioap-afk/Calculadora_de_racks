@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
+using RackCad.Application.Systems.Mezzanine;
 using RackCad.Application.Systems.Selective;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
@@ -145,6 +146,38 @@ namespace RackCad.Tests
             Assert.Null(plan.RegisterJson);
             Assert.Throws<InvalidOperationException>(() => register.With(new[] { Good("ROTA", "Encima") }));
             Assert.Throws<InvalidOperationException>(() => WithEntry("Vigas", Incomplete).WithBeams(new[] { Beam with { Id = "ROTA" } }));
+        }
+
+        // The mezzanine neither: it would take the levels of the copy as those of the template. The rack keeps its copy, and its front is offered.
+        [Theory]
+        [InlineData("Sistemas")]
+        [InlineData("Cabeceras")] // the two kinds share their ids
+        public void AMezzanineIsNotOfferedTheCopyOfARack(string list)
+        {
+            var frente = new DrawingSystemTemplate { Id = " ROTA ", Name = "Copia del rack", Kind = DrawingSystemTemplateKind.Frente, FloorBeam = true, FloorBeamRise = 4 };
+            frente.Levels.Add(SelectiveSystemTemplates.CopyLevel(SelectiveTemplateFixtures.Bay().Levels[0]));
+            var other = SelectiveSystemTemplates.CopyOf(frente);
+            (other.Id, other.Name) = ("f2", "Solo del rack");
+            var design = SelectiveTemplateFixtures.Design(2);
+            SelectiveSystemTemplates.Give(frente, design.Bays[0]);
+            SelectiveSystemTemplates.Give(other, design.Bays[1]);
+            design.SystemTemplates.Add(frente);
+            design.SystemTemplates.Add(other);
+            var rack = new RackEmbedDocument
+            {
+                Id = "A", Kind = RackEmbedDocument.KindSelective, Name = "A", View = RackEmbedDocument.ViewFrontal,
+                Design = new SelectivePalletDesignStore().Serialize(SelectivePalletDesignDocument.From(design, "A", "A")),
+            };
+            string[] Offered(DrawingTemplatesRegister register) => MezzanineSources.OfDrawing(new[] { rack }, null, register, Catalog).Select(set => set.Source.Name).ToArray();
+
+            var all = Offered(DrawingTemplatesRegister.Parse(Whole().ToJsonString()));
+            Assert.Contains("Plantilla de frente «Copia del rack»", all);
+            Assert.Contains("Plantilla de frente «Solo del rack»", all);
+            Assert.Contains(all, name => name.StartsWith("Selectivo «A»", StringComparison.Ordinal));
+
+            var register = WithEntry(list, Incomplete);
+            Assert.True(register.IsReadable, register.Error);
+            Assert.Equal(all.Where(name => name != "Plantilla de frente «Copia del rack»"), Offered(register));
         }
 
         // What is not one entry is not isolated: the register says it cannot be read, as before.
