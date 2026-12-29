@@ -339,8 +339,8 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
-        /// <summary>Correction 2 of the review: the current layer of the drawing is the layer of the site (said before «Colocar»).</summary>
-        public string CurrentLayerWarning => IsFillTab ? WarehouseLayoutRules.CurrentLayerWarning(CurrentReading, _values.Layer) : string.Empty;
+        /// <summary>The original, and with it its copies, is on the layer of the site (said before «Colocar»).</summary>
+        public string SeedLayerWarning => IsFillTab ? WarehouseLayoutRules.SeedLayerWarning(CurrentReading, _values.Layer) : string.Empty;
 
         public string InsideWarning => IsFillTab && _assessment.Fill?.SeedInside == true
             ? "La planta de " + DisplayName(NameOfSeed()) + " está dentro del área a rellenar: el relleno no la tiene en cuenta y una copia puede quedar encima. Muévela o bórrala después."

@@ -202,6 +202,7 @@ namespace RackCad.Plugin
             public double OriginX;
             public double OriginY;
             public double OriginZ; // the elevation of the original, which every copy and its label keep
+            public ObjectId LayerId; // the layer of the original, which every copy keeps (as RACKDUPLICAR); the labels have their own
             public double FootprintX;
             public double FootprintY;
             public double OffsetX; // bbox-min − origin (constant across identical copies)
@@ -252,6 +253,7 @@ namespace RackCad.Plugin
             seed.OriginX = reference.Position.X;
             seed.OriginY = reference.Position.Y;
             seed.OriginZ = reference.Position.Z;
+            seed.LayerId = reference.LayerId;
             seed.FootprintX = extents.MaxPoint.X - extents.MinPoint.X;
             seed.FootprintY = extents.MaxPoint.Y - extents.MinPoint.Y;
             seed.OffsetX = extents.MinPoint.X - reference.Position.X;
@@ -301,7 +303,8 @@ namespace RackCad.Plugin
                         var reference = new BlockReference(ToPoint3d(WarehousePlacementPoints.OfGrid(cell, seed.OriginZ)), definitionId)
                         {
                             Rotation = seed.Rotation,
-                            ScaleFactors = seed.Scale
+                            ScaleFactors = seed.Scale,
+                            LayerId = seed.LayerId
                         };
                         modelSpace.AppendEntity(reference);
                         transaction.AddNewlyCreatedDBObject(reference, true);

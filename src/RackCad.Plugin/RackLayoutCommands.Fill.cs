@@ -457,7 +457,8 @@ namespace RackCad.Plugin
                     var reference = new BlockReference(ToPoint3d(WarehousePlacementPoints.OfFill(cell, offsetX, offsetY, seed.OriginZ)), seed.DefinitionId)
                     {
                         Rotation = rotation,
-                        ScaleFactors = seed.Scale
+                        ScaleFactors = seed.Scale,
+                        LayerId = seed.LayerId
                     };
                     modelSpace.AppendEntity(reference);
                     transaction.AddNewlyCreatedDBObject(reference, true);

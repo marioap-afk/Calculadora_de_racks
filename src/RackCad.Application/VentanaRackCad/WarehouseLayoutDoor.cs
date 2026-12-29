@@ -47,7 +47,7 @@ namespace RackCad.Application.VentanaRackCad
     /// <summary>
     /// T5 al: the planta of the seed as AutoCAD measured it, plain values: the reference, its definition, the insertion point, the footprint
     /// (the bounding box of the reference, with its dimensions and texts, ADR-0035), the offset origin → corner, its own transform, the hash
-    /// of its design and whether its kind is known. The same measure RACKLAYOUT and RACKRELLENAR make (<c>SeedOf</c> in the Plugin).
+    /// of its design, whether its kind is known and the layer of the reference, where its copies go. The same measure RACKLAYOUT and RACKRELLENAR make (<c>SeedOf</c> in the Plugin).
     /// </summary>
     public sealed record WarehouseSeedFacts(
         string RackId,
@@ -68,7 +68,8 @@ namespace RackCad.Application.VentanaRackCad
         string DesignHash,
         bool HasEmbeddedDesign,
         bool KindKnown,
-        bool WasSelected);
+        bool WasSelected,
+        string Layer = null);
 
     /// <summary>T5 al: one obstacle of the layer of the site (a column, a block…), its bounding box without clearance.</summary>
     public sealed record WarehouseObstacleFact(double X, double Y, double Width, double Depth, string Label);
@@ -91,8 +92,7 @@ namespace RackCad.Application.VentanaRackCad
     /// <summary>
     /// T5 al: what AutoCAD read for the page «Almacén», for the request of that number: the seed (or why there is none, with the count of
     /// its plantas, question 7), the site of the layer asked and the layers of the drawing (question 8). <see cref="Failure"/> says why
-    /// nothing could be read at all. <paramref name="CurrentLayer"/> is the current layer of the drawing (CLAYER), where AutoCAD places the
-    /// new references (correction 2 of the review: on the layer of the site they would be read as obstacles next time).
+    /// nothing could be read at all.
     /// </summary>
     public sealed record WarehouseReading(
         long RequestId,
@@ -103,8 +103,7 @@ namespace RackCad.Application.VentanaRackCad
         WarehouseSeedFacts Seed,
         string SeedProblem,
         WarehouseSiteFacts Site,
-        IReadOnlyList<string> Layers,
-        string CurrentLayer = null)
+        IReadOnlyList<string> Layers)
     {
         public bool IsRead => Failure == null;
 

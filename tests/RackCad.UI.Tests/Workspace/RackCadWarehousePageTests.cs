@@ -753,21 +753,21 @@ namespace RackCad.UI.Tests
             Assert.StartsWith("Ya hay 4 plantas de Selectivo A", rig.Page.MultiWarning, StringComparison.Ordinal);
         }
 
-        // Correction 2: on the layer of the site, the references placed would be read as obstacles next time: said before «Colocar».
+        // RC-01: the copies go to the layer of the original; on the one of the site they would be read as obstacles next time: said before «Colocar».
         [Fact]
-        public void TheCurrentLayerOnTheLayerOfTheSiteIsSaidBeforePlacing()
+        public void AnOriginalOnTheLayerOfTheSiteIsSaidBeforePlacing()
         {
             var rig = new Rig();
             rig.Window.ShowPage(RackCadWindowPage.Almacen);
-            rig.AnswerRead(r => Reading(r) with { CurrentLayer = "RACKCAD_SITIO" });
-            Assert.Equal(string.Empty, rig.Page.CurrentLayerWarning); // «Rejilla» does not read the site
+            rig.AnswerRead(r => Reading(r, seed: Seed(r.SeedRackId) with { Layer = "RACKCAD_SITIO" }));
+            Assert.Equal(string.Empty, rig.Page.SeedLayerWarning); // «Rejilla» does not read the site
             rig.Page.ShowFill();
-            Assert.StartsWith("La capa actual del dibujo es «RACKCAD_SITIO», la del sitio:", rig.Page.CurrentLayerWarning, StringComparison.Ordinal);
+            Assert.StartsWith("La planta original está en la capa «RACKCAD_SITIO», la del sitio:", rig.Page.SeedLayerWarning, StringComparison.Ordinal);
             Assert.True(rig.Page.CanPlace); // the computation of today: it warns, it does not block
 
             rig.Page.Read();
-            rig.AnswerRead(r => Reading(r) with { CurrentLayer = "0" });
-            Assert.Equal(string.Empty, rig.Page.CurrentLayerWarning);
+            rig.AnswerRead(r => Reading(r, seed: Seed(r.SeedRackId) with { Layer = "0" }));
+            Assert.Equal(string.Empty, rig.Page.SeedLayerWarning);
         }
 
         // Correction 6: the values typed are remembered when the page is left too; a switch or a choice at once.
@@ -1332,8 +1332,8 @@ namespace RackCad.UI.Tests
                 Assert.Equal("Rackcad_Sitio", view.LayerCombo.SelectedItem);
                 Assert.Single(rig.Door.Reads);
 
-                // Correction 2: the warning of the current layer has its place in «Sitio».
-                Assert.Equal(Visibility.Collapsed, view.CurrentLayerWarningText.Visibility);
+                // Correction 2: the warning of the layer of the original has its place in «Sitio».
+                Assert.Equal(Visibility.Collapsed, view.SeedLayerWarningText.Visibility);
             }));
         }
 
