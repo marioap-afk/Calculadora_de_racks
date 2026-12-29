@@ -182,7 +182,7 @@ namespace RackCad.Tests
             Assert.Empty(later.Frames);
             Assert.Contains("versión más nueva", later.Notice);
             Assert.Contains("\"SchemaVersion\":\"9.0\"", later.WithFrames(Array.Empty<SteelFrameTemplate>()));
-            Assert.False(Plan(Template(SteelFrameTemplateAction.Save, M1), Drawing(later)).CanWrite);
+            Assert.Equal((false, DrawingTemplatesRegister.UnreadText, null), (Plan(Template(SteelFrameTemplateAction.Save, M1), Drawing(later)) is var refused && refused.CanWrite, refused.Reason, refused.RegisterJson));
         }
 
         // ------------------------------------------------------------------ opening one

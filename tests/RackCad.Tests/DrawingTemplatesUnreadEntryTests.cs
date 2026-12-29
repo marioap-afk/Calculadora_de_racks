@@ -157,5 +157,40 @@ namespace RackCad.Tests
         [Fact]
         public void AnIdThatIsAlsoOfOneThatIsReadIsStillUnreadable()
             => Assert.False(WithEntry("Cabeceras", "{\"Id\":\"T1\",\"Name\":\"Otra\"}").IsReadable);
+
+        // The id is compared before knowing whether the entry is read: two that are not read with one id block the register too.
+        [Theory]
+        [InlineData("Cabeceras", "Cabeceras")]
+        [InlineData("Cabeceras", "Sistemas")] // the two kinds share their ids
+        [InlineData("Sistemas", "Sistemas")]
+        [InlineData("Vigas", "Vigas")]
+        [InlineData("Columnas", "Columnas")]
+        [InlineData("Marcos", "Marcos")]
+        public void TwoThatAreNotReadWithOneIdBlockTheRegister(string list, string other)
+        {
+            var node = Whole();
+            node[list].AsArray().Add(JsonNode.Parse("{\"SchemaVersion\":\"9.0\",\"Id\":\"rota\",\"Name\":\"Una\"}"));
+            node[other].AsArray().Add(JsonNode.Parse("{\"SchemaVersion\":\"9.0\",\"Id\":\" ROTA \",\"Name\":\"Otra\"}"));
+            var register = DrawingTemplatesRegister.Parse(node.ToJsonString());
+
+            Assert.False(register.IsReadable);
+            Assert.Contains("mismo identificador", register.Error);
+            Assert.Throws<InvalidOperationException>(() => register.With(Array.Empty<DrawingCabeceraTemplate>()));
+        }
+
+        // Without an id there is nothing to compare, and the loose pieces have their own ids: each one is said.
+        [Fact]
+        public void TwoThatAreNotReadWithoutOneIdAreEachSaid()
+        {
+            var node = Whole();
+            node["Cabeceras"].AsArray().Add(JsonNode.Parse("{\"Name\":\"Una\"}"));
+            node["Cabeceras"].AsArray().Add(JsonNode.Parse("{\"Name\":\"Otra\"}"));
+            node["Vigas"].AsArray().Add(JsonNode.Parse(Incomplete));
+            node["Columnas"].AsArray().Add(JsonNode.Parse(Incomplete));
+            var register = DrawingTemplatesRegister.Parse(node.ToJsonString());
+
+            Assert.True(register.IsReadable, register.Error);
+            Assert.All(new[] { "«Una»", "«Otra»", "de viga «Sin receta»", "de columna «Sin receta»" }, said => Assert.Contains(said, register.Notice));
+        }
     }
 }

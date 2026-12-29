@@ -219,11 +219,11 @@ namespace RackCad.Application.Persistence
                 // The ones of the trial build are not read, and the others of the drawing do not have to pay for it: they stay as they are.
                 (document.Marcos, var frames) = ReadEach<SteelFrameTemplateDocument, SteelFrameTemplate>(stored.Marcos, UnreadTemplate.OfFrames, "de marco", unread, one => one.ToDomain(), IsOfTrial);
 
-                // Two with one id is not of one entry: nobody knows which one the racks follow, also when one of them is not read.
+                // Two with one id is not of one entry: nobody knows which one the racks follow, also when one of them, or none, is read.
                 IEnumerable<string> UnreadIds(params string[] lists) => unread.Where(one => one.Id != null && lists.Contains(one.List)).Select(one => one.Id);
-                if (Repeats(templates.Select(t => t.Id).Concat(systems.Select(t => t.Id)), UnreadIds(UnreadTemplate.OfCabeceras, UnreadTemplate.OfSystems))
-                    || Repeats(beams.Select(t => t.Id), UnreadIds(UnreadTemplate.OfBeams)) || Repeats(columns.Select(t => t.Id), UnreadIds(UnreadTemplate.OfColumns))
-                    || Repeats(frames.Select(t => t.Id), UnreadIds(UnreadTemplate.OfFrames)))
+                if (Repeats(templates.Select(t => t.Id).Concat(systems.Select(t => t.Id)).Concat(UnreadIds(UnreadTemplate.OfCabeceras, UnreadTemplate.OfSystems)))
+                    || Repeats(beams.Select(t => t.Id).Concat(UnreadIds(UnreadTemplate.OfBeams))) || Repeats(columns.Select(t => t.Id).Concat(UnreadIds(UnreadTemplate.OfColumns)))
+                    || Repeats(frames.Select(t => t.Id).Concat(UnreadIds(UnreadTemplate.OfFrames))))
                     return Unreadable("dos plantillas tienen el mismo identificador.");
 
                 // The links of a template that is no longer there (a build before them deleted it) are of nobody: the next write drops them. Those of
@@ -293,12 +293,10 @@ namespace RackCad.Application.Persistence
             return value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()) ? value.GetString().Trim() : null;
         }
 
-        private static bool Repeats(IEnumerable<string> read, IEnumerable<string> unread)
+        private static bool Repeats(IEnumerable<string> ids)
         {
             var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var repeats = false;
-            foreach (var id in read) repeats |= !known.Add(id.Trim());
-            return repeats || unread.Any(known.Contains);
+            return ids.Any(id => !known.Add(id.Trim()));
         }
 
         /// <summary>The text that stores these cabeceras, the frente and level templates it has, and what it held and this build does not know.</summary>

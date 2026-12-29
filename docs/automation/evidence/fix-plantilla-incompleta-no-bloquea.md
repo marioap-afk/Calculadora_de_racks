@@ -23,14 +23,15 @@ ofrecían en los editores y no se podía guardar ninguna.
 - **Variables:** no se elimina una variable que siga una plantilla que no se lee. Si cambia, se avisa que esa no toma el valor nuevo.
 
 **Sigue ilegible y protegido, como antes:** el JSON dañado, un registro de una versión más nueva, una lista que no es lista, los vínculos
-que no se pueden leer y dos plantillas con el mismo identificador (H147). Se aíslan solo los tipos de
+que no se pueden leer y dos plantillas con el mismo identificador (H147), se lean las dos, una o ninguna. Se aíslan solo los tipos de
 error que el registro ya trataba como datos ilegibles; cualquier otro fallo sigue saliendo como antes. Los marcos de la versión de prueba se siguen omitiendo sin aviso (I-88).
 
 El formato guardado no cambia. Una versión anterior de RackCad sigue sin leer un registro con una plantilla mala.
 
 **Pruebas que cambian de resultado.** Cuatro fijaban que una entrada mala volvía ilegible el registro: un caso de
 `Register_WhatCannotBeReadIsNeverWrittenOver` y el final de las pruebas del registro de Viga, Columna y Marco. Ahora comprueban lo que
-protegían: la plantilla se avisa y nunca se sobrescribe. ADR-0061 no habla de este caso; queda a la coordinación decidir si lo recoge.
+protegían: la plantilla se avisa y nunca se sobrescribe. Las tres de versión 9.0 exigen además el motivo (`UnreadText`) al rechazar.
+Arquitectura consideró el cambio compatible con ADR-0061 y ADR-0066.
 
 ## 3. Evidencia previa al commit
 
@@ -46,6 +47,13 @@ evidencia»).
 - **UI**, solo las páginas de plantillas: `TemplatesPageTests|TemplateVariablesPageTests`, 67 correctas, 0 fallos, 0 omitidas.
 - **Build Debug** de Plugin, que incluye UI: 0 errores, 0 advertencias.
 
+**Segunda parte, identificadores repetidos entre dos plantillas que no se leen.** Con el árbol sucio sobre `08c41a27a`, que en ese caso
+dejaba el registro legible:
+
+- **RED:** los 6 casos de `TwoThatAreNotReadWithOneIdBlockTheRegister` fallan. Las tres pruebas de versión 9.0 ya pasaban, porque el
+  motivo existía desde `08c41a27a`; para comprobar que lo exigen se quitó temporalmente el rechazo de cada puerta, y las tres fallaron.
+- **GREEN**, Core, filtro `Template|SteelBeamDoor|SteelColumnDoor|SteelFrameDoor` sin Legacy: 518 correctas, 0 fallos, 0 omitidas.
+
 ## 4. Validación exacta: pendiente
 
 Sobre el SHA que se declare Candidato, con el árbol limpio y con turno de máquina: Core Full, UI Full, builds, CI de la rama, cobertura y
@@ -54,6 +62,22 @@ Owner Validation. No se ejecutó ninguna suite completa.
 **Para la Owner Validation:** abrir un dibujo cuyo registro tenga una plantilla dañada, preparado para la prueba; comprobar el aviso y las
 demás plantillas; guardar otra, reabrir y ver que el aviso sigue. En un dibujo normal no debe cambiar nada.
 
-## 5. Lo que no lleva un arreglo puntual
+## 5. Nota propuesta para los ADR, sin aplicar
+
+Informativa, no cambia ninguna decisión. Ningún ADR se editó; aplicarla la decide la coordinación.
+
+**ADR-0061, en una sección nueva «Notas posteriores»:**
+
+> **Una plantilla del registro que no se puede leer no impide usar las demás (H264).** Se nombra con su motivo, no se ofrece ni se
+> modifica, y toda escritura del registro la conserva con el texto que tenía. Su identificador queda reservado: la copia que lleve un rack
+> no la sustituye. Dos plantillas con el mismo identificador siguen bloqueando el registro completo, se puedan leer o no.
+
+**ADR-0066, en una sección nueva «Notas posteriores»:**
+
+> **Los vínculos de una plantilla que no se puede leer se conservan con ella (H264).** Mientras siga así, no se elimina una variable que
+> esos vínculos nombren. Si cambia una variable, RackCad avisa que esa plantilla no toma el valor nuevo si la sigue; las demás sí lo toman.
+> Los vínculos que no se pueden leer siguen dejando el registro completo sin leer (§8).
+
+## 6. Lo que no lleva un arreglo puntual
 
 Discovery, Freeze, revisión del Architect, READY-01 a READY-09, fila en ROADMAP y tag de integración.
