@@ -34,5 +34,14 @@ namespace RackCad.Tests
             Assert.Contains("ReadPlantaSeed(document, plantaBlocks, pickedId, out var seed, out var problem)", code);
             Assert.DoesNotContain("FindFirstModelSpaceReference", code);
         }
+
+        [Fact]
+        public void ThePlantaChosenIsTheOneMeasured()
+        {
+            var layout = WorkspaceHostSource.Code("src/RackCad.Plugin/RackLayoutCommands.cs");
+            Assert.Matches(new Regex(@"WarehouseOriginal\.Choose\([^;]*, pickedId\);"), layout);
+            Assert.Matches(new Regex(@"var reference = references\[chosen\];\s*seed = SeedOf\(transaction, reference\);"), layout);
+            Assert.Contains("referenceId = selection.ObjectId;", WorkspaceHostSource.Code("src/RackCad.Plugin/RackCommandSupport.cs"));
+        }
     }
 }

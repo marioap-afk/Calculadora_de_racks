@@ -6,7 +6,8 @@ namespace RackCad.Application.Layout
 {
     /// <summary>
     /// Which planta is the original of RACKLAYOUT and RACKRELLENAR when its rack has several: the copies keep the layer, the elevation and the
-    /// turn of THAT one, so none is taken by chance. The page «Almacén» asks for it in the same cases.
+    /// turn of THAT one, so none is taken by chance. The page «Almacén» has its own rule: with
+    /// another view selected it keeps the planta it had already read.
     /// </summary>
     public static class WarehouseOriginal
     {
