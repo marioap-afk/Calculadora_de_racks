@@ -128,6 +128,10 @@ namespace RackCad.Application.Renaming
             return new RackRenameReading(snapshot, racks, written, groups.Select(group => (group.Key, NameOf(group.Value))).ToList(), UnreadableOf(snapshot.Definitions));
         }
 
+        /// <summary>How high the views of that rack draw its name, or null when they do not draw it or its design cannot be read.</summary>
+        internal static double? NameHeightOf(RackEmbedDocument embed, ProjectVariablesReadResult variables, RackCatalog catalog)
+            => !string.IsNullOrWhiteSpace(embed?.Kind) && new DesignReader(variables, catalog).FactsOf(embed) is { DrawsName: true } facts ? facts.NameHeight : (double?)null;
+
         private static RackRenameRack ReadRack(string rackId, IReadOnlyList<RackRenameDefinition> definitions, DesignReader designs, Func<string, string> systemName)
         {
             var name = NameOf(definitions);
@@ -235,6 +239,26 @@ namespace RackCad.Application.Renaming
             /// <param name="drawn">Whether the design still has what that view draws.</param>
             public bool TryRead(RackEmbedDocument embed, DecodedRackView address, out RackRenameFacts facts, out string inner, out bool drawn, out string error)
             {
+                (facts, inner, error) = ReadOnce(embed);
+                drawn = false;
+                if (error != null) return false;
+                try
+                {
+                    drawn = facts.Has(address);
+                }
+                catch (Exception ex)
+                {
+                    error = ReasonOf(ex); // the same: a design whose structure cannot be worked out is one that cannot be read
+                }
+
+                return error == null;
+            }
+
+            /// <summary>What the design of that envelope says, or null when it cannot be read.</summary>
+            public RackRenameFacts FactsOf(RackEmbedDocument embed) => ReadOnce(embed).Facts;
+
+            private (RackRenameFacts Facts, string Inner, string Error) ReadOnce(RackEmbedDocument embed)
+            {
                 var key = (embed.Kind.Trim().ToLowerInvariant(), embed.Design ?? string.Empty);
                 if (!_read.TryGetValue(key, out var read))
                 {
@@ -250,19 +274,7 @@ namespace RackCad.Application.Renaming
                     _read[key] = read;
                 }
 
-                (facts, inner, error) = read;
-                drawn = false;
-                if (error != null) return false;
-                try
-                {
-                    drawn = facts.Has(address);
-                }
-                catch (Exception ex)
-                {
-                    error = ReasonOf(ex); // the same: a design whose structure cannot be worked out is one that cannot be read
-                }
-
-                return error == null;
+                return read;
             }
 
             private (RackRenameFacts Facts, string Inner, string Error) Read(string kind, string design)
