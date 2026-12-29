@@ -55,3 +55,12 @@
   las variables dan otro valor.
 - Cambiar una variable puede redibujar muchos racks: todos los que usan la plantilla. La página «Variables» los nombra antes de escribir.
 - Que un rack no pueda tomar el valor nuevo se sabe al escribir, no mientras se escribe el borrador.
+
+## Notas posteriores
+
+**2026-12-29 — nota aprobada por el Owner. El registro sigue aceptado.**
+
+**Los vínculos de una plantilla que no se puede leer se conservan con ella (H264).** Mientras siga así, no se elimina una variable que
+esos vínculos nombren. Cambiar una variable sí se permite, con aviso de que esa plantilla no toma el valor nuevo si la sigue; las demás
+sí lo toman. **Es una excepción al punto 5** («lleva consigo la plantilla y sus racks, o no cambia nada»). Los vínculos que no se pueden
+leer siguen dejando el registro completo sin leer (punto 8).

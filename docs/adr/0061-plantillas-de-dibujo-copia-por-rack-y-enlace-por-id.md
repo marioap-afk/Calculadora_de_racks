@@ -92,3 +92,13 @@ Architect. Por eso este ADR se redacta al integrar, y no antes de implementar co
   - `RackCad.Plugin/Systems/Shared/RackUpdateAllScope.cs`.
 - [ADR-0009](0009-identidad-guid-embebida-en-dwg.md) (identidad del rack) y [ADR-0052](0052-editor-clasico-legacy-ventana-rackcad-soportada.md)
   (editor clásico LEGACY).
+
+## Notas posteriores
+
+**2026-12-29 — nota aprobada por el Owner. El registro sigue aceptado.**
+
+**Una plantilla del registro que no se puede leer no impide usar las demás (H264).** Se nombra con su motivo y no se modifica: no se
+ofrece a otros racks ni aparece en la página; el rack que ya la usa conserva su copia. Toda escritura del registro la conserva con el
+texto que tenía. Su identificador, si se puede leer, queda reservado: la copia de un rack no la sustituye en el registro ni se ofrece en
+su lugar, tampoco como origen de un mezzanine. Si el registro completo no se puede leer, no hay reserva y las copias de los racks se
+siguen ofreciendo. Dos plantillas con el mismo identificador siguen bloqueando el registro completo, se puedan leer o no.

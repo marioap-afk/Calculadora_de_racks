@@ -69,3 +69,11 @@ Los Lotes 2 a 4 de I-78 modelaron otra cosa (una plataforma de columnas y vigas 
 
 - [Contrato del Lote 5](../initiatives/I-78-L05-mezzanine-modulado.md), [guía del entrepiso con racks](../guias/entrepiso-selectivo.md), ADR-0009, ADR-0010,
   ADR-0011, ADR-0061 y [ADR-0071](0071-larguero-de-un-solo-lado-por-celda.md).
+
+## Notas posteriores
+
+**2026-12-29 — nota aprobada por el Owner. El registro sigue aceptado.**
+
+**Si el origen es una plantilla que no se puede leer, el mezzanine conserva los niveles que tenía (H264).** No los toma de la copia de un
+rack. Si lo que no se puede leer es el registro completo, el origen puede ser la copia de un rack, como antes; el dibujo no cambia hasta
+«Actualizar».
