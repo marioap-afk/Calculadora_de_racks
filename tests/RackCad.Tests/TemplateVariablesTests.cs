@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
@@ -446,6 +447,30 @@ namespace RackCad.Tests
             // A name, or another variable, moves none.
             Assert.Equal(TemplatesPreview.Nothing, DrawingTemplatesRules.Preview(damaged, null, Lengths(50.0), Lengths(50.0, "ALTURA"), Catalog));
             Assert.Null(DrawingTemplatesRules.LeftBehind(damaged, NoVariables, Lengths(50.0), Catalog));
+        }
+
+        // H264: the same with one template that is not read, for the variables its links name; the others follow theirs.
+        [Fact]
+        public void Follow_OneThatIsNotReadKeepsItsLinksAndItsVariables()
+        {
+            var links = CabeceraLinks(CabeceraLinkedProperties.Height, X, 132.0);
+            var node = JsonNode.Parse(Register(new[] { Cabecera() }, new[] { Frente() }, ("t1", links), ("f1", FrenteLinks(Frente()))).Json).AsObject();
+            node["Cabeceras"][0].AsObject().Remove("Cabecera");
+            var register = DrawingTemplatesRegister.Parse(node.ToJsonString());
+
+            Assert.True(register.IsReadable, register.Error);
+            Assert.True(JsonNode.DeepEquals(node["Vinculos"]["t1"], JsonNode.Parse(register.WithSystems(Array.Empty<DrawingSystemTemplate>()))["Vinculos"]["t1"]));
+
+            var gone = Follow(register, Lengths(50.0), NoVariables);
+            Assert.False(gone.CanWrite);
+            Assert.Contains("Sigue «ALTO»", gone.Reason);
+
+            var moved = Follow(register, Lengths(50.0), Lengths(60.0));
+            Assert.True(moved.CanWrite, moved.Reason);
+            var after = DrawingTemplatesRegister.Parse(moved.RegisterJson);
+            Assert.Equal(60.0, after.Systems.Single().Levels[0].Pallet.Alto);
+            Assert.Contains("«Reforzada»", after.Notice);
+            Assert.EndsWith("Si sigue esa variable, no toma el valor nuevo.", DrawingTemplatesRules.Preview(register, null, Lengths(50.0), Lengths(60.0), Catalog).Notice);
         }
 
         // D2: one link that gives no value stops the whole template, and it was silent.

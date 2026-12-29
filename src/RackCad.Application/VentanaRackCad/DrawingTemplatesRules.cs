@@ -127,6 +127,7 @@ namespace RackCad.Application.VentanaRackCad
                 .ToList();
             var notice = unread.Count == 0 ? null
                 : "No se pudo leer " + UpdateAllText.List(unread.Select(UpdateAllText.Quoted)) + ": si usan una plantilla, aquí no aparecen y no se actualizan.";
+            if (register.Notice != null) notice = notice == null ? register.Notice : register.Notice + " " + notice;
             return new DrawingTemplatesSnapshot(null, templates, notice, FingerprintOf(register, templates, systemEntries, unread)) { Systems = systemEntries, Variables = variables, Beams = SteelBeamTemplates.Of(register, beams), Columns = SteelColumnTemplates.Of(register, columns), Frames = SteelFrameTemplates.Of(register, frames) };
         }
 
@@ -167,7 +168,7 @@ namespace RackCad.Application.VentanaRackCad
             var templates = register.Cabeceras.ToList();
             foreach (var template in (nowAndBefore ?? Enumerable.Empty<DrawingCabeceraTemplate>()).Where(t => t != null))
             {
-                if (DrawingCabeceraTemplates.IsUsable(template) && DrawingCabeceraTemplates.Find(templates, template.Id) == null) templates.Add(template);
+                if (DrawingCabeceraTemplates.IsUsable(template) && !register.IsUnread(template.Id) && DrawingCabeceraTemplates.Find(templates, template.Id) == null) templates.Add(template);
             }
 
             return templates.Count == register.Cabeceras.Count ? null : register.With(templates);
@@ -316,7 +317,7 @@ namespace RackCad.Application.VentanaRackCad
             var templates = register.Cabeceras.Select(DrawingCabeceraTemplates.CopyOf).ToList();
             foreach (var group in uses.GroupBy(u => u.Version.Id, StringComparer.OrdinalIgnoreCase))
             {
-                if (DrawingCabeceraTemplates.Find(templates, group.Key) != null) continue;
+                if (DrawingCabeceraTemplates.Find(templates, group.Key) != null || register.IsUnread(group.Key)) continue; // H264: the copy of a rack does not take its place
                 var versions = new List<(DrawingCabeceraTemplate Version, int Racks)>();
                 foreach (var use in group)
                 {
@@ -386,6 +387,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             var template = DrawingCabeceraTemplates.CopyOf(write.Template);
             if (!DrawingCabeceraTemplates.IsUsable(template)) return TemplatesWritePlan.Refused("La plantilla no tiene una cabecera con altura: no se escribió nada.");
+            if (register.IsUnread(template.Id)) return TemplatesWritePlan.Refused(DrawingTemplatesRegister.UnreadText);
             var others = now.Templates.Select(t => t.Template).Where(t => !DrawingCabeceraTemplates.SameId(t.Id, template.Id)).ToList();
             var problem = NameProblem(template.Name, template.Id, others);
             if (problem != null) return TemplatesWritePlan.Refused(problem);

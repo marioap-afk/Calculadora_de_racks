@@ -149,7 +149,11 @@ namespace RackCad.Tests
             Assert.DoesNotContain("Vigas", register.WithBeams(Array.Empty<SteelBeamTemplate>()));
 
             with["Vigas"]![0]!["SchemaVersion"] = "9.0";
-            Assert.False(DrawingTemplatesRegister.Parse(with.ToJsonString()).IsReadable); // of a later version: it is never written over
+            var later = DrawingTemplatesRegister.Parse(with.ToJsonString()); // of a later version: it is said and never written over (H264)
+            Assert.Empty(later.Beams);
+            Assert.Contains("versión más nueva", later.Notice);
+            Assert.Contains("\"SchemaVersion\":\"9.0\"", later.WithBeams(Array.Empty<SteelBeamTemplate>()));
+            Assert.False(Plan(Template(SteelBeamTemplateAction.Save, V1), Drawing(later)).CanWrite);
         }
 
         // ------------------------------------------------------------------ opening one

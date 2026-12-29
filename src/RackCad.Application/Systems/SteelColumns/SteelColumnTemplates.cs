@@ -48,7 +48,7 @@ namespace RackCad.Application.Systems.SteelColumns
         {
             var templates = (register?.Columns ?? Array.Empty<SteelColumnTemplate>()).ToList();
             foreach (var carried in columns.Select(one => CarriedBy(one.Column)).Where(template => template != null))
-                if (!templates.Any(template => SameId(template.Id, carried.Id))) templates.Add(carried);
+                if (!templates.Any(template => SameId(template.Id, carried.Id)) && register?.IsUnreadColumn(carried.Id) != true) templates.Add(carried);
             return templates.OrderBy(template => template.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(template => new SteelColumnTemplateEntry(template, columns.Where(one => SameId(one.Column?.TemplateId, template.Id)).OrderBy(one => one.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()))
                 .ToArray();
