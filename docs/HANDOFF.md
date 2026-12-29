@@ -1,12 +1,14 @@
 # Project Handoff
 
-> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-26**.
+> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-29**.
 > La arquitectura se consulta en [ARCHITECTURE.md](ARCHITECTURE.md), el proceso en
 > [WORKFLOW.md](WORKFLOW.md), el plan en [ROADMAP.md](ROADMAP.md), los procedimientos en
 > [guias/](guias/) y la historia anterior en
 > [archivo/transicion-2026-07/handoff-historial-2026-07.md](archivo/transicion-2026-07/handoff-historial-2026-07.md).
 
 ## 1. Resumen y estado actual
+
+**2026-12-29 · I-62, unidad E1 integrada: reanudar una iniciativa desde su estado versionado.** En el worktree de una iniciativa, `pwsh eng/automation/initiative-state.ps1 resume` comprueba su archivo de estado contra Git y muestra en qué va y qué sigue; `check` solo valida y `update` lo pone al día. El resultado es informativo: no autoriza nada y no sustituye a [WORKFLOW](WORKFLOW.md). El producto no cambia. **I-62 no está integrada:** el resto sigue en su rama. [Diseño](initiatives/I-62-A-8.md) y [evidencia](automation/evidence/I-62-E1-evidence.md).
 
 **2026-12-26 · I-94 integrada: los paquetes de AutoCAD, solo en el CI.** Usar `UseAutoCADNuGetReferences=true` fuera del trabajo «Build Plugin without AutoCAD» falla con `RACKCAD0301` antes de que NuGet pida nada. Si quedan restos de una restauración anterior, falla con `RACKCAD0302`. Compilar el Plugin en Windows con AutoCAD 2025 instalado sigue igual, y el producto no cambia. [Guía de despliegue](guias/despliegue.md), [ADR-0003](adr/0003-referencias-autocad-para-ci.md) y [evidencia](automation/evidence/I-94-evidence.md).
 
@@ -2460,6 +2462,11 @@ veredicto.
   catálogos sigue decorativa. `RACKDUPLICAR` no avisa por diseño (clona geometría ya dibujada a la misma escala).
 
 ## 4. Siguiente acción
+
+### Sin trabajo activo de la unidad E1 de I-62 (integrada el 2026-12-29)
+
+**Para I-62, en su rama:** antes de reanudar F6 hay que incorporar `main`, regenerar el mapa de cláusulas, cerrar de nuevo MC_I62, resembrar el fixture y repetir los pilotos afectados ([A-8](initiatives/I-62-A-8.md) §3, punto 6). Su archivo de estado sigue pidiendo OV-I62-E1, que ya está aprobada: se actualiza en esa rama. Nada de esto está ordenado.
+Lo que quedó fuera está en [ideas-futuras](ideas-futuras.md), «I-62, unidad E1 — después del cierre».
 
 ### Sin trabajo activo de I-94 (integrada el 2026-12-26)
 

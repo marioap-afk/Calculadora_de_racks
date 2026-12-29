@@ -2665,6 +2665,14 @@ Lo que dejó el larguero de un solo lado ([decisiones](automation/decisions/I-78
   distintos adelante y atrás, la derecha usa el troquel (estructural) o el perfil (formado) general.
 - **La matriz no se separa por lado:** el Owner lo decidió («Con las frontales basta»). No volver a proponerlo.
 
+## I-62, unidad E1 — después del cierre (2026-12-29)
+
+El script de estado está en `main`. Nada de esto está ordenado:
+
+- **`initiative-state.ps1` acepta mayúsculas en `state` y `gate` (D-1).** Con `state: Implementing` da `CONTINUE`, y [A-8](initiatives/I-62-A-8.md) §2 (d) 5 pide `STOP`. El Owner aceptó la diferencia para esta entrega. Architect recomienda corregirla con su prueba.
+- **Un estado que no es UTF-8 válido da `STOP` con un motivo que confunde:** dice que no hay archivo para la rama. Es seguro.
+- **Una prueba de Larguero falló una vez sin causa conocida:** `RackCadLargueroWorkbenchTests.AnEmptyListOfMensulasLooksActiveAndAsksForOne` no encontró la sección `C10X15.3` en una de las dos corridas de UI Full. No se reprodujo en 210 repeticiones. Dos condiciones provocadas dan el mismo síntoma: que el catálogo AISC no se pueda leer, o que la prueba entre a mitad de un cálculo de diseño del hilo de ventanas compartido. Si vuelve a fallar, se diagnostica; no se relanza a ciegas. [Evidencia](automation/evidence/I-62-E1-evidence.md).
+
 ## I-94 — después del cierre (2026-12-26)
 
 La guarda de los paquetes de AutoCAD está en `main`. Nada de esto está ordenado:
