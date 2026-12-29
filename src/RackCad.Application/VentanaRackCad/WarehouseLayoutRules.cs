@@ -369,7 +369,7 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>
         /// The mark of what «Colocar» relies on (question 5): the planta of the seed (its reference, its definition, where it is, how it is
-        /// turned, how big it is and its design), and to fill, the site of the layer too. Null when the reading has no seed.
+        /// turned, how big it is, its design and its layer, where the copies go), and to fill, the site of the layer too. Null when the reading has no seed.
         /// </summary>
         public static string Fingerprint(WarehouseReading reading, WarehouseLayoutMode mode)
         {
@@ -383,7 +383,7 @@ namespace RackCad.Application.VentanaRackCad
                          seed.ScaleY, seed.ScaleZ,
                      })
                 text.Append('|').Append(value.ToString("R", CultureInfo.InvariantCulture));
-            text.Append('|').Append(seed.DesignHash).Append('|').Append(seed.KindKnown).Append('|').Append(seed.HasEmbeddedDesign);
+            text.Append('|').Append(seed.DesignHash).Append('|').Append(seed.KindKnown).Append('|').Append(seed.HasEmbeddedDesign).Append('|').Append(seed.Layer);
             if (mode == WarehouseLayoutMode.Fill)
             {
                 var site = reading.Site;
@@ -493,17 +493,17 @@ namespace RackCad.Application.VentanaRackCad
         }
 
         /// <summary>
-        /// Correction 2 of the review: the references go to the current layer of the drawing (as RACKRELLENAR places them, without a layer
-        /// of their own; the computation does not change). When it is the layer of the site, the next reading of the site takes them as
-        /// obstacles; the page says it before «Colocar». Empty otherwise.
+        /// The copies go to the layer of the original, as those of RACKDUPLICAR (RC-01, decided by the Owner; until then, to the current one).
+        /// When it is the layer of the site, the next reading of the site takes them as obstacles; the page says it before «Colocar». Empty
+        /// otherwise.
         /// </summary>
-        public static string CurrentLayerWarning(WarehouseReading reading, string siteLayer)
+        public static string SeedLayerWarning(WarehouseReading reading, string siteLayer)
         {
-            var current = (reading?.CurrentLayer ?? string.Empty).Trim();
+            var layer = (reading?.Seed?.Layer ?? string.Empty).Trim();
             var site = (siteLayer ?? string.Empty).Trim();
-            if (current.Length == 0 || !string.Equals(current, site, StringComparison.OrdinalIgnoreCase)) return string.Empty;
-            return "La capa actual del dibujo es «" + current + "», la del sitio: los racks se colocan en la capa actual, así que la próxima "
-                   + "lectura del sitio los tomaría como obstáculos. Cambia la capa actual en AutoCAD antes de «Colocar».";
+            if (layer.Length == 0 || !string.Equals(layer, site, StringComparison.OrdinalIgnoreCase)) return string.Empty;
+            return "La planta original está en la capa «" + layer + "», la del sitio: las copias se colocan en la capa del original, así que la "
+                   + "próxima lectura del sitio las tomaría como obstáculos. Cambia de capa la planta original en AutoCAD y pulsa «Volver a leer».";
         }
 
         public static string SiteNotReadText(string layer) =>

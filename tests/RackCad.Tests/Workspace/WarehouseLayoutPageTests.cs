@@ -303,18 +303,57 @@ public class WarehouseLayoutPageTests
     }
 
     [Fact]
-    public void TheCurrentLayerOfTheDrawingOnTheLayerOfTheSiteIsSaidBeforeColocar()
+    public void AnOriginalOnTheLayerOfTheSiteIsSaidBeforeColocar()
     {
-        // Correction 2 of the review: the references go to the current layer, and on the layer of the site the next reading takes them
-        // as obstacles. The computation does not change; the page says it.
-        var onSite = Reading() with { CurrentLayer = "rackcad_sitio" };
-        Assert.StartsWith("La capa actual del dibujo es «rackcad_sitio», la del sitio:", WarehouseLayoutRules.CurrentLayerWarning(onSite, "RACKCAD_SITIO"), StringComparison.Ordinal);
-        Assert.Equal(string.Empty, WarehouseLayoutRules.CurrentLayerWarning(Reading() with { CurrentLayer = "0" }, "RACKCAD_SITIO"));
-        Assert.Equal(string.Empty, WarehouseLayoutRules.CurrentLayerWarning(Reading(), "RACKCAD_SITIO"));
-        Assert.Equal(WarehouseLayoutRules.Fingerprint(Reading(), WarehouseLayoutMode.Fill), WarehouseLayoutRules.Fingerprint(onSite, WarehouseLayoutMode.Fill));
+        // RC-01: the copies go to the layer of the original, and on the layer of the site the next reading takes them as obstacles. The
+        // computation does not change; the page says it.
+        var onSite = Reading(Seed() with { Layer = "rackcad_sitio" });
+        Assert.Equal(
+            "La planta original está en la capa «rackcad_sitio», la del sitio: las copias se colocan en la capa del original, así que la próxima lectura del sitio las tomaría como obstáculos. Cambia de capa la planta original en AutoCAD y pulsa «Volver a leer».",
+            WarehouseLayoutRules.SeedLayerWarning(onSite, "RACKCAD_SITIO"));
+        Assert.Equal(string.Empty, WarehouseLayoutRules.SeedLayerWarning(Reading(Seed() with { Layer = "RACKS" }), "RACKCAD_SITIO"));
+        Assert.Equal(string.Empty, WarehouseLayoutRules.SeedLayerWarning(Reading(), "RACKCAD_SITIO"));
+        Assert.Equal(string.Empty, WarehouseLayoutRules.SeedLayerWarning(null, "RACKCAD_SITIO"));
+    }
 
-        // And the command reads it with the layers.
-        Assert.Contains("document.Database.Clayer", WorkspaceHostSource.Code(Commands));
+    [Theory]
+    [InlineData(WarehouseLayoutMode.Grid)]
+    [InlineData(WarehouseLayoutMode.Fill)]
+    public void AnOriginalMovedToAnotherLayerAfterTheReadingPlacesNothing(WarehouseLayoutMode mode)
+    {
+        // The page said where the copies would go: if that changed, it reads again.
+        var read = Reading(Seed() with { Layer = "RACKS" });
+        WarehousePlacePlan Plan(string layer) => WarehouseLayoutRules.PlanPlace(
+            new WarehousePlaceRequest(1, default, mode, "RACK-1", "2A1", "RACKCAD_SITIO", WarehouseLayoutRules.Fingerprint(read, mode)!, Values(), false),
+            Reading(Seed() with { Layer = layer }));
+        Assert.True(Plan("RACKS").CanPlace);
+        Assert.False(Plan("OTRA").CanPlace);
+        Assert.True(Plan("OTRA").DrawingChanged);
+    }
+
+    [Theory]
+    [InlineData("src/RackCad.Plugin/RackLayoutCommands.cs", "definitionId")]
+    [InlineData("src/RackCad.Plugin/RackLayoutCommands.Fill.cs", "seed.DefinitionId")]
+    public void EveryCopyIsPlacedOnTheLayerOfTheOriginalLinkedOrNot(string file, string definition)
+    {
+        var code = WorkspaceHostSource.Code(file);
+        var copy = Assert.Single(System.Text.RegularExpressions.Regex.Matches(code, @"new BlockReference\((?<at>[^{]*)\)\s*\{(?<with>[^}]*)\}").Cast<System.Text.RegularExpressions.Match>());
+        Assert.EndsWith(", " + definition, copy.Groups["at"].Value, StringComparison.Ordinal);
+        Assert.Contains("LayerId = seed.LayerId", copy.Groups["with"].Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("Clayer", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheLayerIsReadFromTheOriginalWhichIsNotWritten()
+    {
+        var layout = WorkspaceHostSource.Code("src/RackCad.Plugin/RackLayoutCommands.cs");
+        Assert.Contains("seed.LayerId = reference.LayerId;", layout);
+        Assert.Contains("var definitionId = seed.DefinitionId;", layout); // a linked copy is another reference of the same definition
+        Assert.DoesNotContain("reference.LayerId = ", layout);
+        var door = WorkspaceHostSource.Code(Commands);
+        Assert.Contains("wasSelected, chosen.Layer)", door);
+        Assert.Contains("string.Equals(fresh.Seed?.Layer, site.Layer, StringComparison.OrdinalIgnoreCase)", door);
+        Assert.DoesNotContain("Clayer", door);
     }
 
     // ------------------------------------------------------------------ the door, by its source

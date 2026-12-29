@@ -73,9 +73,14 @@ namespace RackCad.Plugin
         /// name="embed"/> so the caller can report it. Shared by RACKEDITAR, RACKLAYOUT and RACKRELLENAR.
         /// </summary>
         public static bool PickRackBlock(Document document, string prompt, out RackEmbedDocument embed, out ObjectId blockId)
+            => PickRackBlock(document, prompt, out embed, out blockId, out _);
+
+        /// <param name="referenceId">The reference that was clicked: a rack can have several of the same definition.</param>
+        public static bool PickRackBlock(Document document, string prompt, out RackEmbedDocument embed, out ObjectId blockId, out ObjectId referenceId)
         {
             embed = null;
             blockId = ObjectId.Null;
+            referenceId = ObjectId.Null;
 
             var options = new PromptEntityOptions(prompt);
             options.SetRejectMessage("\nEse objeto no es un rack.");
@@ -95,6 +100,7 @@ namespace RackCad.Plugin
             });
 
             blockId = picked.BlockId;
+            referenceId = selection.ObjectId;
             embed = new RackEmbedStore().Deserialize(picked.Json);
             return true;
         }

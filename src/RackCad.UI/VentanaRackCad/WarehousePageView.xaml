@@ -393,7 +393,7 @@
                         <TextBlock x:Name="SiteLineText" Text="{Binding SiteLine}" Style="{StaticResource OptionalText}" Margin="0,6,0,0"
                                    Foreground="{DynamicResource ShellTextPrimaryBrush}" />
                         <TextBlock x:Name="SiteErrorText" Text="{Binding SiteError}" Style="{StaticResource ErrorText}" />
-                        <TextBlock x:Name="CurrentLayerWarningText" Text="{Binding CurrentLayerWarning}" Style="{StaticResource NoteText}" />
+                        <TextBlock x:Name="SeedLayerWarningText" Text="{Binding SeedLayerWarning}" Style="{StaticResource NoteText}" />
                         <TextBlock Style="{StaticResource FieldHint}" Margin="0,6,0,8"
                                    Text="El contorno es la polilínea cerrada más grande de la capa; sus arcos se muestrean en 16 cuerdas. Lo demás de la capa (círculos, rectángulos, bloques) son columnas u obstáculos, por su rectángulo envolvente; líneas, textos y cotas se ignoran." />
                         <UniformGrid Columns="2">

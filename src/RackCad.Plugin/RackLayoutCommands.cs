@@ -47,7 +47,7 @@ namespace RackCad.Plugin
                 // warning once if the drawing is not in inches.
                 RackUnitsGuard.WarnIfNotInches(document);
 
-                if (!RackCommandSupport.PickRackBlock(document, "\nSelecciona el rack a replicar en la rejilla: ", out var embed, out _))
+                if (!RackCommandSupport.PickRackBlock(document, "\nSelecciona el rack a replicar en la rejilla: ", out var embed, out _, out var pickedId))
                 {
                     return;
                 }
@@ -79,9 +79,9 @@ namespace RackCad.Plugin
                     return;
                 }
 
-                if (!ReadPlantaSeed(document, plantaBlocks, out var seed))
+                if (!ReadPlantaSeed(document, plantaBlocks, pickedId, out var seed, out var problem))
                 {
-                    editor.WriteMessage("\nRackCad: la vista en planta no tiene copias insertadas, o no se pudo medir su tamaño.");
+                    editor.WriteMessage("\nRackCad: " + problem);
                     return;
                 }
 
@@ -201,6 +201,8 @@ namespace RackCad.Plugin
             public string Payload;
             public double OriginX;
             public double OriginY;
+            public double OriginZ; // the elevation of the original, which every copy and its label keep
+            public ObjectId LayerId; // the layer of the original, which every copy keeps (as RACKDUPLICAR); the labels have their own
             public double FootprintX;
             public double FootprintY;
             public double OffsetX; // bbox-min − origin (constant across identical copies)
@@ -209,21 +211,27 @@ namespace RackCad.Plugin
             public Scale3d Scale;     // seed produces a matching grid (footprint AABB stays correct for 0/90/180/270°)
         }
 
-        private static bool ReadPlantaSeed(Document document, List<(ObjectId BlockId, RackEmbedDocument Embed)> plantaBlocks, out PlantaSeed seed)
+        /// <summary>The planta the copies are made from: the one that was clicked, or the only one there is (<see cref="WarehouseOriginal"/>).</summary>
+        private static bool ReadPlantaSeed(
+            Document document, List<(ObjectId BlockId, RackEmbedDocument Embed)> plantaBlocks, ObjectId pickedId, out PlantaSeed seed, out string problem)
         {
             seed = default;
+            problem = "la vista en planta no tiene copias insertadas, o no se pudo medir su tamaño.";
             try
             {
                 using (document.LockDocument())
                 using (var transaction = document.Database.TransactionManager.StartTransaction())
                 {
-                    var reference = RackBlockFinder.FindFirstModelSpaceReference(transaction, document.Database, plantaBlocks);
-                    if (reference == null)
+                    var references = PlantaReferences(transaction, document.Database, plantaBlocks);
+                    var chosen = WarehouseOriginal.Choose(references.Select(planta => planta.ObjectId).ToList(), pickedId);
+                    if (chosen < 0)
                     {
+                        if (references.Count > 0) problem = WarehouseOriginal.SeveralText(references.Count);
                         transaction.Commit();
                         return false;
                     }
 
+                    var reference = references[chosen];
                     seed = SeedOf(transaction, reference); // T5 al: the measure, extracted with the same body (the window measures the same way)
 
                     transaction.Commit();
@@ -238,6 +246,26 @@ namespace RackCad.Plugin
             return seed.FootprintX > 0.0 && seed.FootprintY > 0.0;
         }
 
+        /// <summary>Every reference in the model space of those plantas.</summary>
+        private static List<BlockReference> PlantaReferences(
+            Transaction transaction, Database database, IEnumerable<(ObjectId BlockId, RackEmbedDocument Embed)> plantaBlocks)
+        {
+            var modelSpaceId = SymbolUtilityServices.GetBlockModelSpaceId(database);
+            var references = new List<BlockReference>();
+            foreach (var planta in plantaBlocks)
+            {
+                var record = (BlockTableRecord)transaction.GetObject(planta.BlockId, OpenMode.ForRead);
+                foreach (ObjectId referenceId in record.GetBlockReferenceIds(directOnly: true, forceValidity: false))
+                {
+                    if (referenceId.IsErased) continue;
+                    if (transaction.GetObject(referenceId, OpenMode.ForRead) is BlockReference reference && reference.OwnerId == modelSpaceId)
+                        references.Add(reference);
+                }
+            }
+
+            return references;
+        }
+
         /// <summary>
         /// T5 al: the measure of a planta reference as the seed of a layout (extracted from <see cref="ReadPlantaSeed"/> without changing its
         /// body; RACKALMACENLEER and RACKALMACENCOLOCAR of the window use it too). Its footprint is the bounding box of the reference.
@@ -250,6 +278,8 @@ namespace RackCad.Plugin
             seed.Payload = RackBlockData.Read(transaction, seed.DefinitionId);
             seed.OriginX = reference.Position.X;
             seed.OriginY = reference.Position.Y;
+            seed.OriginZ = reference.Position.Z;
+            seed.LayerId = reference.LayerId;
             seed.FootprintX = extents.MaxPoint.X - extents.MinPoint.X;
             seed.FootprintY = extents.MaxPoint.Y - extents.MinPoint.Y;
             seed.OffsetX = extents.MinPoint.X - reference.Position.X;
@@ -296,10 +326,11 @@ namespace RackCad.Plugin
                         // at the correct spacing (shared flue) but is NOT flipped to face the opposite aisle — a real
                         // back-to-back mirrors the pair. In planta that facing is usually cosmetic; a true mirror (a 180°
                         // turn + bbox-shift accounting) is a future refinement.
-                        var reference = new BlockReference(new Point3d(cell.X, cell.Y, 0.0), definitionId)
+                        var reference = new BlockReference(ToPoint3d(WarehousePlacementPoints.OfGrid(cell, seed.OriginZ)), definitionId)
                         {
                             Rotation = seed.Rotation,
-                            ScaleFactors = seed.Scale
+                            ScaleFactors = seed.Scale,
+                            LayerId = seed.LayerId
                         };
                         modelSpace.AppendEntity(reference);
                         transaction.AddNewlyCreatedDBObject(reference, true);
@@ -319,10 +350,8 @@ namespace RackCad.Plugin
         /// <summary>A cell's label, a DBText centred on the rack's footprint, on the layout layer (togglable apart).</summary>
         private static void AppendLabel(BlockTableRecord modelSpace, Transaction transaction, ObjectId layerId, WarehouseCell cell, PlantaSeed seed, double textHeight)
         {
-            var center = new Point3d(
-                cell.X + seed.OffsetX + seed.FootprintX / 2.0,
-                cell.Y + seed.OffsetY + seed.FootprintY / 2.0,
-                0.0);
+            var center = ToPoint3d(WarehousePlacementPoints.OfLabel(
+                cell.X + seed.OffsetX, cell.Y + seed.OffsetY, seed.FootprintX, seed.FootprintY, seed.OriginZ));
 
             var label = new DBText
             {
@@ -339,6 +368,8 @@ namespace RackCad.Plugin
             transaction.AddNewlyCreatedDBObject(label, true);
             label.AdjustAlignment(modelSpace.Database);
         }
+
+        private static Point3d ToPoint3d(WarehousePoint point) => new Point3d(point.X, point.Y, point.Z);
 
         /// <summary>The per-cell client name: the rack's base name plus the cell label, e.g. "Rack A" → "Rack A B3".</summary>
         private static string ComposeCopyName(string baseName, string label)

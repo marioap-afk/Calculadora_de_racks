@@ -188,20 +188,19 @@ namespace RackCad.Plugin
         /// The reading after placing, without a second pass over the block table (correction 3 of the review): the seed is the one read
         /// just before (placing does not touch it), with its plantas counted again by what was placed (a linked copy is one more planta of
         /// the rack; an independent one is a rack of its own); the site of the fill is the one read before, unless the references went to
-        /// its layer (the current layer: then it is read again); the grid reads the site once, here; and the layers, which may now have
+        /// its layer (the layer of the original: then it is read again); the grid reads the site once, here; and the layers, which may now have
         /// RACKCAD_LAYOUT.
         /// </summary>
         private static WarehouseReading AfterPlacing(Document document, WarehousePlaceRequest request, WarehouseReading fresh, int placed, bool independent)
         {
-            var layers = ReadLayerNames(document, out var current);
+            var layers = ReadLayerNames(document);
             var site = fresh.Site;
-            if (site == null || string.Equals(current, site.Layer, StringComparison.OrdinalIgnoreCase)) site = ReadSiteFacts(document, request.Layer);
+            if (site == null || string.Equals(fresh.Seed?.Layer, site.Layer, StringComparison.OrdinalIgnoreCase)) site = ReadSiteFacts(document, request.Layer);
             return fresh with
             {
                 PlantaCount = fresh.PlantaCount + (independent ? 0 : placed),
                 Site = site,
                 Layers = layers,
-                CurrentLayer = current,
             };
         }
 
@@ -217,9 +216,8 @@ namespace RackCad.Plugin
             var facts = ReadSeedFacts(document, rackId, preferredHandle, useSelection, onlyPreferred, out seed, out embed, out var plantas,
                 out var name, out var problem);
             var site = readSite ? ReadSiteFacts(document, layer) : null;
-            string current = null;
-            IReadOnlyList<string> layers = readLayers ? ReadLayerNames(document, out current) : Array.Empty<string>();
-            return new WarehouseReading(requestId, null, rackId, name, plantas, facts, problem, site, layers, current);
+            IReadOnlyList<string> layers = readLayers ? ReadLayerNames(document) : Array.Empty<string>();
+            return new WarehouseReading(requestId, null, rackId, name, plantas, facts, problem, site, layers);
         }
 
         // The site of a layer, as RACKRELLENAR reads it (ReadSiteFromLayer, its two passes over the model space).
@@ -291,18 +289,7 @@ namespace RackCad.Plugin
             using (document.LockDocument())
             using (var transaction = document.Database.TransactionManager.StartTransaction())
             {
-                var modelSpaceId = SymbolUtilityServices.GetBlockModelSpaceId(document.Database);
-                var references = new List<BlockReference>();
-                foreach (var planta in plantas)
-                {
-                    var record = (BlockTableRecord)transaction.GetObject(planta.BlockId, OpenMode.ForRead);
-                    foreach (ObjectId referenceId in record.GetBlockReferenceIds(directOnly: true, forceValidity: false))
-                    {
-                        if (referenceId.IsErased) continue;
-                        if (transaction.GetObject(referenceId, OpenMode.ForRead) is BlockReference reference && reference.OwnerId == modelSpaceId)
-                            references.Add(reference);
-                    }
-                }
+                var references = PlantaReferences(transaction, document.Database, plantas);
 
                 plantaCount = references.Count;
                 BlockReference chosen = null;
@@ -362,7 +349,7 @@ namespace RackCad.Plugin
                             seed.OriginX, seed.OriginY, seed.FootprintX, seed.FootprintY, seed.OffsetX, seed.OffsetY,
                             seed.Rotation, seed.Scale.X, seed.Scale.Y, seed.Scale.Z,
                             WarehouseLayoutRules.HashOf(seed.Payload), inner != null,
-                            KindHandlerRegistry.Default.TryGetIgnoreCase(kind, out _), wasSelected);
+                            KindHandlerRegistry.Default.TryGetIgnoreCase(kind, out _), wasSelected, chosen.Layer);
                     }
                     else
                     {
@@ -395,16 +382,13 @@ namespace RackCad.Plugin
             return ids;
         }
 
-        // The layers of the drawing for the list «Capa del sitio» (question 8): the drawing's own, by name; and the current one (CLAYER),
-        // where the references are placed (correction 2 of the review).
-        private static List<string> ReadLayerNames(Document document, out string current)
+        // The layers of the drawing for the list «Capa del sitio» (question 8): the drawing's own, by name.
+        private static List<string> ReadLayerNames(Document document)
         {
             var names = new List<string>();
-            current = null;
             using (document.LockDocument())
             using (var transaction = document.Database.TransactionManager.StartTransaction())
             {
-                if (transaction.GetObject(document.Database.Clayer, OpenMode.ForRead) is LayerTableRecord active) current = active.Name;
                 var table = (LayerTable)transaction.GetObject(document.Database.LayerTableId, OpenMode.ForRead);
                 foreach (ObjectId id in table)
                 {

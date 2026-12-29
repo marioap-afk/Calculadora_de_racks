@@ -45,7 +45,7 @@ namespace RackCad.Plugin
                 // pick), warning once if the drawing is not in inches.
                 RackUnitsGuard.WarnIfNotInches(document);
 
-                if (!RackCommandSupport.PickRackBlock(document, "\nSelecciona el rack con el que rellenar: ", out var embed, out _))
+                if (!RackCommandSupport.PickRackBlock(document, "\nSelecciona el rack con el que rellenar: ", out var embed, out _, out var pickedId))
                 {
                     return;
                 }
@@ -66,9 +66,9 @@ namespace RackCad.Plugin
                     return;
                 }
 
-                if (!ReadPlantaSeed(document, plantaBlocks, out var seed))
+                if (!ReadPlantaSeed(document, plantaBlocks, pickedId, out var seed, out var problem))
                 {
-                    editor.WriteMessage("\nRackCad: la vista en planta no tiene copias insertadas, o no se pudo medir su tamaño.");
+                    editor.WriteMessage("\nRackCad: " + problem);
                     return;
                 }
 
@@ -80,9 +80,9 @@ namespace RackCad.Plugin
                 }
 
                 var choice = window.Result;
-                if (!ReadSiteFromLayer(document, choice.Layer, choice.ColumnClearance, out var boundary, out var obstacles, out var ignoredLarge, out var problem))
+                if (!ReadSiteFromLayer(document, choice.Layer, choice.ColumnClearance, out var boundary, out var obstacles, out var ignoredLarge, out var siteProblem))
                 {
-                    editor.WriteMessage("\nRackCad: " + problem);
+                    editor.WriteMessage("\nRackCad: " + siteProblem);
                     return;
                 }
 
@@ -454,17 +454,18 @@ namespace RackCad.Plugin
 
                 foreach (var cell in fill.Cells)
                 {
-                    var reference = new BlockReference(new Point3d(cell.X - offsetX, cell.Y - offsetY, 0.0), seed.DefinitionId)
+                    var reference = new BlockReference(ToPoint3d(WarehousePlacementPoints.OfFill(cell, offsetX, offsetY, seed.OriginZ)), seed.DefinitionId)
                     {
                         Rotation = rotation,
-                        ScaleFactors = seed.Scale
+                        ScaleFactors = seed.Scale,
+                        LayerId = seed.LayerId
                     };
                     modelSpace.AppendEntity(reference);
                     transaction.AddNewlyCreatedDBObject(reference, true);
                     placed++;
 
                     // The label sits at the footprint's center — cells are min corners, so this is direct.
-                    var center = new Point3d(cell.X + fill.FootprintX / 2.0, cell.Y + fill.FootprintY / 2.0, 0.0);
+                    var center = ToPoint3d(WarehousePlacementPoints.OfLabel(cell.X, cell.Y, fill.FootprintX, fill.FootprintY, seed.OriginZ));
                     var label = new DBText
                     {
                         Height = textHeight,
