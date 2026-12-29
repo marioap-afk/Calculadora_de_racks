@@ -367,6 +367,7 @@ namespace RackCad.Application.Systems.Selective
                                      || string.Equals(cell.BackBeamId.Trim(), cell.BeamId?.Trim(), StringComparison.OrdinalIgnoreCase)
                             ? null : cell.BackBeamId.Trim(),
                         BeamSides = cell.BeamSides, // I-78
+                        HidePallets = cell.HidePallets, // ID2
                         BeamPeralte = cell.BeamPeralte,
                         BeamLengthOverride = cell.BeamLength,
                         ClearOverride = cell.Clear,
@@ -399,6 +400,7 @@ namespace RackCad.Application.Systems.Selective
                         BeamId = cell.BeamId ?? DefaultBeamId,
                         BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId) ? null : cell.BackBeamId.Trim(),
                         BeamSides = cell.BeamSides, // I-78
+                        HidePallets = cell.HidePallets, // ID2
                         BeamPeralte = cell.BeamPeralte,
                         BeamLength = cell.BeamLengthOverride,
                         Clear = cell.ClearOverride,

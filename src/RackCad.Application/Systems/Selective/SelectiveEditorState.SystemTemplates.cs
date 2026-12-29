@@ -82,11 +82,13 @@ namespace RackCad.Application.Systems.Selective
             var rises = FloorBeamRiseRow(fondoIndex);
             if (frente == null || columns == null || floor == null || rises == null || frontIndex < 0 || frontIndex >= columns.Count) return false;
             var column = columns[frontIndex];
+            var hidden = column.Select(cell => cell.HidePallets).ToList(); // ID2: not what a template gives, so each cell keeps its own
             column.Clear();
             foreach (var level in frente.Levels)
             {
                 var cell = EditorCellOf(level);
                 cell.FrenteTemplateId = frente.Id.Trim();
+                cell.HidePallets = column.Count < hidden.Count && hidden[column.Count];
                 column.Add(cell);
             }
 
@@ -104,6 +106,7 @@ namespace RackCad.Application.Systems.Selective
             var level = EditorCellOf(nivel.Levels[0]);
             level.FrenteTemplateId = null;
             level.NivelTemplateId = nivel.Id.Trim();
+            level.HidePallets = cell.HidePallets; // ID2
             var column = ColumnsOf(fondoIndex)[frontIndex];
             column[levelIndex] = level;
             return true;

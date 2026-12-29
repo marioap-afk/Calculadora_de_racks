@@ -470,6 +470,12 @@ namespace RackCad.Application.Systems.Selective
                 // the troquel — the same datum the larguero cotas use (beamStartXs) and the Y path uses (BeamProfileStartY).
                 foreach (var row in PalletRows(bay, troquelX, inicioX))
                 {
+                    // ID2: left free only in the drawing. PalletRows keeps the row, because the places of pallet of the BOM (I-77) count it.
+                    if (row.Level?.HidePallets ?? bay.FloorPalletHidden)
+                    {
+                        continue;
+                    }
+
                     var surfaceY = row.Level == null
                         ? 0.0
                         : row.Level.Y + SelectivePostGeometry.BeamProfileStartY(catalog, BeamShown(system, row.Level), row.Level.BeamPeralte, view);

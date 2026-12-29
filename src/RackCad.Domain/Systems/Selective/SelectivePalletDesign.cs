@@ -814,6 +814,13 @@ namespace RackCad.Domain.Systems.Selective
         /// </summary>
         public SelectiveBeamSides BeamSides { get; set; }
 
+        /// <summary>
+        /// ID2: this cell is left without its pallets in the drawing (a front left free for a bridge) when the rack shows them
+        /// (<see cref="SelectivePalletDesign.DrawPallets"/>). Only the visual reference: the pallet still sizes the larguero and the clears,
+        /// and the BOM, the places of pallet and the safety elements do not read it. False is what every design before this field showed.
+        /// </summary>
+        public bool HidePallets { get; set; }
+
         /// <summary>Beam peralte (block parameter) at this level.</summary>
         public double BeamPeralte { get; set; }
 

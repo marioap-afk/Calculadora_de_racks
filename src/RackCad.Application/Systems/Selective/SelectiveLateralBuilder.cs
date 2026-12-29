@@ -566,7 +566,7 @@ namespace RackCad.Application.Systems.Selective
                 // Dedup by Y ALONE: CollectLevels keeps distinct beams at the same height (each larguero needs its own
                 // end-section), but a tarima is one visual reference per load height — two beams at one Y = one pallet.
                 var seenY = new HashSet<double>();
-                foreach (var level in CollectLevels(fondoBays[k], postIndex, presence, k))
+                foreach (var level in CollectLevels(fondoBays[k], postIndex, presence, k, drawnPalletsOnly: true))
                 {
                     // I-78: a level with the larguero on one side holds no pallet (and does not hide the one of a neighbour at its height).
                     if (!level.CarriesLoad || level.PalletAlto <= 0.0 || !seenY.Add(Math.Round(level.Y, 4)))
@@ -599,7 +599,7 @@ namespace RackCad.Application.Systems.Selective
                     continue;
                 }
 
-                if (bays[b].FloorPalletCount > 0 && bays[b].FloorPalletAlto > 0.0)
+                if (bays[b].FloorPalletCount > 0 && bays[b].FloorPalletAlto > 0.0 && !bays[b].FloorPalletHidden) // ID2
                 {
                     return bays[b].FloorPalletAlto;
                 }
@@ -689,8 +689,10 @@ namespace RackCad.Application.Systems.Selective
         /// height, and each distinct one deserves its lateral section. A bay attaches at the post only when a larguero of
         /// it reaches the post: a «medio frente» whose tramo next to the post is empty gives none of its levels to this
         /// corte, as the frontal draws none of them there (<see cref="SelectiveCabeceraPresence.FrontArrives"/>;
-        /// decisions §35).</summary>
-        private static IReadOnlyList<SelectiveLevel> CollectLevels(IList<SelectiveBay> bays, int postIndex, SelectiveCabeceraPresence presence, int fondo)
+        /// decisions §35). ID2: with <paramref name="drawnPalletsOnly"/>, a level whose pallets are not drawn is left out before the
+        /// dedup, so it does not hide the pallet of the neighbour at its height.</summary>
+        private static IReadOnlyList<SelectiveLevel> CollectLevels(
+            IList<SelectiveBay> bays, int postIndex, SelectiveCabeceraPresence presence, int fondo, bool drawnPalletsOnly = false)
         {
             var byKey = new Dictionary<(double Y, string BeamId, string BackBeamId, double Peralte, SelectiveBeamSides Sides), SelectiveLevel>();
             void Collect(int bayIndex)
@@ -702,6 +704,11 @@ namespace RackCad.Application.Systems.Selective
 
                 foreach (var level in bays[bayIndex].Levels)
                 {
+                    if (drawnPalletsOnly && level.HidePallets)
+                    {
+                        continue;
+                    }
+
                     // I-78: and by its sides, so a neighbour with the larguero on the other side still gives its section.
                     var key = (Math.Round(level.Y, 4), level.BeamId, level.BackBeamOrFront, Math.Round(level.BeamPeralte, 4), level.BeamSides);
                     if (!byKey.ContainsKey(key))

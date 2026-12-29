@@ -22,6 +22,9 @@ namespace RackCad.Application.Systems.Selective
         /// <summary>I-78: the sides that carry a larguero; <see cref="SelectiveBeamSides.Both"/> is what every cell had before it.</summary>
         public SelectiveBeamSides BeamSides;
 
+        /// <summary>ID2: this cell is left without its pallets in the drawing (<see cref="SelectiveCell.HidePallets"/>).</summary>
+        public bool HidePallets;
+
         public double BeamPeralte = SelectiveRackDefaults.DefaultBeamPeralte;
 
         /// <summary>Optional manual overrides (null = auto): larguero length and the clear below this level.</summary>
@@ -50,6 +53,7 @@ namespace RackCad.Application.Systems.Selective
             // I-75: the back larguero is NOT copied. CopyFrom applies the values of the classic cell editor, which has no back
             // larguero field, so a classic edit must keep each target's own instead of clearing it. Clone() copies it.
             // I-78: nor the sides of the larguero, for the same reason: the classic editor has no such field, so each target keeps its own.
+            // ID2: nor whether its pallets are drawn, for the same reason.
             // I-76: nor the links of the templates: a cell that takes other values stops being what its template gives, and the rule of the
             // link (SelectiveSystemTemplates.Holds) leaves it as its own.
             BeamPeralte = other.BeamPeralte;

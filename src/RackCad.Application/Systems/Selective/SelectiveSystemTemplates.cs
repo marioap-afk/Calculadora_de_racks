@@ -119,7 +119,10 @@ namespace RackCad.Application.Systems.Selective
                 ? null
                 : level.BackBeamId.Trim();
 
-        /// <summary>Two levels carry the same: pallet, count, both largueros, peralte and the manual values (not the link).</summary>
+        /// <summary>
+        /// Two levels carry the same: pallet, count, both largueros, peralte and the manual values (not the link, nor whether the drawing shows
+        /// its pallets, which is of each place of a rack: ID2).
+        /// </summary>
         public static bool SameLevel(SelectiveCell first, SelectiveCell second)
             => first != null && second != null
                && (first.Pallet?.Frente ?? 0.0) == (second.Pallet?.Frente ?? 0.0)
@@ -181,8 +184,10 @@ namespace RackCad.Application.Systems.Selective
             bay.FrenteTemplateId = frente.Id.Trim();
             bay.FloorBeam = frente.FloorBeam;
             bay.FloorBeamRiseOverride = frente.FloorBeamRise;
+            var hidden = bay.Levels.Select(cell => cell?.HidePallets == true).ToList(); // ID2: not what a template gives, so each cell keeps its own
             bay.Levels.Clear();
             foreach (var level in frente.Levels) bay.Levels.Add(CopyLevel(level));
+            for (var i = 0; i < bay.Levels.Count && i < hidden.Count; i++) bay.Levels[i].HidePallets = hidden[i];
         }
 
         /// <summary>Gives a cell what its level template gives, and the link.</summary>
