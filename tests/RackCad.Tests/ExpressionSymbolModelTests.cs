@@ -338,6 +338,61 @@ namespace RackCad.Tests
             Assert.Empty(SymbolTable.Empty.Entries);
         }
 
+        // ================================================================ símbolos rack (I-63 D-02, D-04, D-16.4; H45, H48)
+
+        private static SymbolEntry Miembro(string token, string nombre)
+            => new SymbolEntry(new SymbolId(SymbolNamespace.Rack, token), SymbolScope.Rack, nombre, SymbolDefinition.FromComputed());
+
+        /// <summary>
+        /// H48: un símbolo <c>rack</c> vale por rack, así que solo admite el ámbito <c>Rack</c>. Con <c>Project</c>, un
+        /// consumidor de proyecto lo enlazaría sin <c>ScopeViolation</c> (P25.4).
+        /// </summary>
+        [Fact]
+        public void UN_SIMBOLO_RACK_NO_ADMITE_AMBITO_PROJECT()
+        {
+            var id = new SymbolId(SymbolNamespace.Rack, "frentes");
+
+            Assert.Equal("scope", Assert.Throws<ArgumentException>(
+                () => new SymbolEntry(id, SymbolScope.Project, "Frentes", SymbolDefinition.FromComputed())).ParamName);
+            Assert.Equal("scope", Assert.Throws<ArgumentException>(
+                () => new SymbolEntry(id, SymbolScope.Project, "Frentes", Uno)).ParamName);
+
+            Assert.Equal(SymbolScope.Rack, Miembro("frentes", "Frentes").Scope);
+
+            // La regla es solo del namespace rack: una variable de proyecto admite los dos ámbitos.
+            Assert.Equal(SymbolScope.Project, Variable(1, "A").Scope);
+            Assert.Equal(SymbolScope.Rack, Variable(1, "A", scope: SymbolScope.Rack).Scope);
+        }
+
+        /// <summary>
+        /// H45: <c>Rack.miembro</c> no tiene cualificador que distinga homónimos, así que dos miembros con el mismo nombre
+        /// —con la igualdad de la búsqueda, <c>OrdinalIgnoreCase</c>— son un error de programación.
+        /// </summary>
+        [Theory]
+        [InlineData("Frentes", "Frentes")]
+        [InlineData("Frentes", "frentes")]
+        public void LA_TABLA_RECHAZA_DOS_MIEMBROS_RACK_CON_EL_MISMO_NOMBRE(string primero, string segundo)
+        {
+            Assert.Throws<ArgumentException>(() => Table(Miembro("frentes", primero), Miembro("anchos", segundo)));
+            Assert.Throws<ArgumentException>(() => Table(Miembro("anchos", segundo), Variable(1, "A"), Miembro("frentes", primero)));
+        }
+
+        [Fact]
+        public void LOS_HOMONIMOS_VALIDOS_SE_CONSERVAN_POR_NAMESPACE()
+        {
+            // Dos variables homónimas son legales (P7.2), y una variable puede llamarse como un miembro (D-16.4).
+            var table = Table(
+                Variable(1, "Frentes"),
+                Variable(2, "frentes"),
+                Variable(3, "FRENTES", scope: SymbolScope.Rack),
+                Miembro("frentes", "Frentes"),
+                Miembro("frentesVacios", "FrentesVacios"));
+
+            Assert.Equal(new[] { Id(1), Id(2), Id(3) }, table.FindByDisplayName("Frentes").Select(entry => entry.Id));
+            Assert.Equal("frentes", Assert.Single(table.FindRackMember("FRENTES")).Id.Key);
+            Assert.Equal("frentesVacios", Assert.Single(table.FindRackMember("FrentesVacios")).Id.Key);
+        }
+
         // ================================================================ contexto (P6)
 
         [Fact]

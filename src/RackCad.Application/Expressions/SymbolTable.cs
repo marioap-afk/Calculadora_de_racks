@@ -95,6 +95,10 @@ namespace RackCad.Application.Expressions
     /// be non-blank: that rule belongs to Project Variables, and the syntax of §4 can write any name, the empty one
     /// included (<c>{}</c>).
     /// </para>
+    /// <para>
+    /// A <c>rack</c> symbol only takes the <see cref="SymbolScope.Rack"/> scope (I-63 D-04): with <c>Project</c>, a Project
+    /// consumer would bind it without the scope violation of P25.4. A <c>projectVariable</c> takes either scope.
+    /// </para>
     /// </summary>
     public sealed class SymbolEntry
     {
@@ -115,6 +119,12 @@ namespace RackCad.Application.Expressions
             }
 
             Id = id ?? throw new ArgumentNullException(nameof(id));
+
+            if (id.Namespace == SymbolNamespace.Rack && scope != SymbolScope.Rack)
+            {
+                throw new ArgumentException("The rack symbol " + id + " must have the Rack scope.", nameof(scope));
+            }
+
             Scope = scope;
             DisplayName = displayName ?? throw new ArgumentNullException(nameof(displayName));
             Definition = definition ?? throw new ArgumentNullException(nameof(definition));
@@ -144,7 +154,9 @@ namespace RackCad.Application.Expressions
     /// </para>
     /// <para>
     /// Name lookup is exact equality ignoring case ordinally, with no trimming, no Unicode normalization and no partial
-    /// match (P7.2). Homonyms are legal and come back in the deterministic <see cref="SymbolId"/> order. The name indexes
+    /// match (P7.2). Homonyms between <c>projectVariable</c> entries are legal and come back in the deterministic
+    /// <see cref="SymbolId"/> order. Two <c>rack</c> members with one name are a programming error: <c>Rack.member</c> has no
+    /// qualifier to tell them apart (I-63 D-16.6), so the binder would silently take the first one. The name indexes
     /// are PER NAMESPACE (I-63 D-16.4): the lookup of a name without namespace only sees <c>projectVariable</c> entries,
     /// a <c>rack</c> member only sees <c>rack</c> entries, and the <c>OperatorInName</c> patterns only come from
     /// <c>projectVariable</c> names.
@@ -186,7 +198,16 @@ namespace RackCad.Application.Expressions
                          .Where(entry => entry.Id.Namespace == SymbolNamespace.Rack)
                          .GroupBy(entry => entry.DisplayName, StringComparer.OrdinalIgnoreCase))
             {
-                _rackByName.Add(group.Key, new ReadOnlyCollection<SymbolEntry>(group.ToList()));
+                var members = group.ToList();
+
+                if (members.Count > 1)
+                {
+                    throw new ArgumentException(
+                        "The rack symbols " + members[0].Id + " and " + members[1].Id + " share the member name «" + group.Key + "».",
+                        nameof(entries));
+                }
+
+                _rackByName.Add(group.Key, new ReadOnlyCollection<SymbolEntry>(members));
             }
 
             HasRackEntries = _rackByName.Count > 0;
