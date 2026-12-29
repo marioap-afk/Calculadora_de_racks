@@ -49,6 +49,8 @@ namespace RackCad.Tests
         /// <summary>
         /// What this command does not change — duplicating, the layout, the editors, the classic one, the allocator — does not know it either. That none of
         /// those files changed against the base is checked with git for the Candidate (evidence): a list of hashes here would stop whoever comes after.
+        /// The one exception came later: an independent copy asks RackCopyLabels which text is the name, so that rule is not written twice; it takes
+        /// nothing else from here.
         /// </summary>
         [Fact]
         public void NothingElseOfTheProductUsesTheRenaming()
@@ -61,7 +63,10 @@ namespace RackCad.Tests
             };
             var uses = new Regex(@"\bRackCad\.Application\.Renaming\b|\bRackRename\w+|\bRackCadRename\w*");
             Assert.All(mine, place => Assert.Contains(Sources, source => source.Key.StartsWith(place, StringComparison.Ordinal) && uses.IsMatch(source.Value)));
-            Assert.Empty(Sources.Where(source => uses.IsMatch(source.Value) && !mine.Any(place => source.Key.StartsWith(place, StringComparison.Ordinal))).Select(source => source.Key));
+            const string Cloner = "src/RackCad.Plugin/RackCloner.cs";
+            Assert.Equal(new[] { "RackCad.Application.Renaming", "RackRenameText" }, uses.Matches(Sources[Cloner]).Select(use => use.Value).Distinct().OrderBy(use => use, StringComparer.Ordinal));
+            Assert.Contains("RackCopyLabels.Of(", Sources[Cloner]);
+            Assert.Empty(Sources.Where(source => source.Key != Cloner && uses.IsMatch(source.Value) && !mine.Any(place => source.Key.StartsWith(place, StringComparison.Ordinal))).Select(source => source.Key));
         }
 
         [Fact]

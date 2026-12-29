@@ -27,7 +27,7 @@ namespace RackCad.Application.Renaming
             var expected = Drawn(address, name);
             var found = definition.Texts
                 .Where(text => text.Text != null && string.Equals(text.Text.Trim(), expected, StringComparison.Ordinal))
-                .Where(text => !CouldBeANumber(text.Text) || Math.Abs(text.Height - facts.NameHeight) <= facts.NameHeight * HeightTolerance)
+                .Where(text => !CouldBeANumber(text.Text) || IsAsHighAsAName(text.Height, facts.NameHeight))
                 .Take(2)
                 .ToList();
             return found.Count == 1 ? found[0] : null;
@@ -39,7 +39,11 @@ namespace RackCad.Application.Renaming
                 ? RackViewBaseName.DrawnSelectiveFrontal(name, address.Address.Variant.FondoSide)
                 : name.Trim();
 
-        private static bool CouldBeANumber(string text)
+        /// <summary>Whether a text of that height is the name of a rack whose name is drawn with <paramref name="nameHeight"/>.</summary>
+        public static bool IsAsHighAsAName(double height, double nameHeight) => Math.Abs(height - nameHeight) <= nameHeight * HeightTolerance;
+
+        /// <summary>Whether that text could also be the number of a frente or of a level, or the letter of a side.</summary>
+        public static bool CouldBeANumber(string text)
         {
             var written = text.Trim();
             return written == "A" || written == "B" || written.All(char.IsDigit);

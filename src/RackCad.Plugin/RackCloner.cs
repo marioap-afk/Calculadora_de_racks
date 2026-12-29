@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Autodesk.AutoCAD.DatabaseServices;
 using RackCad.Application;
-using RackCad.Application.Systems.Shared;
+using RackCad.Application.Persistence;
+using RackCad.Application.Renaming;
 using RackCad.Plugin.Drawing;
 using RackCad.Plugin.Systems.Shared;
 
@@ -24,7 +27,8 @@ namespace RackCad.Plugin
         /// Duplicate a rack's block DEFINITION for an INDEPENDENT copy: a fresh named BlockTableRecord holding clones of
         /// the source's entities (nested ARRAY defs are shared, not duplicated) and the restamped payload (new GUID +
         /// name). When <paramref name="labelFrom"/>/<paramref name="labelTo"/> are given, the drawn rack-name annotation
-        /// (a DBText with the source's name, alone or with the side of its frontal) is renamed so the copy isn't visually labeled as the original.
+        /// (a DBText with the source's name, alone or with the side of its frontal) is renamed so the copy isn't visually labeled as the original;
+        /// the number of a frente or of a level that reads the same stays.
         /// Returns the new definition id.
         /// </summary>
         public static ObjectId CloneDefinition(Database database, Transaction transaction, ObjectId sourceDefId, string copyName, string payload, string labelFrom = null, string labelTo = null)
@@ -53,14 +57,26 @@ namespace RackCad.Plugin
             // Rename the drawn rack-name annotation (if any): the clone carries the ORIGINAL's DBText label.
             if (!string.IsNullOrWhiteSpace(labelFrom) && !string.IsNullOrWhiteSpace(labelTo))
             {
+                // Which of them is the name and which is the number of a frente is decided in Application (RackCopyLabels).
+                var texts = new Dictionary<string, DBText>(StringComparer.Ordinal);
                 foreach (ObjectId id in clone)
                 {
-                    if (transaction.GetObject(id, OpenMode.ForRead) is DBText text &&
-                        RackViewBaseName.RenamedDrawnName(text.TextString, labelFrom, labelTo) is { } renamed)
+                    if (transaction.GetObject(id, OpenMode.ForRead) is DBText text)
                     {
-                        text.UpgradeOpen();
-                        text.TextString = renamed;
+                        texts.Add(id.Handle.ToString(), text);
                     }
+                }
+
+                var labels = RackCopyLabels.Of(
+                    new RackEmbedStore().Deserialize(payload),
+                    texts.Select(text => new RackRenameText(text.Key, text.Value.TextString, text.Value.Height, null)),
+                    labelFrom, labelTo,
+                    () => ProjectVariablesRegistry.Read(transaction, database),
+                    LateralHeaderDrawService.LoadCatalog);
+                foreach (var label in labels)
+                {
+                    texts[label.Key].UpgradeOpen();
+                    texts[label.Key].TextString = label.Value;
                 }
             }
 
