@@ -1996,7 +1996,8 @@ namespace RackCad.UI.VentanaRackCad
                 : string.Join("|", Num(cell.Frente), Num(cell.Alto), cell.PalletCount.ToString(CultureInfo.InvariantCulture), (cell.BeamId ?? string.Empty).Trim().ToUpperInvariant(),
                     Num(cell.BeamPeralte), cell.BeamLength.HasValue ? Num(cell.BeamLength.Value) : "-", cell.Clear.HasValue ? Num(cell.Clear.Value) : "-",
                     (cell.BackBeamId ?? string.Empty).Trim().ToUpperInvariant())
-               + (cell.BeamSides == SelectiveBeamSides.Both ? string.Empty : "|" + cell.BeamSides); // I-78: a cell with both sides keeps the key it had
+               + (cell.BeamSides == SelectiveBeamSides.Both ? string.Empty : "|" + cell.BeamSides) // I-78: a cell with both sides keeps the key it had
+               + (cell.HidePallets ? "|sin tarimas" : string.Empty); // ID2
 
         private string StateKey(int fondo, int front, int level)
             => CellKey(_editor.Cell(fondo, front, level)) + "|" + (_editor.Front(fondo, front)?.FloorBeam == true ? "piso" : "-");
@@ -2372,11 +2373,13 @@ namespace RackCad.UI.VentanaRackCad
                     var count = _editor.ReadCells(at, c => c.PalletCount);
                     var peralte = _editor.ReadCells(at, c => c.BeamPeralte);
                     var sides = _editor.ReadCells(at, c => c.BeamSides); // I-78
+                    var hidden = _editor.ReadCells(at, c => c.HidePallets); // ID2
                     var varies = frente.Varies || alto.Varies;
                     var onFloor = IsOnFloor(f, l);
                     var text = varies ? "varía" : Num(frente.Value) + "×" + Num(alto.Value);
                     var detail = "×" + (count.Varies ? "?" : count.Value.ToString(CultureInfo.InvariantCulture))
-                                 + (onFloor ? " · piso" : " · P" + (peralte.Varies ? "?" : Num(peralte.Value)) + SidesMark(sides));
+                                 + (onFloor ? " · piso" : " · P" + (peralte.Varies ? "?" : Num(peralte.Value)) + SidesMark(sides))
+                                 + (hidden.Varies ? " · tarima?" : hidden.HasValue && hidden.Value ? " · sin tarima" : string.Empty);
                     var selected = _selection.Contains(at[0]);
                     var holders = scope.Where(k => now.ContainsKey((k, f, l))).Select(k => now[(k, f, l)]).ToList();
                     var modified = scope.Any(k => now.TryGetValue((k, f, l), out var held)
@@ -2386,6 +2389,8 @@ namespace RackCad.UI.VentanaRackCad
                     var states = new List<string>();
                     if (onFloor) states.Add("en el piso, sin larguero");
                     else if (SidesState(sides) is { } oneSide) states.Add(oneSide); // I-78
+                    if (hidden.Varies) states.Add("dibujar sus tarimas varía entre los fondos"); // ID2
+                    else if (hidden.HasValue && hidden.Value) states.Add("sin tarimas en el dibujo");
                     if (modified) states.Add("modificada en el borrador");
                     else if (distinct) states.Add("distinta del resto");
                     if (manual) states.Add("con un valor manual");
@@ -2401,7 +2406,7 @@ namespace RackCad.UI.VentanaRackCad
             _automatic = _editor.AutomaticValues(_selection, SelectedFronts);
             if (Merge(ref _cellFields, BuildCellFields(), nameof(CellFields)))
             {
-                _palletFields = _cellFields.Where(f => new[] { "cFront", "cHeight", "cCount" }.Contains(KeyOf(f))).ToList();
+                _palletFields = _cellFields.Where(f => new[] { "cFront", "cHeight", "cCount", "cDrawPallets" }.Contains(KeyOf(f))).ToList();
                 // I-75: the back larguero goes in the group of the larguero, beside the front one (the smoke found it built and never shown).
                 _beamFields = _cellFields.Where(f => new[] { "cBeam", "cBackBeam", "cBeamSides", "cPeralte" }.Contains(KeyOf(f))).ToList(); // I-74 Lote 10 / Lote 23: each list has its variable under it
                 _manualFields = _cellFields.Where(f => new[] { "cLength", "cClear" }.Contains(KeyOf(f))).ToList();
@@ -2905,8 +2910,24 @@ namespace RackCad.UI.VentanaRackCad
                 OfCells(CellOptional("cClear", "Claro debajo", cells, c => c.Clear, (p, v) => _editor.SetClearOverride(p, v),
                     "El claro debe ser un número mayor que cero, o vacío para automático.", onFloor ? NotInN1Text : null,
                     "Vacío = automático. Hasta el larguero de abajo (en N2, desde el piso); al troquel de 2 in."), SelectiveElementMeasures.Clear),
+                PalletsDrawnChoice("cDrawPallets", cells), // ID2: shown in the group of the pallet
             }.Where(item => item != null).ToList();
         }
+
+        // ID2: whether the drawing shows the pallets of those cells. It only says which ones; «Mostrar tarimas» of the rack turns them all on or off.
+        private SelectiveChoiceItem PalletsDrawnChoice(string key, IReadOnlyList<SelectiveMatrixPosition> cells)
+        {
+            var hidden = _editor.ReadCells(cells, c => c.HidePallets);
+            var options = new[] { new SelectiveChoiceOption(PalletsDrawnValue, "Sí"), new SelectiveChoiceOption(PalletsHiddenValue, "No") };
+            return new SelectiveChoiceItem(key, "Dibujar tarimas", options, !hidden.HasValue ? null : hidden.Value ? PalletsHiddenValue : PalletsDrawnValue,
+                hidden.Varies ? Varies : _editor.DrawPallets ? PalletsDrawnHint : PalletsOffHint,
+                value => Apply(() => _editor.SetPalletsDrawn(cells, value != PalletsHiddenValue)), !CanEdit || hidden.Count == 0);
+        }
+
+        internal const string PalletsDrawnValue = "si";
+        internal const string PalletsHiddenValue = "no";
+        internal const string PalletsDrawnHint = "«No» deja libre esa posición en el dibujo (p. ej., un puente). No cambia el BOM ni las medidas.";
+        internal const string PalletsOffHint = "Se verá al marcar «Mostrar tarimas» del rack. No cambia el BOM ni las medidas.";
 
         // Who fixes the width of the fronts of those cells (M-02 of the review of the polish): the widest level of the front in the width master
         // (SelectiveDraftEditor.WidthMasterFondo, the fondo with the most fronts). In another fondo the master governs: a manual length there is

@@ -1140,6 +1140,13 @@ namespace RackCad.Application.Persistence
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? BeamSides { get; set; }
 
+        /// <summary>
+        /// ID2: the drawing leaves this cell without its pallets (<see cref="SelectiveCell.HidePallets"/>). Additive and nullable: null reads as
+        /// false, which is what every drawing before it shows; false is never written, so a design with every pallet keeps the bytes it had.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? HidePallets { get; set; }
+
         public double BeamPeralte { get; set; }
         public double? BeamLengthOverride { get; set; }
         public double? ClearOverride { get; set; }
@@ -1158,6 +1165,7 @@ namespace RackCad.Application.Persistence
                 BeamId = cell.BeamId,
                 BackBeamId = string.IsNullOrWhiteSpace(cell.BackBeamId) ? null : cell.BackBeamId.Trim(),
                 BeamSides = SelectiveBeamSidesRules.ToStored(cell.BeamSides),
+                HidePallets = cell.HidePallets ? true : (bool?)null,
                 BeamPeralte = cell.BeamPeralte,
                 BeamLengthOverride = cell.BeamLengthOverride,
                 ClearOverride = cell.ClearOverride
@@ -1173,6 +1181,7 @@ namespace RackCad.Application.Persistence
                 BeamId = BeamId,
                 BackBeamId = string.IsNullOrWhiteSpace(BackBeamId) ? null : BackBeamId.Trim(),
                 BeamSides = SelectiveBeamSidesRules.FromStored(BeamSides),
+                HidePallets = HidePallets ?? false,
                 BeamPeralte = BeamPeralte,
                 BeamLengthOverride = BeamLengthOverride,
                 ClearOverride = ClearOverride,

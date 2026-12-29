@@ -508,7 +508,8 @@ namespace RackCad.UI.Tests
         public void TheInspectorIsInTheGroupsOfTheDraftWithTheirSummaries()
         {
             var vm = SelectiveEditor();
-            Assert.Equal(new[] { "cFront", "cHeight", "cCount" }, vm.PalletFields.Select(f => ((DynamicFieldItem)f).Key).ToArray());
+            Assert.Equal(new[] { "cFront", "cHeight", "cCount" }, vm.PalletFields.OfType<DynamicFieldItem>().Select(f => f.Key).ToArray());
+            Assert.Equal("cDrawPallets", Assert.IsType<SelectiveChoiceItem>(vm.PalletFields.Last()).Key); // ID2
             Assert.Equal(new[] { "cBeam", "cBackBeam", "cPeralte" }, vm.BeamFields.Select(f => ((SelectiveChoiceItem)f).Key).ToArray()); // I-75
             Assert.Equal(new[] { "cLength", "cClear" }, vm.ManualFields.Select(f => ((DynamicFieldItem)f).Key).ToArray());
             Assert.Same(vm.CellFields[3], vm.BeamFields[0]); // the same items

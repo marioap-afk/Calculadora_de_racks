@@ -813,6 +813,13 @@ namespace RackCad.Application.VentanaRackCad
                 : WriteCells(cells, null, cell => cell.PalletCount = count);
 
         /// <summary>
+        /// ID2: whether the drawing shows the pallets of those cells while the rack shows them (<see cref="DrawPallets"/>); a front left free is a
+        /// bridge. Only the visual reference: nothing else of the rack changes, so it is written in a cell of a template too, and its link holds.
+        /// </summary>
+        public SelectiveDraftEdit SetPalletsDrawn(IEnumerable<SelectiveMatrixPosition> cells, bool drawn)
+            => WriteCells(cells, null, cell => cell.HidePallets = !drawn, ofTemplate: false);
+
+        /// <summary>
         /// The larguero of those cells. As the list of the classic cell editor does, a peralte the new larguero does not allow becomes its
         /// first allowed one.
         /// </summary>
@@ -1973,7 +1980,7 @@ namespace RackCad.Application.VentanaRackCad
         // then written, so a refused write writes nothing.
         // include (I-78): which of the targets the write is about; the others are left out without a word (a floor cell, for the sides of the larguero).
         private SelectiveDraftEdit WriteCells(IEnumerable<SelectiveMatrixPosition> positions, Func<SelectiveEditorCell, string> check, Action<SelectiveEditorCell> write,
-            Func<SelectiveCellAddress, bool> include = null)
+            Func<SelectiveCellAddress, bool> include = null, bool ofTemplate = true)
         {
             AimAtScope();
             var plan = SelectiveTargetResolver.Resolve(
@@ -1983,7 +1990,8 @@ namespace RackCad.Application.VentanaRackCad
                 new SelectiveCellAddress(0, 0, 0),
                 (positions ?? Enumerable.Empty<SelectiveMatrixPosition>()).ToList());
             // I-76: what a frente or level template gives is left out, and said (SelectiveDraftEdit.Templated).
-            var templated = TemplatedCells();
+            // ofTemplate: false is a value no template gives (ID2), which is written there too.
+            var templated = ofTemplate ? TemplatedCells() : new HashSet<SelectiveCellAddress>();
             var present = plan.Targets.Where(target => _state.CellAt(target) != null).ToList();
             var existing = present.Where(target => include == null || include(target)).ToList();
             if (present.Count > 0 && existing.Count == 0) return SelectiveDraftEdit.Refuse(NoLargueroText);

@@ -157,6 +157,9 @@ namespace RackCad.Domain.Systems.Selective
         public double FloorPalletFrente { get; set; }
         public double FloorPalletAlto { get; set; }
         public int FloorPalletCount { get; set; }
+
+        /// <summary>ID2: the pallet on the floor is there but is not drawn (<see cref="SelectiveCell.HidePallets"/>). Only the drawing reads it.</summary>
+        public bool FloorPalletHidden { get; set; }
     }
 
     /// <summary>One resolved load level of a bay: a larguero at a fixed (already snapped) troquel Y.</summary>
@@ -201,5 +204,8 @@ namespace RackCad.Domain.Systems.Selective
         public double PalletFrente { get; set; }
         public double PalletAlto { get; set; }
         public int PalletCount { get; set; }
+
+        /// <summary>ID2: the pallets of this level are not drawn (<see cref="SelectiveCell.HidePallets"/>). Only the drawing reads it.</summary>
+        public bool HidePallets { get; set; }
     }
 }

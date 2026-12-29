@@ -450,7 +450,8 @@ namespace RackCad.Application.Systems.Selective
                 BeamPeralte = cell.BeamPeralte,
                 PalletFrente = cell.Pallet?.Frente ?? 0.0,
                 PalletAlto = cell.Pallet?.Alto ?? 0.0,
-                PalletCount = Math.Max(1, cell.PalletCount)
+                PalletCount = Math.Max(1, cell.PalletCount),
+                HidePallets = cell.HidePallets // ID2
             });
 
         /// <summary>Record a pallet that rests on the FLOOR (no larguero under it) so the visual reference can draw it.</summary>
@@ -459,6 +460,7 @@ namespace RackCad.Application.Systems.Selective
             bay.FloorPalletFrente = cell.Pallet?.Frente ?? 0.0;
             bay.FloorPalletAlto = cell.Pallet?.Alto ?? 0.0;
             bay.FloorPalletCount = Math.Max(1, cell.PalletCount);
+            bay.FloorPalletHidden = cell.HidePallets; // ID2: it is there, and is not drawn
         }
 
         private static double PalletAlto(SelectiveCell cell) => cell.Pallet?.Alto ?? 0.0;
