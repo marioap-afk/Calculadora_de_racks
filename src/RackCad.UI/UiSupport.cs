@@ -6,10 +6,19 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using RackCad.UI.Shell;
 using RackCad.Application.Catalogs;
+using RackCad.Application.Diagnostics;
 using RackCad.Application.Formatting;
 
 namespace RackCad.UI
 {
+    /// <summary>What was wrong with a load of the catalog: nothing, it could not be read, or it was read and has no profiles or blocks.</summary>
+    internal enum CatalogLoadProblem
+    {
+        None,
+        Unreadable,
+        Empty,
+    }
+
     /// <summary>
     /// Small helpers shared by every window/view-model so they are not re-implemented per file:
     /// resilient catalog loading, culture-tolerant numeric parsing of user input, building the
@@ -83,15 +92,76 @@ namespace RackCad.UI
         /// <summary>Loads the catalog, or an empty one if the files are missing/corrupt (UI keeps working).</summary>
         public static RackCatalog LoadCatalogSafe()
         {
-            try
+            return LoadCatalogSafe(() =>
             {
                 return JsonRackCatalogProvider.FromBaseDirectory().Load();
-            }
-            catch
+            });
+        }
+
+        // Problems already written to the log since the last correct load. The catalog is asked for on every opening, so
+        // without this a broken folder would repeat the same entry without limit; a correct load clears it, so a problem
+        // that comes back is logged again.
+        private static readonly HashSet<string> ReportedCatalogProblems = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>The load behind <see cref="LoadCatalogSafe()"/>, with the loader as a test seam. A failure and a catalog that
+        /// loaded empty leave different entries in <see cref="RackLog"/> (log only, like the Plugin's own loader).</summary>
+        internal static RackCatalog LoadCatalogSafe(Func<RackCatalog> load) => LoadCatalogSafe(load, out _);
+
+        /// <summary>The same load, saying what was wrong with the catalog for who shows it.</summary>
+        internal static RackCatalog LoadCatalogSafe(Func<RackCatalog> load, out CatalogLoadProblem problem)
+        {
+            problem = CatalogLoadProblem.None;
+            RackCatalog catalog;
+            try
             {
+                catalog = load() ?? new RackCatalog();
+            }
+            catch (Exception ex)
+            {
+                problem = CatalogLoadProblem.Unreadable;
+                if (IsNewCatalogProblem(ex.GetType().FullName + "|" + ex.Message + "|" + ex.GetBaseException().Message))
+                {
+                    RackLog.Exception("Carga del catalogo de producto en la interfaz", ex);
+                }
+
                 return new RackCatalog();
             }
+
+            if (!IsEmptyCatalog(catalog))
+            {
+                lock (ReportedCatalogProblems)
+                {
+                    ReportedCatalogProblems.Clear();
+                }
+
+                return catalog;
+            }
+
+            problem = CatalogLoadProblem.Empty;
+            if (IsNewCatalogProblem("empty"))
+            {
+                RackLog.Warning(
+                    "Catalogo de producto en la interfaz",
+                    "El catalogo se cargo vacio (sin perfiles ni bloques): las listas de los editores saldran vacias.");
+            }
+
+            return catalog;
         }
+
+        private static bool IsNewCatalogProblem(string problem)
+        {
+            lock (ReportedCatalogProblems)
+            {
+                return ReportedCatalogProblems.Add(problem);
+            }
+        }
+
+        /// <summary>Same criterion as the Plugin's <c>RackCatalogLoader</c>, which the UI cannot reference.</summary>
+        private static bool IsEmptyCatalog(RackCatalog catalog)
+            => catalog.PostProfiles.Count == 0
+                && catalog.TrussProfiles.Count == 0
+                && catalog.BeamProfiles.Count == 0
+                && catalog.Blocks.Count == 0;
 
         /// <summary>Parses a user-typed measurement without allowing ambiguous thousands separators.</summary>
         public static bool TryNum(string text, out double value)
