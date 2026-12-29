@@ -8,13 +8,20 @@ Fuentes de verdad, todas bajo docs/:
                             Toda linea con casilla ("- [ ]", "* [x]", "1. [ ]"...) debe tener esa forma exacta, o es un
                             error. Tambien lo es una linea que parece un criterio sin casilla: un ID seguido de raya,
                             semiraya, guion, "|" o ":" al principio de una vineta, una lista numerada, un titulo, una
-                            cita o una linea suelta ("1. C01 <raya> texto", "- C01 | texto"). Las filas de tabla
-                            ("| C01 | ...") y los rangos ("C01-C04") no son criterios y se aceptan.
+                            cita o una linea suelta ("1. C01 <raya> texto", "- C01 | texto"). El ID cuenta igual con formato
+                            (negrita, codigo, enlace), con cifras de mas ("C0099") o seguido de punto o parentesis.
+                            Sin separador ("- C99 texto") solo es un error si el checklist no define ya ese ID: asi se
+                            distingue de la prosa ("- C01 y C02 se prueban juntos"). Las filas de tabla
+                            ("| C01 | ...") y los rangos ("C01-C04") no son criterios y se aceptan. Tampoco se revisa
+                            lo que hay dentro de un bloque de codigo delimitado por ``` o ~~~; un bloque sin cerrar es
+                            un error y no oculta las lineas que lo siguen.
 
 Un error no arrastra otros: si una linea, una fila o un grupo ya fallo, sus consecuencias (criterio sin fila,
 fila sin criterio, grupo ausente) no se vuelven a contar. Si sistemas.psv pierde una clave (fila descartada,
 clave o nombre invalidos) no se revisan las filas, porque todas sus cabeceras fallarian por la misma causa; se
-avisa con una linea AVISO. Sin casilla, un ID con guion o dos puntos solo cuenta si es de un grupo conocido.
+avisa con una linea AVISO. Si ningun archivo de datos cuadra con sistemas.psv, los que tienen la misma cabecera
+comparten un solo error que los nombra. Sin casilla, un ID con guion, dos puntos, punto, parentesis o sin separador
+solo cuenta si es de un grupo conocido.
   paridad/grupos.psv        prefijo del criterio -> tipo (funcional, cierre, control), archivo de datos y titulo.
   paridad/sistemas.psv      columnas de la matriz, en orden.
   paridad/A.psv B.psv C.psv un estado por sistema, nota y evidencia de cada criterio funcional.
@@ -93,8 +100,10 @@ function Read-ParityLines([string]$Ruta) {
     return , $lineas
 }
 
-# Lee un .psv con cabecera fija. Devuelve filas { Linea; Campos } o $null si la cabecera no coincide.
-function Read-ParityTable([string]$Ruta, [string[]]$Cabecera, [string]$CodigoCabecera, [string]$TipoId) {
+# Lee un .psv con cabecera fija. Devuelve filas { Linea; Campos } o $null si la cabecera no coincide. Con
+# $Diferidas, una cabecera distinta se anota ahi en vez de dar el error, para que quien llama agrupe las iguales.
+function Read-ParityTable([string]$Ruta, [string[]]$Cabecera, [string]$CodigoCabecera, [string]$TipoId,
+    [System.Collections.Generic.List[object]]$Diferidas = $null) {
     $nombre = Split-Path -Leaf $Ruta
     $lineas = Read-ParityLines $Ruta
     $filas = New-Object 'System.Collections.Generic.List[object]'
@@ -110,7 +119,8 @@ function Read-ParityTable([string]$Ruta, [string[]]$Cabecera, [string]$CodigoCab
         $detalle = "esperada '$esperada', leida '$($lineas[0])'"
         if ($faltan.Count -gt 0) { $detalle += "; faltan: $($faltan -join ', ')" }
         if ($sobran.Count -gt 0) { $detalle += "; sobran: $($sobran -join ', ')" }
-        Add-ParityError $CodigoCabecera "Cabecera de $nombre no coincide ($detalle)"
+        if ($null -ne $Diferidas) { $Diferidas.Add([pscustomobject]@{ Nombre = $nombre; Leida = $lineas[0]; Detalle = $detalle }) }
+        else { Add-ParityError $CodigoCabecera "Cabecera de $nombre no coincide ($detalle)" }
         return $null
     }
     for ($i = 1; $i -lt $lineas.Length; $i++) {
@@ -189,9 +199,48 @@ $patron = '^- \[[ xX]\] ([A-Z][0-9]{2}) ' + $Raya + ' (.+)$'
 # Cualquier linea con casilla tras un marcador de lista (vineta, numero, cita, sangria).
 $patronCasilla = '^\s*(?:>\s*)*(?:[-*+]|[0-9]+[.)])\s*\[[^\]]?\]'
 # Lo que parece un criterio: marcador opcional, casilla opcional, un ID y un separador. No empieza por '|', asi
-# que una fila de tabla nunca encaja.
-$patronCasi = '^(?<pre>\s*(?:>\s*)*(?:#{1,6}\s+|[-*+]\s*|[0-9]+[.)]\s*)?)(?<caja>\[[^\]]?\]\s*)?' +
-    '(?<id>[A-Za-z][0-9]{2,3})(?![0-9A-Za-z])(?<a>\s*)(?<sep>' + $Raya + '|' + $Semiraya + '|-|\||:)(?<b>\s*)(?<texto>.*)$'
+# que una fila de tabla nunca encaja. El ID puede llevar formato alrededor (**C01**, `C01`, [C01](x)), y el
+# separador puede quedar dentro de el (**C01:** texto). Sin separador, <sep> queda vacio.
+$patronCasi = '^(?<pre>\s*(?:>\s*)*(?:#{1,6}\s+|[-+]\s*|\*\s+|\*(?=\[[^\]]?\])|[0-9]+[.)]\s*)?)(?<caja>\[[^\]]?\]\s*)?' +
+    '(?<abre>[*_`~\[]*)(?<id>[A-Za-z][0-9]{2,})(?![0-9A-Za-z])(?<cierra>(?:[*_`~]|\](?:\([^)]*\))?)*)' +
+    '(?:(?<a>\s*)(?<sep>' + $Raya + '|' + $Semiraya + '|-|\||:|\.|\))(?:[*_`~]+(?=\s|$))?(?<b>\s*)|(?<a>\s+)(?<sep>)(?<b>)(?=\S))' +
+    '(?<texto>.*)$'
+# IDs con una linea valida en el checklist: una vineta que los nombra sin separador es prosa, no un criterio.
+$Definidos = New-Object 'System.Collections.Generic.HashSet[string]'
+
+# Marca las lineas que pertenecen a un bloque de codigo delimitado (``` o ~~~), que son ejemplos y no criterios.
+# El bloque termina con su cierre (mismo signo, igual de largo o mas, nada detras) o donde acaba la cita o la
+# sangria que lo contiene: una linea menos sangrada que la apertura ya no es del bloque. Ante la duda se revisa la
+# linea. Un bloque sin cerrar es un error y no marca nada: taparia en silencio el resto del checklist.
+function Get-ParityFencedLines([string[]]$Lineas) {
+    $dentro = New-Object 'bool[]' $Lineas.Length
+    for ($i = 0; $i -lt $Lineas.Length; $i++) {
+        $m = [regex]::Match($Lineas[$i].Replace("`t", '    '),
+            '^(?<cita>(?: {0,3}> ?)*)(?<lista>\s*(?:(?:[-*+]|[0-9]+[.)])\s+)*)(?<marca>`{3,}(?=[^`]*$)|~{3,})')
+        if (-not $m.Success) { continue }
+        $citas = $m.Groups['cita'].Value.Split('>').Length - 1
+        $sangria = $m.Groups['lista'].Length
+        $marca = $m.Groups['marca'].Value
+        $enCita = '^(?: {0,3}> ?){' + $citas + '}'
+        $cierre = '^ {' + $sangria + ',' + ($sangria + 3) + '}' + [regex]::Escape($marca.Substring(0, 1)) + '{' + $marca.Length + ',}\s*$'
+        $fin = -1
+        for ($j = $i + 1; $j -lt $Lineas.Length; $j++) {
+            $linea = $Lineas[$j].Replace("`t", '    ')
+            $c = [regex]::Match($linea, $enCita)
+            if (-not $c.Success) { $fin = $j - 1; break }
+            $resto = $linea.Substring($c.Length)
+            if ($resto -match $cierre) { $fin = $j; break }
+            if ($resto.Trim() -ne '' -and ($resto.Length - $resto.TrimStart().Length) -lt $sangria) { $fin = $j - 1; break }
+        }
+        if ($fin -lt 0) {
+            Add-ParityError 'FORMATO' "NEW-SYSTEM-CHECKLIST.md linea $($i + 1): bloque de codigo '$marca' sin cerrar"
+            continue
+        }
+        for ($j = $i; $j -le $fin; $j++) { $dentro[$j] = $true }
+        $i = $fin
+    }
+    return , $dentro
+}
 
 # Explica por que una linea que no tiene la forma valida parece un criterio. Devuelve $null si no lo parece.
 function Get-NearCriterion([string]$Linea) {
@@ -203,10 +252,23 @@ function Get-NearCriterion([string]$Linea) {
         # - una palabra compuesta pegada a ambos lados ("A10:B", "C01-a"), salvo con la raya;
         # - un rango, con o sin espacios ("C01-C04", "C01 - C04", "C01<raya>C04");
         # - con guion o dos puntos, un ID que no tiene la forma de un criterio de un grupo conocido
-        #   ("H226 - nota", "- L15: revision", "- x86: soporte").
-        $rango = $m.Groups['texto'].Value -match '^[A-Za-z][0-9]{2,3}(?![0-9A-Za-z])'
-        $debil = ($sepLibre -ceq '-' -or $sepLibre -ceq ':') -and
-            ($m.Groups['id'].Value -cnotmatch '^[A-Z][0-9]{2}$' -or -not $Grupos.Contains($m.Groups['id'].Value.Substring(0, 1)))
+        #   ("H226 - nota", "- L15: revision", "- x86: soporte"). Igual con punto, parentesis o sin separador;
+        # - sin separador, un ID que el checklist ya define ("- C01 y C02 se prueban juntos"). Con punto o parentesis,
+        #   lo mismo si no hay texto detras ("- C01.") o si es una linea suelta sin formato, que puede ser la
+        #   continuacion de un parrafo;
+        # - con raya, semiraya o barra, un ID de mas de tres cifras que no es de un grupo conocido ("H1234 <raya> nota").
+        $idLibre = $m.Groups['id'].Value
+        $conocido = $Grupos.Contains($idLibre.Substring(0, 1))
+        $punto = $sepLibre -ceq '.' -or $sepLibre -ceq ')'
+        $rango = $sepLibre -ne '' -and -not $punto -and $m.Groups['texto'].Value -match '^[*_`~\[]*[A-Za-z][0-9]{2,3}(?![0-9A-Za-z])'
+        if ($sepLibre -ceq '-' -or $sepLibre -ceq ':' -or $sepLibre -eq '' -or $punto) {
+            $debil = $idLibre -cnotmatch '^[A-Z][0-9]{2}$' -or -not $conocido
+            if (-not $debil -and $Definidos.Contains($idLibre)) {
+                $suelta = $m.Groups['pre'].Value.Trim(' ', "`t", '>') -eq '' -and $m.Groups['abre'].Value -eq ''
+                $debil = $sepLibre -eq '' -or ($punto -and ($suelta -or $m.Groups['texto'].Value.Trim() -eq ''))
+            }
+        }
+        else { $debil = $idLibre.Length -gt 4 -and -not $conocido }
         if (($pegado -and $sepLibre -cne $Raya) -or $rango -or $debil) { $m = [System.Text.RegularExpressions.Match]::Empty }
     }
     $conCasilla = $Linea -match $patronCasilla
@@ -241,12 +303,16 @@ function Get-NearCriterion([string]$Linea) {
         elseif ($caja -cne "$marca ") { $problemas.Add('se espera un solo espacio tras la casilla') }
     }
     if ($id -cnotmatch '^[A-Z][0-9]{2}$') { $problemas.Add("ID '$id' en vez de una letra mayuscula y dos cifras") }
+    if ($m.Groups['abre'].Value -ne '' -or $m.Groups['cierra'].Value -ne '') { $problemas.Add('ID con formato (negrita, codigo o enlace) en vez de texto simple') }
     if ($sep -ceq '|') { $problemas.Add("separador vertical '|' en vez de raya U+2014") }
     elseif ($sep -ceq $Semiraya) { $problemas.Add('semiraya U+2013 en vez de raya U+2014') }
     elseif ($sep -ceq '-') { $problemas.Add("guion '-' en vez de raya U+2014") }
     elseif ($sep -ceq ':') { $problemas.Add("dos puntos en vez de raya U+2014") }
-    if ($m.Groups['a'].Value -cne ' ') { $problemas.Add('se espera un solo espacio entre el ID y el separador') }
-    if ($m.Groups['b'].Value -cne ' ' -and $m.Groups['texto'].Value -ne '') { $problemas.Add('se espera un solo espacio tras el separador') }
+    elseif ($sep -ceq '.') { $problemas.Add('punto en vez de raya U+2014') }
+    elseif ($sep -ceq ')') { $problemas.Add('parentesis en vez de raya U+2014') }
+    elseif ($sep -eq '') { $problemas.Add('falta la raya U+2014 tras el ID') }
+    if (@('', '.', ')') -cnotcontains $sep -and $m.Groups['a'].Value -cne ' ') { $problemas.Add('se espera un solo espacio entre el ID y el separador') }
+    if ($sep -ne '' -and $m.Groups['b'].Value -cne ' ' -and $m.Groups['texto'].Value -ne '') { $problemas.Add('se espera un solo espacio tras el separador') }
     if ($m.Groups['texto'].Value.Trim() -eq '') { $problemas.Add('sin texto') }
     if ($problemas.Count -eq 0) { $problemas.Add('forma no reconocida') }
     return [pscustomobject]@{ Id = $id; Problemas = $problemas.ToArray() }
@@ -256,7 +322,12 @@ $RutaChecklist = Join-Path $Docs 'NEW-SYSTEM-CHECKLIST.md'
 $ChecklistLegible = Test-Path -LiteralPath $RutaChecklist -PathType Leaf
 $lineas = Read-ParityLines $RutaChecklist
 $erroresAntes = $Errores.Count
+$EnBloque = Get-ParityFencedLines $lineas
 for ($i = 0; $i -lt $lineas.Length; $i++) {
+    if (-not $EnBloque[$i] -and $lineas[$i] -cmatch $patron -and $Matches[2].Trim() -ne '') { [void]$Definidos.Add($Matches[1]) }
+}
+for ($i = 0; $i -lt $lineas.Length; $i++) {
+    if ($EnBloque[$i]) { continue }
     $donde = "NEW-SYSTEM-CHECKLIST.md linea $($i + 1)"
     if ($lineas[$i] -cnotmatch $patron) {
         # Una casilla con forma casi correcta, o un criterio sin casilla, seria un criterio ignorado en silencio.
@@ -305,9 +376,10 @@ $archivos = @($Grupos.Values | Where-Object { $_.Tipo -ceq 'funcional' } | ForEa
 if (-not $SistemasValidos -and $archivos.Count -gt 0) {
     $Avisos.Add("No se revisan $(@($archivos | ForEach-Object { "$_.psv" }) -join ', ') hasta corregir sistemas.psv: sus cabeceras dependen de el.")
 }
+$CabecerasMalas = New-Object 'System.Collections.Generic.List[object]'
 foreach ($a in $archivos) {
     if (-not $SistemasValidos) { $ArchivosIlegibles.Add($a); continue }
-    $tabla = Read-ParityTable (Join-Path $Paridad "$a.psv") $cabecera 'SISTEMA' 'fila'
+    $tabla = Read-ParityTable (Join-Path $Paridad "$a.psv") $cabecera 'SISTEMA' 'fila' $CabecerasMalas
     if ($null -eq $tabla) { $ArchivosIlegibles.Add($a); continue }
     foreach ($f in $tabla) {
         $c = $f.Campos
@@ -345,6 +417,20 @@ foreach ($a in $archivos) {
         if ($evidencia.Trim() -eq '') { Add-ParityError 'FORMATO' "${donde}: $id sin evidencia" }
         $Filas[$id] = [pscustomobject]@{ Donde = $donde; Estados = $estados; Nota = $nota; Evidencia = $evidencia }
     }
+}
+
+# Si ningun archivo cuadra con sistemas.psv, las cabeceras identicas fallan por la misma causa (un sistema de mas, de
+# menos o renombrado) y dan un solo error. Si alguno cuadra, sistemas.psv no es la causa: un error por archivo. Una
+# cabecera distinta de las demas tiene su propio defecto y siempre conserva su error.
+$CausaComun = $CabecerasMalas.Count -gt 1 -and $CabecerasMalas.Count -eq $archivos.Count
+while ($CabecerasMalas.Count -gt 0) {
+    $primera = $CabecerasMalas[0]
+    $iguales = @($CabecerasMalas | Where-Object { $_ -eq $primera -or ($CausaComun -and $_.Leida -ceq $primera.Leida) })
+    $nombres = @($iguales | ForEach-Object { $_.Nombre }) -join ', '
+    if ($iguales.Count -gt 1) { Add-ParityError 'SISTEMA' "Las cabeceras de $nombres no coinciden con sistemas.psv ($($primera.Detalle))" }
+    else { Add-ParityError 'SISTEMA' "Cabecera de $nombres no coincide ($($primera.Detalle))" }
+    $Avisos.Add("No se revisan las filas de $nombres hasta corregir su cabecera o sistemas.psv.")
+    foreach ($x in $iguales) { [void]$CabecerasMalas.Remove($x) }
 }
 
 # 5. Todo criterio funcional tiene fila y ninguna fila queda sin criterio.
