@@ -235,6 +235,7 @@ try {
             '- H226. Nota de cambio.'
             '- A325 Tornillo de alta resistencia.'
             "- H1234 $Raya nota de cambio."
+            '- C0099. Limite conocido, descrito en la ayuda del verificador.'
             '  | C06 | Fila de tabla sangrada |'
             ''
             $l
@@ -249,6 +250,12 @@ try {
         'escondido-tras-cerrar-el-bloque'             = @(1, 'C98 parece un criterio sin casilla', @('```', "- [ ] C99 $Raya Ejemplo.", '```', '- C98 Escondido.'))
         'criterio-valido-tras-cerrar-el-bloque'       = @(1, '[OMISION] C98', @('```', "- [ ] C99 $Raya Ejemplo.", '```', "- [ ] C98 $Raya Nuevo."))
         'criterio-tras-bloque-de-lista-sin-cerrar'    = @(1, '[OMISION] C98', @('- Ejemplo:', '  ```', '  texto', "- [ ] C98 $Raya Nuevo."))
+        # La sangria de la apertura no corta el bloque: el cierre real se tomaba por otra apertura y tapaba C98. El
+        # parrafo cierra antes la lista de C01; sin el, "  ```" seria parte de ese elemento.
+        'criterio-tras-bloque-con-sangria'            = @(1, '[OMISION] C98', @('', 'Ejemplo:', '  ```', 'ejemplo', '```', "- [ ] C98 $Raya Nuevo.", '```ps1', 'x', '```'))
+        'positivo-bloque-con-sangria'                 = @(0, 'Paridad OK', @('', 'Ejemplo:', '  ```', "- [ ] C99 $Raya Ejemplo.", '```', '', '   ~~~ md', "- [ ] C98 $Raya Ejemplo.", '  ~~~'))
+        'positivo-bloque-en-lista-con-mas-sangria'    = @(0, 'Paridad OK', @('- Ejemplo:', '    ```', "  - [ ] C99 $Raya Ejemplo.", '  ```'))
+        'criterio-tras-lista-con-parrafo-continuado'  = @(1, '[OMISION] C98', @('- Ejemplo', 'continuado:', '  ```', '  x', "- [ ] C98 $Raya Nuevo.", '```ps1', 'x', '```'))
         'criterio-tras-codigo-en-linea'               = @(1, '[OMISION] C98', @('```texto``` en linea.', "- [ ] C98 $Raya Nuevo."))
     }
     foreach ($nombre in $bloques.Keys) {
@@ -260,6 +267,13 @@ try {
     }
     Test-ParityCase 'bloque-sin-cerrar-no-oculta-nada' 1 'sin cerrar' {
         param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C01 $Raya" { param($l) $l; '```'; '- C98 Escondido.' }
+    } -Errores 2
+    Test-ParityCase 'bloque-sin-cerrar-antes-de-otro-con-lenguaje' 1 'sin cerrar antes de la apertura' {
+        param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C01 $Raya" { param($l) $l; '```'; 'x'; '- C98 Escondido.'; '```ps1'; 'x'; '```' }
+    } -Errores 2
+    # Pegado a un elemento de lista, "  ```" es suyo y acaba con el: C98 es un criterio real y se tiene que ver.
+    Test-ParityCase 'bloque-de-lista-cortado-no-oculta-criterio' 1 '[OMISION] C98' {
+        param($d) Edit-ParityLine $d 'NEW-SYSTEM-CHECKLIST.md' "- [ ] C01 $Raya" { param($l) $l; '  ```'; 'ejemplo'; '```'; "- [ ] C98 $Raya Nuevo."; '```ps1'; 'x'; '```' }
     } -Errores 2
     Test-ParityCase 'positivo-casillas-marcadas' 0 'Paridad OK' {
         param($d)

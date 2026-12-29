@@ -15,6 +15,8 @@ Fuentes de verdad, todas bajo docs/:
                             ("| C01 | ...") y los rangos ("C01-C04") no son criterios y se aceptan. Tampoco se revisa
                             lo que hay dentro de un bloque de codigo delimitado por ``` o ~~~; un bloque sin cerrar es
                             un error y no oculta las lineas que lo siguen.
+                            Limite conocido: las cifras de mas o la minuscula solo se detectan sin casilla con raya,
+                            semiraya o barra. "- C0099. texto", "- C0099: texto" y "- c99. texto" se aceptan como prosa.
 
 Un error no arrastra otros: si una linea, una fila o un grupo ya fallo, sus consecuencias (criterio sin fila,
 fila sin criterio, grupo ausente) no se vuelven a contar. Si sistemas.psv pierde una clave (fila descartada,
@@ -208,32 +210,80 @@ $patronCasi = '^(?<pre>\s*(?:>\s*)*(?:#{1,6}\s+|[-+]\s*|\*\s+|\*(?=\[[^\]]?\])|[
 # IDs con una linea valida en el checklist: una vineta que los nombra sin separador es prosa, no un criterio.
 $Definidos = New-Object 'System.Collections.Generic.HashSet[string]'
 
+# Tabuladores a espacios, con paradas cada cuatro columnas, como Markdown.
+function Expand-ParityTabs([string]$Linea) {
+    while (($p = $Linea.IndexOf("`t")) -ge 0) { $Linea = $Linea.Remove($p, 1).Insert($p, ' ' * (4 - $p % 4)) }
+    return $Linea
+}
+
+# Quita de una linea los contenedores abiertos (cada uno, el ancho de sangria de un elemento de lista, o 0 si es una
+# cita). Devuelve cuantos siguen abiertos y el resto de la linea.
+function Split-ParityContainers([string]$Linea, [int[]]$Contenedores) {
+    $n = 0
+    foreach ($ancho in $Contenedores) {
+        if ($ancho -eq 0) {
+            $m = [regex]::Match($Linea, '^ {0,3}> ?')
+            if (-not $m.Success) { break }
+            $Linea = $Linea.Substring($m.Length)
+        }
+        elseif ($Linea.Trim() -eq '') { $Linea = '' }
+        elseif ($Linea.Length - $Linea.TrimStart(' ').Length -ge $ancho) { $Linea = $Linea.Substring($ancho) }
+        else { break }
+        $n++
+    }
+    return [pscustomobject]@{ Abiertos = $n; Resto = $Linea }
+}
+
 # Marca las lineas que pertenecen a un bloque de codigo delimitado (``` o ~~~), que son ejemplos y no criterios.
-# El bloque termina con su cierre (mismo signo, igual de largo o mas, nada detras) o donde acaba la cita o la
-# sangria que lo contiene: una linea menos sangrada que la apertura ya no es del bloque. Ante la duda se revisa la
-# linea. Un bloque sin cerrar es un error y no marca nada: taparia en silencio el resto del checklist.
+# Sigue las reglas de Markdown: la apertura y el cierre admiten de 0 a 3 espacios cada uno, sin tener que coincidir, y
+# el bloque termina con su cierre (mismo signo, igual de largo o mas, nada detras) o donde acaba la cita o el elemento
+# de lista que lo contiene. La sangria de la apertura no lo corta por si sola: si lo hiciera, el cierre real pasaria
+# por una apertura y taparia los criterios siguientes. Un bloque sin cerrar es un error y no marca nada. Tambien se da
+# por no cerrado si dentro aparece otra apertura igual con lenguaje; un ejemplo que la contenga usa una marca mas larga.
 function Get-ParityFencedLines([string[]]$Lineas) {
     $dentro = New-Object 'bool[]' $Lineas.Length
+    $abiertos = New-Object 'System.Collections.Generic.List[int]'
+    # La linea anterior es texto de un parrafo: la siguiente puede continuarlo aunque tenga menos sangria.
+    $parrafo = $false
+    $separador = '^ {0,3}(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})$'
     for ($i = 0; $i -lt $Lineas.Length; $i++) {
-        $m = [regex]::Match($Lineas[$i].Replace("`t", '    '),
-            '^(?<cita>(?: {0,3}> ?)*)(?<lista>\s*(?:(?:[-*+]|[0-9]+[.)])\s+)*)(?<marca>`{3,}(?=[^`]*$)|~{3,})')
-        if (-not $m.Success) { continue }
-        $citas = $m.Groups['cita'].Value.Split('>').Length - 1
-        $sangria = $m.Groups['lista'].Length
-        $marca = $m.Groups['marca'].Value
-        $enCita = '^(?: {0,3}> ?){' + $citas + '}'
-        $cierre = '^ {' + $sangria + ',' + ($sangria + 3) + '}' + [regex]::Escape($marca.Substring(0, 1)) + '{' + $marca.Length + ',}\s*$'
+        $p = Split-ParityContainers (Expand-ParityTabs $Lineas[$i]) $abiertos.ToArray()
+        $resto = $p.Resto
+        $todos = $p.Abiertos -eq $abiertos.Count
+        $nuevos = New-Object 'System.Collections.Generic.List[int]'
+        while ($true) {
+            $m = [regex]::Match($resto, '^ {0,3}> ?')
+            if ($m.Success) { $nuevos.Add(0); $resto = $resto.Substring($m.Length); continue }
+            $m = [regex]::Match($resto, '^ {0,3}(?:[-*+]|(?<n>[0-9]{1,9})[.)])(?<esp> +|$)')
+            if (-not $m.Success -or $resto -match $separador) { break }
+            $vacio = $m.Length -eq $resto.Length
+            # Dentro de un parrafo, "2. texto" o una vineta vacia no abren una lista.
+            $n = $m.Groups['n'].Value
+            if ($parrafo -and $todos -and $nuevos.Count -eq 0 -and ($vacio -or ($n -ne '' -and [int]$n -ne 1))) { break }
+            $ancho = $m.Length
+            if ($vacio -or $m.Groups['esp'].Length -gt 4) { $ancho = $m.Groups['esp'].Index + 1 }
+            $nuevos.Add($ancho)
+            $resto = if ($vacio) { '' } else { $resto.Substring($ancho) }
+        }
+        $apertura = [regex]::Match($resto, '^ {0,3}(?<marca>`{3,}(?=[^`]*$)|~{3,})')
+        $corta = $resto.Trim() -eq '' -or $apertura.Success -or $resto -match '^ {0,3}#{1,6}(?: |$)' -or $resto -match $separador
+        if ($nuevos.Count -eq 0 -and $parrafo -and -not $corta) { continue }
+        $abiertos.RemoveRange($p.Abiertos, $abiertos.Count - $p.Abiertos)
+        $abiertos.AddRange($nuevos)
+        $parrafo = -not $corta -and $resto -notmatch '^ {4}'
+        if (-not $apertura.Success) { continue }
+        $marca = $apertura.Groups['marca'].Value
+        $igual = '^ {0,3}' + [regex]::Escape($marca.Substring(0, 1)) + '{' + $marca.Length + ',}'
         $fin = -1
         for ($j = $i + 1; $j -lt $Lineas.Length; $j++) {
-            $linea = $Lineas[$j].Replace("`t", '    ')
-            $c = [regex]::Match($linea, $enCita)
-            if (-not $c.Success) { $fin = $j - 1; break }
-            $resto = $linea.Substring($c.Length)
-            if ($resto -match $cierre) { $fin = $j; break }
-            if ($resto.Trim() -ne '' -and ($resto.Length - $resto.TrimStart().Length) -lt $sangria) { $fin = $j - 1; break }
+            $p = Split-ParityContainers (Expand-ParityTabs $Lineas[$j]) $abiertos.ToArray()
+            if ($p.Abiertos -lt $abiertos.Count) { $fin = $j - 1; break }
+            if ($p.Resto -match ($igual + ' *$')) { $fin = $j; break }
+            if ($p.Resto -match ($igual + ' *[A-Za-z][^`]*$')) { break }
         }
         if ($fin -lt 0) {
-            Add-ParityError 'FORMATO' "NEW-SYSTEM-CHECKLIST.md linea $($i + 1): bloque de codigo '$marca' sin cerrar"
+            $detalle = if ($j -lt $Lineas.Length) { "sin cerrar antes de la apertura de la linea $($j + 1)" } else { 'sin cerrar' }
+            Add-ParityError 'FORMATO' "NEW-SYSTEM-CHECKLIST.md linea $($i + 1): bloque de codigo '$marca' $detalle"
             continue
         }
         for ($j = $i; $j -le $fin; $j++) { $dentro[$j] = $true }
