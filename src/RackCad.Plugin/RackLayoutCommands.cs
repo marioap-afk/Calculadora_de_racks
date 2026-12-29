@@ -201,6 +201,7 @@ namespace RackCad.Plugin
             public string Payload;
             public double OriginX;
             public double OriginY;
+            public double OriginZ; // the elevation of the original, which every copy and its label keep
             public double FootprintX;
             public double FootprintY;
             public double OffsetX; // bbox-min − origin (constant across identical copies)
@@ -250,6 +251,7 @@ namespace RackCad.Plugin
             seed.Payload = RackBlockData.Read(transaction, seed.DefinitionId);
             seed.OriginX = reference.Position.X;
             seed.OriginY = reference.Position.Y;
+            seed.OriginZ = reference.Position.Z;
             seed.FootprintX = extents.MaxPoint.X - extents.MinPoint.X;
             seed.FootprintY = extents.MaxPoint.Y - extents.MinPoint.Y;
             seed.OffsetX = extents.MinPoint.X - reference.Position.X;
@@ -296,7 +298,7 @@ namespace RackCad.Plugin
                         // at the correct spacing (shared flue) but is NOT flipped to face the opposite aisle — a real
                         // back-to-back mirrors the pair. In planta that facing is usually cosmetic; a true mirror (a 180°
                         // turn + bbox-shift accounting) is a future refinement.
-                        var reference = new BlockReference(new Point3d(cell.X, cell.Y, 0.0), definitionId)
+                        var reference = new BlockReference(ToPoint3d(WarehousePlacementPoints.OfGrid(cell, seed.OriginZ)), definitionId)
                         {
                             Rotation = seed.Rotation,
                             ScaleFactors = seed.Scale
@@ -319,10 +321,8 @@ namespace RackCad.Plugin
         /// <summary>A cell's label, a DBText centred on the rack's footprint, on the layout layer (togglable apart).</summary>
         private static void AppendLabel(BlockTableRecord modelSpace, Transaction transaction, ObjectId layerId, WarehouseCell cell, PlantaSeed seed, double textHeight)
         {
-            var center = new Point3d(
-                cell.X + seed.OffsetX + seed.FootprintX / 2.0,
-                cell.Y + seed.OffsetY + seed.FootprintY / 2.0,
-                0.0);
+            var center = ToPoint3d(WarehousePlacementPoints.OfLabel(
+                cell.X + seed.OffsetX, cell.Y + seed.OffsetY, seed.FootprintX, seed.FootprintY, seed.OriginZ));
 
             var label = new DBText
             {
@@ -339,6 +339,8 @@ namespace RackCad.Plugin
             transaction.AddNewlyCreatedDBObject(label, true);
             label.AdjustAlignment(modelSpace.Database);
         }
+
+        private static Point3d ToPoint3d(WarehousePoint point) => new Point3d(point.X, point.Y, point.Z);
 
         /// <summary>The per-cell client name: the rack's base name plus the cell label, e.g. "Rack A" → "Rack A B3".</summary>
         private static string ComposeCopyName(string baseName, string label)

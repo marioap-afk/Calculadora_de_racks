@@ -454,7 +454,7 @@ namespace RackCad.Plugin
 
                 foreach (var cell in fill.Cells)
                 {
-                    var reference = new BlockReference(new Point3d(cell.X - offsetX, cell.Y - offsetY, 0.0), seed.DefinitionId)
+                    var reference = new BlockReference(ToPoint3d(WarehousePlacementPoints.OfFill(cell, offsetX, offsetY, seed.OriginZ)), seed.DefinitionId)
                     {
                         Rotation = rotation,
                         ScaleFactors = seed.Scale
@@ -464,7 +464,7 @@ namespace RackCad.Plugin
                     placed++;
 
                     // The label sits at the footprint's center — cells are min corners, so this is direct.
-                    var center = new Point3d(cell.X + fill.FootprintX / 2.0, cell.Y + fill.FootprintY / 2.0, 0.0);
+                    var center = ToPoint3d(WarehousePlacementPoints.OfLabel(cell.X, cell.Y, fill.FootprintX, fill.FootprintY, seed.OriginZ));
                     var label = new DBText
                     {
                         Height = textHeight,
