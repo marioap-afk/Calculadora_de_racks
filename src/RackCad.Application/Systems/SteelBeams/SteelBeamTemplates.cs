@@ -48,7 +48,7 @@ namespace RackCad.Application.Systems.SteelBeams
         {
             var templates = (register?.Beams ?? Array.Empty<SteelBeamTemplate>()).ToList();
             foreach (var carried in beams.Select(one => CarriedBy(one.Beam)).Where(template => template != null))
-                if (!templates.Any(template => SameId(template.Id, carried.Id))) templates.Add(carried);
+                if (!templates.Any(template => SameId(template.Id, carried.Id)) && register?.IsUnreadBeam(carried.Id) != true) templates.Add(carried);
             return templates.OrderBy(template => template.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(template => new SteelBeamTemplateEntry(template, beams.Where(one => SameId(one.Beam?.TemplateId, template.Id)).OrderBy(one => one.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()))
                 .ToArray();

@@ -158,7 +158,7 @@ namespace RackCad.Application.VentanaRackCad
         public static SteelBeamRead AnswerForOpen(long requestId, string rackId, SteelBeamDrawing drawing)
         {
             var templates = TemplatesOf(drawing);
-            if (string.IsNullOrWhiteSpace(rackId)) return new SteelBeamRead(requestId, null, false, null, null, drawing.Register.Error, templates);
+            if (string.IsNullOrWhiteSpace(rackId)) return new SteelBeamRead(requestId, null, false, null, null, drawing.Register.Error ?? drawing.Register.Notice, templates);
             var reason = Check(rackId, drawing, out var name, out var project);
             return reason != null ? SteelBeamRead.Refused(requestId, rackId, name, reason) with { Templates = templates }
                 : new SteelBeamRead(requestId, rackId, true, name, project.SteelBeam with { Name = name }, null, templates);
@@ -185,6 +185,7 @@ namespace RackCad.Application.VentanaRackCad
             if (action != SteelBeamTemplateAction.None)
             {
                 if (!register.IsReadable) return SteelBeamWritePlan.Refused(register.Error);
+                if (register.IsUnreadBeam(request.Template.Id)) return SteelBeamWritePlan.Refused(DrawingTemplatesRegister.UnreadText);
                 before = templates.FirstOrDefault(one => SteelBeamTemplates.SameId(one.Id, request.Template.Id));
                 if (before == null && action != SteelBeamTemplateAction.Save) return SteelBeamWritePlan.Refused(SteelBeamDoorTexts.TemplateGone);
                 if (action != SteelBeamTemplateAction.Delete)
@@ -216,7 +217,7 @@ namespace RackCad.Application.VentanaRackCad
                 own = request.Beam with { Name = name };
                 if (action == SteelBeamTemplateAction.Save) own = SteelBeamTemplates.Follow(own, after);
                 else if (action == SteelBeamTemplateAction.Delete && SteelBeamTemplates.SameId(own.TemplateId, before.Id)) own = SteelBeamTemplates.LetGo(own);
-                else own = Linked(own, templates, register.IsReadable, notes);
+                else own = Linked(own, templates, register.IsReadable && !register.IsUnreadBeam(own.TemplateId), notes);
                 ownJson = SteelBeamDesign.JsonOf(own, project);
             }
 

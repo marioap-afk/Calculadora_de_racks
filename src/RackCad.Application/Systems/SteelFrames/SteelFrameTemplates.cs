@@ -48,7 +48,7 @@ namespace RackCad.Application.Systems.SteelFrames
         {
             var templates = (register?.Frames ?? Array.Empty<SteelFrameTemplate>()).ToList();
             foreach (var carried in frames.Select(one => CarriedBy(one.Frame)).Where(template => template != null))
-                if (!templates.Any(template => SameId(template.Id, carried.Id))) templates.Add(carried);
+                if (!templates.Any(template => SameId(template.Id, carried.Id)) && register?.IsUnreadFrame(carried.Id) != true) templates.Add(carried);
             return templates.OrderBy(template => template.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(template => new SteelFrameTemplateEntry(template, frames.Where(one => SameId(one.Frame?.TemplateId, template.Id)).OrderBy(one => one.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()))
                 .ToArray();

@@ -199,7 +199,7 @@ namespace RackCad.Application.VentanaRackCad
         public static SteelFrameRead AnswerForOpen(long requestId, string rackId, SteelFrameDrawing drawing)
         {
             var (templates, columns, beams) = (TemplatesOf(drawing), ColumnsOf(drawing), BeamsOf(drawing));
-            if (string.IsNullOrWhiteSpace(rackId)) return new SteelFrameRead(requestId, null, false, null, null, drawing.Register.Error, templates) { Columns = columns, Beams = beams };
+            if (string.IsNullOrWhiteSpace(rackId)) return new SteelFrameRead(requestId, null, false, null, null, drawing.Register.Error ?? drawing.Register.Notice, templates) { Columns = columns, Beams = beams };
             var reason = Check(rackId, drawing, out var name, out var project);
             return reason != null ? SteelFrameRead.Refused(requestId, rackId, name, reason) with { Templates = templates, Columns = columns, Beams = beams }
                 : new SteelFrameRead(requestId, rackId, true, name, project.SteelFrame with { Name = name }, null, templates) { Columns = columns, Beams = beams };
@@ -227,6 +227,7 @@ namespace RackCad.Application.VentanaRackCad
             if (action != SteelFrameTemplateAction.None)
             {
                 if (!register.IsReadable) return SteelFrameWritePlan.Refused(register.Error);
+                if (register.IsUnreadFrame(request.Template.Id)) return SteelFrameWritePlan.Refused(DrawingTemplatesRegister.UnreadText);
                 before = templates.FirstOrDefault(one => SteelFrameTemplates.SameId(one.Id, request.Template.Id));
                 if (before == null && action != SteelFrameTemplateAction.Save) return SteelFrameWritePlan.Refused(SteelFrameDoorTexts.TemplateGone);
                 if (action != SteelFrameTemplateAction.Delete)
@@ -258,7 +259,7 @@ namespace RackCad.Application.VentanaRackCad
                 own = request.Frame with { Name = name };
                 if (action == SteelFrameTemplateAction.Save) own = SteelFrameTemplates.Follow(own, after);
                 else if (action == SteelFrameTemplateAction.Delete && SteelFrameTemplates.SameId(own.TemplateId, before.Id)) own = SteelFrameTemplates.LetGo(own);
-                else own = Linked(own, templates, register.IsReadable, notes);
+                else own = Linked(own, templates, register.IsReadable && !register.IsUnreadFrame(own.TemplateId), notes);
                 ownJson = SteelFrameDesign.JsonOf(own, project);
             }
 

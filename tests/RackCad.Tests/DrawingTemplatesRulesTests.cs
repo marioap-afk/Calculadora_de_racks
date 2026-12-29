@@ -65,7 +65,7 @@ namespace RackCad.Tests
         [InlineData("")]
         [InlineData("no es json")]
         [InlineData("{\"SchemaVersion\":2,\"Cabeceras\":[]}")]
-        [InlineData("{\"SchemaVersion\":1,\"Cabeceras\":[{\"Id\":\"x\"}]}")]
+        [InlineData("{\"SchemaVersion\":1,\"Cabeceras\":5}")] // one entry that is not read is another thing: DrawingTemplatesUnreadEntryTests (H264)
         public void Register_WhatCannotBeReadIsNeverWrittenOver(string json)
         {
             var register = DrawingTemplatesRegister.Parse(json);

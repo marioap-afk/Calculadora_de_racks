@@ -46,7 +46,7 @@ namespace RackCad.Application.VentanaRackCad
             var templates = register.Systems.ToList();
             foreach (var template in (nowAndBefore ?? Enumerable.Empty<DrawingSystemTemplate>()).Where(SelectiveSystemTemplates.IsUsable))
             {
-                if (SelectiveSystemTemplates.Find(templates, template.Id) == null && DrawingCabeceraTemplates.Find(register.Cabeceras, template.Id) == null)
+                if (!register.IsUnread(template.Id) && SelectiveSystemTemplates.Find(templates, template.Id) == null && DrawingCabeceraTemplates.Find(register.Cabeceras, template.Id) == null)
                     templates.Add(SelectiveSystemTemplates.CopyOf(template));
             }
 
@@ -67,7 +67,7 @@ namespace RackCad.Application.VentanaRackCad
             var templates = register.Systems.Select(SelectiveSystemTemplates.CopyOf).ToList();
             foreach (var group in uses.GroupBy(u => u.Version.Id, StringComparer.OrdinalIgnoreCase))
             {
-                if (SelectiveSystemTemplates.Find(templates, group.Key) != null || DrawingCabeceraTemplates.Find(register.Cabeceras, group.Key) != null) continue;
+                if (SelectiveSystemTemplates.Find(templates, group.Key) != null || DrawingCabeceraTemplates.Find(register.Cabeceras, group.Key) != null || register.IsUnread(group.Key)) continue;
                 var versions = new List<(DrawingSystemTemplate Version, int Racks)>();
                 foreach (var use in group)
                 {
@@ -113,6 +113,7 @@ namespace RackCad.Application.VentanaRackCad
             var template = SelectiveSystemTemplates.CopyOf(write.SystemTemplate);
             if (!SelectiveSystemTemplates.IsUsable(template))
                 return TemplatesWritePlan.Refused("A la plantilla le falta algún nivel completo (tarima, tarimas por nivel y larguero): no se escribió nada.");
+            if (register.IsUnread(template.Id)) return TemplatesWritePlan.Refused(DrawingTemplatesRegister.UnreadText);
             if (now.Find(template.Id) != null) return TemplatesWritePlan.Refused("Ese identificador ya es de una plantilla de cabecera: no se escribió nada.");
             var existing = now.FindSystem(template.Id);
             if (existing != null && existing.Template.Kind != template.Kind)

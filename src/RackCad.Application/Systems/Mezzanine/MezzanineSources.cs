@@ -95,7 +95,8 @@ namespace RackCad.Application.Systems.Mezzanine
             }
 
             var own = sets.Count;
-            AddTemplates(brought.OrderBy(one => one.RackId, StringComparer.OrdinalIgnoreCase).Select(one => one.Template));
+            // H264: the copy of a rack does not take the place of the template of the drawing that is not read. The front that has it is still offered as a front.
+            AddTemplates(brought.Where(one => templates?.IsUnread(one.Template?.Id) != true).OrderBy(one => one.RackId, StringComparer.OrdinalIgnoreCase).Select(one => one.Template));
             sets.Sort(own, sets.Count - own, Comparer<MezzanineLevelSet>.Create((one, other) => string.Compare(one.Source.Name, other.Source.Name, StringComparison.OrdinalIgnoreCase)));
             sets.AddRange(fronts);
             return sets;

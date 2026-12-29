@@ -248,8 +248,13 @@ namespace RackCad.Application.VentanaRackCad
                 return Moves(before, after) ? TemplatesFollowPlan.Nothing with { Notice = register.Error.Trim() + " Si una plantilla sigue esa variable, no toma el valor nuevo." } : TemplatesFollowPlan.Nothing;
             }
 
-            if (register.Links.Count == 0) return TemplatesFollowPlan.Nothing;
+            // The same of one that is not read, for the variables its links name.
+            var unread = register.UnreadLinks.Values.SelectMany(links => links.Variables).ToHashSet();
+            if (gone.Where(unread.Contains).ToList() is { Count: > 0 } needed)
+                return TemplatesFollowPlan.Refused(register.Notice + " Sigue " + NamesOf(needed, before) + ": no se elimina ninguna variable mientras no se pueda leer.");
             var (found, left) = (new TemplatesFollow(), new List<string>());
+            if (unread.Count > 0 && Moves(before, after)) left.Add(register.Notice + " Si sigue esa variable, no toma el valor nuevo.");
+            if (register.Links.Count == 0) return TemplatesFollowPlan.Nothing with { Notice = left.FirstOrDefault() };
             foreach (var template in register.Cabeceras)
             {
                 var now = Follow(template, register.LinksOf(template.Id), gone,

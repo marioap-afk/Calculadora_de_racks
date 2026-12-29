@@ -178,7 +178,11 @@ namespace RackCad.Tests
             Assert.DoesNotContain("Marcos", register.WithFrames(Array.Empty<SteelFrameTemplate>()));
 
             with["Marcos"]![0]!["SchemaVersion"] = "9.0";
-            Assert.False(DrawingTemplatesRegister.Parse(with.ToJsonString()).IsReadable); // of a later version: it is never written over
+            var later = DrawingTemplatesRegister.Parse(with.ToJsonString()); // of a later version: it is said and never written over (H264)
+            Assert.Empty(later.Frames);
+            Assert.Contains("versión más nueva", later.Notice);
+            Assert.Contains("\"SchemaVersion\":\"9.0\"", later.WithFrames(Array.Empty<SteelFrameTemplate>()));
+            Assert.Equal((false, DrawingTemplatesRegister.UnreadText, null), (Plan(Template(SteelFrameTemplateAction.Save, M1), Drawing(later)) is var refused && refused.CanWrite, refused.Reason, refused.RegisterJson));
         }
 
         // ------------------------------------------------------------------ opening one

@@ -155,7 +155,7 @@ namespace RackCad.Application.VentanaRackCad
         public static SteelColumnRead AnswerForOpen(long requestId, string rackId, SteelColumnDrawing drawing)
         {
             var (templates, beams) = (TemplatesOf(drawing), BeamsOf(drawing));
-            if (string.IsNullOrWhiteSpace(rackId)) return new SteelColumnRead(requestId, null, false, null, null, drawing.Register.Error, templates) { Beams = beams };
+            if (string.IsNullOrWhiteSpace(rackId)) return new SteelColumnRead(requestId, null, false, null, null, drawing.Register.Error ?? drawing.Register.Notice, templates) { Beams = beams };
             var reason = Check(rackId, drawing, out var name, out var project);
             return reason != null ? SteelColumnRead.Refused(requestId, rackId, name, reason) with { Templates = templates, Beams = beams }
                 : new SteelColumnRead(requestId, rackId, true, name, project.SteelColumn with { Name = name }, null, templates) { Beams = beams };
@@ -182,6 +182,7 @@ namespace RackCad.Application.VentanaRackCad
             if (action != SteelColumnTemplateAction.None)
             {
                 if (!register.IsReadable) return SteelColumnWritePlan.Refused(register.Error);
+                if (register.IsUnreadColumn(request.Template.Id)) return SteelColumnWritePlan.Refused(DrawingTemplatesRegister.UnreadText);
                 before = templates.FirstOrDefault(one => SteelColumnTemplates.SameId(one.Id, request.Template.Id));
                 if (before == null && action != SteelColumnTemplateAction.Save) return SteelColumnWritePlan.Refused(SteelColumnDoorTexts.TemplateGone);
                 if (action != SteelColumnTemplateAction.Delete)
@@ -213,7 +214,7 @@ namespace RackCad.Application.VentanaRackCad
                 own = request.Column with { Name = name };
                 if (action == SteelColumnTemplateAction.Save) own = SteelColumnTemplates.Follow(own, after);
                 else if (action == SteelColumnTemplateAction.Delete && SteelColumnTemplates.SameId(own.TemplateId, before.Id)) own = SteelColumnTemplates.LetGo(own);
-                else own = Linked(own, templates, register.IsReadable, notes);
+                else own = Linked(own, templates, register.IsReadable && !register.IsUnreadColumn(own.TemplateId), notes);
                 ownJson = SteelColumnDesign.JsonOf(own, project);
             }
 
