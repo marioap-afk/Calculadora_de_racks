@@ -45,7 +45,7 @@ namespace RackCad.Plugin
                 // pick), warning once if the drawing is not in inches.
                 RackUnitsGuard.WarnIfNotInches(document);
 
-                if (!RackCommandSupport.PickRackBlock(document, "\nSelecciona el rack con el que rellenar: ", out var embed, out _))
+                if (!RackCommandSupport.PickRackBlock(document, "\nSelecciona el rack con el que rellenar: ", out var embed, out _, out var pickedId))
                 {
                     return;
                 }
@@ -66,9 +66,9 @@ namespace RackCad.Plugin
                     return;
                 }
 
-                if (!ReadPlantaSeed(document, plantaBlocks, out var seed))
+                if (!ReadPlantaSeed(document, plantaBlocks, pickedId, out var seed, out var problem))
                 {
-                    editor.WriteMessage("\nRackCad: la vista en planta no tiene copias insertadas, o no se pudo medir su tamaño.");
+                    editor.WriteMessage("\nRackCad: " + problem);
                     return;
                 }
 
@@ -80,9 +80,9 @@ namespace RackCad.Plugin
                 }
 
                 var choice = window.Result;
-                if (!ReadSiteFromLayer(document, choice.Layer, choice.ColumnClearance, out var boundary, out var obstacles, out var ignoredLarge, out var problem))
+                if (!ReadSiteFromLayer(document, choice.Layer, choice.ColumnClearance, out var boundary, out var obstacles, out var ignoredLarge, out var siteProblem))
                 {
-                    editor.WriteMessage("\nRackCad: " + problem);
+                    editor.WriteMessage("\nRackCad: " + siteProblem);
                     return;
                 }
 

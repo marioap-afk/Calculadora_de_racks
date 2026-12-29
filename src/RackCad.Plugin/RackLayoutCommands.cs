@@ -47,7 +47,7 @@ namespace RackCad.Plugin
                 // warning once if the drawing is not in inches.
                 RackUnitsGuard.WarnIfNotInches(document);
 
-                if (!RackCommandSupport.PickRackBlock(document, "\nSelecciona el rack a replicar en la rejilla: ", out var embed, out _))
+                if (!RackCommandSupport.PickRackBlock(document, "\nSelecciona el rack a replicar en la rejilla: ", out var embed, out _, out var pickedId))
                 {
                     return;
                 }
@@ -79,9 +79,9 @@ namespace RackCad.Plugin
                     return;
                 }
 
-                if (!ReadPlantaSeed(document, plantaBlocks, out var seed))
+                if (!ReadPlantaSeed(document, plantaBlocks, pickedId, out var seed, out var problem))
                 {
-                    editor.WriteMessage("\nRackCad: la vista en planta no tiene copias insertadas, o no se pudo medir su tamaño.");
+                    editor.WriteMessage("\nRackCad: " + problem);
                     return;
                 }
 
@@ -211,21 +211,27 @@ namespace RackCad.Plugin
             public Scale3d Scale;     // seed produces a matching grid (footprint AABB stays correct for 0/90/180/270°)
         }
 
-        private static bool ReadPlantaSeed(Document document, List<(ObjectId BlockId, RackEmbedDocument Embed)> plantaBlocks, out PlantaSeed seed)
+        /// <summary>The planta the copies are made from: the one that was clicked, or the only one there is (<see cref="WarehouseOriginal"/>).</summary>
+        private static bool ReadPlantaSeed(
+            Document document, List<(ObjectId BlockId, RackEmbedDocument Embed)> plantaBlocks, ObjectId pickedId, out PlantaSeed seed, out string problem)
         {
             seed = default;
+            problem = "la vista en planta no tiene copias insertadas, o no se pudo medir su tamaño.";
             try
             {
                 using (document.LockDocument())
                 using (var transaction = document.Database.TransactionManager.StartTransaction())
                 {
-                    var reference = RackBlockFinder.FindFirstModelSpaceReference(transaction, document.Database, plantaBlocks);
-                    if (reference == null)
+                    var references = PlantaReferences(transaction, document.Database, plantaBlocks);
+                    var chosen = WarehouseOriginal.Choose(references.Select(planta => planta.ObjectId).ToList(), pickedId);
+                    if (chosen < 0)
                     {
+                        if (references.Count > 0) problem = WarehouseOriginal.SeveralText(references.Count);
                         transaction.Commit();
                         return false;
                     }
 
+                    var reference = references[chosen];
                     seed = SeedOf(transaction, reference); // T5 al: the measure, extracted with the same body (the window measures the same way)
 
                     transaction.Commit();
@@ -238,6 +244,26 @@ namespace RackCad.Plugin
             }
 
             return seed.FootprintX > 0.0 && seed.FootprintY > 0.0;
+        }
+
+        /// <summary>Every reference in the model space of those plantas.</summary>
+        private static List<BlockReference> PlantaReferences(
+            Transaction transaction, Database database, IEnumerable<(ObjectId BlockId, RackEmbedDocument Embed)> plantaBlocks)
+        {
+            var modelSpaceId = SymbolUtilityServices.GetBlockModelSpaceId(database);
+            var references = new List<BlockReference>();
+            foreach (var planta in plantaBlocks)
+            {
+                var record = (BlockTableRecord)transaction.GetObject(planta.BlockId, OpenMode.ForRead);
+                foreach (ObjectId referenceId in record.GetBlockReferenceIds(directOnly: true, forceValidity: false))
+                {
+                    if (referenceId.IsErased) continue;
+                    if (transaction.GetObject(referenceId, OpenMode.ForRead) is BlockReference reference && reference.OwnerId == modelSpaceId)
+                        references.Add(reference);
+                }
+            }
+
+            return references;
         }
 
         /// <summary>

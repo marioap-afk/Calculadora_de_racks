@@ -289,18 +289,7 @@ namespace RackCad.Plugin
             using (document.LockDocument())
             using (var transaction = document.Database.TransactionManager.StartTransaction())
             {
-                var modelSpaceId = SymbolUtilityServices.GetBlockModelSpaceId(document.Database);
-                var references = new List<BlockReference>();
-                foreach (var planta in plantas)
-                {
-                    var record = (BlockTableRecord)transaction.GetObject(planta.BlockId, OpenMode.ForRead);
-                    foreach (ObjectId referenceId in record.GetBlockReferenceIds(directOnly: true, forceValidity: false))
-                    {
-                        if (referenceId.IsErased) continue;
-                        if (transaction.GetObject(referenceId, OpenMode.ForRead) is BlockReference reference && reference.OwnerId == modelSpaceId)
-                            references.Add(reference);
-                    }
-                }
+                var references = PlantaReferences(transaction, document.Database, plantas);
 
                 plantaCount = references.Count;
                 BlockReference chosen = null;
