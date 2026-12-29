@@ -57,7 +57,8 @@ namespace RackCad.UI.VentanaRackCad
 
         // ShowPage tells the utilities which page is shown. Only «Biblioteca» and «Configuración» read the disk, and only when they are shown
         // (review of part «ut», point 4): «Biblioteca» reads the settings again and then its folder; «Configuración» reads the settings again
-        // through RaiseSettings, which ShowPage calls for it. «Nuevo» shows the recent designs of the last reading and reads nothing.
+        // through RaiseSettings, which ShowPage calls for it. «Nuevo» shows the recent designs of the last reading and does not read
+        // that folder; it only checks the catalog (H04, RackCadWindowViewModel.CatalogNotice.cs).
         private void OnUtilityPageShown(RackCadWindowPage page)
         {
             OnPropertyChanged(nameof(IsAyudaPage));
