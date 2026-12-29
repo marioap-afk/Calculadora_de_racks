@@ -11,6 +11,14 @@ using RackCad.Application.Formatting;
 
 namespace RackCad.UI
 {
+    /// <summary>What was wrong with a load of the catalog: nothing, it could not be read, or it was read and has no profiles or blocks.</summary>
+    internal enum CatalogLoadProblem
+    {
+        None,
+        Unreadable,
+        Empty,
+    }
+
     /// <summary>
     /// Small helpers shared by every window/view-model so they are not re-implemented per file:
     /// resilient catalog loading, culture-tolerant numeric parsing of user input, building the
@@ -97,8 +105,12 @@ namespace RackCad.UI
 
         /// <summary>The load behind <see cref="LoadCatalogSafe()"/>, with the loader as a test seam. A failure and a catalog that
         /// loaded empty leave different entries in <see cref="RackLog"/> (log only, like the Plugin's own loader).</summary>
-        internal static RackCatalog LoadCatalogSafe(Func<RackCatalog> load)
+        internal static RackCatalog LoadCatalogSafe(Func<RackCatalog> load) => LoadCatalogSafe(load, out _);
+
+        /// <summary>The same load, saying what was wrong with the catalog for who shows it.</summary>
+        internal static RackCatalog LoadCatalogSafe(Func<RackCatalog> load, out CatalogLoadProblem problem)
         {
+            problem = CatalogLoadProblem.None;
             RackCatalog catalog;
             try
             {
@@ -106,6 +118,7 @@ namespace RackCad.UI
             }
             catch (Exception ex)
             {
+                problem = CatalogLoadProblem.Unreadable;
                 if (IsNewCatalogProblem(ex.GetType().FullName + "|" + ex.Message + "|" + ex.GetBaseException().Message))
                 {
                     RackLog.Exception("Carga del catalogo de producto en la interfaz", ex);
@@ -120,8 +133,12 @@ namespace RackCad.UI
                 {
                     ReportedCatalogProblems.Clear();
                 }
+
+                return catalog;
             }
-            else if (IsNewCatalogProblem("empty"))
+
+            problem = CatalogLoadProblem.Empty;
+            if (IsNewCatalogProblem("empty"))
             {
                 RackLog.Warning(
                     "Catalogo de producto en la interfaz",

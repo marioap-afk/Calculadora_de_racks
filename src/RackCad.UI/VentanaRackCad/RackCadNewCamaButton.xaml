@@ -8,16 +8,25 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/RackCad.UI;component/Themes/AppStyles.xaml" />
+                <ResourceDictionary Source="/RackCad.UI;component/VentanaRackCad/RackCadUtilityStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Button x:Name="NewCamaHereButton" HorizontalAlignment="Left" Margin="0,0,0,10" Padding="12,6" MaxWidth="560"
-            Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanStartNewCama}"
-            AutomationProperties.Name="Nueva cama en esta ventana" Click="OnNewCamaHereClick">
-        <StackPanel>
-            <TextBlock Text="Cama en esta ventana" FontWeight="SemiBold" />
-            <TextBlock TextWrapping="Wrap"
-                       Text="El editor nuevo de la cama de rodamiento, sin bloquear AutoCAD. Se coloca con «Insertar en el dibujo…» y, si no le pones nombre, toma el automático (I-60)." />
-        </StackPanel>
-    </Button>
+    <StackPanel>
+        <!-- H04 (partial): the catalog of RackCad could not be read or is empty; the notice of «Nuevo › Larguero», among the buttons that open the
+             editors here. It is not about the cama: it goes under the title of «Nuevo» when RackCadWindowView.xaml is free (I-79). -->
+        <Border x:Name="NuevoCatalogNoticePanel" Style="{StaticResource UtWarning}" MaxWidth="560" HorizontalAlignment="Left"
+                Visibility="{Binding HasCatalogNotice, Converter={StaticResource UtFlagToVisibility}}">
+            <TextBlock x:Name="NuevoCatalogNoticeText" Text="{Binding CatalogNotice}" Style="{StaticResource UtPlain}" />
+        </Border>
+        <Button x:Name="NewCamaHereButton" HorizontalAlignment="Left" Margin="0,0,0,10" Padding="12,6" MaxWidth="560"
+                Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanStartNewCama}"
+                AutomationProperties.Name="Nueva cama en esta ventana" Click="OnNewCamaHereClick">
+            <StackPanel>
+                <TextBlock Text="Cama en esta ventana" FontWeight="SemiBold" />
+                <TextBlock TextWrapping="Wrap"
+                           Text="El editor nuevo de la cama de rodamiento, sin bloquear AutoCAD. Se coloca con «Insertar en el dibujo…» y, si no le pones nombre, toma el automático (I-60)." />
+            </StackPanel>
+        </Button>
+    </StackPanel>
 </UserControl>

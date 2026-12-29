@@ -754,6 +754,7 @@ namespace RackCad.UI.VentanaRackCad
         // «Nuevo» in the side column goes to its home (its systems and the list of drafts), as the approved prototype of Largueros does.
         private void ShowDraftsHome()
         {
+            RefreshCatalogNotice(); // H04: an editor that starts here with a catalog that fails would open with empty lists
             if (Panel.PresentedSession.HasValue && _activeDraftOf.Remove(Panel.PresentedSession.Value)) RaiseNewDynamic();
         }
 
