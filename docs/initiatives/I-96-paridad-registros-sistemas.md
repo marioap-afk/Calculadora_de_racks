@@ -22,10 +22,10 @@ consumes: []
 extends: []
 introduces: []
 discovery_ref: docs/initiatives/I-96-discovery.md
-freeze_ref:
+freeze_ref: docs/initiatives/I-96-freeze.md
 freeze_delta_ref:
 amendment_refs: []
-ov_assignment_ref:
+ov_assignment_ref: docs/initiatives/I-96-freeze.md
 decision_refs: [docs/automation/decisions/I-96.md]
 evidence_ref: docs/automation/evidence/I-96-evidence.md
 automation_state_path: docs/automation/state/I-96.yml
@@ -49,7 +49,7 @@ automation:
 Una iniciativa y una sola unidad de entrega, **solo de pruebas**. Atiende la parte A de H227: el control X06 de [CAPABILITIES](../CAPABILITIES.md) §7.
 Se abre sin fila previa (caso (d) de [WORKFLOW](../WORKFLOW.md) §2): [decisión](../automation/decisions/I-96.md).
 
-Arquetipo propuesto: EXTENSION, sin disparadores M-01 a M-08. Lo confirma el Coordinator al revisar el Discovery.
+Arquetipo: EXTENSION, sin disparadores M-01 a M-08, confirmado por el Coordinator.
 
 La parte B de H227 (X12) no se agrupa aquí: resuelve otro problema y depende de I-79 (§4).
 
@@ -88,8 +88,8 @@ La prueba lee los registros existentes y no cambia ninguno. Los ADR que los rige
 
 ## 6. Discovery, decisiones y Freeze
 
-- Discovery: [I-96-discovery.md](I-96-discovery.md), revisión 2, en segunda lectura del Architect
-- Freeze: pendiente, `docs/initiatives/I-96-freeze.md`
+- Discovery: [I-96-discovery.md](I-96-discovery.md), revisión 2, conforme
+- Freeze: [I-96-freeze.md](I-96-freeze.md), redactado y **sin congelar**; falta el acuerdo sobre su versión exacta
 - A-n: ninguna
 - Decisiones: [decisions/I-96.md](../automation/decisions/I-96.md)
 - Paridad de capacidades: no añade un sistema ni una función transversal
@@ -98,7 +98,7 @@ Existe una prueba anterior al reclamo. Se conserva como insumo y **no** como can
 
 ## 7. Dependencias, archivos calientes y coordinación
 
-- **I-79:** no comparte archivos con esta unidad y Git no avisará del cruce. La torre de picking entra en los cuatro registros, así que la prueba pedirá su
+- **I-79:** solo comparte `docs/ROADMAP.md`, donde cada una escribe su fila. Git no avisará del cruce que importa. La torre de picking entra en los cuatro registros, así que la prueba pedirá su
   línea. **Quien integre segundo** la añade, comprueba su pareja y ejecuta la prueba en el árbol combinado antes de fijar su Candidato.
 - `docs/ROADMAP.md`: solo se añade la fila propia. `docs/HANDOFF.md` no se toca hasta el cierre.
 
