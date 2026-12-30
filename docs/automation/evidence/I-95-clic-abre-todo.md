@@ -1,6 +1,6 @@
 # I-95 · Que todo lo editable se abra con el clic
 
-Rama `fix/i95-clic-abre-todo`, sobre `44a2a0135`. **Nada de esto se ha compilado ni probado:** la tarea lo prohibía. Faltan compilar, las dos suites, la CI y AutoCAD.
+Rama `fix/i95-clic-abre-todo`, sobre `44a2a0135`. Compila y pasan sus focales (2026-12-30; cifras en [I-95-propiedades.md](I-95-propiedades.md)). Faltan las dos suites completas, la CI y AutoCAD.
 
 ## 1. Qué cambia
 

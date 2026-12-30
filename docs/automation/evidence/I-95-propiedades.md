@@ -1,6 +1,7 @@
 # I-95 · Lo que solo hacía la ventana clásica de Propiedades
 
-Rama `fix/i95-clic-abre-todo`, después de `8c49abf14`. **Sin compilar ni probar:** la tarea lo prohibía. La ventana clásica, RACKMENU y los bloques sueltos no cambian.
+Rama `fix/i95-clic-abre-todo`, después de `8c49abf14`. **Estado (2026-12-30):** Plugin y UI compilan en Debug; focales Core 496/496 y UI 154/154, y vecinas de UI 527/527, en un
+escritorio aislado. Faltan las suites completas, la CI y AutoCAD. La ventana clásica, RACKMENU y los bloques sueltos no cambian.
 
 ## 1. Inventario
 
