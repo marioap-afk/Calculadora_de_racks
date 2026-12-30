@@ -50,7 +50,17 @@ tabla ([Discovery](../../initiatives/I-96-discovery.md), DC-06).
 
 El mensaje de ese commit dice que la prueba no se compiló ni ejecutó: se escribió antes de la corrida. El commit no se modifica.
 
-**No está hecho para la prueba:** el RED con un registro real incompleto, Core y UI Full, builds, CI y revisión independiente.
+**No está hecho para la prueba de ese commit:** el RED con un registro real incompleto, Core y UI Full, builds, CI y revisión independiente.
+
+## G1: preparado, sin ejecutar (2026-12-30)
+
+- **Prueba:** `tests/RackCad.Tests/RackKindRegistryParityTests.cs`, escrita en `1a5efd9bf`. Tiene 17 casos: seis comprobaciones, cuatro de la comparación en
+  memoria y siete de la lectura de `Default`.
+- **Comprobado solo como texto:** los patrones de la prueba leen los diez controladores del registro real, y cada alteración en memoria da el motivo de su fila.
+  Se hizo con un guion aparte. **No es una corrida de la prueba.**
+- **Roturas:** las recetas R1 a R9, C1 y C2 están escritas para una copia desechable, fuera de esta rama. R8 se ejecuta dos veces: con el total de la guarda
+  en 10 y en 11.
+- **Pendiente:** compilar, el verde en árbol limpio, los rojos y la CI.
 
 ## Métricas
 
