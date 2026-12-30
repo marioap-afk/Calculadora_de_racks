@@ -131,6 +131,8 @@ namespace RackCad.UI.VentanaRackCad
             _viewModel.RequestWrite();
         });
 
+        private void OnInsertPieceClick(object sender, RoutedEventArgs e) => Contained(_viewModel.InsertPiece); // I-95
+
         private void OnInsertViewClick(object sender, RoutedEventArgs e) => Contained(_viewModel.InsertView);
 
         private void OnInsertPanelInserting(object sender, EventArgs e) => Contained(CommitName);

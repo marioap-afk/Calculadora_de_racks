@@ -59,6 +59,7 @@ namespace RackCad.UI.VentanaRackCad
         // One line of the constructor: a Cantilever line is edited here only through a door that reads and writes it.
         private void WireCantileverDoor(IRackCadRackDoorPort door)
         {
+            WireCantileverPieceDoor(door); // I-95
             _cantileverDoor = door as IRackCadCantileverDoorPort;
             if (_cantileverDoor != null) _cantileverDoor.CantileverRead += OnCantileverRead;
         }
@@ -295,6 +296,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             editor.InsertViewsAction = InsertCantileverViews;
             editor.InsertNewAction = InsertNewCantilever;
+            if (_cantileverPieceDoor != null) editor.InsertPieceAction = InsertCantileverPiece; // I-95
             editor.SaveToLibraryAction = StartSaveToLibrary;
             editor.ExistingViewKinds = () => RackList.ViewKindsOf(editor.RackId);
             editor.ExistingViewAddresses = () => RackList.ViewAddressesOf(_cantileverDrafts.Values.FirstOrDefault(e => ReferenceEquals(e.Editor, editor))?.Session, editor.RackId); // I-90 (V10)

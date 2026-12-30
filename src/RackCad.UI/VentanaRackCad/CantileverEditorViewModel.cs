@@ -483,12 +483,6 @@ namespace RackCad.UI.VentanaRackCad
         public string ColumnReferenceText => "Sección de columna (referencia): "
                                              + (_draft.Designation(_draft.Design.StationTopology?.ColumnBaseTemplate?.ColumnSectionId) ?? "la línea no tiene columna elegida") + ".";
 
-        /// <summary>
-        /// Declared (pregunta 8, «Insertar pieza suelta…» por RACKCANTILEVERPIEZA): not built in this delivery; the loose piece stays in the
-        /// configurators of the classic editor (RCT), and this note says so.
-        /// </summary>
-        public string PieceNote => "«Insertar pieza suelta…» (RACKCANTILEVERPIEZA) llega en otra entrega: mientras tanto, la pieza suelta sigue en los configuradores del editor clásico (RCT).";
-
         public string SeparatorNote => "El corte no se escribe: se deriva de la distancia entre los agujeros de las dos placas de columna, más 1.25 in por extremo."
                                        + (SeparatorDerived is string derived ? " " + derived : string.Empty);
 
@@ -643,6 +637,7 @@ namespace RackCad.UI.VentanaRackCad
             if ((_component == CantileverDraftEditor.ComponentSeparator || _component == CantileverDraftEditor.ComponentBrace) && !_draft.IsResolved && diagnostics.Count == 0)
                 diagnostics.Add("Su largo lo deriva la línea, y la línea no se resuelve todavía.");
             SyncRecords(ComponentDiagnostics, diagnostics);
+            SyncPiece(); // I-95
         }
 
         private IEnumerable<CantileverRecipeItem> RecipeOf(string component)

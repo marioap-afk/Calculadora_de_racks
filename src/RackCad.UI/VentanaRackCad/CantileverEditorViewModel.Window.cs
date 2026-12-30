@@ -183,6 +183,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The window: the door changed (another request waits for AutoCAD, or not); the button and the open panel say it.</summary>
         public void RefreshInsertState()
         {
+            RaisePiece(); // I-95
             OnPropertyChanged(nameof(CanInsertView));
             OnPropertyChanged(nameof(InsertViewBlockedText));
             OnPropertyChanged(nameof(CanUpdate));
@@ -342,6 +343,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanInsertView));
             OnPropertyChanged(nameof(CanOpenInsertPanel));
             OnPropertyChanged(nameof(InsertPanelBlockedText));
+            RaisePiece(); // I-95
             RaiseMore();
             if (_writing) SuspendInsertPanel();
             else RefreshInsertPanel();

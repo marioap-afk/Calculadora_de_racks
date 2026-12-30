@@ -474,13 +474,14 @@ namespace RackCad.Plugin
         ///
         /// It materialises the plans the PREVIEW drew. There is no second projection here.
         /// </summary>
-        internal static void DrawCantileverComponent(CantileverComponentInsertionRequest request)
+        /// <returns>Null when the piece is in the drawing; otherwise why it is not (I-95: the RackCad window says it).</returns>
+        internal static string DrawCantileverComponent(CantileverComponentInsertionRequest request)
         {
             var document = AcApplication.DocumentManager.MdiActiveDocument;
 
             if (document == null || request == null)
             {
-                return;
+                return "no hay un dibujo o una pieza que insertar.";
             }
 
             var editor = document.Editor;
@@ -494,12 +495,13 @@ namespace RackCad.Plugin
             if (pick.Status != PromptStatus.OK)
             {
                 editor.WriteMessage("\nRackCad: insercion cancelada; no se dejo nada en el dibujo.");
-                return;
+                return "se canceló el punto de inserción.";
             }
 
             // I-05: the plans are in inches and nothing converts them.
             RackUnitsGuard.WarnIfNotInches(document);
 
+            var inserted = false;
             try
             {
                 var names = new List<string>();
@@ -525,6 +527,7 @@ namespace RackCad.Plugin
                         }
 
                         transaction.Commit();
+                        inserted = true;
                     }
 
                     SystemBlockWriter.ApplyRegen(document, regen: true);
@@ -533,11 +536,15 @@ namespace RackCad.Plugin
                 editor.WriteMessage("\nRackCad: " + request.Describe() + ". Bloques: " + string.Join(", ", names) +
                                     ". Es una pieza SUELTA: no es una linea Cantilever, no aparece en RACKLISTA y " +
                                     "RACKEDITAR no la abre.");
+                return null;
             }
             catch (System.Exception ex)
             {
-                // Nothing was committed, so nothing partial reached the drawing.
-                editor.WriteMessage("\nRackCad: no se pudo dibujar el componente Cantilever. " + ex.Message);
+                // Before the commit nothing partial reached the drawing; after it, the piece IS there and only the regeneration failed.
+                editor.WriteMessage(inserted
+                    ? "\nRackCad: la pieza esta en el dibujo, pero no se pudo regenerar. " + ex.Message
+                    : "\nRackCad: no se pudo dibujar el componente Cantilever. " + ex.Message);
+                return inserted ? null : ex.Message;
             }
         }
 
