@@ -3,10 +3,10 @@
 ```text
 Unit / Initiative: I-96 / I-96      Workflow: V2
 Claim-Id: 8225e0c9-02e5-494f-a2cd-be67906783de
-Reclamo: preparado en local; el remoto aún no lo ha aceptado
+Reclamo: dd7c3e468defb0072de05bb8be756c8e0c0a81dd, aceptado por el remoto el 2026-12-30 (21:26 UTC), sin force
 Base: origin/main 955f12240b7c6a57d223f2d7bff2beaebcc385e6
 Rama: architecture/paridad-registros-sistemas
-Clasificación: V2 (WORKFLOW §11.3, T4), por confirmar con el push aceptado
+Clasificación: V2 (WORKFLOW §11.3, T4): reclamo posterior a la vigencia y base que la contiene
 Discovery: pendiente
 Freeze: pendiente
 FINAL_CANDIDATE_SHA: ninguno

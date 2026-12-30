@@ -3,7 +3,7 @@ schema: rackcad-initiative/v2
 id: I-96
 title: Paridad de los registros de sistemas
 type: architecture
-status: pending-claim
+status: claimed
 workflow: V2
 conceptual_initiative: I-96
 delivery_unit: I-96 (una sola unidad)
@@ -28,11 +28,11 @@ amendment_refs: []
 ov_assignment_ref:
 decision_refs: [docs/automation/decisions/I-96.md]
 evidence_ref: docs/automation/evidence/I-96-evidence.md
-automation_state_path:
+automation_state_path: docs/automation/state/I-96.yml
 requires_ci: true
 requires_plugin_build: true
 requires_autocad: false
-requires_owner_decision: true
+requires_owner_decision: false
 requires_owner_validation: false
 automation:
   enabled: false
@@ -42,7 +42,7 @@ automation:
 
 # I-96 — Paridad de los registros de sistemas
 
-**Registrada, sin implementar.** El reclamo se hace efectivo con su primer push aceptado ([WORKFLOW](../WORKFLOW.md) §4.1).
+**Reclamada, sin implementar.** Autorizada por el Owner ([decisión](../automation/decisions/I-96.md) §1).
 
 ## 1. Identidad y agrupación
 
@@ -120,7 +120,7 @@ Después, READY, Candidato e integración según [INITIATIVE_LIFECYCLE](../INITI
 
 Evidencia en `docs/automation/evidence/I-96-evidence.md`; tag esperado `integration/I-96`. La integración a `main` exige orden expresa.
 
-El estado reanudable (`docs/automation/state/I-96.yml`) se crea tras el primer push: `initiative-state.ps1` no lo escribe con un `HEAD` sin publicar.
+El estado reanudable está en `docs/automation/state/I-96.yml` y se lee con `initiative-state.ps1 resume`.
 
 ## 11. Criterios de aceptación
 
