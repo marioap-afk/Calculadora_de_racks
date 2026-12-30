@@ -385,6 +385,25 @@
                     </DockPanel>
                 </Border>
 
+                <!-- I-95: the block selected has the design of a rack and no identity; only these buttons change it. -->
+                <Border x:Name="RecoverIdentityPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Padding="10,6" BorderThickness="1" CornerRadius="6"
+                        Background="{DynamicResource ShellSurfaceBrush}" BorderBrush="{DynamicResource ShellStatusWarningBrush}"
+                        Visibility="{Binding ShowRecoverIdentity, Converter={StaticResource FlagToVisibility}}">
+                    <StackPanel>
+                        <TextBlock x:Name="RecoverIdentityText" Text="{Binding RecoverIdentityText}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        <WrapPanel Margin="0,6,0,0">
+                            <Button x:Name="RecoverIdentityButton" Content="{Binding RecoverIdentityLabel}" Padding="10,3" Margin="0,0,8,0"
+                                    Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanRecoverIdentity}"
+                                    AutomationProperties.Name="Recuperar la identidad de rack del bloque seleccionado" Click="OnRecoverIdentityClick" />
+                            <Button x:Name="CancelRecoverIdentityButton" Content="Cancelar" Padding="10,3"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Visibility="{Binding IsConfirmingRecoverIdentity, Converter={StaticResource FlagToVisibility}}"
+                                    AutomationProperties.Name="Cancelar la recuperación de identidad" Click="OnCancelRecoverIdentityClick" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- I-64 A-14, line D: a request of the door waits for AutoCAD; the user can stop waiting. -->
                 <Border x:Name="WaitingPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Padding="10,6" BorderThickness="1" CornerRadius="6"
                         Background="{DynamicResource ShellSurfaceBrush}" BorderBrush="{DynamicResource ShellStatusWarningBrush}"

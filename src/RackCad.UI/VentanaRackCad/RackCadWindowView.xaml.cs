@@ -296,6 +296,10 @@ namespace RackCad.UI.VentanaRackCad
             if (Enum.TryParse<RackCadClassicAction>(tag, out var action)) _viewModel.Run(action);
         });
 
+        private void OnRecoverIdentityClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.RecoverIdentity()); // I-95
+
+        private void OnCancelRecoverIdentityClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.CancelRecoverIdentity());
+
         private void OnDismissMessageClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.DismissMessage());
 
         // T4 ut: «Examinar…» and «Restablecer» of the block library moved with «Configuración» to RackCadSettingsPage.

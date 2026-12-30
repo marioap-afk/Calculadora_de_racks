@@ -56,9 +56,26 @@ namespace RackCad.Application.Renaming
             var paths = PathsOf(kind) ?? throw new InvalidOperationException("Esta versión no sabe dónde guarda su nombre un rack de tipo «" + kind + "».");
             if (paths.Count == 0) return designJson;
 
+            var written = Replace(designJson, paths, name);
+            if (written == null) throw new InvalidOperationException("El diseño no tiene el lugar donde guarda su nombre.");
+
+            // Read back by its own store: what is going to be written has to be read as that name.
+            if (!string.Equals(Read(kind, written)?.Trim(), name.Trim(), StringComparison.Ordinal))
+                throw new InvalidOperationException("El nombre nuevo no se puede leer de vuelta en el diseño.");
+            return written;
+        }
+
+        /// <summary>
+        /// The same design with that text in the member of <paramref name="path"/>, and every other character as it was; null when there is nowhere to
+        /// put it. Throws when the member is said twice or is not a text. For the identity a design keeps inside (I-95).
+        /// </summary>
+        internal static string WriteText(string designJson, string[] path, string value) => Replace(designJson, new[] { path }, value);
+
+        private static string Replace(string designJson, IReadOnlyList<string[]> paths, string value)
+        {
             var json = Utf8.GetBytes(designJson);
-            var edits = EditsOf(json, paths, JsonSerializer.SerializeToUtf8Bytes(name));
-            if (edits.Count == 0) throw new InvalidOperationException("El diseño no tiene el lugar donde guarda su nombre.");
+            var edits = EditsOf(json, paths, JsonSerializer.SerializeToUtf8Bytes(value));
+            if (edits.Count == 0) return null;
 
             var result = new List<byte>(json.Length + 64);
             var from = 0;
@@ -70,12 +87,7 @@ namespace RackCad.Application.Renaming
             }
 
             result.AddRange(json.AsSpan(from).ToArray());
-            var written = Utf8.GetString(result.ToArray());
-
-            // Read back by its own store: what is going to be written has to be read as that name.
-            if (!string.Equals(Read(kind, written)?.Trim(), name.Trim(), StringComparison.Ordinal))
-                throw new InvalidOperationException("El nombre nuevo no se puede leer de vuelta en el diseño.");
-            return written;
+            return Utf8.GetString(result.ToArray());
         }
 
         /// <summary>Where the name of a design of that kind is, from its root; empty when it keeps none and null when the kind is not known.</summary>
@@ -128,7 +140,7 @@ namespace RackCad.Application.Renaming
                 reader.Read();
                 if (isMember && last)
                 {
-                    if (reader.TokenType != JsonTokenType.String && reader.TokenType != JsonTokenType.Null) throw new InvalidOperationException("El nombre del diseño no es un texto.");
+                    if (reader.TokenType != JsonTokenType.String && reader.TokenType != JsonTokenType.Null) throw new InvalidOperationException("«" + path[depth] + "» del diseño no es un texto.");
                     edits.Add(((int)reader.TokenStartIndex, (int)reader.BytesConsumed, name));
                     found = true;
                 }
@@ -143,7 +155,7 @@ namespace RackCad.Application.Renaming
             }
 
             // A design without its name — a Selectivo nobody named keeps none — gets it where it belongs.
-            if (last && !found) edits.Add((afterBrace, afterBrace, Utf8.GetBytes("\"" + NameMember + "\":").Concat(name).Concat(empty ? Array.Empty<byte>() : new[] { (byte)',' }).ToArray()));
+            if (last && !found) edits.Add((afterBrace, afterBrace, Utf8.GetBytes("\"" + path[depth] + "\":").Concat(name).Concat(empty ? Array.Empty<byte>() : new[] { (byte)',' }).ToArray()));
         }
 
         private static bool HasMember(byte[] json, string member)

@@ -133,7 +133,7 @@ namespace RackCad.UI.VentanaRackCad
             bool IsSelective = false, bool IsCabecera = false, bool IsVariables = false, bool IsBom = false,
             bool IsWarehouse = false, bool IsCama = false, bool IsCantilever = false, bool IsPushBack = false, bool IsReread = false,
             bool IsSection = false, bool IsTemplates = false, bool IsMezzanine = false, bool IsSteelBeam = false, bool IsSteelColumn = false, bool IsSteelFrame = false,
-            bool IsLarguero = false, bool IsCantileverPiece = false); // I-95: IsLarguero, the insertion of the page «Larguero», and IsCantileverPiece, a loose piece of a Cantilever. I-88: IsSteelBeam, the page «Viga», IsSteelColumn, the page «Columna», and IsSteelFrame, the page «Marco rígido». I-78 L05: IsMezzanine, the page «Mezzanine». I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
+            bool IsLarguero = false, bool IsCantileverPiece = false, bool IsIdentity = false); // I-95: IsIdentity, «Recuperar» of a block without identity. I-95: IsLarguero, the insertion of the page «Larguero», and IsCantileverPiece, a loose piece of a Cantilever. I-88: IsSteelBeam, the page «Viga», IsSteelColumn, the page «Columna», and IsSteelFrame, the page «Marco rígido». I-78 L05: IsMezzanine, the page «Mezzanine». I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
 
         private sealed class DraftKeyComparer : IEqualityComparer<(SessionId Session, string RackId)>
         {
@@ -228,6 +228,7 @@ namespace RackCad.UI.VentanaRackCad
             WireWarehouse(); // T5 al: the page «Almacén» (RackCadWindowViewModel.Warehouse.cs)
             WirePerformance(); // I-82: RACKRENDIMIENTO and RACKALIGERAR answer in the page «Rendimiento» (RackCadWindowViewModel.Performance.cs)
             WireChosenView(); // I-95: and of the view that was clicked (RackCadWindowViewModel.ChosenView.cs)
+            WireIdentity(); // I-95: «Recuperar» of a block without identity (RackCadWindowViewModel.Identity.cs)
             WireClick(); // I-95: a click in the drawing opens the editor of its rack (RackCadWindowViewModel.Click.cs)
             WireShortcuts(); // T6 rl: RACKVARIABLES and RACKPROPIEDADES open their page (RackCadWindowViewModel.Shortcuts.cs)
             WireRename(); // I-81: RACKRENOMBRAR (RackCadWindowViewModel.Rename.cs)
@@ -416,6 +417,7 @@ namespace RackCad.UI.VentanaRackCad
                     : _inFlight.IsBom ? "Esperando a que AutoCAD lea el dibujo para el BOM." // T4 bom
                     : _inFlight.IsLarguero ? "Esperando a que AutoCAD inserte la pieza de «Larguero»." // T6 lg
                     : _inFlight.IsCantileverPiece ? "Esperando a que AutoCAD inserte la pieza suelta." // I-95
+                    : _inFlight.IsIdentity ? "Esperando a que AutoCAD recupere la identidad del bloque." // I-95
                     : _inFlight.IsWrite ? "Esperando a que AutoCAD escriba el rack." : "Esperando a que AutoCAD lea el rack.";
                 return what + " Si no responde (por ejemplo, porque había texto a medio escribir en la línea de órdenes), pulsa «Dejar de esperar».";
             }
@@ -806,6 +808,7 @@ namespace RackCad.UI.VentanaRackCad
             }
             else if (request.IsWarehouse) WarehouseStopped(request); // T5 al: the page «Almacén» says it
             else if (request.IsLarguero) LargueroStopped("Se dejó de esperar a AutoCAD: si la orden llega a correr, no insertará nada."); // T6 lg
+            else if (request.IsIdentity) IdentityStopped("Se dejó de esperar a AutoCAD: si la orden llega a correr, no escribirá nada."); // I-95
             else if (request.IsCantileverPiece) SayPiece("Se dejó de esperar a AutoCAD: si la orden llega a correr, no insertará nada.", failed: false); // I-95
             else if (!request.IsWrite)
             {
@@ -1128,6 +1131,7 @@ namespace RackCad.UI.VentanaRackCad
                 else if (orphan.IsSteelColumn) SteelColumnStopped(drawingClosed: true); // I-88
                 else if (orphan.IsSteelFrame) SteelFrameStopped(drawingClosed: true); // I-88
                 else if (orphan.IsLarguero) LargueroStopped("Se cerró el dibujo de la inserción: no se insertó nada."); // T6 lg
+                else if (orphan.IsIdentity) IdentityStopped("Se cerró el dibujo del bloque: no se recuperó nada."); // I-95
                 else if (orphan.IsCantileverPiece) SayPiece("Se cerró el dibujo de la inserción: no se insertó nada.", failed: false); // I-95
                 else if (!orphan.IsWrite) Say("Se cerró el dibujo del rack que se estaba leyendo: no se abrió nada.", failed: true);
             }
@@ -1391,6 +1395,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             _lastPresentedSession = Panel.PresentedSession;
+            Contained(OpenTheRackRecovered); // I-95
             Contained(OpenTheEditorAsked);
         }
 
@@ -1520,6 +1525,7 @@ namespace RackCad.UI.VentanaRackCad
             Contained(PresentSteelColumn); // I-88
             Contained(PresentSteelFrame); // I-88
             Contained(FollowSelectionOfTheActiveRack);
+            Contained(PresentIdentity); // I-95
             Contained(PresentBom); // T4 bom
             Contained(PresentWarehouse); // T5 al
             OnPropertyChanged(nameof(HeaderText));

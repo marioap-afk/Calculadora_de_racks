@@ -186,6 +186,7 @@ namespace RackCad.Plugin.VentanaRackCad
             AbandonSteelColumn(requestId); // and the page «Columna»
             AbandonSteelFrame(requestId); // and the page «Marco rígido»
             AbandonCantileverPiece(requestId); // I-95: a loose piece of a Cantilever (RackCadRackDoorPort.CantileverPiece.cs)
+            AbandonIdentity(requestId); // I-95: «Recuperar» of a block without identity (RackCadRackDoorPort.Identity.cs)
             AbandonLarguero(requestId); // T6 lg: the page «Larguero» (RackCadRackDoorPort.Larguero.cs)
         }
 

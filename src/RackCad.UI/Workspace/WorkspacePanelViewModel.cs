@@ -41,6 +41,7 @@ namespace RackCad.UI.Workspace
         private string _rackId;
         private SessionId? _presentedSession;
         private SelectionContextKind _presentedKind = SelectionContextKind.None;
+        private string _unidentifiedView; // I-95
         private bool _presentedCanRead;
         private WorkspaceActionBlock _presentedBlock = WorkspaceActionBlock.NotStarted;
         private long _presentedDatabaseChanges; // T6 st
@@ -125,6 +126,9 @@ namespace RackCad.UI.Workspace
         public string ContextTitle => _contextTitle;
 
         public string ContextText => _contextText;
+
+        /// <summary>I-95: the definition selected that has the data of a rack and no identity; null when what is selected is something else.</summary>
+        internal string UnidentifiedView => _unidentifiedView;
 
         /// <summary>The exact RackId of the snapshot when exactly one rack is selected; null for every other context.</summary>
         public string RackId => _rackId;
@@ -263,6 +267,7 @@ namespace RackCad.UI.Workspace
             // navigation again without asking the host for another snapshot.
             _presentedSession = snapshot.ActiveSession;
             _presentedKind = context.Kind;
+            _unidentifiedView = context.Kind == SelectionContextKind.NoIdentity ? context.View : null; // I-95
             _presentedCanRead = snapshot.Actions.CanReadDrawing;
             _presentedBlock = snapshot.Actions.Block;
             _presentedDatabaseChanges = snapshot.DrawingChangeCount; // T6 st

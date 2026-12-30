@@ -37,7 +37,10 @@ namespace RackCad.Application.Workspace
         /// <summary>Set only for <see cref="SelectionContextKind.One"/>; never invented for any other kind.</summary>
         public string? RackId { get; }
 
-        /// <summary>I-95 (G7): the view of that rack that is selected (the handle of its definition); null when it is not known or more than one is.</summary>
+        /// <summary>
+        /// I-95 (G7): the view of that rack that is selected (the handle of its definition); null when it is not known or more than one is. For
+        /// <see cref="SelectionContextKind.NoIdentity"/>, the definition that has the data of a rack and no identity: it names a block, never a rack.
+        /// </summary>
         public string? View { get; }
 
         public int RackCount { get; }
@@ -47,6 +50,9 @@ namespace RackCad.Application.Workspace
         public static SelectionContext None { get; } = new(SelectionContextKind.None, null, 0, 0);
 
         public static SelectionContext NoIdentity { get; } = new(SelectionContextKind.NoIdentity, null, 0, 0);
+
+        /// <summary>I-95: the same context, with the definition whose identity the user may recover.</summary>
+        public static SelectionContext WithoutIdentity(string? view) => string.IsNullOrWhiteSpace(view) ? NoIdentity : new(SelectionContextKind.NoIdentity, null, 0, 0, view);
 
         public static SelectionContext Diagnostic { get; } = new(SelectionContextKind.Diagnostic, null, 0, 0);
 
@@ -88,7 +94,7 @@ namespace RackCad.Application.Workspace
             {
                 if (ids.Count == 1 && unidentified == 0 && diagnostics == 0) return One(ids.First(), views.Count == 1 ? views.First() : null);
                 if (ids.Count == 0 && references.Count == 1 && diagnostics == 1) return Diagnostic;
-                if (ids.Count == 0 && references.Count == 1 && unidentified == 1) return NoIdentity;
+                if (ids.Count == 0 && references.Count == 1 && unidentified == 1) return WithoutIdentity(references[0].View);
             }
 
             // Several items: N distinct racks, M entities that are not identified racks.

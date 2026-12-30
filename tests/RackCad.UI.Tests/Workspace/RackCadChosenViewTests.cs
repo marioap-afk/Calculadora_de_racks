@@ -256,5 +256,59 @@ namespace RackCad.UI.Tests
             rig.Window.RackList.Reload();
             return (DynamicEditorViewModel)rig.Open(Dynamic);
         }
+
+        // ------------------------------------------------------------------ a block without identity
+
+        private sealed class IdentityDoor : ClickDoor, IRackCadIdentityDoorPort
+        {
+            public List<RackIdentityRequest> Identities { get; } = new();
+
+            public event Action<RackIdentityAnswer>? IdentityAnswered;
+
+            public RackCadClassicResult RequestIdentity(RackIdentityRequest request)
+            {
+                Identities.Add(request);
+                return Answer;
+            }
+
+            public void AnswerIdentity(string? rack, bool asks, string text) => IdentityAnswered?.Invoke(new RackIdentityAnswer(Identities.Last().RequestId, rack, asks, text));
+        }
+
+        [Fact]
+        public void ABlockWithoutIdentityIsRecoveredOnlyByItsButtonAndThenItsEditorOpens()
+        {
+            var door = new IdentityDoor();
+            var rig = new Rig(door);
+            Assert.False(rig.Window.ShowRecoverIdentity);
+            rig.Present(selection: SelectionContext.WithoutIdentity("2B1"));
+            Assert.True(rig.Window.ShowRecoverIdentity);
+            Assert.Equal(RackIdentityRecovery.OfferText, rig.Window.RecoverIdentityText);
+            Assert.Empty(door.Identities);
+            Assert.Empty(door.Reads);
+
+            rig.Window.RecoverIdentity();
+            Assert.Equal(("2B1", false), (door.Identities.Single().View, door.Identities.Single().Confirmed));
+            Assert.False(rig.Window.CanRecoverIdentity);
+            door.AnswerIdentity(null, asks: true, "¿Solo este?");
+
+            // The question stays when the selection ends with the command; «Cancelar» writes nothing.
+            rig.Present();
+            Assert.Equal("¿Solo este?", rig.Window.RecoverIdentityText);
+            rig.Window.CancelRecoverIdentity();
+            Assert.False(rig.Window.ShowRecoverIdentity);
+            Assert.Single(door.Identities);
+
+            rig.Present(selection: SelectionContext.WithoutIdentity("2B1"));
+            rig.Window.RecoverIdentity();
+            door.AnswerIdentity(null, asks: true, "¿Solo este?");
+            rig.Window.RecoverIdentity();
+            Assert.Equal(("2B1", true), (door.Identities.Last().View, door.Identities.Last().Confirmed));
+            Assert.Empty(door.Reads);
+            door.AnswerIdentity("DIN-1", asks: false, RackIdentityRecovery.RecoveredText);
+            Assert.Equal("DIN-1", Assert.Single(door.Reads).Request.RackId);
+            door.Rest();
+            Assert.NotNull(rig.Window.ActiveDynamicEditor);
+            Assert.Empty(door.Writes);
+        }
     }
 }
