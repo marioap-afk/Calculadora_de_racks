@@ -46,6 +46,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (_variablesPages.TryGetValue(session, out var page)) return page;
             page = new VariablesPageViewModel(session, racks => VariablesConflictsOf(session, racks), _catalog);
+            page.CatalogProblem = CatalogProblemNow; // H04
             page.ReadRequested += ReadVariables;
             page.UpdateRequested += UpdateVariables;
             page.OpenRackRequested += OpenRack;

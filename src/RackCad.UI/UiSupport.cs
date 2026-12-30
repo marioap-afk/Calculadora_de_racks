@@ -11,12 +11,14 @@ using RackCad.Application.Formatting;
 
 namespace RackCad.UI
 {
-    /// <summary>What was wrong with a load of the catalog: nothing, it could not be read, or it was read and has no profiles or blocks.</summary>
+    /// <summary>What was wrong with a load of the catalog: nothing, it could not be read, it was read and has no profiles or blocks, or it has
+    /// blocks and no profiles (its lists of posts, celosías and largueros are empty all the same).</summary>
     internal enum CatalogLoadProblem
     {
         None,
         Unreadable,
         Empty,
+        NoProfiles,
     }
 
     /// <summary>
@@ -127,11 +129,24 @@ namespace RackCad.UI
                 return new RackCatalog();
             }
 
-            if (!IsEmptyCatalog(catalog))
+            if (HasProfiles(catalog))
             {
                 lock (ReportedCatalogProblems)
                 {
                     ReportedCatalogProblems.Clear();
+                }
+
+                return catalog;
+            }
+
+            if (catalog.Blocks.Count > 0)
+            {
+                problem = CatalogLoadProblem.NoProfiles;
+                if (IsNewCatalogProblem("no-profiles"))
+                {
+                    RackLog.Warning(
+                        "Catalogo de producto en la interfaz",
+                        "El catalogo se cargo con bloques pero sin perfiles: las listas de postes, celosias y largueros saldran vacias.");
                 }
 
                 return catalog;
@@ -156,12 +171,12 @@ namespace RackCad.UI
             }
         }
 
-        /// <summary>Same criterion as the Plugin's <c>RackCatalogLoader</c>, which the UI cannot reference.</summary>
-        private static bool IsEmptyCatalog(RackCatalog catalog)
-            => catalog.PostProfiles.Count == 0
-                && catalog.TrussProfiles.Count == 0
-                && catalog.BeamProfiles.Count == 0
-                && catalog.Blocks.Count == 0;
+        /// <summary>With no profiles and no blocks the catalog is empty: the criterion of the Plugin's <c>RackCatalogLoader</c>, which the UI cannot
+        /// reference. With blocks and no profiles the Plugin says nothing, and the lists of the editors are empty too.</summary>
+        private static bool HasProfiles(RackCatalog catalog)
+            => catalog.PostProfiles.Count > 0
+                || catalog.TrussProfiles.Count > 0
+                || catalog.BeamProfiles.Count > 0;
 
         /// <summary>Parses a user-typed measurement without allowing ambiguous thousands separators.</summary>
         public static bool TryNum(string text, out double value)

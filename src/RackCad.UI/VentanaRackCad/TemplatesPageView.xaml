@@ -12,6 +12,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/RackCad.UI;component/Themes/AppStyles.xaml" />
+                <ResourceDictionary Source="/RackCad.UI;component/VentanaRackCad/RackCadUtilityStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="FlagToVisibility" />
             <!-- I-74 Lote 21 (ADR-0066): a field that a variable may govern, with the control of the rest of the systems. -->
@@ -595,6 +596,10 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <!-- H04 (partial): the catalog of RackCad cannot fill the lists of the page; the notice of «Nuevo». -->
+                    <Border x:Name="CatalogNoticePanel" Style="{StaticResource UtWarning}" Visibility="{Binding HasCatalogNotice, Converter={StaticResource FlagToVisibility}}">
+                        <TextBlock x:Name="CatalogNoticeText" Text="{Binding CatalogNotice}" Style="{StaticResource UtPlain}" />
+                    </Border>
                     <TextBlock x:Name="NoticeText" Text="{Binding Notice}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource ShellStatusWarningBrush}" Margin="0,4,0,0" />
 
                     <!-- One question at a time, inside the page. -->

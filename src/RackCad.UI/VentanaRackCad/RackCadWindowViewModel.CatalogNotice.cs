@@ -10,13 +10,13 @@ namespace RackCad.UI.VentanaRackCad
     /// </summary>
     public sealed partial class RackCadWindowViewModel
     {
-        internal const string CatalogUnreadableText =
-            "El catálogo de RackCad no se pudo leer: las listas de piezas de los editores pueden salir vacías. "
-            + "Si un archivo del catálogo está abierto en Excel, ciérralo y vuelve a pulsar «Nuevo».";
+        private const string TryAgainInNuevo = "vuelve a pulsar «Nuevo»";
 
-        internal const string CatalogEmptyText =
-            "El catálogo de RackCad está vacío, sin perfiles ni bloques: las listas de piezas de los editores saldrán vacías. "
-            + "Revisa la instalación de RackCad y vuelve a pulsar «Nuevo».";
+        internal static readonly string CatalogUnreadableText = CatalogNotices.Of(CatalogLoadProblem.Unreadable, TryAgainInNuevo);
+
+        internal static readonly string CatalogEmptyText = CatalogNotices.Of(CatalogLoadProblem.Empty, TryAgainInNuevo);
+
+        internal static readonly string CatalogNoProfilesText = CatalogNotices.Of(CatalogLoadProblem.NoProfiles, TryAgainInNuevo);
 
         private string _catalogNotice = string.Empty;
 
@@ -28,16 +28,17 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool HasCatalogNotice => _catalogNotice.Length > 0;
 
+        // «Variables» and «Plantillas» ask it each time they take a read of the drawing.
+        private CatalogLoadProblem CatalogProblemNow()
+        {
+            UiSupport.LoadCatalogSafe(CatalogNoticeLoader, out var problem);
+            return problem;
+        }
+
         // Every time «Nuevo» is asked for: the provider caches by the signature of the files, so a catalog with no changes is not read again.
         private void RefreshCatalogNotice()
         {
-            UiSupport.LoadCatalogSafe(CatalogNoticeLoader, out var problem);
-            var notice = problem switch
-            {
-                CatalogLoadProblem.Unreadable => CatalogUnreadableText,
-                CatalogLoadProblem.Empty => CatalogEmptyText,
-                _ => string.Empty,
-            };
+            var notice = CatalogNotices.Of(CatalogProblemNow(), TryAgainInNuevo);
             if (notice == _catalogNotice) return;
             _catalogNotice = notice;
             OnPropertyChanged(nameof(CatalogNotice));

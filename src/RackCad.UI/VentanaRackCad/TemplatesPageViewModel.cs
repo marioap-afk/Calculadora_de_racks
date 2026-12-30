@@ -147,6 +147,14 @@ namespace RackCad.UI.VentanaRackCad
 
         public SessionId Session { get; }
 
+        /// <summary>What is wrong with the catalog of the window, asked with each read of the drawing (H04).</summary>
+        internal Func<CatalogLoadProblem> CatalogProblem { get; set; } = () => CatalogLoadProblem.None;
+
+        /// <summary>What was wrong with the catalog when the page was read; empty when its lists can be used.</summary>
+        public string CatalogNotice { get; private set; } = string.Empty;
+
+        public bool HasCatalogNotice => CatalogNotice.Length > 0;
+
         public event Action<TemplatesPageViewModel> ReadRequested;
 
         /// <summary>The page has a write to hand over (<see cref="BuildWrite"/>).</summary>
@@ -1032,6 +1040,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             _snapshot = snapshot;
+            CatalogNotice = CatalogNotices.Of(CatalogProblem(), "sal de esta página y vuelve a entrar"); // H04: the page reads each time it is shown
             var settled = _settledId;
             if (settled != null) _drafts.Remove(settled);
             _settledId = null;

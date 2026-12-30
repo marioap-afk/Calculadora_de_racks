@@ -108,6 +108,10 @@
                     </TextBlock.Style>
                 </TextBlock>
                 <TextBlock Text="{Binding Note}" Style="{StaticResource HintText}" />
+                <!-- H04 (partial): the catalog of RackCad cannot fill the lists of the page; the notice of «Nuevo». -->
+                <Border x:Name="CatalogNoticePanel" Style="{StaticResource Alert}" Visibility="{Binding HasCatalogNotice, Converter={StaticResource FlagToVisibility}}">
+                    <TextBlock x:Name="CatalogNoticeText" Text="{Binding CatalogNotice}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                </Border>
             </StackPanel>
         </Border>
 

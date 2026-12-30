@@ -75,6 +75,19 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
+        public void A_catalog_with_blocks_and_no_profiles_leaves_one_warning_of_its_own()
+        {
+            var blocks = new RackCatalog { Blocks = new[] { new BlockCatalogEntry() } };
+
+            for (var opening = 0; opening < 3; opening++) Assert.Same(blocks, UiSupport.LoadCatalogSafe(() => blocks));
+
+            Assert.Equal(1, Count(Log, "WARN"));
+            Assert.Contains("sin perfiles", Log);
+            Assert.DoesNotContain("se cargo vacio", Log);
+            Assert.DoesNotContain("ERROR", Log);
+        }
+
+        [Fact]
         public void A_loader_without_a_catalog_gives_an_empty_one()
         {
             Assert.NotNull(UiSupport.LoadCatalogSafe(() => null));

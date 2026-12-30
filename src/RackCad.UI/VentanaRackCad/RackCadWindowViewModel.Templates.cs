@@ -50,6 +50,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             if (_templatesPages.TryGetValue(session, out var page)) return page;
             page = new TemplatesPageViewModel(session, _catalog, racks => VariablesConflictsOf(session, racks));
+            page.CatalogProblem = CatalogProblemNow; // H04
             page.ReadRequested += p => ReadTemplates(p, quiet: false);
             page.WriteRequested += WriteTemplates;
             page.OpenRackRequested += OpenRack;

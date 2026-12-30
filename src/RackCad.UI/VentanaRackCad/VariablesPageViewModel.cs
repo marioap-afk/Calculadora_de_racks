@@ -318,6 +318,8 @@ namespace RackCad.UI.VentanaRackCad
 
         private readonly Func<IReadOnlyList<string>, IReadOnlyList<(string RackId, string Name)>> _conflictsOf;
         private readonly Func<RackCatalog> _products;
+        private RackCatalog _productsRead; // of the read, as _context: the lists offer the products the draft is judged with
+        private string _catalogNotice = string.Empty;
         private readonly Dictionary<string, string> _rackNames = new(StringComparer.OrdinalIgnoreCase);
         private VariablesDoorRead _read;
         private SelectiveLinkedContext _context; // of the read: what it shows and what the draft plans are judged with the same products
@@ -361,6 +363,14 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         public SessionId Session { get; }
+
+        /// <summary>What is wrong with the catalog of the window, asked with each read of the drawing (H04).</summary>
+        internal Func<CatalogLoadProblem> CatalogProblem { get; set; } = () => CatalogLoadProblem.None;
+
+        /// <summary>What was wrong with the catalog of the read the page shows; empty when its lists can be used.</summary>
+        public string CatalogNotice => _catalogNotice;
+
+        public bool HasCatalogNotice => _catalogNotice.Length > 0;
 
         /// <summary>«Actualizar»: the window hands the request of the draft to its door.</summary>
         public event Action<VariablesPageViewModel> UpdateRequested;
@@ -877,7 +887,11 @@ namespace RackCad.UI.VentanaRackCad
 
             CloseLibrary(); // I-84: a new read closes the lists of the library, which were of the read before
             _read = read;
-            _context = SelectiveLinkedContext.Of(_products?.Invoke()).WithDimensionStyles(read.DimensionStyles);
+            var products = _products?.Invoke();
+            if (!ReferenceEquals(products, _productsRead)) _choiceOptions.Clear(); // H04: a catalog that failed and was put right fills the lists again
+            _productsRead = products;
+            _catalogNotice = CatalogNotices.Of(CatalogProblem(), "vuelve a leer la página, sin cambios pendientes, en «Más…» › «Volver a leer del dibujo»");
+            _context = SelectiveLinkedContext.Of(products).WithDimensionStyles(read.DimensionStyles);
             _choiceOptions.Remove(VariableType.ChoiceDimensionStyle); // the styles are of the drawing: they come with each read (I-74 Lote 18)
             _workspace = read.Workspace(_context);
             // The racks of every system: only the Selectivo has its design here (Authored); the name of the others is in their envelope.
@@ -1154,11 +1168,11 @@ namespace RackCad.UI.VentanaRackCad
 
         private readonly Dictionary<VariableType, IReadOnlyList<ChoiceOption>> _choiceOptions = new Dictionary<VariableType, IReadOnlyList<ChoiceOption>>();
 
-        // The options of a list, read once from the products of the window: the same instance every time.
+        // The options of a list, read once from the products of the read: the same instance until a read brings other products.
         private IReadOnlyList<ChoiceOption> ChoiceOptions(VariableType type)
         {
             if (!_choiceOptions.TryGetValue(type, out var options))
-                _choiceOptions[type] = options = type == VariableType.ChoiceDimensionStyle ? StyleOptions() : SelectiveChoiceOffers.Options(type, _products?.Invoke());
+                _choiceOptions[type] = options = type == VariableType.ChoiceDimensionStyle ? StyleOptions() : SelectiveChoiceOffers.Options(type, _productsRead);
             return options;
         }
 
@@ -1746,7 +1760,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             foreach (var name in new[]
                      {
-                         nameof(IsLoaded), nameof(IsNotLoaded), nameof(IsReading), nameof(IsWriting), nameof(NotLoadedText), nameof(IsBlocked),
+                         nameof(CatalogNotice), nameof(HasCatalogNotice), nameof(IsLoaded), nameof(IsNotLoaded), nameof(IsReading), nameof(IsWriting), nameof(NotLoadedText), nameof(IsBlocked),
                          nameof(IsNotBlocked), nameof(BlockedText), nameof(CanEdit), nameof(CanEditVariables), nameof(CountText), nameof(HasNoVariables),
                          nameof(HasBroken), nameof(PropertiesCount), nameof(CanAddProperty), nameof(ProjectPropertiesWritable),
                          nameof(ProjectPropertiesNote), nameof(HasNoProperties), nameof(PropertiesRemovedText), nameof(PropertiesNote), nameof(CanEditProperties),
