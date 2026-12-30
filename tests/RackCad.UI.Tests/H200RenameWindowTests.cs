@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 using RackCad.Application.Renaming;
@@ -22,6 +23,8 @@ namespace RackCad.UI.Tests
     /// listener (the CI of the joint candidate OV23, «Cannot find source for binding with reference 'ElementName…'», while the local
     /// suite passed on the same SHA). Alone, the frame and the listener only see this window, so the assertion of no binding error keeps
     /// all its strength. Same remedy and idiom as <see cref="RealFocusWindowCollection"/>; the rest of the suite keeps its parallelism.
+    /// Alone is not enough: a window that an earlier test made and never showed leaves its ElementName bindings queued in that thread, and the first
+    /// frame of this class told their errors as its own. <c>Shown</c> empties the queue before it listens.
     /// </summary>
     [CollectionDefinition(Name, DisableParallelization = true)]
     public sealed class RenameWindowNestedFrameCollection
@@ -65,6 +68,7 @@ namespace RackCad.UI.Tests
             StaTestRunner.Run(() =>
             {
                 _unexpected = 0;
+                Settle(); // what earlier tests left queued in this thread is not of this window
                 var errors = new BindingErrors();
                 PresentationTraceSources.Refresh();
                 var source = PresentationTraceSources.DataBindingSource;
@@ -86,7 +90,7 @@ namespace RackCad.UI.Tests
                     source.Switch.Level = level;
                 }
 
-                Assert.Empty(errors.Messages);
+                Assert.True(errors.Messages.Count == 0, string.Join(Environment.NewLine, errors.Messages)); // whole: they name the element
                 Assert.Equal(0, _unexpected);
             });
             return shown;
@@ -115,6 +119,32 @@ namespace RackCad.UI.Tests
         private static string[] Lines(DataGrid grid) => grid.Items.Cast<RackRenameItem>().Select(item => item.Row.RackId).ToArray();
 
         private static string[] Selected(DataGrid grid) => grid.SelectedItems.Cast<RackRenameItem>().Select(item => item.Row.RackId).OrderBy(id => id).ToArray();
+
+        private static TextBlock WithAWrongBinding(string source)
+        {
+            var text = new TextBlock();
+            text.SetBinding(TextBlock.TextProperty, new Binding("Text") { ElementName = source });
+            return text;
+        }
+
+        /// <summary>What another test left queued in the thread is not told as of this window; a wrong binding of the window itself still is.</summary>
+        [Fact]
+        public void OnlyTheBindingErrorsOfThisWindowAreTold()
+        {
+            var batch = Blocked(1).Batch;
+            StaTestRunner.Run(() =>
+            {
+                WithAWrongBinding("DeOtraPrueba"); // the same turn of the thread: nothing can empty the queue in between
+                Shown(batch, _ => Settle());
+            });
+
+            var told = Assert.ThrowsAny<Exception>(() => Shown(batch, window =>
+            {
+                ((Panel)Named<TextBox>(window, "PrefixBox").Parent).Children.Add(WithAWrongBinding("DeEstaVentana"));
+                Settle();
+            }));
+            Assert.Contains("DeEstaVentana", told.Message);
+        }
 
         [Fact]
         public void TheFiltersHideLinesAndTheBatchStaysWholeAndInItsOrder()
