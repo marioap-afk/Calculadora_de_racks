@@ -151,7 +151,7 @@ namespace RackCad.UI.Tests
             var before = Json(editor.Draft);
             Assert.True(editor.CanInsertPiece, editor.PieceBlockedText);
 
-            var height = Assert.IsType<DynamicFieldItem>(Assert.Single(editor.PieceItems));
+            var height = Assert.IsType<DynamicFieldItem>(Assert.Single(editor.LoosePieceItems));
             height.Text = "150";
             height.Commit();
             Assert.Equal(string.Empty, height.Error);
@@ -173,7 +173,7 @@ namespace RackCad.UI.Tests
             foreach (var component in new[] { CantileverDraftEditor.ComponentArm, CantileverDraftEditor.ComponentSeparator, CantileverDraftEditor.ComponentBrace })
             {
                 editor.SelectComponent(component);
-                Assert.Empty(editor.PieceItems);
+                Assert.Empty(editor.LoosePieceItems);
                 editor.InsertPiece();
                 door.Answer(door.Pieces.Last(), "se canceló el punto de inserción.");
                 Assert.True(editor.MessageIsError);

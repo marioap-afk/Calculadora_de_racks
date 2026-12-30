@@ -30,7 +30,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>The height of a loose column, or whose arm it is when some cell has its own.</summary>
-        public ObservableCollection<object> PieceItems { get; } = new();
+        public ObservableCollection<object> LoosePieceItems { get; } = new();
 
         public bool CanInsertPiece => PieceBlockedText.Length == 0;
 
@@ -107,7 +107,7 @@ namespace RackCad.UI.VentanaRackCad
                     }));
             }
 
-            Sync(PieceItems, items);
+            Sync(LoosePieceItems, items);
         }
 
         private string WritePieceHeight(string text)

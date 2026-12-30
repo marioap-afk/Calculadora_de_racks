@@ -610,7 +610,7 @@
                         </ItemsControl>
                         <TextBlock Text="Pieza suelta" Style="{StaticResource GroupTitle}" />
                         <TextBlock x:Name="PieceNoteText" Text="{Binding PieceNote}" Style="{StaticResource Muted}" />
-                        <ItemsControl x:Name="PieceItemsList" ItemsSource="{Binding PieceItems}" ItemsPanel="{StaticResource WrapItems}" />
+                        <ItemsControl x:Name="LoosePieceItemsList" ItemsSource="{Binding LoosePieceItems}" ItemsPanel="{StaticResource WrapItems}" />
                         <Button x:Name="InsertPieceButton" Content="Insertar pieza suelta…" Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,4,0,0"
                                 AutomationProperties.Name="Insertar la pieza suelta en el dibujo" IsEnabled="{Binding CanInsertPiece}"
                                 ToolTip="{Binding PieceBlockedText}" ToolTipService.ShowOnDisabled="True" Click="OnInsertPieceClick" />
