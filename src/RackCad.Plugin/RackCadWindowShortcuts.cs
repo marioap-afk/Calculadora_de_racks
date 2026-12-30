@@ -59,6 +59,9 @@ namespace RackCad.Plugin
             }
         }
 
+        /// <summary>I-95: the same read with no command, for a click in the drawing (<see cref="RackCadRackDoorPort.ReadWithoutCommand"/>).</summary>
+        internal static void RunReadWithoutCommand(string command) => RunRead(command);
+
         /// <summary>The ids of the racks selected before the command (the selection of RLY and RR), each once.</summary>
         internal static IReadOnlyList<string> SelectedRackIds(Document document) =>
             RackLayoutCommands.SelectedRacks(document).Select(r => r.RackId).ToList();

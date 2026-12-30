@@ -225,6 +225,7 @@ namespace RackCad.UI.VentanaRackCad
             WireBom(); // T4 bom
             WireWarehouse(); // T5 al: the page «Almacén» (RackCadWindowViewModel.Warehouse.cs)
             WirePerformance(); // I-82: RACKRENDIMIENTO and RACKALIGERAR answer in the page «Rendimiento» (RackCadWindowViewModel.Performance.cs)
+            WireClick(); // I-95: a click in the drawing opens the editor of its rack (RackCadWindowViewModel.Click.cs)
             WireShortcuts(); // T6 rl: RACKVARIABLES and RACKPROPIEDADES open their page (RackCadWindowViewModel.Shortcuts.cs)
             WireRename(); // I-81: RACKRENOMBRAR (RackCadWindowViewModel.Rename.cs)
             WireStructuralSection(); // T7 per: «Nuevo › Perfil estructural» (RackCadWindowViewModel.StructuralSection.cs)
@@ -1182,7 +1183,10 @@ namespace RackCad.UI.VentanaRackCad
 
             if (isNew && Panel.Browser.FollowSelection
                 && string.Equals(selected, Panel.Browser.ActiveRackId, StringComparison.OrdinalIgnoreCase) && !WarehouseKeepsPage) // T5 al (AL-S15)
+            {
                 ShowPage(RackCadWindowPage.Rack);
+                AskEditorOfTheActiveRack(); // I-95
+            }
         }
 
         private static bool IsAlive(IWorkspaceBrowserSummaryPort port, SessionId session)
@@ -1348,14 +1352,25 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         public void Refresh()
         {
+            _refreshing = true; // I-95: the editor a click asks for is read when all is presented
             try
             {
                 Panel.Refresh();
             }
             finally
             {
-                Present();
+                try
+                {
+                    Present();
+                }
+                finally
+                {
+                    _refreshing = false;
+                }
             }
+
+            _lastPresentedSession = Panel.PresentedSession;
+            Contained(OpenTheEditorAsked);
         }
 
         /// <summary>Shows a section, or the page of the rack.</summary>
@@ -1506,7 +1521,8 @@ namespace RackCad.UI.VentanaRackCad
                 {
                     var active = Panel.Browser.ActiveRackId;
                     var changed = !string.Equals(active, _lastActiveRack, StringComparison.Ordinal);
-                    if (active != null && changed && !_bomKeepsPage && !WarehouseKeepsPage) ShowPage(RackCadWindowPage.Rack); // T4 bom: «Ver en el dibujo» stays on the BOM; T5 al: «Almacén» too (AL-S15)
+                    var shows = active != null && changed && !_bomKeepsPage && !WarehouseKeepsPage;
+                    if (shows) ShowPage(RackCadWindowPage.Rack); // T4 bom: «Ver en el dibujo» stays on the BOM; T5 al: «Almacén» too (AL-S15)
                     _lastActiveRack = active;
                     OnPropertyChanged(nameof(NoRackText));
                     if (changed)
@@ -1514,6 +1530,8 @@ namespace RackCad.UI.VentanaRackCad
                         _showPanel = false;
                         RaiseDynamic();
                     }
+
+                    if (shows) AskEditorOfTheNewActiveRack(); // I-95
                 }
 
                 if (e.PropertyName == nameof(WorkspaceBrowserViewModel.ActiveRackId)

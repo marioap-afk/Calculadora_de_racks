@@ -28,12 +28,12 @@ namespace RackCad.UI.Tests
     /// a RACKEDITAR, a MOVE…) marks the editor «posiblemente desactualizado»; the commands of the door of the window (the read of «Editar
     /// aquí», «Actualizar») do not. The six editors of the window: Selectivo, Dinámico, Push Back, Cantilever, cama and cabecera.
     /// </summary>
-    public class RackCadDrawingChangeTests
+    public partial class RackCadDrawingChangeTests // I-95: partial (RackCadDrawingClickTests.cs)
     {
         // ------------------------------------------------------------------ the door of the six systems
 
         /// <summary>A door that reads and writes the six systems of the window, as the door of the Plugin does.</summary>
-        private sealed class Door : IRackCadSelectiveDoorPort, IRackCadCabeceraDoorPort, IRackCadCamaDoorPort, IRackCadCantileverDoorPort,
+        private class Door : IRackCadSelectiveDoorPort, IRackCadCabeceraDoorPort, IRackCadCamaDoorPort, IRackCadCantileverDoorPort,
             IRackCadPushBackDoorPort, IRackCadBomPort, IRackCadWarehousePort, IRackCadVariablesDoorPort // M-4: the reads and writes of the pages
         {
             public List<(string Kind, RackDoorRequest Request)> Reads { get; } = new();
@@ -152,6 +152,10 @@ namespace RackCad.UI.Tests
             public void Abandon(long requestId) => Abandoned.Add(requestId);
 
             public void Start(long requestId) => RequestStarted?.Invoke(requestId);
+
+            /// <summary>The last read, of a Dinámico, is refused with a reason.</summary>
+            public void RefuseLastDynamicRead(string reason)
+                => DesignRead?.Invoke(new RackDesignRead(Reads.Last().Request.RequestId, Reads.Last().Request.RackId, false, null, null, null, reason));
 
             /// <summary>What the «…ABRIR» command of the system answers to the last read: the rack of the drawing.</summary>
             public void AnswerLastRead(string name = "Rack 1")
@@ -282,10 +286,11 @@ namespace RackCad.UI.Tests
 
         private sealed class Rig
         {
-            public Rig()
+            public Rig(Door? door = null, params BrowserRackListEntry[] more)
             {
+                Door = door ?? new Door();
                 Host = new WorkspacePortDouble { Snapshot = WorkspacePanelFixtures.Ready(session: 7) };
-                Summary = new WorkspaceBrowserSummaryPortDouble { ListResponder = (_, _) => BrowserRackList.Ready(Listed) };
+                Summary = new WorkspaceBrowserSummaryPortDouble { ListResponder = (_, _) => BrowserRackList.Ready(Listed.Concat(more).ToArray()) };
                 Panel = new WorkspacePanelViewModel(Host, _ => { }, new WorkspaceNavigationPortDouble(), Summary, new WorkspacePilotEditPortDouble());
                 Window = new RackCadWindowViewModel(Panel, null, null, Door, UiSupport.LoadCatalogSafe);
                 Window.Refresh();
@@ -297,7 +302,7 @@ namespace RackCad.UI.Tests
 
             public WorkspacePanelViewModel Panel { get; }
 
-            public Door Door { get; } = new();
+            public Door Door { get; }
 
             public RackCadWindowViewModel Window { get; }
 
@@ -328,10 +333,10 @@ namespace RackCad.UI.Tests
             /// What the host presents: the drawing of a session, at rest or with a command running, and its two counts. The bridge counts the
             /// start of a command after the panel presented it (CommandWillStart), so a start is counted after its presentation.
             /// </summary>
-            public void Present(long session = 7, WorkspaceActionBlock block = WorkspaceActionBlock.None)
+            public void Present(long session = 7, WorkspaceActionBlock block = WorkspaceActionBlock.None, SelectionContext? selection = null)
             {
                 Host.Snapshot = new WorkspaceHostSnapshot(WorkspaceHostStatus.Ready, new SessionId(session), true,
-                    new WorkspaceActionAvailability(block == WorkspaceActionBlock.None, false, block), SelectionContext.None, false, false,
+                    new WorkspaceActionAvailability(block == WorkspaceActionBlock.None, false, block), selection ?? SelectionContext.None, false, false,
                     ChangesOf(session), StartsOf(session));
                 Window.Refresh();
                 var runs = block == WorkspaceActionBlock.CommandActive;

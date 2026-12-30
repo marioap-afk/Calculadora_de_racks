@@ -40,6 +40,20 @@ namespace RackCad.UI.VentanaRackCad
         // The command asks, inside itself: the window pulls the state of the host (the drawing where the command runs) and shows the page.
         private void OnShortcutAsked(RackCadShortcutAsk ask)
         {
+            _askedByCommand = true; // I-95: the command asks for its own read
+            _editorAsked = null;
+            try
+            {
+                ShowWhatTheCommandAsked(ask);
+            }
+            finally
+            {
+                _askedByCommand = false;
+            }
+        }
+
+        private void ShowWhatTheCommandAsked(RackCadShortcutAsk ask)
+        {
             Contained(() =>
             {
                 if (ask == null) return;

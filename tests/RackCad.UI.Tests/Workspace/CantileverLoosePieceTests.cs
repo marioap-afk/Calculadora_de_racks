@@ -70,8 +70,10 @@ namespace RackCad.UI.Tests
 
             var cell = draft.Matrix.Cells[0];
             Assert.Null(draft.WriteArm(new[] { cell }, CantileverArmField.CutLength, "60"));
-            Assert.NotEqual(arm.Views[0].Signature(), CantileverLoosePieces.Build(draft, CantileverDraftEditor.ComponentArm, 96, cell).Views[0].Signature());
-            Assert.Equal(arm.Views[0].Signature(), CantileverLoosePieces.Build(draft, CantileverDraftEditor.ComponentArm, 96).Views[0].Signature());
+            // The signature has no measures: the drawing is compared by its box.
+            var ofTheCell = CantileverLoosePieces.Build(draft, CantileverDraftEditor.ComponentArm, 96, cell).Views[0];
+            Assert.True(ofTheCell.Bounds.Width > arm.Views[0].Bounds.Width + 20.0, ofTheCell.Bounds.Width + " / " + arm.Views[0].Bounds.Width);
+            Assert.Equal(arm.Views[0].Bounds.Width, CantileverLoosePieces.Build(draft, CantileverDraftEditor.ComponentArm, 96).Views[0].Bounds.Width, 6);
         }
 
         [Fact]

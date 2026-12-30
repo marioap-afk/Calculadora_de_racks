@@ -133,6 +133,24 @@ public class RackCadShortcutTests
         InOrder(collect, "_inlineReads = collected;", "ask();", "finally", "_inlineReads = null;");
     }
 
+    // I-95 (G5): a click in the drawing opens the editor of ANY system the window offers to edit, and its read is no command.
+    [Fact]
+    public void AClickReadsEverySystemOfTheWindowWithNoCommand()
+    {
+        var folder = System.IO.Path.Combine(WorkspaceHostSource.RepoRoot(), "src", "RackCad.UI", "VentanaRackCad");
+        var offers = System.IO.Directory.GetFiles(folder, "RackCadWindowViewModel*.cs")
+            .SelectMany(path => Regex.Matches(WorkspaceHostSource.CodeOnly(System.IO.File.ReadAllText(path)), @"public bool Show(\w+)Offer\b").Select(m => m.Groups[1].Value))
+            .Distinct().OrderBy(name => name, StringComparer.Ordinal).ToList();
+        Assert.Equal(new[] { "Cabecera", "Cama", "Cantilever", "Dynamic", "Mezzanine", "PushBack", "Selective", "SteelBeam", "SteelColumn", "SteelFrame" }, offers);
+        var click = WorkspaceHostSource.Code("src/RackCad.UI/VentanaRackCad/RackCadWindowViewModel.Click.cs");
+        foreach (var name in offers) Assert.Contains("Show" + name + "Offer ? Edit" + name + "Here", click);
+
+        var port = WorkspaceHostSource.Code("src/RackCad.Plugin/VentanaRackCad/RackCadRackDoorPort.Click.cs");
+        InOrder(port, "!IsAtRest(document)", "CollectInlineReads(document, ask)", "if (active == null || !IsAtRest(active)) return;", "AcApplication.Idle -= onIdle;",
+            "RackCadWindowShortcuts.RunReadWithoutCommand(read)", "answered?.Invoke()", "AcApplication.Idle += onIdle;");
+        Assert.DoesNotMatch(new Regex(@"SendStringToExecute|LockDocument|StartTransaction|SetImpliedSelection|\[CommandMethod"), port);
+    }
+
     // Correction 3 of the review: the guard of I-54 G7 reads the classic loop now; the path of the registered command (the rack of the
     // selection and the rack of the prompt) only reads: ForRead, nothing that writes, and one read of the reference.
     [Fact]

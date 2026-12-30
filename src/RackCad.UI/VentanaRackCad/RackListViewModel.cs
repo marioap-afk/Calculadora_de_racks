@@ -93,6 +93,9 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Raised after the user opened a rack of the list, so the window shows the page of the rack.</summary>
         public event Action RackOpened;
 
+        /// <summary>I-95: the user chose a rack of the list (not raised when one is closed): its editor opens.</summary>
+        public event Action RackChosen;
+
         // ------------------------------------------------------------------ what the side column shows
 
         public IReadOnlyList<RackListGroup> Groups => _groups;
@@ -239,6 +242,7 @@ namespace RackCad.UI.VentanaRackCad
             _browser.OpenRack(rackId);
             Rebuild();
             RackOpened?.Invoke();
+            if (string.Equals(_browser.ActiveRackId, rackId, StringComparison.OrdinalIgnoreCase)) RackChosen?.Invoke();
         }
 
         /// <summary>
