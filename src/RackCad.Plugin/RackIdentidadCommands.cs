@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Runtime;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Plugin.Systems.Shared;
@@ -61,7 +63,8 @@ namespace RackCad.Plugin
             {
                 var scans = RackBlockFinder.ScanPayloads(transaction, document.Database, new List<string>());
                 var plan = RackIdentityRecovery.Decide(request.View,
-                    scans.Select(scan => new RackIdentityDefinition(scan.DefinitionId.Handle.ToString(), scan.Payload, scan.HoldsOtherData)).ToList(), request.Confirmed);
+                    scans.Select(scan => new RackIdentityDefinition(scan.DefinitionId.Handle.ToString(), scan.Payload, scan.HoldsOtherData)).ToList(), request.Confirmed,
+                    anonymous: IsAnonymous(transaction, document.Database, request.View));
                 if (!plan.Writes) return plan;
 
                 var chosen = scans.First(scan => string.Equals(scan.DefinitionId.Handle.ToString(), request.View, System.StringComparison.OrdinalIgnoreCase));
@@ -70,5 +73,11 @@ namespace RackCad.Plugin
                 return plan;
             }
         }
+
+        // The scan leaves the anonymous definitions out, as every other of RackCad: this only tells that from a block that is no longer there.
+        private static bool IsAnonymous(Transaction transaction, Database database, string view)
+            => long.TryParse(view, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var handle)
+               && database.TryGetObjectId(new Handle(handle), out var id) && !id.IsNull && !id.IsErased
+               && transaction.GetObject(id, OpenMode.ForRead) is BlockTableRecord { IsAnonymous: true, IsLayout: false, IsFromExternalReference: false, IsDependent: false };
     }
 }

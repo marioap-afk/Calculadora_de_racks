@@ -52,16 +52,21 @@ namespace RackCad.Application.VentanaRackCad
 
         public const string RecoveredText = "El bloque ya tiene identidad de rack; su dibujo, su nombre y su diseño no cambiaron. Un «U» en AutoCAD se la quita.";
 
+        /// <summary>I-95: the block is in the drawing, but it is anonymous, and RackCad does not take those definitions as racks.</summary>
+        public const string AnonymousText = "El bloque sí está en el dibujo, pero es anónimo (su nombre lo puso AutoCAD), y RackCad no trata esos bloques como racks: no se puede recuperar su identidad.";
+
         private const string Nothing = " No se escribió nada.";
 
         private static readonly string[] SelectiveId = { "Id" };
         private static readonly string[] CantileverId = { "Cantilever", "Line", "Id" };
 
-        /// <param name="definitions">Every definition of this drawing with data of RackCad, without those of an external reference.</param>
-        public static RackIdentityPlan Decide(string view, IReadOnlyList<RackIdentityDefinition> definitions, bool confirmed, Func<Guid> newId = null)
+        /// <param name="definitions">Every definition of this drawing with data of RackCad, without those of an external reference nor the anonymous ones.</param>
+        /// <param name="anonymous">The chosen one is not among them because it is anonymous: it only changes the reason, never what is written.</param>
+        public static RackIdentityPlan Decide(string view, IReadOnlyList<RackIdentityDefinition> definitions, bool confirmed, Func<Guid> newId = null, bool anonymous = false)
         {
             if (definitions == null) throw new ArgumentNullException(nameof(definitions));
             var chosen = definitions.FirstOrDefault(one => string.Equals(one.View, view, StringComparison.OrdinalIgnoreCase));
+            if (chosen == null && anonymous) return Refused(AnonymousText);
             if (chosen == null) return Refused("El bloque ya no está en el dibujo, o es de una referencia externa: corrígelo en su dibujo de origen.");
             if (chosen.HoldsOtherData) return Refused("El bloque guarda junto al rack datos que esta versión no conoce, y se perderían.");
 

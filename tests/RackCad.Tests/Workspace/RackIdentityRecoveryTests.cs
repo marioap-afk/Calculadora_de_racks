@@ -84,6 +84,26 @@ public class RackIdentityRecoveryTests
         }
     }
 
+    // The scan leaves the anonymous definitions out, so «ya no está en el dibujo» was said of a block that is there.
+    [Fact]
+    public void AnAnonymousBlockIsRefusedWithItsOwnReasonAndNothingElseChanges()
+    {
+        var other = Of("2A2", Block());
+        foreach (var confirmed in new[] { false, true })
+        {
+            var plan = RackIdentityRecovery.Decide("2A1", new[] { other }, confirmed, () => New, anonymous: true);
+            Assert.Equal((false, false, (string?)null), (plan.Writes, plan.NeedsConfirmation, plan.RackId));
+            Assert.Equal(RackIdentityRecovery.AnonymousText + " No se escribió nada.", plan.Text);
+            Assert.DoesNotContain("ya no está", plan.Text);
+        }
+
+        Assert.Contains("ya no está en el dibujo", Decide(true, other).Text);
+
+        // It is only a reason: a definition the scan did bring is decided as always.
+        var good = new[] { Of("2A1", Block()) };
+        Assert.Equal(RackIdentityRecovery.Decide("2A1", good, false, () => New), RackIdentityRecovery.Decide("2A1", good, false, () => New, anonymous: true));
+    }
+
     [Fact]
     public void BlocksThatMayBeViewsOfOneRackAreAskedAboutAndNeverJoined()
     {
@@ -135,6 +155,8 @@ public class RackIdentityRecoveryTests
         Assert.Contains("if (!plan.Writes) return plan;", code, StringComparison.Ordinal);
         Assert.Equal(1, WorkspaceHostSource.Count(code, @"RackBlockData\.Write\("));
         Assert.Equal(1, WorkspaceHostSource.Count(code, @"\.Commit\(\)"));
+        Assert.Contains("anonymous: IsAnonymous(transaction, document.Database, request.View)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ForWrite", code, StringComparison.Ordinal); // to tell an anonymous block it is only read
         Assert.Contains("[CommandMethod(\"" + RackIdentityRecovery.Command + "\")]", code, StringComparison.Ordinal);
     }
 }

@@ -26,6 +26,7 @@ Rama `fix/i95-clic-abre-todo`, sobre `44a2a0135`. Compila y pasan sus focales (2
 | Varios bloques sin ID que parecen vistas del mismo rack | Los cuenta y pregunta. Recupera solo el elegido, como rack aparte. **Nunca los une** |
 | El diseño del bloque nombra un rack que sí está en el dibujo | Lo dice y pregunta. No lo une a ese rack |
 | Datos ilegibles, de otra versión o de una referencia externa | No escribe y dice el motivo |
+| El bloque sin ID es anónimo (nombre puesto por AutoCAD) | «Recuperar» no escribe y dice ese motivo; antes decía que ya no estaba en el dibujo. Añadido después de `7578ab373`, sin compilar ni probar |
 | Todas las vistas del rack sobran según su diseño | No ofrece «Actualizar»: el remedio es insertar otra vista |
 | No se sabe con certeza qué vistas hay | No avisa de vistas sobrantes |
 | Deshacer con cambios sin escribir | La puerta sigue negando la escritura si las vistas difieren. Hay que releer, y eso descarta los cambios |
