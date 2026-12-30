@@ -716,6 +716,7 @@ namespace RackCad.UI.VentanaRackCad
         private void WrittenOf(UpdateAllSent item, UpdateAllItemResult result)
         {
             var request = item.Request;
+            if (result.IsWritten) ForgetTheOpenedView(request); // I-95
             if (result.IsWritten) TemplatesDrawingChanged(request.Session); // I-76
             if (request.IsVariables)
             {

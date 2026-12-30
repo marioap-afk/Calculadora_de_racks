@@ -342,7 +342,7 @@ namespace RackCad.Tests
             Assert.True(moved.Written);
             Assert.True(moved.StaleDraft);
             Assert.StartsWith(answer.Message, moved.Message);
-            Assert.EndsWith("está dibujado con el valor anterior de «Holgura horizontal». Ciérralo aquí y ábrelo con RACKEDITAR: al guardar se redibuja con el vigente.", moved.Message);
+            Assert.EndsWith("está dibujado con el valor anterior de «Holgura horizontal». Pulsa «Volver a leer del dibujo» y después «Actualizar» para redibujarlo con el vigente.", moved.Message);
 
             // Nothing moved, nothing placed, already confirmed or nothing sealed: the same answer.
             Assert.Equal(answer, SelectiveDoorInsertion.WithMovedValue(answer, plan, Register(h: 3.0), Context));

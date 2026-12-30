@@ -376,7 +376,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool MessageIsError => _messageIsError;
 
-        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !ItemsBlockWrite && !LinkPending && !CabeceraPending && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
+        public bool CanUpdate => _update != null && !_isNewRack && (_dirty || DrawingChange.OwesWrite) && CanEdit && !PropertiesBlockUpdate && !ItemsBlockWrite && !LinkPending && !CabeceraPending && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
 
         /// <summary>A new rack of the window that is not in the drawing yet («Insertar en el dibujo…» places it).</summary>
         public bool IsNewRack => _isNewRack;
@@ -388,7 +388,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_isNewRack) return "Un rack nuevo se escribe en el dibujo con «Insertar en el dibujo…».";
                 if (_update == null) return "Aquí no se puede escribir el dibujo.";
                 if (_writing) return WritingText;
-                if (!_dirty) return "Sin cambios que escribir.";
+                if (!_dirty && !DrawingChange.OwesWrite) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
                 if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;
                 if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02
@@ -949,7 +949,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!string.IsNullOrEmpty(drawing)) return drawing;
                 var other = OtherRequestBlockedText;
                 if (!string.IsNullOrEmpty(other)) return other;
-                if (_drawingChange?.IsChanged == true) return _drawingChange.InsertBlockedText; // T6 st: it would write the draft over the drawing
+                if (_drawingChange?.BlocksInsert == true) return _drawingChange.InsertBlockedText; // T6 st: it would write the draft over the drawing
                 if (_editor.Design == null) return "No hay un borrador válido que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
                 if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;

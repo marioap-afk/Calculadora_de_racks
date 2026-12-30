@@ -406,7 +406,7 @@ namespace RackCad.UI.Tests
             Assert.True(vm.IsLoadFailed);
             Assert.False(vm.CanUpdate);
             Assert.False(vm.CanEdit);
-            Assert.Equal("No se pudo recomponer el rack al abrirlo: Peralte de poste inválido. Aquí queda de solo lectura; edítalo con RACKEDITAR (el editor clásico).",
+            Assert.Equal("No se pudo recomponer el rack al abrirlo: Peralte de poste inválido. El dibujo no cambió. «Corregir aquí» deja cambiar ese dato; nada se escribe hasta «Actualizar».",
                 vm.UpdateBlockedText);
             Assert.Equal(vm.UpdateBlockedText, vm.Message);
             Assert.True(vm.MessageIsError);
@@ -419,6 +419,38 @@ namespace RackCad.UI.Tests
             vm.CloseRequested += _ => closed = true;
             vm.RequestClose();
             Assert.True(closed);
+        }
+
+        /// <summary>I-95 (G7): the classic editor lets the user correct such a rack; «Corregir aquí» does the same, and only «Actualizar» writes it.</summary>
+        [Fact]
+        public void ARackThatDoesNotRecomposeIsCorrectedHere()
+        {
+            var broken = Structure();
+            broken.PostPeralte = 0.0;
+            var draft = new SelectiveDraftEditor(UiSupport.LoadCatalogSafe());
+            Assert.False(draft.LoadFrom(broken, null, "Selectivo A"));
+            var updates = 0;
+            var vm = new SelectiveEditorViewModel(draft, RackId, _ => updates++);
+            Assert.True(vm.CanRepair);
+
+            vm.StartRepair();
+            Assert.Equal((true, true, false, false, false), (vm.IsLoadFailed, vm.CanEdit, vm.CanRepair, vm.CanUpdate, vm.IsDirty));
+            Assert.Equal("Peralte de poste inválido. " + SelectiveEditorViewModel.RepairingText, vm.Message);
+
+            // Another change does not fix it: it stays, with the reason, and nothing can be written.
+            Write(Field(vm.CellFields, "cHeight"), "72");
+            Assert.Equal("Peralte de poste inválido.", vm.Message);
+            Assert.Equal(72.0, vm.Draft.Cell(0, 0, 0)!.Alto);
+            vm.RequestWrite();
+            Assert.Equal(0, updates);
+
+            Write(Field(vm.Essentials, PeralteKey), "3");
+            Assert.Equal((false, true, true, true), (vm.IsLoadFailed, vm.CanEdit, vm.IsDirty, vm.CanUpdate));
+            Assert.StartsWith(SelectiveEditorViewModel.RepairedText, vm.Message);
+            Assert.False(vm.MessageIsError);
+            Assert.Equal((3.0, 72.0), (vm.Draft.Design.PostPeralte, vm.Draft.Cell(0, 0, 0)!.Alto));
+            vm.RequestWrite();
+            Assert.Equal(1, updates);
         }
 
         [Fact]

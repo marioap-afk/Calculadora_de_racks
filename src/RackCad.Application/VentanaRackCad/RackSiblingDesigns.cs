@@ -41,13 +41,13 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public static class RackSiblingDesigns
     {
-        /// <summary>The views were read and differ. RACKEDITAR opens the view that was picked, and its «Actualizar» redraws every view with it.</summary>
+        /// <summary>The views were read and differ. A click opens the design of that view (I-95, <see cref="RackChosenViews"/>), and its «Actualizar» redraws every view with it.</summary>
         public const string DivergentText =
-            "Las vistas de este rack no tienen el mismo diseño: ábrelo con RACKEDITAR desde la vista que quieras conservar; «Actualizar» las iguala.";
+            "Las vistas de este rack no tienen el mismo diseño: haz clic en el dibujo en la vista que quieras conservar para abrirla; «Actualizar» las iguala.";
 
         /// <summary>Some view could not be read by the comparator: it is not known whether they coincide.</summary>
         public const string UnverifiableText =
-            "No se pudo comprobar que las vistas de este rack tengan el mismo diseño: ábrelo con RACKEDITAR desde la vista que quieras conservar.";
+            "No se pudo comprobar que las vistas de este rack tengan el mismo diseño: haz clic en el dibujo en la vista que quieras conservar para abrirla.";
 
         // The caller hands every view it found by the identity of the rack, the same set it reads from and writes to.
         private const string CompletenessEvidence = "RackSiblingDesigns: every view the caller found by the identity of the rack";

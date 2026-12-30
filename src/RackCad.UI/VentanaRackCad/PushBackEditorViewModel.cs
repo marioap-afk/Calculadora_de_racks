@@ -349,7 +349,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsNewRack => _isNewRack;
 
-        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !ItemsBlockWrite && !LinkPending && !CabeceraPending && _draft.Design != null
+        public bool CanUpdate => _update != null && !_isNewRack && (_dirty || DrawingChange.OwesWrite) && CanEdit && !PropertiesBlockUpdate && !ItemsBlockWrite && !LinkPending && !CabeceraPending && _draft.Design != null
                                  && string.IsNullOrEmpty(_draft.LastError) && !_draft.IsOutputBlocked;
 
         public string UpdateBlockedText
@@ -359,7 +359,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_isNewRack) return "Un rack nuevo se escribe en el dibujo con «Insertar en el dibujo…».";
                 if (_update == null) return "Aquí no se puede escribir el dibujo.";
                 if (_writing) return WritingText;
-                if (!_dirty) return "Sin cambios que escribir.";
+                if (!_dirty && !DrawingChange.OwesWrite) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_draft.LastError)) return _draft.LastError;
                 if (_draft.IsOutputBlocked) return "No se puede escribir: " + _draft.OutputStatus;
                 if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02

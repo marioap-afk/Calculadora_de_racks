@@ -468,7 +468,7 @@ namespace RackCad.UI.VentanaRackCad
 
         // ------------------------------------------------------------------ the head: standalone
 
-        public bool CanUpdate => IsStandalone && !_writing && IsDirty && _update != null && !_isNewRack && !PropertiesBlockUpdate && !LinkPending // T7 cab; I-74 Lote 20
+        public bool CanUpdate => IsStandalone && !_writing && (IsDirty || DrawingChange.OwesWrite) && _update != null && !_isNewRack && !PropertiesBlockUpdate && !LinkPending // T7 cab; I-74 Lote 20
                                  && _outputBlocked == null; // I-72: a structural cabecera that does not resolve is not written
 
         /// <summary>

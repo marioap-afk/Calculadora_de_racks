@@ -148,11 +148,34 @@ namespace RackCad.UI.Tests
             Enter(LinkableItem(editor, ToleranceKey), "=A");
 
             Inserting(rig);
-            Assert.NotNull(Place(rig, Holguras(), after: Holguras(a: 3.5)));
+            var drawn = Place(rig, Holguras(), after: Holguras(a: 3.5));
+            Assert.NotNull(drawn);
 
-            Assert.Contains("El rack está dibujado con el valor anterior de «Holgura horizontal». Ciérralo aquí y ábrelo con RACKEDITAR", editor.Message);
+            Assert.Contains("El rack está dibujado con el valor anterior de «Holgura horizontal». Pulsa «Volver a leer del dibujo»", editor.Message);
             Assert.True(editor.MessageIsError);
             Assert.Equal((false, true, false), (editor.IsNewRack, editor.IsDirty, editor.OffersReopen));
+
+            // I-95 (G7): the window offers the read; nothing is read or written until it is asked.
+            Assert.Equal((true, true, false), (editor.DrawingChange.HasNotice, editor.DrawingChange.CanReread, editor.DrawingChange.IsChanged));
+            Assert.Contains("Una variable cambió mientras se colocaba el rack", editor.DrawingChange.Text);
+            Assert.Empty(rig.Door.Openings);
+
+            // The read opens it with the value in force, clean, and «Actualizar» draws it without another change.
+            editor.DrawingChange.Reread();
+            var asked = Assert.Single(rig.Door.Openings);
+            Assert.Equal(editor.RackId, asked.RackId);
+            rig.Door.AnswerTheOpening(RackDoorRules.AnswerForSelectiveOpen(asked.RequestId, asked.RackId, RackEmbedDocument.KindSelective, drawn!, Holguras(a: 3.5), Context));
+            var read = rig.Window.ActiveSelectiveEditor;
+            Assert.True(read != null, rig.Window.ActionMessage);
+            Assert.NotSame(editor, read);
+            Assert.Equal((3.5, false, true), (ValueOf(read!, ToleranceKey), read!.IsDirty, read.CanUpdate));
+            Assert.Equal(RackEditorDrawingChange.OldValueText, read.DrawingChange.Text);
+
+            var writes = rig.Door.Writes.Count;
+            read.RequestWrite();
+            Assert.Equal(writes + 1, rig.Door.Writes.Count);
+            Apply(rig, drawn!, Holguras(a: 3.5));
+            Assert.Equal((false, false), (read.DrawingChange.HasNotice, read.CanUpdate));
         }
 
         /// <summary>P-L03-23, 46 and 47: nothing is placed with another value or other products; opened again, the same draft goes in.</summary>

@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- T6 st (I-64, sexta tanda; O-5, M-16; the Owner: «Avisar y ofrecer releer»): the notice of an editor of the window after a command that
          is not of the window, «Volver a leer del dibujo», and the inline question of «Actualizar» with changes not written. Its data context is
-         the RackEditorDrawingChange of the editor; the six editors show it under their head. Nothing shows without the mark. -->
+         the RackEditorDrawingChange of the editor; the six editors show it under their head. Nothing shows without the mark.
+         I-95: the same notice says that the views of the rack differ, or that it is drawn with an old value. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -21,8 +22,8 @@
     </UserControl.Resources>
     <Border x:Name="NoticePanel" Margin="0,6,0,0" Padding="8" BorderThickness="1" CornerRadius="4"
             BorderBrush="{DynamicResource ShellStatusWarningBrush}" Background="{DynamicResource ShellSurfaceBrush}"
-            AutomationProperties.Name="El dibujo cambió desde que se leyó"
-            Visibility="{Binding IsChanged, Converter={StaticResource FlagToVisibility}}">
+            AutomationProperties.Name="Aviso sobre lo que hay en el dibujo"
+            Visibility="{Binding HasNotice, Converter={StaticResource FlagToVisibility}}">
         <StackPanel>
             <TextBlock x:Name="NoticeText" Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource ShellTextPrimaryBrush}" />
             <WrapPanel Margin="0,6,0,0">

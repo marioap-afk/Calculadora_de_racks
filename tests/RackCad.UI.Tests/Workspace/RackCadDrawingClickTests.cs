@@ -15,7 +15,7 @@ namespace RackCad.UI.Tests
     public partial class RackCadDrawingChangeTests
     {
         /// <summary>The door of the Plugin: it keeps the read asked for a click and runs it when the drawing rests.</summary>
-        private sealed class ClickDoor : Door, IRackCadClickPort, IRackCadSteelBeamDoorPort
+        private class ClickDoor : Door, IRackCadClickPort, IRackCadSteelBeamDoorPort
         {
             private Action? _answered;
 
@@ -45,11 +45,15 @@ namespace RackCad.UI.Tests
                 _answered = answered;
             }
 
+            /// <summary>I-95 (G7): before the answer of a read, inside its command.</summary>
+            protected virtual string? Answering(RackDoorRequest request) => null;
+
             public void Rest(string? refusal = null)
             {
                 var answered = _answered!;
                 _answered = null;
                 var (kind, request) = Reads.Last();
+                refusal ??= Answering(request);
                 if (kind == "viga") SteelBeamRead?.Invoke(global::RackCad.Application.VentanaRackCad.SteelBeamRead.Refused(request.RequestId, request.RackId, null!, refusal!));
                 else if (refusal != null) RefuseLastDynamicRead(refusal);
                 else AnswerLastRead();

@@ -680,7 +680,7 @@ namespace RackCad.UI.Tests
             Assert.Equal("Fuera del total", rig.Bom.Rows.Single(r => r.RackId == "DIN-1").Tag);
             rig.Bom.Select("DIN-1");
             Assert.StartsWith("Queda fuera del total: no tiene un diseño único entre sus vistas", rig.Bom.OutNote);
-            Assert.EndsWith("ábrelo con RACKEDITAR desde la vista que quieras conservar.", rig.Bom.OutNote);
+            Assert.EndsWith("haz clic en el dibujo en la vista que quieras conservar para abrirla.", rig.Bom.OutNote);
         }
 
         [Fact]

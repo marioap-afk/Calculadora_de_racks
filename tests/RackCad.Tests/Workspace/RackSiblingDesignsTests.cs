@@ -91,7 +91,7 @@ public class RackSiblingDesignsTests
         {
             Assert.Equal(RackSiblingDesignsOutcome.Divergent, verdict.Outcome);
             Assert.False(verdict.Coincide);
-            Assert.Equal("Las vistas de este rack no tienen el mismo diseño: ábrelo con RACKEDITAR desde la vista que quieras conservar; «Actualizar» las iguala.",
+            Assert.Equal("Las vistas de este rack no tienen el mismo diseño: haz clic en el dibujo en la vista que quieras conservar para abrirla; «Actualizar» las iguala.",
                 verdict.Reason);
         }
 
@@ -160,7 +160,7 @@ public class RackSiblingDesignsTests
             View("2A2", RackEmbedDocument.KindDynamic, unknown.ToJsonString(), section: 1));
         Assert.Equal(RackSiblingDesignsOutcome.Unverifiable, notRead.Outcome);
         Assert.False(notRead.Coincide);
-        Assert.Equal("No se pudo comprobar que las vistas de este rack tengan el mismo diseño: ábrelo con RACKEDITAR desde la vista que quieras conservar.",
+        Assert.Equal("No se pudo comprobar que las vistas de este rack tengan el mismo diseño: haz clic en el dibujo en la vista que quieras conservar para abrirla.",
             notRead.Reason);
         Assert.False(string.IsNullOrWhiteSpace(notRead.Diagnostic));
 
@@ -311,7 +311,7 @@ public class RackSiblingDesignsTests
         if (writes)
             Assert.True(body.IndexOf("RackDinamicoCommands.ApplyDynamicEdit(", StringComparison.Ordinal) > compare, command);
 
-        Assert.Matches(@"var\s+siblings\s*=\s*RackSiblingDesigns\.Compare\(pending\.RackId,\s*Views\(blocks\)\);\s*if\s*\(\s*!siblings\.Coincide\s*\)\s*\{\s*door\?\."
+        Assert.Matches(@"var\s+siblings\s*=\s*RackSiblingDesigns\.Compare\(pending\.RackId,\s*Views\(blocks\)\);\s*if\s*\(\s*!siblings\.Coincide\s*" + Chosen(command) + @"\)\s*\{\s*door\?\."
                        + answer + @"\(new\s+\w+\(pending\.RequestId,\s*pending\.RackId,\s*false,[^;]*siblings\.Reason\)\);\s*return;\s*\}", body);
     }
 
@@ -336,9 +336,14 @@ public class RackSiblingDesignsTests
         if (writes)
             Assert.True(body.IndexOf("RackSelectivoCommands.ApplySelectiveEdit(", StringComparison.Ordinal) > compare, command);
 
-        Assert.Matches(@"var\s+siblings\s*=\s*RackSiblingDesigns\.Compare\(pending\.RackId,\s*Views\(blocks\)\);\s*if\s*\(\s*!siblings\.Coincide\s*\)\s*\{\s*door\?\."
+        Assert.Matches(@"var\s+siblings\s*=\s*RackSiblingDesigns\.Compare\(pending\.RackId,\s*Views\(blocks\)\);\s*if\s*\(\s*!siblings\.Coincide\s*" + Chosen(command) + @"\)\s*\{\s*door\?\."
                        + answer + @";\s*return;\s*\}", body);
     }
+
+    // I-95 (G7): a read and an update take the view the window said; «Insertar vista…» refuses the views that differ, as before.
+    private static string Chosen(string command) => command.EndsWith("INSERTAR", StringComparison.Ordinal)
+        ? string.Empty
+        : @"&&\s*!RackCadRackDoorPort\.TakesTheChosenView\(pending\.RequestId,\s*pending\.RackId,\s*ref\s+siblings,\s*blocks\)";
 
     [Fact]
     public void TheNewRackHasNoViewsToCompareAndTheViewsAreEveryBlockOfTheRack()

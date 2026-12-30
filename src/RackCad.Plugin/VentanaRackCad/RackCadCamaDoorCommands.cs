@@ -51,7 +51,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 // M-02 of the review of Selectivo: the window opens the design of one view, so the views must carry the same one.
                 var siblings = RackSiblingDesigns.Compare(pending.RackId, Views(blocks));
-                if (!siblings.Coincide)
+                if (!siblings.Coincide && !RackCadRackDoorPort.TakesTheChosenView(pending.RequestId, pending.RackId, ref siblings, blocks))
                 {
                     door?.AnswerCamaRead(CamaDesignRead.Refused(pending.RequestId, pending.RackId, null, null, siblings.Reason));
                     return;
@@ -104,7 +104,7 @@ namespace RackCad.Plugin.VentanaRackCad
 
                 // M-02 of the review of Selectivo: the draft is written in the block of every view, so they must carry the same design.
                 var siblings = RackSiblingDesigns.Compare(pending.RackId, Views(blocks));
-                if (!siblings.Coincide)
+                if (!siblings.Coincide && !RackCadRackDoorPort.TakesTheChosenView(pending.RequestId, pending.RackId, ref siblings, blocks))
                 {
                     door?.AnswerWrite(new RackDesignWritten(pending.RequestId, pending.RackId, false, siblings.Reason));
                     return;

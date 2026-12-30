@@ -152,6 +152,7 @@ namespace RackCad.UI.VentanaRackCad
         private bool _sidePinned = true;
         private SessionId? _lastSelectionSession;
         private string _lastSelectionRack;
+        private string _lastSelectionView; // I-95
         private string _lastActiveRack;
         private IReadOnlyList<RackCadWindowSection> _sections;
 
@@ -225,6 +226,7 @@ namespace RackCad.UI.VentanaRackCad
             WireBom(); // T4 bom
             WireWarehouse(); // T5 al: the page «Almacén» (RackCadWindowViewModel.Warehouse.cs)
             WirePerformance(); // I-82: RACKRENDIMIENTO and RACKALIGERAR answer in the page «Rendimiento» (RackCadWindowViewModel.Performance.cs)
+            WireChosenView(); // I-95: and of the view that was clicked (RackCadWindowViewModel.ChosenView.cs)
             WireClick(); // I-95: a click in the drawing opens the editor of its rack (RackCadWindowViewModel.Click.cs)
             WireShortcuts(); // T6 rl: RACKVARIABLES and RACKPROPIEDADES open their page (RackCadWindowViewModel.Shortcuts.cs)
             WireRename(); // I-81: RACKRENOMBRAR (RackCadWindowViewModel.Rename.cs)
@@ -477,6 +479,7 @@ namespace RackCad.UI.VentanaRackCad
             // The request waits BEFORE it is handed over: AutoCAD may run the command, and answer, during the call (M-22).
             var id = ++_lastRequestId;
             _inFlight = new DoorRequest(id, false, session.Value, rack, null, null, IsSelective: true, IsReread: _rereading); // T6 st
+            TellTheChosenView(_inFlight); // I-95 (G7)
             Say("Leyendo el rack en AutoCAD…", failed: false);
             RaiseWaiting();
 
@@ -548,6 +551,7 @@ namespace RackCad.UI.VentanaRackCad
                 editor.LoadItems(read.BomItems, read.Variables); // I-77: the tab «Partidas del BOM»
                 WireSelective(editor); // E2 P3 and E2 seguridad: the same wiring as the new Selectivo of «Nuevo»
                 _selectiveDrafts[key] = new SelectiveDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
+                OpenedFromAView(request, editor.DrawingChange, EditSelectiveHere); // I-95 (G7)
                 WireTemplates(request.Session, editor); // I-76
                 RememberTemplates(request.Session, read.Templates);
                 RememberSystemTemplates(request.Session, read.SystemTemplates);
@@ -607,6 +611,7 @@ namespace RackCad.UI.VentanaRackCad
             // The request waits, and the editor is locked, BEFORE it is handed over: AutoCAD may run the command during the call (M-22).
             var id = ++_lastRequestId;
             _inFlight = new DoorRequest(id, true, entry.Session, editor.RackId, snapshot.DesignJson, snapshot.Name, IsSelective: true);
+            TellTheChosenView(_inFlight, inserts: insertViews != null); // I-95 (G7)
             editor.BeginWriting();
             RaiseWaiting();
 
@@ -691,6 +696,7 @@ namespace RackCad.UI.VentanaRackCad
             // The request waits BEFORE it is handed over: AutoCAD may run the command, and answer, during the call (M-22).
             var id = ++_lastRequestId;
             _inFlight = new DoorRequest(id, false, session.Value, rack, null, null, IsReread: _rereading); // T6 st
+            TellTheChosenView(_inFlight); // I-95 (G7)
             Say("Leyendo el rack en AutoCAD…", failed: false);
             RaiseWaiting();
 
@@ -862,6 +868,7 @@ namespace RackCad.UI.VentanaRackCad
                 editor.LoadProperties(read.Properties); // T4 va: the tab «Propiedades» (VA-07)
                 Wire(editor);
                 _dynamicDrafts[key] = new DynamicDraftEntry(request.Session, editor);
+                OpenedFromAView(request, editor.DrawingChange, EditDynamicHere); // I-95 (G7)
                 WireTemplates(request.Session, editor); // I-76
                 RememberTemplates(request.Session, read.Templates);
                 _showPanel = false;
@@ -932,6 +939,7 @@ namespace RackCad.UI.VentanaRackCad
             // The request waits, and the editor is locked, BEFORE it is handed over: AutoCAD may run the command during the call (M-22).
             var id = ++_lastRequestId;
             _inFlight = new DoorRequest(id, true, entry.Session, editor.RackId, snapshot.DesignJson, snapshot.Name);
+            TellTheChosenView(_inFlight, inserts: insertViews != null); // I-95 (G7)
             editor.BeginWriting();
             RaiseWaiting();
 
@@ -1021,6 +1029,7 @@ namespace RackCad.UI.VentanaRackCad
                     }
                 }
 
+                if (written.Written) ForgetTheOpenedView(request); // I-95: every view has the design now
                 if (written.Written) TemplatesDrawingChanged(request.Session); // I-76
                 RackList.RefreshStates();
                 OnPropertyChanged(nameof(HeaderText));
@@ -1176,10 +1185,12 @@ namespace RackCad.UI.VentanaRackCad
         {
             var session = Panel.PresentedSession;
             var selected = Panel.Browser.SelectionRackId;
+            var view = Panel.Browser.SelectionView; // I-95: another view of the same rack is a new selection too
             var isNew = session == _lastSelectionSession && selected != null
-                        && !string.Equals(selected, _lastSelectionRack, StringComparison.OrdinalIgnoreCase);
+                        && (!string.Equals(selected, _lastSelectionRack, StringComparison.OrdinalIgnoreCase) || (view != null && view != _lastSelectionView));
             _lastSelectionSession = session;
             _lastSelectionRack = selected;
+            _lastSelectionView = view;
 
             if (isNew && Panel.Browser.FollowSelection
                 && string.Equals(selected, Panel.Browser.ActiveRackId, StringComparison.OrdinalIgnoreCase) && !WarehouseKeepsPage) // T5 al (AL-S15)

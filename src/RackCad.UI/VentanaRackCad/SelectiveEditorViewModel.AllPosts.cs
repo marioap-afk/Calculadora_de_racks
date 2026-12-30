@@ -177,13 +177,14 @@ namespace RackCad.UI.VentanaRackCad
             var before = _editor.System;
             var keptBefore = reduces == null ? default : Kept();
             var edit = write();
+            var repaired = EndRepair(); // I-95
             Rebuild();
             if (edit.Refused) return edit.Error;
             UpdateDirty();
             _heights = _editor.HeightsNotice(before);
             var notice = (edit with { Omitted = omitted }).Notice;
             if (reduces != null && LossText(keptBefore, Kept(), reduces) is { } lost) notice = string.Join(" ", new[] { notice, lost }.Where(text => !string.IsNullOrWhiteSpace(text)));
-            SayChange(notice);
+            SayChange(repaired ? string.Join(" ", new[] { RepairedText, notice }.Where(text => !string.IsNullOrWhiteSpace(text))) : notice);
             return null;
         }
 

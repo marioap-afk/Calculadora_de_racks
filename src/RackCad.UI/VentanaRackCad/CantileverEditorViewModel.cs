@@ -233,7 +233,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText;
                 if (_isNewRack) return _insertNew == null ? "Aquí no se puede insertar la línea nueva." : string.Empty;
                 if (_update == null) return "Aquí no se puede escribir el dibujo.";
-                if (!_dirty) return "Sin cambios que escribir.";
+                if (!_dirty && !DrawingChange.OwesWrite) return "Sin cambios que escribir.";
                 return string.Empty;
             }
         }

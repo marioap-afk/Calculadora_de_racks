@@ -96,6 +96,7 @@ namespace RackCad.UI.VentanaRackCad
             // The request waits BEFORE it is handed over: AutoCAD may run the command, and answer, during the call (M-22).
             var id = ++_lastRequestId;
             _inFlight = new DoorRequest(id, false, session.Value, rack, null, null, IsPushBack: true, IsReread: _rereading); // T6 st
+            TellTheChosenView(_inFlight); // I-95 (G7)
             Say("Leyendo el rack en AutoCAD…", failed: false);
             RaiseWaiting();
 
@@ -174,6 +175,7 @@ namespace RackCad.UI.VentanaRackCad
                 editor.LoadProperties(read.Properties); // VA-07
                 WirePushBack(editor);
                 _pushBackDrafts[key] = new PushBackDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
+                OpenedFromAView(request, editor.DrawingChange, EditPushBackHere); // I-95 (G7)
                 WireTemplates(request.Session, editor); // I-76
                 RememberTemplates(request.Session, read.Templates);
                 _showPanel = false;
@@ -254,6 +256,7 @@ namespace RackCad.UI.VentanaRackCad
 
             var id = ++_lastRequestId;
             _inFlight = new DoorRequest(id, true, entry.Session, editor.RackId, snapshot.DesignJson, snapshot.Name, IsPushBack: true);
+            TellTheChosenView(_inFlight, inserts: insertViews != null); // I-95 (G7)
             editor.BeginWriting();
             RaiseWaiting();
 

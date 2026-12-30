@@ -99,6 +99,7 @@ namespace RackCad.UI.VentanaRackCad
         private void NewSelectiveInserted(SelectiveEditorViewModel editor, RackDesignWritten written)
         {
             editor.MarkInserted(written.Name, written.Confirmed, written.StaleDraft ? written.Message : null); // I-74 (Proposal V5 §6.3)
+            if (written.StaleDraft) OfferToReadTheOldValue(editor); // I-95 (G7)
             Say(written.Message, failed: false);
             RaiseDynamic();
         }

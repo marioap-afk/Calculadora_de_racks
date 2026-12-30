@@ -974,7 +974,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>The rack could not be recomposed when it was opened: it is read only here (S-08).</summary>
         public bool IsLoadFailed => _loadError != null;
 
-        public bool CanEdit => !_writing && _loadError == null;
+        public bool CanEdit => !_writing && (_loadError == null || _repairing); // I-95: «Corregir aquí»
 
         public bool IsNameReadOnly => !CanEdit;
 
@@ -990,7 +990,7 @@ namespace RackCad.UI.VentanaRackCad
         public bool MessageIsError => _messageIsError;
 
         // E2 P3: a new Selectivo of the window is written with «Insertar en el dibujo…», never with «Actualizar».
-        public bool CanUpdate => _update != null && !_isNewRack && _loadError == null && _dirty && !_writing && !LinkedPending && !_segmentsPending && !PropertiesBlockUpdate && !ItemsBlockWrite
+        public bool CanUpdate => _update != null && !_isNewRack && _loadError == null && (_dirty || DrawingChange.OwesWrite) && !_writing && !LinkedPending && !_segmentsPending && !PropertiesBlockUpdate && !ItemsBlockWrite
                                  && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
 
         public string UpdateBlockedText
@@ -1003,7 +1003,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_writing) return WritingText;
                 if (LinkedPending) return LinkedPendingText; // I-74: the text of a linkable field is not confirmed (Proposal V5 §4; Lote 02, V3 §4.1)
                 if (_segmentsPending) return PendingSegmentsText;
-                if (!_dirty) return "Sin cambios que escribir.";
+                if (!_dirty && !DrawingChange.OwesWrite) return "Sin cambios que escribir.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
                 if (_editor.OutputBlockReason != null) return _editor.OutputBlockReason;
                 if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77
@@ -1013,7 +1013,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         private string LoadFailedText =>
-            "No se pudo recomponer el rack al abrirlo: " + _loadError + " Aquí queda de solo lectura; edítalo con RACKEDITAR (el editor clásico).";
+            "No se pudo recomponer el rack al abrirlo: " + _loadError + " El dibujo no cambió. «Corregir aquí» deja cambiar ese dato; nada se escribe hasta «Actualizar».";
 
         /// <summary>What the editor says while AutoCAD writes it: «Dejar de esperar» only while the command has not taken the write (S-28).</summary>
         public string WritingText => _writeTaken ? TakenWriteText : WaitingWriteText;
@@ -1781,6 +1781,7 @@ namespace RackCad.UI.VentanaRackCad
                     ? _editor.LoadFrom(baseline, _confirmation.LinkedPropertyStates, _confirmation.Name, _confirmation.LinkedVariableNames)
                     : _editor.LoadFrom(baseline, null, _baselineName, null)))
             {
+                _repairing = false; // I-95: the rack read is again the one that is not recomposed
                 _loadError = string.IsNullOrWhiteSpace(_editor.LastError) ? "sin detalle." : _editor.LastError;
                 Say(LoadFailedText, error: true);
                 Rebuild();
@@ -2108,7 +2109,9 @@ namespace RackCad.UI.VentanaRackCad
                 return reason;
             }
 
+            var repaired = EndRepair(); // I-95
             var notices = new List<string>();
+            if (repaired) notices.Add(RepairedText);
             if (!string.IsNullOrWhiteSpace(edit.Notice)) notices.Add(edit.Notice);
             var keptAfter = reduces == null ? default : Kept();
 
@@ -2196,6 +2199,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             OnPropertyChanged(nameof(IsDirty));
             OnPropertyChanged(nameof(IsWriting));
+            OnPropertyChanged(nameof(CanRepair)); // I-95
             OnPropertyChanged(nameof(IsLoadFailed));
             OnPropertyChanged(nameof(CanEdit));
             RaiseYesNoEditable();

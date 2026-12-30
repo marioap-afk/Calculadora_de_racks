@@ -92,6 +92,7 @@ namespace RackCad.UI.VentanaRackCad
             // The request waits BEFORE it is handed over: AutoCAD may run the command, and answer, during the call (M-22).
             var id = ++_lastRequestId;
             _inFlight = new DoorRequest(id, false, session.Value, rack, null, null, IsCama: true, IsReread: _rereading); // T6 st
+            TellTheChosenView(_inFlight); // I-95 (G7)
             Say("Leyendo la cama en AutoCAD…", failed: false);
             RaiseWaiting();
 
@@ -166,6 +167,7 @@ namespace RackCad.UI.VentanaRackCad
                 editor.LoadProperties(read.Properties); // VA-07
                 WireCama(editor);
                 _camaDrafts[key] = new CamaDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
+                OpenedFromAView(request, editor.DrawingChange, EditCamaHere); // I-95 (G7)
                 _showPanel = false;
                 Say(string.Empty, failed: false);
                 RaiseDynamic();
@@ -232,6 +234,7 @@ namespace RackCad.UI.VentanaRackCad
             // The request waits, and the editor is locked, BEFORE it is handed over: AutoCAD may run the command during the call (M-22).
             var id = ++_lastRequestId;
             _inFlight = new DoorRequest(id, true, entry.Session, editor.RackId, sent, name, IsCama: true);
+            TellTheChosenView(_inFlight, inserts: editor.IsNewRack); // I-95 (G7)
             editor.BeginWriting();
             RaiseWaiting();
 

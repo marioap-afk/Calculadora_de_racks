@@ -16,15 +16,16 @@ namespace RackCad.Application.Workspace
 
     /// <summary>
     /// What the capture saw of one selected block reference definition: whether its envelope is
-    /// interpretable, the Id as written in the envelope, and an Id attributed by probing (diagnostic only).
+    /// interpretable, the Id as written in the envelope, an Id attributed by probing (diagnostic only) and the definition itself, by its handle (I-95).
     /// </summary>
-    public readonly record struct DefinitionFact(bool IsInterpretable, string? EnvelopeId, string? ProbedId = null);
+    public readonly record struct DefinitionFact(bool IsInterpretable, string? EnvelopeId, string? ProbedId = null, string? View = null);
 
     /// <summary>Pure selection context of a session (D-05, D-06). Value equality: an equal context does not navigate.</summary>
     public sealed record SelectionContext
     {
-        private SelectionContext(SelectionContextKind kind, string? rackId, int rackCount, int otherCount)
+        private SelectionContext(SelectionContextKind kind, string? rackId, int rackCount, int otherCount, string? view = null)
         {
+            View = view;
             Kind = kind;
             RackId = rackId;
             RackCount = rackCount;
@@ -36,6 +37,9 @@ namespace RackCad.Application.Workspace
         /// <summary>Set only for <see cref="SelectionContextKind.One"/>; never invented for any other kind.</summary>
         public string? RackId { get; }
 
+        /// <summary>I-95 (G7): the view of that rack that is selected (the handle of its definition); null when it is not known or more than one is.</summary>
+        public string? View { get; }
+
         public int RackCount { get; }
 
         public int OtherCount { get; }
@@ -46,11 +50,11 @@ namespace RackCad.Application.Workspace
 
         public static SelectionContext Diagnostic { get; } = new(SelectionContextKind.Diagnostic, null, 0, 0);
 
-        public static SelectionContext One(string rackId)
+        public static SelectionContext One(string rackId, string? view = null)
         {
             if (string.IsNullOrWhiteSpace(rackId))
                 throw new ArgumentException("A rack id must not be empty.", nameof(rackId));
-            return new SelectionContext(SelectionContextKind.One, rackId, 1, 0);
+            return new SelectionContext(SelectionContextKind.One, rackId, 1, 0, view);
         }
 
         public static SelectionContext Selection(int rackCount, int otherCount) =>
@@ -63,13 +67,18 @@ namespace RackCad.Application.Workspace
         public static SelectionContext Classify(IReadOnlyList<DefinitionFact> references, int nonRackEntities)
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);
+            var views = new HashSet<string?>(StringComparer.Ordinal);
             var unidentified = 0;
             var diagnostics = 0;
             foreach (var fact in references)
             {
                 if (!fact.IsInterpretable) diagnostics++;
                 else if (string.IsNullOrWhiteSpace(fact.EnvelopeId)) unidentified++;
-                else ids.Add(fact.EnvelopeId!);
+                else
+                {
+                    ids.Add(fact.EnvelopeId!);
+                    views.Add(fact.View);
+                }
             }
 
             var total = references.Count + nonRackEntities;
@@ -77,7 +86,7 @@ namespace RackCad.Application.Workspace
 
             if (nonRackEntities == 0)
             {
-                if (ids.Count == 1 && unidentified == 0 && diagnostics == 0) return One(ids.First());
+                if (ids.Count == 1 && unidentified == 0 && diagnostics == 0) return One(ids.First(), views.Count == 1 ? views.First() : null);
                 if (ids.Count == 0 && references.Count == 1 && diagnostics == 1) return Diagnostic;
                 if (ids.Count == 0 && references.Count == 1 && unidentified == 1) return NoIdentity;
             }

@@ -156,6 +156,9 @@ namespace RackCad.UI.VentanaRackCad
             _viewModel.RequestWrite();
         });
 
+        // I-95 (G7)
+        private void OnRepairClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.StartRepair());
+
         // E2 P3: as «Actualizar», the name just typed goes to the draft first (a new Selectivo is inserted with it).
         private void OnInsertViewClick(object sender, RoutedEventArgs e) => Contained(() =>
         {

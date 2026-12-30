@@ -60,7 +60,7 @@ namespace RackCad.UI.VentanaRackCad
 
             if (_inFlight != null || !Panel.CanReadDrawing || RackList.KindOf(asked.RackId) == null) return;
             _editorAsked = null;
-            if (EditHereOfTheActiveRack() is Action read) _clickDoor.ReadWithoutCommand(read, () => Contained(OpenTheEditorAsked));
+            if ((EditHereOfTheActiveRack() ?? OtherViewOfTheActiveRack(asked)) is Action read) _clickDoor.ReadWithoutCommand(read, () => Contained(OpenTheEditorAsked));
         }
 
         // «Editar aquí» of the system of the active rack; null when its editor is open or the window has none for it.

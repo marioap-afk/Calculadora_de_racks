@@ -527,7 +527,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (marked > 0)
                     return "Corrige " + (marked == 1 ? "el valor marcado" : "los " + marked.ToString(CultureInfo.InvariantCulture) + " valores marcados")
                            + (_isNewRack ? " para insertarla." : " para actualizar.");
-                if (!_isNewRack && !_dirty) return "Sin cambios que escribir.";
+                if (!_isNewRack && !_dirty && !DrawingChange.OwesWrite) return "Sin cambios que escribir.";
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T6 pr: also «Insertar en el dibujo…», which writes them (VA-S9)
                 return string.Empty;
             }

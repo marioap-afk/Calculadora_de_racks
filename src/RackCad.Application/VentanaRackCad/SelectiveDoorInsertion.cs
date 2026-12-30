@@ -191,7 +191,7 @@ namespace RackCad.Application.VentanaRackCad
             var moved = SelectiveLinkedPropertyLabels.Grouped(plan.Accredited.Properties.Where(row => now != null && now.TryGet(row, out var current)
                 && plan.Accredited.TryGet(row, out var then) && current.Effective != then.Effective), NameOf).Select(Quoted).ToList();
             return moved.Count == 0 ? answer : answer with { StaleDraft = true, Message = answer.Message + " El rack está dibujado con el valor anterior de "
-                + RackDoorRules.Enumerate(moved) + ". Ciérralo aquí y ábrelo con RACKEDITAR: al guardar se redibuja con el vigente." };
+                + RackDoorRules.Enumerate(moved) + ". Pulsa «Volver a leer del dibujo» y después «Actualizar» para redibujarlo con el vigente." };
         }
 
         /// <summary>

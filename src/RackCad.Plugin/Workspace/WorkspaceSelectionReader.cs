@@ -132,7 +132,7 @@ namespace RackCad.Plugin.Workspace
             var envelope = new RackEmbedStore().Deserialize(json);
             return envelope == null
                 ? new CachedDefinition(true, new DefinitionFact(false, null))
-                : new CachedDefinition(true, new DefinitionFact(true, envelope.Id));
+                : new CachedDefinition(true, new DefinitionFact(true, envelope.Id, View: definitionId.Handle.ToString()));
         }
 
         private static bool IsPickFirstOn()

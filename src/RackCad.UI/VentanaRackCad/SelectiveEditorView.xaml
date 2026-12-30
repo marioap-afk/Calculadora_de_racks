@@ -256,6 +256,10 @@
                         </WrapPanel>
                     </StackPanel>
                 </Border>
+                <!-- I-95 (G7): a rack that could not be recomposed when it was opened: its data can be corrected here, as in the classic editor. -->
+                <Button x:Name="RepairButton" Content="Corregir aquí" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="10,3"
+                        Style="{StaticResource SecondaryButtonStyle}" Visibility="{Binding CanRepair, Converter={StaticResource FlagToVisibility}}"
+                        AutomationProperties.Name="Corregir aquí el rack que no se pudo recomponer" Click="OnRepairClick" />
                 <!-- T6 st (O-5, M-16): «El dibujo cambió desde que se leyó», «Volver a leer del dibujo» and the question of «Actualizar». -->
                 <local:RackEditorDrawingChangePanel x:Name="DrawingChangePanel" DataContext="{Binding DrawingChange}" />
                 <TextBlock x:Name="UpdateBlockedText" Text="{Binding UpdateBlockedText}" Style="{StaticResource ReservedText}"

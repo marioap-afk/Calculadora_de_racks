@@ -652,7 +652,7 @@ namespace RackCad.UI.VentanaRackCad
                 var rack = SelectedRack;
                 if (rack == null || ShowsDraft || !rack.IsOutOfTheTotal) return string.Empty;
                 return rack.State == RackBomRackState.NoSingleDesign
-                    ? "Queda fuera del total: " + rack.Reason + " No se muestra su BOM porque no se sabe cuál de sus vistas vale: ábrelo con RACKEDITAR desde la vista que quieras conservar."
+                    ? "Queda fuera del total: " + rack.Reason + " No se muestra su BOM porque no se sabe cuál de sus vistas vale: haz clic en el dibujo en la vista que quieras conservar para abrirla."
                     : "Queda fuera del total: " + rack.Reason;
             }
         }
