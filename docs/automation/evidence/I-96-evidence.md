@@ -7,7 +7,8 @@ Reclamo: dd7c3e468defb0072de05bb8be756c8e0c0a81dd, aceptado por el remoto el 202
 Base: origin/main 955f12240b7c6a57d223f2d7bff2beaebcc385e6
 Rama: architecture/paridad-registros-sistemas
 Clasificación: V2 (WORKFLOW §11.3, T4): reclamo posterior a la vigencia y base que la contiene
-Discovery: pendiente
+G0: conforme sobre 4ca1a6ea62700cb64bc8ca21667f915eb6a714f4, dictamen del Coordinator (decisiones §5)
+Discovery: docs/initiatives/I-96-discovery.md, en revisión
 Freeze: pendiente
 FINAL_CANDIDATE_SHA: ninguno
 Conformidad: pendiente
@@ -16,6 +17,19 @@ Tag: integration/I-96, pendiente
 ```
 
 [Contrato](../../initiatives/I-96-paridad-registros-sistemas.md) · [Decisiones](../decisions/I-96.md)
+
+## CI del registro (G0)
+
+Tres pushes, solo de documentación. Cada corrida es del evento `push`, sobre su SHA exacto, al primer intento y con sus seis trabajos en verde.
+
+| Push | SHA | Corrida |
+|---|---|---|
+| Reclamo | `dd7c3e468defb0072de05bb8be756c8e0c0a81dd` | [52843355582](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/52843355582) |
+| Bootstrap y autorización | `b53921a102a72fe3f6738bd71af9b9873dd14479` | [52843439200](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/52843439200) |
+| Estado | `4ca1a6ea62700cb64bc8ca21667f915eb6a714f4` | [52843492843](https://github.com/marioap-afk/Calculadora_de_racks/actions/runs/52843492843) |
+
+**Estas corridas no miden la prueba de paridad.** Ninguno de los tres commits la contiene: acreditan que el registro no rompe nada. La prueba está
+pendiente y tendrá su propio RED, su verde y su CI sobre el SHA que la incorpore.
 
 ## Antecedente: la prueba anterior al reclamo
 
@@ -33,12 +47,14 @@ Es evidencia histórica **de ese SHA**. No es un Candidato de I-96 y su resultad
 
 El mensaje de ese commit dice que la prueba no se compiló ni ejecutó: se escribió antes de la corrida. El commit no se modifica.
 
-**No está hecho:** el RED con un registro real incompleto, Core y UI Full, builds, CI y revisión independiente.
+**No está hecho para la prueba:** el RED con un registro real incompleto, Core y UI Full, builds, CI y revisión independiente.
 
 ## Métricas
 
 | Métrica | Valor |
 |---|---|
 | Arquetipo inicial / final | EXTENSION propuesto / UNKNOWN |
-| Rondas de Discovery, Architect y Candidato | 0 |
-| Corridas de CI | 0 |
+| Rondas de Discovery | 1, en revisión |
+| Expansiones | 0 abiertas; EXP-02 y EXP-07 candidatas |
+| Rondas de Architect y de Candidato | 0 |
+| Corridas de CI | 3, todas del registro; 0 rojas |

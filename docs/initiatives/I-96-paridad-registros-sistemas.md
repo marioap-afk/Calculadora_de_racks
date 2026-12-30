@@ -21,7 +21,7 @@ context_packs: [persistence, autocad-plugin]
 consumes: []
 extends: []
 introduces: []
-discovery_ref:
+discovery_ref: docs/initiatives/I-96-discovery.md
 freeze_ref:
 freeze_delta_ref:
 amendment_refs: []
@@ -88,7 +88,7 @@ La prueba lee los registros existentes y no cambia ninguno. Los ADR que los rige
 
 ## 6. Discovery, decisiones y Freeze
 
-- Discovery: pendiente, primer trabajo tras el reclamo
+- Discovery: [I-96-discovery.md](I-96-discovery.md), en revisión del Coordinator y del Architect
 - Freeze: pendiente, `docs/initiatives/I-96-freeze.md`
 - A-n: ninguna
 - Decisiones: [decisions/I-96.md](../automation/decisions/I-96.md)
@@ -104,7 +104,7 @@ Existe una prueba anterior al reclamo. Se conserva como insumo y **no** como can
 
 ## 8. Gates funcionales
 
-1. **G0, reclamo y bootstrap.** Se cierra cuando el remoto acepta el reclamo.
+1. **G0, reclamo y bootstrap.** Conforme ([decisión](../automation/decisions/I-96.md) §5).
 2. **Diseño.** Discovery DC-01 a DC-09, revisión del Coordinator, revisión del Architect para EXTENSION y Freeze breve.
 3. **G1, la prueba de paridad.** Llevar la prueba a esta rama, verla fallar al quitar un sistema de un registro y verla pasar completa sobre el SHA nuevo.
    Marcar X06 como hecho y dejar X12 como propuesta.

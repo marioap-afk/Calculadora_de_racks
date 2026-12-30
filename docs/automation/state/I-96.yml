@@ -4,8 +4,8 @@ automation_state:
   branch: architecture/paridad-registros-sistemas
   claim_id: 8225e0c9-02e5-494f-a2cd-be67906783de
   current_phase: discovery
-  state: claimed
-  gate: none
+  state: waiting
+  gate: owner-decision
   attempts: 0
-  next_action: "Discovery DC-01 a DC-09 de la prueba de paridad X06, para revision del Coordinator antes del Freeze"
-  last_evidence_commit: b53921a102a72fe3f6738bd71af9b9873dd14479
+  next_action: "Coordinator y Architect: revisar docs/initiatives/I-96-discovery.md y sus decisiones D-1 a D-7 antes del Freeze"
+  last_evidence_commit: 4ca1a6ea62700cb64bc8ca21667f915eb6a714f4
