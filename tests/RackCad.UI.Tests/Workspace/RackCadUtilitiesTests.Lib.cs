@@ -110,10 +110,10 @@ namespace RackCad.UI.Tests
             Assert.Null(request.SourceProject);
         }
 
-        // A cabecera of the library is not opened in the window: it goes to its classic editor through the numbered door, and that editor hands
+        // Without the door of the cabecera (this rig has none; with it, it is a draft: RackCadNewCabeceraTests, I-95) it goes to its classic editor through the numbered door, and that editor hands
         // the project of the file to the dispatch of «Nuevo» (EditorModules: HeaderInsertionRequest with sourceProject), as before.
         [Fact]
-        public void ACabeceraOfTheLibraryOpensInItsClassicEditorThroughTheNumberedDoor()
+        public void ACabeceraOfTheLibraryWithoutItsDoorOpensInItsClassicEditor()
         {
             using var rig = new Rig();
             var path = rig.File("Cabecera futura");

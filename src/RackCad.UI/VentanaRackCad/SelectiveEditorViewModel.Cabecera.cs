@@ -17,6 +17,16 @@ namespace RackCad.UI.VentanaRackCad
         internal static Func<IReadOnlyList<RackFrameTemplate>> Source { get; set; }
 
         public static IReadOnlyList<RackFrameTemplate> Load() => Source != null ? Source() : HeaderTemplateLibrary.Load();
+
+        /// <summary>Test seam: where an own template goes (production writes %APPDATA%\RackCad\user-templates.json, as the classic configurator).</summary>
+        internal static Action<RackFrameTemplate> Target { get; set; }
+
+        /// <summary>I-95 (CB-11): one more own template of this computer. An IO error reaches the caller, which says it.</summary>
+        internal static void Save(RackFrameTemplate template)
+        {
+            if (Target != null) Target(template);
+            else new UserTemplateStore(UserTemplateStore.DefaultPath).Save(template);
+        }
     }
 
     /// <summary>

@@ -275,18 +275,18 @@ public class CabeceraDoorTests
             "pending.Document != RackCadRackDoorPort.KeyOf(document)",
             "RackCommandSupport.FindRackBlocks(document, pending.RackId).Count > 0",
             "RackMenuCommands.DispatchInsertion(document,",
-            "RackCad.UI.VentanaRackCad.CabeceraDoorInsertion.NewRackRequest(write.RackId, write.Cabecera, write.InsertViews)",
+            "RackCad.UI.VentanaRackCad.CabeceraDoorInsertion.NewRackRequest(write.RackId, write.Cabecera, write.InsertViews, write.SourceDesignJson)",
             "var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);",
             "RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,",
             "RackDoorRules.AnswerForNewCabecera(pending.RequestId, pending.RackId, placed.Count,");
         Assert.DoesNotContain("RackDoorRules.AnswerForNewRack(", nuevo, StringComparison.Ordinal); // I-85: the answer names the cabecera
         Assert.DoesNotMatch(new Regex(@"new\s+RackDesignWritten\s*\([^;]*,\s*true\s*,"), nuevo);
 
-        // The request of a new rack is the one of the classic configurator opened from «Nuevo»: the cabecera, the identity of the window, no
-        // project, and every view in its order (the dispatch names it with I-60 and places the batch).
+        // The request of a new rack is the one of the classic configurator opened from «Nuevo»: the cabecera, the identity of the window, the
+        // project of the library when it was opened from it (I-95), and every view in its order (the dispatch names it with I-60 and places the batch).
         var insertion = WorkspaceHostSource.Code("src/RackCad.UI/VentanaRackCad/CabeceraDoorInsertion.cs");
         InOrder(insertion, "if (cabecera == null || views == null || views.Count == 0) return null;",
-            "new HeaderInsertionRequest(cabecera, sourceProject: null, rackId, views[0]);", "request.SetViews(views);");
+            "new HeaderInsertionRequest(cabecera, RackLibrarySourceDesign.Read(sourceDesignJson, RackSystemKind.Selective), rackId, views[0]);", "request.SetViews(views);");
     }
 
     // Review of 258c16b1, I-1: the half of «Insertar» was a COPY of the branch of EditCabecera, and a guard of fragments in order did not see

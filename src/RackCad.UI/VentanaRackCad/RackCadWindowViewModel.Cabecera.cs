@@ -181,6 +181,27 @@ namespace RackCad.UI.VentanaRackCad
             return (baseline == null ? null : RackProject.ForSelective(baseline), copy == null ? null : RackProject.ForSelective(copy));
         }
 
+        // ------------------------------------------------------------------ I-95: «Más» › «Guardar en biblioteca…»
+
+        private void StartSaveToLibrary(CabeceraEditorViewModel editor)
+        {
+            Contained(() => BeginLibrarySave(new RackCadLibrarySaveSource(editor, editor.Name, "Cabecera",
+                () => ChangesNote(editor.IsNewRack, editor.IsDirty), name => BuildCabeceraProject(editor, name), editor.SaveRefusal)));
+        }
+
+        // What is saved for a cabecera: what the editor shows, with the name typed, and apart its links with the names of their variables
+        // (ADR-0057), keeping the unknown fields of the design it was opened from (I-11).
+        internal (RackProject Project, string Error) BuildCabeceraProject(CabeceraEditorViewModel editor, string name)
+        {
+            if (editor.SaveRefusal() is { } refusal) return (null, refusal);
+            var links = LinkedTemplateFormulas.Capture(editor.Editor, editor.LinkedOptionsOf);
+            if (SelectiveTemplateFormulas.UnnamedRefusal(links.Unnamed) is { } unnamed) return (null, unnamed);
+            var cabecera = editor.Editor.Snapshot();
+            cabecera.Name = (name ?? string.Empty).Trim();
+            _librarySources.TryGetValue(editor, out var source);
+            return (RackProject.ForSelective(cabecera).WithTemplateFormulas(links.Formulas).WithSourceMetadataFrom(source), null);
+        }
+
         // ------------------------------------------------------------------ the editors of the window
 
         // What every cabecera editor of its own gets: the writes, the panel «Insertar vista…» and the close.
@@ -194,6 +215,7 @@ namespace RackCad.UI.VentanaRackCad
             editor.OtherDrawingText = () => OtherDrawingText(_cabeceraDrafts.Values.FirstOrDefault(e => ReferenceEquals(e.Editor, editor))?.Session);
             editor.InsertViewsAction = InsertCabeceraViews;
             editor.InsertNewAction = InsertNewCabecera;
+            editor.SaveToLibraryAction = StartSaveToLibrary; // I-95
         }
 
         /// <summary>«Editar aquí» of a cabecera: asks AutoCAD to read it (RACKCABECERAABRIR); the one request of the door is shared.</summary>
@@ -357,7 +379,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 result = _cabeceraDoor.RequestCabeceraUpdate(new CabeceraDoorWrite(id, entry.Session, editor.RackId, name, copy,
                              insertViews == null ? null : new List<RackViewAddress>(insertViews), NewRack: editor.IsNewRack, // T7 cab
-                             Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null) { Placement = RackViewInsertOrder.PlacementOf(insertViews) }) // T7 cab: VA-07, VA-S9 (not «Insertar vista…», VA-S10); I-90 (V11)
+                             Properties: insertViews == null || editor.IsNewRack ? editor.PropertiesWrite() : null) { Placement = RackViewInsertOrder.PlacementOf(insertViews), SourceDesignJson = editor.IsNewRack ? LibrarySourceDesignOf(editor) : null }) // I-95; T7 cab: VA-07, VA-S9 (not «Insertar vista…», VA-S10); I-90 (V11)
                          ?? RackCadClassicResult.Without(RackCadClassicStatus.Failed, "sin respuesta.");
             }
             catch (Exception ex)

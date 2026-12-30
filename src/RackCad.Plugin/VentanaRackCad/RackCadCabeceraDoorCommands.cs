@@ -260,7 +260,7 @@ namespace RackCad.Plugin.VentanaRackCad
                 // The dispatch of «Nuevo» names the cabecera (I-60) and places every view with the batch of the classic configurator; the jig
                 // asks «Punto de insercion de la cabecera» (RackJigPrompt.ForSystem of a cabecera keeps it).
                 RackMenuCommands.DispatchInsertion(document,
-                    RackCad.UI.VentanaRackCad.CabeceraDoorInsertion.NewRackRequest(write.RackId, write.Cabecera, write.InsertViews),
+                    RackCad.UI.VentanaRackCad.CabeceraDoorInsertion.NewRackRequest(write.RackId, write.Cabecera, write.InsertViews, write.SourceDesignJson),
                     RackCad.Plugin.Views.RackViewRowPlacer.For(write.Placement)); // I-90 (V11): the placement the panel chose
                 var placed = RackCommandSupport.FindRackBlocks(document, pending.RackId);
                 door?.AnswerWrite(RackPropertiesDoorData.WithNewRackProperties(document, pending.RackId, write.Properties,

@@ -105,6 +105,7 @@ namespace RackCad.UI.VentanaRackCad
             || (kind == RackSystemKind.Cama && CanStartNewCama) // T5 cm: a cama opens here as a draft too
             || (kind == RackSystemKind.Cantilever && CanStartNewCantilever) // T5 ct
             || (kind == RackSystemKind.PushBack && CanStartNewPushBack) // T5 pb: a Push Back opens as a draft of the window
+            || (kind == RackSystemKind.Selective && CanStartNewCabecera) // I-95 (T7cab-S9): a cabecera opens as a draft of the window
             || kind == RackSystemKind.SteelBeam || kind == RackSystemKind.SteelColumn || kind == RackSystemKind.SteelFrame // I-88: a beam, a column or a frame only opens in its page
             || kind == RackSystemKind.Larguero; // I-95: a larguero opens in «Nuevo › Larguero», which needs no drawing
 
@@ -276,6 +277,7 @@ namespace RackCad.UI.VentanaRackCad
             _selectiveDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor)) || _dynamicDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor))
             || _pushBackDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor)) // I-74 Lote 17: it was missing, and the library said «se cerró»
             || IsCamaEditorAlive(editor) // T5 cm
+            || _cabeceraDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor)) // I-95
             || IsCantileverEditorAlive(editor) // T5 ct
             || ReferenceEquals(editor, SteelBeam) || ReferenceEquals(editor, SteelColumn) || ReferenceEquals(editor, SteelFrame) // I-88: the pages «Viga», «Columna» and «Marco rígido» are always there
             || (editor != null && ReferenceEquals(editor, _largueroWorkbench)); // I-95: the page «Larguero» lives as long as the window

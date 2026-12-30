@@ -336,6 +336,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(CanOpenInsertPanel));
             OnPropertyChanged(nameof(InsertPanelBlockedText));
             RefreshInsertPanel();
+            RaiseMore(); // I-95
         }
     }
 }

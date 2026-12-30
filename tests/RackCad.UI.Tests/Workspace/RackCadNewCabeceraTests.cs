@@ -732,7 +732,7 @@ namespace RackCad.UI.Tests
             var request = Assert.IsType<RackCad.UI.Editor.HeaderInsertionRequest>(CabeceraDoorInsertion.NewRackRequest(IdA, cabecera, new[] { Planta, Lateral }));
             Assert.Same(cabecera, request.Configuration);
             Assert.Equal(IdA, request.RackId);
-            Assert.Null(request.SourceProject); // a new cabecera: no project of the library (T7cab-S9)
+            Assert.Null(request.SourceProject); // a new cabecera that does not come from the library
             Assert.Equal(RackCad.Domain.Systems.Shared.RackSystemKind.Selective, request.Kind);
             Assert.Equal(Planta, request.InitialAddress);
             Assert.Equal(new[] { Planta, Lateral }, request.Views.ToArray());
@@ -740,6 +740,93 @@ namespace RackCad.UI.Tests
             Assert.Null(CabeceraDoorInsertion.NewRackRequest(IdA, cabecera, Array.Empty<RackViewAddress>()));
             Assert.Null(CabeceraDoorInsertion.NewRackRequest(IdA, cabecera, null!));
             Assert.Null(CabeceraDoorInsertion.NewRackRequest(IdA, null!, new[] { Lateral }));
+        }
+
+        // ------------------------------------------------------------------ I-95: the library and «Guardar como plantilla…»
+
+        // T7cab-S9: a cabecera of the library is a draft; its unknown fields reach the insertion and its next save (I-11).
+        [Fact]
+        public void I95_ACabeceraOfTheLibraryIsADraftAndKeepsTheUnknownFieldsOfItsFile()
+        {
+            var root = System.Text.Json.Nodes.JsonNode.Parse(Envelope("Guardada"))!.AsObject();
+            root["campoFuturo"] = "x";
+            var project = new RackProjectStore().Deserialize(root.ToJsonString());
+
+            var rig = new Rig();
+            Assert.True(rig.Window.OpenDesignAsNewRack(project, "De biblioteca"));
+            var editor = rig.Window.NewCabeceraEditor!;
+            Assert.Equal("De biblioteca", editor.Name);
+            Assert.Equal(project.Header.Horizontals.Select(h => h.Elevation), editor.Editor.Configuration.Horizontals.Select(h => h.Elevation));
+            Assert.False(editor.IsDirty);
+            Assert.Empty(rig.Door.CabeceraWrites); // nothing goes to the drawing until «Insertar en el dibujo…»
+
+            Assert.True(editor.InsertWith(Lateral)!.Insert());
+            var write = Assert.Single(rig.Door.CabeceraWrites);
+            Assert.True(write.NewRack);
+            var request = Assert.IsType<RackCad.UI.Editor.HeaderInsertionRequest>(
+                CabeceraDoorInsertion.NewRackRequest(write.RackId, write.Cabecera, write.InsertViews!, write.SourceDesignJson));
+            Assert.Contains("campoFuturo", new RackProjectStore().Serialize(request.SourceProject), StringComparison.Ordinal);
+
+            rig.Window.StopWaiting();
+            var (saved, error) = rig.Window.BuildCabeceraProject(editor, " Otra ");
+            Assert.Null(error);
+            var json = new RackProjectStore().Serialize(saved);
+            Assert.Contains("campoFuturo", json, StringComparison.Ordinal);
+            Assert.Equal("Otra", new RackProjectStore().Deserialize(json).Header.Name);
+            Assert.Equal("De biblioteca", editor.Name); // saving does not rename the draft
+        }
+
+        [Fact]
+        public void I95_ACabeceraThatDoesNotComeFromTheLibraryCarriesNoSource()
+        {
+            var rig = new Rig();
+            Assert.True(rig.StartNew().InsertWith(Lateral)!.Insert());
+            Assert.Null(Assert.Single(rig.Door.CabeceraWrites).SourceDesignJson);
+        }
+
+        // CB-11: a new own template with the shape of the cabecera; a name in use, an empty one or a failure of the disk save nothing.
+        [Fact]
+        public void I95_GuardarComoPlantillaAddsAnOwnTemplateAndTouchesNothingElse()
+        {
+            var saved = new List<RackFrameTemplate>();
+            try
+            {
+                CabeceraTemplates.Source = () => RackFrameTemplateCatalog.All;
+                CabeceraTemplates.Target = saved.Add;
+                var rig = new Rig();
+                var editor = rig.StartNew();
+                editor.OpenTemplateSave();
+                Assert.True(editor.IsTemplateSaveOpen);
+
+                editor.NewTemplateName = " ";
+                editor.SaveAsTemplate();
+                editor.NewTemplateName = RackFrameTemplateCatalog.All[0].Name;
+                editor.SaveAsTemplate();
+                Assert.Empty(saved);
+                Assert.True(editor.MessageIsError);
+                Assert.True(editor.IsTemplateSaveOpen);
+
+                editor.NewTemplateName = " Mi plantilla ";
+                CabeceraTemplates.Target = _ => throw new System.IO.IOException("disco");
+                editor.SaveAsTemplate();
+                Assert.Contains("disco", editor.Message, StringComparison.Ordinal);
+                Assert.True(editor.IsTemplateSaveOpen);
+
+                CabeceraTemplates.Target = saved.Add;
+                editor.SaveAsTemplate();
+                var template = Assert.Single(saved);
+                Assert.Equal("Mi plantilla", template.Name);
+                Assert.StartsWith("USER-", template.Id, StringComparison.Ordinal);
+                Assert.Equal(editor.Editor.Configuration.Horizontals.Count, template.Horizontals.Count);
+                Assert.False(editor.IsTemplateSaveOpen);
+                Assert.False(editor.IsDirty);
+                Assert.Empty(rig.Door.CabeceraWrites);
+            }
+            finally
+            {
+                CabeceraTemplates.Source = null;
+                CabeceraTemplates.Target = null;
+            }
         }
 
         // ------------------------------------------------------------------ the view (WPF, STA)

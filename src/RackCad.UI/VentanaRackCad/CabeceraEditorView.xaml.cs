@@ -124,6 +124,17 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnDeleteClick(object sender, RoutedEventArgs e) => Contained(_viewModel.DeleteHorizontals);
 
+        // I-95: «Más», with the library and the templates.
+        private void OnMoreClick(object sender, RoutedEventArgs e) => Contained(_viewModel.ToggleMore);
+
+        private void OnSaveToLibraryClick(object sender, RoutedEventArgs e) => Contained(() => { CommitFocusedText(); _viewModel.SaveToLibrary(); });
+
+        private void OnOpenTemplateSaveClick(object sender, RoutedEventArgs e) => Contained(() => { CommitFocusedText(); _viewModel.OpenTemplateSave(); });
+
+        private void OnTemplateSaveClick(object sender, RoutedEventArgs e) => Contained(_viewModel.SaveAsTemplate);
+
+        private void OnTemplateCancelClick(object sender, RoutedEventArgs e) => Contained(_viewModel.CancelTemplateSave);
+
         private void Contained(Action action)
         {
             try

@@ -24,6 +24,9 @@ namespace RackCad.Application.VentanaRackCad
 
         /// <summary>I-90 (V11): how AutoCAD places the views to insert; <see cref="RackCad.Application.Views.Placement.RackViewPlacementMode.Manual"/> (a point each) by default.</summary>
         public RackCad.Application.Views.Placement.RackViewPlacementMode Placement { get; init; }
+
+        /// <summary>I-95 (T7cab-S9): the design of the library a new cabecera was opened from (<see cref="RackLibrarySourceDesign"/>); null otherwise.</summary>
+        public string SourceDesignJson { get; init; }
     }
 
     /// <summary>

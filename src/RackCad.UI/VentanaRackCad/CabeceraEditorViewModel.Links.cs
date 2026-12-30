@@ -227,6 +227,9 @@ namespace RackCad.UI.VentanaRackCad
             }
         }
 
+        /// <summary>The variables each field offers, for the formulas of a design of the library (I-95).</summary>
+        internal LinkedPropertyOptionsResult LinkedOptionsOf(PropertyId measure) => _links.OptionsOf(measure);
+
         private bool LinkPending => _links.Pending;
 
         private string LinkPendingText => _links.PendingText;

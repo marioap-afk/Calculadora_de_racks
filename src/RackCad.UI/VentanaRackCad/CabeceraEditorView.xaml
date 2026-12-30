@@ -171,8 +171,40 @@
                             AutomationProperties.Name="Restaurar el estándar de la cabecera" Click="OnRestoreClick" />
                     <Button x:Name="CloseEditorButton" Content="Cerrar el editor" Style="{StaticResource HeadButton}" IsEnabled="{Binding CanClose}"
                             AutomationProperties.Name="Cerrar el editor de esta cabecera" Click="OnCloseEditorClick" />
+                    <Button x:Name="MoreButton" Content="Más" Style="{StaticResource HeadButton}" AutomationProperties.Name="Más acciones de la cabecera"
+                            AutomationProperties.ItemStatus="{Binding MoreItemStatus}" Click="OnMoreClick" />
                     </WrapPanel>
                 </WrapPanel>
+                <!-- I-95: the entries of «Más», a row of their own under the head, as in the other editors. -->
+                <Border x:Name="MorePanel" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="6" BorderThickness="1" CornerRadius="4" MaxWidth="360"
+                        BorderBrush="{DynamicResource ShellBorderBrush}" Background="{DynamicResource ShellSurfaceBrush}"
+                        Visibility="{Binding IsMoreOpen, Converter={StaticResource FlagToVisibility}}">
+                    <StackPanel>
+                        <Button x:Name="SaveToLibraryButton" Content="Guardar en biblioteca…" HorizontalContentAlignment="Left" Padding="10,3"
+                                Style="{StaticResource SecondaryButtonStyle}" AutomationProperties.Name="Guardar la cabecera en la biblioteca de diseños"
+                                Click="OnSaveToLibraryClick" />
+                        <Button x:Name="SaveAsTemplateButton" Content="Guardar como plantilla…" HorizontalContentAlignment="Left" Padding="10,3" Margin="0,4,0,0"
+                                Style="{StaticResource SecondaryButtonStyle}" AutomationProperties.Name="Guardar la cabecera como plantilla"
+                                Click="OnOpenTemplateSaveClick" />
+                        <TextBlock x:Name="SaveBlockedText" Text="{Binding SaveBlockedText}" Style="{StaticResource OptionalText}"
+                                   Margin="0,4,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="TemplateSavePanel" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="8" BorderThickness="1" CornerRadius="4" MaxWidth="480"
+                        BorderBrush="{DynamicResource ShellBorderBrush}" Background="{DynamicResource ShellSurfaceBrush}"
+                        Visibility="{Binding IsTemplateSaveOpen, Converter={StaticResource FlagToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="Nombre de la plantilla" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                        <TextBox x:Name="NewTemplateNameBox" Padding="4,3" Margin="0,2,0,0" AutomationProperties.Name="Nombre de la plantilla"
+                                 Text="{Binding NewTemplateName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="{Binding TemplateSaveNote}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                        <WrapPanel Margin="0,6,0,0">
+                            <Button x:Name="TemplateSaveButton" Content="Guardar plantilla" Style="{StaticResource SmallButton}" Click="OnTemplateSaveClick" />
+                            <Button x:Name="TemplateCancelButton" Content="Cancelar" Style="{StaticResource SmallButton}"
+                                    AutomationProperties.Name="Cancelar la plantilla" Click="OnTemplateCancelClick" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
                 <!-- The cabecera of a post inside the editor of its rack: back to the rack, apply to its draft, copy to other posts. -->
                 <WrapPanel x:Name="EmbeddedHead" Visibility="{Binding IsEmbedded, Converter={StaticResource FlagToVisibility}}">
                     <Button x:Name="BackButton" Content="{Binding BackText}" Style="{StaticResource HeadButton}"
