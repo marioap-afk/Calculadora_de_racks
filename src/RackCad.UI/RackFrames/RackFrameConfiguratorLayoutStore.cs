@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using RackCad.Application.Settings;
 
 namespace RackCad.UI.RackFrames
 {
@@ -22,11 +23,9 @@ namespace RackCad.UI.RackFrames
 
     internal static class RackFrameConfiguratorLayoutStore
     {
-        private static readonly string LayoutDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "RackCad");
+        private static string LayoutDirectory => UserProfileFolders.Local;
 
-        private static readonly string LayoutPath = Path.Combine(LayoutDirectory, "RackFrameConfigurator.layout");
+        internal static string LayoutPath => Path.Combine(LayoutDirectory, "RackFrameConfigurator.layout");
 
         public static RackFrameConfiguratorLayoutSettings Load()
         {
