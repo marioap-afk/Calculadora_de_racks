@@ -110,7 +110,7 @@ namespace RackCad.UI.VentanaRackCad
 
         private int Mark(RackEditorDrawingChange change, (SessionId Session, string RackId) key, Action editHere)
         {
-            change.MarkChanged(() => Reread(key.Session, key.RackId, editHere));
+            change.MarkChanged(() => Reread(key.Session, key.RackId, editHere), mayDiffer: TheViewsMayDifferAgain(key, change, editHere));
             return 1;
         }
 
@@ -124,6 +124,21 @@ namespace RackCad.UI.VentanaRackCad
                    || (_cantileverDrafts.TryGetValue(key, out var cantilever) && cantilever.Editor.DrawingChange.IsChanged)
                    || (_camaDrafts.TryGetValue(key, out var cama) && cama.Editor.DrawingChange.IsChanged)
                    || (_cabeceraDrafts.TryGetValue(key, out var cabecera) && cabecera.Editor.DrawingChange.IsChanged);
+        }
+
+        // I-95: «Actualizar» of that editor would ask first: «Actualizar todo» asks too, and never takes something out of the drawing by itself.
+        private bool AsksBeforeWriting(SessionId session, string rackId) => ChangeOf(session, rackId)?.AsksFirst == true;
+
+        private RackEditorDrawingChange ChangeOf(SessionId session, string rackId)
+        {
+            var key = (session, rackId);
+            return _dynamicDrafts.TryGetValue(key, out var dynamic) ? dynamic.Editor.DrawingChange
+                : _selectiveDrafts.TryGetValue(key, out var selective) ? selective.Editor.DrawingChange
+                : _pushBackDrafts.TryGetValue(key, out var pushBack) ? pushBack.Editor.DrawingChange
+                : _cantileverDrafts.TryGetValue(key, out var cantilever) ? cantilever.Editor.DrawingChange
+                : _camaDrafts.TryGetValue(key, out var cama) ? cama.Editor.DrawingChange
+                : _cabeceraDrafts.TryGetValue(key, out var cabecera) ? cabecera.Editor.DrawingChange
+                : null;
         }
 
         // «Volver a leer del dibujo»: the read of «Editar aquí» of the system (the door …ABRIR), for the rack of the editor, in its drawing.

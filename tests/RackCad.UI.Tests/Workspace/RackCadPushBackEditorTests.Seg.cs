@@ -377,13 +377,13 @@ namespace RackCad.UI.Tests
         }
 
         [Fact]
-        public void NuevoFromADesignWithTheDormantHalfOfASideBIsRefusedWithTheWordsOfTheDoor()
+        public void NuevoFromADesignWithTheDormantHalfOfASideBOpensAndSaysThatTheNewRackDoesNotCarryIt()
         {
             var rig = new Rig();
             var project = new RackProjectStore().Deserialize(Envelope("pb-21-cola").Design);
-            Assert.False(rig.Window.OpenDesignAsNewRack(project, "Cola"));
-            Assert.Contains("mitad dormida de un lado B", rig.Window.ActionMessage);
-            Assert.Null(rig.Window.NewPushBackEditor);
+            Assert.True(rig.Window.OpenDesignAsNewRack(project, "Cola"), rig.Window.ActionMessage);
+            Assert.Contains(RackCadWindowViewModel.UnusedHalfOfANewText, rig.Window.NewPushBackEditor.Message);
+            Assert.Empty(rig.Door.Writes);
         }
     }
 }

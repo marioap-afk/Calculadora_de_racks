@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RackCad.Application.Systems.Shared;
 using RackCad.Application.VentanaRackCad;
 using RackCad.Application.Workspace;
 using RackCad.UI.VentanaRackCad;
@@ -151,6 +152,109 @@ namespace RackCad.UI.Tests
             SelectView(rig, "DIN-1", "2A2");
             Assert.Same(editor, rig.Window.ActiveDynamicEditor);
             Assert.Single(door.Reads);
+        }
+
+        // ------------------------------------------------------------------ after a «U»
+
+        // The editor made the views equal and a command changed the drawing (a «U» gives each one its design back): a click reads the view.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AfterAnUndoOfTheUpdateThatMadeThemEqualAClickOpensTheViewUnlessThereAreChanges(bool changes)
+        {
+            var (rig, door) = Differing();
+            SelectView(rig, "DIN-1", "2A2");
+            door.Rest();
+            var editor = rig.Window.ActiveDynamicEditor;
+            RequestWrite(editor);
+            editor.DrawingChange.ConfirmUpdate();
+            door.AnswerLastWrite(true);
+            Assert.False(editor.DrawingChange.HasNotice);
+
+            rig.ForeignCommand();
+            Assert.Contains(RackEditorDrawingChange.MayDifferAgainText, editor.DrawingChange.Text);
+            Assert.Single(door.Reads); // nothing is read on its own
+
+            if (changes) Change(editor);
+            SelectView(rig, "DIN-1", "2A1");
+            Assert.Equal(changes ? 1 : 2, door.Reads.Count);
+            Assert.Same(editor, rig.Window.ActiveDynamicEditor);
+            if (changes)
+            {
+                Assert.Equal(RackCadWindowViewModel.PerhapsOtherViewHeldText, rig.Window.ActionMessage);
+                return;
+            }
+
+            Assert.Equal("2A1", door.Chosen.Last()!.View);
+            door.Rest();
+            Assert.NotSame(editor, rig.Window.ActiveDynamicEditor);
+            Assert.True(rig.Window.ActiveDynamicEditor.DrawingChange.ViewsDiffer);
+        }
+
+        // The door asked for a click in a view and the editor was open: that click has to read it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AfterARefusalBecauseTheViewsDifferTheClickItAsksForReadsTheView(bool ofAWrite)
+        {
+            var (rig, door) = Differing();
+            door.Differ = false;
+            SelectView(rig, "DIN-1", "2A1");
+            door.Rest();
+            var editor = rig.Window.ActiveDynamicEditor;
+            var name = editor.Name;
+            door.Differ = true;
+            if (ofAWrite)
+            {
+                Change(editor);
+                RequestWrite(editor);
+                door.AnswerLastWrite(false, RackSiblingDesigns.DivergentText);
+                editor.Name = name;
+                Assert.False(editor.IsDirty);
+            }
+            else
+            {
+                rig.ForeignCommand();
+                editor.DrawingChange.Reread();
+                door.RefuseLastDynamicRead(RackSiblingDesigns.DivergentText);
+            }
+
+            Assert.True(editor.DrawingChange.IsChanged);
+            var before = door.Reads.Count;
+            SelectView(rig, "DIN-1", "2A2");
+            Assert.Equal(before + 1, door.Reads.Count);
+            Assert.Equal("2A2", door.Chosen.Last()!.View);
+        }
+
+        // ------------------------------------------------------------------ a view the design no longer has
+
+        [Fact]
+        public void AViewTheDesignNoLongerHasLetsActualizarRunWithoutChangesAndItAsksFirst()
+        {
+            var editor = OpenedWith(out var rig, 0, 98);
+            Assert.False(editor.IsDirty);
+            Assert.Equal(RackCadWindowViewModel.OrphansText, editor.DrawingChange.Text);
+            Assert.True(editor.CanUpdate);
+            RequestWrite(editor);
+            Assert.Empty(rig.Door.Writes);
+            Assert.Equal(RackCadWindowViewModel.ConfirmOrphansText, editor.DrawingChange.ConfirmText);
+            editor.DrawingChange.ConfirmUpdate();
+            Assert.Single(rig.Door.Writes);
+            rig.Door.AnswerLastWrite(true);
+            Assert.False(editor.DrawingChange.HasNotice);
+
+            // Every view is there, or none is (then «Actualizar» is not the remedy): nothing to offer.
+            Assert.False(OpenedWith(out _, 0, 1).DrawingChange.HasNotice);
+            Assert.False(OpenedWith(out _, 98, 99).DrawingChange.HasNotice);
+        }
+
+        private static DynamicEditorViewModel OpenedWith(out Rig rig, params int[] posts)
+        {
+            rig = new Rig();
+            var entry = Listed.Single(e => e.RackId == "DIN-1") with { ViewAddresses = posts.Select(RackViewAddress.Post).ToArray() };
+            rig.Summary.ListResponder = (_, _) => BrowserRackList.Ready(new[] { entry });
+            rig.Window.RackList.Reload();
+            return (DynamicEditorViewModel)rig.Open(Dynamic);
         }
     }
 }

@@ -129,6 +129,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 if (!read.Found)
                 {
+                    NoteThatTheViewsDiffer(request, read.Reason); // I-95
                     Say("No se pudo abrir el rack: " + (read.Reason ?? "sin detalle."), failed: true);
                     return;
                 }
@@ -176,6 +177,10 @@ namespace RackCad.UI.VentanaRackCad
                 WirePushBack(editor);
                 _pushBackDrafts[key] = new PushBackDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
                 OpenedFromAView(request, editor.DrawingChange, EditPushBackHere); // I-95 (G7)
+                OfferToTakeOutTheOrphans(request, editor.DrawingChange, EditPushBackHere, () => draft.System == null ? null
+                    : new PushBackViewAvailabilityFacts(draft.Computation.LateralCortes.Select(cut => cut.PostIndex), draft.System.IsComposite)); // I-95
+                if (PushBackDoorRules.KeepsAnUnusedHalf(project.PushBackDesign)) // I-95: it opens, and says what a write takes away
+                    editor.KeepTheUnusedHalf(read.DesignJson, () => Reread(key.Session, key.RackId, EditPushBackHere));
                 WireTemplates(request.Session, editor); // I-76
                 RememberTemplates(request.Session, read.Templates);
                 _showPanel = false;
@@ -435,6 +440,7 @@ namespace RackCad.UI.VentanaRackCad
         {
             failure = null;
             PushBackDraftEditor draft;
+            string unusedHalf = null; // I-95: the design that keeps half of a side B it does not use
             if (seed.Project == null)
             {
                 draft = PushBackDraftEditor.CreateNew(_catalog());
@@ -448,13 +454,9 @@ namespace RackCad.UI.VentanaRackCad
                     return null;
                 }
 
-                // PB-S10 also here (review of 24adfee7, point 6): a design that keeps the dormant half of a side B (a library one, or the copy
-                // of «Duplicar») is outside the guarantee of the editable state, as the door refuses it.
-                if (IsOutsideTheGuarantee(design) || IsOutsideTheGuarantee(seed.Edit?.PushBackDesign))
-                {
-                    failure = DormantTailText;
-                    return null;
-                }
+                // I-95: a design that keeps half of a side B it does not use opens as the door opens it. Nothing of its origin is written; the
+                // new rack is born without that half while it has one way, and the window says it.
+                if (PushBackDoorRules.KeepsAnUnusedHalf(design)) unusedHalf = new RackProjectStore().Serialize(RackProject.ForPushBack(design));
 
                 draft = new PushBackDraftEditor(_catalog());
                 if (!draft.LoadFrom(design, seed.Name))
@@ -492,21 +494,20 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             var items = LoadDraftItems(editor, seed); // I-77-L02
+            if (unusedHalf != null) editor.KeepTheUnusedHalf(unusedHalf, reread: null);
             WirePushBack(editor);
             _pushBackDrafts[(session, rackId)] = new PushBackDraftEntry(session, editor);
             WireTemplates(session, editor); // I-76
             NeedTemplates(session);
             if (literal != null) editor.OfferReopen();
-            if (seed.Project != null) editor.Say(OpenedText(label, seed, taken, template?.Notice, items, literal), error: false);
+            if (seed.Project != null) editor.Say(OpenedText(label, seed, taken, template?.Notice, items, literal, unusedHalf == null && !PushBackDoorRules.KeepsAnUnusedHalf(seed.Edit?.PushBackDesign) ? null : UnusedHalfOfANewText), error: false);
             else if ((taken ?? literal) is { } note) editor.Say(note, error: false);
             return editor;
         }
 
-        // What the door says of a design with the dormant half of a side B (PushBackDoorRules.AnswerForOpen), for «Nuevo» from a design.
-        private const string DormantTailText = "Este Push Back guarda la mitad dormida de un lado B que la ventana todavía no edita." + PushBackDoorRules.UseClassicText;
-
-        private static bool IsOutsideTheGuarantee(RackCad.Domain.Systems.PushBack.PushBackDesign design)
-            => design != null && PushBackEditableState.SupportOf(design) == PushBackEditableSupport.DormantCompositeTail;
+        // «Nuevo» from a design that keeps half of a side B it does not use (I-95).
+        internal const string UnusedHalfOfANewText =
+            "El diseño de origen guarda la mitad de un lado B que no usa: el rack nuevo no la lleva mientras sea de un solo sentido. Para llevarla, marca «Rack de dos sentidos (lado B)». El original no cambia.";
 
         private static RackCad.Domain.Systems.PushBack.PushBackDesign CopyOfPushBackDesign(RackCad.Domain.Systems.PushBack.PushBackDesign design)
         {

@@ -241,11 +241,57 @@ namespace RackCad.UI.Tests
             rig.Window.OpenRack("PB-1");
             rig.Window.EditPushBackHere();
             var request = rig.Door.PushBackReads.Last();
-            var tail = Envelope("pb-21-cola");
-            rig.Door.ReadPushBack(PushBackDoorRules.AnswerForOpen(request.RequestId, "PB-1", tail.Kind, tail.Name, tail.Design));
+            rig.Door.ReadPushBack(PushBackDoorRules.AnswerForOpen(request.RequestId, "PB-1", RackEmbedDocument.KindDynamic, "D", "{}"));
             Assert.Null(rig.Window.ActivePushBackEditor);
             Assert.True(rig.Window.ActionFailed);
-            Assert.Contains("RACKEDITAR", rig.Window.ActionMessage);
+            Assert.Contains("El rack no es un Push Back", rig.Window.ActionMessage);
+        }
+
+        // The side B in use, with its first front.
+        private static void UseSideB(PushBackEditorViewModel editor)
+        {
+            editor.TwoWay = true;
+            editor.IsSideB = true;
+            editor.SelectFront(0);
+            editor.SetFrontBlank(false);
+            Assert.True(editor.Draft.Design?.IsComposite, editor.Message);
+        }
+
+        // I-95: every rack that can be edited opens with a click; this one says what its write takes away, and asks first.
+        [Fact]
+        public void ARackThatKeepsHalfOfASideBItDoesNotUseOpensAndLosesItOnlyWhenTheUserConfirms()
+        {
+            var rig = new Rig();
+            var editor = rig.OpenEditor("PB-1", "pb-21-cola", "Cola");
+            var notice = editor.DrawingChange;
+            Assert.False(editor.IsDirty);
+            Assert.Equal(RackEditorDrawingChange.UnusedHalfText, notice.Text);
+            Assert.True(editor.CanUpdate, editor.UpdateBlockedText);
+
+            editor.RequestWrite();
+            Assert.Empty(rig.Door.Writes);
+            Assert.Equal(RackEditorDrawingChange.ConfirmUnusedHalfText, notice.ConfirmText);
+            notice.CancelUpdate();
+            Assert.Empty(rig.Door.Writes);
+
+            // With the side B in use the half is in the design again: nothing is lost and nothing is said.
+            UseSideB(editor);
+            var used = editor.Draft.DesignJson();
+            Assert.False(notice.HasNotice);
+
+            // «Descartar» goes back to what the drawing has, with the half: the same gestures give the same rack.
+            editor.Discard();
+            Assert.False(editor.IsDirty);
+            Assert.True(notice.HasNotice);
+            UseSideB(editor);
+            Assert.Equal(used, editor.Draft.DesignJson());
+
+            editor.Discard();
+            editor.RequestWrite();
+            notice.ConfirmUpdate();
+            Assert.Single(rig.Door.Writes);
+            rig.Door.AnswerLastWrite(true, "Escrito.");
+            Assert.False(notice.HasNotice);
         }
 
         [Fact]

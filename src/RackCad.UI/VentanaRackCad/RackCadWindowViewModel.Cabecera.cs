@@ -266,6 +266,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 if (!read.Opens)
                 {
+                    NoteThatTheViewsDiffer(request, read.Reason); // I-95
                     Say("No se pudo abrir la cabecera: " + (read.Reason ?? "sin detalle."), failed: true);
                     return;
                 }

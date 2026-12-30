@@ -55,13 +55,16 @@ namespace RackCad.Application.VentanaRackCad
     /// <summary>The rules of the door of Push Back that need no AutoCAD, so they are tested where AutoCAD is not.</summary>
     public static class PushBackDoorRules
     {
-        /// <summary>What a rack that the window cannot open says, with the way out (the classic editor).</summary>
-        public const string UseClassicText = " Usa RACKEDITAR para abrirlo con el editor clásico.";
+        /// <summary>
+        /// I-95: the design keeps the modules of a side B the rack does not use (a parked composite tail). The editor opens it, but a write of the
+        /// rack in one way leaves those modules out, as the classic editor does without a word: the window says it and asks first.
+        /// </summary>
+        public static bool KeepsAnUnusedHalf(PushBackDesign design)
+            => PushBackEditableState.SupportOf(design) == PushBackEditableSupport.DormantCompositeTail;
 
         /// <summary>
         /// The answer of RACKPUSHBACKABRIR for the envelope of the first view of the rack: its kind must be Push Back and its inner design a
-        /// readable Push Back. A one-way rack that keeps the modules of a parked composite tail is outside the guarantee of the editable
-        /// state (it would lose them), so the window does not open it, as the full draft of the pilot does not.
+        /// readable Push Back. A one-way rack that keeps the modules of a parked composite tail opens too (I-95): <see cref="KeepsAnUnusedHalf"/>.
         /// </summary>
         public static RackDesignRead AnswerForOpen(long requestId, string rackId, string kind, string name, string designJson, RackPropertiesRead properties = null)
         {
@@ -80,10 +83,6 @@ namespace RackCad.Application.VentanaRackCad
 
             if (project?.PushBackDesign == null)
                 return new RackDesignRead(requestId, rackId, false, kind, name, null, "Datos de sistema Push Back inválidos.");
-
-            if (PushBackEditableState.SupportOf(project.PushBackDesign) == PushBackEditableSupport.DormantCompositeTail)
-                return new RackDesignRead(requestId, rackId, false, kind, name, null,
-                    "Este Push Back guarda la mitad dormida de un lado B que la ventana todavía no edita." + UseClassicText);
 
             return new RackDesignRead(requestId, rackId, true, kind, name, designJson, null, properties);
         }

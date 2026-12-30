@@ -160,6 +160,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 if (!read.Opens)
                 {
+                    NoteThatTheViewsDiffer(request, read.Reason); // I-95
                     Say("No se pudo abrir la línea: " + (read.Reason ?? "sin detalle."), failed: true);
                     return;
                 }
@@ -208,6 +209,8 @@ namespace RackCad.UI.VentanaRackCad
                 WireCantilever(editor);
                 _cantileverDrafts[key] = new CantileverDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
                 OpenedFromAView(request, editor.DrawingChange, EditCantileverHere); // I-95 (G7)
+                OfferToTakeOutTheOrphans(request, editor.DrawingChange, EditCantileverHere,
+                    () => draft.IsResolved ? new CantileverViewAvailabilityFacts(draft.Computation.Line.Stations.Count) : null); // I-95
                 _showPanel = false;
                 Say(string.Empty, failed: false);
                 RaiseDynamic();

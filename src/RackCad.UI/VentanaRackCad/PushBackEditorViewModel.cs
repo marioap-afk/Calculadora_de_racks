@@ -237,6 +237,10 @@ namespace RackCad.UI.VentanaRackCad
 
         // The JSON read of a rack that could not be recomposed: what the draft «is» while it has no valid design of its own.
         private string _readJson;
+
+        // I-95: the JSON read of a rack that keeps half of a side B it does not use. The draft of one way leaves that half out of its design, so
+        // «Descartar» loads this one again, never the baseline; null once the rack is written.
+        private string _jsonWithTheUnusedHalf;
         private string _baselineName = string.Empty;
         private string _message = string.Empty;
         private bool _messageIsError;
@@ -840,6 +844,16 @@ namespace RackCad.UI.VentanaRackCad
             }, null, refusalOnThrow: true);
         }
 
+        /// <summary>
+        /// I-95: the design read keeps half of a side B the rack does not use (<see cref="PushBackDoorRules.KeepsAnUnusedHalf"/>): «Descartar» gives
+        /// it back, and for a rack of the drawing (with <paramref name="reread"/>) the notice says that a write of one way takes it out.
+        /// </summary>
+        internal void KeepTheUnusedHalf(string readJson, Action reread)
+        {
+            _jsonWithTheUnusedHalf = readJson;
+            if (reread != null) DrawingChange.MarkUnusedHalf(() => _draft.Design?.IsComposite != true, reread);
+        }
+
         /// <summary>«Descartar»: the draft goes back to what was last read from the drawing or written to it in this editor.</summary>
         public void Discard()
         {
@@ -852,7 +866,8 @@ namespace RackCad.UI.VentanaRackCad
             PushBackDesign baseline;
             try
             {
-                baseline = _baselineJson == null ? null : Store.Deserialize(_baselineJson)?.PushBackDesign;
+                var json = _jsonWithTheUnusedHalf ?? _baselineJson;
+                baseline = json == null ? null : Store.Deserialize(json)?.PushBackDesign;
             }
             catch (Exception ex)
             {
@@ -957,6 +972,7 @@ namespace RackCad.UI.VentanaRackCad
         public void MarkWritten(string message, string writtenJson, string writtenName)
         {
             _baselineJson = writtenJson;
+            _jsonWithTheUnusedHalf = null;
             _baselineName = (writtenName ?? string.Empty).Trim();
             _drawingChange?.Clear(); // T6 st: what was written is the drawing now
             _itemsTab?.Written(); // I-77-L02

@@ -17,6 +17,9 @@ namespace RackCad.UI.VentanaRackCad
     /// editor shows the one of the view that was clicked, the others stay, and only «Actualizar», which always asks first, makes them equal. And
     /// the rack is drawn with a value that is no longer in force (<see cref="OfferTheValueInForce"/>, <see cref="MarkOldValue"/>). In both the draft
     /// can be written without a change of its own (<see cref="OwesWrite"/>).
+    ///
+    /// And two reasons about what a write takes away or rewrites, which always ask first: a Push Back that keeps half of a side B it does not use
+    /// (<see cref="MarkUnusedHalf"/>), and a rack that RACKPROYECTAR does not take until it is written again (<see cref="MarkOwesRewrite"/>).
     /// </summary>
     public sealed class RackEditorDrawingChange : ObservableObject
     {
@@ -33,6 +36,8 @@ namespace RackCad.UI.VentanaRackCad
 
         internal const string InsertDirtyText = "El dibujo cambió desde que se leyó: escribe antes el borrador con «Actualizar», o vuelve a leer del dibujo, para insertar vistas.";
 
+        internal const string MayDifferAgainText = "Si deshiciste el «Actualizar» que igualó sus vistas, haz clic en la vista que quieras ver.";
+
         internal const string ViewsDifferText = "Las vistas de este rack no tienen el mismo diseño. El editor muestra el de la vista que elegiste; las otras siguen como están. "
                                                 + "«Actualizar» escribe este diseño en todas, y antes pregunta. Para ver otro, haz clic en su vista.";
 
@@ -44,6 +49,13 @@ namespace RackCad.UI.VentanaRackCad
 
         internal const string OldValueText = "El rack sigue dibujado con el valor anterior de una variable; el editor ya muestra el vigente. Pulsa «Actualizar» para redibujarlo.";
 
+        internal const string UnusedHalfText = "Este Push Back guarda la mitad de un lado B que no usa. Verlo no cambia nada; «Actualizar» con un solo sentido la quita del dibujo, y antes pregunta. "
+                                               + "Para conservarla, marca «Rack de dos sentidos (lado B)» y deja al menos un frente en el lado B.";
+
+        internal const string ConfirmUnusedHalfText = "¿Quitar del dibujo la mitad del lado B que este rack guarda sin usar? Un «U» en AutoCAD la devuelve.";
+
+        internal const string InsertUnusedHalfText = "Este Push Back guarda la mitad de un lado B que no usa: decide antes con «Actualizar» si se quita, o activa el lado B.";
+
         private readonly Func<bool> _isDirty;
         private readonly Func<bool> _isWriting;
         private readonly Action _write;
@@ -52,8 +64,12 @@ namespace RackCad.UI.VentanaRackCad
         private bool _changed;
         private bool _confirming;
         private bool _viewsDiffer;
+        private bool _mayDiffer; // I-95: this editor made its views equal, and a command (a «U») changed the drawing after it
         private string _valueText; // I-95: about a value that changed while the rack was placed; null when none
         private bool _owesValue;
+        private Func<bool> _losesHalf; // I-95: whether a write of the draft as it is now leaves out the half of the side B; null when the rack keeps none
+        private string _rewriteText; // I-95: why the rack must be written again although nothing changed; null when it must not
+        private string _rewriteQuestion;
 
         /// <param name="isDirty">Whether the draft has changes not written.</param>
         /// <param name="isWriting">Whether AutoCAD is writing the draft (nothing is offered meanwhile).</param>
@@ -74,21 +90,29 @@ namespace RackCad.UI.VentanaRackCad
         public bool ViewsDiffer => _viewsDiffer;
 
         /// <summary>I-95: there is something to say (the panel shows).</summary>
-        public bool HasNotice => _changed || _viewsDiffer || _valueText != null;
+        public bool HasNotice => _changed || _viewsDiffer || _valueText != null || LosesTheUnusedHalf || _rewriteText != null;
+
+        /// <summary>I-95: a write of the draft as it is now takes the unused half of the side B out of the drawing.</summary>
+        internal bool LosesTheUnusedHalf => _losesHalf?.Invoke() == true;
 
         /// <summary>I-95: the drawing does not have what the editor shows, so «Actualizar» writes it also without changes.</summary>
-        internal bool OwesWrite => _viewsDiffer || _owesValue;
+        internal bool OwesWrite => _viewsDiffer || _owesValue || LosesTheUnusedHalf || _rewriteText != null;
 
         /// <summary>I-95: «Insertar vista…» waits.</summary>
-        internal bool BlocksInsert => _changed || _viewsDiffer;
+        internal bool BlocksInsert => _changed || _viewsDiffer || LosesTheUnusedHalf;
 
         internal bool IsDirty => _isDirty();
 
         internal bool IsWriting => _isWriting();
 
         /// <summary>The notice: with changes not written, what «Actualizar» and «Volver a leer del dibujo» do; empty without the mark.</summary>
-        public string Text => _changed ? (_isDirty() ? DirtyText : CleanText) + (_viewsDiffer ? " " + ViewsDifferText : string.Empty)
-            : _viewsDiffer ? ViewsDifferText : _valueText ?? string.Empty;
+        public string Text => Joined(
+            _changed ? (_isDirty() ? DirtyText : CleanText) : null,
+            _viewsDiffer ? ViewsDifferText : _changed ? (_mayDiffer ? MayDifferAgainText : null) : _valueText,
+            LosesTheUnusedHalf ? UnusedHalfText : null,
+            _rewriteText);
+
+        private static string Joined(params string[] parts) => string.Join(" ", Array.FindAll(parts, part => !string.IsNullOrEmpty(part)));
 
         /// <summary>«Volver a leer del dibujo» is on: the mark, the read of the window, and AutoCAD is not writing the draft.</summary>
         public bool CanReread => HasNotice && _reread != null && !_isWriting();
@@ -96,10 +120,22 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Actualizar» of a draft with changes over a drawing that changed asks first, inline.</summary>
         public bool IsConfirmingUpdate => _confirming;
 
-        public string ConfirmText => _viewsDiffer ? ConfirmViewsDifferText : ConfirmUpdateText;
+        /// <summary>The question names everything the write takes away.</summary>
+        public string ConfirmText
+        {
+            get
+            {
+                var text = Joined(
+                    _viewsDiffer ? ConfirmViewsDifferText : _changed && _isDirty() ? ConfirmUpdateText : null,
+                    LosesTheUnusedHalf ? ConfirmUnusedHalfText : null,
+                    _rewriteQuestion);
+                return text.Length > 0 ? text : ConfirmUpdateText;
+            }
+        }
 
         /// <summary>Why «Insertar vista…» waits while the mark is on (it writes the draft in the views first); empty without the mark.</summary>
-        internal string InsertBlockedText => _viewsDiffer ? InsertViewsDifferText : !_changed ? string.Empty : _isDirty() ? InsertDirtyText : InsertCleanText;
+        internal string InsertBlockedText => _viewsDiffer ? InsertViewsDifferText : _changed ? (_isDirty() ? InsertDirtyText : InsertCleanText)
+            : LosesTheUnusedHalf ? InsertUnusedHalfText : string.Empty;
 
         /// <summary>«Volver a leer del dibujo»: the read of «Editar aquí», asked by the gesture of the user.</summary>
         public void Reread()
@@ -129,7 +165,8 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         // Over other designs «Actualizar» always asks; over a drawing that changed, when the draft has changes.
-        private bool AsksFirst => _viewsDiffer || (_changed && _isDirty());
+        // I-95: and always when the write takes something out of the drawing that nobody asked to take.
+        internal bool AsksFirst => _viewsDiffer || (_changed && _isDirty()) || LosesTheUnusedHalf || _rewriteText != null;
 
         /// <summary>I-95: the window opened the design of one view and the others have another one.</summary>
         internal void MarkViewsDiffer(Action reread)
@@ -153,6 +190,24 @@ namespace RackCad.UI.VentanaRackCad
             Offer(reread);
         }
 
+        /// <summary>
+        /// I-95: the rack keeps half of a side B it does not use. <paramref name="loses"/> is asked every time: with the side B in use again the
+        /// draft carries that half, and there is nothing to say or to ask.
+        /// </summary>
+        internal void MarkUnusedHalf(Func<bool> loses, Action reread)
+        {
+            _losesHalf = loses;
+            Offer(reread);
+        }
+
+        /// <summary>I-95: the rack must be written again although nothing changed (RACKPROYECTAR does not take it as it is).</summary>
+        internal void MarkOwesRewrite(string text, string question, Action reread)
+        {
+            _rewriteText = text;
+            _rewriteQuestion = question;
+            Offer(reread);
+        }
+
         private void Offer(Action reread)
         {
             _reread = reread;
@@ -161,9 +216,11 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>The window marks the editor, with the read that «Volver a leer del dibujo» asks for.</summary>
-        internal void MarkChanged(Action reread)
+        /// <param name="mayDiffer">I-95: the views of the rack may not carry the same design any more: a click in one of them reads it.</param>
+        internal void MarkChanged(Action reread, bool mayDiffer = false)
         {
             _reread = reread;
+            _mayDiffer |= mayDiffer;
             var was = _changed;
             _changed = true;
             Raise();
@@ -173,8 +230,13 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>AutoCAD wrote the draft of the editor: what was written is the drawing now.</summary>
         internal void Clear()
         {
-            if (!HasNotice && !_confirming) return;
+            var said = HasNotice || _confirming;
+            _losesHalf = null; // also when it says nothing now: what was written is what the drawing has
+            if (!said) return;
             _changed = false;
+            _mayDiffer = false;
+            _rewriteText = null;
+            _rewriteQuestion = null;
             _viewsDiffer = false;
             _valueText = null;
             _owesValue = false;

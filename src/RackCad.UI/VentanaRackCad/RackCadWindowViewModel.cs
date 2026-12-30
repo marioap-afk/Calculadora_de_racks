@@ -7,6 +7,7 @@ using RackCad.Application.Catalogs;
 using RackCad.Application.Persistence;
 using RackCad.Application.ProjectVariables;
 using RackCad.Application.Systems.Dynamic;
+using RackCad.Application.Systems.Selective;
 using RackCad.Application.Systems.Shared;
 using RackCad.Domain.Systems.Dynamic;
 using RackCad.Application.VentanaRackCad;
@@ -513,6 +514,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 if (!read.Opens)
                 {
+                    NoteThatTheViewsDiffer(request, read.Reason); // I-95
                     Say("No se pudo abrir el rack: " + (read.Reason ?? "sin detalle."), failed: true);
                     return;
                 }
@@ -552,6 +554,8 @@ namespace RackCad.UI.VentanaRackCad
                 WireSelective(editor); // E2 P3 and E2 seguridad: the same wiring as the new Selectivo of «Nuevo»
                 _selectiveDrafts[key] = new SelectiveDraftEntry(request.Session, editor, RackList.ListedNameOf(request.RackId));
                 OpenedFromAView(request, editor.DrawingChange, EditSelectiveHere); // I-95 (G7)
+                OfferToTakeOutTheOrphans(request, editor.DrawingChange, EditSelectiveHere, () => draft.System == null ? null
+                    : new SelectiveViewAvailabilityFacts(SelectiveDepthLayout.Count(draft.System), new SelectiveLateralBuilder().Cortes(draft.System, draft.Catalog).Select(cut => cut.PostIndex))); // I-95
                 WireTemplates(request.Session, editor); // I-76
                 RememberTemplates(request.Session, read.Templates);
                 RememberSystemTemplates(request.Session, read.SystemTemplates);
@@ -824,6 +828,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 if (!read.Found)
                 {
+                    NoteThatTheViewsDiffer(request, read.Reason); // I-95
                     Say("No se pudo abrir el rack: " + (read.Reason ?? "sin detalle."), failed: true);
                     return;
                 }
@@ -869,6 +874,8 @@ namespace RackCad.UI.VentanaRackCad
                 Wire(editor);
                 _dynamicDrafts[key] = new DynamicDraftEntry(request.Session, editor);
                 OpenedFromAView(request, editor.DrawingChange, EditDynamicHere); // I-95 (G7)
+                OfferToTakeOutTheOrphans(request, editor.DrawingChange, EditDynamicHere, () => draft.System == null ? null
+                    : new DynamicViewAvailabilityFacts(new DynamicSystemLateralBuilder().Cortes(draft.System, draft.Catalog).Select(cut => cut.PostIndex))); // I-95
                 WireTemplates(request.Session, editor); // I-76
                 RememberTemplates(request.Session, read.Templates);
                 _showPanel = false;
@@ -990,6 +997,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 // I-95: every view has the design now. Before the editors take the answer: a new Selectivo notes there the value that moved.
                 if (written.Written) ForgetTheOpenedView(request);
+                else NoteThatTheViewsDiffer(request, written.Message);
 
                 // The write of a Selectivo (Selectivo E1-B): the same answer for the draft of its session and rack. T4 cb: and of a cabecera.
                 if (request.IsCabecera) CabeceraWritten(request, written);

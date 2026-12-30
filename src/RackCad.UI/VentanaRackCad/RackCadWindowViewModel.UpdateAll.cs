@@ -58,7 +58,8 @@ namespace RackCad.UI.VentanaRackCad
             _updateAllDoor = door as IRackCadUpdateAllDoorPort;
             if (_updateAllDoor == null) return;
             // T6 integration (at + st): the mark «El dibujo cambió» of the editors (st); «Variables» (rack null) has none.
-            UpdateAllStaleProbe ??= (session, rackId) => !string.IsNullOrWhiteSpace(rackId) && IsDrawingChanged(session, rackId);
+            UpdateAllStaleProbe ??= (session, rackId) => !string.IsNullOrWhiteSpace(rackId)
+                && (IsDrawingChanged(session, rackId) || AsksBeforeWriting(session, rackId)); // I-95: what its own «Actualizar» asks
             _updateAllDoor.UpdateAllWritten += OnUpdateAllWritten;
             _updateAllDoor.RequestStarted += OnUpdateAllStarted;
 
@@ -132,11 +133,26 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (!_confirmingUpdateAll) return string.Empty;
                 var stale = UpdateAllEligibility.PossiblyStale.Select(c => UpdateAllText.Quoted(c.Name)).ToList();
-                return UpdateAllText.List(stale) + (stale.Count == 1 ? " puede estar desactualizado" : " pueden estar desactualizados")
-                       + ": corrió una orden en AutoCAD desde que se leyeron. «Actualizar todo» escribirá "
-                       + (stale.Count == 1 ? "su borrador" : "sus borradores") + " encima de lo que hay ahora en el dibujo.";
+                // I-95: the reason of each one that asks for something else than a command that ran.
+                var session = Panel.PresentedSession;
+                var asked = UpdateAllEligibility.PossiblyStale.Where(c => session.HasValue && !string.IsNullOrWhiteSpace(c.RackId) && !IsDrawingChanged(session.Value, c.RackId)
+                        && AsksBeforeWriting(session.Value, c.RackId))
+                    .ToDictionary(c => c, c => ChangeOf(session.Value, c.RackId).ConfirmText);
+                if (asked.Count > 0)
+                {
+                    var changed = UpdateAllEligibility.PossiblyStale.Where(c => !asked.ContainsKey(c)).Select(c => UpdateAllText.Quoted(c.Name)).ToList();
+                    return string.Join(" ", asked.Select(p => UpdateAllText.Quoted(p.Key.Name) + ": " + p.Value)
+                        .Concat(changed.Count == 0 ? Array.Empty<string>() : new[] { StaleText(changed) }));
+                }
+
+                return StaleText(stale);
             }
         }
+
+        private static string StaleText(IReadOnlyList<string> stale)
+            => UpdateAllText.List(stale) + (stale.Count == 1 ? " puede estar desactualizado" : " pueden estar desactualizados")
+                       + ": corrió una orden en AutoCAD desde que se leyeron. «Actualizar todo» escribirá "
+                       + (stale.Count == 1 ? "su borrador" : "sus borradores") + " encima de lo que hay ahora en el dibujo.";
 
         /// <summary>The list of the last «Actualizar todo»: every draft with how it ended and why.</summary>
         public IReadOnlyList<UpdateAllResultRow> UpdateAllResults => _updateAllResults;

@@ -327,7 +327,7 @@ namespace RackCad.Tests
         // ------------------------------------------------------------------ the rules of the door
 
         [Fact]
-        public void TheReadOfTheDoorOpensOnlyAReadablePushBackInsideTheGuaranteeOfTheEditableState()
+        public void TheReadOfTheDoorOpensOnlyAReadablePushBack()
         {
             var text = PilotKit.Text("pb-01-base");
             var embed = new RackEmbedStore().Deserialize(text);
@@ -339,9 +339,12 @@ namespace RackCad.Tests
                 new RackProjectStore().Serialize(RackProject.ForDynamic(new RackCad.Domain.Systems.Dynamic.DynamicRackDesign()))).Found);
 
             var tail = new RackEmbedStore().Deserialize(PilotKit.Text("pb-21-cola"));
-            var refused = PushBackDoorRules.AnswerForOpen(2, "X", tail.Kind, tail.Name, tail.Design);
-            Assert.False(refused.Found);
-            Assert.EndsWith(PushBackDoorRules.UseClassicText, refused.Reason);
+            // I-95: half of a side B the rack does not use no longer closes the editor; the design arrives as it is, with that half.
+            var withTail = PushBackDoorRules.AnswerForOpen(2, "X", tail.Kind, tail.Name, tail.Design);
+            Assert.True(withTail.Found, withTail.Reason);
+            Assert.Equal(tail.Design, withTail.DesignJson);
+            Assert.True(PushBackDoorRules.KeepsAnUnusedHalf(new RackProjectStore().Deserialize(tail.Design).PushBackDesign));
+            Assert.False(PushBackDoorRules.KeepsAnUnusedHalf(new RackProjectStore().Deserialize(embed.Design).PushBackDesign));
 
             var opened = PushBackDoorRules.AnswerForOpen(3, "PB-1", embed.Kind, embed.Name, embed.Design);
             Assert.True(opened.Found);
