@@ -1,0 +1,70 @@
+# I-95 · Lo que solo hacía la ventana clásica de Propiedades
+
+Rama `fix/i95-clic-abre-todo`, después de `8c49abf14`. **Sin compilar ni probar:** la tarea lo prohibía. La ventana clásica, RACKMENU y los bloques sueltos no cambian.
+
+## 1. Inventario
+
+La clásica lee las propiedades sin abrir el diseño. Por eso era la única vía en cinco casos:
+
+| Acción | Mezzanine | Viga | Columna | Marco rígido | Editor que no abre |
+|---|---|---|---|---|---|
+| Ver propiedades y el contenido de cada vista | Solo clásica | Solo clásica | Solo clásica | Solo clásica | Solo clásica |
+| Crear, renombrar, cambiar y eliminar | Solo clásica | Solo clásica | Solo clásica | Solo clásica | Solo clásica |
+| Unificar vistas con propiedades distintas | Solo clásica | Solo clásica | Solo clásica | Solo clásica | Solo clásica |
+| Decir por qué son de solo lectura | Solo clásica | Solo clásica | Solo clásica | Solo clásica | Solo clásica |
+| Escribir sin redibujar el rack | Solo clásica | Solo clásica | Solo clásica | Solo clásica | Solo clásica |
+
+Los seis sistemas con pestaña «Propiedades» ya tenían todo salvo la última fila, que ahí no hace falta para retirar la clásica. Las del proyecto ya están en «Variables».
+
+## 2. Qué se trasladó
+
+Todo lo de la tabla, en **un solo panel** encima de la página, con la misma tabla que usan los editores:
+
+- **Dónde sale.** El botón «Propiedades de «X»…» aparece en la página propia del mezzanine, la viga, la columna o el marco abiertos, y en la página de cualquier rack de la lista que
+  no tenga abierto un editor con pestaña.
+- **Leer.** Solo ese botón o RACKPROPIEDADES. El clic en el dibujo ni lee ni escribe propiedades.
+- **Escribir.** Solo «Actualizar propiedades»: una transacción, un «U», sin redibujar. Usa el mismo borde que «Actualizar».
+- **RACKPROPIEDADES.** En esos cuatro sistemas abre el panel. Si el editor no abre, dice el motivo y lee las propiedades en la misma orden.
+- **Órdenes internas nuevas:** RACKPROPIEDADESABRIR (solo lee, sin marca de deshacer) y RACKPROPIEDADESAPLICAR.
+
+| Si ocurre esto | Qué hace |
+|---|---|
+| Otra orden cambió las propiedades desde la lectura | No escribe; conserva el borrador y dice cómo releer |
+| AutoCAD ocupado, otro dibujo o error al escribir | No escribe; conserva el borrador |
+| Datos ilegibles, de otra versión o tipo desconocido | Solo lectura, con el motivo |
+| Cerrar el panel o el dibujo con cambios | Pregunta, o impide cerrar el dibujo, como los demás borradores |
+| No se pueden leer | Lo dice y remite a la clásica, que sigue ahí |
+
+**Diferencia con la clásica:** ella unifica al momento; el panel lo deja en el borrador hasta «Actualizar propiedades».
+
+**Riesgo heredado, sin tocar:** si AutoCAD escribe y falla la relectura inmediata, el borde responde que no se escribieron. El borrador queda y un segundo intento se niega por
+haber cambiado; no se sobrescribe nada.
+
+## 3. Qué falta para retirar la clásica
+
+1. Pasar esta matriz y las suites.
+2. Decidir los bloques sueltos y sus metadatos.
+3. Cambiar los textos que remiten a RACKMENU: `ProjectVariablesBatch.cs`, `RackCadShortcuts.cs`, `RackSiblingCustomPropertiesGate.cs`, `RackProjectionRemedy.cs` y la página «Variables».
+
+## 4. Matriz de AutoCAD (pendiente, 0 de 16)
+
+P-01 a P-06 se repiten en mezzanine, viga, columna, marco rígido y un rack cuyo editor no abra (un Selectivo vinculado a una variable que falta).
+
+| Caso | Pasos | Se espera |
+|---|---|---|
+| P-01 | Guardar, clic en el bloque, mirar `DBMOD` | `DBMOD` 0; ni lectura de propiedades ni pasos de Deshacer. El botón está a la vista |
+| P-02 | Pulsar el botón | Aparecen las propiedades de ese rack; `DBMOD` sigue en 0 |
+| P-03 | Crear una, renombrar otra, cambiar un valor y eliminar otra; «Actualizar propiedades» | Se escriben en todas las vistas; el dibujo del rack no cambia |
+| P-04 | Un «U» | Vuelven todas las anteriores de una vez; el panel no se marca hasta ese «U» |
+| P-05 | Guardar, cerrar y abrir | Siguen ahí y la clásica muestra lo mismo |
+| P-06 | RACKPROPIEDADES y elegir el rack; repetir con el rack ya seleccionado | Una sola orden; el panel queda abierto. Si el editor no abre, la línea de órdenes dice el motivo |
+| P-07 | Vistas con propiedades distintas: elegir una, unificar y actualizar | Nada se escribe antes del final; después todas coinciden |
+| P-08 | Leer, cambiar con la clásica, y actualizar desde el panel | No escribe; conserva el borrador |
+| P-09 | Con cambios: «Cerrar», elegir otro rack, volver, cerrar el dibujo | Pregunta; el borrador sigue; el dibujo no se cierra |
+| P-10 | Dos dibujos con el mismo rack; cambiar de dibujo con el borrador abierto | Cada uno conserva el suyo; nunca se escribe en el otro |
+| P-11 | Texto a medio escribir en la línea de órdenes y pulsar «Actualizar propiedades»; «Dejar de esperar» | No se escribe; el borrador queda |
+| P-12 | Viga con cambios en su página y propiedades escritas desde el panel; luego «Actualizar» de la viga | Quedan el diseño nuevo y las propiedades nuevas |
+| P-13 | Rack de una referencia externa, bloque sin identidad y tipo de otra versión | No se escribe; se dice el motivo |
+| P-14 | Propiedad vinculada a una variable de texto; cambiar la variable | El panel enseña el texto nuevo |
+| P-15 | Selectivo, Dinámico, Push Back, Cantilever, cama y cabecera | Con el editor abierto no hay panel: siguen usando su pestaña |
+| P-16 | Panel abierto con la ventana estrecha, a 100 % y 150 %, en claro y oscuro | Botones legibles; la página de abajo se puede usar |

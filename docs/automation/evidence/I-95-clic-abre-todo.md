@@ -43,11 +43,11 @@ Por lectura del código. No se retiró ninguna orden ni botón.
 | Propiedades del proyecto | Sí | Sí |
 | Propiedades de un rack de los seis sistemas con pestaña | Sí | Sí, también antes de insertarlo |
 | Unificar propiedades distintas entre vistas | Sí, escribe al momento | Sí, en el borrador |
-| **Propiedades de mezzanine, viga, columna y marco rígido** | **Sí** | **No:** sus páginas no tienen la pestaña |
-| **Propiedades de un rack cuyo editor no abre** (por ejemplo, un vínculo a una variable que falta) | **Sí:** no necesita abrir el diseño | **No:** la ventana remite a la clásica |
-| Escribir solo las propiedades | Sí | No: «Actualizar» también redibuja el rack |
+| Propiedades de mezzanine, viga, columna y marco rígido | Sí | Sí, en un panel sobre la página ([I-95-propiedades.md](I-95-propiedades.md)) |
+| Propiedades de un rack cuyo editor no abre (por ejemplo, un vínculo a una variable que falta) | Sí: no necesita abrir el diseño | Sí, en el mismo panel |
+| Escribir solo las propiedades | Sí | Sí en ese panel; en los editores con pestaña, «Actualizar» también redibuja el rack |
 
-**Variables:** no se encontró nada que solo haga la clásica. **Propiedades:** las dos filas en negrita hay que resolverlas antes de retirar esa ventana. Hay además textos que
+**Variables:** no se encontró nada que solo haga la clásica. **Propiedades:** lo que faltaba se trasladó en una segunda entrega (I-95-propiedades.md). Quedan textos que
 remiten a RACKMENU: `ProjectVariablesBatch.cs`, `RackCadShortcuts.cs`, `RackSiblingCustomPropertiesGate.cs`, `RackProjectionRemedy.cs` y la página «Variables».
 
 ## 5. Falta comprobar en AutoCAD
