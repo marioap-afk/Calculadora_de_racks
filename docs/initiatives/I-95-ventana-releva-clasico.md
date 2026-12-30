@@ -61,12 +61,14 @@ Que nada necesite el editor clásico, y que un clic en cualquier vista editable 
 
 | Corte | Resultado | Estado |
 |---|---|---|
-| G1 | Larguero suelto: dibujar, guardar en la biblioteca y volver a abrir. Parte de `e05c21cfa` | En curso |
-| G2 | Cabecera de la biblioteca como borrador de la ventana, y guardarla como plantilla | Pendiente |
-| G3 | Dinámico: editar la cabecera de un módulo y copiarla a otros | Pendiente |
-| G4 | Cantilever: configurar e insertar una pieza suelta | Pendiente |
-| G5 | Un clic en una vista editable abre su editor | Pendiente |
-| G6 | Homogeneidad con los demás sistemas y recorrido en AutoCAD | Pendiente |
+| G1 | Larguero suelto: dibujar, guardar en la biblioteca y volver a abrir. Parte de `e05c21cfa` | Código y CI |
+| G2 | Cabecera de la biblioteca como borrador de la ventana, y guardarla como plantilla | Código y CI |
+| G3 | Dinámico: editar la cabecera de un módulo y copiarla a otros; largo y tipo del módulo | Código y CI |
+| G4 | Cantilever: configurar e insertar una pieza suelta | Código; CI con G5 |
+| G4b | Push Back: cabeceras por línea y altura del poste derivado. Hueco hallado al inventariar | Código; CI con G5 |
+| G5 | Un clic en una vista editable abre su editor | Código; CI en curso |
+| G6 | Homogeneidad con los demás sistemas y recorrido en AutoCAD | En curso; el recorrido espera turno |
+| G7 | Lo que aún remite a RACKEDITAR: vistas con diseños distintos, Selectivo que no se recompone y variable movida al insertar | Pendiente |
 
 Las rutas, las pruebas afectadas y la matriz de cobertura están en el [inventario](../automation/evidence/I-95-inventario.md).
 

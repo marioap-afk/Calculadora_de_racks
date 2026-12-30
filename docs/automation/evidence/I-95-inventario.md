@@ -20,44 +20,56 @@ Todas las que escriben el aviso Legacy: `git grep -n "RackLegacyEditorAdvisory.W
 - RACKSISTEMADINAMICO (RSD), QUICKCABECERA y QUICKCAMA dibujan desde la línea de órdenes, sin ventana clásica. Quedan fuera.
 - **No son clásicos aunque lo parezcan:** la ventana usa `SelectiveSafetyWindow` y sus rejillas como diálogos (`RackCadModalDialogs`). No se pueden borrar.
 
-## 2. Lo que solo hace el clásico
+## 2. Lo que solo hacía el clásico
 
-| Flujo | Hoy en la ventana | Código compartido que ya existe |
+Estado en la rama. «Hecho» = código y pruebas de la suite, compilado por la CI; **falta AutoCAD en todos**.
+
+| Flujo | En la ventana | Corte |
 |---|---|---|
-| Larguero suelto | Página en construcción: no guarda ni dibuja | `e05c21cfa`, que no llegó a `main`; el plan de RACKSECCION |
-| Cabecera de la biblioteca | «Abrir» va al configurador clásico | `CreateCabeceraDraft`, `RackLibrarySourceDesign` y `HeaderInsertionRequest.SourceProject` |
-| Cabeceras por módulo de Dinámico | Los módulos solo se ven | `DynamicHeaderBatch`, `DynamicHeaderBatchState` y la cabecera por poste de Selectivo |
-| Pieza suelta de Cantilever | No existe | `CantileverComponentInsertionRequest` y `DrawCantileverComponent` |
+| Larguero suelto | Hecho: configura, dibuja, guarda en la biblioteca y vuelve a abrir | G1 |
+| Cabecera de la biblioteca | Hecho: abre como borrador; se guarda en la biblioteca y como plantilla | G2 |
+| Cabeceras por módulo de Dinámico | Hecho: editar, copiar a otros módulos y volver a la calculada | G3 |
+| Largo y tipo de un módulo de Dinámico | Hecho. No estaba en la lista de ADR-0052 | G3 |
+| Pieza suelta de Cantilever | Hecho: columna, brazo, separador y tensor; orden interna RACKCANTILEVERPIEZA | G4 |
+| Cabeceras por línea y poste derivado de Push Back | Hecho. No estaba en la lista de ADR-0052 | G4b |
+| Rack cuyas vistas tienen **diseños distintos** | **Falta.** Los sistemas de rack no lo abren y remiten a RACKEDITAR «desde la vista que quieras conservar» (`RackSiblingDesigns`) | G7 |
+| Selectivo que no se recompone al abrir | **Falta.** Queda de solo lectura y remite a RACKEDITAR (`SelectiveEditorViewModel.LoadFailedText`). Hay que comprobar si el clásico lo repara | G7 |
+| Selectivo nuevo cuya variable cambió mientras se colocaba | **Falta.** El aviso pide cerrarlo y abrirlo con RACKEDITAR (`SelectiveDoorInsertion.WithMovedValue`); la ventana puede ofrecer volver a leerlo | G7 |
+
+**G7 es condición para retirar RACKEDITAR.** Propuesta para las vistas distintas: el clic ya dice qué vista se eligió; el editor abre el diseño de esa vista, avisa
+que las demás son distintas y solo «Actualizar» las iguala.
 
 **Recuperación de `e05c21cfa`.** Los archivos propios del larguero no han cambiado en `main` desde su base; los conflictos fueron solo en listas que
 crecieron. Se une a la fuente única del catálogo de perfiles y al censo de órdenes de hoy. No se trae su sección de `construido.md`, que es historia de I-64.
 
-## 3. Qué pasa hoy al hacer clic en un bloque
+## 3. Un clic en un bloque (G5)
 
-`WorkspaceSelectionReader` lee la selección de AutoCAD sin escribir, y la ventana activa el rack en la lista. **Todavía no abre el editor:** muestra la
-oferta con «Editar aquí», que lanza una orden `…ABRIR`.
+`WorkspaceSelectionReader` lee la selección de AutoCAD sin escribir. Con G5, si es de **un** rack, la ventana abre su editor. También lo abren la lista y
+las pestañas. «Editar aquí» sigue presente hasta I-95-R.
 
-**Riesgo principal de G5** (`INFERENCE`): lanzar esa orden desde un clic puede quitar la selección y estorbar el uso normal de AutoCAD. G5 debe leer sin
-lanzar una orden, o demostrar en AutoCAD que la selección se conserva.
+- La lectura es la misma de «Editar aquí», pero corre en el siguiente reposo del dibujo, **sin lanzar una orden** (`IRackCadClickPort`): una orden puede quitar la selección.
+- Un editor abierto se muestra como está, con sus cambios, sin volver a leer. Uno que se cerró solo vuelve con otro clic. Cambiar de dibujo no abre nada.
+- La primera vez que se abre la ventana con un bloque ya seleccionado, muestra el rack pero no su editor.
+- **Por medir en AutoCAD:** que la selección se conserve, que DBMOD y Deshacer no cambien, y que el reposo llegue sin mover el ratón.
 
 ### Matriz de cobertura
 
-«Lista» = el clic solo activa el rack. «Falta» = sin prueba en AutoCAD para esta iniciativa.
+«Suite» = el clic abre el editor en las pruebas de ventanas (`RackCadDrawingClickTests`). «Fuente» = solo lo comprueba una guarda de código. «Falta» = sin prueba en AutoCAD.
 
-| Sistema | Vistas seleccionables | Clic hoy | Editor correcto en la ventana | AutoCAD |
+| Sistema | Vistas seleccionables | Clic abre | Editor correcto en la ventana | AutoCAD |
 |---|---|---|---|---|
-| Selectivo | Frontal por fondo, lateral y cortes, planta | Lista | Editor de Selectivo | Falta |
-| Dinámico | Frontal, posterior, lateral, planta | Lista | Editor de Dinámico | Falta |
-| Push Back | Frontal, posterior, lateral, planta | Lista | Editor de Push Back | Falta |
-| Cantilever | Frontal, lateral por estación, planta | Lista | Editor de Cantilever | Falta |
-| Cabecera suelta | Lateral, frontal, planta | Lista | Editor de cabecera | Falta |
-| Cama suelta | Lateral | Lista | Editor de cama | Falta |
-| Mezzanine | Planta general, por piso y por línea; cortes; frontal y lateral de línea | Lista | Página «Mezzanine» | Falta |
-| Viga, columna, marco rígido | Sus vistas | Lista | Su página | Falta |
+| Selectivo | Frontal por fondo, lateral y cortes, planta | Suite | Editor de Selectivo | Falta |
+| Dinámico | Frontal, posterior, lateral, planta | Suite | Editor de Dinámico | Falta |
+| Push Back | Frontal, posterior, lateral, planta | Suite | Editor de Push Back | Falta |
+| Cantilever | Frontal, lateral por estación, planta | Suite | Editor de Cantilever | Falta |
+| Cabecera suelta | Lateral, frontal, planta | Suite | Editor de cabecera | Falta |
+| Cama suelta | Lateral | Suite | Editor de cama | Falta |
+| Mezzanine | Planta general, por piso y por línea; cortes; frontal y lateral de línea | Fuente | Página «Mezzanine» | Falta |
+| Viga, columna, marco rígido | Sus vistas | Suite (viga); fuente (los otros dos) | Su página | Falta |
 | Larguero, pieza Cantilever y perfil sueltos | El bloque | «No es un rack» | Ninguno: no guardan diseño (D-1) | Falta |
 | Torre de picking | — | — | Fuera: I-79 no está en `main` | — |
 
-Las vistas exactas de cada sistema se confirman en G5 contra su registro de vistas.
+Todas las vistas de un rack llevan el mismo identificador, y el lector no distingue cuál es: el recorrido prueba cada una. Sus nombres exactos se confirman ahí contra el registro de vistas.
 
 | Caso | Regla que hay que comprobar |
 |---|---|
@@ -68,6 +80,7 @@ Las vistas exactas de cada sistema se confirman en G5 contra su registro de vist
 | Selección vacía | No cierra ni cambia el editor abierto |
 | Varios bloques del mismo rack | Abre ese rack |
 | Varios racks, bloque ajeno, referencia externa, vista dentro de otro bloque, espacio papel | No abre nada y lo dice |
+| Vistas con diseños distintos | Hoy no abre y dice por qué; ver G7 |
 | Rack ya abierto con cambios | Muestra su borrador; no lo vuelve a leer |
 | Otro rack con cambios pendientes | Conserva los dos borradores |
 | Otra petición en curso | No la interrumpe |
@@ -104,3 +117,23 @@ históricos; las que ve el usuario deben quedar en cero.
 
 En I-95-R cada prueba recibe uno de tres destinos, anotado: exclusiva del clásico, se elimina; lógica compartida, su comprobación pasa a Core o a la ventana
 nueva; o se conserva con su motivo.
+
+## 6. CI de los cortes
+
+| Corte | Commit | Corrida | Resultado |
+|---|---|---|---|
+| G1 | `27e1ff619` | 52648703800 | Verde |
+| G2 | `360682034` | 52649895913 | Verde |
+| G3 | `a76bf10a5` | 52651560341 | Verde |
+| G4 y G4b | `220bd97b7` | 52653233343 | 1 prueba roja: comparaba firmas sin medidas. Corregida después |
+
+G5 y G6 se anotan con el commit que los cierre. Nada se ha compilado ni probado en local.
+
+## 7. Recorrido en AutoCAD, por pedir turno
+
+Depende de: DLL Debug del commit verde, la biblioteca de bloques y un DWG de `main` con un rack de cada sistema, más uno guardado con una versión anterior.
+
+1. Clic en cada vista de cada sistema de la matriz. Anotar editor abierto, selección conservada, DBMOD y Deshacer.
+2. Los casos de la segunda tabla: copias, dos dibujos, selección vacía o múltiple, bloque ajeno, cambios pendientes, PICKFIRST apagado.
+3. Los flujos de §2: insertar o actualizar, BOM, un solo «U», guardar, cerrar y reabrir.
+4. El mismo DWG abierto con el clásico, para comparar.

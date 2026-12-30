@@ -24,7 +24,8 @@ ADR-0052 dejó el clásico hasta que la ventana cubriera todo lo que solo hace �
 
 ## Condiciones para aceptarlo
 
-- Los cuatro flujos que faltaban, validados en AutoCAD.
+- Los cuatro flujos que faltaban, y los dos huecos hallados después (módulos de Dinámico y cabeceras por línea de Push Back), validados en AutoCAD.
+- Resuelto en la ventana lo que hoy solo abre RACKEDITAR: un rack cuyas vistas tienen diseños distintos y los otros dos casos de G7.
 - La matriz de selección del inventario, comprobada en AutoCAD entrada por entrada.
 - Ningún texto, menú, ayuda o botón apunta a una orden retirada.
 
