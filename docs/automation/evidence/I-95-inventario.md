@@ -135,7 +135,7 @@ Con el temporizador, `23a5eda94`, corrida 52657296800, intento 1: Core y las com
 `RackCadLargueroPageTests.ThePageShowsItsViewTheNameMasAndInsertarWithRealWpf` (el enlace del dibujo aún no tenía valor tras el primer acomodo). La de `H200` pasó.
 
 **Las dos son intermitentes, y está medido:** entre `c012b136d` y `23a5eda94` no cambió la interfaz ni sus pruebas, y cada corrida falló en la que la otra pasó. La causa no
-está demostrada. Las dos tocan enlaces de WPF que se completan más tarde (`INFERENCE`). La de Larguero es de esta rama y debe quedar estable antes del Candidato. Nada se ha compilado ni probado en local.
+está demostrada. Las dos tocan enlaces de WPF que se completan más tarde (`INFERENCE`). La de Larguero es de esta rama y debe quedar estable antes del Candidato. El intento 2 de esa corrida, mismo commit, salió verde completo. Nada se ha compilado ni probado en local.
 
 ## 7. Recorrido en AutoCAD, por pedir turno
 
