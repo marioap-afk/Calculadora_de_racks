@@ -40,8 +40,8 @@ public class RackPropertiesDoorTests
     public void TheReadWritesNothingAndTheWriteTouchesOnlyTheProperties()
     {
         var code = WorkspaceHostSource.Code(Commands);
-        Assert.Contains("[CommandMethod("" + RackPropertiesDoorRules.ReadCommand + "", CommandFlags.NoUndoMarker | CommandFlags.NoHistory)]", code, StringComparison.Ordinal);
-        Assert.Contains("[CommandMethod("" + RackPropertiesDoorRules.WriteCommand + "")]", code, StringComparison.Ordinal);
+        Assert.Contains("[CommandMethod(\"" + RackPropertiesDoorRules.ReadCommand + "\", CommandFlags.NoUndoMarker | CommandFlags.NoHistory)]", code, StringComparison.Ordinal);
+        Assert.Contains("[CommandMethod(\"" + RackPropertiesDoorRules.WriteCommand + "\")]", code, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"StartTransaction|LockDocument|RackBlockData|Redefine|Regen|ExecuteRack|Apply\w+Edit|\.Design\b", code);
 
         var read = WorkspaceHostSource.BodyOf(code, @"public void ReadProperties\(\)");
