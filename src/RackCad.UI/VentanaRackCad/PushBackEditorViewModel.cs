@@ -349,7 +349,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool IsNewRack => _isNewRack;
 
-        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !ItemsBlockWrite && !LinkPending && _draft.Design != null
+        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !ItemsBlockWrite && !LinkPending && !CabeceraPending && _draft.Design != null
                                  && string.IsNullOrEmpty(_draft.LastError) && !_draft.IsOutputBlocked;
 
         public string UpdateBlockedText
@@ -365,6 +365,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText;
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 17: the text of a linkable field is not confirmed
+                if (CabeceraPending) return CabeceraPendingText; // I-95
                 return string.Empty;
             }
         }
@@ -859,6 +860,7 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            CloseCabecera(); // I-95
             _headerTypes.Clear(); // what each type of cabecera had was of the draft that is discarded
 
             // Loaded again even when it does not recompose (a rack opened that way goes back to how it was read, review point 3).
@@ -1032,7 +1034,8 @@ namespace RackCad.UI.VentanaRackCad
             var dirty = _designDirty
                         || !string.Equals((_draft.Name ?? string.Empty).Trim(), _baselineName, StringComparison.Ordinal)
                         || PropertiesDirty || ItemsDirty // I-77-L02: the tab «Partidas del BOM»
-                        || LinkPending; // a text that is not confirmed
+                        || LinkPending // a text that is not confirmed
+                        || CabeceraPending; // I-95: a cabecera with changes not applied (D-08)
             if (dirty == _dirty) return;
             _dirty = dirty;
             if (!dirty) SetConfirmingClose(false);
@@ -1130,6 +1133,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(Calculated));
             OnPropertyChanged(nameof(Modules));
             OnPropertyChanged(nameof(ModulesSummary));
+            RebuildCabeceras(); // I-95
             OnPropertyChanged(nameof(StructureRows));
             OnPropertyChanged(nameof(ExtremeLines));
             OnPropertyChanged(nameof(Name));

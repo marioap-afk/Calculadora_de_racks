@@ -761,8 +761,26 @@
                         </ItemsControl>
                         <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}"
                                    Text="Una sola secuencia longitudinal para todo el rack. Longitud vacía = la calculada. La longitud va al borrador al salir del campo, sin «Confirmar»; «Descartar» o «Restaurar layout…» la deshacen." />
-                        <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}"
-                                   Text="El configurador de cabeceras, «Tomar como origen», los destinos cabeceras × líneas y la altura del poste derivado por línea van al editor de cabeceras (otra iniciativa). Lo personalizado se conserva y se ve en la tabla." />
+                        <!-- I-95: one physical cabecera (a module in a line) and the derived post of the line. -->
+                        <TextBlock Text="Cabeceras por línea" Style="{StaticResource GroupTitle}" />
+                        <ItemsControl x:Name="CabeceraChoiceList" ItemsSource="{Binding CabeceraChoices}" ItemTemplate="{StaticResource ChoiceTemplate}"
+                                      ItemsPanel="{StaticResource WrapItems}" />
+                        <TextBlock x:Name="CabeceraStateText" Text="{Binding CabeceraState}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                   Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                        <WrapPanel>
+                            <Button x:Name="EditCabeceraButton" Content="Editar cabecera…" Margin="0,0,8,4" Padding="12,4"
+                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditCabecera}"
+                                    AutomationProperties.Name="Editar la cabecera de esa línea" Click="OnEditCabeceraClick" />
+                            <Button x:Name="ResetCabeceraButton" Content="Volver a la calculada" Margin="0,0,8,4" Padding="12,4"
+                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanResetCabecera}"
+                                    AutomationProperties.Name="Volver a la cabecera calculada en todas sus líneas" Click="OnResetCabeceraClick" />
+                        </WrapPanel>
+                        <ItemsControl x:Name="CabeceraFieldList" ItemsSource="{Binding CabeceraFields}" ItemsPanel="{StaticResource WrapItems}" />
+                        <WrapPanel>
+                            <Button x:Name="SpreadDerivedPostButton" Content="Poner esta altura en todas las líneas" Margin="0,0,8,4" Padding="12,4"
+                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanSpreadDerivedPost}"
+                                    AutomationProperties.Name="Poner la altura del poste derivado en todas las líneas" Click="OnSpreadDerivedPostClick" />
+                        </WrapPanel>
                         <StackPanel Visibility="{Binding IsTwoSided, Converter={StaticResource FlagToVisibility}}">
                             <TextBlock Text="Estructura longitudinal por lado" Style="{StaticResource GroupTitle}" />
                             <TextBlock TextWrapping="Wrap" Margin="0,0,0,4" Foreground="{DynamicResource ShellTextSecondaryBrush}"

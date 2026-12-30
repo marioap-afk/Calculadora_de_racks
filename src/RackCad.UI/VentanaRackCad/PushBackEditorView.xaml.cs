@@ -20,6 +20,7 @@ namespace RackCad.UI.VentanaRackCad
             _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
             InitializeComponent();
             DataContext = viewModel;
+            WireCabecera(); // I-95
         }
 
         public PushBackEditorViewModel ViewModel => _viewModel;

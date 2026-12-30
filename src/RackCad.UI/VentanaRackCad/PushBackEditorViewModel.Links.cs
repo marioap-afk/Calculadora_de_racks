@@ -142,7 +142,7 @@ namespace RackCad.UI.VentanaRackCad
         }
 
         /// <summary>Why «Volver a abrir» has to wait; null when it can.</summary>
-        internal string ReopenBlockedText() => CanEdit ? null : WritingText;
+        internal string ReopenBlockedText() => !CanEdit ? WritingText : CabeceraPending ? CabeceraPendingText : null;
 
         /// <summary>AutoCAD did not write the draft: the reason, and its way out when its variables changed.</summary>
         internal void WriteRefused(RackDesignWritten written)

@@ -73,6 +73,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02: every view carries the items with the design
                 if (_isNewRack && PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T6 pr: «Insertar en el dibujo…» writes them (VA-S9)
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 17
+                if (CabeceraPending) return CabeceraPendingText; // I-95
                 return string.Empty;
             }
         }

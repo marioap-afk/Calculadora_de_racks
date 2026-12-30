@@ -56,6 +56,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (!string.IsNullOrEmpty(_draft.LastError)) return _draft.LastError;
                 if (_draft.IsOutputBlocked) return "No se puede guardar: " + _draft.OutputStatus;
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 17: a text of a linkable field that is not confirmed
+                if (CabeceraPending) return CabeceraPendingText; // I-95
                 return string.Empty;
             }
         }
@@ -76,7 +77,7 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>Why the draft cannot be saved now, or null: a value written and refused in a field, then <see cref="SaveToLibraryBlockedText"/>.</summary>
         public string SaveRefusal()
         {
-            var refused = new[] { _essentials, _twoWayFields, _postFields, _cellFields, _depthFields, _beamFields, _frontFields, _advancedFields, _topeFields }
+            var refused = new[] { _essentials, _twoWayFields, _postFields, _cellFields, _depthFields, _beamFields, _frontFields, _advancedFields, _topeFields, _cabeceraFields }
                 .SelectMany(fields => fields)
                 .Concat(_modules.Where(m => m.LengthField != null).Select(m => m.LengthField))
                 .Concat(_structure.Select(s => s.Override))
