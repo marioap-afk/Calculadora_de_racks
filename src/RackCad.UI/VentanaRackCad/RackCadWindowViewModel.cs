@@ -131,7 +131,8 @@ namespace RackCad.UI.VentanaRackCad
         private sealed record DoorRequest(long Id, bool IsWrite, SessionId Session, string RackId, string SentJson, string SentName, bool Started = false,
             bool IsSelective = false, bool IsCabecera = false, bool IsVariables = false, bool IsBom = false,
             bool IsWarehouse = false, bool IsCama = false, bool IsCantilever = false, bool IsPushBack = false, bool IsReread = false,
-            bool IsSection = false, bool IsTemplates = false, bool IsMezzanine = false, bool IsSteelBeam = false, bool IsSteelColumn = false, bool IsSteelFrame = false); // I-88: IsSteelBeam, the page «Viga», IsSteelColumn, the page «Columna», and IsSteelFrame, the page «Marco rígido». I-78 L05: IsMezzanine, the page «Mezzanine». I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
+            bool IsSection = false, bool IsTemplates = false, bool IsMezzanine = false, bool IsSteelBeam = false, bool IsSteelColumn = false, bool IsSteelFrame = false,
+            bool IsLarguero = false); // I-95: IsLarguero, the insertion of the page «Larguero». I-88: IsSteelBeam, the page «Viga», IsSteelColumn, the page «Columna», and IsSteelFrame, the page «Marco rígido». I-78 L05: IsMezzanine, the page «Mezzanine». I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
 
         private sealed class DraftKeyComparer : IEqualityComparer<(SessionId Session, string RackId)>
         {
@@ -404,11 +405,12 @@ namespace RackCad.UI.VentanaRackCad
                 if (_inFlight.IsSteelColumn) return SteelColumn.WaitingText; // I-88: the page «Columna»
                 if (_inFlight.IsSteelFrame) return SteelFrame.WaitingText; // I-88: the page «Marco rígido»
                 if (IsUpdateAllRequest(_inFlight)) return UpdateAllWaitingText; // T6 at
-                if (_inFlight.Started) return _inFlight.IsVariables ? VariablesWriteTakenText : _inFlight.IsTemplates ? TemplatesWriteTakenText : _inFlight.IsBom ? BomTakenText : _inFlight.IsWarehouse ? WarehouseTakenText : WriteTakenText; // T4 va, bom; T5 al
+                if (_inFlight.Started) return _inFlight.IsVariables ? VariablesWriteTakenText : _inFlight.IsTemplates ? TemplatesWriteTakenText : _inFlight.IsBom ? BomTakenText : _inFlight.IsWarehouse ? WarehouseTakenText : _inFlight.IsLarguero ? LargueroTakenText : WriteTakenText; // T4 va, bom; T5 al
                 var what = _inFlight.IsVariables ? (_inFlight.IsWrite ? "Esperando a que AutoCAD escriba las variables." : "Esperando a que AutoCAD lea las variables.")
                     : _inFlight.IsTemplates ? (_inFlight.IsWrite ? "Esperando a que AutoCAD escriba la plantilla y sus racks." : "Esperando a que AutoCAD lea las plantillas.") // I-76
                     : _inFlight.IsWarehouse ? (_inFlight.IsWrite ? "Esperando a que AutoCAD coloque el layout." : "Esperando a que AutoCAD lea la planta y el sitio.") // T5 al
                     : _inFlight.IsBom ? "Esperando a que AutoCAD lea el dibujo para el BOM." // T4 bom
+                    : _inFlight.IsLarguero ? "Esperando a que AutoCAD inserte la pieza de «Larguero»." // T6 lg
                     : _inFlight.IsWrite ? "Esperando a que AutoCAD escriba el rack." : "Esperando a que AutoCAD lea el rack.";
                 return what + " Si no responde (por ejemplo, porque había texto a medio escribir en la línea de órdenes), pulsa «Dejar de esperar».";
             }
@@ -746,7 +748,7 @@ namespace RackCad.UI.VentanaRackCad
 
             if (request.Started)
             {
-                Say(request.IsBom ? BomTakenText : request.IsWarehouse ? WarehouseTakenText : WriteTakenText, failed: true); // T4 bom; T5 al
+                Say(request.IsBom ? BomTakenText : request.IsWarehouse ? WarehouseTakenText : request.IsLarguero ? LargueroTakenText : WriteTakenText, failed: true); // T4 bom; T5 al; T6 lg
                 return;
             }
 
@@ -791,6 +793,7 @@ namespace RackCad.UI.VentanaRackCad
                 BomStopped(); // T4 bom: the page says it
             }
             else if (request.IsWarehouse) WarehouseStopped(request); // T5 al: the page «Almacén» says it
+            else if (request.IsLarguero) LargueroStopped("Se dejó de esperar a AutoCAD: si la orden llega a correr, no insertará nada."); // T6 lg
             else if (!request.IsWrite)
             {
                 Say("Se dejó de esperar la lectura: si la orden llega a correr, no abrirá nada.", failed: false);
@@ -1102,6 +1105,7 @@ namespace RackCad.UI.VentanaRackCad
                 else if (orphan.IsSteelBeam) SteelBeamStopped(drawingClosed: true); // I-88
                 else if (orphan.IsSteelColumn) SteelColumnStopped(drawingClosed: true); // I-88
                 else if (orphan.IsSteelFrame) SteelFrameStopped(drawingClosed: true); // I-88
+                else if (orphan.IsLarguero) LargueroStopped("Se cerró el dibujo de la inserción: no se insertó nada."); // T6 lg
                 else if (!orphan.IsWrite) Say("Se cerró el dibujo del rack que se estaba leyendo: no se abrió nada.", failed: true);
             }
 

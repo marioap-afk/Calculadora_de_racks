@@ -89,8 +89,8 @@ namespace RackCad.UI.VentanaRackCad
             new RackCadMenuPlace("Diseñar línea Cantilever", "Tarjeta «Cantilever»"),
             new RackCadMenuPlace("Diseñar cabecera", "«Cabecera en esta ventana» y la tarjeta «Cabecera» (configurador clásico)"), // T7 cab
             new RackCadMenuPlace("Diseñar cama de rodamiento", "«Cama en esta ventana» y la tarjeta «Cama» (editor clásico)"), // T5 cm
-            new RackCadMenuPlace("Diseñar larguero", "Tarjeta «Larguero»"),
-            new RackCadMenuPlace("Generar perfil estructural", "Tarjeta «Perfil estructural»"),
+            new RackCadMenuPlace("Diseñar larguero", "«Larguero en esta ventana» y la tarjeta «Larguero» (editor clásico)"), // T6 lg
+            new RackCadMenuPlace("Generar perfil estructural", "Tarjeta «Perfil estructural» y, con «Perfiles AISC», «Larguero en esta ventana»"), // T6 lg
             new RackCadMenuPlace("Abrir de la biblioteca de diseños", "Sección «Biblioteca de diseños», sin ventana aparte"),
             new RackCadMenuPlace("Biblioteca de bloques (.dwg): ruta, «Examinar…», «Restablecer»", "Sección «Configuración»"),
             new RackCadMenuPlace("Diseñar drive-in («Próximamente»)", "No aparece hasta que exista"),
@@ -105,13 +105,20 @@ namespace RackCad.UI.VentanaRackCad
             || (kind == RackSystemKind.Cama && CanStartNewCama) // T5 cm: a cama opens here as a draft too
             || (kind == RackSystemKind.Cantilever && CanStartNewCantilever) // T5 ct
             || (kind == RackSystemKind.PushBack && CanStartNewPushBack) // T5 pb: a Push Back opens as a draft of the window
-            || kind == RackSystemKind.SteelBeam || kind == RackSystemKind.SteelColumn || kind == RackSystemKind.SteelFrame; // I-88: a beam, a column or a frame only opens in its page
+            || kind == RackSystemKind.SteelBeam || kind == RackSystemKind.SteelColumn || kind == RackSystemKind.SteelFrame // I-88: a beam, a column or a frame only opens in its page
+            || kind == RackSystemKind.Larguero; // I-95: a larguero opens in «Nuevo › Larguero», which needs no drawing
 
         private void OpenLibraryDesign(RackCadLibraryRow row)
         {
             Contained(() =>
             {
                 if (row == null) return;
+                if (row.Kind == RackSystemKind.Larguero)
+                {
+                    OpenLargueroFromLibrary(row); // T6 lg: the page «Larguero», not a «Borrador N»
+                    return;
+                }
+
                 if (!OpensHere(row.Kind))
                 {
                     OpenLibraryDesignInClassicEditor(row);
@@ -270,7 +277,8 @@ namespace RackCad.UI.VentanaRackCad
             || _pushBackDrafts.Values.Any(e => ReferenceEquals(e.Editor, editor)) // I-74 Lote 17: it was missing, and the library said «se cerró»
             || IsCamaEditorAlive(editor) // T5 cm
             || IsCantileverEditorAlive(editor) // T5 ct
-            || ReferenceEquals(editor, SteelBeam) || ReferenceEquals(editor, SteelColumn) || ReferenceEquals(editor, SteelFrame); // I-88: the pages «Viga», «Columna» and «Marco rígido» are always there
+            || ReferenceEquals(editor, SteelBeam) || ReferenceEquals(editor, SteelColumn) || ReferenceEquals(editor, SteelFrame) // I-88: the pages «Viga», «Columna» and «Marco rígido» are always there
+            || (editor != null && ReferenceEquals(editor, _largueroWorkbench)); // I-95: the page «Larguero» lives as long as the window
 
         // ------------------------------------------------------------------ «Ejecutar» of the help (UT-10)
 

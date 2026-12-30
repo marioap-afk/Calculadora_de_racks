@@ -187,8 +187,15 @@ namespace RackCad.Tests
         /// <summary>Lo que I-81 anade, EXACTAMENTE: el renombrado secuencial de racks, sin alias, en <c>src/RackCad.Plugin/RackRenombrarCommands.cs</c>.</summary>
         internal static readonly string[] I81Commands = { "RACKRENOMBRAR" };
 
+        /// <summary>
+        /// Lo que la sexta tanda de la ventana RackCad (parte «lg», T6 lg) anade, EXACTAMENTE: la puerta de la pagina «Larguero», que inserta un
+        /// larguero o un perfil AISC como pieza suelta en una orden (un solo «U»), sin alias, en <c>src/RackCad.Plugin/RackLargueroCommands.Ventana.cs</c>.
+        /// RACKSECCION conserva su pagina «Perfil estructural». La base se fija de nuevo con este nombre.
+        /// </summary>
+        internal static readonly string[] A14LargueroDoorCommands = { "RACKLARGUEROINSERTAR" };
+
         /// <summary>El censo vigente: apertura, G7, G15, I-65, el panel de F1 y el descarte de F4-T3C2, cada nombre una vez.</summary>
-        internal static readonly string[] Baseline = OpeningCommands.Concat(G7Commands).Concat(G15Commands).Concat(I65Commands).Concat(F1PanelCommands).Concat(F4PanelDiscardCommands).Concat(A14WindowCommands).Concat(A14DynamicDoorCommands).Concat(A14SelectiveDoorCommands).Concat(A14UtilityCommands).Concat(A14CabeceraDoorCommands).Concat(A14VariablesDoorCommands).Concat(A14BomCommands).Concat(A14WarehouseCommands).Concat(A14CamaDoorCommands).Concat(A14CantileverDoorCommands).Concat(A14PushBackDoorCommands).Concat(A14UpdateAllCommands).Concat(A14StructuralSectionDoorCommands).Concat(I76TemplatesDoorCommands).Concat(I81Commands).Concat(I78MezzanineCommands).Concat(I82PerformanceCommands).Concat(I88SteelBeamCommands).Concat(I88SteelColumnCommands).Concat(I88SteelFrameCommands).ToArray(); // T5 al: A14WarehouseCommands; T5 cm: A14CamaDoorCommands; T5 ct: A14CantileverDoorCommands; T5 pb: A14PushBackDoorCommands; T6 at: A14UpdateAllCommands; T7 per: A14StructuralSectionDoorCommands
+        internal static readonly string[] Baseline = OpeningCommands.Concat(G7Commands).Concat(G15Commands).Concat(I65Commands).Concat(F1PanelCommands).Concat(F4PanelDiscardCommands).Concat(A14WindowCommands).Concat(A14DynamicDoorCommands).Concat(A14SelectiveDoorCommands).Concat(A14UtilityCommands).Concat(A14CabeceraDoorCommands).Concat(A14VariablesDoorCommands).Concat(A14BomCommands).Concat(A14WarehouseCommands).Concat(A14CamaDoorCommands).Concat(A14CantileverDoorCommands).Concat(A14PushBackDoorCommands).Concat(A14UpdateAllCommands).Concat(A14StructuralSectionDoorCommands).Concat(I76TemplatesDoorCommands).Concat(I81Commands).Concat(I78MezzanineCommands).Concat(I82PerformanceCommands).Concat(I88SteelBeamCommands).Concat(I88SteelColumnCommands).Concat(I88SteelFrameCommands).Concat(A14LargueroDoorCommands).ToArray(); // I-95: A14LargueroDoorCommands; T5 al: A14WarehouseCommands; T5 cm: A14CamaDoorCommands; T5 ct: A14CantileverDoorCommands; T5 pb: A14PushBackDoorCommands; T6 at: A14UpdateAllCommands; T7 per: A14StructuralSectionDoorCommands
 
         // ================================================================ censo
 
