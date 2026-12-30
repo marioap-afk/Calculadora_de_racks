@@ -354,7 +354,7 @@ comprobar**. **[E]** = el defecto o riesgo se observa en el SHA citado. **[P]** 
 | **X03** | `RACKEDITAR` sobre un sistema con página en la ventana RackCad abre la ventana, o el mensaje dirige a `RACKPROPIEDADES`. No abre Legacy sin avisarlo | **[E]** `P/RackMenuCommands.cs:264-297`; `P/RackSelectivoCommands.cs:58,103` (`RackLegacyEditorAdvisory`) | Selectivo, Dinámico, Push Back, Cantilever, Cama, Cabecera |
 | **X04** | Toda enumeración `RackSystemKind` lleva **número explícito**. Dos ramas en paralelo no pueden fijar la misma cuenta | **[E]**/**[R]** `a3ef02fbe` declara `PickTower,` sin número (`RackSystemKind.cs:37`); las dos ramas cambian `T/CantileverPersistenceAndViewTests.cs:91` a `Assert.Equal(9, ...Length)`, y juntas serían 10. Hay conflicto seguro en esa línea y en `PushBackRegistrationTests.cs:44` | Torre, Viga y el siguiente |
 | **X05** | Una sola fuente de nombre visible por `Kind`; lista, BOM, biblioteca, nombre lógico y variables coinciden o difieren por decisión escrita | **[E]** `RackListBuilder.cs:89,92` vs `DynamicKindHandler.cs:20`, `CamaKindHandler.cs:20`, `RackLogicalNameAllocator.cs:24,28`, `LinkedRackDesign.cs:65,68` | Dinámico, Cama; todos los nuevos |
-| **X06** | Prueba de paridad de registros: `IsKnownKind` = claves de `KindHandlerRegistry` = descriptores con `Kind` embebido. Larguero es la única excepción declarada | **[E]** hoy solo hay pruebas puntuales (`MezzanineDesignTests.cs:361-364`, `TextVariableTests.cs:306`); `SystemRegistryTests.cs:37,47` cubre el enum, no el handler | todos |
+| **X06** | Prueba de paridad de registros: todo sistema con sobre está en las constantes `Kind*`, en la lista de `KindHandlerRegistry.Default` y en los descriptores de `SystemRegistry.Default`, e `IsKnownKind` lo acepta. Larguero es la única excepción declarada. **Límites:** L-1. La prueba demuestra que `IsKnownKind` acepta todos los tipos registrados, no que rechace los demás. L-2. Los controladores se leen como texto. No se ve un filtro dentro del constructor de `KindHandlerRegistry` ni un archivo excluido en el `.csproj`. L-3. Las directivas `#` solo se rechazan en el archivo del registro, no en el de cada controlador. | Prueba escrita en I-96: `T/RackKindRegistryParityTests.cs` ([Freeze](initiatives/I-96-freeze.md)). Un sistema nuevo añade su línea en ella | todos |
 | **X07** | «Actualizar todo» incluye todo sistema con página editable, o la página lo dice | **[E]** `RackCadUpdateAll.cs:16-24,48` sin Mezzanine; **[R]** `a3ef02fbe` añade Torre; `da6f3ca6a` no añade Viga | Mezzanine, **[R]** Viga |
 | **X08** | `RACKPROYECTAR` y las vistas hermanas dan un motivo propio para un sistema sin sesión de proyección, no el genérico `UnexposedKindSession` | **[E]** `P/Views/RackProjectionKindSessions.cs:250-263`; `RackSiblingDesigns.cs:104` («No authored comparator…») | Cama, Mezzanine; **[R]** Torre y Viga (no tocan `P/Views` salvo `RackProjectionSnapshotReader`) |
 | **X09** | `OutputBlockedReason(embed, catalog, projectVariables)` evalúa el diseño efectivo en todo sistema con variables | **[E]** `IRackKindHandler.cs:68-69` (por defecto ignora las variables); `CamaKindHandler.cs:61`, `CantileverKindHandler.cs:96` devuelven `null` | Cama, Cantilever |
@@ -373,7 +373,7 @@ Todo es propuesta **[P]**. No se implementó ninguna automatización.
 > **Adoptado después de la auditoría (I-89).** Los puntos 8.1.5 y 8.2.1 se adoptan en parte, como regla de proceso en
 > [WORKFLOW §4, «Paridad de capacidades»](WORKFLOW.md#paridad-de-capacidades-sistema-nuevo-o-función-transversal). La matriz
 > de [FEATURE-PARITY.md](FEATURE-PARITY.md) se verifica y regenera desde `paridad/*.psv` con `paridad/verificar-paridad.ps1`, que
-> solo comprueba documentación. No se exige copiar el checklist en la evidencia ni declarar la cobertura por `Kind`: basta recorrer la columna o la fila y dejar el resultado en la matriz. El resto de esta sección, incluidos X06 y X12, sigue siendo propuesta sin implementar.
+> solo comprueba documentación. No se exige copiar el checklist en la evidencia ni declarar la cobertura por `Kind`: basta recorrer la columna o la fila y dejar el resultado en la matriz. X06 tiene su prueba (I-96). El resto de esta sección, incluido X12, sigue siendo propuesta sin implementar.
 
 ### 8.1 Para un sistema nuevo
 
@@ -402,8 +402,8 @@ Todo es propuesta **[P]**. No se implementó ninguna automatización.
 
 - No se propone migrar el editor clásico ni darle paridad (ADR-0052 y ADR-0084).
 - No se propone integrar ni modificar `a3ef02fbe` ni `da6f3ca6a`. Sus hallazgos **[R]** son insumo para quien las integre.
-- No se proponen guardias automáticas nuevas en esta entrega. X06 y X12 describen la prueba que haría falta; implementarla es una
-  iniciativa aparte.
+- No se proponen guardias automáticas nuevas en esta entrega. X06 se atendió después, en I-96. X12 describe la prueba que
+  haría falta; implementarla es una iniciativa aparte.
 
 ---
 
