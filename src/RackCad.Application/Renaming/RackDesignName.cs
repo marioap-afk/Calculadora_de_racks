@@ -1,8 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Text.Json;
 using RackCad.Application.Persistence;
 using RackCad.Application.RackFrames;
 using RackCad.Application.Systems.Mezzanine;
@@ -16,16 +13,11 @@ namespace RackCad.Application.Renaming
     /// The copy of the logical name that some designs keep inside (I-81 §2.7): the Selectivo in its root, the cabecera in its frame, the
     /// Cantiléver in its line, and the mezzanine, the beam, the column and the frame in their own part (I-78 Lote 5, I-88). Dinámico, Push Back and the cama keep none.
     ///
-    /// <para>It changes the text of that name and nothing else: the rest of the JSON stays character by character, so data of a newer version nested
-    /// in the design — which a typed read and write loses, because <c>JsonExtensionData</c> is not recursive — is still there afterwards.</para>
+    /// <para>Here is where the name is and what counts as one; <see cref="RackDesignText"/> changes that text and leaves the rest of the JSON as it is.</para>
     /// </summary>
     public static class RackDesignName
     {
         private const string NameMember = "Name";
-
-        private static readonly JsonReaderOptions ReaderOptions = new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-
-        private static readonly UTF8Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
         /// <summary>Whether a rack of that kind has decided where its name is; a kind that is not here cannot be renamed yet.</summary>
         public static bool Knows(string kind) => PathsOf(kind) != null;
@@ -56,38 +48,14 @@ namespace RackCad.Application.Renaming
             var paths = PathsOf(kind) ?? throw new InvalidOperationException("Esta versión no sabe dónde guarda su nombre un rack de tipo «" + kind + "».");
             if (paths.Count == 0) return designJson;
 
-            var written = Replace(designJson, paths, name);
+            if (ReferenceEquals(paths, CabeceraPaths) && !RackDesignText.HasMember(designJson, "kind")) paths = LooseCabeceraPaths;
+            var written = RackDesignText.Replace(designJson, paths, name);
             if (written == null) throw new InvalidOperationException("El diseño no tiene el lugar donde guarda su nombre.");
 
             // Read back by its own store: what is going to be written has to be read as that name.
             if (!string.Equals(Read(kind, written)?.Trim(), name.Trim(), StringComparison.Ordinal))
                 throw new InvalidOperationException("El nombre nuevo no se puede leer de vuelta en el diseño.");
             return written;
-        }
-
-        /// <summary>
-        /// The same design with that text in the member of <paramref name="path"/>, and every other character as it was; null when there is nowhere to
-        /// put it. Throws when the member is said twice or is not a text. For the identity a design keeps inside (I-95).
-        /// </summary>
-        internal static string WriteText(string designJson, string[] path, string value) => Replace(designJson, new[] { path }, value);
-
-        private static string Replace(string designJson, IReadOnlyList<string[]> paths, string value)
-        {
-            var json = Utf8.GetBytes(designJson);
-            var edits = EditsOf(json, paths, JsonSerializer.SerializeToUtf8Bytes(value));
-            if (edits.Count == 0) return null;
-
-            var result = new List<byte>(json.Length + 64);
-            var from = 0;
-            foreach (var (start, end, text) in edits)
-            {
-                result.AddRange(json.AsSpan(from, start - from).ToArray());
-                result.AddRange(text);
-                from = end;
-            }
-
-            result.AddRange(json.AsSpan(from).ToArray());
-            return Utf8.GetString(result.ToArray());
         }
 
         /// <summary>Where the name of a design of that kind is, from its root; empty when it keeps none and null when the kind is not known.</summary>
@@ -108,69 +76,6 @@ namespace RackCad.Application.Renaming
         // A cabecera is inside a project, in one of its two places; one from before the projects is the root itself, and says so by having no kind.
         private static readonly string[][] CabeceraPaths = { new[] { "Header", NameMember }, new[] { "StructuralHeader", NameMember } };
         private static readonly string[][] LooseCabeceraPaths = { new[] { NameMember } };
-
-        private static List<(int Start, int End, byte[] Text)> EditsOf(byte[] json, IReadOnlyList<string[]> paths, byte[] name)
-        {
-            if (ReferenceEquals(paths, CabeceraPaths) && !HasMember(json, "kind")) paths = LooseCabeceraPaths;
-
-            var edits = new List<(int Start, int End, byte[] Text)>();
-            foreach (var path in paths)
-            {
-                var reader = new Utf8JsonReader(json, ReaderOptions);
-                if (reader.Read() && reader.TokenType == JsonTokenType.StartObject) Collect(ref reader, path, 0, name, edits);
-            }
-
-            return edits.OrderBy(edit => edit.Start).ToList();
-        }
-
-        /// <summary>The names under that path, from the start of an object to its end; members are found as the stores read them, without looking at the case.</summary>
-        private static void Collect(ref Utf8JsonReader reader, string[] path, int depth, byte[] name, List<(int Start, int End, byte[] Text)> edits)
-        {
-            var afterBrace = (int)reader.BytesConsumed;
-            var last = depth == path.Length - 1;
-            var empty = true;
-            var found = false;
-            var seen = false;
-            while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
-            {
-                empty = false;
-                var isMember = string.Equals(reader.GetString(), path[depth], StringComparison.OrdinalIgnoreCase);
-                if (isMember && seen) throw new InvalidOperationException("El diseño dice «" + path[depth] + "» más de una vez.");
-                seen |= isMember;
-                reader.Read();
-                if (isMember && last)
-                {
-                    if (reader.TokenType != JsonTokenType.String && reader.TokenType != JsonTokenType.Null) throw new InvalidOperationException("«" + path[depth] + "» del diseño no es un texto.");
-                    edits.Add(((int)reader.TokenStartIndex, (int)reader.BytesConsumed, name));
-                    found = true;
-                }
-                else if (isMember && reader.TokenType == JsonTokenType.StartObject)
-                {
-                    Collect(ref reader, path, depth + 1, name, edits);
-                }
-                else
-                {
-                    reader.Skip();
-                }
-            }
-
-            // A design without its name — a Selectivo nobody named keeps none — gets it where it belongs.
-            if (last && !found) edits.Add((afterBrace, afterBrace, Utf8.GetBytes("\"" + path[depth] + "\":").Concat(name).Concat(empty ? Array.Empty<byte>() : new[] { (byte)',' }).ToArray()));
-        }
-
-        private static bool HasMember(byte[] json, string member)
-        {
-            var reader = new Utf8JsonReader(json, ReaderOptions);
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return false;
-            while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
-            {
-                if (string.Equals(reader.GetString(), member, StringComparison.OrdinalIgnoreCase)) return true;
-                reader.Read();
-                reader.Skip();
-            }
-
-            return false;
-        }
 
         private static bool Is(string kind, string expected) => string.Equals(kind, expected, StringComparison.OrdinalIgnoreCase);
     }

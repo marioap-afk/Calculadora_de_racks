@@ -84,6 +84,23 @@ public class RackIdentityRecoveryTests
         }
     }
 
+    // The design is read by the store of its own kind before it is given an identity: what it cannot read stays as it is.
+    [Theory]
+    [InlineData(RackEmbedDocument.KindSelective)]
+    [InlineData(RackEmbedDocument.KindCabecera)]
+    [InlineData(RackEmbedDocument.KindCantilever)]
+    [InlineData(RackEmbedDocument.KindMezzanine)]
+    [InlineData(RackEmbedDocument.KindSteelBeam)]
+    [InlineData(RackEmbedDocument.KindSteelColumn)]
+    [InlineData(RackEmbedDocument.KindSteelFrame)]
+    public void ADesignItsStoreCannotReadIsNotMadeARack(string kind)
+    {
+        var plan = Decide(true, Of("2A1", Block(kind, design: "no es un diseño")));
+        Assert.False(plan.Writes);
+        Assert.StartsWith("No se pudo leer el diseño del bloque: ", plan.Text);
+        Assert.EndsWith("No se escribió nada.", plan.Text);
+    }
+
     // The scan leaves the anonymous definitions out, so «ya no está en el dibujo» was said of a block that is there.
     [Fact]
     public void AnAnonymousBlockIsRefusedWithItsOwnReasonAndNothingElseChanges()

@@ -2,7 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RackCad.Application.Persistence;
-using RackCad.Application.Renaming;
+using RackCad.Application.RackFrames;
+using RackCad.Application.Systems.Mezzanine;
+using RackCad.Application.Systems.SteelBeams;
+using RackCad.Application.Systems.SteelColumns;
+using RackCad.Application.Systems.SteelFrames;
 using RackCad.Application.Workspace;
 
 namespace RackCad.Application.VentanaRackCad
@@ -80,8 +84,7 @@ namespace RackCad.Application.VentanaRackCad
             string inner;
             try
             {
-                RackDesignName.Read(embed.Kind, embed.Design); // a design its own store cannot read is not made a rack
-                inner = InnerIdOf(embed.Kind, embed.Design);
+                inner = InnerIdOf(embed.Kind, embed.Design); // throws when its own store cannot read it: that is not made a rack
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is System.Text.Json.JsonException)
             {
@@ -133,10 +136,16 @@ namespace RackCad.Application.VentanaRackCad
             return doubt + "RackCad no puede saberlo y no los une. ¿Recuperar solo el bloque elegido, como un rack aparte? Los demás no cambian.";
         }
 
-        // Only these two keep the identity inside the design as well; the design has to say the same one as its envelope.
+        // Reads the design with the store of its kind, which throws when it cannot. Only the Selectivo and the Cantiléver keep the identity inside as
+        // well, and there the design has to say the same one as its envelope; Dinámico, Push Back and the cama are read by their editor.
         private static string InnerIdOf(string kind, string design)
         {
             if (Is(kind, RackEmbedDocument.KindSelective)) return new SelectivePalletDesignStore().Deserialize(design)?.Id;
+            if (Is(kind, RackEmbedDocument.KindCabecera)) LooseCabecera.Read(design);
+            else if (Is(kind, RackEmbedDocument.KindMezzanine)) MezzanineDesign.Read(design);
+            else if (Is(kind, RackEmbedDocument.KindSteelBeam)) SteelBeamDesign.Read(design);
+            else if (Is(kind, RackEmbedDocument.KindSteelColumn)) SteelColumnDesign.Read(design);
+            else if (Is(kind, RackEmbedDocument.KindSteelFrame)) SteelFrameDesign.Read(design);
             if (!Is(kind, RackEmbedDocument.KindCantilever)) return null;
             var line = new RackProjectStore().Deserialize(design)?.CantileverLineDesign;
             return line == null || line.Id == Guid.Empty ? null : line.Id.ToString();
@@ -146,7 +155,7 @@ namespace RackCad.Application.VentanaRackCad
         {
             var path = Is(kind, RackEmbedDocument.KindSelective) ? SelectiveId : Is(kind, RackEmbedDocument.KindCantilever) ? CantileverId : null;
             if (path == null) return design;
-            var written = RackDesignName.WriteText(design, path, id);
+            var written = RackDesignText.Replace(design, new[] { path }, id);
             if (written == null || !string.Equals(InnerIdOf(kind, written), id, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("la identidad nueva no se puede leer de vuelta en el diseño");
             return written;
