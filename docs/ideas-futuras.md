@@ -189,6 +189,7 @@
 > (editar un catalogo caliente append-only y cambiar el comportamiento de lookup por rol esta fuera de alcance);
 > resolver luego: renombrar uno de los dos ids o unificar la definicion. La prueba de integridad
 > (`ShippedCatalogIntegrityTests`) fija este estado conocido para que un id duplicado NUEVO falle el build.
+> **Corregido (H05, 2026-12-29):** una sola definicion para el poste y el riel; las posiciones no cambian.
 16. **CI por capas** — **ABSORBIDO por [I-45](initiatives/I-45-test-validation-workflow.md) (2026-09-04).**
     El enunciado original se conserva: ejecutar Domain/Application/tests en cualquier runner y reservar un smoke
     test Windows con AutoCAD para releases; el Plugin no debe impedir que las reglas puras tengan gate continuo.

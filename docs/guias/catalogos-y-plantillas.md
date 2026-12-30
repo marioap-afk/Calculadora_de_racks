@@ -462,7 +462,8 @@ Cuelga de los largueros de piso: su origen va en la X del punto `APOYO_ESCALON` 
 
 ### Puntos de conexion (`connection-points.csv`) — definicion
 
-Solo **que es** el punto (no donde esta). Campos comunes **mas**:
+Solo **que es** el punto (no donde esta). Un `id` se define **una sola vez**, aunque lo usen varias piezas: `TROQUEL_TOPE` sirve al poste
+y al riel de la cama, y su posicion en cada uno esta en `connection-layout.csv`. Campos comunes **mas**:
 
 | Campo | Tipo | Descripcion |
 |-------|------|-------------|
