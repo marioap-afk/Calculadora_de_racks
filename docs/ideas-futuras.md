@@ -416,6 +416,10 @@ Toda esta lista quedó cerrada en el batch de quick wins + higiene:
   así que quedó fuera. Como `RackCad.UI` ya depende de `RackCad.Application`, adoptar `RackLog.Exception` ahí
   es una sola línea; hacerlo cuando se retome la UI (o al unificar ambas rutas de carga, hoy separadas por la
   dirección de dependencias Plugin↛UI).
+  *(2026-12-29, H04, **parcial**: el fallo de lectura y el catálogo vacío ya quedan en el registro, cada uno con su entrada, y «Nuevo», en la ventana
+  RackCad, avisa de los dos con textos distintos y sin rutas. El aviso se quita al volver a pulsar «Nuevo» con el catálogo corregido. **Siguen sin
+  aviso** «Editar aquí», «Variables» y «Plantillas». Tampoco se avisa de un catálogo incompleto, con bloques y sin perfiles; y una carpeta que falta
+  se presenta como catálogo vacío.)*
 - **Sin rotación ni retención del log**: `RackDiagnosticsLog` escribe un archivo por día
   (`rackcad-AAAAMMDD.log`) en `%AppData%\RackCad\logs` y nunca lo poda. Es "logging mínimo" a propósito (I-03
   excluye telemetría/retención), pero a lo largo de años la carpeta crece sin límite; una iniciativa posterior
@@ -1053,8 +1057,8 @@ rendimiento, no de resultado.
 
 Encontrados en el Discovery de I-51 ([I-51-discovery.md](initiatives/I-51-discovery.md) §17) y declarados
 **fuera de alcance** en su G2 ([decisiones de I-51](automation/decisions/I-51.md);
-[contrato](initiatives/I-51-rackduplicar-multiples-origenes.md) §4). **Ninguno está corregido**: siguen
-vivos en `main`. Las líneas se refieren a `a4d88f1`.
+[contrato](initiatives/I-51-rackduplicar-multiples-origenes.md) §4). **Ninguno se corrigió en I-51**; L-3 quedó resuelto
+después, ver su entrada. Las líneas se refieren a `a4d88f1`.
 
 ### L-1 — `RackBlockData`: el comentario dice «referencia» y los datos viven en la definición
 
@@ -1079,6 +1083,11 @@ Las copias de `RACKLAYOUT` copian `Rotation` y `ScaleFactors`, pero no `LayerId`
 
 **Qué habría que decidir**: si las copias de layout deben heredar capa y elevación del semilla, como las de
 `RACKDUPLICAR`, o si su capa y su plano de trabajo son deliberados.
+
+*(2026-12-29: **resuelto**. El Owner decidió que las copias tomen la capa del original. Las dos órdenes y la página «Almacén» conservan ahora
+su capa y su elevación; las etiquetas siguen en `RACKCAD_LAYOUT`. Con varias plantas del mismo rack, el original es la seleccionada. RackCad no
+desbloquea, descongela ni enciende capas. Falta medir en AutoCAD las capas bloqueada y congelada. Ver la
+[guía de órdenes](guias/despliegue.md).)*
 
 ### L-4 — El selector de `RACKDUPLICAR` admite MINSERT y la copia sale como referencia simple
 

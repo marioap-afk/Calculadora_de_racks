@@ -5,6 +5,8 @@ el arreglo.
 
 - **Unidad:** `fix-plantilla-incompleta-no-bloquea`. **Claim-Id:** no tiene.
 - **Base:** `main` `3a401de9a`. **Rama:** `fix/plantilla-incompleta-no-bloquea`, local, sin publicar.
+- **Se entrega en** `fix/cambios-datos-dibujo-y-copias`, con otros arreglos, sobre `main` `8a95e885c`. Los SHA de este documento son los
+  locales, anteriores a ese cambio de base.
 - **Origen:** H264 del registro del Owner.
 
 ## 1. Qué pasaba
@@ -64,7 +66,13 @@ y el registro no cambia. Con el árbol sucio sobre `91daedcf1`:
 - **GREEN**, Core, filtro `Template|SteelBeam|SteelColumn|SteelFrame|Mezzanine` sin Legacy, en dos partes sin pruebas comunes: 808 y 232
   correctas, 1040 en total, 0 fallos, 0 omitidas.
 - **Límites conocidos:** un mezzanine que ya seguía a esa plantilla conserva sus niveles, pero la página dice que su origen ya no está en
-  el dibujo. Si el registro completo no se puede leer, las copias de los racks se siguen ofreciendo, como antes.
+  el dibujo, y no es exacto: sigue ahí, sin poder leerse. Si el registro completo no se puede leer, las copias de los racks se siguen
+  ofreciendo, como antes, y un mezzanine ya vinculado **sigue la copia**: toma sus niveles sin avisar de dónde vienen. El dibujo no cambia
+  hasta «Actualizar». Abrir un mezzanine vinculado en estos dos casos no tiene prueba propia; se leyó en el código.
+
+**Sobre commits limpios, tampoco Candidatos.** Las mismas 1040 de Core pasaron en `3485da4b0`, último commit del arreglo. Las focales de la
+unión con los demás arreglos pasaron en `1c090f451`: 5375 de Core y 253 de interfaz, 0 fallos, 0 omitidas. Esos SHA son anteriores a las
+notas de §5 y al cambio de base: **no acreditan el Candidato**.
 
 ## 4. Validación exacta: pendiente
 
@@ -74,23 +82,19 @@ Owner Validation. No se ejecutó ninguna suite completa.
 **Para la Owner Validation:** abrir un dibujo cuyo registro tenga una plantilla dañada, preparado para la prueba; comprobar el aviso y las
 demás plantillas; guardar otra, reabrir y ver que el aviso sigue. En un dibujo normal no debe cambiar nada.
 
-## 5. Nota propuesta para los ADR, sin aplicar
+## 5. Notas en los ADR, aplicadas
 
-Informativa, no cambia ninguna decisión. Ningún ADR se editó; aplicarla la decide la coordinación.
+El Owner aprobó tres notas el 2026-12-29 y están en la sección «Notas posteriores» de cada registro, en esta misma rama. El texto vigente
+es el del ADR; aquí no se repite. Los tres registros siguen aceptados.
 
-**ADR-0061, en una sección nueva «Notas posteriores»:**
+| ADR | Qué precisa la nota |
+|---|---|
+| [ADR-0061](../../adr/0061-plantillas-de-dibujo-copia-por-rack-y-enlace-por-id.md) | Una plantilla que no se lee no impide usar las demás. Su identificador queda reservado **si se puede leer**; con el registro completo ilegible no hay reserva |
+| [ADR-0066](../../adr/0066-variables-en-las-plantillas-de-dibujo.md) | Sus vínculos se conservan con ella. Es una excepción declarada al punto 5 |
+| [ADR-0077](../../adr/0077-el-mezzanine-es-racks.md) | Si el origen de un mezzanine no se puede leer, conserva los niveles que tenía. Con el registro completo ilegible, el origen puede ser la copia de un rack |
 
-> **Una plantilla del registro que no se puede leer no impide usar las demás (H264).** Se nombra con su motivo y no se modifica: no se
-> ofrece a otros racks ni aparece en la página; el rack que ya la usa conserva su copia. Toda escritura del registro la conserva con el
-> texto que tenía. Su identificador queda reservado: la copia de un rack no la sustituye, tampoco como origen de un mezzanine. Dos
-> plantillas con el mismo identificador siguen bloqueando el registro completo, se puedan leer o no.
-
-**ADR-0066, en una sección nueva «Notas posteriores»:**
-
-> **Los vínculos de una plantilla que no se puede leer se conservan con ella (H264).** Mientras siga así, no se elimina una variable que
-> esos vínculos nombren. Cambiar una variable sí se permite, con aviso de que esa plantilla no toma el valor nuevo si la sigue; las demás
-> sí lo toman. **Es una excepción al punto 5** («lleva consigo la plantilla y sus racks, o no cambia nada»). Los vínculos que no se pueden
-> leer siguen dejando el registro completo sin leer (punto 8).
+La primera redacción, de dos notas, se corrigió antes de aprobarse: no decía «si se puede leer», ni qué pasa con el registro completo
+ilegible, ni mencionaba ADR-0077.
 
 ## 6. Lo que no lleva un arreglo puntual
 
