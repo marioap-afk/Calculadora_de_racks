@@ -483,6 +483,7 @@ namespace RackCad.UI.VentanaRackCad
                 RefreshMensulaOptions(raise: false);
             }
 
+            MarkKept(); // I-95
             OnPropertyChanged(nameof(CatalogNotice));
             OnPropertyChanged(nameof(HasCatalogNotice));
             OnPropertyChanged(nameof(CatalogOptions));

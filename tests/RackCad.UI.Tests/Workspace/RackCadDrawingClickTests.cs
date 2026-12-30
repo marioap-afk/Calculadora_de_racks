@@ -50,7 +50,7 @@ namespace RackCad.UI.Tests
                 var answered = _answered!;
                 _answered = null;
                 var (kind, request) = Reads.Last();
-                if (kind == "viga") SteelBeamRead?.Invoke(new SteelBeamRead(request.RequestId, request.RackId, false, null, null, refusal, Array.Empty<SteelBeamTemplateEntry>()));
+                if (kind == "viga") SteelBeamRead?.Invoke(global::RackCad.Application.VentanaRackCad.SteelBeamRead.Refused(request.RequestId, request.RackId, null!, refusal!));
                 else if (refusal != null) RefuseLastDynamicRead(refusal);
                 else AnswerLastRead();
                 answered();

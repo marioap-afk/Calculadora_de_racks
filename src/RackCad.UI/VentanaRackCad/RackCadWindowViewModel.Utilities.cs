@@ -83,13 +83,13 @@ namespace RackCad.UI.VentanaRackCad
         /// <summary>«Dónde quedó el menú clásico (RACKMENU)», element by element (the prototype, with the decisions UT-08 and Q-07).</summary>
         public IReadOnlyList<RackCadMenuPlace> ClassicMenuMap { get; } = new[]
         {
-            new RackCadMenuPlace("Diseñar sistema selectivo", "«Selectivo en esta ventana» y la tarjeta «Selectivo» (editor clásico)"),
-            new RackCadMenuPlace("Diseñar sistema dinámico (Pallet Flow)", "«Dinámico en esta ventana» y la tarjeta «Dinámico»"),
-            new RackCadMenuPlace("Diseñar sistema Push Back", "Tarjeta «Push Back»"),
-            new RackCadMenuPlace("Diseñar línea Cantilever", "Tarjeta «Cantilever»"),
-            new RackCadMenuPlace("Diseñar cabecera", "«Cabecera en esta ventana» y la tarjeta «Cabecera» (configurador clásico)"), // T7 cab
-            new RackCadMenuPlace("Diseñar cama de rodamiento", "«Cama en esta ventana» y la tarjeta «Cama» (editor clásico)"), // T5 cm
-            new RackCadMenuPlace("Diseñar larguero", "«Larguero en esta ventana» y la tarjeta «Larguero» (editor clásico)"), // T6 lg
+            new RackCadMenuPlace("Diseñar sistema selectivo", "«Selectivo en esta ventana»"),
+            new RackCadMenuPlace("Diseñar sistema dinámico (Pallet Flow)", "«Dinámico en esta ventana»"),
+            new RackCadMenuPlace("Diseñar sistema Push Back", "«Push Back en esta ventana»"),
+            new RackCadMenuPlace("Diseñar línea Cantilever", "«Cantilever en esta ventana»"),
+            new RackCadMenuPlace("Diseñar cabecera", "«Cabecera en esta ventana»"), // T7 cab
+            new RackCadMenuPlace("Diseñar cama de rodamiento", "«Cama en esta ventana»"), // T5 cm
+            new RackCadMenuPlace("Diseñar larguero", "«Larguero en esta ventana»"), // T6 lg
             new RackCadMenuPlace("Generar perfil estructural", "Tarjeta «Perfil estructural» y, con «Perfiles AISC», «Larguero en esta ventana»"), // T6 lg
             new RackCadMenuPlace("Abrir de la biblioteca de diseños", "Sección «Biblioteca de diseños», sin ventana aparte"),
             new RackCadMenuPlace("Biblioteca de bloques (.dwg): ruta, «Examinar…», «Restablecer»", "Sección «Configuración»"),

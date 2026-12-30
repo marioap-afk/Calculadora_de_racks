@@ -18,6 +18,7 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>The project of the library the larguero shown was opened from: a save keeps its unknown fields (I-11); null for a new one.</summary>
         internal RackCad.Application.Persistence.RackProject LibrarySource { get; set; }
+        private (string, string, string, string, string) _kept; // I-95: the larguero as it was opened, saved or put back to the defaults
         private bool _moreOpen;
         private Exported _exported;
 
@@ -59,6 +60,16 @@ namespace RackCad.UI.VentanaRackCad
                 MensulaOverride = aisc || _mensulaChosen ? _mensula : null,
             };
         }
+
+        /// <summary>I-95: the larguero shown has nothing to lose: it is the one of the file, or the one of the defaults.</summary>
+        internal void MarkKept() => _kept = Shown;
+
+        /// <summary>I-95: why another larguero cannot take the place of this one; null when nothing is lost. An inserted piece keeps no design (D-1), so only the library counts.</summary>
+        internal string OpenRefusal() => _insertRequest.HasValue ? "La página «Larguero» espera a AutoCAD: termina la inserción antes de abrir otro."
+            : Shown == _kept ? null
+            : "La página «Larguero» tiene un larguero sin guardar: guárdalo en la biblioteca, o pulsa «Volver a los valores por defecto» para descartarlo, antes de abrir otro.";
+
+        private (string, string, string, string, string) Shown => (_name, _section?.Id, _peralte, _length, _mensulaChosen ? _mensula : null);
 
         /// <summary>What the page says of the design of the library it shows (opened from it), and what it could not keep.</summary>
         public string LoadedNotice => _loadedNotice;
@@ -133,6 +144,7 @@ namespace RackCad.UI.VentanaRackCad
             }
 
             _loadedNotice = string.Join(" ", notices);
+            MarkKept();
             OnPropertyChanged(nameof(NameText));
             OnPropertyChanged(nameof(LoadedNotice));
             OnPropertyChanged(nameof(HasLoadedNotice));

@@ -428,7 +428,9 @@ namespace RackCad.UI.Tests
             Assert.True(rig.Window.IsBibliotecaPage);
             Assert.True(rig.Window.Library.HasSave);
             Assert.Equal("Mi larguero", rig.Window.Library.SaveName);
+            Assert.NotNull(workbench.OpenRefusal()); // I-95: not saved yet
             rig.Window.Library.Save();
+            Assert.Null(workbench.OpenRefusal());
             Assert.False(rig.Window.ActionFailed, rig.Window.ActionMessage);
 
             var path = rig.File("Mi larguero");
@@ -506,6 +508,17 @@ namespace RackCad.UI.Tests
             Assert.Equal("MENSULA_3_REMACHES_CAL_10", workbench.BuildDesign("x")!.MensulaOverride);
             Assert.Equal("LARGUERO_ESCALON_INFINITO", workbench.BuildDesign("x")!.BeamProfileId);
             Assert.Null(workbench.BuildDesign("x")!.SectionCatalog);
+
+            // I-95: with a change not saved, another larguero does not take its place; put back to the defaults, it does.
+            rig.Window.ShowPage(RackCadWindowPage.Biblioteca);
+            rig.Window.Library.Select(rig.Window.Library.Rows.Single(r => r.Name == "Viejo"));
+            rig.Window.Library.OpenSelected();
+            Assert.True(rig.Window.ActionFailed);
+            Assert.Equal(workbench.OpenRefusal(), rig.Window.ActionMessage);
+            Assert.Equal("LARGUERO_ESCALON_INFINITO", workbench.Section!.Id);
+            Assert.Equal("MENSULA_3_REMACHES_CAL_10", workbench.SelectedMensula);
+            workbench.ResetToDefaults();
+            Assert.Null(workbench.OpenRefusal());
 
             rig.Window.ShowPage(RackCadWindowPage.Biblioteca);
             rig.Window.Library.Select(rig.Window.Library.Rows.Single(r => r.Name == "Viejo"));

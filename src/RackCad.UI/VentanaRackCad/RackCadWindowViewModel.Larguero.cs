@@ -183,7 +183,7 @@ namespace RackCad.UI.VentanaRackCad
             {
                 if (workbench == null) return;
                 BeginLibrarySave(new RackCadLibrarySaveSource(workbench, workbench.EffectiveName, "Larguero", () => string.Empty,
-                    name => BuildLargueroProject(workbench, name), workbench.SaveRefusal));
+                    name => BuildLargueroProject(workbench, name), workbench.SaveRefusal, workbench.MarkKept));
             });
         }
 
@@ -199,6 +199,13 @@ namespace RackCad.UI.VentanaRackCad
         // «Abrir» of a larguero of the library (point 5): this page, with the larguero; no drawing needed.
         private void OpenLargueroFromLibrary(RackCadLibraryRow row)
         {
+            // I-95: as the page «Viga», another one never takes the place of one with changes.
+            if (_largueroWorkbench?.OpenRefusal() is string refusal)
+            {
+                Say(refusal, failed: true);
+                return;
+            }
+
             RackProject project;
             try
             {

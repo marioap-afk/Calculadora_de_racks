@@ -28,8 +28,9 @@ namespace RackCad.UI.VentanaRackCad
     public sealed class RackCadLibrarySaveSource
     {
         public RackCadLibrarySaveSource(object editor, string rackName, string kindLabel, Func<string> changesNote, Func<string, (RackProject Project, string Error)> build,
-            Func<string> refusal = null)
+            Func<string> refusal = null, Action saved = null)
         {
+            Saved = saved;
             Editor = editor ?? throw new ArgumentNullException(nameof(editor));
             RackName = (rackName ?? string.Empty).Trim();
             KindLabel = kindLabel ?? string.Empty;
@@ -54,6 +55,9 @@ namespace RackCad.UI.VentanaRackCad
         /// and «Reemplazar» ask it again, because the user may go back to the editor between «Más» and «Guardar» (review of part «ut», point 1).
         /// </summary>
         public Func<string> Refusal { get; }
+
+        /// <summary>I-95: called when the file was written; null when the editor has nothing to note.</summary>
+        public Action Saved { get; }
     }
 
     /// <summary>
@@ -524,6 +528,7 @@ namespace RackCad.UI.VentanaRackCad
             var file = Path.GetFileName(path);
             var replaced = replace;
             _save = null;
+            source.Saved?.Invoke();
             _saveConflict = false;
             _search = string.Empty;
             _kind = AllKinds;
