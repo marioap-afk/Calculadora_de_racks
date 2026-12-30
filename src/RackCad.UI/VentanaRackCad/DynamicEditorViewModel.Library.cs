@@ -52,6 +52,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (_editor.Design == null) return "No hay un borrador válido que guardar.";
                 if (!string.IsNullOrEmpty(_editor.LastError)) return _editor.LastError;
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 15: a text of a linkable field that is not confirmed
+                if (CabeceraPending) return CabeceraPendingText; // I-95
                 return string.Empty;
             }
         }
@@ -76,7 +77,7 @@ namespace RackCad.UI.VentanaRackCad
         /// </summary>
         public string SaveRefusal()
         {
-            var refused = new[] { _essentials, _postFields, _cellFields, _frontFields, _advancedFields, _bedFields }
+            var refused = new[] { _essentials, _postFields, _cellFields, _frontFields, _advancedFields, _bedFields, _moduleFields }
                 .SelectMany(fields => fields)
                 .FirstOrDefault(field => field != null && !string.IsNullOrWhiteSpace(field.Error));
             if (refused != null)

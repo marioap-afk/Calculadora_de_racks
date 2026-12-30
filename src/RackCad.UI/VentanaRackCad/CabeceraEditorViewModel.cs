@@ -278,6 +278,9 @@ namespace RackCad.UI.VentanaRackCad
 
         string CopyLabel { get; }
 
+        /// <summary>I-95: what each destination keeps of its own; a module of a Dinámico has no fondo.</summary>
+        string CopyNote => "Cada copia toma la profundidad de su fondo y el peralte de su poste; si un destino no vale, no se copia nada.";
+
         IReadOnlyList<CabeceraCopyTarget> CopyTargets { get; }
 
         /// <summary>The cabecera into the draft of the rack. <paramref name="force"/> = «Aplicar igual» after a severe height notice (CB-09).</summary>
@@ -581,7 +584,7 @@ namespace RackCad.UI.VentanaRackCad
 
         /// <summary>Why «Copiar a otros postes…» is not offered now; empty when it is.</summary>
         public string CopyBlockedText => !IsEmbedded || !OffersCopy || _writing || CanCopy ? string.Empty
-            : (_host?.CopyTargets?.Count ?? 0) == 0 ? "No hay otros postes a los que copiar la cabecera."
+            : (_host?.CopyTargets?.Count ?? 0) == 0 ? "No hay " + CopyLabel.Replace("Copiar a ", string.Empty).Replace("…", string.Empty) + " a los que copiar la cabecera."
             : "Una cabecera calculada y sin cambios no se copia: cámbiala aquí primero (en el clásico, «Reutilizar» tampoco toma un origen estándar).";
 
         public bool IsConfirmingBack
@@ -718,7 +721,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public string CopyConfirmLabel => ChosenCopyCount > 0 ? "Aplicar aquí y copiar a " + Count(ChosenCopyCount, "destino", "destinos") : "Elige un destino";
 
-        public string CopyNote => "Cada copia toma la profundidad de su fondo y el peralte de su poste; si un destino no vale, no se copia nada.";
+        public string CopyNote => _host?.CopyNote ?? string.Empty;
 
         public void OpenCopy()
         {

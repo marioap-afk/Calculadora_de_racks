@@ -547,10 +547,34 @@
                                 <DataGridTextColumn Header="Largo (in)" Binding="{Binding Length}" />
                                 <DataGridTextColumn Header="Inicio (in)" Binding="{Binding Start}" />
                                 <DataGridTextColumn Header="Largo manual" Binding="{Binding Manual}" />
+                                <DataGridTextColumn Header="Cabecera" Binding="{Binding Cabecera}" />
                             </DataGrid.Columns>
                         </DataGrid>
-                        <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}"
-                                   Text="Las cabeceras personalizadas se conservan. Para editar una cabecera, usa «Abrir en editor clásico» mientras se migra." />
+                        <!-- I-95: one module: its type, its length and its cabecera. -->
+                        <ItemsControl x:Name="ModuleChoiceList" ItemsSource="{Binding ModuleChoices}" ItemsPanel="{StaticResource WrapItems}" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Width="200" Margin="0,0,12,10">
+                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource ShellTextSecondaryBrush}" />
+                                        <ComboBox Margin="0,2,0,0" ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  SelectedValue="{Binding SelectedValue, Mode=TwoWay}" IsEnabled="{Binding IsEnabled}"
+                                                  AutomationProperties.Name="{Binding Label}" />
+                                        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource ShellStatusErrorBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl x:Name="ModuleFieldList" ItemsSource="{Binding ModuleFields}" ItemsPanel="{StaticResource WrapItems}" />
+                        <WrapPanel>
+                            <Button x:Name="EditModuleCabeceraButton" Content="Editar cabecera…" Margin="0,0,8,4" Padding="12,4"
+                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanEditModuleCabecera}"
+                                    AutomationProperties.Name="Editar la cabecera del módulo" Click="OnEditModuleCabeceraClick" />
+                            <Button x:Name="ResetModuleCabeceraButton" Content="Volver a la calculada" Margin="0,0,8,4" Padding="12,4"
+                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanResetModuleCabecera}"
+                                    AutomationProperties.Name="Volver a la cabecera calculada del módulo" Click="OnResetModuleCabeceraClick" />
+                        </WrapPanel>
+                        <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource ShellTextSecondaryBrush}"
+                                   Text="La profundidad de la cabecera es el largo de su módulo. Las cabeceras personalizadas se conservan al cambiar el rack; «Restaurar layout» las quita." />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

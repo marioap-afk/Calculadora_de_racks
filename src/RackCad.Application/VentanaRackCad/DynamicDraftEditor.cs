@@ -354,7 +354,10 @@ namespace RackCad.Application.VentanaRackCad
         /// standard layout), otherwise the calculated cabeceras are updated in place so per-module edits survive; then the design is
         /// assembled and resolved again. False with <see cref="LastError"/> when it cannot run; the last valid system and design stay.
         /// </summary>
-        public bool Recompose(bool restoreStandard = false)
+        public bool Recompose(bool restoreStandard = false) => Recompose(restoreStandard, null);
+
+        // I-95: with a change of the modules of the working copy, which gives why it cannot be made (nothing is published then), or null.
+        private bool Recompose(bool restoreStandard, Func<DynamicRackSystem, string> change)
         {
             LastError = null;
 
@@ -457,6 +460,11 @@ namespace RackCad.Application.VentanaRackCad
                     ? DerivedPostReinforcementHeight
                     : null;
                 system.ManualHeaderHeightOverride = ManualHeaderHeight;
+                if (change?.Invoke(system) is { } refused)
+                {
+                    LastError = refused;
+                    return false;
+                }
 
                 var design = _assembler.BuildDesign(
                     system,

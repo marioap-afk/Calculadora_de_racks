@@ -234,7 +234,11 @@ namespace RackCad.UI.VentanaRackCad
     public sealed record DynamicCalcItem(string Label, string Value);
 
     /// <summary>One module of the sequence, with Spanish labels.</summary>
-    public sealed record DynamicModuleItem(string Id, string Kind, string Length, string Start, string Manual);
+    public sealed record DynamicModuleItem(string Id, string Kind, string Length, string Start, string Manual)
+    {
+        /// <summary>I-95: «Calculada» or «Personalizada»; «—» in a separator.</summary>
+        public string Cabecera { get; init; } = "—";
+    }
 
     /// <summary>
     /// The editor of ONE Dinámico rack in the RackCad window (I-64 A-14, line D): the design the Owner approved («versión despejada»), with
@@ -372,7 +376,7 @@ namespace RackCad.UI.VentanaRackCad
 
         public bool MessageIsError => _messageIsError;
 
-        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !ItemsBlockWrite && !LinkPending && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
+        public bool CanUpdate => _update != null && !_isNewRack && _dirty && CanEdit && !PropertiesBlockUpdate && !ItemsBlockWrite && !LinkPending && !CabeceraPending && _editor.Design != null && string.IsNullOrEmpty(_editor.LastError) && _editor.OutputBlockReason == null;
 
         /// <summary>A new rack of the window that is not in the drawing yet («Insertar en el dibujo…» places it).</summary>
         public bool IsNewRack => _isNewRack;
@@ -390,6 +394,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02
                 if (PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T4 va (VA-07)
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 15: the text of a linkable field is not confirmed
+                if (CabeceraPending) return CabeceraPendingText; // I-95
                 return string.Empty;
             }
         }
@@ -845,6 +850,7 @@ namespace RackCad.UI.VentanaRackCad
                 return;
             }
 
+            CloseCabecera(); // I-95
             _headerTypes.Clear(); // what each type of cabecera had was of the draft that is discarded
 
             if (baseline != null) _editor.LoadFrom(baseline, _baselineName);
@@ -950,6 +956,7 @@ namespace RackCad.UI.VentanaRackCad
                 if (ItemsBlockWrite) return ItemsTab.BlockedText; // I-77-L02: every view carries the items with the design
                 if (_isNewRack && PropertiesBlockUpdate) return PropertiesTab.BlockedText; // T6 pr: «Insertar en el dibujo…» writes them (VA-S9)
                 if (LinkPendingText is { } pending) return pending; // I-74 Lote 15
+                if (CabeceraPending) return CabeceraPendingText; // I-95
                 return string.Empty;
             }
         }
@@ -1153,7 +1160,8 @@ namespace RackCad.UI.VentanaRackCad
             var dirty = _designDirty
                         || !string.Equals((_editor.Name ?? string.Empty).Trim(), _baselineName, StringComparison.Ordinal)
                         || PropertiesDirty || ItemsDirty // T4 va: the tab «Propiedades» (VA-07); I-77-L02: and «Partidas del BOM»
-                        || LinkPending; // I-74 Lote 15: a text that is not confirmed
+                        || LinkPending // I-74 Lote 15: a text that is not confirmed
+                        || CabeceraPending; // I-95: a cabecera with changes not applied (D-08)
             if (dirty == _dirty) return;
             _dirty = dirty;
             if (!dirty) SetConfirmingClose(false);
@@ -1162,7 +1170,10 @@ namespace RackCad.UI.VentanaRackCad
 
         // Every change of the draft: a snapshot of the matrix, of its selection and of the scalars, the change, the recomposition; a change
         // that cannot be recomposed is undone (the matrix, the selection and the values) and its reason goes back to the field.
-        private string Apply(Action change, string fieldError)
+        private string Apply(Action change, string fieldError) => Apply(change, fieldError, () => _editor.Recompose());
+
+        // I-95: with the write of the draft that recomposes it (a module, its cabecera).
+        private string Apply(Action change, string fieldError, Func<bool> recompose)
         {
             if (fieldError != null) return fieldError;
             if (!CanEdit)
@@ -1177,7 +1188,7 @@ namespace RackCad.UI.VentanaRackCad
             var safety = _editor.CopySafety();
             var links = _editor.SnapshotLinks(); // I-74 Lote 15
             change();
-            if (!_editor.Recompose())
+            if (!recompose())
             {
                 var reason = _editor.LastError;
                 _editor.Matrix.Restore(snapshot);
@@ -1283,6 +1294,7 @@ namespace RackCad.UI.VentanaRackCad
             _modules = BuildModules();
             OnPropertyChanged(nameof(Calculated));
             OnPropertyChanged(nameof(Modules));
+            RebuildModuleFields(); // I-95
             OnPropertyChanged(nameof(Name));
             OnPropertyChanged(nameof(NumberFronts));
             OnPropertyChanged(nameof(NumberLevels));
@@ -1599,7 +1611,10 @@ namespace RackCad.UI.VentanaRackCad
                     module.IsHeader ? "Cabecera" : "Separador",
                     Num(module.Length),
                     Num(x),
-                    module.IsManualOverride ? "Sí" : "No"));
+                    module.IsManualOverride ? "Sí" : "No")
+                {
+                    Cabecera = !module.IsHeader ? "—" : _editor.HasCustomCabecera(module.ModuleId) ? "Personalizada" : "Calculada",
+                });
                 x += module.Length;
             }
 
