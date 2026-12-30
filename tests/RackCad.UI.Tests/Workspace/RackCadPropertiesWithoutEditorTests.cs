@@ -1,7 +1,11 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using RackCad.Application.CustomProperties;
 using RackCad.Application.Persistence;
 using RackCad.Application.StructuralSections;
@@ -362,6 +366,85 @@ namespace RackCad.UI.Tests
             Assert.Equal("VIG-1", panel.RackId);
             Change(panel, "B");
             Assert.False(rig.Window.SteelBeam.IsDirty);
+        }
+
+        // The real view: its buttons call those gestures, it writes no binding error, and a narrow window keeps them whole.
+        [Theory]
+        [InlineData(700)]
+        [InlineData(320)]
+        public void TheButtonsOfTheWindowReadWriteDiscardAndClose(double width)
+        {
+            StaTestRunner.Run(() =>
+            {
+                var errors = new Listener();
+                var source = PresentationTraceSources.DataBindingSource;
+                PresentationTraceSources.Refresh();
+                var level = source.Switch.Level;
+                source.Listeners.Add(errors);
+                source.Switch.Level = SourceLevels.Error;
+                try
+                {
+                    var rig = new Rig();
+                    var view = new RackCadWindowView(rig.Window);
+                    rig.Window.SideCollapsed = true;
+                    rig.Window.OpenRack("MEZ-1");
+                    Lay();
+                    Assert.Equal((Visibility.Visible, Visibility.Collapsed), (view.AskRackPropertiesButton.Visibility, view.RackPropertiesPanel.Visibility));
+                    Click(view.AskRackPropertiesButton);
+                    rig.Door.AnswerRead(Writable("A"));
+                    Lay();
+                    Assert.Equal((Visibility.Collapsed, Visibility.Visible), (view.AskRackPropertiesButton.Visibility, view.RackPropertiesPanel.Visibility));
+                    Assert.False(view.WriteRackPropertiesButton.IsEnabled);
+
+                    Change(rig.Window.ShownRackProperties!, "B");
+                    Lay();
+                    foreach (var button in new[] { view.WriteRackPropertiesButton, view.DiscardRackPropertiesButton, view.RereadRackPropertiesButton, view.CloseRackPropertiesButton })
+                        Assert.True(button.ActualWidth > 0 && button.ActualWidth + button.Margin.Left + button.Margin.Right >= button.DesiredSize.Width - 0.5, button.Name);
+                    Click(view.WriteRackPropertiesButton);
+                    Assert.Single(rig.Door.Writes);
+                    rig.Door.AnswerWrite(false, "no");
+                    Lay();
+                    Assert.Equal("no", view.RackPropertiesStatus.Text);
+
+                    Click(view.CloseRackPropertiesButton);
+                    Lay();
+                    Assert.Equal(Visibility.Visible, view.CancelCloseRackPropertiesButton.Visibility);
+                    Click(view.CancelCloseRackPropertiesButton);
+                    Click(view.DiscardRackPropertiesButton);
+                    Lay();
+                    Assert.True(view.RereadRackPropertiesButton.IsEnabled);
+                    Click(view.CloseRackPropertiesButton);
+                    Lay();
+                    Assert.Equal(Visibility.Collapsed, view.RackPropertiesPanel.Visibility);
+
+                    void Lay()
+                    {
+                        view.Measure(new Size(width, 900));
+                        view.Arrange(new Rect(0, 0, width, 900));
+                        view.UpdateLayout();
+                    }
+                }
+                finally
+                {
+                    source.Listeners.Remove(errors);
+                    source.Switch.Level = level;
+                }
+
+                Assert.Empty(errors.Messages);
+            });
+        }
+
+        private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+        private sealed class Listener : TraceListener
+        {
+            public List<string> Messages { get; } = new();
+
+            public override void Write(string? message)
+            {
+            }
+
+            public override void WriteLine(string? message) => Messages.Add(message ?? string.Empty);
         }
 
         // ------------------------------------------------------------------ RACKPROPIEDADES
