@@ -43,7 +43,7 @@ namespace RackCad.UI.VentanaRackCad
             if (_clickDoor == null || _askedByCommand || !(Panel.PresentedSession is SessionId session) || !(Panel.Browser.ActiveRackId is string rack)) return;
 
             // The very read this gesture asked already (the list makes the rack active, and then says it was chosen).
-            if (_inFlight is { IsWrite: false } waiting && waiting.Session == session && string.Equals(waiting.RackId, rack, StringComparison.OrdinalIgnoreCase)) return;
+            if (_inFlight is { IsWrite: false, IsRackProperties: false } waiting && waiting.Session == session && string.Equals(waiting.RackId, rack, StringComparison.OrdinalIgnoreCase)) return;
             _editorAsked = (session, rack);
             if (!_refreshing) OpenTheEditorAsked();
         }

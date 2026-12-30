@@ -94,6 +94,7 @@ namespace RackCad.UI.VentanaRackCad
             SteelBeam?.DrawingChanged(session); // I-88: and so does the page «Viga»
             SteelColumn?.DrawingChanged(session); // I-88: and the page «Columna»
             SteelFrame?.DrawingChanged(session); // I-88: and the page «Marco rígido»
+            RackPropertiesDrawingChanged(session); // I-95: and the properties read without an editor
             if (marked > 0) RackList.RefreshStates();
         }
 

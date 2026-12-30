@@ -133,7 +133,8 @@ namespace RackCad.UI.VentanaRackCad
             bool IsSelective = false, bool IsCabecera = false, bool IsVariables = false, bool IsBom = false,
             bool IsWarehouse = false, bool IsCama = false, bool IsCantilever = false, bool IsPushBack = false, bool IsReread = false,
             bool IsSection = false, bool IsTemplates = false, bool IsMezzanine = false, bool IsSteelBeam = false, bool IsSteelColumn = false, bool IsSteelFrame = false,
-            bool IsLarguero = false, bool IsCantileverPiece = false, bool IsIdentity = false); // I-95: IsIdentity, «Recuperar» of a block without identity. I-95: IsLarguero, the insertion of the page «Larguero», and IsCantileverPiece, a loose piece of a Cantilever. I-88: IsSteelBeam, the page «Viga», IsSteelColumn, the page «Columna», and IsSteelFrame, the page «Marco rígido». I-78 L05: IsMezzanine, the page «Mezzanine». I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
+            bool IsLarguero = false, bool IsCantileverPiece = false, bool IsIdentity = false,
+            bool IsRackProperties = false); // I-95: IsRackProperties, the properties of a rack without its editor. I-95: IsIdentity, «Recuperar» of a block without identity. I-95: IsLarguero, the insertion of the page «Larguero», and IsCantileverPiece, a loose piece of a Cantilever. I-88: IsSteelBeam, the page «Viga», IsSteelColumn, the page «Columna», and IsSteelFrame, the page «Marco rígido». I-78 L05: IsMezzanine, the page «Mezzanine». I-76: IsTemplates, the page «Plantillas de dibujo». T7 per: IsSection, «Insertar en el dibujo…» of the page «Perfil estructural». T6 st: IsReread, the read of «Volver a leer del dibujo», which replaces an editor with changes. T5 pb: IsPushBack, a Push Back of the window. T5 ct: IsCantilever, a Cantilever line. T5 cm: IsCama, a cama of its own. T5 al: IsWarehouse, the page «Almacén». T4 cb: IsCabecera, a cabecera of its own; T4 va: IsVariables, the page «Variables»; T4 bom: IsBom, the read of the page «BOM y lista de racks»
 
         private sealed class DraftKeyComparer : IEqualityComparer<(SessionId Session, string RackId)>
         {
@@ -237,6 +238,7 @@ namespace RackCad.UI.VentanaRackCad
             WireSteelBeam(); // I-88: «Nuevo › Viga» (RackCadWindowViewModel.SteelBeam.cs)
             WireSteelColumn(); // I-88: «Nuevo › Columna» (RackCadWindowViewModel.SteelColumn.cs)
             WireSteelFrame(); // I-88: «Nuevo › Marco rígido» (RackCadWindowViewModel.SteelFrame.cs)
+            WireRackProperties(); // I-95: the properties of a rack without its editor (RackCadWindowViewModel.RackProperties.cs)
             RebuildSections();
             Present();
         }
@@ -418,6 +420,7 @@ namespace RackCad.UI.VentanaRackCad
                     : _inFlight.IsLarguero ? "Esperando a que AutoCAD inserte la pieza de «Larguero»." // T6 lg
                     : _inFlight.IsCantileverPiece ? "Esperando a que AutoCAD inserte la pieza suelta." // I-95
                     : _inFlight.IsIdentity ? "Esperando a que AutoCAD recupere la identidad del bloque." // I-95
+                    : _inFlight.IsRackProperties ? (_inFlight.IsWrite ? "Esperando a que AutoCAD escriba las propiedades del rack." : "Esperando a que AutoCAD lea las propiedades del rack.") // I-95
                     : _inFlight.IsWrite ? "Esperando a que AutoCAD escriba el rack." : "Esperando a que AutoCAD lea el rack.";
                 return what + " Si no responde (por ejemplo, porque había texto a medio escribir en la línea de órdenes), pulsa «Dejar de esperar».";
             }
@@ -784,6 +787,7 @@ namespace RackCad.UI.VentanaRackCad
             else if (request.IsWrite && request.IsCantilever) StopCantileverWrite(request, StoppedWrite); // T5 ct
             else if (request.IsVariables) StopWaitingVariables(request); // T4 va
             else if (request.IsTemplates) StopWaitingTemplates(request); // I-76
+            else if (request.IsWrite && request.IsRackProperties) RackPropertiesStopped(request, StoppedWrite); // I-95
             else if (request.IsPushBack) StopPushBackWrite(request, StoppedWrite); // T5 pb
             else if (request.IsSection) StructuralSectionStopped(StructuralSectionDoorRules.StoppedText); // T7 per: the page «Perfil estructural» says it
             else if (request.IsMezzanine) MezzanineStopped(drawingClosed: false); // I-78 L05: the page «Mezzanine» says it
@@ -1087,6 +1091,7 @@ namespace RackCad.UI.VentanaRackCad
                     .Select(p => SelectiveNameOf(p.Value)))
                 .Concat(UnwrittenVariablesNames(session)) // T4 va: the page «Variables» with changes
                 .Concat(UnwrittenTemplatesNames(session)) // I-76
+                .Concat(UnwrittenRackPropertiesNames(session)) // I-95
                 .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
             return names.Count == 0 ? null : string.Join(", ", names);
@@ -1147,6 +1152,7 @@ namespace RackCad.UI.VentanaRackCad
             PrunePushBackDrafts(port); // T5 pb
             PruneVariables(port); // T4 va
             PruneTemplates(port); // I-76
+            PruneRackProperties(session => IsAlive(port, session)); // I-95
             if (_dynamicDrafts.Count == 0 && _selectiveDrafts.Count == 0) return;
 
             var dead = _dynamicDrafts.Where(p => !IsAlive(port, p.Key.Session)).ToList();
@@ -1239,6 +1245,11 @@ namespace RackCad.UI.VentanaRackCad
         private (string Text, string Kind, bool Changed)? DraftStateOf(SessionId session, string rackId)
         {
             bool writing, dirty;
+            if (HasUnwrittenRackProperties(session, rackId, out writing)) // I-95: its properties wait to be written, whatever its editor has
+            {
+                return (writing ? "Escribiendo en el dibujo" : "Modificado (propiedades)", "Modificado", true);
+            }
+
             if (_dynamicDrafts.TryGetValue((session, rackId), out var entry))
             {
                 writing = entry.Editor.IsWriting;
@@ -1286,6 +1297,7 @@ namespace RackCad.UI.VentanaRackCad
                 // The editor no longer says to press «Dejar de esperar»: the Selectivo (S-28) and the Dinámico, of the drawing or new (M-11).
                 if (_inFlight.IsVariables) VariablesWriteTaken(_inFlight); // T4 va
                 else if (_inFlight.IsTemplates) TemplatesWriteTaken(_inFlight); // I-76
+                else if (_inFlight.IsRackProperties) { } // I-95: the waiting notice says it
                 else if (_inFlight.IsSelective && _selectiveDrafts.TryGetValue((_inFlight.Session, _inFlight.RackId), out var selective))
                     selective.Editor.WriteTaken();
                 else if (_inFlight.IsCabecera) CabeceraWriteTaken(_inFlight); // T4 cb
@@ -1321,6 +1333,7 @@ namespace RackCad.UI.VentanaRackCad
             OnPropertyChanged(nameof(HasRackEditor));
             OnPropertyChanged(nameof(ShowPanel));
             OnPropertyChanged(nameof(PanelToggleText));
+            RaiseRackProperties(); // I-95
             RaiseNewDynamic();
             RackList.RefreshStates();
         }
@@ -1428,6 +1441,7 @@ namespace RackCad.UI.VentanaRackCad
             SteelFramePageShown(page); // I-88: «Nuevo › Marco rígido»
             if (page == RackCadWindowPage.Bom) Contained(BomPageShown); // T4 bom: the first time for a drawing, it reads it
             WarehousePageShown(page); // T5 al: «Almacén», the first time for a drawing, reads the planta of its seed
+            RaiseRackProperties(); // I-95: they are of the rack the page shows
         }
 
         /// <summary>Opens a rack of the list: the browser makes it active and the center shows its page.</summary>
@@ -1528,6 +1542,7 @@ namespace RackCad.UI.VentanaRackCad
             Contained(PresentIdentity); // I-95
             Contained(PresentBom); // T4 bom
             Contained(PresentWarehouse); // T5 al
+            Contained(RaiseRackProperties); // I-95
             OnPropertyChanged(nameof(HeaderText));
             OnPropertyChanged(nameof(NoRackText));
             OnPropertyChanged(nameof(IsDynamicRack));

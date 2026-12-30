@@ -300,6 +300,16 @@ namespace RackCad.UI.VentanaRackCad
 
         private void OnCancelRecoverIdentityClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.CancelRecoverIdentity());
 
+        private void OnReadRackPropertiesClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.ReadRackProperties()); // I-95
+
+        private void OnWriteRackPropertiesClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.WriteRackProperties());
+
+        private void OnDiscardRackPropertiesClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.DiscardRackProperties());
+
+        private void OnCloseRackPropertiesClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.CloseRackProperties());
+
+        private void OnCancelCloseRackPropertiesClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.CancelCloseRackProperties());
+
         private void OnDismissMessageClick(object sender, RoutedEventArgs e) => Contained(() => _viewModel.DismissMessage());
 
         // T4 ut: «Examinar…» and «Restablecer» of the block library moved with «Configuración» to RackCadSettingsPage.

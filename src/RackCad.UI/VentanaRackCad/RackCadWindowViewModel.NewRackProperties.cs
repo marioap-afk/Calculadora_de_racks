@@ -31,6 +31,7 @@ namespace RackCad.UI.VentanaRackCad
                 case CantileverEditorViewModel cantilever: return cantilever.PropertiesTab;
                 case PushBackEditorViewModel pushBack: return pushBack.PropertiesTab;
                 case CabeceraEditorViewModel cabecera: return cabecera.IsStandalone ? cabecera.PropertiesTab : null; // T7 cab: a cabecera of its own (a draft of «Nuevo» too)
+                case RackPropertiesPanelViewModel alone: return alone.Tab; // I-95: the properties of a rack without its editor
                 default: return null;
             }
         }
@@ -59,7 +60,8 @@ namespace RackCad.UI.VentanaRackCad
                 .Concat(_cantileverDrafts.Where(p => p.Key.Session == session).Select(p => (object)p.Value.Editor))
                 .Concat(_camaDrafts.Where(p => p.Key.Session == session).Select(p => (object)p.Value.Editor))
                 .Concat(_cabeceraDrafts.Where(p => p.Key.Session == session).Select(p => (object)p.Value.Editor))
-                .Concat(_draftEntries.Where(entry => entry.Session == session).Select(entry => entry.Editor)).ToList();
+                .Concat(_draftEntries.Where(entry => entry.Session == session).Select(entry => entry.Editor))
+                .Concat(_rackProperties.Where(p => p.Key.Session == session).Select(p => (object)p.Value)).ToList(); // I-95
             foreach (var editor in editors) PropertiesTabOf(editor)?.TakeTexts(texts);
             foreach (var pair in _selectiveDrafts.Where(p => p.Key.Session == session).ToList()) pair.Value.Editor.ItemsTab.TakeVariables(registry); // I-77
         }

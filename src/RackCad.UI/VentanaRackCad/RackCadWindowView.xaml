@@ -404,6 +404,43 @@
                     </StackPanel>
                 </Border>
 
+                <!-- I-95: the properties of the rack that is shown, when no open editor has them: only «Actualizar propiedades» writes. -->
+                <Button x:Name="AskRackPropertiesButton" DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="10,8,10,0" Padding="10,3"
+                        Style="{StaticResource SecondaryButtonStyle}" Content="{Binding AskRackPropertiesLabel}"
+                        Visibility="{Binding CanAskRackProperties, Converter={StaticResource FlagToVisibility}}"
+                        AutomationProperties.Name="Leer las propiedades del rack" Click="OnReadRackPropertiesClick" />
+                <Border x:Name="RackPropertiesPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Padding="10,6" BorderThickness="1" CornerRadius="6"
+                        Background="{DynamicResource ShellSurfaceBrush}" BorderBrush="{DynamicResource ShellBorderBrush}"
+                        Visibility="{Binding HasShownRackProperties, Converter={StaticResource FlagToVisibility}}">
+                    <StackPanel DataContext="{Binding ShownRackProperties}">
+                        <TextBlock x:Name="RackPropertiesTitle" Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <local:RackPropertiesTabView x:Name="RackPropertiesTable" DataContext="{Binding Tab}" />
+                        </ScrollViewer>
+                        <TextBlock x:Name="RackPropertiesStatus" Text="{Binding StatusText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Foreground="{DynamicResource ShellTextPrimaryBrush}" />
+                        <WrapPanel Margin="0,6,0,0">
+                            <Button x:Name="WriteRackPropertiesButton" Content="Actualizar propiedades" Padding="10,3" Margin="0,0,8,4"
+                                    Style="{StaticResource PrimaryButtonStyle}" IsEnabled="{Binding CanUpdate}"
+                                    AutomationProperties.Name="Actualizar solo las propiedades del rack" Click="OnWriteRackPropertiesClick" />
+                            <Button x:Name="DiscardRackPropertiesButton" Content="Descartar" Padding="10,3" Margin="0,0,8,4"
+                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanDiscard}"
+                                    AutomationProperties.Name="Descartar los cambios de las propiedades" Click="OnDiscardRackPropertiesClick" />
+                            <Button x:Name="RereadRackPropertiesButton" Content="Volver a leer del dibujo" Padding="10,3" Margin="0,0,8,4"
+                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanReread}"
+                                    AutomationProperties.Name="Volver a leer las propiedades del dibujo" Click="OnReadRackPropertiesClick" />
+                            <Button x:Name="CloseRackPropertiesButton" Content="{Binding CloseLabel}" Padding="10,3" Margin="0,0,8,4"
+                                    Style="{StaticResource SecondaryButtonStyle}" IsEnabled="{Binding CanClose}"
+                                    AutomationProperties.Name="Cerrar las propiedades del rack" Click="OnCloseRackPropertiesClick" />
+                            <Button x:Name="CancelCloseRackPropertiesButton" Content="Seguir editando" Padding="10,3" Margin="0,0,8,4"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Visibility="{Binding IsConfirmingClose, Converter={StaticResource FlagToVisibility}}"
+                                    AutomationProperties.Name="Seguir editando las propiedades" Click="OnCancelCloseRackPropertiesClick" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- I-64 A-14, line D: a request of the door waits for AutoCAD; the user can stop waiting. -->
                 <Border x:Name="WaitingPanel" DockPanel.Dock="Top" Margin="10,8,10,0" Padding="10,6" BorderThickness="1" CornerRadius="6"
                         Background="{DynamicResource ShellSurfaceBrush}" BorderBrush="{DynamicResource ShellStatusWarningBrush}"

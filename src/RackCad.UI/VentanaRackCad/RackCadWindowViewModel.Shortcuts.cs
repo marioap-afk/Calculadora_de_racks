@@ -72,6 +72,7 @@ namespace RackCad.UI.VentanaRackCad
 
                 ask.Taken = true;
                 _propertiesAsked = null;
+                _propertiesReadAsked = null;
                 _cabeceraAsked = null;
                 if (ask.Target == RackCadShortcutTarget.RackProperties) ShowRackPropertiesByShortcut(ask);
                 else if (ask.Target == RackCadShortcutTarget.NewCabecera) StartNewCabeceraByShortcut(ask); // T7 cab: RACKCABECERA and RCB
@@ -119,6 +120,11 @@ namespace RackCad.UI.VentanaRackCad
                     _cabeceraAsked = null;
                     if (wait.Opening != null) SayNewCabecera(ask, wait.Opening);
                 }
+                else if (ask.Target == RackCadShortcutTarget.RackProperties && _propertiesReadAsked is { } alone)
+                {
+                    _propertiesReadAsked = null;
+                    SayRackPropertiesByShortcut(ask, alone); // I-95
+                }
                 else if (ask.Target == RackCadShortcutTarget.RackProperties && _propertiesAsked is { } asked)
                 {
                     _propertiesAsked = null;
@@ -128,7 +134,9 @@ namespace RackCad.UI.VentanaRackCad
                     {
                         // T6rl-S14 (correction 1 of the review): a rack whose editor does not open (a broken reference to a variable, views
                         // with different designs) is one the classic window still serves: the window says where it is.
+                        // I-95: with its door, the window reads the properties alone, inside this same command, and says it when they answered.
                         var why = string.IsNullOrWhiteSpace(ActionMessage) ? string.Empty : ActionMessage.Trim() + " ";
+                        if (here && AskRackPropertiesByShortcut(ask, asked.Session, asked.RackId, why)) return;
                         ask.Said = "no se abrió el editor del rack. " + why + RackCadShortcutRules.ClassicPropertiesText;
                         if (here) Say(why + RackCadShortcutRules.ClassicPropertiesText, failed: true);
                     }
@@ -189,6 +197,10 @@ namespace RackCad.UI.VentanaRackCad
             else if (ShowCantileverOffer) EditCantileverHere();
             else if (ShowCamaOffer) EditCamaHere();
             else if (ShowCabeceraOffer) EditCabeceraHere(); // T7 cab: its read runs inside the command too
+            else if (AskRackPropertiesByShortcut(ask, session.Value, rack, why: null)) // I-95: no editor with the tab: its properties alone
+            {
+                _propertiesAsked = null;
+            }
             else if (ShowMezzanineOffer) // I-78 L05: a mezzanine has no tab «Propiedades»; it says where it is edited
             {
                 _propertiesAsked = null;
