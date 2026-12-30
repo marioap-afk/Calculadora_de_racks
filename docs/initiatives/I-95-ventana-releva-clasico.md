@@ -68,7 +68,7 @@ Que nada necesite el editor clásico, y que un clic en cualquier vista editable 
 | G4b | Push Back: cabeceras por línea y altura del poste derivado. Hueco hallado al inventariar | Código; CI con G5 |
 | G5 | Un clic en una vista editable abre su editor | Código; CI en curso |
 | G6 | Homogeneidad con los demás sistemas y recorrido en AutoCAD | En curso; el recorrido espera turno |
-| G7 | Lo que aún remite a RACKEDITAR: vistas con diseños distintos, Selectivo que no se recompone y variable movida al insertar | Pendiente |
+| G7 | Lo que aún remite a RACKEDITAR: vistas con diseños distintos, Selectivo que no se recompone y variable movida al insertar | Código; CI en curso |
 
 Las rutas, las pruebas afectadas y la matriz de cobertura están en el [inventario](../automation/evidence/I-95-inventario.md).
 

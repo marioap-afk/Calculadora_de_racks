@@ -988,6 +988,9 @@ namespace RackCad.UI.VentanaRackCad
                 _inFlight = null;
                 RaiseWaiting();
 
+                // I-95: every view has the design now. Before the editors take the answer: a new Selectivo notes there the value that moved.
+                if (written.Written) ForgetTheOpenedView(request);
+
                 // The write of a Selectivo (Selectivo E1-B): the same answer for the draft of its session and rack. T4 cb: and of a cabecera.
                 if (request.IsCabecera) CabeceraWritten(request, written);
                 else if (request.IsCama) CamaWritten(request, written); // T5 cm
@@ -1029,7 +1032,6 @@ namespace RackCad.UI.VentanaRackCad
                     }
                 }
 
-                if (written.Written) ForgetTheOpenedView(request); // I-95: every view has the design now
                 if (written.Written) TemplatesDrawingChanged(request.Session); // I-76
                 RackList.RefreshStates();
                 OnPropertyChanged(nameof(HeaderText));

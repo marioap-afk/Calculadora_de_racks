@@ -32,12 +32,19 @@ Estado en la rama. «Hecho» = código y pruebas de la suite, compilado por la C
 | Largo y tipo de un módulo de Dinámico | Hecho. No estaba en la lista de ADR-0052 | G3 |
 | Pieza suelta de Cantilever | Hecho: columna, brazo, separador y tensor; orden interna RACKCANTILEVERPIEZA | G4 |
 | Cabeceras por línea y poste derivado de Push Back | Hecho. No estaba en la lista de ADR-0052 | G4b |
-| Rack cuyas vistas tienen **diseños distintos** | **Falta.** Los sistemas de rack no lo abren y remiten a RACKEDITAR «desde la vista que quieras conservar» (`RackSiblingDesigns`) | G7 |
-| Selectivo que no se recompone al abrir | **Falta.** Queda de solo lectura y remite a RACKEDITAR (`SelectiveEditorViewModel.LoadFailedText`). Hay que comprobar si el clásico lo repara | G7 |
-| Selectivo nuevo cuya variable cambió mientras se colocaba | **Falta.** El aviso pide cerrarlo y abrirlo con RACKEDITAR (`SelectiveDoorInsertion.WithMovedValue`); la ventana puede ofrecer volver a leerlo | G7 |
+| Rack cuyas vistas tienen **diseños distintos** | Hecho en los seis sistemas con editor clásico: el clic abre el diseño de la vista elegida, avisa y conserva las otras | G7 |
+| Selectivo que no se recompone al abrir | Hecho. El clásico **sí** lo repara; la ventana dice el motivo y ofrece «Corregir aquí» | G7 |
+| Selectivo nuevo cuya variable cambió mientras se colocaba | Hecho: ofrece «Volver a leer del dibujo» y después «Actualizar» | G7 |
 
-**G7 es condición para retirar RACKEDITAR.** Propuesta para las vistas distintas: el clic ya dice qué vista se eligió; el editor abre el diseño de esa vista, avisa
-que las demás son distintas y solo «Actualizar» las iguala.
+**G7 es condición para retirar RACKEDITAR.** Cómo quedó:
+
+- **Vistas distintas.** El editor lee la vista en la que se hizo clic. Las otras no cambian hasta «Actualizar», que antes pide confirmar. Insertar otra vista está
+  cerrado mientras difieran. Si la vista elegida cambió o ya no está, no se escribe y se dice. Elegir otra vista del mismo rack abre la suya, sin tirar un borrador con cambios.
+- **Fuera de esa regla:** mezzanine, viga, columna y marco rígido. No tienen editor clásico y ya explican qué vistas borrar. «Actualizar todo» sigue
+  saltando un rack con vistas distintas y remite a su editor.
+- **Selectivo que no se recompone.** El clásico abre con el motivo y deja editar hasta que dibuja; la ventana hace lo mismo con «Corregir aquí». Un poste que falta en el
+  catálogo ya lo cambian los dos por el primero, con aviso. Diferencia: con un diseño de 0 frentes el clásico pone su matriz inicial; la ventana no inventa frentes.
+- **Variable movida.** Nada se relee solo. Tras releer, «Actualizar» queda encendido aunque no haya cambios propios, porque el dibujo tiene el valor anterior.
 
 **Recuperación de `e05c21cfa`.** Los archivos propios del larguero no han cambiado en `main` desde su base; los conflictos fueron solo en listas que
 crecieron. Se une a la fuente única del catálogo de perfiles y al censo de órdenes de hoy. No se trae su sección de `construido.md`, que es historia de I-64.
@@ -80,7 +87,7 @@ Todas las vistas de un rack llevan el mismo identificador, y el lector no distin
 | Selección vacía | No cierra ni cambia el editor abierto |
 | Varios bloques del mismo rack | Abre ese rack |
 | Varios racks, bloque ajeno, referencia externa, vista dentro de otro bloque, espacio papel | No abre nada y lo dice |
-| Vistas con diseños distintos | Hoy no abre y dice por qué; ver G7 |
+| Vistas con diseños distintos | Abre la vista elegida y avisa; las otras se conservan hasta «Actualizar» |
 | Rack ya abierto con cambios | Muestra su borrador; no lo vuelve a leer |
 | Otro rack con cambios pendientes | Conserva los dos borradores |
 | Otra petición en curso | No la interrumpe |
@@ -135,7 +142,11 @@ Con el temporizador, `23a5eda94`, corrida 52657296800, intento 1: Core y las com
 `RackCadLargueroPageTests.ThePageShowsItsViewTheNameMasAndInsertarWithRealWpf` (el enlace del dibujo aún no tenía valor tras el primer acomodo). La de `H200` pasó.
 
 **Las dos son intermitentes, y está medido:** entre `c012b136d` y `23a5eda94` no cambió la interfaz ni sus pruebas, y cada corrida falló en la que la otra pasó. La causa no
-está demostrada. Las dos tocan enlaces de WPF que se completan más tarde (`INFERENCE`). La de Larguero es de esta rama y debe quedar estable antes del Candidato. El intento 2 de esa corrida, mismo commit, salió verde completo. Nada se ha compilado ni probado en local.
+está demostrada. Las dos tocan enlaces de WPF que se completan más tarde (`INFERENCE`). La de Larguero es de esta rama: desde G7 su fallo deja escrito el estado del enlace, sin relajar lo que comprueba, para poder explicar el siguiente. La de `H200` ya corre sin paralelo y no se tocó. El intento 2 de esa corrida, mismo commit, salió verde completo. Nada se ha compilado ni probado en local.
+
+`2d021220e`, corrida 52659119652: verde completo. G7, `9b34c9c2e`, corrida 52660901005: compila todo; 1 roja en Core (24279 pasan), una guarda que congela los
+miembros públicos de la lista de racks. El dato nuevo pasó a ser interno; la guarda no cambió.
+Otra roja en ventanas (parte 2): la regresión de la variable movida halló un defecto de G7, «Actualizar» quedaba apagado tras releer. Corregido.
 
 ## 7. Recorrido en AutoCAD, por pedir turno
 
@@ -145,3 +156,35 @@ Depende de: DLL Debug del commit verde, la biblioteca de bloques y un DWG de `ma
 2. Los casos de la segunda tabla: copias, dos dibujos, selección vacía o múltiple, bloque ajeno, cambios pendientes, PICKFIRST apagado.
 3. Los flujos de §2: insertar o actualizar, BOM, un solo «U», guardar, cerrar y reabrir.
 4. El mismo DWG abierto con el clásico, para comparar.
+5. **Vistas distintas**, en los seis sistemas. Preparar un rack con dos vistas de diseños distintos. Clic en cada una: abre su diseño, avisa, y DBMOD y Deshacer no cambian.
+   Cancelar la confirmación de «Actualizar»: nada cambia. Confirmar: todas quedan con el diseño elegido y un solo «U» devuelve las dos. Repetir tras guardar y reabrir.
+6. **Selectivo que no se recompone.** Clic: motivo a la vista y dibujo intacto. «Corregir aquí», cambiar el dato, «Actualizar», un «U». Repetir con «Descartar».
+7. **Variable movida.** Selectivo nuevo ligado a una variable; cambiarla mientras espera el punto. Aviso, «Volver a leer del dibujo», «Actualizar»: queda con el valor vigente.
+
+El turno de 75 minutos **no está reservado**: se pide cuando cierren los turnos vigentes y con un commit verde.
+
+## 8. Piezas sueltas: qué haría falta para editarlas con un clic
+
+Solo inventario. **No se ha cambiado qué guarda el dibujo ni el asiento de la ménsula**; D-1 y D-2 son del Owner.
+
+Hoy el bloque lleva líneas y un nombre legible («RACKCAD_LARGUERO_…», «RACKCAD_SECCION_…»). El código lo declara nombre, no clave: se puede cambiar y se le añade «_2» si ya existe.
+
+**Común a las tres:** un sobre como el de los racks en la definición del bloque: tipo, identificador, nombre, vista, versión y diseño. La viga suelta (I-88) ya funciona así y sirve de modelo.
+
+| Pieza | Diseño mínimo | Lo que ya existe | Lo que falta |
+|---|---|---|---|
+| Larguero | Sección (de RackCad o AISC, con su catálogo), peralte, longitud, ménsula; si es larguero o solo perfil, su vista y su detalle | `LargueroDocument`, el de la biblioteca, con los cuatro primeros | Larguero o perfil, vista y detalle |
+| Perfil (RACKSECCION) | Sección, longitud, giro, espejo, vista, modo, detalle, eje y envolvente | El estado del inspector, solo en memoria | Un documento con versión |
+| Pieza Cantilever | Componente y sus datos: columna-base y altura; brazo y la columna donde se monta; perfil del separador o del tensor y su corte | Las plantillas del diseño de la línea | Un documento propio. El corte de separador y tensor sale de la línea completa: guardarlo ya resuelto o guardar la línea |
+
+La pieza Cantilever se inserta como hasta tres bloques, uno por vista, sin nada que los una: necesitan el mismo identificador para actualizarse juntos.
+
+**Compatibilidad**
+
+- **DWG anteriores:** el bloque no dice qué era. Del nombre se puede leer sección y longitud, pero no la ménsula, ni si alguien lo renombró o lo editó. Reconstruirlo sería adivinar.
+  Propuesta: siguen como piezas no editables, con un aviso que ofrezca insertar una nueva.
+- **Versiones anteriores de RackCad con un DWG nuevo:** no conocen el tipo nuevo. Cómo lo tratan la lista, el BOM, duplicar y renombrar debe medirse antes de escribir el primero, porque el
+  nombre del tipo no se puede cambiar después.
+- **Efecto en el producto:** unos 65 archivos de `src` leen los sobres del dibujo. Con sobre, una pieza suelta entraría en la lista, el BOM, las copias, el cambio de nombre y las propiedades.
+  Hoy el mensaje de inserción dice que no es un rack y no cuenta. **Contarla o no es parte de la decisión D-1.**
+- **Asiento (D-2) antes que D-1:** al redibujar se usaría la regla vigente, así que cambiarla después movería piezas ya dibujadas. El diseño debería guardar qué regla usó.

@@ -284,7 +284,7 @@ namespace RackCad.UI.Workspace
                 : null;
 
         /// <summary>I-95 (G7): the view of that rack that is selected, when it is one and it is known.</summary>
-        public string SelectionView => SelectionRackId != null ? _lastContexts[_current.Id].View : null;
+        internal string SelectionView => SelectionRackId != null ? _lastContexts[_current.Id].View : null;
 
         /// <summary>
         /// Closes the tab. Without the edit port it closes without asking anything, as it always did. With it (I-64 F4-T3B2, D-08) a tab

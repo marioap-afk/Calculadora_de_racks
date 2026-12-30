@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Data;
 using RackCad.Application.Persistence;
 using RackCad.Application.StructuralSections;
 using RackCad.Application.StructuralSections.Geometry;
@@ -652,6 +653,19 @@ namespace RackCad.UI.Tests
             Assert.Empty(errors.Messages);
         }
 
+        // What the binding of the sketch looked like when the CI found it without its value (I-95, 1 of 2 runs of the same commit): the message
+        // of the failure keeps the facts, so the next one can be explained. It changes nothing of what the test asks.
+        private static string SketchBindingState(LargueroWorkbenchView page, LargueroWorkbenchViewModel workbench)
+        {
+            var binding = BindingOperations.GetBindingExpression(page.LargueroSketch, LargueroSketchView.SketchProperty);
+            return "El dibujo de la página no es el del larguero. Enlace: " + (binding?.Status.ToString() ?? "sin enlace")
+                + "; valor en la página: " + (page.LargueroSketch.Sketch == null ? "ninguno" : "otro")
+                + "; la página tiene su contexto: " + ReferenceEquals(page.DataContext, workbench)
+                + "; el dibujo tiene su contexto: " + ReferenceEquals(page.LargueroSketch.DataContext, workbench)
+                + "; cargado: " + page.LargueroSketch.IsLoaded + "; a la vista: " + Shown(page.LargueroSketch)
+                + "; leyenda: «" + page.LargueroSketchCaption.Text + "».";
+        }
+
         private static void Lay(FrameworkElement view, double width = 1200)
         {
             view.Measure(new Size(width, 1400));
@@ -699,7 +713,8 @@ namespace RackCad.UI.Tests
                 Assert.Same(workbench, page.DataContext);
 
                 // The view: the sketch of the plan, drawn to one scale, with its caption.
-                Assert.Same(workbench.Sketch, page.LargueroSketch.Sketch);
+                Assert.NotNull(workbench.Sketch);
+                Assert.True(ReferenceEquals(workbench.Sketch, page.LargueroSketch.Sketch), SketchBindingState(page, workbench));
                 Assert.True(page.LargueroSketch.Scale > 0.0);
                 Assert.StartsWith("Alzado: los dos extremos a escala, el centro cortado. Perfil de 3 in de peralte y 96 in a corte; ménsulas de 6 in de alto",
                     page.LargueroSketchCaption.Text, StringComparison.Ordinal);
