@@ -3,9 +3,9 @@ automation_state:
   initiative: I-96
   branch: architecture/paridad-registros-sistemas
   claim_id: 8225e0c9-02e5-494f-a2cd-be67906783de
-  current_phase: discovery
+  current_phase: g1
   state: waiting
-  gate: owner-decision
+  gate: dependency
   attempts: 0
-  next_action: "Coordinator y Architect: revisar docs/initiatives/I-96-discovery.md y sus decisiones D-1 a D-7 antes del Freeze"
+  next_action: "G1: con turno de equipo, ejecutar la prueba en arbol limpio y las roturas R1 a R9, C1 y C2 del Freeze, sin tocar src/"
   last_evidence_commit: 4ca1a6ea62700cb64bc8ca21667f915eb6a714f4

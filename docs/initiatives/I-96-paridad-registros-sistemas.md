@@ -89,7 +89,7 @@ La prueba lee los registros existentes y no cambia ninguno. Los ADR que los rige
 ## 6. Discovery, decisiones y Freeze
 
 - Discovery: [I-96-discovery.md](I-96-discovery.md), revisión 2, conforme
-- Freeze: [I-96-freeze.md](I-96-freeze.md), redactado y **sin congelar**; falta el acuerdo sobre su versión exacta
+- Freeze: [I-96-freeze.md](I-96-freeze.md), versión 1, congelado ([decisión](../automation/decisions/I-96.md) §8)
 - A-n: ninguna
 - Decisiones: [decisions/I-96.md](../automation/decisions/I-96.md)
 - Paridad de capacidades: no añade un sistema ni una función transversal
@@ -114,7 +114,7 @@ Después, READY, Candidato e integración según [INITIATIVE_LIFECYCLE](../INITI
 ## 9. Owner Validation
 
 - Requiere AutoCAD: no. No cambia el dibujo ni el producto.
-- Requiere Owner Validation: no, por la misma razón. Lo confirma la matriz OV del Freeze.
+- Requiere Owner Validation: no, por la misma razón. La matriz OV del Freeze está vacía.
 
 ## 10. Evidencia y entrega
 

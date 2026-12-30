@@ -9,10 +9,10 @@ Rama: architecture/paridad-registros-sistemas
 Clasificación: V2 (WORKFLOW §11.3, T4): reclamo posterior a la vigencia y base que la contiene
 G0: conforme sobre 4ca1a6ea62700cb64bc8ca21667f915eb6a714f4, dictamen del Coordinator (decisiones §5)
 Discovery: docs/initiatives/I-96-discovery.md, revisión 2, en 2a6ebf2052f4f1bcf380bdd3059a140d23f95c58, conforme
-Freeze: docs/initiatives/I-96-freeze.md, versión 1, sin congelar
+Freeze: docs/initiatives/I-96-freeze.md, versión 1, congelado en 28f36d18ee693e10eb11767eff43add9b737bc03 (decisiones §8)
 FINAL_CANDIDATE_SHA: ninguno
 Conformidad: pendiente
-Owner Validation: no aplica, por confirmar en el Freeze
+Owner Validation: no aplica (Freeze §11, matriz vacía)
 Tag: integration/I-96, pendiente
 ```
 
@@ -59,6 +59,6 @@ El mensaje de ese commit dice que la prueba no se compiló ni ejecutó: se escri
 | Arquetipo inicial / final | EXTENSION / EXTENSION, confirmado antes del Freeze |
 | Rondas de Discovery | 2; la segunda, conforme |
 | Expansiones | EXP-02 y EXP-07, resueltas |
-| Rondas de Architect | 2, en sesión separada: CHANGES REQUIRED con 5 REQUIRED, y AGREED |
+| Rondas de Architect | 3, en sesión separada: Discovery, CHANGES REQUIRED con 5 REQUIRED y AGREED; Freeze, AGREED |
 | Rondas de Candidato | 0 |
 | Corridas de CI | 3, todas del registro; 0 rojas |
