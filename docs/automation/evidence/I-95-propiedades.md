@@ -1,7 +1,8 @@
 # I-95 · Lo que solo hacía la ventana clásica de Propiedades
 
 Rama `fix/i95-clic-abre-todo`, después de `8c49abf14`. **Estado (2026-12-30):** Plugin y UI compilan en Debug; focales Core 496/496 y UI 154/154, y vecinas de UI 527/527, en un
-escritorio aislado. Faltan las suites completas, la CI y AutoCAD. La ventana clásica, RACKMENU y los bloques sueltos no cambian.
+escritorio aislado. Las suites completas de `7578ab373` dieron un rojo de Core, corregido después sin compilar ni probar (sección 5). Faltan los builds y las dos suites sobre la punta
+nueva, la CI y AutoCAD. La ventana clásica, RACKMENU y los bloques sueltos no cambian.
 
 ## 1. Inventario
 
@@ -71,3 +72,23 @@ P-01 a P-06 se repiten en mezzanine, viga, columna, marco rígido y un rack cuyo
 | P-14 | Propiedad vinculada a una variable de texto; cambiar la variable | El panel enseña el texto nuevo |
 | P-15 | Selectivo, Dinámico, Push Back, Cantilever, cama y cabecera | Con el editor abierto no hay panel: siguen usando su pestaña |
 | P-16 | Panel abierto con la ventana estrecha, a 100 % y 150 %, en claro y oscuro | Botones legibles; la página de abajo se puede usar |
+
+## 5. Suites completas de `7578ab373` y su rojo
+
+Sin filtro, en Debug, en un escritorio aislado:
+
+| Suite | Pasan | Fallan | Omitidas | Tiempo |
+|---|---|---|---|---|
+| UI | 4959 | 0 | 48 | 17 min 06 s |
+| Core | 24329 | 1 | 403 | 13 min 35 s |
+
+**El rojo:** `I81SourceGuardTests.NothingElseOfTheProductUsesTheRenaming`. «Recuperar» (`3219eefd2`) usaba `RackDesignName`, que es de la orden de renombrar.
+
+**La corrección**, sin tocar la guarda ni añadir excepciones:
+
+- `Persistence/RackDesignText.cs` tiene solo lo común: cambiar un texto del diseño y dejar igual todo lo demás. No conoce tipos de rack ni nombres.
+- `RackDesignName` conserva dónde está el nombre de cada tipo, qué nombre vale y la comprobación de que se lee de vuelta.
+- `RackIdentityRecovery` lee el diseño con el almacén de su tipo, como antes, y ya no usa nada de `Renaming`.
+
+**Regresiones:** la propia guarda de I-81; `RackDesignTextTests` (5); y `ADesignItsStoreCannotReadIsNotMadeARack` (7 tipos). **Nada de esto se ha compilado ni ejecutado.**
+Tampoco los dos avisos de `000bc032f` y `7f4dc8f00`, que están debajo en la misma rama.
