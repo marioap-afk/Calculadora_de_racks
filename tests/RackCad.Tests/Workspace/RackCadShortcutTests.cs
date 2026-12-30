@@ -146,8 +146,8 @@ public class RackCadShortcutTests
         foreach (var name in offers) Assert.Contains("Show" + name + "Offer ? Edit" + name + "Here", click);
 
         var port = WorkspaceHostSource.Code("src/RackCad.Plugin/VentanaRackCad/RackCadRackDoorPort.Click.cs");
-        InOrder(port, "!IsAtRest(document)", "CollectInlineReads(document, ask)", "if (active == null || !IsAtRest(active)) return;", "AcApplication.Idle -= onIdle;",
-            "RackCadWindowShortcuts.RunReadWithoutCommand(read)", "answered?.Invoke()", "AcApplication.Idle += onIdle;");
+        InOrder(port, "!IsAtRest(document)", "CollectInlineReads(document, ask)", "if (active == null || !IsAtRest(active)) return;", "timer.Stop();",
+            "RackCadWindowShortcuts.RunReadWithoutCommand(read)", "answered?.Invoke()", "timer.Start();");
         Assert.DoesNotMatch(new Regex(@"SendStringToExecute|LockDocument|StartTransaction|SetImpliedSelection|\[CommandMethod"), port);
     }
 

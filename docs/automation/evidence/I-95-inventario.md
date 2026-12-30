@@ -50,7 +50,7 @@ las pestañas. «Editar aquí» sigue presente hasta I-95-R.
 - La lectura es la misma de «Editar aquí», pero corre en el siguiente reposo del dibujo, **sin lanzar una orden** (`IRackCadClickPort`): una orden puede quitar la selección.
 - Un editor abierto se muestra como está, con sus cambios, sin volver a leer. Uno que se cerró solo vuelve con otro clic. Cambiar de dibujo no abre nada.
 - La primera vez que se abre la ventana con un bloque ya seleccionado, muestra el rack pero no su editor.
-- **Por medir en AutoCAD:** que la selección se conserve, que DBMOD y Deshacer no cambien, y que el reposo llegue sin mover el ratón.
+- **Por medir en AutoCAD:** que la selección se conserve, que DBMOD y Deshacer no cambien, y que la espera de 50 ms no se note ni corra con un diálogo abierto.
 
 ### Matriz de cobertura
 
@@ -127,7 +127,11 @@ nueva; o se conserva con su motivo.
 | G3 | `a76bf10a5` | 52651560341 | Verde |
 | G4 y G4b | `220bd97b7` | 52653233343 | 1 prueba roja: comparaba firmas sin medidas. Corregida después |
 
-G5 y G6 se anotan con el commit que los cierre. Nada se ha compilado ni probado en local.
+G5 y G6, `c012b136d`, corrida 52656237991: 2 rojas. Una era de G5 (se suscribía a un evento de AutoCAD fuera del puente; ahora espera con un temporizador). La otra,
+`H200RenameWindowTests.ALineIsLookedAt…`, recogió errores «Cannot find source for binding with reference 'ElementName…'», el modo de fallo ya descrito en esa clase;
+su ventana no usa `ElementName`. **Sin causa demostrada**: se devuelve al coordinador.
+
+G5 y G6 se cierran con el commit que quede verde. Nada se ha compilado ni probado en local.
 
 ## 7. Recorrido en AutoCAD, por pedir turno
 
