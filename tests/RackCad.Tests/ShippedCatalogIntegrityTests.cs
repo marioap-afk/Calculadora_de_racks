@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Catalogs.Validation;
+using RackCad.Domain.Systems.FlowBed;
 using Xunit;
 
 namespace RackCad.Tests
@@ -11,10 +12,7 @@ namespace RackCad.Tests
     /// that introduces a new duplicate, a dangling FK, a missing view or a silently dropped row fails the
     /// build. It also proves the <see cref="SeccionRoles"/> extraction did not change how secciones.csv splits.
     ///
-    /// Known baseline (2026-07, I-19): the distributed catalog has exactly ONE error and TWO warnings —
-    ///   • DUPLICATE_ID @ TROQUEL_TOPE: connection-points.csv ships the id twice (roles Poste and FlowBed);
-    ///     the FlowBed row is shadowed by FindConnectionPoint's FirstOrDefault. A pre-existing finding, out of
-    ///     I-19 scope to fix (editing a hot append-only catalog + role-lookup behavior). See ideas-futuras.md.
+    /// Known baseline: the distributed catalog has NO error and TWO warnings —
     ///   • UNRESOLVED_BLOCK_PIECE @ TARIMA_GENERICA (FRONTAL + LATERAL): a generic library-only block with no
     ///     commercial catalog row — expected and harmless.
     /// </summary>
@@ -25,10 +23,8 @@ namespace RackCad.Tests
         {
             var report = CatalogValidator.Validate(JsonRackCatalogProvider.FromBaseDirectory());
 
-            // Exactly one error: the known TROQUEL_TOPE duplicate connection-point id.
-            var error = Assert.Single(report.Errors);
-            Assert.Equal("DUPLICATE_ID", error.Code);
-            Assert.Equal("TROQUEL_TOPE", error.Location);
+            // H05: TROQUEL_TOPE was defined twice (Poste and FlowBed) and that was the one accepted error.
+            Assert.True(!report.Errors.Any(), report.Format());
 
             // Exactly two warnings: the generic TARIMA_GENERICA block in its two views.
             Assert.Equal(2, report.WarningCount);
@@ -36,8 +32,24 @@ namespace RackCad.Tests
             Assert.All(report.Warnings, warning => Assert.Contains("TARIMA_GENERICA", warning.Location));
 
             Assert.Equal(0, report.InfoCount);
-            Assert.Equal(3, report.Issues.Count);
-            Assert.False(report.IsValid(), report.Format());
+            Assert.Equal(2, report.Issues.Count);
+            Assert.True(report.IsValid(), report.Format());
+        }
+
+        [Fact]
+        public void ShippedCatalog_StopPunchHasOneDefinition_ForThePostAndForTheRailOfTheBed()
+        {
+            // H05: one definition of the point; where it is on each piece is what connection-layout.csv says, and it does not move.
+            var catalog = JsonRackCatalogProvider.FromBaseDirectory().Load();
+            const string Point = TestCatalogIds.ConnectionPoints.StopPunch;
+
+            var definition = Assert.Single(catalog.ConnectionPoints, p => string.Equals(p.Id, Point, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal("Poste", definition.Role); // the role every lookup already read: the list of the post keeps offering it
+
+            var post = catalog.ConnectionLayout.FindConnectionLayout(catalog.Defaults.Post, Point, "LATERAL");
+            var rail = catalog.ConnectionLayout.FindConnectionLayout(FlowBedDefaults.RailId, FlowBedDefaults.RailTopePoint, FlowBedDefaults.View);
+            Assert.Equal((0.875, 2.1563), (post.LocalX, post.LocalY));
+            Assert.Equal((0.5, 2.75), (rail.LocalX, rail.LocalY));
         }
 
         [Fact]

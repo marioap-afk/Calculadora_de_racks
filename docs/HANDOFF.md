@@ -1,12 +1,14 @@
 # Project Handoff
 
-> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-29**.
+> Estado vivo de RackCad para continuidad entre sesiones. Actualizado: **2026-12-30**.
 > La arquitectura se consulta en [ARCHITECTURE.md](ARCHITECTURE.md), el proceso en
 > [WORKFLOW.md](WORKFLOW.md), el plan en [ROADMAP.md](ROADMAP.md), los procedimientos en
 > [guias/](guias/) y la historia anterior en
 > [archivo/transicion-2026-07/handoff-historial-2026-07.md](archivo/transicion-2026-07/handoff-historial-2026-07.md).
 
 ## 1. Resumen y estado actual
+
+**2026-12-30 · Arreglo H05: `TROQUEL_TOPE` se define una sola vez.** `connection-points.csv` lo traía dos veces y la segunda fila nunca se leía. Se quita esa fila, por excepción del Owner limitada a ella; la regla de solo añadir filas a los catálogos sigue vigente. El catálogo distribuido ya no tiene errores, y las posiciones y lo que se dibuja no cambian. [Decisión](automation/decisions/fix-troquel-tope-duplicado.md) y [evidencia](automation/evidence/fix-troquel-tope-duplicado.md).
 
 **2026-12-29 · I-62, unidad E1 integrada: reanudar una iniciativa desde su estado versionado.** En el worktree de una iniciativa, `pwsh eng/automation/initiative-state.ps1 resume` comprueba su archivo de estado contra Git y muestra en qué va y qué sigue; `check` solo valida y `update` lo pone al día. El resultado es informativo: no autoriza nada y no sustituye a [WORKFLOW](WORKFLOW.md). El producto no cambia. **I-62 no está integrada:** el resto sigue en su rama. [Diseño](initiatives/I-62-A-8.md) y [evidencia](automation/evidence/I-62-E1-evidence.md).
 
@@ -1403,6 +1405,7 @@ consumen el proveedor, los productores y el validador; una **guardia por igualda
 el manifiesto (ni de menos ni de más), con matriz de cobertura bidireccional. Sobre el catálogo distribuido
 reporta el **baseline aprobado por el dueño**: 1 error `DUPLICATE_ID` (`TROQUEL_TOPE`, hallazgo pre-existente que
 **no** corrige) y 2 advertencias `UNRESOLVED_BLOCK_PIECE` (`TARIMA_GENERICA`); huella esperada `1a31c1a9…`.
+(El error se corrigió el 2026-12-30, H05: hoy el estado conocido es de 0 errores y las mismas 2 advertencias.)
 **No** toca catálogos, DWG, geometría, BOM, persistencia ni reglas de producto (el código nunca abre el DWG).
 AutoCAD **no requerido** (`requires_autocad: false`); **owner-validation aprobada**. Rebasada sobre `main` vigente
 (`e2057d7`, tras I-14 e I-12), reconciliando sólo la entrada de `docs/initiatives/README.md`. La rama se integra
@@ -4472,6 +4475,10 @@ la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
 
+**`TROQUEL_TOPE` sin repetir (`fix/troquel-tope-duplicado`) — 2026-12-30:** las suites, los builds, la CI, la cobertura y la revisión del Candidato
+`2fdf29048` están en su [evidencia](automation/evidence/fix-troquel-tope-duplicado.md). El commit de cierre, solo documental, se acredita con su propia CI
+(ADR-0083). No lleva fila en ROADMAP ni tag de integración, y no pide validación en AutoCAD porque no cambia ninguna colocación.
+
 **I-81 — 2026-12-20:** las suites, los builds, la CI, la cobertura y la conformidad del Candidato están en su
 [evidencia](automation/evidence/I-81-evidence.md) §12; la prueba técnica en AutoCAD, del Candidato anterior, en §9. El cierre, el merge y su CI, en el tag
 `integration/I-81`.
@@ -5597,7 +5604,7 @@ Anterior: **baseline integrada de I-34 — 2026-07-27**:
   **igualdad exacta** builder→manifiesto por `PieceId+View+BlockName` (13 familias) con matriz de cobertura bidireccional;
 - diagnóstico del catálogo distribuido (**baseline aprobado por el dueño**): 1 error `DUPLICATE_ID` (`TROQUEL_TOPE`,
   pre-existente, **no** corregido) + 2 advertencias `UNRESOLVED_BLOCK_PIECE` (`TARIMA_GENERICA`); huella esperada
-  `1a31c1a91f00a27130b5d8778eacc174adec1e818e78722e814174685e30df40` (90 bloques), fijada por `ShippedCatalogIntegrityTests`;
+  `1a31c1a91f00a27130b5d8778eacc174adec1e818e78722e814174685e30df40` (90 bloques), fijada por `ShippedCatalogIntegrityTests`. El error se corrigió el 2026-12-30 (H05);
 - validación manual: AutoCAD **no ejecutado ni requerido** (`requires_autocad: false`); **owner-validation aprobada**
   (baseline aceptado + catálogos/DWG intactos confirmados);
 - invariantes preservados: **sin** cambios de catálogos (`git diff` vacío en `assets/catalogs/*`), **ningún** `.dwg`
