@@ -8,7 +8,7 @@ Base: origin/main 955f12240b7c6a57d223f2d7bff2beaebcc385e6
 Rama: architecture/paridad-registros-sistemas
 Clasificación: V2 (WORKFLOW §11.3, T4): reclamo posterior a la vigencia y base que la contiene
 G0: conforme sobre 4ca1a6ea62700cb64bc8ca21667f915eb6a714f4, dictamen del Coordinator (decisiones §5)
-Discovery: docs/initiatives/I-96-discovery.md, en revisión
+Discovery: docs/initiatives/I-96-discovery.md, revisión 2, en segunda lectura del Architect
 Freeze: pendiente
 FINAL_CANDIDATE_SHA: ninguno
 Conformidad: pendiente
@@ -45,6 +45,9 @@ Es evidencia histórica **de ese SHA**. No es un Candidato de I-96 y su resultad
 | Resultado | 7 casos, 7 pasan, 0 fallan, 0 omitidos |
 | TRX (SHA-256) | `9cea7eb93c997ef20da2c49cd0da5be85a2fa3ef4a85a1cc8ed865fd006c6b9b`, conservado fuera del repositorio |
 
+**Lo que ese verde no demuestra:** la prueba cuenta los controladores de todo el archivo, no los de la lista de `Default`, y no comprueba las parejas de su
+tabla ([Discovery](../../initiatives/I-96-discovery.md), DC-06).
+
 El mensaje de ese commit dice que la prueba no se compiló ni ejecutó: se escribió antes de la corrida. El commit no se modifica.
 
 **No está hecho para la prueba:** el RED con un registro real incompleto, Core y UI Full, builds, CI y revisión independiente.
@@ -54,7 +57,8 @@ El mensaje de ese commit dice que la prueba no se compiló ni ejecutó: se escri
 | Métrica | Valor |
 |---|---|
 | Arquetipo inicial / final | EXTENSION propuesto / UNKNOWN |
-| Rondas de Discovery | 1, en revisión |
-| Expansiones | 0 abiertas; EXP-02 y EXP-07 candidatas |
-| Rondas de Architect y de Candidato | 0 |
+| Rondas de Discovery | 2; la segunda, en revisión |
+| Expansiones | EXP-02 y EXP-07, resueltas según el Architect; falta que el Coordinator las confirme |
+| Rondas de Architect | 1, en sesión separada: CHANGES REQUIRED, 5 REQUIRED |
+| Rondas de Candidato | 0 |
 | Corridas de CI | 3, todas del registro; 0 rojas |

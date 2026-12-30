@@ -88,7 +88,7 @@ La prueba lee los registros existentes y no cambia ninguno. Los ADR que los rige
 
 ## 6. Discovery, decisiones y Freeze
 
-- Discovery: [I-96-discovery.md](I-96-discovery.md), en revisión del Coordinator y del Architect
+- Discovery: [I-96-discovery.md](I-96-discovery.md), revisión 2, en segunda lectura del Architect
 - Freeze: pendiente, `docs/initiatives/I-96-freeze.md`
 - A-n: ninguna
 - Decisiones: [decisions/I-96.md](../automation/decisions/I-96.md)
@@ -98,15 +98,15 @@ Existe una prueba anterior al reclamo. Se conserva como insumo y **no** como can
 
 ## 7. Dependencias, archivos calientes y coordinación
 
-- **I-79:** no comparte archivos con esta unidad. La torre de picking entra en los cuatro registros, así que la prueba pedirá su línea. La añade quien
-  integre segundo.
+- **I-79:** no comparte archivos con esta unidad y Git no avisará del cruce. La torre de picking entra en los cuatro registros, así que la prueba pedirá su
+  línea. **Quien integre segundo** la añade, comprueba su pareja y ejecuta la prueba en el árbol combinado antes de fijar su Candidato.
 - `docs/ROADMAP.md`: solo se añade la fila propia. `docs/HANDOFF.md` no se toca hasta el cierre.
 
 ## 8. Gates funcionales
 
 1. **G0, reclamo y bootstrap.** Conforme ([decisión](../automation/decisions/I-96.md) §5).
 2. **Diseño.** Discovery DC-01 a DC-09, revisión del Coordinator, revisión del Architect para EXTENSION y Freeze breve.
-3. **G1, la prueba de paridad.** Llevar la prueba a esta rama, verla fallar al quitar un sistema de un registro y verla pasar completa sobre el SHA nuevo.
+3. **G1, la prueba de paridad.** Llevar la prueba corregida a esta rama, verla fallar con las roturas del Freeze y verla pasar completa sobre el SHA nuevo.
    Marcar X06 como hecho y dejar X12 como propuesta.
 
 Después, READY, Candidato e integración según [INITIATIVE_LIFECYCLE](../INITIATIVE_LIFECYCLE.md) §8 y [WORKFLOW](../WORKFLOW.md) §11.5.
@@ -125,8 +125,9 @@ El estado reanudable está en `docs/automation/state/I-96.yml` y se lee con `ini
 ## 11. Criterios de aceptación
 
 - Los sistemas de los cuatro lugares coinciden, con Larguero como única excepción declarada y con su motivo.
-- Si falta un sistema en un lugar, el fallo nombra el sistema y el lugar.
-- Un controlador escrito en el Plugin y no compuesto en el registro hace fallar la prueba.
+- Si falta un sistema en un lugar, el fallo nombra el sistema correcto y el lugar.
+- Un controlador que no esté en la lista de `KindHandlerRegistry.Default` hace fallar la prueba, aunque se construya en otro punto del archivo.
+- Cada sistema está unido al texto de sobre que le corresponde.
 - La prueba no fija totales: un sistema nuevo solo añade su línea.
 - Nada cambia fuera de `tests/` y `docs/`.
 
@@ -134,7 +135,9 @@ El estado reanudable está en `docs/automation/state/I-96.yml` y se lee con `ini
 
 - La prueba encuentra una diferencia real entre registros: se informa y no se corrige aquí.
 - Hace falta cambiar `src/` o alguno de los recuentos de X12.
-- I-79 entra en `main` antes que esta unidad: rebase y línea de la torre.
+- **I-79 entra en `main` antes:** I-96 incorpora `main`, añade la línea de la torre y ejecuta la prueba en ese árbol antes de su Candidato.
+- **I-96 entra antes:** I-79 necesita un SHA nuevo con esa línea y repetir las validaciones de ese SHA. El Coordinator de I-79 debe saberlo antes de la
+  integración de I-96.
 
 ## 13. Hallazgos fuera de alcance
 
