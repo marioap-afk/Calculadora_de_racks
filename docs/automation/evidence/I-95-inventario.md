@@ -136,7 +136,9 @@ nueva; o se conserva con su motivo.
 
 G5 y G6, `c012b136d`, corrida 52656237991: 2 rojas. Una era de G5 (se suscribía a un evento de AutoCAD fuera del puente; ahora espera con un temporizador). La otra,
 `H200RenameWindowTests.ALineIsLookedAt…`, recogió errores «Cannot find source for binding with reference 'ElementName…'», el modo de fallo ya descrito en esa clase;
-su ventana no usa `ElementName`. **Sin causa demostrada**: se devuelve al coordinador.
+su ventana tiene 9 enlaces `ElementName` propios (`RackRenameWindow.xaml`); antes este documento decía, por error, que no usaba ninguno. **Origen no demostrado:** el registro
+corta los mensajes y no dice qué elemento nombraban. Fuera de esta rama se reprodujo un mecanismo que da ese mismo error, los enlaces que otra prueba deja pendientes en el hilo
+común, pero no consta que fuera el de esta corrida.
 
 Con el temporizador, `23a5eda94`, corrida 52657296800, intento 1: Core y las compilaciones verdes, y 1 roja en ventanas,
 `RackCadLargueroPageTests.ThePageShowsItsViewTheNameMasAndInsertarWithRealWpf` (el enlace del dibujo aún no tenía valor tras el primer acomodo). La de `H200` pasó.
