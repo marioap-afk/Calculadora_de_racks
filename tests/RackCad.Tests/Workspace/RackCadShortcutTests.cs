@@ -24,13 +24,14 @@ public class RackCadShortcutTests
         // T7 cab: the cabecera of its own has the tab «Propiedades» now, so the read of its «Editar aquí» is one of them (the rule of the list:
         // the reads of «Editar aquí» of the editors with that tab); its writes are not.
         Assert.Equal(new[] { "RACKVARIABLESLEER", "RACKSELECTIVOABRIR", "RACKDINAMICOABRIR", "RACKPUSHBACKABRIR", "RACKCANTILEVERABRIR", "RACKCAMAABRIR",
-                "RACKCABECERAABRIR", "RACKMEZZANINEABRIR", "RACKVIGAABRIR", "RACKCOLUMNAABRIR", "RACKMARCOABRIR" }, // I-78 Lote 5: RACKEDITAR on a mezzanine opens it in the window, and its read runs inside that command; I-88: and on a beam, a column or a frame
+                "RACKCABECERAABRIR", "RACKMEZZANINEABRIR", "RACKVIGAABRIR", "RACKCOLUMNAABRIR", "RACKMARCOABRIR",
+                "RACKPROPIEDADESABRIR" }, // I-95: the properties of a rack without its editor. I-78 Lote 5: RACKEDITAR on a mezzanine opens it in the window, and its read runs inside that command; I-88: and on a beam, a column or a frame
             RackCadShortcutRules.InlineReads);
         Assert.Equal("RACKSELECTIVOABRIR", RackCadShortcutRules.InlineReadOf("RACKSELECTIVOABRIR "));
         Assert.Equal("RACKVARIABLESLEER", RackCadShortcutRules.InlineReadOf(" rackvariablesleer "));
         Assert.Equal("RACKCABECERAABRIR", RackCadShortcutRules.InlineReadOf("RACKCABECERAABRIR "));
         foreach (var write in new[] { "RACKSELECTIVOAPLICAR ", "RACKVARIABLESAPLICAR ", "RACKDINAMICOINSERTAR ", "RACKALMACENCOLOCAR ", "RACKBOMLEER ",
-                     "RACKCABECERAAPLICAR ", "RACKCABECERAINSERTAR ", "RACKCABECERANUEVO ", "", null })
+                     "RACKCABECERAAPLICAR ", "RACKCABECERAINSERTAR ", "RACKCABECERANUEVO ", "RACKPROPIEDADESAPLICAR ", "", null })
             Assert.Null(RackCadShortcutRules.InlineReadOf(write));
     }
 
@@ -105,7 +106,9 @@ public class RackCadShortcutTests
         Assert.Contains("internal const CommandFlags WindowFlags = CommandFlags.NoUndoMarker | CommandFlags.UsePickSet | CommandFlags.Redraw;", shortcuts);
         var open = WorkspaceHostSource.BodyOf(shortcuts, @"internal static void Open\(Document document, RackCadShortcutAsk ask\)");
         InOrder(open, "Workspace.WorkspacePanelCommand.ShowRackCadWindow();", "RackCadRackDoorPort.CollectInlineReads(document, () => door.AskShortcut(ask))",
-            "foreach (var read in reads) RunRead(read);", "if (ask.Taken) door.SayShortcutDone(ask);", "RackCadShortcutRules.CommandLineText(ask)");
+            "foreach (var read in reads) RunRead(read);", "if (ask.Taken)", // I-95: the answer may ask for one more read, and the window is told again
+            "RackCadRackDoorPort.CollectInlineReads(document, () => door.SayShortcutDone(ask))", "foreach (var read in more) RunRead(read);",
+            "if (more.Count > 0) door.SayShortcutDone(ask);", "RackCadShortcutRules.CommandLineText(ask)");
         Assert.DoesNotContain("SendStringToExecute", shortcuts);
 
         // Each read of the list is run by the very command method AutoCAD would run, and only those.
@@ -115,7 +118,8 @@ public class RackCadShortcutTests
         foreach (var call in new[] { "new RackCadVariablesDoorCommands().ReadVariables()", "new RackCadRackDoorCommands().ReadSelectiveDesign()",
                      "new RackCadRackDoorCommands().ReadDesign()", "new RackCadPushBackDoorCommands().ReadPushBack()",
                      "new RackCadCantileverDoorCommands().ReadCantilever()", "new RackCadCamaDoorCommands().ReadCama()",
-                     "new RackCadCabeceraDoorCommands().ReadCabecera()" }) // T7 cab
+                     "new RackCadCabeceraDoorCommands().ReadCabecera()", // T7 cab
+                     "new RackPropiedadesVentanaCommands().ReadProperties()" }) // I-95
             Assert.Contains(call, run);
 
         // The door: while a command asks, a read of the list is kept and noted, any other request refused as during any command; the hand

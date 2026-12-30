@@ -106,6 +106,7 @@ namespace RackCad.Application.VentanaRackCad
             "RACKVIGAABRIR", // I-88: RACKVIGA, and RACKEDITAR on a beam
             "RACKCOLUMNAABRIR", // I-88: RACKCOLUMNA, and RACKEDITAR on a column
             "RACKMARCOABRIR", // I-88: RACKMARCO, and RACKEDITAR on a frame
+            RackPropertiesDoorRules.ReadCommand, // I-95: RACKPROPIEDADES on a rack whose editor has no tab «Propiedades» or does not open
         };
 
         /// <summary>The command of a text the door hands to AutoCAD («RACKSELECTIVOABRIR » → RACKSELECTIVOABRIR) when it is one of <see cref="InlineReads"/>; null otherwise.</summary>
@@ -174,6 +175,9 @@ namespace RackCad.Application.VentanaRackCad
         /// <summary>T6rl-S14: where the classic window is, for a rack the window cannot open (correction 1 of the review).</summary>
         public const string ClassicPropertiesText =
             "Usa «Propiedades personalizadas (ventana clásica)» del menú clásico (RACKMENU).";
+
+        /// <summary>I-95: the design did not open, and the properties do not need it.</summary>
+        public const string PropertiesWithoutEditorText = "Sus propiedades sí se pueden editar: están en la ventana, sobre la página del rack.";
 
         public const string BusyText =
             "La ventana espera otra respuesta de AutoCAD: cuando termine, vuelve a escribir la orden.";

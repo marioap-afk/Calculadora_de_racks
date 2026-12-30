@@ -36,7 +36,14 @@ namespace RackCad.Plugin
 
             var reads = RackCadRackDoorPort.CollectInlineReads(document, () => door.AskShortcut(ask));
             foreach (var read in reads) RunRead(read);
-            if (ask.Taken) door.SayShortcutDone(ask);
+            if (ask.Taken)
+            {
+                // I-95: with that answer the window may still need another read (the editor did not open: only the properties); then it is told again.
+                var more = RackCadRackDoorPort.CollectInlineReads(document, () => door.SayShortcutDone(ask));
+                foreach (var read in more) RunRead(read);
+                if (more.Count > 0) door.SayShortcutDone(ask);
+            }
+
             document.Editor.WriteMessage("\n" + RackCadShortcutRules.CommandLineText(ask));
         }
 
@@ -56,6 +63,7 @@ namespace RackCad.Plugin
                 case "RACKVIGAABRIR": new RackVigaCommands().ReadBeam(); break; // I-88: RACKVIGA, and RACKEDITAR on a beam
                 case "RACKCOLUMNAABRIR": new RackColumnaCommands().ReadColumn(); break; // I-88: RACKCOLUMNA, and RACKEDITAR on a column
                 case "RACKMARCOABRIR": new RackMarcoCommands().ReadFrame(); break; // I-88: RACKMARCO, and RACKEDITAR on a frame
+                case "RACKPROPIEDADESABRIR": new RackPropiedadesVentanaCommands().ReadProperties(); break; // I-95: only the properties of a rack
             }
         }
 
