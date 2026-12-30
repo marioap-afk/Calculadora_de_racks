@@ -3,12 +3,12 @@ automation_state:
   initiative: I-62
   branch: architecture/portabilidad-coordinador-principal
   claim_id: 5b661a17-8c18-4183-8554-3866059cba2b
-  current_phase: E1
+  current_phase: F6
   state: waiting
-  gate: owner-validation
+  gate: owner-decision
   attempts: 0
-  next_action: "Owner: ejecutar OV-I62-E1 sobre el Candidato de la rama de entrega architecture/i62-e1-estado-reanudable; E1 tiene GATE PASS desde el 2026-12-27 e integrar necesita otra orden"
-  last_evidence_commit: a08afecc17ee69ed95c7a85508dad47e788a35b4
+  next_action: "Coordinator (Owner): decidir como incorporar main 8a95e885 (merge o rebase) y el cierre nuevo de MC_I62; F6 sigue suspendida hasta entonces (A-8 §3.6). OV-I62-E1 aprobada y E1 integrada en main con 8a95e885c1056ab2b9a8762a74a3eb1b078090dd, CI 52628000343 verde, tag integration/I-62-E1 (2026-12-29)"
+  last_evidence_commit: c2a893bc21060d7ac3c0eae5fd748eda9b0383c7
 execution_context:
   mode: manual
   automation_enabled: false
