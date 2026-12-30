@@ -160,3 +160,9 @@ Lectura:
   de alcance).
 - **Golden del reparto por rol:** `ShippedSecciones_SplitByRoleIsUnchanged` confirma que extraer `SeccionRoles`
   del proveedor no cambió el split (postes=1, celosías=1, largueros=3, separadores=1).
+
+## Nota posterior (2026-12-30, H05)
+
+Lo anterior describe el catálogo de 2026-07-21 y no se reescribe. El error `TROQUEL_TOPE` se corrige en `fix/troquel-tope-duplicado`
+quitando la fila repetida, por [excepción aprobada por el Owner](../decisions/fix-troquel-tope-duplicado.md). Desde ese arreglo el estado
+conocido es de 0 errores y 2 advertencias.

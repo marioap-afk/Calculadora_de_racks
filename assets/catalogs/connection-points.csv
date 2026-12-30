@@ -4,7 +4,7 @@ TROQUEL_CELOSIA,Troquel de celosia,Primer troquel de la celosía,Poste
 CELOSIA,Troquel de celosía,Troquel donde se monta la celosía,Truss
 FIN_POSTE,Montaje de refuerzo,Punto de mate de poste y refuerzo,Poste
 TROQUEL_SEPARADOR,Troquel de separador en poste,Troquel de separador en poste,Poste
-TROQUEL_TOPE,Troquel de tope en poste,Troquel donde se coloca el origen del tope (en el poste y en el riel de la cama),Poste
+TROQUEL_TOPE,Troquel de tope en poste,Troquel de tope en poste,Poste
 TROQUEL_CABECERA,Troquel donde va cabecera en separador,Troquel donde va cabecera en separador,Spacer
 TROQUEL_LARGUERO,Troquel donde se coloca el larguero,Eje en Y donde se colocar� el larguero,Poste
 INICIO_PERFIL,Inicio del perfil,Punto donde arranca el perfil del larguero (la mensula sobresale del perfil hasta el hook/troquel),Larguero
