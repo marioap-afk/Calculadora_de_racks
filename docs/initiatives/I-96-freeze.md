@@ -1,6 +1,6 @@
 # I-96 — Freeze: paridad de los registros de sistemas
 
-Frozen: NO (versión 1, pendiente de acuerdo)
+Frozen: YES (versión 1, 2026-12-30)
 
 Unit: `I-96`. Workflow: V2. Archetype: EXTENSION, sin disparadores M. Rama `architecture/paridad-registros-sistemas`, base
 `955f12240b7c6a57d223f2d7bff2beaebcc385e6`. Contrato: [I-96-paridad-registros-sistemas.md](I-96-paridad-registros-sistemas.md).
