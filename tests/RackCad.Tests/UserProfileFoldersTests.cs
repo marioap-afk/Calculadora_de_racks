@@ -12,13 +12,15 @@ namespace RackCad.Tests
     /// <summary>The folders of RackCad in the profile of the user: where production has always had them, asked for in a single place.</summary>
     public class UserProfileFoldersTests
     {
-        // This suite does not move them: it sees what production sees. Only the paths are read.
+        // This suite moves the two folders (IsolatedUserProfile), so production is seen as it is: with no folder of tests. Only the paths are read.
         [Fact]
         public void ProductionKeepsThePathsItHad()
         {
-            var roaming = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RackCad");
-            Assert.Equal(roaming, UserProfileFolders.Roaming);
-            Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RackCad"), UserProfileFolders.Local);
+            foreach (var folder in new[] { Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData })
+                Assert.Equal(Path.Combine(Environment.GetFolderPath(folder), "RackCad"), UserProfileFolders.Resolve(null, folder, "no se usa"));
+
+            // And under each folder, every file where it was.
+            var roaming = UserProfileFolders.Roaming;
             Assert.Equal(Path.Combine(roaming, "settings.json"), UserSettingsStore.SettingsPath);
             Assert.Equal(Path.Combine(roaming, "Designs"), UserSettingsStore.ResolveDesignLibraryPath(new UserSettings()));
             Assert.Equal(Path.Combine(roaming, "user-templates.json"), UserTemplateStore.DefaultPath);
