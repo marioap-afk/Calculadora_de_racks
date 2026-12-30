@@ -40,6 +40,9 @@ namespace RackCad.Application.VentanaRackCad
 
         public const string WrittenText = "Se escribieron las propiedades. El dibujo del rack no cambió. Un «U» en AutoCAD las devuelve.";
 
+        /// <summary>They were written, and what the drawing holds then could not be read: the reason goes after it.</summary>
+        public const string WrittenUnreadText = "Se escribieron las propiedades, pero no se pudieron volver a leer del dibujo. Pulsa «Volver a leer del dibujo». Un «U» en AutoCAD las devuelve. Motivo: ";
+
         /// <summary>The refusal of <see cref="RackPropertiesRules.ChangedText"/>, which speaks of an editor there is not here.</summary>
         public const string ChangedText =
             "Las propiedades de este rack cambiaron en el dibujo desde que se leyeron: no se escribieron. Pulsa «Descartar» y luego «Volver a leer del dibujo».";
@@ -54,6 +57,8 @@ namespace RackCad.Application.VentanaRackCad
         public static RackPropertiesDoorWritten AnswerForWrite(long requestId, string rackId, RackDesignWritten done)
         {
             if (done == null) return Refused(requestId, rackId, "No se escribieron las propiedades.");
+            if (done.PropertiesError == null && done.PropertiesUnread != null)
+                return new RackPropertiesDoorWritten(requestId, rackId, true, WrittenUnreadText + done.PropertiesUnread, done.Properties);
             if (done.PropertiesError == null) return new RackPropertiesDoorWritten(requestId, rackId, true, WrittenText, done.Properties);
             return Refused(requestId, rackId, done.PropertiesError == RackPropertiesRules.ChangedText ? ChangedText : "No se escribieron las propiedades: " + done.PropertiesError);
         }

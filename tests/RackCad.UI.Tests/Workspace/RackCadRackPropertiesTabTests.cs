@@ -232,6 +232,23 @@ namespace RackCad.UI.Tests
             Assert.Equal("C", editor.PropertiesTab.Properties[0].Value);
         }
 
+        // I-95: the tab of an editor too: what was written is no longer a change, and nothing is edited over what was not read.
+        [Fact]
+        public void PropertiesWrittenButNotReadAgainAreNoLongerAChangeOfTheDraft()
+        {
+            var (_, door, editor) = OpenInWindow();
+            editor.PropertiesTab.Properties[0].Value = "C";
+            editor.PropertiesTab.CommitProperties();
+            editor.RequestWrite();
+            var write = door.SelectiveWrites.Single();
+
+            door.Written(RackPropertiesRules.AnswerForRackWrite(new RackDesignWritten(write.RequestId, RackId, true, "Escrito.", Confirmed: Confirmed(write)), null, null, "x"));
+            Assert.False(editor.PropertiesTab.IsDirty);
+            Assert.False(editor.IsDirty);
+            Assert.False(editor.PropertiesTab.CanEditProperties);
+            Assert.Equal(RackPropertiesRules.NotReadAfterWriteText, editor.PropertiesTab.ReadOnlyText);
+        }
+
         // ------------------------------------------------------------------ the view (WPF, STA)
 
         private sealed class BindingErrors : TraceListener

@@ -437,6 +437,9 @@ namespace RackCad.Plugin.VentanaRackCad
             var withProperties = RackPropertiesDoorData.WithRackProperties(_document, rackId, properties, answer);
             if (!string.IsNullOrWhiteSpace(withProperties.PropertiesError))
                 return UpdateAllApplied.Failed("Las propiedades del rack no se pudieron escribir: " + withProperties.PropertiesError);
+            // I-95: written but not read again. Nothing is confirmed yet here, and the set confirms only what it could check: it fails, as before.
+            if (withProperties.PropertiesUnread != null)
+                return UpdateAllApplied.Failed("Las propiedades del rack no se pudieron comprobar después de escribirlas: " + withProperties.PropertiesUnread);
 
             var after = RackCommandSupport.FindRackBlocks(_document, rackId);
             var siblings = after.Count == 0 ? null : RackSiblingDesigns.Compare(rackId, Views(after));

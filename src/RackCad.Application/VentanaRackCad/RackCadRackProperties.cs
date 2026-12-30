@@ -169,6 +169,29 @@ namespace RackCad.Application.VentanaRackCad
             };
         }
 
+        /// <summary>I-95: what the tab says when its properties were written and could not be read again.</summary>
+        public const string NotReadAfterWriteText =
+            "Las propiedades se escribieron, pero no se pudieron volver a leer del dibujo. Para verlas o editarlas, vuelve a leerlas.";
+
+        /// <summary>
+        /// The answer of «Actualizar» with the tab of a rack of the drawing (VA-07). <paramref name="error"/>: nothing of the properties was
+        /// written, and the draft stays. Written, it carries what the drawing holds then (<paramref name="after"/>); when that read failed
+        /// (<paramref name="unread"/>, I-95) it says both things, and the tab keeps neither the draft, which is in the drawing already, nor a
+        /// base it did not read: it is read only until it is read again.
+        /// </summary>
+        public static RackDesignWritten AnswerForRackWrite(RackDesignWritten answer, string error, RackPropertiesRead after, string unread)
+        {
+            if (error != null) return answer with { Message = answer.Message + " Pero sus propiedades no se escribieron: " + error, PropertiesError = error };
+            if (unread == null) return answer with { Message = answer.Message + " También escribió sus propiedades.", Properties = after };
+            return answer with
+            {
+                Message = answer.Message + " También escribió sus propiedades, pero no se pudieron volver a leer: " + unread,
+                PropertiesUnread = unread,
+                Properties = new RackPropertiesRead(false, false, NotReadAfterWriteText, Array.Empty<CustomPropertyDraftEntry>(),
+                    Array.Empty<RackPropertiesViewSummary>(), 0, null),
+            };
+        }
+
         private static string LabelOf(string view, int section)
         {
             var mezzanine = RackCad.Application.Systems.Mezzanine.MezzanineViewWords.LabelOf(view, section); // I-78 L05: its own words

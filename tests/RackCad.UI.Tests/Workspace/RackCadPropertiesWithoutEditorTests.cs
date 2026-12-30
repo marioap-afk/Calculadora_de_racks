@@ -255,6 +255,29 @@ namespace RackCad.UI.Tests
             Assert.Equal("C", rig.Window.ShownRackProperties!.Tab.Properties.Single().Value);
         }
 
+        // I-95: AutoCAD wrote them and could not read them again: it is said, there is no draft to write twice, and they can be read.
+        [Fact]
+        public void WrittenButNotReadAgainLeavesNoDraftAndOffersToRead()
+        {
+            var rig = new Rig();
+            var panel = rig.Open("VIG-1");
+            Change(panel, "B");
+            rig.Window.WriteRackProperties();
+            var answer = RackPropertiesDoorRules.AnswerForWrite(1, "VIG-1",
+                RackPropertiesRules.AnswerForRackWrite(new RackDesignWritten(1, "VIG-1", true, string.Empty), null, null, "x"));
+            rig.Door.AnswerWrite(answer.Written, answer.Message, answer.Properties);
+            Assert.Equal((false, false, false, true), (panel.IsDirty, panel.CanUpdate, panel.StatusFailed, panel.CanReread));
+            Assert.Equal(RackPropertiesDoorRules.WrittenUnreadText + "x", panel.StatusText);
+            Assert.Equal((false, RackPropertiesRules.NotReadAfterWriteText), (panel.Tab.CanEditProperties, panel.Tab.ReadOnlyText));
+
+            rig.Window.WriteRackProperties();
+            Assert.Single(rig.Door.Writes);
+
+            rig.Window.ReadRackProperties();
+            rig.Door.AnswerRead(Writable("B", "fp-2"));
+            Assert.Equal((true, "B", string.Empty), (panel.Tab.CanEditProperties, panel.Tab.Properties.Single().Value, panel.StatusText));
+        }
+
         [Fact]
         public void ViewsWithDifferentPropertiesAreUnifiedFromTheChosenOneAndWrittenAtTheEnd()
         {

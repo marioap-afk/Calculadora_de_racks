@@ -30,13 +30,16 @@ namespace RackCad.Plugin
 
         /// <summary>
         /// After the redraw of «Actualizar» (only when it redrew the rack): the draft of the tab, written in every view the rack has NOW. The
-        /// answer says it and carries what the drawing holds then; when they could not be written it says why, and the editor keeps them.
+        /// answer says it and carries what the drawing holds then; when they could not be written it says why, and the editor keeps them. I-95:
+        /// a read that fails after the write is not a write that failed (<see cref="RackPropertiesRules.AnswerForRackWrite"/>).
         /// </summary>
         internal static RackDesignWritten WithRackProperties(Document document, string rackId, RackPropertiesWrite write, RackDesignWritten answer)
         {
             if (write == null || answer == null || !answer.Written) return answer;
             string error = null;
+            string unread = null;
             RackPropertiesRead after = null;
+            var written = ObjectId.Null; // the definition to read again, only once the edge wrote
             try
             {
                 var blocks = RackCommandSupport.FindRackBlocks(document, rackId);
@@ -54,7 +57,7 @@ namespace RackCad.Plugin
                     {
                         var result = CustomPropertiesExecutor.ExecuteRackDraft(document, read.Selection, fingerprint, write.Entries, write.UnifiedFrom, TextsOf(document));
                         if (!result.IsPlanned) error = result.Error;
-                        else after = Read(document, blocks[0].BlockId); // what the drawing holds now (the ids the creates minted)
+                        else written = blocks[0].BlockId;
                     }
                 }
             }
@@ -63,9 +66,20 @@ namespace RackCad.Plugin
                 error = ex.Message;
             }
 
-            return error == null
-                ? answer with { Message = answer.Message + " También escribió sus propiedades.", Properties = after }
-                : answer with { Message = answer.Message + " Pero sus propiedades no se escribieron: " + error, PropertiesError = error };
+            if (!written.IsNull)
+            {
+                try
+                {
+                    after = Read(document, written); // what the drawing holds now (the ids the creates minted)
+                }
+                catch (System.Exception ex)
+                {
+                    RackLog.Exception("RackPropertiesDoorData.WithRackProperties", ex);
+                    unread = ex.Message;
+                }
+            }
+
+            return RackPropertiesRules.AnswerForRackWrite(answer, error, after, unread);
         }
 
         /// <summary>

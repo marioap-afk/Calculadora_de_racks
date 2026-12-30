@@ -68,7 +68,11 @@ namespace RackCad.Application.VentanaRackCad
     /// </summary>
     public sealed record RackDesignWritten(long RequestId, string RackId, bool Written, string Message, string Name = null,
         string PropertiesError = null, RackPropertiesRead Properties = null, // T4 va: the properties of the rack after the write (VA-07)
-        SelectiveDesignRead Confirmed = null, bool StaleDraft = false); // I-74: the confirmed read of a Selectivo (Proposal V5 §6.3)
+        SelectiveDesignRead Confirmed = null, bool StaleDraft = false) // I-74: the confirmed read of a Selectivo (Proposal V5 §6.3)
+    {
+        /// <summary>I-95: the properties WERE written and the drawing could not be read again after it: why; null otherwise. Never with <see cref="PropertiesError"/>.</summary>
+        public string PropertiesUnread { get; init; }
+    }
 
     /// <summary>
     /// The door of the RackCad window to ONE rack of the drawing (I-64 A-14, line D): reading its design to edit it in the window, and

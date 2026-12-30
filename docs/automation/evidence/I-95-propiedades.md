@@ -34,12 +34,14 @@ Todo lo de la tabla, en **un solo panel** encima de la página, con la misma tab
 | AutoCAD ocupado, otro dibujo o error al escribir | No escribe; conserva el borrador |
 | Datos ilegibles, de otra versión o tipo desconocido | Solo lectura, con el motivo |
 | Cerrar el panel o el dibujo con cambios | Pregunta, o impide cerrar el dibujo, como los demás borradores |
+| Se escriben, pero falla la relectura | Dice que se escribieron y por qué no se releyeron; el panel queda en solo lectura, sin borrador, y ofrece «Volver a leer del dibujo» |
 | No se pueden leer | Lo dice y remite a la clásica, que sigue ahí |
 
 **Diferencia con la clásica:** ella unifica al momento; el panel lo deja en el borrador hasta «Actualizar propiedades».
 
-**Riesgo heredado, sin tocar:** si AutoCAD escribe y falla la relectura inmediata, el borde responde que no se escribieron. El borrador queda y un segundo intento se niega por
-haber cambiado; no se sobrescribe nada.
+**Riesgo heredado, corregido después de `7578ab373`:** si AutoCAD escribía y fallaba la relectura inmediata, el borde respondía que no se escribieron. Ahora separa los dos
+resultados, también en la pestaña «Propiedades» de los editores. «Actualizar todo» sigue anulando el conjunto si no puede releer. **Sin compilar ni probar:** las cifras de arriba
+son de antes de este cambio.
 
 ## 3. Qué falta para retirar la clásica
 
