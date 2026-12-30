@@ -114,6 +114,7 @@ en una sesión. Esas van en comentarios de código o en el cuerpo del commit.
 | [0085](0085-la-viga-suelta-es-un-rack-del-dibujo.md) | Una viga suelta es un rack del dibujo, y su plantilla vive en el registro de plantillas | propuesto |
 | [0086](0086-la-columna-suelta-es-un-rack-del-dibujo.md) | Una columna suelta es un rack del dibujo, y guarda la viga que recibe | propuesto |
 | [0087](0087-un-marco-rigido-es-un-rack-del-dibujo.md) | Un marco rígido es un rack del dibujo que une una columna y una viga hechas por sus motores | propuesto |
+| [0089](0089-retiro-del-editor-clasico.md) | Retirar el editor clásico; la selección en el dibujo abre el editor | propuesto |
 
 Iniciativa `docs/adr-retroactivos` (I-07): los ADR-0006…0018 retro-documentan las trece decisiones de la
 antigua tabla de HANDOFF §7, una por ADR, y fueron **aceptados por el dueño el 2026-07-22** («Sí,
@@ -406,3 +407,6 @@ forma innecesaria»), al ordenar su integración. Precisa AGENTS.md y WORKFLOW �
 
 **ADR-0084 nació `aceptado` el 2026-12-20**, por decisión directa del Owner en el chat («Sí, quitalas, si se rompe el editor clásico se usa el nuevo»): las
 pruebas Legacy salen de la CI y de «Full». Modifica el punto 3 de ADR-0052; no reemplaza a ninguno.
+
+**ADR-0089 nació `propuesto` el 2026-12-29** con I-95. Reemplazaría a ADR-0052 y ADR-0084 cuando la retirada del editor clásico se ordene; hasta entonces los dos
+siguen vigentes. El número 0088 está tomado en una rama de I-79.
