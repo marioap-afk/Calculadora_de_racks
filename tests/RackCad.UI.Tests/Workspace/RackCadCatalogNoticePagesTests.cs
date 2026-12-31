@@ -37,6 +37,7 @@ namespace RackCad.UI.Tests
             redirect = RackLog.RedirectForTests(Path.Combine(directory, "log"));
             Directory.CreateDirectory(Catalogs);
             foreach (var file in Directory.EnumerateFiles(CatalogDirectory.Resolve())) File.Copy(file, Path.Combine(Catalogs, Path.GetFileName(file)));
+            File.AppendAllText(Sections, "POSTE," + OtherPost + ",Poste de prueba\r\n");
         }
 
         public void Dispose()
@@ -339,6 +340,7 @@ namespace RackCad.UI.Tests
 
                     window.TemplatesPage.Open(SelectiveTemplatesEditorTests.ReinforcedId);
                     window.TemplatesPage.Modify();
+                    window.TemplatesPage.Cabecera.SelectedTab = 0; // «Cabecera», which has the list; the editor opens in «Alzado»
                     Pump();
                     var posts = PostList(templates.CabeceraView!);
                     Assert.DoesNotContain(OtherPost, Values(posts));
@@ -370,8 +372,9 @@ namespace RackCad.UI.Tests
             });
         }
 
-        // A post of the shipped catalog that is not the one of the template: it is offered only by a catalog that has its profiles.
-        private static string OtherPost => UiSupport.LoadCatalogSafe().PostProfiles.First(post => post.Id != SelectiveWindowFixtures.PostId).Id;
+        // The shipped catalog has one post for a formed cabecera, the one of the template, and a list always offers the one in use. This second
+        // one is only in the copy of these tests, so a list that offers it was filled by a catalog that was read well.
+        private const string OtherPost = "POSTE_DE_PRUEBA";
 
         private static DrawingTemplatesRegister OneTemplate()
             => DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.With(new[] { SelectiveTemplatesEditorTests.Reinforced() }));
