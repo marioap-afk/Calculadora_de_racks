@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Persistence;
+using RackCad.Application.Settings;
 
 namespace RackCad.Application.RackFrames
 {
@@ -28,8 +29,7 @@ namespace RackCad.Application.RackFrames
         }
 
         /// <summary>Default writable location: <c>%APPDATA%\RackCad\user-templates.json</c> (mirrors <c>UserSettingsStore.SettingsPath</c>).</summary>
-        public static string DefaultPath => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RackCad", TemplatesFile);
+        public static string DefaultPath => Path.Combine(UserProfileFolders.Roaming, TemplatesFile);
 
         /// <summary>
         /// Loads the user templates, DISTINGUISHING a missing file from a present-but-unreadable one by the

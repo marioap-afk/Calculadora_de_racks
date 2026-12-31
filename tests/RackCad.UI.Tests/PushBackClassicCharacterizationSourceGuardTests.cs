@@ -350,8 +350,8 @@ namespace RackCad.UI.Tests
         [Fact]
         public void TheHeaderConfiguratorWritesItsLayoutOnlyWhenItIsClosed()
         {
-            // Clase A (INV-F4T1B-16): el configurador escribe su disposicion en %LOCALAPPDATA% en OnClosed, por una ruta
-            // static readonly que no se puede redirigir. Ninguna prueba de T1B lo instancia (INV-F4T1B-06).
+            // Clase A (INV-F4T1B-16): el configurador escribe su disposicion en %LOCALAPPDATA% en OnClosed, por la ruta
+            // de UserProfileFolders, que la suite lleva a una carpeta temporal (IsolatedUserProfile). Ninguna prueba de T1B lo instancia (INV-F4T1B-06).
             var configurator = Read("RackFrames", "RackFrameConfiguratorWindow.xaml.cs");
             var body = Body(configurator, "protected override void OnClosed(EventArgs e)");
 

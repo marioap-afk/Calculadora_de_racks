@@ -8,6 +8,8 @@
 
 ## 1. Resumen y estado actual
 
+**2026-12-30 · Las pruebas ya no tocan el perfil del usuario.** Las dos suites usan una carpeta temporal propia para ajustes, plantillas, registro y la disposición de la cabecera. En producción las rutas son las mismas. [Evidencia](automation/evidence/fix-pruebas-perfil-aislado.md).
+
 **2026-12-30 · Arreglo H05: `TROQUEL_TOPE` se define una sola vez.** `connection-points.csv` lo traía dos veces y la segunda fila nunca se leía. Se quita esa fila, por excepción del Owner limitada a ella; la regla de solo añadir filas a los catálogos sigue vigente. El catálogo distribuido ya no tiene errores, y las posiciones y lo que se dibuja no cambian. [Decisión](automation/decisions/fix-troquel-tope-duplicado.md) y [evidencia](automation/evidence/fix-troquel-tope-duplicado.md).
 
 **2026-12-29 · I-62, unidad E1 integrada: reanudar una iniciativa desde su estado versionado.** En el worktree de una iniciativa, `pwsh eng/automation/initiative-state.ps1 resume` comprueba su archivo de estado contra Git y muestra en qué va y qué sigue; `check` solo valida y `update` lo pone al día. El resultado es informativo: no autoriza nada y no sustituye a [WORKFLOW](WORKFLOW.md). El producto no cambia. **I-62 no está integrada:** el resto sigue en su rama. [Diseño](initiatives/I-62-A-8.md) y [evidencia](automation/evidence/I-62-E1-evidence.md).
@@ -4474,6 +4476,10 @@ visualmente** y no debe presentarse como tal.
 la Fase 5, depende de todas).
 
 ## 5. Última verificación vigente
+
+**Perfil propio para las pruebas (`fix/pruebas-perfil-aislado-main`) — 2026-12-30:** las suites, los builds, la CI, la cobertura y la revisión del
+Candidato `4f525436e` están en su [evidencia](automation/evidence/fix-pruebas-perfil-aislado.md). El commit de cierre, solo documental, se acredita con su
+propia CI (ADR-0083). No lleva fila en ROADMAP ni tag de integración, y no pide validación en AutoCAD porque las rutas de producción no cambian.
 
 **`TROQUEL_TOPE` sin repetir (`fix/troquel-tope-duplicado`) — 2026-12-30:** las suites, los builds, la CI, la cobertura y la revisión del Candidato
 `2fdf29048` están en su [evidencia](automation/evidence/fix-troquel-tope-duplicado.md). El commit de cierre, solo documental, se acredita con su propia CI

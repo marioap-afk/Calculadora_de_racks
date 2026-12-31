@@ -81,8 +81,7 @@ namespace RackCad.Application.Settings
             PropertyNameCaseInsensitive = true
         };
 
-        public static string SettingsPath => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RackCad", "settings.json");
+        public static string SettingsPath => Path.Combine(UserProfileFolders.Roaming, "settings.json");
 
         /// <summary>The configured design-library folder, or the default (%APPDATA%\RackCad\Designs) when unset.</summary>
         public static string ResolveDesignLibraryPath(UserSettings settings)
@@ -93,8 +92,7 @@ namespace RackCad.Application.Settings
                 return configured;
             }
 
-            return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RackCad", "Designs");
+            return Path.Combine(UserProfileFolders.Roaming, "Designs");
         }
 
         public static UserSettings Load() => Load(SettingsPath);

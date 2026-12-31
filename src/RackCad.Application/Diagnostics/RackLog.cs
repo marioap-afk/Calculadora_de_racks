@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using RackCad.Application.Settings;
 
 namespace RackCad.Application.Diagnostics
 {
@@ -64,8 +65,7 @@ namespace RackCad.Application.Diagnostics
 
         private static string ResolveDirectory()
         {
-            return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RackCad", "logs");
+            return Path.Combine(UserProfileFolders.Roaming, "logs");
         }
     }
 }
