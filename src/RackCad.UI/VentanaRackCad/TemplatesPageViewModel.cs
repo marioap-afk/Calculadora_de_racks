@@ -1052,6 +1052,7 @@ namespace RackCad.UI.VentanaRackCad
                 else Keep(template, links);
             }
 
+            if (!HasCatalogNotice) _cabecera?.TakeCatalog(_catalog()); // H04-R1: one opened with a catalog that failed; a bad one never replaces a good one
             _cabecera?.TakeVariables(snapshot.Variables);
 
             _systems.Load(snapshot, settled); // I-76: before the question of the page, which raises it all

@@ -4,6 +4,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
 using RackCad.Application.Catalogs;
 using RackCad.Application.Diagnostics;
 using RackCad.Application.Persistence;
@@ -249,6 +252,166 @@ namespace RackCad.UI.Tests
             });
         }
 
+        // ------------------------------------------------------------------ a cabecera open in «Plantillas» (H04-R1)
+
+        [Fact]
+        public void AnOpenCabeceraTakesTheCatalogOfTheNextGoodReadAndKeepsItsChanges()
+        {
+            var door = new PagesDoor { Templates = OneTemplate() };
+            var window = Window(door);
+            var kept = File.ReadAllBytes(Sections);
+            File.Delete(Sections);
+            var cabecera = OpenCabecera(window, door);
+            var posts = Posts(cabecera);
+            Assert.DoesNotContain(OtherPost, posts.Options.Select(option => option.Value));
+            Assert.True(cabecera.Editor.SetHorizontalNotes(new[] { 0 }, "a mano").Applied);
+
+            File.WriteAllBytes(Sections, kept);
+            EnterTemplatesAgain(window, door);
+
+            Assert.False(window.TemplatesPage.HasCatalogNotice);
+            Assert.Same(cabecera, window.TemplatesPage.Cabecera);
+            Assert.Same(posts, Posts(cabecera)); // the list under the mouse is not made again
+            Assert.Contains(OtherPost, posts.Options.Select(option => option.Value));
+            Assert.Equal(SelectiveWindowFixtures.PostId, posts.SelectedValue);
+            Assert.True(cabecera.IsDirty);
+            Assert.Equal("a mano", cabecera.Editor.Snapshot().Horizontals[0].Notes);
+        }
+
+        [Fact]
+        public void ACabeceraWithNoChangesStaysCleanWhenItTakesTheCatalog()
+        {
+            var door = new PagesDoor { Templates = OneTemplate() };
+            var window = Window(door);
+            var kept = File.ReadAllBytes(Sections);
+            File.Delete(Sections);
+            var cabecera = OpenCabecera(window, door);
+
+            File.WriteAllBytes(Sections, kept);
+            EnterTemplatesAgain(window, door);
+
+            Assert.Contains(OtherPost, Posts(cabecera).Options.Select(option => option.Value));
+            Assert.False(cabecera.IsDirty);
+            Assert.False(window.TemplatesPage.IsDirty);
+        }
+
+        [Fact]
+        public void AReadWithABadCatalogLeavesTheListsOfAnOpenCabecera()
+        {
+            var door = new PagesDoor { Templates = OneTemplate() };
+            var window = Window(door);
+            var cabecera = OpenCabecera(window, door);
+            Assert.Contains(OtherPost, Posts(cabecera).Options.Select(option => option.Value));
+
+            File.Delete(Sections);
+            EnterTemplatesAgain(window, door);
+
+            Assert.True(window.TemplatesPage.HasCatalogNotice);
+            Assert.Contains(OtherPost, Posts(cabecera).Options.Select(option => option.Value));
+        }
+
+        // This one opens a window: it runs in a desktop of its own, or with the desktop free.
+        [Fact]
+        public void InTheRealWindow_BothNoticesAreSeenAndAnOpenCabeceraRecovers()
+        {
+            StaTestRunner.Run(() =>
+            {
+                var door = new PagesDoor { Templates = OneTemplate() };
+                using var excel = new FileStream(Sections, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                var window = Window(door);
+                var view = new RackCadWindowView(window);
+                var shell = new Window { Content = view, Width = 1300, Height = 900, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+                shell.Show();
+                try
+                {
+                    window.ShowPage(RackCadWindowPage.Variables);
+                    door.AnswerVariables();
+                    Pump();
+                    Assert.True(view.VariablesView!.CatalogNoticePanel.IsVisible);
+                    Assert.StartsWith("El catálogo de RackCad no se pudo leer", view.VariablesView.CatalogNoticeText.Text, StringComparison.Ordinal);
+
+                    window.ShowPage(RackCadWindowPage.Plantillas);
+                    door.AnswerTemplates();
+                    Pump();
+                    var templates = view.TemplatesView!;
+                    Assert.True(templates.CatalogNoticePanel.IsVisible);
+                    Assert.StartsWith("El catálogo de RackCad no se pudo leer", templates.CatalogNoticeText.Text, StringComparison.Ordinal);
+
+                    window.TemplatesPage.Open(SelectiveTemplatesEditorTests.ReinforcedId);
+                    window.TemplatesPage.Modify();
+                    Pump();
+                    var posts = PostList(templates.CabeceraView!);
+                    Assert.DoesNotContain(OtherPost, Values(posts));
+
+                    excel.Dispose();
+                    EnterTemplatesAgain(window, door);
+                    Pump();
+                    Assert.Same(posts, PostList(templates.CabeceraView!));
+                    Assert.Contains(OtherPost, Values(posts));
+                    Assert.Equal(SelectiveWindowFixtures.PostId, posts.SelectedValue);
+                    Assert.False(window.TemplatesPage.Cabecera.IsDirty);
+
+                    window.TemplatesPage.Cabecera.Back();
+                    Pump();
+                    Assert.True(templates.PagePanel.IsVisible);
+                    Assert.False(templates.CatalogNoticePanel.IsVisible);
+
+                    window.ShowPage(RackCadWindowPage.Variables);
+                    window.VariablesPage.RequestRead();
+                    door.AnswerVariables();
+                    Pump();
+                    Assert.True(view.VariablesView.IsVisible);
+                    Assert.False(view.VariablesView.CatalogNoticePanel.IsVisible);
+                }
+                finally
+                {
+                    shell.Close();
+                }
+            });
+        }
+
+        // A post of the shipped catalog that is not the one of the template: it is offered only by a catalog that has its profiles.
+        private static string OtherPost => UiSupport.LoadCatalogSafe().PostProfiles.First(post => post.Id != SelectiveWindowFixtures.PostId).Id;
+
+        private static DrawingTemplatesRegister OneTemplate()
+            => DrawingTemplatesRegister.Parse(DrawingTemplatesRegister.Empty.With(new[] { SelectiveTemplatesEditorTests.Reinforced() }));
+
+        private static CabeceraEditorViewModel OpenCabecera(RackCadWindowViewModel window, PagesDoor door)
+        {
+            window.ShowPage(RackCadWindowPage.Plantillas);
+            door.AnswerTemplates();
+            window.TemplatesPage.Open(SelectiveTemplatesEditorTests.ReinforcedId);
+            window.TemplatesPage.Modify();
+            Assert.True(window.TemplatesPage.HasCabecera, window.TemplatesPage.Message);
+            return window.TemplatesPage.Cabecera;
+        }
+
+        // What the notice asks for: the page reads the drawing, and asks for the catalog, each time it is shown.
+        private static void EnterTemplatesAgain(RackCadWindowViewModel window, PagesDoor door)
+        {
+            window.ShowPage(RackCadWindowPage.Ayuda);
+            window.ShowPage(RackCadWindowPage.Plantillas);
+            door.AnswerTemplates();
+        }
+
+        private static SelectiveChoiceItem Posts(CabeceraEditorViewModel cabecera) => cabecera.Essentials.OfType<SelectiveChoiceItem>().Single(item => item.Key == "post");
+
+        private static ComboBox PostList(DependencyObject view) => Lists(view).Single(list => list.DataContext is SelectiveChoiceItem { Key: "post" });
+
+        private static IEnumerable<string> Values(ComboBox list) => list.Items.Cast<SelectiveChoiceOption>().Select(option => option.Value);
+
+        private static IEnumerable<ComboBox> Lists(DependencyObject root)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is ComboBox list) yield return list;
+                foreach (var inner in Lists(child)) yield return inner;
+            }
+        }
+
+        private static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+
         // ------------------------------------------------------------------ the window of the tests
 
         private RackCadWindowViewModel Window(PagesDoor door)
@@ -292,6 +455,8 @@ namespace RackCad.UI.Tests
 
             public ProjectVariablesReadResult Variables { get; set; } = ProjectVariablesReadResult.Absent();
 
+            public DrawingTemplatesRegister Templates { get; set; } = DrawingTemplatesRegister.Empty;
+
             public event Action<RackDesignRead>? DesignRead { add { } remove { } }
 
             public event Action<RackDesignWritten>? DesignWritten { add { } remove { } }
@@ -334,7 +499,7 @@ namespace RackCad.UI.Tests
                 Array.Empty<ProjectVariableScanEntry>(), CustomPropertiesReadResult.Absent(), null));
 
             public void AnswerTemplates() => TemplatesRead?.Invoke(new TemplatesDoorRead(Take(templateReads),
-                DrawingTemplatesRules.Read(DrawingTemplatesRegister.Empty, Array.Empty<TemplateRackSource>(), Variables, new RackCatalog())));
+                DrawingTemplatesRules.Read(Templates, Array.Empty<TemplateRackSource>(), Variables, new RackCatalog())));
 
             // Each read is answered once: a page that did not ask for one fails here.
             private static long Take(List<long> reads)

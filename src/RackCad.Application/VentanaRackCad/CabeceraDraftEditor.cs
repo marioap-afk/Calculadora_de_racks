@@ -112,7 +112,7 @@ namespace RackCad.Application.VentanaRackCad
 
         private static readonly RackFrameProjectStore Store = new RackFrameProjectStore();
 
-        private readonly RackCatalog _catalog;
+        private RackCatalog _catalog; // TakeCatalog changes it (H04-R1)
         private readonly IReadOnlyList<RackFrameTemplate> _templates;
         private IReadOnlyList<StructuralHeaderTemplate> _structuralTemplates;
         private RackFrameConfiguration _config;
@@ -348,6 +348,10 @@ namespace RackCad.Application.VentanaRackCad
         public static string UpperLabel(FrameSide? face) => face.HasValue ? SideLabel(face.Value) : "Ninguno";
 
         public RackCatalog Catalog => _catalog;
+
+        /// <summary>H04-R1: the catalog was read again with the cabecera open. Only what is offered and checked changes: the cabecera, its
+        /// changes and what «Descartar» goes back to stay as they are.</summary>
+        public void TakeCatalog(RackCatalog catalog) => _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
 
         public IReadOnlyList<RackFrameTemplate> Templates => _templates;
 

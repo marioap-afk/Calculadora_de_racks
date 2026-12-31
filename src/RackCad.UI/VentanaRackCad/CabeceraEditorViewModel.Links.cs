@@ -270,6 +270,14 @@ namespace RackCad.UI.VentanaRackCad
             return true;
         }
 
+        /// <summary>H04-R1: the page that holds the cabecera read another catalog, so its lists offer the pieces of that one.</summary>
+        internal void TakeCatalog(RackCatalog catalog)
+        {
+            if (catalog == null || !CanEdit || ReferenceEquals(catalog, _editor.Catalog)) return;
+            _editor.TakeCatalog(catalog);
+            Rebuild();
+        }
+
         // ------------------------------------------------------------------ «Volver a abrir»
 
         /// <summary>«Volver a abrir» makes sense for this draft: it was offered, and the cabecera is not in the drawing.</summary>
