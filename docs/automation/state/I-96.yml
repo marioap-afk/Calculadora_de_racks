@@ -5,7 +5,7 @@ automation_state:
   claim_id: 8225e0c9-02e5-494f-a2cd-be67906783de
   current_phase: g1
   state: waiting
-  gate: dependency
+  gate: permissions
   attempts: 0
-  next_action: "G1: con turno de equipo, ejecutar la prueba en arbol limpio y las roturas R1 a R9, C1 y C2 del Freeze, sin tocar src/"
+  next_action: "G1: con autorizacion, publicar solo 21cfee5dd, leer su CI y despues publicar el registro de resultados"
   last_evidence_commit: 4ca1a6ea62700cb64bc8ca21667f915eb6a714f4

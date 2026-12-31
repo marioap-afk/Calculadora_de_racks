@@ -42,7 +42,7 @@ automation:
 
 # I-96 — Paridad de los registros de sistemas
 
-**Reclamada, sin implementar.** Autorizada por el Owner ([decisión](../automation/decisions/I-96.md) §1).
+**Reclamada, con G1 abierto:** la prueba está escrita y medida en local; falta su CI. Autorizada por el Owner ([decisión](../automation/decisions/I-96.md) §1).
 
 ## 1. Identidad y agrupación
 
