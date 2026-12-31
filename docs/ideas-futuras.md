@@ -1802,7 +1802,9 @@ Un campo que el plugin no conoce, dentro de un módulo, de un lado o de otra pie
 
 ## I-64 F4B PB-T1c — aislamiento de pruebas y un desfase del editor (2026-11-19, registrados sin corregir)
 
-### Las pruebas de UI escriben la disposición del configurador en el perfil del usuario
+### Las pruebas de UI escriben la disposición del configurador en el perfil del usuario — corregido el 2026-12-30
+
+**Corregido** por `fix/pruebas-perfil-aislado-main`: cada suite usa una carpeta temporal propia ([evidencia](automation/evidence/fix-pruebas-perfil-aislado.md)). Lo que sigue es el antecedente.
 
 Varias pruebas de UI que ya existían crean un `RackFrameConfiguratorWindow` real y lo cierran: las clases RichEditor*, EditorShellAdoptionTests, FirstView* y PushBackHeaderOwnerRoundTwoTests, entre otras.
 - **Qué pasa:** `OnClosed` llama a `SaveCurrentLayout`, y `RackFrameConfiguratorLayoutStore` escribe `RackCad/RackFrameConfigurator.layout` bajo los datos locales del usuario.
